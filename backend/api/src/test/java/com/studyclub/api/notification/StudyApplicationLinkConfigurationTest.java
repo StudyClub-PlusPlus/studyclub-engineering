@@ -1,7 +1,8 @@
-package com.studyclub.notification;
+package com.studyclub.api.notification;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.studyclub.notification.StudyApplicationLink;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -12,7 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 
 class StudyApplicationLinkConfigurationTest {
 
@@ -29,17 +30,12 @@ class StudyApplicationLinkConfigurationTest {
         assertThat(link.forStudy(42L)).isEqualTo(siteBaseUrl + "/studies/42?tab=crew");
     }
 
-    @Test
-    @DisplayName("별도 메일 주소가 없으면 기존 로그인용 백오피스 주소를 재사용한다")
-    void reusesBackOfficeLoginOrigin() throws IOException {
-        var link =
-                new StudyApplicationLink(
-                        resolve(
-                                Map.of(
-                                        "auth.back-office-origins",
-                                        "https://back-office-stage.studyclub.life")));
-        assertThat(link.forStudy(42L))
-                .isEqualTo("https://back-office-stage.studyclub.life/studies/42?tab=crew");
+    @ParameterizedTest
+    @CsvSource({"https://one.example.com", "'https://one.example.com,https://two.example.com'"})
+    @DisplayName("대표 주소를 생략하면 로그인 허용 주소를 대신 사용하지 않는다")
+    void rejectsMissingBaseUrlDespiteLoginOrigins(String origins) {
+        assertThatThrownBy(() -> resolve(Map.of("auth.back-office-origins", origins)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -56,7 +52,7 @@ class StudyApplicationLinkConfigurationTest {
     }
 
     @Test
-    @DisplayName("메일 주소와 기존 로그인용 주소가 모두 없으면 프로퍼티 해석 실패")
+    @DisplayName("백오피스 대표 주소가 없으면 프로퍼티 해석에 실패한다")
     void failsWhenNotSet() throws IOException {
         assertThatThrownBy(() -> resolve(Map.of())).isInstanceOf(Exception.class);
     }
@@ -69,9 +65,11 @@ class StudyApplicationLinkConfigurationTest {
         sources.addFirst(new MapPropertySource("test-overrides", new HashMap<>(overrides)));
         for (var source :
                 new YamlPropertySourceLoader()
-                        .load("notification", new ClassPathResource("notification.yml"))) {
+                        .load(
+                                "application",
+                                new FileSystemResource("src/main/resources/application.yml"))) {
             sources.addLast(source);
         }
-        return environment.getRequiredProperty("notification.back-office-base-url");
+        return environment.getRequiredProperty("app.back-office-base-url");
     }
 }

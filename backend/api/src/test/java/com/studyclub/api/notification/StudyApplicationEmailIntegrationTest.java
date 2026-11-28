@@ -39,7 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(
         properties = {
             "spring.datasource.url=${CAPTAIN_MAIL_TEST_DB:jdbc:h2:mem:captain-mail;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000}",
-            "notification.back-office-base-url=https://back-office-stage.studyclub.life/"
+            "app.back-office-base-url=https://back-office-stage.studyclub.life/"
         })
 class StudyApplicationEmailIntegrationTest {
     @Autowired AccountRepository accounts;

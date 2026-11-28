@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 public class StudyApplicationLink {
     private final String baseUrl;
 
-    public StudyApplicationLink(@Value("${notification.back-office-base-url}") String baseUrl) {
+    public StudyApplicationLink(@Value("${app.back-office-base-url}") String baseUrl) {
         var origins =
                 Arrays.stream(baseUrl.split(",", -1))
                         .map(String::trim)
@@ -29,8 +29,7 @@ public class StudyApplicationLink {
                 || uri.getRawQuery() != null
                 || uri.getRawFragment() != null
                 || !(uri.getPath().isEmpty() || uri.getPath().equals("/"))) {
-            throw new IllegalArgumentException(
-                    "notification.back-office-base-url 은 http(s) 사이트 주소여야 합니다.");
+            throw new IllegalArgumentException("app.back-office-base-url 은 http(s) 사이트 주소여야 합니다.");
         }
         this.baseUrl = origins.getFirst();
     }

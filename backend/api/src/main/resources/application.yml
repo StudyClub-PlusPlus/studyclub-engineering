@@ -5,6 +5,9 @@ server:
     # 브라우저가 400 응답 대신 네트워크 오류를 본다. multipart max-request-size 와 같은 값.
     max-swallow-size: 6MB
 
+app:
+  back-office-base-url: ${BACK_OFFICE_BASE_URL}
+
 spring:
   config:
     import: classpath:notification.yml
