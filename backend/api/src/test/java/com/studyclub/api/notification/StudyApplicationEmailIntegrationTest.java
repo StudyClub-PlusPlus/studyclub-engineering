@@ -77,7 +77,7 @@ class StudyApplicationEmailIntegrationTest {
         jdbc.execute(
                 Files.readString(
                         Path.of(
-                                "../notification/src/main/resources/db/migration/V68__study_application_received_email.sql")));
+                                "../notification/src/main/resources/db/migration/V72__study_application_received_email.sql")));
         captain = account(SystemRole.ADMIN);
         applicant = account(SystemRole.MEMBER);
         study =
@@ -237,7 +237,7 @@ class StudyApplicationEmailIntegrationTest {
         jdbc.execute(
                 Files.readString(
                         Path.of(
-                                "../notification/src/main/resources/db/migration/V68__study_application_received_email.sql")));
+                                "../notification/src/main/resources/db/migration/V72__study_application_received_email.sql")));
         submit(applicant);
         assertThat(templates.count()).isEqualTo(2);
         assertThat(notifications.count()).isEqualTo(2);

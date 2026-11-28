@@ -25,9 +25,7 @@ class StudyApplicationLinkConfigurationTest {
     })
     @DisplayName("BACK_OFFICE_BASE_URL 을 그대로 쓴다 — APP_ENV 무관")
     void usesSiteBaseUrlDirectly(String siteBaseUrl) throws IOException {
-        var link =
-                new StudyApplicationLink(
-                        resolve(Map.of("BACK_OFFICE_BASE_URL", siteBaseUrl)));
+        var link = new StudyApplicationLink(resolve(Map.of("BACK_OFFICE_BASE_URL", siteBaseUrl)));
         assertThat(link.forStudy(42L)).isEqualTo(siteBaseUrl + "/studies/42?tab=crew");
     }
 
@@ -53,8 +51,7 @@ class StudyApplicationLinkConfigurationTest {
                                 Map.of(
                                         "auth.back-office-origins",
                                                 "https://one.example.com,https://two.example.com",
-                                        "BACK_OFFICE_BASE_URL",
-                                                "https://one.example.com")));
+                                        "BACK_OFFICE_BASE_URL", "https://one.example.com")));
         assertThat(link.forStudy(42L)).startsWith("https://one.example.com/");
     }
 
