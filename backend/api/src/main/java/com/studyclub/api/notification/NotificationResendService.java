@@ -6,11 +6,13 @@ import com.studyclub.notification.Notification;
 import com.studyclub.notification.NotificationRepository;
 import com.studyclub.notification.ResendSkipReason;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -23,11 +25,13 @@ public class NotificationResendService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientAccounts recipientAccounts;
+    private final StudyApplicationNotificationStates applicationStates;
     private final ClubEventNotificationStates clubEventStates;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public NotificationResendResponse resend(List<Long> requestedIds) {
         List<Long> ids = requestedIds.stream().distinct().sorted().toList();
+        applicationStates.lockStudies(notificationRepository.findApplicationReferencesByIdIn(ids));
 
         // 잠그고 읽는다 — 폴링이 클레임 중이거나 다른 캡틴이 같은 건을 누르는 중이면 끝날 때까지 기다렸다가 최신 상태를 본다
         List<Notification> rows = notificationRepository.findAllByIdInForUpdate(ids);
@@ -36,7 +40,8 @@ public class NotificationResendService {
         }
 
         Set<Long> existingAccountIds = recipientAccounts.existingIds(rows);
-        Set<Long> stateChangedIds = clubEventStates.stateChangedIds(rows);
+        Set<Long> stateChangedIds = new HashSet<>(applicationStates.changedIds(rows));
+        stateChangedIds.addAll(clubEventStates.stateChangedIds(rows));
         List<Long> accepted = new ArrayList<>();
         List<NotificationResendResponse.Skipped> skipped = new ArrayList<>();
         for (Notification row : rows) {

@@ -6,6 +6,7 @@ import com.studyclub.notification.Notification;
 import com.studyclub.notification.NotificationEventType;
 import com.studyclub.notification.NotificationRepository;
 import com.studyclub.notification.NotificationStatus;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class NotificationQueryService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientAccounts recipientAccounts;
+    private final StudyApplicationNotificationStates applicationStates;
     private final ClubEventNotificationStates clubEventStates;
 
     /**
@@ -64,7 +66,8 @@ public class NotificationQueryService {
 
     private List<NotificationListResponse.NotificationSummary> summaries(List<Notification> rows) {
         Set<Long> existingAccountIds = recipientAccounts.existingIds(rows);
-        Set<Long> stateChangedIds = clubEventStates.stateChangedIds(rows);
+        Set<Long> stateChangedIds = new HashSet<>(applicationStates.changedIds(rows));
+        stateChangedIds.addAll(clubEventStates.stateChangedIds(rows));
         return rows.stream()
                 .map(
                         row ->

@@ -10,6 +10,8 @@ public enum NotificationEventType {
     STUDY_NOTICE,
     /** 첫 문의 회신 알림. REFERENCE_ID 는 FEEDBACK.ID 이고 답변 본문은 싣지 않는다. */
     FEEDBACK_REPLIED,
+    /** 담당 캡틴에게 새 신청을 알린다. REFERENCE_ID 는 STUDY_APPLICATION.ID 다. */
+    STUDY_APPLICATION_RECEIVED,
     /** 캡틴의 행사 안내 메일. REFERENCE_ID 는 {@code EVENT_MAIL.ID}. */
     EVENT_ANNOUNCEMENT,
     /** 캡틴의 행사 취소 안내 메일. REFERENCE_ID 는 {@code EVENT_MAIL.ID}. */
