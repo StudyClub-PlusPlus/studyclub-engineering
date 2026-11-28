@@ -9,6 +9,7 @@ import type { Locale } from '@studyclub/types';
 
 import { getUser, type SessionUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
+import { MyEventsSection } from '@/features/events/MyEventsSection';
 import { ProfileCard } from '@/features/profile/ProfileCard';
 import { PushCard } from '@/features/web-push/PushCard';
 import { PAGE } from '@/lib/layout';
@@ -52,6 +53,7 @@ export default function MyPage() {
 
       <ProfileCard user={user} locale={locale} onUserChange={setUser} />
       <PushCard />
+      <MyEventsSection locale={locale} />
     </div>
   );
 }

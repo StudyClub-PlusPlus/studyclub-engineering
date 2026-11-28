@@ -18,6 +18,7 @@ import {
   adminStudiesHandlers,
   adminStudyProgramsHandlers,
 } from "./studies";
+import { eventsHandlers, myEventsHandlers } from "./events";
 
 export { registerHandlers, type MockHandlerGroup } from "../utils";
 export {
@@ -51,6 +52,8 @@ export { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } fro
 
 export const mockHandlerGroups: MockHandlerGroup[] = [
   analyticsHandlers,
+  eventsHandlers,
+  myEventsHandlers,
   studiesHandlers,
   adminStudiesHandlers,
   adminStudyProgramsHandlers,
