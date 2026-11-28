@@ -46,31 +46,36 @@ export const MESSAGES: Dict = {
   // 화면 카피는 짧게 다듬느라 자주 바뀌는데, 여기는 키워드를 품고 길이를 지켜야 한다
   // (title ~60자, description ~155자를 넘기면 검색 결과에서 잘린다).
   'seo.site_description': {
-    ko: '미국·캐나다·한국 개발자 2,800여 명의 글로벌 스터디 클럽. 이력서·코딩 인터뷰·시스템 디자인·AI 스터디를 현직자와 함께합니다.',
-    en: 'A global study club of 2,800+ engineers across the US, Canada, and Korea. Free study groups on resumes, coding interviews, system design, and AI, with working engineers.',
+    ko: '미국·캐나다·한국 개발자 2,800여 명이 모인 무료 온라인 스터디 커뮤니티예요. 이력서·코딩 인터뷰·시스템 디자인·AI 스터디로 현직자와 함께 해외취업을 준비해요.',
+    en: 'A global study club of 2,800+ engineers across the US, Canada, and Korea. Free online study groups on resumes, coding interviews, system design, and AI, with working engineers.',
   },
   'seo.keywords': {
     ko: '스터디클럽, 스터디 클럽, 개발자 스터디, 개발자 커뮤니티, 코딩 인터뷰 스터디, 시스템 디자인 스터디, 이력서 스터디, AI 스터디, 알고리즘 스터디, 해외 취업 스터디',
     en: 'study club, developer study group, engineering community, coding interview prep, system design study, resume review, AI study group',
   },
   'seo.home_title': {
-    ko: '스터디클럽 | 개발자 글로벌 스터디 커뮤니티',
-    en: 'StudyClub | Free study groups for engineers',
+    ko: '개발자 스터디 모임 · 해외취업 준비 커뮤니티 | 스터디클럽',
+    en: 'Free Coding Interview & System Design Study Groups | StudyClub',
   },
+  // 탭 제목 · 공유 카드 제목. 화면 제목(studies.title 등)은 짧게 두고 여기에 검색어를 싣는다.
+  // 근거: 네이버 키워드 도구 · 구글 키워드 플래너 2026-11-28 (스터디 3,000 · 해외취업 2,510 · 스터디모임 190 · 개발자 커뮤니티 구글 1,000)
+  'seo.studies_title': { ko: '스터디 모집 · 온라인 개발자 스터디 모임', en: 'Open Study Groups for Engineers' },
+  'seo.about_title': { ko: '스터디클럽 소개 · 개발자 커뮤니티', en: 'About Us' },
+  'seo.guide_title': { ko: '스터디 참여 가이드', en: 'How to Join a Study Group' },
   'seo.studies_description': {
-    ko: '모집 중인 개발자 스터디 전체 목록. 알고리즘·시스템 디자인·AI·커리어까지 관심 분야로 골라 참여하세요.',
-    en: 'Every open developer study group: algorithms, system design, AI, and career. Pick your topic and join.',
+    ko: '지금 모집 중인 온라인 개발자 스터디 모임이에요. 알고리즘·시스템 디자인·AI·커리어 중 관심 분야를 골라 무료로 참여해요.',
+    en: 'Every open developer study group: algorithms, system design, AI, and career. Pick your topic and join for free.',
   },
   'seo.events_description': {
     ko: '미국·한국·캐나다에서 열린 개발자 밋업·워크샵·직업탐방 기록과 다가오는 행사 일정.',
     en: 'Developer meetups, workshops, and career talks across the US, Korea, and Canada. Past records and upcoming dates.',
   },
   'seo.about_description': {
-    ko: 'StudyClub 는 미국·캐나다·한국 개발자 2,800여 명이 함께하는 스터디 커뮤니티입니다. 캡틴 제도와 운영 방식을 소개합니다.',
-    en: 'StudyClub is a study community of 2,800+ engineers across the US, Canada, and Korea. Meet our Captains and how we run.',
+    ko: '스터디클럽은 미국·캐나다·한국 개발자 2,800여 명이 함께하는 무료 개발자 커뮤니티예요. 크루·네비게이터·캡틴 역할과 운영 방식을 소개해요.',
+    en: 'StudyClub is a free community of 2,800+ engineers across the US, Canada, and Korea. Meet our Crew, Navigators, and Captains, and see how we run.',
   },
   'seo.guide_description': {
-    ko: '스터디 신청부터 디스코드 합류, 킥오프 참여까지. 처음 오신 분을 위한 단계별 안내.',
+    ko: '스터디 신청부터 디스코드 합류, 킥오프 참여까지 처음 오신 분을 위한 단계별 안내예요.',
     en: 'From applying to a study to joining Discord and attending the kickoff: a step-by-step guide for newcomers.',
   },
   'seo.notices_description': {
@@ -106,7 +111,10 @@ export const MESSAGES: Dict = {
 
   'notices.title': { ko: '공지사항', en: 'Notices' },
   'notices.empty': { ko: '등록된 공지가 없습니다.', en: 'No notices yet.' },
-  'notices.error': { ko: '공지를 불러오지 못했습니다. 다시 시도해 주세요.', en: 'Could not load notices. Please try again.' },
+  'notices.error': {
+    ko: '공지를 불러오지 못했습니다. 다시 시도해 주세요.',
+    en: 'Could not load notices. Please try again.',
+  },
   'notices.retry': { ko: '다시 시도', en: 'Try again' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
