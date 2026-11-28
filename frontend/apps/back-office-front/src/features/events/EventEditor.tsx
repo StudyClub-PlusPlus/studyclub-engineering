@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Button, Input, Radio, Select, Textarea } from '@studyclub/ui';
+import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker, TimeZonePicker } from '@studyclub/ui';
 
 import {
   emptyEventForm,
@@ -88,20 +88,31 @@ export function EventEditor({
     const { choices, error } = dates[field];
     const ambiguous = choices.length > 1;
     const chosen = choices.find((c) => c.iso === dates[field].iso)?.iso ?? '';
+    const [date = '', time = ''] = values[field].split('T');
+    function changeDateTime(next: string) {
+      set(field, next);
+      setPicked((current) => ({ ...current, [field]: undefined }));
+    }
     return (
       <div className='flex flex-col gap-2'>
-        <Input
-          label={label}
-          type='datetime-local'
-          required={required}
-          value={values[field]}
-          error={errorOf(field) ?? (values[field] && !ambiguous && !readOnly ? error : undefined)}
-          helper={readOnly ? undefined : helper}
-          onChange={(e) => {
-            set(field, e.target.value);
-            setPicked((current) => ({ ...current, [field]: undefined }));
-          }}
-        />
+        <div className='grid grid-cols-2 gap-3'>
+          <DatePicker
+            label={`${label} 날짜`}
+            required={required}
+            disabled={readOnly}
+            value={date}
+            onChange={(next) => changeDateTime(next ? `${next}T${time}` : '')}
+            error={errorOf(field) ?? (values[field] && !ambiguous && !readOnly ? error : undefined)}
+            helper={readOnly ? undefined : helper}
+          />
+          <TimePicker
+            label={`${label} 시각`}
+            required={required}
+            disabled={readOnly}
+            value={time}
+            onChange={(next) => changeDateTime(date || next ? `${date}T${next}` : '')}
+          />
+        </div>
         {!readOnly && ambiguous && (
           <Select
             label={`${label} 시각 구분`}
@@ -181,21 +192,18 @@ export function EventEditor({
             error={errorOf('description')}
             onChange={(e) => set('description', e.target.value)}
           />
-          <Select
+          <TimeZonePicker
             label='기준 시간대'
+            size='md'
             value={values.timeZone}
+            options={EVENT_ZONES}
+            disabled={readOnly}
             error={errorOf('timeZone')}
-            onChange={(e) => {
-              set('timeZone', e.target.value);
+            onChange={(zone) => {
+              set('timeZone', zone);
               setPicked({});
             }}
-          >
-            {EVENT_ZONES.map((z) => (
-              <option key={z.value} value={z.value}>
-                {z.label}
-              </option>
-            ))}
-          </Select>
+          />
           <div className='grid gap-4 sm:grid-cols-2'>
             {dateField(
               'startsAt',
