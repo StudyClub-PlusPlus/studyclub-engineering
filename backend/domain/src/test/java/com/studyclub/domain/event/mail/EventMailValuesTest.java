@@ -17,21 +17,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 class EventMailValuesTest {
 
     @Nested
-    @DisplayName("일정 문자열 — ko-KR M월 d일 (요일) HH:mm, 약어는 그 시각의 것")
+    @DisplayName("일정 문자열 — 같은 시간대 약어는 끝에 한 번만 표시")
     class Schedule {
 
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource({
-            "Asia/Seoul, 2026-12-05T10:00:00Z, 12월 5일 (토) 19:00 KST ~ 12월 5일 (토) 22:00 KST",
-            "America/New_York, 2026-12-05T15:00:00Z, 12월 5일 (토) 10:00 EST ~ 12월 5일 (토) 13:00 EST",
-            "America/New_York, 2026-07-10T14:00:00Z, 7월 10일 (금) 10:00 EDT ~ 7월 10일 (금) 13:00 EDT",
-            "America/Toronto, 2026-12-05T15:00:00Z, 12월 5일 (토) 10:00 EST ~ 12월 5일 (토) 13:00 EST",
-            "America/Toronto, 2026-07-10T14:00:00Z, 7월 10일 (금) 10:00 EDT ~ 7월 10일 (금) 13:00 EDT",
-            "America/Los_Angeles, 2026-12-05T18:00:00Z, 12월 5일 (토) 10:00 PST ~ 12월 5일 (토) 13:00 PST",
-            "America/Los_Angeles, 2026-07-10T17:00:00Z, 7월 10일 (금) 10:00 PDT ~ 7월 10일 (금) 13:00 PDT",
-            "America/Vancouver, 2026-01-10T18:00:00Z, 1월 10일 (토) 10:00 PST ~ 1월 10일 (토) 13:00 PST",
-            "America/Vancouver, 2026-07-10T17:00:00Z, 7월 10일 (금) 10:00 PCT ~ 7월 10일 (금) 13:00 PCT",
-            "America/Vancouver, 2026-12-05T17:00:00Z, 12월 5일 (토) 10:00 PCT ~ 12월 5일 (토) 13:00 PCT"
+            "Asia/Seoul, 2026-12-05T10:00:00Z, 12월 5일 (토) 19:00 ~ 12월 5일 (토) 22:00 KST",
+            "America/New_York, 2026-12-05T15:00:00Z, 12월 5일 (토) 10:00 ~ 12월 5일 (토) 13:00 EST",
+            "America/New_York, 2026-07-10T14:00:00Z, 7월 10일 (금) 10:00 ~ 7월 10일 (금) 13:00 EDT",
+            "America/Toronto, 2026-12-05T15:00:00Z, 12월 5일 (토) 10:00 ~ 12월 5일 (토) 13:00 EST",
+            "America/Toronto, 2026-07-10T14:00:00Z, 7월 10일 (금) 10:00 ~ 7월 10일 (금) 13:00 EDT",
+            "America/Los_Angeles, 2026-12-05T18:00:00Z, 12월 5일 (토) 10:00 ~ 12월 5일 (토) 13:00 PST",
+            "America/Los_Angeles, 2026-07-10T17:00:00Z, 7월 10일 (금) 10:00 ~ 7월 10일 (금) 13:00 PDT",
+            "America/Vancouver, 2026-01-10T18:00:00Z, 1월 10일 (토) 10:00 ~ 1월 10일 (토) 13:00 PST",
+            "America/Vancouver, 2026-07-10T17:00:00Z, 7월 10일 (금) 10:00 ~ 7월 10일 (금) 13:00 PCT",
+            "America/Vancouver, 2026-12-05T17:00:00Z, 12월 5일 (토) 10:00 ~ 12월 5일 (토) 13:00 PCT"
         })
         void zones(String zone, String start, String expected) {
             Instant startsAt = Instant.parse(start);
