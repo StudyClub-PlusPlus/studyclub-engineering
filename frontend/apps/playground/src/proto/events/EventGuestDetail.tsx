@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { getUser } from '@core/lib/auth';
+import { googleEventUrl } from '@core/lib/calendar';
 import { PAGE, DETAIL_GRID, DETAIL_ASIDE } from '@core/lib/layout';
 import { getDisplayName } from '@core/lib/me';
 import { scheduleZoneTitle } from '@core/lib/schedule-timezone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import type { EventChannel, EventQuestion, EventRegistration, Locale } from '@studyclub/types';
-import { Badge, Button, Checkbox, HelpPopover, Input, Modal, Radio, Select, Textarea } from '@studyclub/ui';
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
+import { Badge, Button, ButtonLink, Checkbox, HelpPopover, Input, Modal, Radio, Select, Textarea } from '@studyclub/ui';
+import { ArrowLeft, CalendarDays, CalendarPlus, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
 
 import { useEventWorkspace } from './EventWorkspace';
 import {
@@ -83,8 +84,22 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
       </div>
     );
   const registration = latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id);
-  const currentZone = displayTimeZone;
   const status = eventStatus(state, event, now);
+  const confirmed = registration?.status === 'CONFIRMED' && event.status !== 'CANCELLED';
+  const onlineJoinUrl =
+    confirmed && registration.channel === 'ONLINE' && safeWebUrl(event.onlineUrl) ? event.onlineUrl : undefined;
+  let calendarUrl: string | undefined;
+  if (confirmed && status !== '종료') {
+    const detailUrl = window.location.origin + window.location.pathname;
+    const endTimeNote = locale === 'en' ? 'End time to be confirmed.' : '종료 시각은 아직 정해지지 않았어요.';
+    calendarUrl = googleEventUrl({
+      title: event.title,
+      start: new Date(event.startsAt),
+      end: event.endsAt ? new Date(event.endsAt) : undefined,
+      location: registration.channel === 'OFFLINE' ? event.location : onlineJoinUrl,
+    }, event.endsAt ? detailUrl : `${detailUrl}\n\n${endTimeNote}`);
+  }
+  const currentZone = displayTimeZone;
   const canApply = status === '모집 중' && (!registration || registration.status === 'CANCELLED');
   function startApplication() {
     setChannel(channels(event!).find((mode) => seatInfo(state!, event!, mode).remaining > 0) ?? channels(event!)[0]!);
@@ -232,11 +247,16 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
           </section>
           {registration && (
             <section data-anno='event-apply:4' aria-live='polite' className='card p-5 sm:p-6'>
-              <div className='mb-3 flex items-center gap-2 text-brand'>
-                {registration.status === 'CONFIRMED' ? <CheckCircle2 size={19} /> : <Clock3 size={19} />}
-                <h2 ref={receiptRef} tabIndex={-1} className='type-title-sm'>
+              <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+                <h2 ref={receiptRef} tabIndex={-1} className='inline-flex items-center gap-2 type-title-sm text-brand'>
+                  {registration.status === 'CONFIRMED' ? <CheckCircle2 size={19} aria-hidden /> : <Clock3 size={19} aria-hidden />}
                   내 신청 내역
                 </h2>
+                {calendarUrl && (
+                  <ButtonLink external variant='secondary' size='sm' leadingIcon={<CalendarPlus />} href={calendarUrl}>
+                    {locale === 'en' ? 'Add to Google Calendar' : '구글 캘린더에 추가'}
+                  </ButtonLink>
+                )}
               </div>
               <Badge
                 tone={
@@ -264,12 +284,12 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
                         : '신청이 취소되었어요.'}
                 </p>
               )}
-              {registration.status === 'CONFIRMED' &&
+              {confirmed &&
                 (registration.channel === 'ONLINE' ? (
-                  event.onlineUrl && safeWebUrl(event.onlineUrl) ? (
+                  onlineJoinUrl ? (
                     <a
                       className='mt-4 inline-flex type-label-lg text-brand underline'
-                      href={event.onlineUrl}
+                      href={onlineJoinUrl}
                       target='_blank'
                       rel='noreferrer'
                     >

@@ -25,7 +25,13 @@ export default function StudyManageSchedulePage() {
     <>
       <ScreenSpecRegistrar spec={MANAGE_SPEC} />
       <ScreenSpecRegistrar spec={SCHEDULE_SPEC} />
-      <ScheduleManager study={study} group={group} canEdit={canEdit} onDirtyChange={setDirty} />
+      <ScheduleManager
+        study={study}
+        group={group}
+        calendarLocale={locale === 'en' ? 'en' : 'ko'}
+        canEdit={canEdit}
+        onDirtyChange={setDirty}
+      />
     </>
   );
 }

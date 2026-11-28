@@ -1,0 +1,11 @@
+{
+  "shots": [
+    {
+      "story": "crew-apply-event",
+      "name": "calendar-confirmed-event",
+      "title": "참가 확정자의 행사 일정 저장",
+      "path": "/proto/core/ko/events/preview-event-live",
+      "scrollTo": "[data-anno=\"event-apply:4\"]"
+    }
+  ]
+}

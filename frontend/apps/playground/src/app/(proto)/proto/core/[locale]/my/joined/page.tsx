@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
+import { CalendarSubscription } from '@core/components/CalendarSubscription';
 import { SegmentTabs } from '@core/components/SegmentTabs';
 import { meetingWindow, meetingsOf } from '@core/lib/attendance';
 import { bookScore, myAttendanceBook, type MyAttendanceBook } from '@core/lib/attendance-book';
@@ -171,11 +172,14 @@ function WeekStrip({
         <h2 className='type-title-md'>
           {thisWeek ? '이번 주 일정 ' : '주간 일정 '} <span className='tnum font-semibold text-fg-muted'>{range}</span>
         </h2>
-        <div className='flex items-center gap-2'>
+        <div className='flex max-w-full flex-wrap items-center gap-x-2 gap-y-1'>
           <p data-anno='1-1-1' className='type-label-sm text-fg-secondary'>
             {locale === 'ko' ? '내 시간대: ' : 'My time zone: '}
             {scheduleZoneTitle(wallTz, locale)}
           </p>
+          <Suspense fallback={null}>
+            <CalendarSubscription studies={studies} locale={locale} />
+          </Suspense>
           <div className='flex items-center gap-3'>
             <IconButton variant='tertiary' size='sm' aria-label='이전 주' onClick={onPrev} icon={<ChevronLeft />} />
             <IconButton variant='tertiary' size='sm' aria-label='다음 주' onClick={onNext} icon={<ChevronRight />} />
