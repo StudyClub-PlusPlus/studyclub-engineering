@@ -2,7 +2,7 @@
 
 대상: stage API (`backend-develop`). 스펙 [timezone](../../specs/timezone/spec.md) §6 · §7 · §10, PRD [시간대 확장](../../01-planning/stories/timezone-expansion/PRD.md) §9. 스테이지의 테스트 계정만 쓴다. 백오피스 API 는 ADMIN 계정, 사용자 사이트 API 는 크루 계정 또는 비로그인으로 부른다. 토큰 값이나 실제 회원 정보는 결과 · 캡처에 기록하지 않는다.
 
-stage 는 Flyway 가 꺼져 있다. 시작 전에 V68 의 이관(아래 `TZ-MIGRATE-*`)을 손으로 한 번 돌렸는지 확인한다.
+stage 는 Flyway 가 꺼져 있다. 시작 전에 V71 의 이관(아래 `TZ-MIGRATE-*`)을 손으로 한 번 돌렸는지 확인한다.
 
 | ID | 절차 | 기대 결과 |
 |---|---|---|

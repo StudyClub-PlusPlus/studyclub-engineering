@@ -29,7 +29,7 @@ BE PR 하나다. 스펙 §5 가 후속 PR 로 미룬 회차 · 행사 · 알림 
 - [x] T009 `Study` — `timezone` 필드 · `changeTimezone` · `timezone()` 삭제, `canApply(...)` 추가. `StudyTimezone` 삭제
 - [x] T010 [P] `Account.adminDisplayTimeZone` · `changeAdminDisplayTimeZone` — `backend/domain/src/main/java/com/studyclub/domain/account/Account.java`
 - [x] T011 [P] `EventDraft` 검증 → `TimeZoneIds.normalize`, `EventLimits.TIME_ZONES` 삭제 — `backend/domain/src/main/java/com/studyclub/domain/event/`
-- [x] T012 `V68__timezone_expansion.sql` — 컬럼 2 · 테이블 1 · 이관(최신 모집 회차, `RECRUIT_DEADLINE_AT` 불변) — `backend/domain/src/main/resources/db/migration/`. `./backend/scripts/check-migration-versions.sh`
+- [x] T012 `V71__timezone_expansion.sql` — 컬럼 2 · 테이블 1 · 이관(최신 모집 회차, `RECRUIT_DEADLINE_AT` 불변) — `backend/domain/src/main/resources/db/migration/`. `./backend/scripts/check-migration-versions.sh`
 - [x] T013 단위 테스트 — `RecruitmentTimeZonesTest` · `StudyRecruitmentTest`(지역 교체 diff) · `StudyTest`(`canApply`, 시간대 추정 테스트 삭제) · `ClubEventTest`(전 IANA · 오프셋 거부 · 정규화)
 
 ## Phase 3: api 공통
@@ -65,7 +65,7 @@ BE PR 하나다. 스펙 §5 가 후속 PR 로 미룬 회차 · 행사 · 알림 
 - [x] T030 통합 — `AdminMemberTimeZoneIntegrationTest` · `AdminDisplayTimeZoneIntegrationTest` · `StudyDeadlineTimeZoneIntegrationTest`, 단위 `MemberTimeZoneCandidateServiceTest`(TTL · 무효화 · 503)
 - [x] T031 통합 갱신 — `StudyListIntegrationTest`(OR 필터 · 후보) · `AdminStudyCrudIntegrationTest`(모집 시간대 · 날짜 환산) · `AdminStudyListIntegrationTest` · `AdminStudyQueryIntegrationTest` · `AccountProfileIntegrationTest` · `AccountOnboardingIntegrationTest` · `AdminStudyGroupUpdateIntegrationTest` · `AdminClubEventIntegrationTest` · `StudyServiceTest` · `StudyThumbnailIntegrationTest`(시그니처)
 - [x] T032 대시보드 — `CrewTimeZoneDistributionTest` · `DashboardTimeZoneResolverTest` · `AdminStatsIntegrationTest` · `AdminStatsServiceTest`
-- [x] T033 `cd backend && ./gradlew check` — 통과 (api 1343 · domain 291+). V68 이관 SQL 은 H2(MySQL 모드)로 따로 돌려 최신 회차 · `both` 소문자 · NULL · 마감 불변을 확인했고, MySQL 문법은 `backend-migration-check` CI 가 본다
+- [x] T033 `cd backend && ./gradlew check` — 통과 (api 1343 · domain 291+). V71 이관 SQL 은 H2(MySQL 모드)로 따로 돌려 최신 회차 · `both` 소문자 · NULL · 마감 불변을 확인했고, MySQL 문법은 `backend-migration-check` CI 가 본다
 
 ## Phase 8: 문서
 

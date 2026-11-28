@@ -161,7 +161,7 @@ Playground `time-zone-rules` · POL §날짜·시간과 정합:
 
 ---
 
-## 4. 스키마 변경 (V68)
+## 4. 스키마 변경 (V71)
 
 ### 4.1. `ACCOUNT`
 

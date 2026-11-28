@@ -1,4 +1,4 @@
--- V68 — 시간대 확장 (specs/timezone/spec.md §4, docs/erd/ACCOUNT.md · STUDY_RECRUITMENT.md · STUDY_RECRUITMENT_ZONE.md)
+-- V71 — 시간대 확장 (specs/timezone/spec.md §4, docs/erd/ACCOUNT.md · STUDY_RECRUITMENT.md · STUDY_RECRUITMENT_ZONE.md)
 -- STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT 은 바꾸지 않는다 — 레거시 마감은 저장된 UTC 로만 판정한다 (§4.5 A안).
 -- STUDY.TIMEZONE 은 지우지 않는다. 아래 이관이 읽고 나면 앱은 더 쓰지 않는다 (읽기 전용 · 폐기 예정).
 

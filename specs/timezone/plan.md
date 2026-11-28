@@ -55,7 +55,7 @@
 
 ## 마이그레이션
 
-`beta` 최신은 `V67` → **`V68__timezone_expansion.sql`**. 열린 PR #556(`V68` · `V69` · `V70`) · Draft #553(`V68`)과 번호가 겹친다 — 머지 순서대로 번호를 다시 맞춘다(PR 본문 「머지 전 확인」).
+`beta`에 머지된 행사 메일 #556이 `V68`~`V70`을 사용하므로 시간대 확장은 **`V71__timezone_expansion.sql`**을 사용한다. 스터디 신청 알림 #553은 `V72`를 사용한다.
 
 1. `ACCOUNT.ADMIN_DISPLAY_TIME_ZONE VARCHAR(64) NULL`
 2. `STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE VARCHAR(16) NOT NULL DEFAULT 'unset'`
@@ -78,7 +78,7 @@ stage 는 Flyway 가 꺼져 있어(Hibernate `update`) 1~3 은 엔티티로 생�
 ## 구현 순서
 
 1. common — `time` 패키지 5개 + 라벨 TSV · 라이선스, 에러 코드 `TIME_ZONE_CANDIDATES_UNAVAILABLE`
-2. domain — `RecruitmentTimeZoneMode`(+ 컨버터) · `RecruitmentTimeZones` · `StudyRecruitmentZone` · `StudyRecruitment` 변경 · `Account.adminDisplayTimeZone` · `Study` 정리 · `EventDraft` · `EventLimits`, `V68`
+2. domain — `RecruitmentTimeZoneMode`(+ 컨버터) · `RecruitmentTimeZones` · `StudyRecruitmentZone` · `StudyRecruitment` 변경 · `Account.adminDisplayTimeZone` · `Study` 정리 · `EventDraft` · `EventLimits`, `V71`
 3. api 공통 — `TimeZoneValidator` · 온보딩 · 프로필 · 반 정규화, `DisplayTimeZoneResolver`, `MemberTimeZonesChanged`
 4. api 신규 — `member-time-zones` (캐시 · 무효화 · 503), `display-time-zone`
 5. api 스터디 — 요청 · 응답 · DAO · 서비스 · 필터 후보
@@ -110,5 +110,5 @@ stage 는 Flyway 가 꺼져 있어(Hibernate `update`) 1~3 은 엔티티로 생�
 ## 리스크
 
 - **FE 동시 배포** — `timezone` 필드 · Query 가 사라져 옛 화면은 시간대를 못 그린다. 기존 UTC 필드는 남겨 날짜 표시는 깨지지 않는다
-- **stage 이관** — Flyway off 라 V68 의 이관 4 를 손으로 돌리기 전까지 stage 스터디는 전부 `unset`
-- **마이그레이션 번호** — #556 · #553 과 `V68` 충돌. 먼저 머지되는 쪽 기준으로 다시 매긴다
+- **stage 이관** — Flyway off 라 V71 의 이관 4 를 손으로 돌리기 전까지 stage 스터디는 전부 `unset`
+- **마이그레이션 번호** — 행사 메일 `V68`~`V70`, 시간대 확장 `V71`, 스터디 신청 알림 `V72`로 구분한다

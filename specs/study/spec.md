@@ -1,6 +1,6 @@
 # 스터디 API Spec
 
-> **시간대 확장 (2026-11-27 BE 반영, V68):** 모집 시간대·목록 필터·시각 표시는 [timezone/spec.md](../timezone/spec.md) 가 정본이다. `timezone` 필드·Query(`KST`/`PST`/`BOTH`)는 **삭제**했다 — 호환 없이 바로 바꾼다(timezone 부록 A). 데이터는 최신 모집 회차의 `STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE` + [`STUDY_RECRUITMENT_ZONE`](../../docs/erd/STUDY_RECRUITMENT_ZONE.md), `STUDY.TIMEZONE` 은 읽기 전용 · 폐기 예정.
+> **시간대 확장 (2026-11-27 BE 반영, V71):** 모집 시간대·목록 필터·시각 표시는 [timezone/spec.md](../timezone/spec.md) 가 정본이다. `timezone` 필드·Query(`KST`/`PST`/`BOTH`)는 **삭제**했다 — 호환 없이 바로 바꾼다(timezone 부록 A). 데이터는 최신 모집 회차의 `STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE` + [`STUDY_RECRUITMENT_ZONE`](../../docs/erd/STUDY_RECRUITMENT_ZONE.md), `STUDY.TIMEZONE` 은 읽기 전용 · 폐기 예정.
 >
 > - **요청** (등록 · 수정, 사이트 · 백오피스): `recruitmentTimeZones: { mode: unset|all|selected, zones: IANA[] }`. `recruitDeadline` · `startAt` 은 ISO 순간 또는 날짜(`YYYY-MM-DD`) — 날짜면 Query `displayTimeZone` 기준 마감 23:59:59 · 시작 00:00 을 UTC 로. 백오피스는 `displayTimeZone` → 저장된 헤더 → 프로필 → 서울, 사이트는 프로필 → `displayTimeZone` → 서울 (timezone §3.4 · §7)
 > - **응답** (목록 · 상세 · 백오피스 목록): `recruitmentTimeZones` · `recruitmentTimeZoneLabel` · `recruitDeadlineFormatted`(`FormattedInstant` + `dDay`) · `startAtFormatted` · 최상위 `displayTimeZone`. 사이트 목록 · 상세는 `canApply` 도 준다. 기존 UTC 필드(`recruitDeadlineAt` · `startAt`)는 그대로
@@ -705,7 +705,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
   키를 빼면 그대로 둔다. 나머지 필드는 `null` 이면 바꾸지 않는다
 - **정원은 최신 모집 회차의 `STUDY_RECRUITMENT.RECRUITMENT_CAPACITY` 에 저장한다** (V26 에서 `STUDY.CAPACITY` 를 옮기고 삭제).
   목록 응답·목록 단계 필터(JPQL)·상세의 모집 상태 판정이 모두 같은 회차의 정원과 신청 수를 비교한다. 모집 회차가 없으면 정원 수정은 404 다
-- `recruitmentTimeZones` 는 최신 모집 회차에 저장한다(V68). 남은 지역 행은 두고 빠진 지역만 지운다. `STUDY.TIMEZONE` 에는 더 쓰지 않는다
+- `recruitmentTimeZones` 는 최신 모집 회차에 저장한다(V71). 남은 지역 행은 두고 빠진 지역만 지운다. `STUDY.TIMEZONE` 에는 더 쓰지 않는다
 - 마감을 보내지 않은 수정은 `displayTimeZone` 이 달라도 저장된 마감 UTC 를 바꾸지 않는다 (PRD §6)
 - 운영 콘솔(정보 탭)은 **바뀐 칸만** 보낸다. 마감이 지난 스터디의 다른 칸을 고칠 때 지난 `recruitDeadline` 을 다시 보내면 400 이다
 - 프론트엔드 사용처: `frontend/apps/back-office-front/src/features/studies/StudyInfoTab.tsx` (DELETE 도 같은 파일) — 호출은 `features/studies/queries.ts` `useUpdateStudy`. `/api/admin/studies/{studyId}` 로 옮긴다

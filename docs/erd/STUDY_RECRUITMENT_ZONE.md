@@ -25,5 +25,5 @@
 - `RECRUITMENT_TZ_MODE = selected` 이면 1행 이상, `unset` · `all` 이면 0행 — 앱(`RecruitmentTimeZones`)이 지킨다
 - 같은 오프셋의 다른 지역(서울 · 도쿄)은 합치지 않는다
 
-## 이관 (V68)
+## 이관 (V71)
 `STUDY.TIMEZONE` 을 스터디별 최신(ID 최대) 모집 회차로 옮겼다. `KST` → `Asia/Seoul`, `PST` → `America/Los_Angeles`, `BOTH` → 둘 다. NULL 은 행을 만들지 않는다(`unset`).
