@@ -6,6 +6,7 @@ import com.studyclub.notification.Notification;
 import com.studyclub.notification.NotificationRepository;
 import com.studyclub.notification.ResendSkipReason;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -25,6 +26,7 @@ public class NotificationResendService {
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientAccounts recipientAccounts;
     private final StudyApplicationNotificationStates applicationStates;
+    private final ClubEventNotificationStates clubEventStates;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public NotificationResendResponse resend(List<Long> requestedIds) {
@@ -38,7 +40,8 @@ public class NotificationResendService {
         }
 
         Set<Long> existingAccountIds = recipientAccounts.existingIds(rows);
-        Set<Long> stateChangedIds = applicationStates.changedIds(rows);
+        Set<Long> stateChangedIds = new HashSet<>(applicationStates.changedIds(rows));
+        stateChangedIds.addAll(clubEventStates.stateChangedIds(rows));
         List<Long> accepted = new ArrayList<>();
         List<NotificationResendResponse.Skipped> skipped = new ArrayList<>();
         for (Notification row : rows) {

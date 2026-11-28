@@ -1,6 +1,7 @@
 import { analyticsHandlers } from "./analytics";
 import { registerHandlers, type MockHandlerGroup } from "../utils";
 import { accountsHandlers } from "./accounts";
+import { adminEventsHandlers } from "./admin-events";
 import { adminStatsHandlers } from "./admin-stats";
 import { attendanceHandlers, adminAttendanceSummaryHandlers } from "./attendance";
 import { meDiscordHandlers, discordLinkHandlers } from "./discord";
@@ -10,12 +11,14 @@ import { studyNoticesHandlers } from "./notices";
 import { notificationTemplatesHandlers } from "./notification-templates";
 import { notificationsHandlers } from "./notifications";
 import { adminParticipantsHandlers } from "./participants";
+import { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from "./retros";
 import { rolePermissionsHandlers } from "./role-permissions";
 import {
   studiesHandlers,
   adminStudiesHandlers,
   adminStudyProgramsHandlers,
 } from "./studies";
+import { eventsHandlers, myEventsHandlers } from "./events";
 
 export { registerHandlers, type MockHandlerGroup } from "../utils";
 export {
@@ -25,6 +28,7 @@ export {
 } from "./studies";
 export { accountsHandlers, mockAdminAccounts } from "./accounts";
 export { adminStatsHandlers } from "./admin-stats";
+export { adminEventsHandlers, resetMockEvents } from "./admin-events";
 export {
   meDiscordHandlers,
   discordLinkHandlers,
@@ -44,9 +48,12 @@ export {
 } from "./notification-templates";
 export { notificationsHandlers, resetMockNotifications } from "./notifications";
 export { studyNoticesHandlers, resetMockNotices } from "./notices";
+export { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from "./retros";
 
 export const mockHandlerGroups: MockHandlerGroup[] = [
   analyticsHandlers,
+  eventsHandlers,
+  myEventsHandlers,
   studiesHandlers,
   adminStudiesHandlers,
   adminStudyProgramsHandlers,
@@ -57,12 +64,16 @@ export const mockHandlerGroups: MockHandlerGroup[] = [
   meStudiesHandlers,
   studyMeetingsHandlers,
   studyNoticesHandlers,
+  meetingRetroMeHandlers,
+  meetingRetroHandlers,
+  adminRetrosHandlers,
   attendanceHandlers,
   adminAttendanceSummaryHandlers,
   adminParticipantsHandlers,
   notificationTemplatesHandlers,
   notificationsHandlers,
   adminStatsHandlers,
+  adminEventsHandlers,
 ];
 
 export const handlers = mockHandlerGroups.flatMap((group) =>

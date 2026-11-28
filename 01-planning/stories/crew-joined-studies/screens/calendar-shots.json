@@ -1,0 +1,25 @@
+{
+  "shots": [
+    {
+      "story": "crew-joined-studies",
+      "name": "calendar-connect",
+      "title": "스터디룸에서 연동할 일정 확인",
+      "path": "/proto/core/ko/my/joined",
+      "click": [
+        "구글 캘린더 연동"
+      ]
+    },
+    {
+      "story": "crew-joined-studies",
+      "name": "calendar-connected",
+      "title": "연동 계정과 해제 안내",
+      "path": "/proto/core/ko/my/joined?calendarExample=connected"
+    },
+    {
+      "story": "crew-joined-studies",
+      "name": "calendar-denied",
+      "title": "권한 거절 후 연동 안내",
+      "path": "/proto/core/ko/my/joined?calendarExample=denied"
+    }
+  ]
+}

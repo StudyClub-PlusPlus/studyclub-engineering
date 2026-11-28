@@ -21,6 +21,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** 백엔드 `errorCode`. 같은 상태 코드 안에서 화면이 다르게 움직여야 할 때(409 여러 종류) 분기에 쓴다. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -44,6 +46,14 @@ function messageOf(body: unknown, status: number): string {
   return `요청에 실패했습니다 (${status})`;
 }
 
+function codeOf(body: unknown): string | undefined {
+  if (body && typeof body === 'object') {
+    const code = (body as { errorCode?: unknown }).errorCode;
+    if (typeof code === 'string') return code;
+  }
+  return undefined;
+}
+
 export async function http<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const request: RequestInit = {
     cache: 'no-store',
@@ -54,6 +64,8 @@ export async function http<T>(path: string, schema: z.ZodType<T>, init?: Request
   if (res.status === 401) {
     const refreshed = await fetch('/api/auth/refresh', { method: 'POST', signal: init?.signal });
     if (refreshed.ok) res = await fetch(`${API_BASE}${path}`, request);
+    // 갱신 장애를 원래의 401로 숨기면 QueryCache가 로그아웃까지 실행한다.
+    else if (refreshed.status !== 401) res = refreshed;
   }
   const text = await res.text();
   let body: unknown = null;
@@ -62,7 +74,7 @@ export async function http<T>(path: string, schema: z.ZodType<T>, init?: Request
   } catch (error) {
     if (res.ok) throw new ApiResponseError(error);
   }
-  if (!res.ok) throw new ApiError(res.status, messageOf(body, res.status));
+  if (!res.ok) throw new ApiError(res.status, messageOf(body, res.status), codeOf(body));
   const result = schema.safeParse(body);
   if (!result.success) throw new ApiResponseError(result.error);
   return result.data;
