@@ -78,6 +78,18 @@ export function EventDetailView({
   const [focusReceipt, setFocusReceipt] = useState(0);
 
   const myRegistration = event.myRegistration;
+  const onlineGuidance =
+    myRegistration?.status === 'CONFIRMED' && myRegistration.channel === 'ONLINE'
+      ? myRegistration.onlineLinkVisible && myRegistration.onlineUrl
+        ? locale === 'ko'
+          ? '내 신청 내역에서 온라인 참여 링크를 확인해 주세요.'
+          : 'Find your online join link under My application.'
+        : locale === 'ko'
+          ? '참여 링크는 운영진이 추후 안내해 드려요.'
+          : 'Join link will follow.'
+      : locale === 'ko'
+        ? '참가 확정 후 참여 링크를 확인할 수 있어요.'
+        : 'Join link appears after you are confirmed.';
   const currentZone = zoneOverride || displayTimeZone;
   const channels = eventChannels(event.format);
   const statusLabel = DISPLAY_STATUS_LABEL[event.displayStatus]?.[locale] ?? event.displayStatus;
@@ -308,11 +320,7 @@ export function EventDetailView({
                 <CardRow
                   icon={Video}
                   title={locale === 'ko' ? '온라인' : 'Online'}
-                  body={
-                    locale === 'ko'
-                      ? '참가 확정 후 참여 링크를 확인할 수 있어요.'
-                      : 'Join link appears after you are confirmed.'
-                  }
+                  body={onlineGuidance}
                 />
               )}
             </dl>

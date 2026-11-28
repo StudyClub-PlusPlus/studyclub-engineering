@@ -21,5 +21,6 @@
 | EVENT-MAIL-08 | 참가 불가 템플릿을 모두 지우고 참가 불가 처리 | 처리는 성공, 메일은 없음, 운영 장애 채널에 「행사 자동 메일 템플릿 없음」 WARN (같은 행사는 10분에 한 번) |
 | EVENT-MAIL-09 | 수신자 1,000 · 5,000 · 20,000명 행사에 보내기 (M7) | 예약 저장 시간과 그동안 같은 행사 신청 · 취소의 대기 시간 · 오류를 재서 PR 에 남긴다 |
 | EVENT-MAIL-10 | 한 행사에 보낸 `Idempotency-Key` 를 다른 행사 보내기에 다시 쓰기 · 제목에 `{{notice}}` 가 있는 템플릿으로 긴 안내 내용 보내기 | 둘 다 400 `INVALID_INPUT` (`Idempotency-Key:` · `notice:` 로 시작하는 메시지). 메일 이력이 늘지 않는다. 미리보기는 200 |
+| EVENT-MAIL-11 | 시작·종료가 같은 시간대 약어인 행사의 메일을 미리보고 발송 | 일정 끝에 약어가 한 번만 표시된다. 서머타임 전환을 가로질러 약어가 달라지는 일정은 양쪽 약어를 유지한다. 기존 발송 이력은 바뀌지 않는다 |
 
 로컬 회귀 테스트는 `AdminClubEventRegistrationIntegrationTest` · `ClubEventEndSettlementIntegrationTest` · `AdminClubEventMailIntegrationTest` · `ClubEventRegistrationEmailIntegrationTest` · `AdminNotificationIntegrationTest` 에 있다.
