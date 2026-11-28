@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
   return pageMetadata({
     locale,
     path: '/studies',
-    title: m('studies.title', locale),
+    title: m('seo.studies_title', locale),
     description: m('seo.studies_description', locale),
   });
 }
