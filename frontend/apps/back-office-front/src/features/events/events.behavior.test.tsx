@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EventConsole } from '@/features/events/EventConsole';
 import { EventCreateDialog } from '@/features/events/EventCreateDialog';
+import { EventEditor } from '@/features/events/EventEditor';
 import { useIdempotencyKey } from '@/features/events/queries';
 import type { EventDetail, EventRegistrationPage } from '@/features/events/types';
 import { ApiError, http } from '@/lib/http';
@@ -387,8 +388,14 @@ describe('행사 등록', () => {
     fireEvent.change(screen.getByLabelText(/행사명/), { target: { value: '새 행사' } });
     fireEvent.change(screen.getByLabelText(/한 줄 소개/), { target: { value: '소개' } });
     fireEvent.change(screen.getByLabelText(/모집 상세/), { target: { value: '본문' } });
-    fireEvent.change(screen.getByLabelText(/행사 시작/), { target: { value: '2099-12-05T19:00' } });
-    fireEvent.change(screen.getByLabelText(/신청 마감/), { target: { value: '2099-12-03T19:00' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /행사 시작 날짜/ }), { target: { value: '2099-12-05' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: /행사 시작 날짜/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /행사 시작 시각/ }), { target: { value: '19:00' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: /행사 시작 시각/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /신청 마감 날짜/ }), { target: { value: '2099-12-03' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: /신청 마감 날짜/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /신청 마감 시각/ }), { target: { value: '19:00' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: /신청 마감 시각/ }));
   }
   const postKeys = () =>
     httpMock.mock.calls
@@ -427,5 +434,24 @@ describe('행사 등록', () => {
     await user.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(postKeys()).toHaveLength(4));
     expect(postKeys()[3]).not.toBe(postKeys()[2]);
+  });
+});
+
+
+describe('행사 일정 입력', () => {
+  it('공통 날짜·시각 선택기로 편집해도 시작·종료·마감 시각을 정확히 저장한다', () => {
+    const onSubmit = vi.fn();
+    render(<EventEditor detail={detail({ startsAt: '2099-12-05T10:00:00Z', endsAt: '2099-12-05T12:00:00Z', deadlineAt: '2099-12-03T10:00:00Z' })} submitting={false} onSubmit={onSubmit} />);
+    expect(screen.getAllByRole('button', { name: /달력 열기/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /시각 목록 열기/ })).toHaveLength(3);
+    expect(screen.getByRole('textbox', { name: /행사 시작 날짜/ })).toHaveValue('2099-12-05');
+    expect(screen.getByRole('textbox', { name: /행사 시작 시각/ })).toHaveValue('19:00');
+    const endTime = screen.getByRole('textbox', { name: /행사 종료.*시각/ });
+    fireEvent.change(endTime, { target: { value: '22:15' } });
+    fireEvent.blur(endTime);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      startsAt: '2099-12-05T10:00:00Z', endsAt: '2099-12-05T13:15:00.000Z', deadlineAt: '2099-12-03T10:00:00Z',
+    }));
   });
 });

@@ -80,12 +80,38 @@ const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
 const BODY_FORMAT_HELP = 'HTML과 일반 텍스트를 입력할 수 있습니다.';
+const EVENT_TEMPLATE_HELP = '같은 알림 조건에서는 가장 먼저 등록된 템플릿 한 개를 사용합니다.';
+const EVENT_VARIABLE_HELP = '{{nickname}} 닉네임, {{eventTitle}} 행사명, {{eventSchedule}} 일정, {{channel}} 참여 방식.';
 
 /**
  * 조건별 안내. 치환 변수는 서버가 그 조건의 알림을 만들 때 넣는 값이고, 영향(`stopEffect`)은 그 조건에 템플릿이 하나도 없을 때 서버가 하는 일이다
  * (specs/notification/spec.md). 서버에 조건이 늘면 여기에 한 줄을 더한다 — 모르는 조건은 안내 없이 일반 문구만 보인다.
  */
 const CONDITION_GUIDE: Record<string, { bodyHelp: string; stopEffect: string }> = {
+  EVENT_ANNOUNCEMENT: {
+    bodyHelp: `${EVENT_VARIABLE_HELP} {{participation}} 참여 안내, {{notice}} 운영진 안내 내용(본문 필수). ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '행사 안내 메일을 보낼 수 없습니다.',
+  },
+  EVENT_CANCELLATION: {
+    bodyHelp: `{{nickname}} 닉네임, {{eventTitle}} 행사명, {{notice}} 취소 안내 내용(본문 필수). ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '행사 취소 안내 메일을 보낼 수 없습니다. 행사 취소 처리는 유지됩니다.',
+  },
+  EVENT_REGISTRATION_CONFIRMED: {
+    bodyHelp: `${EVENT_VARIABLE_HELP} {{participation}} 참여 안내. ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '참가 확정 메일이 나가지 않습니다. 참가 확정 처리는 유지됩니다.',
+  },
+  EVENT_REGISTRATION_PENDING: {
+    bodyHelp: `${EVENT_VARIABLE_HELP} ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '확인 대기 메일이 나가지 않습니다. 신청 접수는 유지됩니다.',
+  },
+  EVENT_REGISTRATION_DECLINED: {
+    bodyHelp: `${EVENT_VARIABLE_HELP} ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '참가 불가 메일이 나가지 않습니다. 참가 불가 처리는 유지됩니다.',
+  },
+  EVENT_REGISTRATION_CANCELLED: {
+    bodyHelp: `${EVENT_VARIABLE_HELP} ${EVENT_TEMPLATE_HELP} ${BODY_FORMAT_HELP}`,
+    stopEffect: '신청 취소 메일이 나가지 않습니다. 신청 취소 처리는 유지됩니다.',
+  },
   USER_REGISTERED: {
     bodyHelp: `{{nickname}} 으로 닉네임 삽입. ${BODY_FORMAT_HELP}`,
     stopEffect: '새로 가입한 회원에게 웰컴 메일이 나가지 않습니다.',
@@ -115,6 +141,9 @@ export type DeleteImpact = { message: string; severe: boolean };
  */
 export function deleteImpact(eventType: string, sameConditionCount: number): DeleteImpact | null {
   if (sameConditionCount > 1) {
+    if (eventType.startsWith('EVENT_')) {
+      return { message: '삭제 후 남은 템플릿 중 가장 먼저 등록된 양식 한 개를 사용합니다.', severe: false };
+    }
     return {
       message: `이 템플릿의 메일만 더 이상 나가지 않습니다. 같은 조건의 다른 템플릿 ${sameConditionCount - 1}개는 계속 나갑니다.`,
       severe: false,
@@ -139,9 +168,13 @@ export function moveImpact(eventType: string, label: string, sameConditionCount:
  * 저장되는 이벤트 코드는 이 선택이 정하고, 화면에 적는 이름은 목록과 같은 `eventLabel` 한 곳에서 온다.
  * 백엔드에 이벤트가 있는 조건만 둔다. 회원 탈퇴는 BE 이벤트가 생길 때 코드 한 줄을 더하고 `labels.ts` 에 이름을 단다.
  * 스터디 공지도 둔다 — 시드된 템플릿을 지우면 메일을 포함한 공지가 막히는데, 선택지가 없으면 화면에서 다시 만들 길이 없다.
- * 이미 템플릿이 있는 조건도 고를 수 있다 — 같은 조건에 템플릿을 여럿 두면 그 조건이 생길 때 모두 나간다.
+ * 행사 조건은 가장 먼저 등록된 양식 하나만 사용한다.
  */
-const SELECTABLE_EVENTS = ['USER_REGISTERED', 'STUDY_NOTICE', 'FEEDBACK_REPLIED'];
+const SELECTABLE_EVENTS = [
+  'USER_REGISTERED', 'STUDY_NOTICE', 'FEEDBACK_REPLIED',
+  'EVENT_ANNOUNCEMENT', 'EVENT_CANCELLATION', 'EVENT_REGISTRATION_CONFIRMED',
+  'EVENT_REGISTRATION_PENDING', 'EVENT_REGISTRATION_DECLINED', 'EVENT_REGISTRATION_CANCELLED',
+];
 
 export const TEMPLATE_CONDITIONS: { value: string; label: string }[] = SELECTABLE_EVENTS.map((value) => ({
   value,

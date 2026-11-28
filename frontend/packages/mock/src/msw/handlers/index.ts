@@ -1,7 +1,7 @@
 import { analyticsHandlers } from "./analytics";
 import { registerHandlers, type MockHandlerGroup } from "../utils";
 import { accountsHandlers } from "./accounts";
-import { adminEventsHandlers } from "./events";
+import { adminEventsHandlers } from "./admin-events";
 import { adminStatsHandlers } from "./admin-stats";
 import { attendanceHandlers, adminAttendanceSummaryHandlers } from "./attendance";
 import { meDiscordHandlers, discordLinkHandlers } from "./discord";
@@ -11,6 +11,7 @@ import { studyNoticesHandlers } from "./notices";
 import { notificationTemplatesHandlers } from "./notification-templates";
 import { notificationsHandlers } from "./notifications";
 import { adminParticipantsHandlers } from "./participants";
+import { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from "./retros";
 import { rolePermissionsHandlers } from "./role-permissions";
 import {
   studiesHandlers,
@@ -26,7 +27,7 @@ export {
 } from "./studies";
 export { accountsHandlers, mockAdminAccounts } from "./accounts";
 export { adminStatsHandlers } from "./admin-stats";
-export { adminEventsHandlers, resetMockEvents } from "./events";
+export { adminEventsHandlers, resetMockEvents } from "./admin-events";
 export {
   meDiscordHandlers,
   discordLinkHandlers,
@@ -46,6 +47,7 @@ export {
 } from "./notification-templates";
 export { notificationsHandlers, resetMockNotifications } from "./notifications";
 export { studyNoticesHandlers, resetMockNotices } from "./notices";
+export { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from "./retros";
 
 export const mockHandlerGroups: MockHandlerGroup[] = [
   analyticsHandlers,
@@ -59,6 +61,9 @@ export const mockHandlerGroups: MockHandlerGroup[] = [
   meStudiesHandlers,
   studyMeetingsHandlers,
   studyNoticesHandlers,
+  meetingRetroMeHandlers,
+  meetingRetroHandlers,
+  adminRetrosHandlers,
   attendanceHandlers,
   adminAttendanceSummaryHandlers,
   adminParticipantsHandlers,

@@ -16,7 +16,7 @@ type StudyBaseProps = {
 type BookmarkSource = 'card_landing' | 'card_list' | 'detail' | 'saved_page';
 
 /** 디스코드 연동을 마친 화면 — 온보딩 디스코드 단계 · 신청 전 연동 창 · 마이페이지 디스코드 줄 */
-export type DiscordLinkSource = 'onboarding' | 'apply_gate' | 'my_page';
+export type DiscordLinkSource = 'onboarding' | 'apply_gate' | 'my_page' | 'apply_nickname_refresh';
 
 /** 디스코드 연동 실패 사유 — 팝업 단계(cancelled·popup_blocked)와 연동 API 단계(나머지) */
 export type DiscordConnectFailReason =
@@ -141,6 +141,14 @@ export type AnalyticsEvent =
   | { name: 'Study Presenter Registered'; props: { study_id: string; meeting_id: string; slot: 1 | 2 } }
   | { name: 'Study Presenter Unregistered'; props: { study_id: string; meeting_id: string; slot: 1 | 2 } }
   | { name: 'Study Discord Opened'; props: { study_id: string } }
+  | {
+      name: 'Meeting Retro Submitted';
+      props: { study_id: string; meeting_id: string; is_edit: boolean; has_feeling: boolean };
+    }
+  | {
+      name: 'Meeting Retro Liked';
+      props: { study_id: string; meeting_id: string; section: 'good' | 'improve' | 'feeling' };
+    }
 
   // ── My page ──────────────────────────────────────────────────────────────────
   | { name: 'My Discord Connected'; props: { source: DiscordLinkSource } }

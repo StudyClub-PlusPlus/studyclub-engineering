@@ -48,7 +48,7 @@ type PageSeo = {
   path?: string;
   title: string;
   description: string;
-  /** OG 이미지 절대 URL 또는 metadataBase 기준 상대경로. 없으면 사이트 기본 OG 사용 */
+  /** OG 이미지 절대 URL 또는 metadataBase 기준 상대경로. 없으면 로케일 기본 공유 카드(`/{locale}/opengraph-image`) */
   image?: string;
   /** 색인 대상이 아닌 페이지(로그인·내 정보 등) */
   noindex?: boolean;
@@ -75,6 +75,11 @@ export function pageMetadata({
 }: PageSeo): Metadata {
   const alternates = alternatesFor(locale, path);
   const canonical = `${SITE_URL}/${locale}${normalize(path)}`;
+  // 쪽이 openGraph 를 따로 주면 레이아웃의 og:image 를 물려받지 못한다(Next 는 openGraph 를 통째로 덮는다).
+  // 그래서 이미지가 없는 쪽에도 로케일 기본 공유 카드를 직접 건다.
+  const images = [image ?? `/${locale}/opengraph-image`];
+  // og:title 은 template 을 안 거친다. 공유 카드에 「스터디」 한 단어만 뜨지 않게 브랜드를 붙인다.
+  const shareTitle = titleAbsolute ? title : `${title} · ${SITE_NAME}`;
   return {
     title: titleAbsolute ? { absolute: title } : title,
     description,
@@ -86,15 +91,15 @@ export function pageMetadata({
       siteName: SITE_NAME,
       locale: locale === 'ko' ? 'ko_KR' : 'en_US',
       url: canonical,
-      title,
+      title: shareTitle,
       description,
-      ...(image ? { images: [image] } : {}),
+      images,
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: shareTitle,
       description,
-      ...(image ? { images: [image] } : {}),
+      images,
     },
   };
 }

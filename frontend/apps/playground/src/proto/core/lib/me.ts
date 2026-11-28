@@ -1,8 +1,12 @@
 'use client';
 
 import { seedMyAttendance } from '@core/lib/attendance';
+import { getUser } from '@core/lib/auth';
 import { resolveDisplayZone } from '@core/lib/schedule-timezone';
 import type { MemberRegion } from '@studyclub/types';
+
+import { saveMemberTimeZone } from '@/proto/lib/member-timezone-store';
+
 
 /**
  * 로그인한 회원의 개인 데이터 — 관심 스터디·스터디 신청·거주 지역.
@@ -68,6 +72,8 @@ export type Application = {
   status: ApplicationStatus;
   /** 신청 당시 거주 지역. 가능 시간을 어느 시간대로 적었는지 여기서 결정된다. */
   region: MemberRegion;
+  /** 제출 당시 요일 답변의 기준 시간대. */
+  timeZone?: string;
   /** 참여 가능한 요일. 예: `mon`, `wed`. */
   cells?: string[];
   motivation?: string;
@@ -86,7 +92,7 @@ export function getApplication(studyId: string): Application | undefined {
  */
 export function addApplication(app: Application) {
   if (getApplication(app.studyId)) return;
-  writeJSON(APPLICATION_KEY, [...getApplications(), app]);
+  writeJSON(APPLICATION_KEY, [...getApplications(), { ...app, timeZone: app.timeZone ?? getTimeZone() }]);
 }
 
 export function cancelApplication(studyId: string) {
@@ -108,9 +114,7 @@ export function getRegion(): MemberRegion {
 }
 
 /**
- * 나의 시간대. 회차 시각을 이 기준으로 적고, 반도 이 값으로 갈린다.
- *
- * 지역(`MemberRegion`)은 여기서 파생한다 — 두 값을 따로 저장하면 한쪽만 고쳐져 어긋난다.
+ * 회원의 표시 시간대. 모집 권역·소속 반·기존 신청 답변은 변경하지 않는다.
  */
 export function getTimeZone(): string {
   const saved = readJSON<string>(ZONE_KEY, '');
@@ -118,9 +122,9 @@ export function getTimeZone(): string {
   return resolveDisplayZone(saved, browser);
 }
 
-export function setTimeZone(zone: string) {
+export function setTimeZone(zone: string, email = getUser()?.email) {
   writeJSON(ZONE_KEY, zone);
-  setRegion(zone === 'Asia/Seoul' ? 'KR' : 'NA');
+  if (email) saveMemberTimeZone(email, zone);
   window.dispatchEvent(new Event('sc:timezone-change'));
 }
 
@@ -207,7 +211,7 @@ export function setDiscordNickname(nickname: string) {
  */
 const SEED_KEY = 'sc_demo_seed';
 /** 더미 내용을 바꾸면 올린다 — 이미 한 번 열어본 브라우저에도 새 더미가 들어간다. */
-const SEED_VERSION = 12;
+const SEED_VERSION = 13;
 
 /** A newly registered preview member must not inherit the demo member's studies or Discord. */
 export function resetMemberData() {
@@ -235,6 +239,8 @@ export function seedDemoData() {
       accepted('ai-paper-study', '2026-08-11'),
       accepted('claude-code-source-study', '2026-07-20'),
       accepted('python-pandas-ml-coding', '2026-08-20'),
+      // 클럽 — 진행 중인 얼리버드 기수. 끝까지 남으면 다음 기수로 이어진다 (POL-0012)
+      accepted('early-bird-g3', '2026-08-25'),
       // 참여 종료 — 완주 / 참여 중단(배지는 "참여 종료")
       accepted('leetcode150-2026', '2026-02-03'),
       accepted('sql-for-data-analysis', '2025-11-12'),

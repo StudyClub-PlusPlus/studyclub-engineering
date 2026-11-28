@@ -41,6 +41,12 @@ export const STATUS_OPTIONS = (['PENDING', 'PROCESSING', 'SENT', 'FAILED'] as co
 const EVENT_LABEL: Record<string, string> = {
   USER_REGISTERED: '회원가입',
   FEEDBACK_REPLIED: '문의 회신',
+  EVENT_ANNOUNCEMENT: '행사 안내',
+  EVENT_CANCELLATION: '행사 취소 안내',
+  EVENT_REGISTRATION_CONFIRMED: '행사 참가 확정',
+  EVENT_REGISTRATION_PENDING: '행사 확인 대기',
+  EVENT_REGISTRATION_DECLINED: '행사 참가 불가',
+  EVENT_REGISTRATION_CANCELLED: '행사 신청 취소',
   // 네비게이터가 반 팀원에게 보낸 공지 메일 (specs/study-notice). 템플릿은 시드로 두되, 지웠을 때 다시 만들 수 있도록 추가 팝업의 선택지에도 둔다
   STUDY_NOTICE: '스터디 공지',
 };

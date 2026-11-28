@@ -42,4 +42,11 @@ describe('pageMetadata', () => {
     const md = pageMetadata({ locale: 'en', path: '/studies/foo', title: 'Foo', description: 'bar' });
     expect(md.openGraph?.url).toBe('https://studyclub.life/en/studies/foo');
   });
+
+  it('이미지를 안 넘겨도 og:image · twitter:image 가 로케일 기본 카드로 붙는다', () => {
+    const md = pageMetadata({ locale: 'ko', path: '/studies', title: '스터디', description: '설명' });
+    expect(md.openGraph?.images).toEqual(['/ko/opengraph-image']);
+    expect(md.twitter?.images).toEqual(['/ko/opengraph-image']);
+    expect(md.openGraph?.title).toBe('스터디 · StudyClub');
+  });
 });

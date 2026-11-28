@@ -372,6 +372,30 @@ describe('비었을 때와 못 읽었을 때', () => {
 });
 
 describe('한 건 재발송', () => {
+
+  it('행사 신청 상태가 바뀌어 재발송이 제외되면 실패로 오인하지 않고 최신 상태를 표시한다', async () => {
+    let requested = false;
+    httpMock.mockImplementation(async (path, schema, init) => {
+      const url = new URL(path, 'http://test');
+      if (url.pathname === '/api/admin/notification-templates') return TEMPLATES;
+      if (init?.method === 'POST') {
+        requested = true;
+        return schema!.parse({ accepted: [], skipped: [{ id: 7, reason: 'STATE_CHANGED' }] });
+      }
+      return schema!.parse({
+        items: [row({ id: 7, eventType: 'EVENT_REGISTRATION_CONFIRMED', status: 'FAILED', sentAt: null, canResend: !requested })],
+        total: 1, offset: 0, limit: 20,
+      });
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '재발송' }));
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith('다시 보낼 수 있는 건이 없어 아무것도 보내지 않았습니다.'));
+    expect(screen.queryByRole('button', { name: '재발송' })).not.toBeInTheDocument();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(listCalls().some((path) => path.includes('ids=7'))).toBe(true);
+  });
+
+
   it('서버가 canResend 라고 한 줄에만 아이콘이 선다 — 상태 문구로 화면이 다시 판정하지 않는다', async () => {
     fakeServer([
       row({ id: 3, status: 'FAILED', sentAt: null, canResend: true }),

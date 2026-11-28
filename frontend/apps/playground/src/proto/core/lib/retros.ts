@@ -1,8 +1,9 @@
 'use client';
 
 import { meetingWindow, meetingsOf } from '@core/lib/attendance';
-import { isKickoff, meetingLabel, type ProtoMeeting } from '@core/lib/meetings';
+import { dateWithDow, isKickoff, meetingLabel, wallParts, type ProtoMeeting } from '@core/lib/meetings';
 import { ME_ID, participantsOf, type Participant } from '@core/lib/schedule-board';
+import { zoneAbbreviation } from '@core/lib/schedule-timezone';
 import type { Study } from '@studyclub/types';
 
 /**
@@ -69,7 +70,7 @@ export type Retro = RetroAnswers & {
   liked: Record<RetroSection, boolean>;
 };
 
-/** 회차 한 줄의 회고 상태 — 스터디 일정 회고 칸과 회고 탭 머리가 쓴다. */
+/** 회차 한 줄의 회고 상태 — 회고 탭 머리와 회고 탭 점이 쓴다. */
 export type RetroMeetingStatus = {
   meeting: ProtoMeeting;
   label: string;
@@ -81,6 +82,8 @@ export type RetroMeetingStatus = {
   open: boolean;
   /** 내가 썼는가. */
   mine: boolean;
+  /** 내가 이 회차 회고를 쓸 사람인가 — 그날 반 명부에 있었나. 명부에 없는 캡틴은 false. */
+  iWrite: boolean;
   /** 이 회차 회고를 쓸 사람 — 그날 반에 있던 참여자. */
   targets: number;
   written: number;
@@ -114,6 +117,37 @@ function write(studyId: string, meetingId: string, patch: (m: MeetingStore) => M
   store[studyId] = study;
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    // 저장 실패해도 화면 동작은 막지 않는다
+  }
+}
+
+/* ── 캡틴의 명부 여부 (프로토 가정) ───────────────────────────────────── */
+
+const CAPTAIN_ROSTER_KEY = 'sc_retro_captain_on_roster';
+
+/**
+ * 프로토 가정 — 담당 캡틴이 그 반 명부에 있는가. 기본은 있다(스터디를 만들 때 명부에 들어간다).
+ * 검토 도구로 「명부에 없음」으로 바꿔 쓰지 않는 캡틴을 본다.
+ * TODO(api): 서버는 명부(STUDY_PARTICIPANT)에 있으면 participantId 를 준다 — 명부에 없는 캡틴은 null
+ */
+export function captainOnRoster(studyId: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = localStorage.getItem(CAPTAIN_ROSTER_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    return map[studyId] ?? true;
+  } catch {
+    return true;
+  }
+}
+
+export function setCaptainOnRoster(studyId: string, on: boolean): void {
+  try {
+    const raw = localStorage.getItem(CAPTAIN_ROSTER_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    map[studyId] = on;
+    localStorage.setItem(CAPTAIN_ROSTER_KEY, JSON.stringify(map));
   } catch {
     // 저장 실패해도 화면 동작은 막지 않는다
   }
@@ -168,10 +202,25 @@ function deadlineOf(study: Study, list: ProtoMeeting[], i: number): Date {
   return new Date(meetingWindow(study, list[i]).end.getTime() + LAST_MEETING_GRACE_DAYS * 86_400_000);
 }
 
-/** 그 회차 시작 때 반에 있던 참여자 — 그전에 참여를 중단한 사람은 뺀다. 캡틴은 미팅 참여자가 아니라 뺀다. */
+/**
+ * 그 회차 시작 때 반 명부에 있던 참여자 — 그전에 참여를 중단한 사람은 뺀다.
+ * 캡틴도 명부에 있으면 넣는다. 명부에 없는 캡틴은 뺀다.
+ */
 function targetsOf(study: Study, m: ProtoMeeting, people = participantsOf(study)): Participant[] {
   const start = meetingWindow(study, m).start.getTime();
-  return people.filter((p) => p.role !== 'captain' && (!p.left || new Date(p.left.at).getTime() >= start));
+  const captainIn = captainOnRoster(study.id);
+  return people.filter(
+    (p) => (p.role !== 'captain' || captainIn) && (!p.left || new Date(p.left.at).getTime() >= start),
+  );
+}
+
+/**
+ * 회고를 쓸 사람 후보 — `members` 를 주면 그 사람들(백오피스에서 고른 반의 크루)만.
+ * TODO(api): 회고는 반의 회차에 붙는다 — 서버는 groupId 로 그 반의 회차 · 참여자를 준다. 프로토는 스터디 회차를 같이 쓴다
+ */
+function peopleOf(study: Study, members?: readonly string[]): Participant[] {
+  const people = participantsOf(study);
+  return members ? people.filter((p) => members.includes(p.id)) : people;
 }
 
 /** 가정 — 다른 참여자는 끝난 회차마다 열에 여섯 꼴로 썼다. 내 회고는 가장 최근에 끝난 회차만 비워 둔다. */
@@ -179,12 +228,12 @@ function seededWrote(meetingId: string, authorId: string): boolean {
   return seed(`${meetingId}|${authorId}`) % 10 < 6;
 }
 
-export function retroStatuses(study: Study, now = new Date()): RetroMeetingStatus[] {
+export function retroStatuses(study: Study, now = new Date(), members?: readonly string[]): RetroMeetingStatus[] {
   const list = regularOf(study);
   const store = read()[study.id] ?? {};
   const endedIds = list.filter((m) => meetingWindow(study, m).end.getTime() <= now.getTime()).map((m) => m.id);
   const latestEnded = endedIds[endedIds.length - 1];
-  const people = participantsOf(study);
+  const people = peopleOf(study, members);
   return list.map((m, i) => {
     const ended = meetingWindow(study, m).end.getTime() <= now.getTime();
     const deadline = deadlineOf(study, list, i);
@@ -199,21 +248,27 @@ export function retroStatuses(study: Study, now = new Date()): RetroMeetingStatu
       deadline,
       open: ended && now.getTime() < deadline.getTime(),
       mine: ended && mine,
+      iWrite,
       targets: targets.length,
       written: others + (ended && mine ? 1 : 0),
     };
   });
 }
 
-export function retroStatusOf(study: Study, meetingId: string, now = new Date()): RetroMeetingStatus | undefined {
-  return retroStatuses(study, now).find((s) => s.meeting.id === meetingId);
+export function retroStatusOf(
+  study: Study,
+  meetingId: string,
+  now = new Date(),
+  members?: readonly string[],
+): RetroMeetingStatus | undefined {
+  return retroStatuses(study, now, members).find((s) => s.meeting.id === meetingId);
 }
 
 /** 한 회차의 회고 목록 — 내 회고가 맨 앞, 나머지는 쓴 순서. */
-export function retrosOf(study: Study, meetingId: string, now = new Date()): Retro[] {
-  const status = retroStatusOf(study, meetingId, now);
+export function retrosOf(study: Study, meetingId: string, now = new Date(), members?: readonly string[]): Retro[] {
+  const status = retroStatusOf(study, meetingId, now, members);
   if (!status?.ended) return [];
-  return buildRetros(study, status, targetsOf(study, status.meeting));
+  return buildRetros(study, status, targetsOf(study, status.meeting, peopleOf(study, members)));
 }
 
 /** 회차 상태와 쓸 사람을 이미 구했으면 이걸 부른다 — 모아보기가 회차마다 다시 구하지 않게. */
@@ -274,11 +329,16 @@ function buildRetros(study: Study, status: RetroMeetingStatus, people: Participa
 }
 
 /** 아직 안 쓴 참여자 — 쓴 사람만 보이면 누가 빠졌는지 모른다. */
-export function missingOf(study: Study, meetingId: string, now = new Date()): { id: string; name: string }[] {
-  const status = retroStatusOf(study, meetingId, now);
+export function missingOf(
+  study: Study,
+  meetingId: string,
+  now = new Date(),
+  members?: readonly string[],
+): { id: string; name: string }[] {
+  const status = retroStatusOf(study, meetingId, now, members);
   if (!status?.ended) return [];
-  const wrote = new Set(retrosOf(study, meetingId, now).map((r) => r.authorId));
-  return targetsOf(study, status.meeting)
+  const wrote = new Set(retrosOf(study, meetingId, now, members).map((r) => r.authorId));
+  return targetsOf(study, status.meeting, peopleOf(study, members))
     .filter((p) => !wrote.has(p.id))
     .map((p) => ({ id: p.id, name: p.id === ME_ID ? `${p.name} (나)` : p.name }));
 }
@@ -308,9 +368,11 @@ export function saveMyRetro(
   meetingId: string,
   answers: RetroAnswers,
   now = new Date(),
-): { ok: true } | { ok: false; reason: 'NOT_ENDED' | 'CLOSED' | 'INVALID' } {
+): { ok: true } | { ok: false; reason: 'NOT_ENDED' | 'CLOSED' | 'INVALID' | 'FORBIDDEN' } {
   const status = retroStatusOf(study, meetingId, now);
   if (!status?.ended) return { ok: false, reason: 'NOT_ENDED' };
+  // 서버와 같다 — 명부에 없으면(명부에 없는 캡틴) 403
+  if (!status.iWrite) return { ok: false, reason: 'FORBIDDEN' };
   if (!status.open) return { ok: false, reason: 'CLOSED' };
   if (Object.keys(validateRetro(answers)).length > 0) return { ok: false, reason: 'INVALID' };
   const clean = { good: answers.good.trim(), improve: answers.improve.trim(), feeling: answers.feeling.trim() };
@@ -336,10 +398,20 @@ export function retroHref(locale: string, studyId: string | number, meetingId?: 
   return meetingId ? `${base}?meeting=${encodeURIComponent(meetingId)}` : base;
 }
 
-export function shortDateTime(iso: string): string {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+/**
+ * `11.20 22:00` — 보는 사람의 시간대 벽시계로. 브라우저 시간대가 아니라 프로필(백오피스는 표시 기준) 시간대를 넘긴다.
+ * `withZone` 이면 일정표처럼 약칭을 붙인다 — `11.20 22:00 EST`.
+ */
+export function shortDateTime(iso: string, zone: string, withZone = false): string {
+  const at = new Date(iso);
+  const { date, time } = wallParts(at, zone);
+  const [, m, d] = date.split('-');
+  return `${m}.${d} ${time}${withZone ? ` ${zoneAbbreviation(zone, at)}` : ''}`;
+}
+
+/** `2026-11-20 (금)` — 회차 시작 순간을 보는 사람의 시간대로 옮긴 날짜. `meeting.date` 는 반 시간대 기준이라 그대로 쓰지 않는다. */
+export function retroMeetingDate(study: Study, meeting: ProtoMeeting, zone: string): string {
+  return dateWithDow(wallParts(meetingWindow(study, meeting).start, zone).date);
 }
 
 /* ── 백오피스 모아보기 ─────────────────────────────────────────────────── */
@@ -350,6 +422,8 @@ export type RetroRow = {
   meetingNo: number;
   meetingLabel: string;
   meetingDate: string;
+  /** 회차 시작 순간(UTC) — 날짜는 보는 쪽 시간대로 옮겨 보인다. `meetingDate` 는 반 시간대 기준. */
+  meetingStartAt: string;
   authorId: string;
   authorName: string;
   /** 작성 기한이 지났는가 — 작성률은 기한 지난 줄만 센다. 기한 전 미작성은 아직 쓸 수 있다. */
@@ -373,6 +447,7 @@ export function retroRowsOf(study: Study, now = new Date()): RetroRow[] {
         meetingNo: s.meeting.no,
         meetingLabel: s.label,
         meetingDate: s.meeting.date,
+        meetingStartAt: meetingWindow(study, s.meeting).start.toISOString(),
         authorId: p.id,
         // 표 칸이 좁아 디스코드 구분 없는 닉네임 — 줄은 회차 · 스터디와 함께 보여 동명이인을 가린다
         authorName: p.nickname ?? p.name,
