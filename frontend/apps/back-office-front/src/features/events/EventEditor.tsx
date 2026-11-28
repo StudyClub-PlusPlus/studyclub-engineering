@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker } from '@studyclub/ui';
+import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker, TimeZonePicker } from '@studyclub/ui';
 
 import {
   emptyEventForm,
@@ -192,21 +192,18 @@ export function EventEditor({
             error={errorOf('description')}
             onChange={(e) => set('description', e.target.value)}
           />
-          <Select
+          <TimeZonePicker
             label='기준 시간대'
+            size='md'
             value={values.timeZone}
+            options={EVENT_ZONES}
+            disabled={readOnly}
             error={errorOf('timeZone')}
-            onChange={(e) => {
-              set('timeZone', e.target.value);
+            onChange={(zone) => {
+              set('timeZone', zone);
               setPicked({});
             }}
-          >
-            {EVENT_ZONES.map((z) => (
-              <option key={z.value} value={z.value}>
-                {z.label}
-              </option>
-            ))}
-          </Select>
+          />
           <div className='grid gap-4 sm:grid-cols-2'>
             {dateField(
               'startsAt',
