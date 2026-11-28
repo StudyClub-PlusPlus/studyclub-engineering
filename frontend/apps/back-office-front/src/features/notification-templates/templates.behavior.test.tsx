@@ -94,6 +94,49 @@ describe('알림 템플릿 화면', () => {
     toastErrorMock.mockClear();
   });
 
+
+  it('행사 알림 여섯 종류를 선택할 수 있고 삭제한 취소 안내 템플릿을 다시 등록한다', async () => {
+    fakeServer([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /템플릿 추가/ }));
+    const dialog = screen.getByRole('dialog');
+    for (const name of ['행사 안내', '행사 취소 안내', '행사 참가 확정', '행사 확인 대기', '행사 참가 불가', '행사 신청 취소']) {
+      expect(within(dialog).getByRole('option', { name })).toBeInTheDocument();
+    }
+    fireEvent.change(within(dialog).getByLabelText(/알림 조건/), { target: { value: 'EVENT_CANCELLATION' } });
+    fireEvent.change(within(dialog).getByLabelText(/제목/), { target: { value: '[StudyClub] {{eventTitle}} 취소 안내' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /본문/ }), { target: { value: '<p>{{notice}}</p>' } });
+    expect(within(dialog).getByText(/가장 먼저 등록된 템플릿 한 개/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: '추가' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByRole('button', { name: '행사 취소 안내' })).toBeInTheDocument();
+    expect(JSON.parse(String(callsOf('POST')[0]![2]?.body))).toEqual({
+      eventType: 'EVENT_CANCELLATION', subject: '[StudyClub] {{eventTitle}} 취소 안내', body: '<p>{{notice}}</p>',
+    });
+  });
+
+  it('마지막 행사 취소 안내 템플릿을 삭제하면 취소 처리 자체는 유지되고 메일만 막힌다고 알린다', async () => {
+    fakeServer([tpl({ eventType: 'EVENT_CANCELLATION' })]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '행사 취소 안내' }));
+    await screen.findByLabelText(/제목/);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '템플릿 삭제' }));
+    expect(within(dialog).getByText(/행사 취소 안내 메일을 보낼 수 없습니다/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/행사 취소 처리는 유지됩니다/)).toBeInTheDocument();
+  });
+
+  it('같은 행사 조건에 템플릿이 여럿 있어도 모두 발송된다고 안내하지 않는다', async () => {
+    fakeServer([tpl({ id: 1, eventType: 'EVENT_ANNOUNCEMENT' }), tpl({ id: 2, eventType: 'EVENT_ANNOUNCEMENT' })]);
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: '행사 안내' }))[0]);
+    await screen.findByLabelText(/제목/);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '템플릿 삭제' }));
+    expect(within(dialog).getByText(/남은 템플릿 중 가장 먼저 등록된 양식 한 개/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/다른 템플릿.*계속 나갑니다/)).not.toBeInTheDocument();
+  });
+
   it('열은 알림 조건 · 채널 · 제목 · 마지막 수정이다', async () => {
     fakeServer([tpl()]);
     renderPage();
@@ -623,7 +666,7 @@ describe('알림 템플릿 화면', () => {
     const options = within(dialog)
       .getAllByRole('option')
       .map((o) => o.textContent);
-    expect(options).toEqual(['회원가입', '스터디 공지', '문의 회신']);
+    expect(options).toEqual(['회원가입', '스터디 공지', '문의 회신', '행사 안내', '행사 취소 안내', '행사 참가 확정', '행사 확인 대기', '행사 참가 불가', '행사 신청 취소']);
   });
 
   it('지운 스터디 공지 템플릿은 추가 팝업에서 조건을 골라 다시 만든다', async () => {
