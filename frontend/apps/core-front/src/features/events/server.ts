@@ -3,6 +3,8 @@ import type { StudyclubEvent } from '@studyclub/types';
 
 import { eventListSchema, type ApiEventListItem } from '@/features/events/response-schema';
 
+import { FEATURES } from '@/lib/features';
+
 const API_BASE = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
 
 /** 공개 행사 목록 — 서버 렌더용. 실패 시 빈 배열. */
@@ -34,7 +36,8 @@ export function getArchiveEvents(): StudyclubEvent[] {
 
 /** mock 행사 (랜딩 카드 등) — API 연결 전과 동일. */
 export async function getEvents(): Promise<StudyclubEvent[]> {
-  return getArchiveEvents();
+  if (!FEATURES.EVENTS) return [];
+  return getArchiveEvents().sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.id.localeCompare(b.id));
 }
 
 export async function getEvent(id: string): Promise<StudyclubEvent | null> {
