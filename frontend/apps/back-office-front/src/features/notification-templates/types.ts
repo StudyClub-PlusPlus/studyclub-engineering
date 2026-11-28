@@ -116,6 +116,10 @@ const CONDITION_GUIDE: Record<string, { bodyHelp: string; stopEffect: string }> 
     bodyHelp: `{{nickname}} 으로 닉네임 삽입. ${BODY_FORMAT_HELP}`,
     stopEffect: '새로 가입한 회원에게 웰컴 메일이 나가지 않습니다.',
   },
+  STUDY_APPLICATION_RECEIVED: {
+    bodyHelp: `{{studyTitle}} 스터디 이름, {{applicationsUrl}} 신청자 확인 링크를 삽입할 수 있습니다. ${BODY_FORMAT_HELP}`,
+    stopEffect: '담당 캡틴에게 새 스터디 신청 메일이 나가지 않습니다. 스터디 신청은 계속 접수되며 운영 경고가 남습니다.',
+  },
   FEEDBACK_REPLIED: {
     bodyHelp: `{{nickname}} 으로 닉네임, {{feedbackUrl}} 로 답변 확인 링크를 삽입할 수 있습니다. ${BODY_FORMAT_HELP}`,
     stopEffect: '문의에 첫 답변을 등록할 수 없습니다. 이미 등록한 답변 수정은 가능합니다.',
@@ -176,7 +180,7 @@ export function moveImpact(eventType: string, label: string, sameConditionCount:
  * 행사 조건은 가장 먼저 등록된 양식 하나만 사용한다.
  */
 const SELECTABLE_EVENTS = [
-  'USER_REGISTERED', 'STUDY_NOTICE', 'FEEDBACK_REPLIED',
+  'USER_REGISTERED', 'STUDY_NOTICE', 'FEEDBACK_REPLIED', 'STUDY_APPLICATION_RECEIVED',
   'EVENT_ANNOUNCEMENT', 'EVENT_CANCELLATION', 'EVENT_REGISTRATION_CONFIRMED',
   'EVENT_REGISTRATION_PENDING', 'EVENT_REGISTRATION_DECLINED', 'EVENT_REGISTRATION_CANCELLED',
 ];

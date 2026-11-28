@@ -15,6 +15,8 @@ public enum NotificationEventType {
      * (specs/web-push/spec.md).
      */
     ADMIN_PUSH,
+    /** 담당 캡틴에게 새 신청을 알린다. REFERENCE_ID 는 STUDY_APPLICATION.ID 다. */
+    STUDY_APPLICATION_RECEIVED,
     /** 캡틴의 행사 안내 메일. REFERENCE_ID 는 {@code EVENT_MAIL.ID}. */
     EVENT_ANNOUNCEMENT,
     /** 캡틴의 행사 취소 안내 메일. REFERENCE_ID 는 {@code EVENT_MAIL.ID}. */

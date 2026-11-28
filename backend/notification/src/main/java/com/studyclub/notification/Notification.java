@@ -307,7 +307,7 @@ public class Notification extends BaseEntity {
     /**
      * 이 건을 지금 재발송할 수 없는 이유. 없으면(비어 있으면) 재발송할 수 있다 — 목록의 {@code canResend} 와 재발송 접수가 <b>같은 메서드</b>를
      * 쓴다. 판정 재료는 호출자가 같은 쿼리로 읽은 값이다: {@code existingAccountIds} 는 지금 남아 있는 계정 ID, {@code
-     * stateChangedIds} 는 행사 · 신청 상태가 바뀌어 다시 보낼 수 없는 행사 메일 행의 ID.
+     * stateChangedIds} 는 행사·신청 상태나 담당 캡틴이 바뀌어 다시 보낼 수 없는 알림 행의 ID.
      *
      * <p>{@code RECIPIENT_USER_ID} 가 없는 건(운영 공용 발송 등)은 계정과 무관하므로 계정 검사를 건너뛴다. 계정 검사가 상태 검사보다 먼저다.
      */

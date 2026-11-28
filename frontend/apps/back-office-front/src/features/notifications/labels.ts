@@ -41,6 +41,7 @@ export const STATUS_OPTIONS = (['PENDING', 'PROCESSING', 'SENT', 'FAILED'] as co
 const EVENT_LABEL: Record<string, string> = {
   USER_REGISTERED: '회원가입',
   FEEDBACK_REPLIED: '문의 회신',
+  STUDY_APPLICATION_RECEIVED: '스터디 신청 알림',
   EVENT_ANNOUNCEMENT: '행사 안내',
   EVENT_CANCELLATION: '행사 취소 안내',
   EVENT_REGISTRATION_CONFIRMED: '행사 참가 확정',
