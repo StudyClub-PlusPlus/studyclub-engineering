@@ -2,7 +2,6 @@ import { events as archiveEventsData } from '@studyclub/mock';
 import type { StudyclubEvent } from '@studyclub/types';
 
 import { eventListSchema, type ApiEventListItem } from '@/features/events/response-schema';
-
 import { FEATURES } from '@/lib/features';
 
 const API_BASE = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
