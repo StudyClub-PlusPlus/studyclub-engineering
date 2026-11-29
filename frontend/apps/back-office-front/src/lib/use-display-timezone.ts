@@ -1,28 +1,107 @@
-import { useSyncExternalStore } from 'react';
+'use client';
 
-import { getUser } from '@/features/auth/auth';
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { isNamedTimeZone } from '@studyclub/utils';
+import { z } from 'zod';
+
+import { getUser, setUserTimeZone } from '@/features/auth/auth';
+import { http } from '@/lib/http';
 
 export const FALLBACK_TIME_ZONE = 'Asia/Seoul';
-
-function profileZone(): string {
-  const zone = getUser()?.timeZone;
-  if (!zone) return FALLBACK_TIME_ZONE;
+const path = '/api/admin/me/display-time-zone';
+const response = z.object({ timeZone: z.string().nullable(), profileTimeZone: z.string().nullable() });
+const key = (id: number) => `bo_display_timezone:${id}`;
+const change = 'bo:display-time-zone';
+let pinned: { id: number; zone: string } | undefined;
+function subscribe(listener: () => void) {
+  window.addEventListener(change, listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener(change, listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+export function getDisplayTimeZone(): string {
+  if (typeof window === 'undefined') return FALLBACK_TIME_ZONE;
+  const user = getUser();
+  if (!user) return FALLBACK_TIME_ZONE;
+  if (pinned?.id === user.id) return pinned.zone;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return zone;
+    const saved = user && localStorage.getItem(key(user.id));
+    if (isNamedTimeZone(saved)) return saved;
+    if (isNamedTimeZone(user?.timeZone)) return user.timeZone;
+    const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (isNamedTimeZone(device)) return device;
   } catch {
-    return FALLBACK_TIME_ZONE;
+    /* Storage or device settings unavailable. */
+  }
+  return FALLBACK_TIME_ZONE;
+}
+export function useDisplayTimeZone(): string {
+  return useSyncExternalStore(subscribe, getDisplayTimeZone, () => FALLBACK_TIME_ZONE);
+}
+export async function saveDisplayTimeZone(zone: string) {
+  const user = getUser();
+  if (!user || !isNamedTimeZone(zone)) throw new Error('시간대를 저장할 수 없습니다.');
+  const result = await http(path, response, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeZone: zone }),
+  });
+  if (getUser()?.id !== user.id) return;
+  localStorage.setItem(key(user.id), result.timeZone ?? zone);
+  window.dispatchEvent(new Event(change));
+}
+export async function syncProfileTimeZone(): Promise<void> {
+  const user = getUser();
+  if (!user) return;
+  try {
+    const result = await http(path, response);
+    if (getUser()?.id !== user.id) return;
+    if (!localStorage.getItem(key(user.id)) && isNamedTimeZone(result.timeZone))
+      localStorage.setItem(key(user.id), result.timeZone);
+    setUserTimeZone(result.profileTimeZone);
+    window.dispatchEvent(new Event(change));
+  } catch {
+    /* Keep the last available setting. */
   }
 }
+export function ProfileTimeZoneSync() {
+  useEffect(() => {
+    void syncProfileTimeZone();
+  }, []);
+  return null;
+}
 
-const noSubscription = () => () => {};
-
-/**
- * 백오피스가 시각을 읽고 쓰는 기준 시간대 (IANA ID) — 로그인 때 받은 운영자 프로필 시간대(세션 user 의 `timeZone`), 없으면 서울.
- * 브라우저 시간대는 쓰지 않는다: 같은 운영자가 다른 곳에서 열어도 화면마다 기준이 같아야 한다.
- * 반 시간대가 본질인 일정 표·출석은 이 값 대신 반 시간대를 쓴다.
- * 프로필을 바꾸면 다시 로그인한 뒤부터 반영된다. 서버 렌더에서는 세션을 모르므로 서울로 그린다.
- */
-export function useDisplayTimeZone(): string {
-  return useSyncExternalStore(noSubscription, profileZone, () => FALLBACK_TIME_ZONE);
+const locks = new Set<symbol>();
+const lockEvent = 'bo:display-time-zone-lock';
+export function useLockDisplayTimeZone(locked: boolean) {
+  useEffect(() => {
+    if (!locked) return;
+    const token = Symbol();
+    const user = getUser();
+    if (!locks.size && user) pinned = { id: user.id, zone: getDisplayTimeZone() };
+    locks.add(token);
+    window.dispatchEvent(new Event(lockEvent));
+    return () => {
+      locks.delete(token);
+      if (!locks.size) {
+        pinned = undefined;
+        window.dispatchEvent(new Event(change));
+      }
+      window.dispatchEvent(new Event(lockEvent));
+    };
+  }, [locked]);
+}
+function subscribeLocks(listener: () => void) {
+  window.addEventListener(lockEvent, listener);
+  return () => window.removeEventListener(lockEvent, listener);
+}
+export function useIsDisplayTimeZoneLocked() {
+  return useSyncExternalStore(
+    subscribeLocks,
+    () => locks.size > 0,
+    () => false,
+  );
 }

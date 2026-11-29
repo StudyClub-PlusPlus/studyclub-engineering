@@ -10,7 +10,7 @@ describe('StudyDetailResponse wire contract', () => {
     const fixture = studyDetailFixture();
     expect(apiStudyDetailSchema.parse(fixture)).toEqual(fixture);
   });
-  it.each(['programId', 'programTitle', 'timezone', 'discordLinked'] as const)(
+  it.each(['programId', 'programTitle', 'recruitmentTimeZones', 'discordLinked'] as const)(
     'rejects an omitted %s rather than letting an incomplete detail reach the page',
     (field) => {
       const fixture: Record<string, unknown> = { ...studyDetailFixture() };

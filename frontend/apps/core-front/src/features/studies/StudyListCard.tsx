@@ -7,6 +7,7 @@ import { StudyCard } from '@studyclub/ui';
 import { CalendarClock, Globe, Rocket } from 'lucide-react';
 
 import { recruitBadge, studyStartValue, studyTimezoneLabel } from '@/features/studies/recruit';
+import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 
@@ -31,7 +32,8 @@ export function StudyListCard({
   index?: number;
   source?: 'landing' | 'studies_list';
 }) {
-  const badge = recruitBadge(study, locale);
+  const now = useDeadlineClock(study.recruitDeadlineAt);
+  const badge = recruitBadge(study, locale, now);
   const details = [
     ...(study.schedule ? [{ icon: CalendarClock, label: t(study.schedule, locale) }] : []),
     { icon: Globe, label: studyTimezoneLabel(study, locale) },

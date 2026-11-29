@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Meeting, ScheduleGroup } from '@/features/schedule/meetings';
+import { AddMeetingDialog } from '@/features/schedule/AddMeetingDialog';
 import { ScheduleTable } from '@/features/schedule/ScheduleTable';
 
 const group: ScheduleGroup = { id: '3', title: '목요일반', time: { weekdays: [4], time: '20:00', tz: 'Asia/Seoul' } };
@@ -21,6 +22,16 @@ const meeting = (id: string, no: number, scheduledAt: string, started?: boolean)
 });
 
 describe('일정 표', () => {
+  it('회차 시작 시각의 약칭은 입력한 날짜의 서머타임을 따른다', () => {
+    const london = { ...group, time: { ...group.time, tz: 'Europe/London' } };
+    render(<AddMeetingDialog group={london} existing={[]} onAdd={vi.fn()} onCancel={vi.fn()} />);
+    const day = screen.getByRole('textbox', { name: /일자/ });
+    fireEvent.change(day, { target: { value: '2099-01-15' } });
+    expect(screen.getByRole('textbox', { name: '시작 시각 (GMT)' })).toBeVisible();
+    fireEvent.change(day, { target: { value: '2099-07-15' } });
+    expect(screen.getByRole('textbox', { name: /시작 시각 \((?:BST|UTC\+01:00)\)/ })).toBeVisible();
+  });
+
   it('서버가 시작했다고 한 회차는 시각이 안 됐어도 고치거나 지우지 않는다 — 디스코드에서 일찍 시작', () => {
     render(
       <ScheduleTable

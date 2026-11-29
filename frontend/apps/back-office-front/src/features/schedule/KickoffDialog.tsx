@@ -1,12 +1,16 @@
 'use client';
 
+import { useState } from 'react';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, DatePicker, Modal, TimePicker } from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
+import { FoldField } from './FoldField';
 import { kickoffSchema, type KickoffValues } from '@/features/schedule/form-schemas';
 import { DEFAULT_TIME, isKickoff, type Meeting, type ScheduleGroup } from '@/features/schedule/meetings';
 import { addDaysYmd, dayLabel, wallParts, zoneLabel, zoneTitle } from '@/features/schedule/time';
+import { resolveDateField } from '@/lib/wall-time';
 
 /**
  * 「킥오프 정하기」(없을 때) · 「킥오프 수정」(있을 때) — 반의 0회차를 캡틴이 정한다 (spec 결정 11, share 10-22).
@@ -24,7 +28,7 @@ export function KickoffDialog({
   group: ScheduleGroup;
   existing: Meeting[];
   onCancel: () => void;
-  onSave: (input: { date: string; time: string }, label: string) => void;
+  onSave: (input: { date: string; time: string; scheduledAt: string }, label: string) => void;
 }) {
   const tz = group.time.tz;
   const current = existing.find(isKickoff);
@@ -46,7 +50,12 @@ export function KickoffDialog({
     },
   });
   const { date, time } = watch();
-  const submit = handleSubmit(({ date, time }) => onSave({ date, time }, `${dayLabel(date)} ${time}`));
+  const [picked, setPicked] = useState('');
+  const resolved = resolveDateField(date + 'T' + time, tz, { savedIso: current?.scheduledAt, pickedIso: picked });
+  const inputInstant = resolved.iso ? new Date(resolved.iso) : undefined;
+  const submit = handleSubmit(() => {
+    if (resolved.iso) onSave({ date, time, scheduledAt: resolved.iso }, dayLabel(date) + ' ' + time);
+  });
   function change(field: keyof KickoffValues, value: string) {
     setValue(field, value, { shouldDirty: true });
     if (isSubmitted) void trigger();
@@ -57,7 +66,7 @@ export function KickoffDialog({
       open
       onClose={onCancel}
       title={current ? '킥오프 수정' : '킥오프 정하기'}
-      description={`${group.title} · ${zoneTitle(tz)} 기준`}
+      description={`${group.title} · ${zoneTitle(tz, inputInstant)} 기준`}
       footer={
         <>
           <Button variant='secondary' onClick={onCancel}>
@@ -81,13 +90,16 @@ export function KickoffDialog({
             onChange={(value) => change('date', value)}
           />
           <TimePicker
-            label={`시작 시각 (${zoneLabel(tz)})`}
+            label={`시작 시각 (${zoneLabel(tz, inputInstant)})`}
             required
             value={time}
-            error={shown.time?.message}
+            error={shown.time?.message ?? (time ? resolved.error : undefined)}
             onChange={(value) => change('time', value)}
           />
         </div>
+        {resolved.choices.length > 1 && (
+          <FoldField date={date} choices={resolved.choices} value={resolved.iso ?? undefined} onChange={setPicked} />
+        )}
       </div>
     </Modal>
   );

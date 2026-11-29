@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
@@ -23,10 +23,7 @@ import type {
 
 /** 추세 구간. 서버는 12만 받는다. */
 
-/**
- * 서버가 프로필을 우선하므로 키의 시간대는 브라우저 대체값이다. 프로필 변경은 진입 시 재조회로 반영한다.
- * `['dashboard']` 를 무효화하면 전부 다시 부른다.
- */
+/** 기간 집계를 바꾸는 헤더 시간대는 캐시 키에도 포함한다. */
 export const dashboardKeys = {
   all: ['dashboard'] as const,
   summaryAll: () => [...dashboardKeys.all, 'summary'] as const,
@@ -44,35 +41,6 @@ export const dashboardKeys = {
  * 다시 읽는 동안에는 받아 둔 값을 그대로 보인다 — 실패하면 그 카드만 실패로 바꾼다(이전 값을 남기지 않는다).
  */
 const ON_ENTRY = { staleTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-
-/** 서버 렌더 — 브라우저 시간대를 아직 못 읽었다. */
-const NOT_READ = null;
-
-function detectTimeZone(): string {
-  try {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!zone) return '';
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return zone;
-  } catch {
-    return '';
-  }
-}
-
-const noSubscription = () => () => {};
-
-/**
- * 브라우저 대체 시간대 (spec 2.2). 페이지에 들어올 때 읽어 서버에 전달한다.
- *
- * - `ready` 가 false 면 서버 렌더다 — 시간대를 쓰는 요청을 아직 보내지 않는다.
- * - 서버는 현재 프로필 → 브라우저 Query → 서울 순서로 선택한다. 최종 시간대는 응답으로 받는다.
- * - 읽지 못하거나 유효하지 않으면 Query를 생략한다. 서버가 현재 프로필 → 서울로 정한다.
- * 이 조회는 회원 설정(ACCOUNT.TIME_ZONE)을 바꾸지 않는다.
- */
-export function useBrowserTimeZoneFallback(): { ready: boolean; timeZone: string | undefined } {
-  const value = useSyncExternalStore(noSubscription, detectTimeZone, () => NOT_READ);
-  return { ready: value !== NOT_READ, timeZone: value || undefined };
-}
 
 export function useDashboardSummary(timeZone: string | undefined, enabled: boolean) {
   return useQuery({

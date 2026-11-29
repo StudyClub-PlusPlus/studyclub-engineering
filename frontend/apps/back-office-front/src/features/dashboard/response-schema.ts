@@ -1,3 +1,4 @@
+import { formattedInstantSchema } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const apiDashboardSummarySchema = z.object({
@@ -67,6 +68,7 @@ export const apiStudyBoardSchema = z.object({
         .union([z.undefined(), z.null(), z.literal('RECRUITING'), z.literal('RECRUIT_CLOSED')])
         .optional(),
       recruitDeadlineAt: z.union([z.undefined(), z.null(), z.string()]).optional(),
+      recruitDeadlineFormatted: formattedInstantSchema.nullable().optional(),
       deadlineBadge: z
         .union([
           z.undefined(),
@@ -87,7 +89,10 @@ export const apiCrewTimezonesSchema = z.object({
   totalCrew: z.number(),
   timeZoneGroups: z.array(
     z.object({
-      code: z.union([z.literal('KST'), z.literal('ET'), z.literal('PT'), z.literal('UNKNOWN')]),
+      code: z.string(),
+      breakdown: z
+        .array(z.object({ code: z.string(), count: z.number(), percentage: z.number().nullable() }))
+        .optional(),
       count: z.number(),
       percentage: z.union([z.null(), z.number()]),
     }),

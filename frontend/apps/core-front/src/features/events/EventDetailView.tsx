@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { Badge, Button, Checkbox, Input, Modal, Radio, Select, Textarea } from '@studyclub/ui';
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, MapPin, Video } from 'lucide-react';
+import { zoneName, Badge, Button, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
 import {
@@ -18,8 +18,8 @@ import {
   type DraftAnswers,
 } from '@/features/events/answers';
 import { TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@/features/events/answers';
-import { eventChannels, SCHEDULE_ZONES } from '@/features/events/channels';
-import { formatEventInstant } from '@/features/events/format';
+import { eventChannels } from '@/features/events/channels';
+import { formatScheduleTime } from '@/features/events/format';
 import {
   applyBlockedMessage,
   CHANNEL_LABEL,
@@ -36,7 +36,6 @@ import {
   useSubmitEventRegistration,
 } from '@/features/events/queries';
 import type { ApiEventDetail, ApiEventRegistration } from '@/features/events/repository';
-import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@/lib/layout';
@@ -55,8 +54,6 @@ export function EventDetailView({
   initial: ApiEventDetail;
 }) {
   const router = useRouter();
-  const displayTimeZone = useDisplayTimeZone();
-  const [zoneOverride, setZoneOverride] = useState('');
   const { data, refetch, isFetching } = useEventDetail(eventId, initial);
   const event = data ?? initial;
   const submit = useSubmitEventRegistration(eventId);
@@ -90,7 +87,9 @@ export function EventDetailView({
       : locale === 'ko'
         ? '참가 확정 후 참여 링크를 확인할 수 있어요.'
         : 'Join link appears after you are confirmed.';
-  const currentZone = zoneOverride || displayTimeZone;
+  const viewer = event.viewerSchedule;
+  const original = event.eventSchedule;
+  const viewerZone = viewer.startsAt.displayTimeZone;
   const channels = eventChannels(event.format);
   const statusLabel = DISPLAY_STATUS_LABEL[event.displayStatus]?.[locale] ?? event.displayStatus;
 
@@ -276,18 +275,17 @@ export function EventDetailView({
           <section className='space-y-4 border-t border-border py-6'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <h2 className='type-title-md'>{locale === 'ko' ? '일정과 장소' : 'Schedule & location'}</h2>
-              <Select
-                aria-label={locale === 'ko' ? '일정 표시 시간대' : 'Display time zone'}
-                size='sm'
-                value={currentZone}
-                onChange={(e) => setZoneOverride(e.target.value)}
-              >
-                {SCHEDULE_ZONES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label[locale]}
-                  </option>
-                ))}
-              </Select>
+              <span className='inline-flex items-center gap-1 type-label-sm text-fg-muted'>
+                {locale === 'ko' ? '내 시간대' : 'My time zone'} · {zoneName(viewerZone, locale) ?? viewerZone}
+                <HelpPopover label={locale === 'ko' ? '행사 기준 시간' : 'Event local time'} icon={<Info />} align='end'>
+                  <span className='block'>{zoneName(event.timeZone, locale) ?? event.timeZone}</span>
+                  <span className='block'>{formatScheduleTime(original.startsAt, locale)}</span>
+                  {original.endsAt && <span className='block'>~ {formatScheduleTime(original.endsAt, locale)}</span>}
+                  <span className='mt-1 block'>
+                    {locale === 'ko' ? '신청 마감' : 'Application deadline'} · {formatScheduleTime(original.deadlineAt, locale)}
+                  </span>
+                </HelpPopover>
+              </span>
             </div>
             <dl className='space-y-4 type-body-sm'>
               <CardRow
@@ -295,10 +293,10 @@ export function EventDetailView({
                 title={locale === 'ko' ? '행사 일정' : 'Event schedule'}
                 body={
                   <>
-                    {formatEventInstant(event.startsAt, currentZone, locale)}
-                    {event.endsAt && (
+                    {formatScheduleTime(viewer.startsAt, locale)}
+                    {viewer.endsAt && (
                       <>
-                        <br />~ {formatEventInstant(event.endsAt, currentZone, locale)}
+                        <br />~ {formatScheduleTime(viewer.endsAt, locale)}
                       </>
                     )}
                   </>
@@ -307,7 +305,7 @@ export function EventDetailView({
               <CardRow
                 icon={Clock3}
                 title={locale === 'ko' ? '신청 마감' : 'Application deadline'}
-                body={formatEventInstant(event.deadlineAt, currentZone, locale)}
+                body={formatScheduleTime(viewer.deadlineAt, locale)}
               />
               {event.offline && (
                 <CardRow

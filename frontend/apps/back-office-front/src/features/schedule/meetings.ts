@@ -1,4 +1,5 @@
-import { addDaysYmd, dateWithDow, dayLabel, DOW_LABEL, dowOf, type StudyTz, tzAbbr, zonedInstant } from '@/features/schedule/time';
+import { addDaysYmd, dateWithDow, dayLabel, DOW_LABEL, dowOf, type StudyTz, tzAbbr } from '@/features/schedule/time';
+import { resolveDateField, type WallTimeChoice } from '@/lib/wall-time';
 
 /**
  * 반(STUDY_GROUP)과 회차(STUDY_MEETING).
@@ -85,6 +86,7 @@ export function maxUntil(date: string): string {
 export type Repeat = 'none' | 'daily' | 'weekly';
 
 export type MeetingDraft = {
+  occurrences?: Record<string, string>;
   date: string;
   time: string;
   title: string;
@@ -97,6 +99,7 @@ export type MeetingDraft = {
 export type DraftErrors = Partial<Record<keyof MeetingDraft | 'form', string>>;
 
 export type MeetingPlan = {
+  scheduledAts: string[];
   /** 실제로 만들어질 날짜들. */
   dates: string[];
   /** 반복 중 건너뛴 날짜와 이유. */
@@ -125,7 +128,7 @@ export function planDraft(
   existing: Dated[],
   timeZone: string,
   now = new Date(),
-): { errors: DraftErrors; plan?: MeetingPlan } {
+): { errors: DraftErrors; plan?: MeetingPlan; ambiguous?: { date: string; choices: WallTimeChoice[] }[] } {
   const errors: DraftErrors = {};
   if (!draft.date) errors.date = '일자를 정해 주세요.';
   if (!draft.time) errors.time = '시작 시각을 정해 주세요.';
@@ -147,7 +150,20 @@ export function planDraft(
   }
 
   const byDate = new Map(existing.map((m) => [m.date, m]));
-  const past = (d: string) => zonedInstant(d, draft.time, timeZone).getTime() <= now.getTime();
+  const resolved = new Map(
+    dates.map((date) => [
+      date,
+      resolveDateField(date + 'T' + draft.time, timeZone, { pickedIso: draft.occurrences?.[date] }),
+    ]),
+  );
+  const ambiguous = [...resolved]
+    .filter(([date, r]) => r.choices.length > 1 && !(draft.repeat !== 'none' && byDate.has(date)))
+    .map(([date, r]) => ({ date, choices: r.choices }));
+  for (const [date, r] of resolved) {
+    if (r.error && !(draft.repeat !== 'none' && byDate.has(date)))
+      return { errors: { ...errors, time: date + ' · ' + r.error }, ambiguous };
+  }
+  const past = (date: string) => Date.parse(resolved.get(date)?.iso ?? '') <= now.getTime();
   // 정규 회차는 킥오프 다음에 온다 — 킥오프에서 일정을 정하기 때문이다.
   const kickoff = existing.find(isKickoff);
   if (kickoff && dates[0] <= kickoff.date) {
@@ -161,7 +177,7 @@ export function planDraft(
     if (same) errors.date = `이 날에는 이미 ${meetingLabel(same)}가 있습니다.`;
     else if (past(draft.date)) errors.time = '지난 시각으로는 회차를 만들 수 없습니다.';
     if (Object.keys(errors).length) return { errors };
-    return { errors, plan: { dates, skipped: [] } };
+    return { errors, ambiguous, plan: { dates, scheduledAts: dates.map((d) => resolved.get(d)!.iso!), skipped: [] } };
   }
 
   if (past(dates[0])) {
@@ -179,19 +195,30 @@ export function planDraft(
     errors.form = '고른 기간의 모든 날에 이미 회차가 있습니다.';
     return { errors };
   }
-  return { errors, plan: { dates: keep, skipped } };
+  return { errors, ambiguous, plan: { dates: keep, scheduledAts: keep.map((d) => resolved.get(d)!.iso!), skipped } };
 }
 
 /** 회차 한 줄을 고칠 때의 검사. 자기 자신과는 겹침을 따지지 않는다. 킥오프는 표에서 고치지 않는다 — `validateKickoff`. */
 export function validateEdit(
-  edit: { date: string; time: string; title: string },
+  edit: { date: string; time: string; title: string; scheduledAt?: string },
   selfId: string,
   existing: Dated[],
   timeZone: string,
   now = new Date(),
 ): DraftErrors {
   const others = existing.filter((m) => m.id !== selfId);
-  return planDraft({ ...edit, repeat: 'none', until: '', weekdays: [] }, others, timeZone, now).errors;
+  return planDraft(
+    {
+      ...edit,
+      occurrences: edit.scheduledAt ? { [edit.date]: edit.scheduledAt } : {},
+      repeat: 'none',
+      until: '',
+      weekdays: [],
+    },
+    others,
+    timeZone,
+    now,
+  ).errors;
 }
 
 /**
@@ -213,7 +240,7 @@ export function validateKickoff(input: { date: string; time: string }, existing:
 }
 
 /** 새 회차들이 몇 회차부터 몇 회차가 되는지, 뒤 회차 몇 개가 밀리는지, 기간이 늘어나는지. */
-export function previewOf(plan: MeetingPlan, all: Dated[]) {
+export function previewOf(plan: Pick<MeetingPlan, 'dates' | 'skipped'>, all: Dated[]) {
   const existing = all
     .filter((m) => !isKickoff(m))
     .map((m) => m.date)

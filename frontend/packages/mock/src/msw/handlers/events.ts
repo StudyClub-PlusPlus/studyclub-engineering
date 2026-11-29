@@ -1,3 +1,4 @@
+import { mockViewerZone } from '../timezone';
 import { HttpResponse } from 'msw';
 
 import {
@@ -8,7 +9,7 @@ import {
   mockRegistrationMe,
   mockSubmitRegistration,
 } from '../data/events';
-import { mockClient, type MockResolveContext } from '../utils';
+import { mockClient, readSessionUser, type MockResolveContext } from '../utils';
 
 export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
   {
@@ -18,7 +19,7 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
       {
         label: '목록',
         status: 200,
-        response: () => mockEventList(),
+        response: ({ request }: MockResolveContext) => mockEventList(mockViewerZone(request)),
       },
     ],
   },
@@ -29,9 +30,9 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
       {
         label: '상세',
         status: 200,
-        response: ({ params }: MockResolveContext) => {
+        response: ({ params, request }: MockResolveContext) => {
           const id = Number(params.eventId);
-          const detail = mockEventDetail(id);
+          const detail = mockEventDetail(id, mockViewerZone(request));
           if (!detail) return HttpResponse.json({ errorCode: 'NOT_FOUND', errorMessage: 'Not found' }, { status: 404 });
           return detail;
         },
@@ -54,7 +55,10 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
           const id = mockSubmitRegistration(eventId, body.channel, body.answers);
           if (!id) return HttpResponse.json({ errorCode: 'NOT_FOUND', errorMessage: 'Not found' }, { status: 404 });
           const detail = mockRegistrationMe(eventId, id);
-          return HttpResponse.json(detail, { status: 201, headers: { Location: `/api/events/${eventId}/registrations/me` } });
+          return HttpResponse.json(detail, {
+            status: 201,
+            headers: { Location: `/api/events/${eventId}/registrations/me` },
+          });
         },
       },
     ],

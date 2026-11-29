@@ -1,3 +1,4 @@
+import { studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const apiStudySchema = z.object({
@@ -8,7 +9,8 @@ export const apiStudySchema = z.object({
   studyKind: z.union([z.literal('STUDY'), z.literal('CLUB')]),
   thumbnailUrl: z.union([z.string(), z.null()]),
   schedule: z.union([z.string(), z.null()]),
-  timezone: z.union([z.literal('KST'), z.literal('PST'), z.literal('BOTH'), z.null()]),
+  ...studyTimeFields,
+  canApply: z.boolean(),
   status: z.enum(['DRAFT', 'OPEN', 'ONGOING', 'ENDED', 'CLOSED']),
   phase: z.union([z.literal('RECRUITING'), z.literal('ONGOING'), z.literal('CLOSED')]),
   recruitStatus: z.union([z.literal('RECRUITING'), z.literal('RECRUIT_CLOSED'), z.null()]),
@@ -41,7 +43,8 @@ export const apiStudyDetailSchema = z.object({
   capacity: z.union([z.number(), z.null()]),
   recruitDeadlineAt: z.union([z.string(), z.null()]),
   schedule: z.union([z.string(), z.null()]),
-  timezone: z.union([z.literal('KST'), z.literal('PST'), z.literal('BOTH'), z.null()]),
+  ...studyTimeFields,
+  canApply: z.boolean(),
   startAt: z.union([z.string(), z.null()]),
   endAt: z.union([z.string(), z.null()]),
   discordChannelUrl: z.union([z.string(), z.null()]),

@@ -2,10 +2,19 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import type { Locale } from '@core/lib/content';
-import { isValidZone } from '@core/lib/schedule-timezone';
-import { availableZones, memberTimeZones, zoneLabel, zoneOffset, zoneSearchText } from '@core/lib/time-zones';
-import { Button, TimeZonePicker } from '@studyclub/ui';
+import {
+  isNamedTimeZone as isValidZone,
+  availableZones,
+  memberTimeZones,
+  zoneLabel,
+  zoneOffset,
+  zoneSearchText,
+} from '@studyclub/utils';
+
+import { Button } from './Button';
+import { TimeZonePicker } from './TimeZonePicker';
+
+type Locale = 'ko' | 'en';
 
 /** 회원·반·행사가 같은 검색 목록을 쓴다. 저장된 지역 ID와 별칭은 유지한다. */
 export function zoneName(zone: string, locale: Locale): string | undefined {
@@ -33,8 +42,8 @@ export function TimeZoneField({
   compact = false,
   size,
   required = true,
-  annotation = '3',
-  prioritizeCountries = false,
+  annotation = false,
+  prioritizeCountries = true,
   allowedZones,
   allowWorldwide = false,
 }: {
@@ -58,6 +67,7 @@ export function TimeZoneField({
 }) {
   const ko = locale === 'ko';
   const [worldwide, setWorldwide] = useState(false);
+  const [open, setOpen] = useState(false);
   const now = useMinute();
   const options = useMemo(() => {
     const candidates =
@@ -66,9 +76,13 @@ export function TimeZoneField({
         : allowWorldwide && allowedZones
           ? [...allowedZones, ...(isValidZone(value) ? [value] : [])]
           : allowedZones;
-    const zones = prioritizeCountries
-      ? memberTimeZones(value, locale, candidates)
-      : [...new Set(candidates ?? availableZones(value))];
+    const zones = !open
+      ? isValidZone(value)
+        ? [value]
+        : []
+      : prioritizeCountries
+        ? memberTimeZones(value, locale, candidates)
+        : [...new Set(candidates ?? availableZones(value))];
     return zones.map((zone) => {
       const [country, ...city] = zoneLabel(zone, locale).split(' · ');
       const grouped = prioritizeCountries && city.length > 0;
@@ -81,7 +95,7 @@ export function TimeZoneField({
         keywords: zoneSearchText(zone),
       };
     });
-  }, [value, locale, ko, prioritizeCountries, allowedZones, allowWorldwide, worldwide, now]);
+  }, [value, locale, ko, prioritizeCountries, allowedZones, allowWorldwide, worldwide, now, open]);
 
   return (
     <TimeZonePicker
@@ -98,6 +112,7 @@ export function TimeZoneField({
       searchable
       data-anno={annotation || undefined}
       onOpenChange={(open) => {
+        setOpen(open);
         if (open) setWorldwide(false);
       }}
       footer={
@@ -116,5 +131,3 @@ export function TimeZoneField({
     />
   );
 }
-
-export { ZONES } from '@core/lib/zones';

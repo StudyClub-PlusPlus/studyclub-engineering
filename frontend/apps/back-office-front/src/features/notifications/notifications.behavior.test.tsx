@@ -856,16 +856,16 @@ describe('로그인 만료(401)는 공통 처리로 간다', () => {
   });
 });
 
-describe('시각은 줄마다 약칭 없이 시각만, 기준은 표 위에 한 번', () => {
-  it('각 줄은 24시간제 시각만 적고 시간대 약칭을 붙이지 않는다', async () => {
+describe('시각마다 헤더 시간대의 약칭을 표시한다', () => {
+  it('각 줄에 24시간제 시각과 시간대 약칭을 붙인다', async () => {
     fakeServer([row({ id: 1, createdAt: '2026-10-15T09:00:00Z', sentAt: '2026-10-15T09:00:05Z' })]);
     renderPage();
     await screen.findByText('h***@example.com');
 
     const cells = within(table().getAllByRole('row')[1]!).getAllByRole('cell');
-    expect(cells[0]!.textContent).toMatch(/^\d{2}\. \d{2}\. \d{2}\. \d{2}:\d{2}$/);
-    expect(cells[5]!.textContent).toMatch(/^\d{2}\. \d{2}\. \d{2}\. \d{2}:\d{2}$/);
-    expect(screen.getByRole('table').textContent).not.toMatch(/GMT|KST|UTC|PST|PDT/);
+    expect(cells[0]!.textContent).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} KST$/);
+    expect(cells[5]!.textContent).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} KST$/);
+    expect(screen.getByRole('table').textContent).toMatch(/KST/);
   });
 
   it('기준 시간대는 표 위에 딱 한 번만 밝힌다', async () => {
@@ -873,8 +873,8 @@ describe('시각은 줄마다 약칭 없이 시각만, 기준은 표 위에 한 
     renderPage();
     await screen.findAllByText('h***@example.com');
 
-    expect(screen.getByTestId('timezone-note')).toHaveTextContent('한국 · 서울 · KST');
-    expect(screen.getAllByText(/내 프로필 시간대 기준/)).toHaveLength(1);
+    expect(screen.getByTestId('timezone-note')).toHaveTextContent('한국 · 서울');
+    expect(screen.getAllByText(/헤더 시간대 기준/)).toHaveLength(1);
   });
 
   it('프로필 시간대가 밴쿠버면 표의 시각과 기준 안내가 밴쿠버 기준이다', async () => {
@@ -882,13 +882,13 @@ describe('시각은 줄마다 약칭 없이 시각만, 기준은 표 위에 한 
     fakeServer([row({ id: 1, createdAt: '2026-07-15T09:00:00Z', sentAt: null })]);
     renderPage();
     await screen.findByText('h***@example.com');
-    expect(screen.getByTestId('timezone-note')).toHaveTextContent('북미 서부 · 밴쿠버 · PCT');
+    expect(screen.getByTestId('timezone-note')).toHaveTextContent('캐나다 · 벤쿠버');
     const cells = within(table().getAllByRole('row')[1]!).getAllByRole('cell');
-    expect(cells[0]!.textContent).toBe('26. 07. 15. 02:00');
+    expect(cells[0]!.textContent).toBe('2026-07-15 02:00 PCT');
   });
 
   it('읽을 수 없는 값은 원문 그대로 둔다', () => {
     expect(formatStamp('not-a-date', 'Asia/Seoul')).toBe('not-a-date');
-    expect(formatStamp('2026-10-15T09:00:00Z', 'Asia/Seoul')).toBe('26. 10. 15. 18:00');
+    expect(formatStamp('2026-10-15T09:00:00Z', 'Asia/Seoul')).toBe('2026-10-15 18:00 KST');
   });
 });

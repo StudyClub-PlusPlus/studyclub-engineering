@@ -215,7 +215,7 @@ export function AttendanceBook({
   onSave: (next: Book, withdrawIds: string[]) => void;
   onDirtyChange: (dirty: boolean) => void;
   /** 제목 줄 오른쪽 — KST/PDT. */
-  toolbar: ReactNode;
+  toolbar?: ReactNode;
 }) {
   const [draft, setDraft] = useState(() => cloneBook(attendance));
   /** 결과 문구는 화면에 두지 않는다. 스크린리더만 저장 결과를 듣는다. */

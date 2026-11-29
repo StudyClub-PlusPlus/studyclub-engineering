@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import {
   addDaysYmd,
   DOW_LABEL,
@@ -40,6 +39,7 @@ import { localDateTime, relativeTimeChanges } from '@core/lib/time-zone-preview'
 import { useDisplayTimeZone, useIsConsoleTimeZone, useTimeZoneChangeLock } from '@core/lib/use-display-timezone';
 import type { Study } from '@studyclub/types';
 import {
+  TimeZoneField,
   Button,
   Checkbox,
   Input,

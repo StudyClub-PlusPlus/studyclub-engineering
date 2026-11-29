@@ -6,13 +6,12 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Locale } from '@studyclub/types';
-import { Button, Checkbox, toast, useImageUpload, IconButton } from '@studyclub/ui';
+import { TimeZoneField, zoneName, Button, Checkbox, toast, useImageUpload, IconButton } from '@studyclub/ui';
 import { Check, Pencil } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { profileSchema, type ProfileFormValues } from './form-schema';
 import type { MarketingConsent } from './types';
-import { TimeZoneField, zoneName } from '@/components/TimeZoneField';
 import type { Account } from '@/features/account/types';
 import { logout, setUser, type SessionUser } from '@/features/auth/auth';
 import { isPreview } from '@/features/auth/preview';

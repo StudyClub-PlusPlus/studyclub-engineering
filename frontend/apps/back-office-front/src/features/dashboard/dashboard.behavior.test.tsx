@@ -105,10 +105,10 @@ const CREW: ApiCrewTimezones = {
   asOf: AS_OF,
   totalCrew: 3,
   timeZoneGroups: [
-    { code: 'KST', count: 2, percentage: 66.666 },
-    { code: 'ET', count: 1, percentage: 33.333 },
-    { code: 'PT', count: 0, percentage: 0 },
-    { code: 'UNKNOWN', count: 0, percentage: 0 },
+    { code: 'Asia/Seoul', count: 2, percentage: 66.666 },
+    { code: 'America/New_York', count: 1, percentage: 33.333 },
+    { code: 'America/Los_Angeles', count: 0, percentage: 0 },
+    { code: 'unset', count: 0, percentage: 0 },
   ],
 };
 
@@ -197,6 +197,10 @@ const boardColumn = (title: string) => screen.getByRole('heading', { name: title
 const LOAD_FAILED = '정보를 불러오지 못했습니다.';
 
 beforeEach(() => {
+  localStorage.setItem(
+    'bo_user',
+    JSON.stringify({ id: 1, email: 'captain@example.com', nickname: null, picture: null, role: 'ADMIN' }),
+  );
   httpMock.mockReset();
   viewerZone = NY;
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
@@ -206,6 +210,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  localStorage.removeItem('bo_user');
   vi.restoreAllMocks();
   focusManager.setFocused(undefined);
   onlineManager.setOnline(true);
@@ -228,25 +233,22 @@ describe('요청', () => {
     );
   });
 
-  it.each([undefined, '', 'Not/AZone'])(
-    '브라우저 값이 %s이면 Query를 생략한다 — 서버가 프로필 → 서울로 정한다',
-    async (zone) => {
-      viewerZone = zone;
-      renderDashboard();
-      await screen.findByText('1,462');
+  it.each([undefined, '', 'Not/AZone'])('브라우저 값이 %s이면 헤더 기본값 서울로 조회한다', async (zone) => {
+    viewerZone = zone;
+    renderDashboard();
+    await screen.findByText('1,462');
 
-      expect(callsTo('summary')[0][0]).toBe('/api/admin/stats/summary');
-      expect(callsTo('attendance-trend')[0][0]).toBe('/api/admin/stats/attendance-trend?weeks=12');
-    },
-  );
+    expect(callsTo('summary')[0][0]).toBe('/api/admin/stats/summary?timeZone=Asia%2FSeoul');
+    expect(callsTo('attendance-trend')[0][0]).toBe('/api/admin/stats/attendance-trend?weeks=12&timeZone=Asia%2FSeoul');
+  });
 
-  it('브라우저 감지 오류도 Query를 생략한다', async () => {
+  it('기기를 읽지 못하면 서울로 조회한다', async () => {
     vi.mocked(Intl.DateTimeFormat.prototype.resolvedOptions).mockImplementation(() => {
       throw new Error('unavailable');
     });
     renderDashboard();
     await screen.findByText('1,462');
-    expect(callsTo('summary')[0][0]).toBe('/api/admin/stats/summary');
+    expect(callsTo('summary')[0][0]).toBe('/api/admin/stats/summary?timeZone=Asia%2FSeoul');
   });
 
   it('브라우저와 다른 서버의 프로필 시간대로 갱신 시각·마감 날짜·차트를 표시한다', async () => {
@@ -442,32 +444,32 @@ describe('현황 보드', () => {
 });
 
 describe('크루 지역 분포', () => {
-  it('미분류가 0명이면 범례에서 숨기고, 비율은 그룹마다 반올림한다', async () => {
+  it('미설정가 0명이면 범례에서 숨기고, 비율은 그룹마다 반올림한다', async () => {
     renderDashboard();
 
     expect(await screen.findByText('한국')).toBeInTheDocument();
     expect(screen.getByText('67%')).toBeInTheDocument();
     expect(screen.getByText('33%')).toBeInTheDocument();
-    expect(screen.getByText('북미 서부')).toBeInTheDocument();
-    expect(screen.queryByText('미분류')).toBeNull();
+    expect(screen.queryByText('미국 · LA')).not.toBeInTheDocument();
+    expect(screen.queryByText('미설정')).toBeNull();
   });
 
-  it('미분류가 있으면 범례 끝에 보인다', async () => {
+  it('미설정가 있으면 범례 끝에 보인다', async () => {
     respond({
       'crew-timezones': {
         ...CREW,
         totalCrew: 4,
         timeZoneGroups: [
-          { code: 'KST', count: 2, percentage: 50 },
-          { code: 'ET', count: 1, percentage: 25 },
-          { code: 'PT', count: 0, percentage: 0 },
-          { code: 'UNKNOWN', count: 1, percentage: 25 },
+          { code: 'Asia/Seoul', count: 2, percentage: 50 },
+          { code: 'America/New_York', count: 1, percentage: 25 },
+          { code: 'America/Los_Angeles', count: 0, percentage: 0 },
+          { code: 'unset', count: 1, percentage: 25 },
         ],
       },
     });
     renderDashboard();
 
-    expect(await screen.findByText('미분류')).toBeInTheDocument();
+    expect(await screen.findByText('미설정')).toBeInTheDocument();
     expect(screen.getAllByText('25%')).toHaveLength(2);
   });
 

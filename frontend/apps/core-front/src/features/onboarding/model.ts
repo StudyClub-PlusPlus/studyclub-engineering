@@ -1,7 +1,7 @@
 import type { Locale } from '@studyclub/types';
+import { isNamedTimeZone } from '@studyclub/utils';
 import { z } from 'zod';
 
-import { formattingZone } from '@/lib/time-zone-rules';
 
 /** POST /accounts/onboarding 에 보낼 폼 상태 (age14Confirmed 는 별도). */
 export const onboardingDraftSchema = z.object({
@@ -12,10 +12,6 @@ export const onboardingDraftSchema = z.object({
   marketingAgreed: z.boolean(),
 });
 export type OnboardingDraft = z.infer<typeof onboardingDraftSchema>;
-
-/** 한국 / 북미 동부 / 밴쿠버 / LA — 서머타임 정책 차이로 밴쿠버·LA 를 분리한다. */
-export const ONBOARDING_ZONES = ['Asia/Seoul', 'America/New_York', 'America/Vancouver', 'America/Los_Angeles'] as const;
-export type OnboardingZone = (typeof ONBOARDING_ZONES)[number];
 
 const DRAFT_PREFIX = 'sc_onboarding_draft_';
 
@@ -52,47 +48,9 @@ export function clearDraft(accountId: number) {
   }
 }
 
-/** 기기 시간대를 온보딩 4개 중 하나로 접는다. 못 접으면 빈 값 — 사용자가 고른다. */
-export function snapToOnboardingZone(iana: string): OnboardingZone | '' {
-  if ((ONBOARDING_ZONES as readonly string[]).includes(iana)) return iana as OnboardingZone;
-  const aliases: Record<string, OnboardingZone> = {
-    'Asia/Seoul': 'Asia/Seoul',
-    'America/Toronto': 'America/New_York',
-    'America/Detroit': 'America/New_York',
-    'America/Montreal': 'America/New_York',
-    'America/Seattle': 'America/Los_Angeles',
-    'America/Tijuana': 'America/Los_Angeles',
-  };
-  if (aliases[iana]) return aliases[iana]!;
-  try {
-    const target = offsetMinutes(iana);
-    for (const zone of ONBOARDING_ZONES) {
-      if (offsetMinutes(zone) === target) return zone;
-    }
-  } catch {
-    // ignore
-  }
-  return '';
-}
-
-function offsetMinutes(zone: string): number {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: formattingZone(zone, now),
-    timeZoneName: 'longOffset',
-  }).formatToParts(now);
-  const raw = parts.find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
-  const match = raw.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
-  if (!match) return 0;
-  const sign = match[1] === '-' ? -1 : 1;
-  const hours = Number(match[2] ?? 0);
-  const minutes = Number(match[3] ?? 0);
-  return sign * (hours * 60 + minutes);
-}
-
 export function initialDraft(accountId: number, suggestedNickname: string | null): OnboardingDraft {
   const saved = readDraft(accountId);
-  if (saved) return saved;
+  if (saved) return { ...saved, timeZone: isNamedTimeZone(saved.timeZone) ? saved.timeZone : '' };
   let detected = '';
   try {
     detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -101,7 +59,7 @@ export function initialDraft(accountId: number, suggestedNickname: string | null
   }
   return {
     nickname: suggestedNickname?.trim() ?? '',
-    timeZone: snapToOnboardingZone(detected),
+    timeZone: isNamedTimeZone(detected) ? detected : '',
     termsOfServiceAgreed: false,
     privacyPolicyAgreed: false,
     marketingAgreed: false,
@@ -150,9 +108,7 @@ export function nicknameError(raw: string, locale: Locale): string | undefined {
   }
 }
 
-export function isOnboardingTimeZone(value: string): value is OnboardingZone {
-  return (ONBOARDING_ZONES as readonly string[]).includes(value);
-}
+export const isOnboardingTimeZone = isNamedTimeZone;
 
 /** 로그인과 동일 — next 없으면 /{locale}/my. open redirect 방지. */
 export function returnPath(raw: string | null, locale: Locale): string {
@@ -187,18 +143,7 @@ export function withoutApplyIntent(path: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export function zoneOffset(zone: string, now: Date): string {
-  try {
-    return (
-      new Intl.DateTimeFormat('en', { timeZone: formattingZone(zone, now), timeZoneName: 'longOffset' })
-        .formatToParts(now)
-        .find((part) => part.type === 'timeZoneName')
-        ?.value.replace('GMT', 'UTC') ?? ''
-    );
-  } catch {
-    return '';
-  }
-}
+export { zoneOffset } from '@studyclub/utils';
 
 /** 서버 400 `필드명: 사유` 콤마 join 을 파싱한 뒤, 리뷰 합의 문구로 필드별 안내를 만든다. */
 export type OnboardingFieldErrors = {

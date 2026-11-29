@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Input, Modal, FilterChip, TimePicker, DatePicker } from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
+import { FoldField } from './FoldField';
 import { meetingSchema, type MeetingValues } from '@/features/schedule/form-schemas';
 import {
   DEFAULT_TIME,
@@ -27,10 +28,12 @@ import {
   dowOf,
   scheduleLabel,
   wallParts,
-  zonedInstant,
+  tzAbbr,
   zoneLabel,
   zoneTitle,
 } from '@/features/schedule/time';
+import { resolveDateField } from '@/lib/wall-time';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 const REPEAT_OPTIONS: { key: Repeat; label: string }[] = [
   { key: 'none', label: '반복 안 함' },
@@ -54,8 +57,9 @@ export function AddMeetingDialog({
   group: ScheduleGroup;
   existing: Meeting[];
   onCancel: () => void;
-  onAdd: (input: { dates: string[]; time: string; title: string }, label: string) => void;
+  onAdd: (input: { scheduledAts: string[]; title: string }, label: string) => void;
 }) {
+  const viewer = useDisplayTimeZone();
   const tz = group.time.tz;
   const schema = meetingSchema(existing, tz);
   const {
@@ -69,8 +73,7 @@ export function AddMeetingDialog({
     defaultValues: initialDraft(group, existing),
   });
   const draft = watch();
-  const parsed = schema.safeParse(draft);
-  const plan = parsed.success ? planDraft(parsed.data, existing, tz).plan : undefined;
+  const { plan, ambiguous, errors: live } = planDraft(draft, existing, tz);
 
   function change(patch: Partial<MeetingDraft>) {
     const next = { ...draft, ...patch };
@@ -98,7 +101,7 @@ export function AddMeetingDialog({
     const first = plan.dates[0];
     const last = plan.dates[plan.dates.length - 1];
     onAdd(
-      { dates: plan.dates, time: draft.time, title: draft.title },
+      { scheduledAts: plan.scheduledAts, title: draft.title },
       plan.dates.length === 1
         ? `${from}회차 · ${dayLabel(first)} ${draft.time}`
         : `회차 ${plan.dates.length}개 · ${dayLabel(first)} ~ ${dayLabel(last)} ${draft.time}`,
@@ -107,13 +110,15 @@ export function AddMeetingDialog({
 
   const preview = plan ? previewOf(plan, existing) : undefined;
   const first = plan?.dates[0];
+  const inputIso = resolveDateField(draft.date + 'T' + draft.time, tz, { pickedIso: draft.occurrences?.[draft.date] }).iso;
+  const inputInstant = inputIso ? new Date(inputIso) : undefined;
 
   return (
     <Modal
       open
       onClose={onCancel}
       title='회차 추가'
-      description={`${group.title} · ${zoneTitle(tz)} 기준`}
+      description={`${group.title} · ${zoneTitle(tz, inputInstant)} 기준`}
       footer={
         <>
           <Button variant='secondary' onClick={onCancel}>
@@ -135,10 +140,10 @@ export function AddMeetingDialog({
             onChange={(value) => change({ date: value })}
           />
           <TimePicker
-            label={`시작 시각 (${zoneLabel(tz)})`}
+            label={`시작 시각 (${zoneLabel(tz, inputInstant)})`}
             required
             value={draft.time}
-            error={errors.time?.message}
+            error={live.time ?? errors.time?.message}
             onChange={(time) => change({ time })}
           />
         </div>
@@ -193,6 +198,15 @@ export function AddMeetingDialog({
           </div>
         )}
 
+        {ambiguous?.map(({ date, choices }) => (
+          <FoldField
+            key={date}
+            date={date}
+            choices={choices}
+            value={draft.occurrences?.[date]}
+            onChange={(iso) => change({ occurrences: { ...draft.occurrences, [date]: iso } })}
+          />
+        ))}
         <Input
           label='제목'
           labelHint={`선택 · ${draft.title.trim().length}/${TITLE_MAX}`}
@@ -226,11 +240,20 @@ export function AddMeetingDialog({
                     {dayLabel(first)} ~ {dayLabel(plan.dates[plan.dates.length - 1])}
                   </li>
                 )}
-                <li className='tnum'>
-                  {plan.dates.length > 1 ? '첫 회차 ' : ''}KST{' '}
-                  {scheduleLabel(zonedInstant(first, draft.time, tz), 'Asia/Seoul')} · PDT{' '}
-                  {scheduleLabel(zonedInstant(first, draft.time, tz), 'America/Los_Angeles')}
-                </li>
+                {viewer !== tz && (
+                  <li>
+                    내 시간 {scheduleLabel(new Date(plan.scheduledAts[0]), viewer)}{' '}
+                    {tzAbbr(viewer, new Date(plan.scheduledAts[0]))}
+                  </li>
+                )}
+                {viewer !== tz &&
+                  plan.scheduledAts
+                    .slice(1)
+                    .some(
+                      (iso) =>
+                        wallParts(new Date(iso), viewer).time !==
+                        wallParts(new Date(plan.scheduledAts[0]), viewer).time,
+                    ) && <li>시계 전환으로 일부 회차의 내 지역 시각이 달라집니다.</li>}
                 {plan.skipped.length > 0 && (
                   <li className='text-warning-700'>
                     건너뜀 <b className='tnum'>{plan.skipped.length}</b>개:{' '}

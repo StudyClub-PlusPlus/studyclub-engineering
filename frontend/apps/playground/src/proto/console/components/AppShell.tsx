@@ -5,8 +5,8 @@ import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } 
 
 import { Sidebar } from '@console/components/Sidebar';
 import { getConsoleTimeZone, setConsoleTimeZone, subscribeConsoleTimeZone } from '@console/lib/display-timezone';
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import { DisplayTimeZoneContext } from '@core/lib/use-display-timezone';
+import { TimeZoneField } from '@studyclub/ui';
 
 import { MemberTimeZonesContext, useMemberTimeZones } from '@/proto/lib/use-member-timezones';
 

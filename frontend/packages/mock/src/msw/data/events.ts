@@ -1,3 +1,4 @@
+import { mockLocalTime } from '../timezone';
 type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
 type Channel = 'ONLINE' | 'OFFLINE';
 
@@ -91,7 +92,21 @@ const past: ListItem = {
 let detailState: Detail = structuredClone(upcomingBase);
 const registrations = new Map<number, { channel: Channel; answers: Record<string, string[]> }>();
 
-export function mockEventList(): ListItem[] {
+function mockSchedule(event: Pick<Detail, 'startsAt' | 'endsAt' | 'deadlineAt'>, zone: string) {
+  const deadline = mockLocalTime(event.deadlineAt, zone);
+  const now = new Date();
+  const today = mockLocalTime(now.toISOString(), zone).localDate;
+  const dDay = now.getTime() < Date.parse(event.deadlineAt)
+    ? (Date.parse(deadline.localDate) - Date.parse(today)) / 86_400_000
+    : null;
+  return {
+    startsAt: mockLocalTime(event.startsAt, zone),
+    endsAt: event.endsAt ? mockLocalTime(event.endsAt, zone) : null,
+    deadlineAt: { ...deadline, dDay },
+  };
+}
+
+export function mockEventList(zone = 'Asia/Seoul') {
   const upcomingItem: ListItem = {
     eventId: detailState.eventId,
     title: detailState.title,
@@ -107,10 +122,13 @@ export function mockEventList(): ListItem[] {
       ? { status: detailState.myRegistration.status, channel: detailState.myRegistration.channel }
       : null,
   };
-  return [upcomingItem, past];
+  return [
+    { ...upcomingItem, viewerSchedule: mockSchedule(detailState, zone) },
+    { ...past, viewerSchedule: mockSchedule({ ...past, deadlineAt: past.startsAt }, zone) },
+  ];
 }
 
-export function mockEventDetail(eventId: number): Detail | null {
+function findEventDetail(eventId: number): Detail | null {
   if (eventId === detailState.eventId) return structuredClone(detailState);
   if (eventId === past.eventId) {
     return {
@@ -138,6 +156,13 @@ export function mockEventDetail(eventId: number): Detail | null {
     };
   }
   return null;
+}
+
+export function mockEventDetail(eventId: number, zone = 'Asia/Seoul') {
+  const event = findEventDetail(eventId);
+  return event && {
+    ...event, viewerSchedule: mockSchedule(event, zone), eventSchedule: mockSchedule(event, event.timeZone),
+  };
 }
 
 export function mockSubmitRegistration(eventId: number, channel: Channel, answers: Record<string, string[]>) {

@@ -7,7 +7,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 
-import { TimeZoneField, zoneName } from '@core/components/TimeZoneField';
 import { useDiscordLink } from '@core/components/useDiscordLink';
 import { getUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
@@ -28,7 +27,7 @@ import {
 import { checkNicknameAvailability, normalizeNickname } from '@core/lib/nickname-availability';
 import { isOnboardingTimeZone, nicknameError, snapToOnboardingZone } from '@core/lib/onboarding';
 import { IS_DEV, syncPreview } from '@core/lib/preview';
-import { Button, Checkbox, IconButton } from '@studyclub/ui';
+import { TimeZoneField, zoneName, Button, Checkbox, IconButton } from '@studyclub/ui';
 import { Check, Pencil } from 'lucide-react';
 
 import { MY_EVENTS_SPEC, SPEC } from './spec';
@@ -266,7 +265,7 @@ export default function MyPage() {
           <Field label='시간대' anno='profile:3' saved={false}>
             {editing ? (
               <div className='w-full max-w-xs'>
-                <TimeZoneField value={draftZone} onChange={setDraftZone} locale={locale} hideLabel prioritizeCountries />
+                <TimeZoneField annotation='3' value={draftZone} onChange={setDraftZone} locale={locale} hideLabel prioritizeCountries />
               </div>
             ) : (
               <span className='font-semibold text-fg'>{zoneName(timeZone, locale) ?? timeZone}</span>

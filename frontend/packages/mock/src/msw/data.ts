@@ -1,5 +1,6 @@
+import { studyTimes } from './timezone';
 import type { Study } from '@studyclub/types';
-import { CATEGORY_DISPLAY, toISODate } from '@studyclub/utils';
+import { CATEGORY_DISPLAY, recruitmentTimeZones, recruitmentZoneLabel, toISODate } from '@studyclub/utils';
 
 import { studies as mockStudies } from '..';
 
@@ -12,7 +13,8 @@ export type ApiStudy = {
   studyKind: 'STUDY' | 'CLUB';
   thumbnailUrl: string | null;
   schedule: string | null;
-  timezone: 'KST' | 'PST' | 'BOTH' | null;
+  recruitmentTimeZones: NonNullable<Study['recruitmentTimeZones']>;
+  recruitmentTimeZoneLabel: string;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   phase: 'RECRUITING' | 'ONGOING' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
@@ -39,7 +41,8 @@ export type ApiStudyDetail = {
   capacity: number | null;
   recruitDeadlineAt: string | null;
   schedule: string | null;
-  timezone: 'KST' | 'PST' | 'BOTH' | null;
+  recruitmentTimeZones: NonNullable<Study['recruitmentTimeZones']>;
+  recruitmentTimeZoneLabel: string;
   startAt: string | null;
   endAt: string | null;
   discordChannelUrl: string | null;
@@ -99,12 +102,6 @@ function toStudyStatus(status: Study['status']): ApiStudyDetail['status'] {
   return 'OPEN';
 }
 
-function toTimezone(tz?: Study['timezone']): ApiStudy['timezone'] {
-  if (!tz) return null;
-  if (tz === 'both') return 'BOTH';
-  return tz;
-}
-
 export function studyToApiStudy(s: Study): ApiStudy {
   const recruitClosed =
     s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
@@ -116,7 +113,8 @@ export function studyToApiStudy(s: Study): ApiStudy {
     studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
     thumbnailUrl: s.image ?? null,
     schedule: s.schedule?.ko ?? null,
-    timezone: toTimezone(s.timezone),
+    recruitmentTimeZones: recruitmentTimeZones(s),
+    recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
     status: toStudyStatus(s.status),
     phase: toPhase(s.status),
     recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
@@ -129,32 +127,35 @@ export function studyToApiStudy(s: Study): ApiStudy {
   };
 }
 
-export function studyToApiStudyDetail(s: Study): ApiStudyDetail {
-  const recruitClosed =
-    s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
-  return {
-    id: s.study_id,
-    programId: s.study_id,
-    title: s.title.ko,
-    oneLineSummary: s.summary.ko,
-    description: s.description?.ko ?? null,
-    category: categoryEnum(s.category ?? ''),
-    studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
-    thumbnailUrl: s.image ?? null,
-    status: toStudyStatus(s.status),
-    recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
-    curriculum: null,
-    capacity: s.seats?.total ?? null,
-    recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
-    schedule: s.schedule?.ko ?? null,
-    timezone: toTimezone(s.timezone),
-    startAt: isoDate(s.startAt),
-    endAt: isoDate(s.date),
-    discordChannelUrl: s.discord_url ?? null,
-    driveUrl: s.driveUrl ?? null,
-    programTitle: s.program?.title.ko ?? s.title.ko,
-    discordLinked: Boolean(s.discord_url),
-  };
+export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
+  const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  return studyTimes(
+    {
+      id: s.study_id,
+      programId: s.study_id,
+      title: s.title.ko,
+      oneLineSummary: s.summary.ko,
+      description: s.description?.ko ?? null,
+      category: categoryEnum(s.category ?? ''),
+      studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
+      thumbnailUrl: s.image ?? null,
+      status: toStudyStatus(s.status),
+      recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
+      curriculum: null,
+      capacity: s.seats?.total ?? null,
+      recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
+      schedule: s.schedule?.ko ?? null,
+      recruitmentTimeZones: recruitmentTimeZones(s),
+      recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
+      startAt: isoDate(s.startAt),
+      endAt: isoDate(s.date),
+      discordChannelUrl: s.discord_url ?? null,
+      driveUrl: s.driveUrl ?? null,
+      programTitle: s.program?.title.ko ?? s.title.ko,
+      discordLinked: Boolean(s.discord_url),
+    } satisfies ApiStudyDetail,
+    zone,
+  );
 }
 
 export type ApiApplicationFormQuestion = {
@@ -199,7 +200,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
   };
 }
 
-export const apiStudies: ApiStudy[] = mockStudies.map(studyToApiStudy);
+export const apiStudies: ApiStudy[] = mockStudies.map((study) => studyTimes(studyToApiStudy(study), 'Asia/Seoul'));
 
 export function findApiStudyDetail(studyId: number): ApiStudyDetail | undefined {
   const s = mockStudies.find((m) => m.study_id === studyId);

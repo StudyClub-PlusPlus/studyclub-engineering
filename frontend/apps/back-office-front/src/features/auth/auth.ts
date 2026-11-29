@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { clearHeaderZoneCookie } from '@/lib/header-zone-cookie';
 import { getQueryClient } from '@/lib/query-client';
 
 // back-office 인증 — 구글 로그인(팝업) + allowlist. 세션키 prefix=bo_ (core=sc_ 와 격리).
@@ -69,12 +70,21 @@ export function getUser(): SessionUser | null {
 export function setUser(user: SessionUser): void {
   if (typeof window === 'undefined') return;
   getQueryClient().clear();
+  if (getUser()?.id !== user.id) clearHeaderZoneCookie();
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/** 세션 user 의 시간대만 바꾼다. 같은 사람이라 조회 캐시는 비우지 않는다. */
+export function setUserTimeZone(timeZone: string | null): void {
+  const user = getUser();
+  if (!user || typeof window === 'undefined') return;
+  window.localStorage.setItem(USER_KEY, JSON.stringify({ ...user, timeZone }));
 }
 
 export function clearSession(): void {
   if (typeof window === 'undefined') return;
   getQueryClient().clear();
+  clearHeaderZoneCookie();
   window.localStorage.removeItem(USER_KEY);
 }
 
