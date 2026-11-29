@@ -422,7 +422,10 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
             placeholder={ko ? '함께 사용할 이름을 입력해 주세요' : 'Choose a name for the community'}
             value={draft.nickname}
             onChange={(event) => update('nickname', event.target.value)}
-            onBlur={() => setTouched(true)}
+            onBlur={() => {
+              setTouched(true);
+              setComposing(false);
+            }}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
             aria-invalid={nickLine.tone === 'error'}

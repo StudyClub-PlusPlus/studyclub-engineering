@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OnboardingPage from './page';
@@ -51,6 +51,112 @@ async function readyForm() {
 }
 
 describe('onboarding form', () => {
+  it('한글 조합 종료 이벤트 없이 입력칸을 벗어나도 최종 닉네임을 확인하고 가입할 수 있다', async () => {
+    mocks.complete.mockResolvedValue({ id: 1, nickname: '새이름', timeZone: 'Asia/Seoul' });
+    const form = await readyForm();
+    const nickname = screen.getByRole('textbox', { name: /닉네임/ });
+    fireEvent.compositionStart(nickname);
+    fireEvent.change(nickname, { target: { value: '새이름' } });
+    expect(screen.getByRole('button', { name: '가입 완료' })).toBeDisabled();
+
+    fireEvent.blur(nickname);
+
+    await screen.findByText('사용할 수 있는 닉네임입니다');
+    expect(mocks.availability).toHaveBeenLastCalledWith('새이름', expect.any(AbortSignal));
+    expect(screen.getByRole('button', { name: '가입 완료' })).toBeEnabled();
+    fireEvent.submit(form);
+    await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1));
+    expect(mocks.complete).toHaveBeenCalledWith(
+      expect.objectContaining({ ...draft, nickname: '새이름', age14Confirmed: true }),
+    );
+  });
+
+  it('조합 중에는 가입을 막고 정상 조합 종료 후에는 닉네임 확인을 재개한다', async () => {
+    const form = await readyForm();
+    const nickname = screen.getByRole('textbox', { name: /닉네임/ });
+    fireEvent.compositionStart(nickname);
+    fireEvent.change(nickname, { target: { value: '새이름' } });
+    await act(async () => fireEvent.submit(form));
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '가입 완료' })).toBeDisabled();
+
+    fireEvent.compositionEnd(nickname);
+
+    await screen.findByText('사용할 수 있는 닉네임입니다');
+    expect(mocks.availability).toHaveBeenLastCalledWith('새이름', expect.any(AbortSignal));
+    expect(screen.getByRole('button', { name: '가입 완료' })).toBeEnabled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it('조합 종료 없이 벗어난 닉네임의 형식이 잘못되면 오류를 표시하고 가입을 막는다', async () => {
+    const form = await readyForm();
+    const nickname = screen.getByRole('textbox', { name: /닉네임/ });
+    fireEvent.compositionStart(nickname);
+    fireEvent.change(nickname, { target: { value: '새이름!' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.blur(nickname);
+
+    expect(screen.getByRole('alert')).toHaveTextContent("'!'는 사용할 수 없는 문자입니다");
+    expect(screen.getByRole('button', { name: '가입 완료' })).toBeDisabled();
+    await act(async () => fireEvent.submit(form));
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.availability).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])(
+    '조합 상태 복구 후 중복 확인 중 가입을 누르면 결과(%s)에 따라 한 번만 처리한다',
+    async (available) => {
+      mocks.complete.mockResolvedValue({ id: 1, nickname: '새이름', timeZone: 'Asia/Seoul' });
+      const form = await readyForm();
+      let resolve!: (result: { available: boolean }) => void;
+      mocks.availability.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      const nickname = screen.getByRole('textbox', { name: /닉네임/ });
+      fireEvent.compositionStart(nickname);
+      fireEvent.change(nickname, { target: { value: '새이름' } });
+      fireEvent.blur(nickname);
+      await screen.findByText('확인 중입니다');
+      await act(async () => fireEvent.submit(form));
+      await waitFor(() => expect(mocks.availability).toHaveBeenCalledTimes(2));
+      expect(mocks.complete).not.toHaveBeenCalled();
+
+      await act(async () => resolve({ available }));
+
+      if (available) {
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
+        expect(mocks.complete).toHaveBeenCalledTimes(1);
+        expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ nickname: '새이름' }));
+      } else {
+        await screen.findByText('이미 사용중인 닉네임입니다');
+        expect(screen.getByRole('button', { name: '가입 완료' })).toBeDisabled();
+        expect(nickname).toHaveFocus();
+        expect(mocks.complete).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each(['만 14세 이상입니다', '이용약관 동의', '개인정보 수집·이용 동의'])(
+    '조합 상태가 복구돼도 필수 동의(%s)가 빠져 있으면 가입을 막는다',
+    async (consent) => {
+      const form = await readyForm();
+      fireEvent.click(screen.getByRole('checkbox', { name: consent }));
+      const nickname = screen.getByRole('textbox', { name: /닉네임/ });
+      fireEvent.compositionStart(nickname);
+      fireEvent.change(nickname, { target: { value: '새이름' } });
+      fireEvent.blur(nickname);
+      await screen.findByText('사용할 수 있는 닉네임입니다');
+
+      expect(screen.getByRole('button', { name: '가입 완료' })).toBeDisabled();
+      await act(async () => fireEvent.submit(form));
+      expect(mocks.complete).not.toHaveBeenCalled();
+    },
+  );
+
   it('submits restored values and removes the draft after successful completion', async () => {
     mocks.complete.mockResolvedValue({ id: 1, nickname: '테스터', timeZone: 'Asia/Seoul' });
     const form = await readyForm();
