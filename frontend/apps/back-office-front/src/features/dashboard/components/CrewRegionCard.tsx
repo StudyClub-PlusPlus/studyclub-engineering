@@ -29,7 +29,7 @@ function label(code: string) {
 export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTimezones>, 'data' | 'isError'> }) {
   const state = queryState(query);
   return (
-    <DashboardSection title='크루 지역 분포' note='회원 설정 시간대 기준'>
+    <DashboardSection title='활성 크루 시간대 분포' note='진행 중 스터디 참여자'>
       {state.status === 'loading' && (
         <div className='flex min-h-32 items-center gap-4'>
           <SkeletonBar className='h-28 w-28 rounded-full' />
