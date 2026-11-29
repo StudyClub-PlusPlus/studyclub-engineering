@@ -28,6 +28,8 @@ public record ClubEventDetailResponse(
         Instant endsAt,
         Instant effectiveEndsAt,
         Instant deadlineAt,
+        EventScheduleResponse viewerSchedule,
+        EventScheduleResponse eventSchedule,
         EventFormat format,
         Offline offline,
         Map<String, Object> online,

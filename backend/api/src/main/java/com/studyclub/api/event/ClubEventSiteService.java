@@ -2,6 +2,7 @@ package com.studyclub.api.event;
 
 import static com.studyclub.domain.event.EventInputs.invalid;
 
+import com.studyclub.api.timezone.DisplayTimeZoneResolver;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
@@ -62,12 +63,14 @@ public class ClubEventSiteService {
     private final ClubEventRegistrationPort registrationPort;
     private final AccountRepository accountRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final DisplayTimeZoneResolver displayTimeZones;
 
     // ── 조회 ───────────────────────────────────────────────────────────────
 
     /** 행사 목록 — 예정된 행사(시작이 가까운 순) 다음 지난 행사(최근 순). 신청 수는 전체 행사 ID 묶음에 GROUP BY 한 번. */
     @Transactional(readOnly = true)
-    public List<ClubEventListItemResponse> list(Long tokenAccountId) {
+    public List<ClubEventListItemResponse> list(Long tokenAccountId, String timeZone) {
+        String viewerZone = displayTimeZones.forCrewSite(timeZone, "timeZone", tokenAccountId);
         Instant now = Instant.now();
         List<ClubEvent> events = clubEventRepository.findAllWithChannels();
         List<Long> ids = events.stream().map(ClubEvent::getId).toList();
@@ -106,6 +109,7 @@ public class ClubEventSiteService {
                                     event.getEndsAt(),
                                     event.effectiveEndsAt(),
                                     event.getTimeZone(),
+                                    EventScheduleResponse.of(event, viewerZone, now),
                                     event.format(),
                                     event.displayStatus(now, c),
                                     event.listGroup(now, c),
@@ -119,7 +123,8 @@ public class ClubEventSiteService {
 
     /** 행사 상세 — 토큰의 계정이 지금 있고 온보딩을 마쳤을 때만 내 신청 · 참여 링크를 싣는다. */
     @Transactional(readOnly = true)
-    public ClubEventDetailResponse detail(Long eventId, Long tokenAccountId) {
+    public ClubEventDetailResponse detail(Long eventId, Long tokenAccountId, String timeZone) {
+        String viewerZone = displayTimeZones.forCrewSite(timeZone, "timeZone", tokenAccountId);
         Instant now = Instant.now();
         ClubEvent event =
                 clubEventRepository
@@ -149,6 +154,8 @@ public class ClubEventSiteService {
                 event.getEndsAt(),
                 event.effectiveEndsAt(),
                 event.getDeadlineAt(),
+                EventScheduleResponse.of(event, viewerZone, now),
+                EventScheduleResponse.of(event, event.getTimeZone(), now),
                 event.format(),
                 event.findChannel(EventChannel.OFFLINE)
                         .map(row -> new ClubEventDetailResponse.Offline(row.getLocation()))

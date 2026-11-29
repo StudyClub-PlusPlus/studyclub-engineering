@@ -16,6 +16,7 @@ public record ClubEventListItemResponse(
         Instant endsAt,
         Instant effectiveEndsAt,
         String timeZone,
+        EventScheduleResponse viewerSchedule,
         EventFormat format,
         EventDisplayStatus displayStatus,
         EventListGroup listGroup,
