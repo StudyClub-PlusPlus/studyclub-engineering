@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { getUser, USER_CHANGED_EVENT } from '@/features/auth/auth';
 import { resolveDisplayZone } from '@/features/schedule/timezone';
 
-function subscribe(onChange: () => void) {
+export function subscribeToUserChanges(onChange: () => void) {
   window.addEventListener('storage', onChange);
   window.addEventListener(USER_CHANGED_EVENT, onChange);
   return () => {
@@ -15,10 +15,23 @@ function subscribe(onChange: () => void) {
 }
 
 export function getDisplayTimeZone(): string {
-  return resolveDisplayZone(getUser()?.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  let device: string | undefined;
+  try {
+    device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    /* device zone unavailable */
+  }
+  return resolveDisplayZone(getUser()?.timeZone, device);
 }
 
 /** 프로필 저장·다른 탭의 프로필 변경을 즉시 반영한다. */
 export function useDisplayTimeZone() {
-  return useSyncExternalStore(subscribe, getDisplayTimeZone, () => 'Asia/Seoul');
+  return useSyncExternalStore(subscribeToUserChanges, getDisplayTimeZone, () => 'Asia/Seoul');
+}
+
+function viewerKey() {
+  return [getUser()?.id ?? 'guest', getDisplayTimeZone()].join(':');
+}
+export function useViewerKey() {
+  return useSyncExternalStore(subscribeToUserChanges, viewerKey, () => 'guest:Asia/Seoul');
 }

@@ -1,6 +1,6 @@
-// 발송 이력 화면 문구. 서버 코드를 사람이 읽는 말로 바꾸는 일은 여기서만 한다.
 import type { BadgeTone } from '@studyclub/ui';
 
+import { formatInstant } from '@/features/events/format';
 import type { ApiNotificationStatus } from '@/features/notifications/types';
 
 /**
@@ -64,21 +64,13 @@ export function channelLabel(recipientType: string): string {
 
 /**
  * `tz`(`useDisplayTimeZone()`)로 24시간제로 적는다. 서버는 UTC 로 준다.
- * **약칭은 줄마다 달지 않는다** — 어느 시간대 기준인지는 표 위에서 한 번 밝힌다(`TimezoneNote`, POL-0006).
+ * 행의 약칭은 해당 순간의 시간대로 계산한다.
  * 읽을 수 없는 값이면 **원문을 그대로** 둔다 — 비우면 값이 없는 것으로 읽힌다.
  */
 export function formatStamp(iso: string, tz: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
-  return at.toLocaleString('ko-KR', {
-    timeZone: tz,
-    year: '2-digit',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return formatInstant(iso, tz);
 }
 
 // ── 재발송 안내 문구 (기획 PRD 「끝난 뒤 알리는 말」)

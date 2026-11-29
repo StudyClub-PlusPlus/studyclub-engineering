@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Badge, Button, Modal, Tabs } from '@studyclub/ui';
+import { formattedTimeLabel } from '@studyclub/utils';
 import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 
@@ -62,12 +63,6 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   // 고른 반 — 일정 · 출석 · 회고 탭이 같이 쓴다. 비면 첫 반
   const [groupId, setGroupId] = useState('');
   const displayTz = useDisplayTimeZone();
-  // 출석부 회차 머리의 시간대 — 반을 바꿔도 남는다. 처음은 내 프로필 시간대
-  const [zone, setZone] = useState<string>(() => displayTz);
-  // 프로필을 받기 전에는 서울로 그렸다가, 받으면 프로필 시간대로 맞춘다
-  useEffect(() => {
-    setZone(displayTz);
-  }, [displayTz]);
   /** 출석 탭의 「회차 추가하러 가기」로 넘어왔으면 일정 탭에서 회차 추가 창을 바로 연다. */
   const [addOnOpen, setAddOnOpen] = useState(false);
   const startedAdding = useCallback(() => setAddOnOpen(false), []);
@@ -171,9 +166,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   // 모든 반을 합친 출석률 — 서버가 출석 탭과 같은 산식으로 계산한다(specs/attendance 「스터디 출석률 요약」)
   const attendanceRate = useStudyAttendanceRate(detail.id).data;
   const open = detail.recruitStatus === 'RECRUITING';
-  const deadline = detail.recruitDeadlineAt
-    ? new Date(detail.recruitDeadlineAt).toLocaleDateString('sv-SE', { timeZone: displayTz })
-    : null;
+  const deadline = detail.recruitDeadlineFormatted ? formattedTimeLabel(detail.recruitDeadlineFormatted) : null;
   // 목록에 걸어 둔 필터 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
   const unpublished = detail.status === 'DRAFT';
@@ -264,8 +257,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
             onGroup={setGroupId}
             onDirtyChange={setDirty}
             guard={guard}
-            zone={zone}
-            onZone={setZone}
+            zone={displayTz}
             onGoCrew={() => guard(() => setTab('crew'))}
             onAddMeeting={() => {
               // 고친 출석이 남아 있으면 먼저 묻는다 — 창은 일정 탭에 바로 들어갈 때만 연다

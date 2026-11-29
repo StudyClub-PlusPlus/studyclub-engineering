@@ -11,7 +11,7 @@ import {
   zonedInstant,
 } from './meetings';
 import { regularScheduleDisplay } from './regular-schedule';
-import { resolveDisplayZone, SCHEDULE_ZONES, zoneAbbreviation } from './timezone';
+import { resolveDisplayZone, zoneAbbreviation } from './timezone';
 import { zoneOffset } from '@/features/onboarding/model';
 
 const seoul = 'Asia/Seoul';
@@ -26,7 +26,7 @@ describe('profile-based study times', () => {
     expect(resolveDisplayZone(east, la)).toBe(east);
     expect(resolveDisplayZone('invalid', 'America/Toronto')).toBe('America/Toronto');
     expect(resolveDisplayZone(null, 'invalid')).toBe(seoul);
-    expect(SCHEDULE_ZONES).toHaveLength(4);
+    expect(resolveDisplayZone('Europe/London', la)).toBe('Europe/London');
   });
 
   it('keeps Vancouver at UTC−7 after its last spring transition, independently of LA', () => {
@@ -49,11 +49,11 @@ describe('profile-based study times', () => {
       { id: '1', no: 1, date: '2026-11-04' },
     ];
     expect(regularScheduleDisplay(group, meetings, east, now)).toMatchObject({
-      label: '매주 수요일 06:30 · 뉴욕·토론토(EST)',
+      label: '매주 수요일 06:30 · 뉴욕(EST)',
       original: '매주 수요일 20:30 · 서울(KST)',
     });
     expect(regularScheduleDisplay({ ...group, weekdays: [6], startAt: '10:00' }, [], east, now).label).toBe(
-      '매주 금요일 21:00 · 뉴욕·토론토(EDT)',
+      '매주 금요일 21:00 · 뉴욕(EDT)',
     );
     expect(regularScheduleDisplay({ ...group, startAt: '' }, [], east, now).label).toBe('미정');
   });

@@ -1,6 +1,6 @@
 # 시간대 표시 이름 출처
 
-`src/proto/core/lib/time-zone-labels.json`은 아래 공개 데이터를 조합해 만든 정적 한국어·영어 표시 이름입니다. 화면 로딩 시 외부 요청이나 새 라이브러리 설치는 필요하지 않습니다.
+`src/time-zone-labels.json`은 아래 공개 데이터를 조합해 만든 정적 한국어·영어 표시 이름입니다. 화면 로딩 시 외부 요청이나 새 라이브러리 설치는 필요하지 않습니다.
 
 - [Unicode CLDR JSON 48.0.0](https://github.com/unicode-org/cldr-json/tree/48.0.0/cldr-json): `cldr-dates-full/main/{ko,en}/timeZoneNames.json`의 `exemplarCity`, `cldr-localenames-full/main/{ko,en}/territories.json`의 국가·지역명, `cldr-core/supplemental/aliases.json`의 `zoneAlias`를 사용합니다.
 - [IANA tz 2025b zone.tab](https://github.com/eggert/tz/blob/2025b/zone.tab): 시간대와 국가·지역 코드의 연결에 사용합니다.

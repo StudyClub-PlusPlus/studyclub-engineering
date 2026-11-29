@@ -12,11 +12,11 @@ import {
   SelectionCount,
   TableActionBar,
   TimePicker,
-  TimeZonePicker,
   DatePicker,
 } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
+import { FoldField } from './FoldField';
 import { AddMeetingDialog } from '@/features/schedule/AddMeetingDialog';
 import { KickoffDialog } from '@/features/schedule/KickoffDialog';
 import {
@@ -30,16 +30,9 @@ import {
   type ScheduleGroup,
 } from '@/features/schedule/meetings';
 import type { MeetingPatch } from '@/features/schedule/store';
-import {
-  dateWithDow,
-  dayLabel,
-  DISPLAY_ZONES,
-  utcOffset,
-  wallParts,
-  zonedInstant,
-  zoneLabel,
-  ZONE_PLACE,
-} from '@/features/schedule/time';
+import { dateWithDow, dayLabel, wallParts, tzAbbr, zoneLabel } from '@/features/schedule/time';
+import { useDisplayTimeZone, useLockDisplayTimeZone } from '@/lib/use-display-timezone';
+import { resolveDateField } from '@/lib/wall-time';
 
 /**
  * 일정 표 — 고른 반의 회차. 사용자 사이트 스터디 일정 표와 같은 표다 (navigator-register-sessions PRD §3 ~ §10).
@@ -70,8 +63,8 @@ export function ScheduleTable({
   pickable?: Person[];
   /** 저장하지 못한 회차 ID 로 끝난다 — 그 줄의 고침은 남긴다. */
   onSave: (patches: Record<string, MeetingPatch>) => Promise<string[]>;
-  onAdd: (input: { dates: string[]; time: string; title: string }) => void;
-  onSetKickoff: (input: { date: string; time: string }) => void;
+  onAdd: (input: { scheduledAts: string[]; title: string }) => void;
+  onSetKickoff: (input: { date: string; time: string; scheduledAt: string }) => void;
   onDelete: (ids: string[]) => void;
   onDirtyChange: (dirty: boolean) => void;
   /** 열자마자 회차 추가 창을 띄운다. */
@@ -91,7 +84,7 @@ export function ScheduleTable({
   /** 저장 요청이 끝나기 전까지 다시 누르지 못하게 한다 — 같은 PUT 이 두 번 나간다. */
   const [saving, setSaving] = useState(false);
   /** 표의 일자·시각을 어느 시간대로 보일지. 처음엔 반 시간대. */
-  const [zone, setZone] = useState<string>(tz);
+  const zone = useDisplayTimeZone();
 
   const now = Date.now();
   const regular = meetings.filter((m) => !isKickoff(m));
@@ -101,8 +94,8 @@ export function ScheduleTable({
   const upcomingCount = regular.filter((m) => !started(m)).length;
 
   const saved = (m: Meeting): RowDraft => ({
-    date: m.date,
-    time: m.time,
+    ...wallParts(new Date(m.scheduledAt), zone),
+    scheduledAt: m.scheduledAt,
     title: m.title,
     presenter1: m.presenter1,
     presenter2: m.presenter2,
@@ -110,13 +103,22 @@ export function ScheduleTable({
   const valueOf = (m: Meeting) => drafts[m.id] ?? saved(m);
   const changedIds = meetings.filter((m) => drafts[m.id] && !sameRow(drafts[m.id], saved(m))).map((m) => m.id);
   const dirty = changedIds.length > 0;
+  useLockDisplayTimeZone(dirty);
 
   // 고친 줄을 반영한 회차들로 같은 날 겹침을 본다 — 두 줄을 같은 날로 옮기는 것도 막아야 한다.
-  const projected = meetings.map((m) => (drafts[m.id] ? { ...m, date: drafts[m.id].date } : m));
+  const resolveRow = (m: Meeting, row = valueOf(m)) =>
+    resolveDateField(row.date + 'T' + row.time, zone, { savedIso: m.scheduledAt, pickedIso: row.scheduledAt });
+  const projected = meetings.map((m) => {
+    const at = drafts[m.id] && resolveRow(m).iso;
+    return at ? { ...m, ...wallParts(new Date(at), tz) } : m;
+  });
   const errorsOf = (m: Meeting): RowErrors => {
     if (!changedIds.includes(m.id)) return {};
     const v = valueOf(m);
-    const found: RowErrors = validateEdit(v, m.id, projected, tz);
+    const resolved = resolveRow(m);
+    const found: RowErrors = resolved.iso
+      ? validateEdit({ ...v, ...wallParts(new Date(resolved.iso), tz), scheduledAt: resolved.iso }, m.id, projected, tz)
+      : { time: resolved.error ?? '일자와 시각을 정해 주세요.' };
     if (v.presenter1 && v.presenter1 === v.presenter2) found.presenter2 = '발표자1과 다른 사람을 골라 주세요.';
     return found;
   };
@@ -145,20 +147,8 @@ export function ScheduleTable({
     setDrafts({});
   }
 
-  /** 고친 줄은 반 시간대 벽시계로 들고 있다가, 칸에는 지금 고른 시간대로 보인다. */
-  function shownWall(v: RowDraft): { date: string; time: string } {
-    if (!v.date || !v.time || zone === tz) return { date: v.date, time: v.time };
-    return wallParts(zonedInstant(v.date, v.time, tz), zone);
-  }
-
   function changeWall(m: Meeting, patch: { date?: string; time?: string }) {
-    const next = { ...shownWall(valueOf(m)), ...patch };
-    // 칸을 비우면 그대로 비운다 — 「일자를 정해 주세요」로 막힌다.
-    if (!next.date || !next.time || zone === tz) {
-      change(m, next);
-      return;
-    }
-    change(m, wallParts(zonedInstant(next.date, next.time, zone), tz));
+    change(m, { ...patch, scheduledAt: undefined });
   }
 
   async function saveAll() {
@@ -170,11 +160,14 @@ export function ScheduleTable({
       sent[id] = v;
       const before = bases.current[id];
       // 발표자 칸은 고치기 시작할 때와 달라진 것만 보낸다 — 그 사이 크루가 신청한 칸을 옛 값(빈칸)으로 덮지 않는다.
+      const instant = resolveRow(
+        meetings.find((m) => m.id === id)!,
+        v,
+      ).iso!;
       patches[id] = {
-        date: v.date,
-        time: v.time,
+        ...wallParts(new Date(instant), tz),
         title: v.title,
-        scheduledAt: meetings.find((m) => m.id === id)?.scheduledAt,
+        scheduledAt: instant,
         ...(v.presenter1 !== before?.presenter1 && { presenter1: v.presenter1 || null }),
         ...(v.presenter2 !== before?.presenter2 && { presenter2: v.presenter2 || null }),
       };
@@ -239,19 +232,6 @@ export function ScheduleTable({
           </span>
         </h2>
         <div className='flex items-center gap-2'>
-          <TimeZonePicker
-            className='w-48'
-            size='sm'
-            label='일정 표시 시간대'
-            hideLabel
-            value={zone}
-            onChange={setZone}
-            options={DISPLAY_ZONES.map((z) => ({
-              value: z.iana,
-              label: ZONE_PLACE[z.iana],
-              detail: utcOffset(z.iana),
-            }))}
-          />
           <Button size='sm' variant='secondary' onClick={() => setSettingKickoff(true)}>
             {hasKickoff ? '킥오프 수정' : '킥오프 정하기'}
           </Button>
@@ -366,7 +346,8 @@ export function ScheduleTable({
                   const errors = errorsOf(m);
                   // 킥오프는 표에서 고치지 않는다 — 「킥오프 정하기 · 수정」으로만
                   const editable = !past && !kickoff;
-                  const wall = shownWall(v);
+                  const wall = v;
+                  const resolved = drafts[m.id] ? resolveRow(m) : undefined;
                   const cell = 'border-t border-border px-2 py-1.5 align-top';
 
                   const presenterCell = (slot: 'presenter1' | 'presenter2') => {
@@ -425,15 +406,27 @@ export function ScheduleTable({
                       </td>
                       <td className={cx(cell, 'tnum')}>
                         {editable ? (
-                          <TimePicker
-                            size='sm'
-                            aria-label={`${meetingLabel(m)} 시작 시각 (${zoneLabel(zone)})`}
-                            value={wall.time}
-                            error={errors.time}
-                            onChange={(time) => changeWall(m, { time })}
-                          />
+                          <>
+                            <TimePicker
+                              size='sm'
+                              aria-label={`${meetingLabel(m)} 시작 시각 (${zoneLabel(zone)})`}
+                              value={wall.time}
+                              error={errors.time}
+                              onChange={(time) => changeWall(m, { time })}
+                            />
+                            {resolved && resolved.choices.length > 1 && (
+                              <FoldField
+                                date={v.date}
+                                choices={resolved.choices}
+                                value={resolved.iso ?? undefined}
+                                onChange={(scheduledAt) => change(m, { scheduledAt })}
+                              />
+                            )}
+                          </>
                         ) : (
-                          <span className='inline-block py-1.5'>{shown.time}</span>
+                          <span className='inline-block py-1.5'>
+                            {shown.time} {tzAbbr(zone, new Date(m.scheduledAt))}
+                          </span>
                         )}
                       </td>
                       <td className={cell}>
@@ -493,12 +486,20 @@ export function ScheduleTable({
 
 /* ── 표 칸 ─────────────────────────────────────────────────────────────── */
 
-type RowDraft = { date: string; time: string; title: string; presenter1: string; presenter2: string };
+type RowDraft = {
+  scheduledAt?: string;
+  date: string;
+  time: string;
+  title: string;
+  presenter1: string;
+  presenter2: string;
+};
 
 type RowErrors = DraftErrors & { presenter2?: string };
 
 function sameRow(a: RowDraft, b: RowDraft): boolean {
   return (
+    (!a.scheduledAt || !b.scheduledAt || Date.parse(a.scheduledAt) === Date.parse(b.scheduledAt)) &&
     a.date === b.date &&
     a.time === b.time &&
     a.title.trim() === b.title.trim() &&

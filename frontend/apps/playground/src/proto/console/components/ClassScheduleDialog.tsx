@@ -4,10 +4,9 @@ import { useEffect, useState } from 'react';
 
 import { classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { EMPTY_RULE, WEEKDAY_LABELS, otherClock, type ScheduleRule } from '@console/lib/schedule';
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import { isValidZone, scheduleZoneTitle } from '@core/lib/schedule-timezone';
 import { useDisplayTimeZone, useTimeZoneChangeLock } from '@core/lib/use-display-timezone';
-import { Button, Modal, FilterChip, TimePicker } from '@studyclub/ui';
+import { TimeZoneField, Button, Modal, FilterChip, TimePicker } from '@studyclub/ui';
 
 /**
  * 반의 스터디 시간(요일 · 시각 · 시간대) — 일정 탭에서 연다.

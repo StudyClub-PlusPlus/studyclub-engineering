@@ -1,3 +1,4 @@
+import { formattingZone } from './time-zone-rules';
 /**
  * 참여 가능 요일 겹쳐 보기 — 신청자가 고른 요일을 기준 시간대의 「요일 × 시각」 칸으로 옮겨 센다.
  *
@@ -104,7 +105,7 @@ type ZonedParts = {
 
 function partsOf(zone: string, at: number): ZonedParts {
   const get: Record<string, string> = {};
-  for (const p of formatterOf(zone).formatToParts(new Date(at))) get[p.type] = p.value;
+  for (const p of formatterOf(formattingZone(zone, new Date(at))).formatToParts(new Date(at))) get[p.type] = p.value;
   return {
     y: Number(get.year),
     m: Number(get.month),

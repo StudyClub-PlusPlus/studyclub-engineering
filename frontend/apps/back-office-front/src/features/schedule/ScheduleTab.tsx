@@ -24,7 +24,6 @@ import { useScheduleGroups, withServerTz } from '@/features/schedule/groups';
 import { GroupTimeDialog } from '@/features/schedule/GroupTimeDialog';
 import { groupTimeLabel, hasTime } from '@/features/schedule/meetings';
 import { ScheduleTable } from '@/features/schedule/ScheduleTable';
-import { zonedInstant } from '@/features/schedule/time';
 import type { ApiStudyDetail } from '@/features/studies/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
@@ -102,7 +101,7 @@ export function ScheduleTab({
   const displayTz = useDisplayTimeZone();
   const tz = group?.time.tz ?? displayTz;
   const writeGroupId = serverGroupId ?? 0;
-  const addMeetings = useAddMeetings(studyId, writeGroupId, tz);
+  const addMeetings = useAddMeetings(studyId, writeGroupId);
   const updateMeetings = useUpdateMeetings(studyId, writeGroupId, tz);
   const deleteMeetings = useDeleteMeetings(studyId, writeGroupId);
   const saveRules = useSaveRules(studyId, writeGroupId);
@@ -168,7 +167,7 @@ export function ScheduleTab({
             onStartedAdding={onStartedAdding}
             onAdd={(input) => addMeetings.mutate(input, { onError: onError('회차를 추가하지 못했습니다.') })}
             onSetKickoff={(input) =>
-              setKickoff.mutate(zonedInstant(input.date, input.time, tz).toISOString(), {
+              setKickoff.mutate(input.scheduledAt, {
                 onError: onError('킥오프를 정하지 못했습니다.'),
               })
             }

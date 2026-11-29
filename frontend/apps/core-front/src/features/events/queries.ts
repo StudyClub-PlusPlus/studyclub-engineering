@@ -9,6 +9,7 @@ import {
   submitEventRegistration,
   type SubmitEventRegistrationPayload,
 } from '@/features/events/repository';
+import { useViewerKey } from '@/features/profile/use-display-timezone';
 
 export const eventKeys = {
   all: ['events'] as const,
@@ -19,9 +20,10 @@ export const eventKeys = {
 };
 
 export function useEventList(initial?: Awaited<ReturnType<typeof fetchEventList>>) {
+  const viewer = useViewerKey();
   return useQuery({
-    queryKey: eventKeys.list(),
-    queryFn: fetchEventList,
+    queryKey: [...eventKeys.list(), viewer],
+    queryFn: () => fetchEventList(Intl.DateTimeFormat().resolvedOptions().timeZone),
     placeholderData: initial,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -29,9 +31,10 @@ export function useEventList(initial?: Awaited<ReturnType<typeof fetchEventList>
 }
 
 export function useEventDetail(eventId: number, initial?: Awaited<ReturnType<typeof fetchEventDetail>>) {
+  const viewer = useViewerKey();
   return useQuery({
-    queryKey: eventKeys.detail(eventId),
-    queryFn: () => fetchEventDetail(eventId),
+    queryKey: [...eventKeys.detail(eventId), viewer],
+    queryFn: () => fetchEventDetail(eventId, Intl.DateTimeFormat().resolvedOptions().timeZone),
     placeholderData: initial,
     staleTime: 0,
     refetchOnMount: 'always',

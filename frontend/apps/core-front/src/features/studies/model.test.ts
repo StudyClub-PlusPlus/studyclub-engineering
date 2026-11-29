@@ -10,7 +10,17 @@ const apiStudy = {
   studyKind: 'STUDY' as const,
   thumbnailUrl: null,
   schedule: '매주 화 21:00 KST',
-  timezone: 'KST' as const,
+  recruitmentTimeZones: { mode: 'selected' as const, zones: ['Asia/Seoul'] },
+  recruitmentTimeZoneLabel: '한국',
+  canApply: true,
+  recruitDeadlineFormatted: {
+    localDate: '2026-09-30',
+    localTime: '23:59',
+    displayTimeZone: 'Asia/Seoul',
+    abbreviation: 'KST',
+    offsetLabel: 'UTC+09:00',
+  },
+  startAtFormatted: null,
   status: 'OPEN' as const,
   phase: 'RECRUITING' as const,
   recruitStatus: 'RECRUITING' as const,
@@ -28,14 +38,14 @@ describe('studyQuery', () => {
     const q = studyQuery({
       keyword: '  리트코드 ',
       status: 'recruiting',
-      timezone: 'both',
+      recruitmentZone: 'America/Toronto',
       category: 'ALGORITHM',
     });
     expect(Object.fromEntries(q)).toEqual({
       limit: '100',
       keyword: '리트코드',
       status: 'RECRUITING',
-      timezone: 'BOTH',
+      recruitmentZone: 'America/Toronto',
       category: 'ALGORITHM',
     });
     expect(Object.fromEntries(studyQuery({ keyword: ' ' }))).toEqual({ limit: '100' });
@@ -58,10 +68,9 @@ describe('toStudy', () => {
 });
 
 describe('시간대', () => {
-  it('운영자가 고른 값을 싣는다 — BOTH 는 both, null 은 비운다', () => {
-    expect(toStudy(apiStudy).timezone).toBe('KST');
-    expect(toStudy({ ...apiStudy, timezone: 'BOTH' }).timezone).toBe('both');
-    expect(toStudy({ ...apiStudy, timezone: null }).timezone).toBeUndefined();
+  it('모집 정보와 입력한 일정을 독립적으로 유지한다', () => {
+    expect(toStudy(apiStudy).recruitmentTimeZones).toEqual(apiStudy.recruitmentTimeZones);
+    expect(toStudy(apiStudy).schedule?.ko).toBe(apiStudy.schedule);
   });
 
   it('상세도 같은 값을 싣는다', () => {
@@ -80,7 +89,11 @@ describe('시간대', () => {
       capacity: 30,
       recruitDeadlineAt: null,
       schedule: null,
-      timezone: 'PST' as const,
+      recruitmentTimeZones: { mode: 'selected' as const, zones: ['America/Los_Angeles'] },
+      recruitmentTimeZoneLabel: '미국 · LA',
+      canApply: false,
+      recruitDeadlineFormatted: null,
+      startAtFormatted: null,
       startAt: null,
       endAt: null,
       discordChannelUrl: null,
@@ -88,7 +101,6 @@ describe('시간대', () => {
       programTitle: '테스트 프로그램',
       discordLinked: false,
     };
-    expect(toStudyFromDetail(detail).timezone).toBe('PST');
-    expect(toStudyFromDetail({ ...detail, timezone: null }).timezone).toBeUndefined();
+    expect(toStudyFromDetail(detail).recruitmentTimeZoneLabel).toBe('미국 · LA');
   });
 });

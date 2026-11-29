@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Locale, Study } from '@studyclub/types';
 import { Button, FilterChip, Segmented, TimeZonePicker } from '@studyclub/ui';
-import { CATEGORY_DISPLAY } from '@studyclub/utils';
+import { CATEGORY_DISPLAY, isNamedTimeZone, recruitmentLocationLabel } from '@studyclub/utils';
 import { Search, X } from 'lucide-react';
 
 import { StudyListCard } from './StudyListCard';
-import { useStudies } from '@/features/studies/queries';
+import { useRecruitmentZones, useStudies } from '@/features/studies/queries';
 import type { StudyPhaseFilter, StudySearch, StudyTimezoneFilter } from '@/features/studies/types';
 import { track, type AnalyticsEvent } from '@/lib/analytics';
 import { m, t } from '@/lib/i18n';
@@ -28,13 +28,6 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: 'all', label: '전체' },
   ...Object.entries(CATEGORY_DISPLAY).map(([value, label]) => ({ value, label })),
 ];
-/** 값은 API enum, 라벨은 playground 모집 시간대 필터와 같은 지역 이름(한국 · 미국 · LA). 서버가 아직 KST · PST · BOTH 로만 거른다. */
-const TIMEZONE_OPTIONS: { value: TimezoneFilter; label: string }[] = [
-  { value: 'KST', label: '한국' },
-  { value: 'PST', label: '미국 · LA' },
-  { value: 'both', label: '동시 모집' },
-];
-
 function FilterOption({
   active,
   onClick,
@@ -56,7 +49,6 @@ const URL_DEFAULTS = { q: '', status: 'all', category: 'all', tz: 'all' };
 const URL_ALLOWED = {
   status: RECRUITMENT_OPTIONS.map((o) => o.value),
   category: CATEGORY_OPTIONS.map((o) => o.value),
-  tz: ['all', ...TIMEZONE_OPTIONS.map((o) => o.value)],
 };
 
 function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>) {
@@ -83,14 +75,27 @@ export function StudyBrowser({
   const query = filters.q;
   const recruitment = filters.status as RecruitmentFilter;
   const category = filters.category;
-  const timezone = filters.tz as TimezoneFilter;
+  const timezone = isNamedTimeZone(filters.tz) ? filters.tz : 'all';
+  const candidates = useRecruitmentZones();
+  useEffect(() => {
+    if (
+      candidates.isSuccess &&
+      filters.tz !== 'all' &&
+      !candidates.data.items.some((item) => item.timeZone === filters.tz)
+    )
+      setFilters({ tz: 'all' });
+  }, [candidates.isSuccess, candidates.data, filters.tz, setFilters]);
+  const zoneOptions = (candidates.data?.items ?? []).map((item) => ({
+    value: item.timeZone,
+    label: locale === 'ko' ? item.recruitmentZoneShortLabel : recruitmentLocationLabel(item.timeZone, locale),
+  }));
   // 입력칸의 글자만 화면 state — Enter·검색 버튼으로 확정할 때 URL 에 쓴다
   const [input, setInput] = useState(query);
 
   const search: StudySearch = {
     keyword: query.trim() || undefined,
     status: recruitment === 'all' ? undefined : recruitment,
-    timezone: timezone === 'all' ? undefined : timezone,
+    recruitmentZone: timezone === 'all' ? undefined : timezone,
     category: category === 'all' ? undefined : category,
   };
   // 첫 화면은 서버가 기본 조건으로 받아 뒀다(initial) — 같은 조건이면 다시 부르지 않는다.
@@ -165,9 +170,14 @@ export function StudyBrowser({
               label='모집 시간대 필터'
               hideLabel
               value={timezone}
-              options={[{ value: 'all', label: '시간대 전체' }, ...TIMEZONE_OPTIONS]}
+              options={[{ value: 'all', label: '시간대 전체' }, ...zoneOptions]}
               onChange={(tz) => setFilters({ tz: tz as TimezoneFilter })}
             />
+            {candidates.isError && (
+              <Button size='sm' variant='tertiary' onClick={() => void candidates.refetch()}>
+                시간대 다시 불러오기
+              </Button>
+            )}
           </div>
           <div className='relative flex h-9 w-full shrink-0 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:ml-auto sm:w-[200px] sm:focus-within:w-full lg:focus-within:w-[312px]'>
             <input

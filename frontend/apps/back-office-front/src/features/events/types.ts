@@ -74,14 +74,6 @@ export const EVENT_LIMITS = {
   notice: 5000,
 } as const;
 
-/** 서버가 받는 행사 기준 시간대. 회원 시간대(밴쿠버 포함)와 다르다. */
-export const EVENT_ZONES = [
-  { value: 'Asia/Seoul', label: '한국 (서울)' },
-  { value: 'America/Toronto', label: '캐나다 (토론토)' },
-  { value: 'America/New_York', label: '미국 (뉴욕)' },
-  { value: 'America/Los_Angeles', label: '미국 (로스앤젤레스)' },
-] as const;
-
 export const CHANNEL_LABEL: Record<EventChannel, string> = { ONLINE: '온라인', OFFLINE: '오프라인' };
 export const FORMAT_LABEL: Record<EventFormat, string> = { ...CHANNEL_LABEL, HYBRID: '온라인·오프라인' };
 export const REGISTRATION_LABEL = {

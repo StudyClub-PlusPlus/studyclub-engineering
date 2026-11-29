@@ -1,6 +1,7 @@
 'use client';
 
-import { STUDY_TZS, tzAbbr } from '@/features/schedule/time';
+import { zoneLabel } from '@studyclub/utils';
+
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
@@ -9,10 +10,10 @@ import { useDisplayTimeZone } from '@/lib/use-display-timezone';
  */
 export function TimezoneNote({ subject = '표의 시각은' }: { subject?: string }) {
   const zone = useDisplayTimeZone();
-  const label = STUDY_TZS.find((z) => z.key === zone)?.label ?? zone;
+  const label = zoneLabel(zone, 'ko');
   return (
     <p className='mb-2 min-h-5 type-label-sm text-fg-muted' data-testid='timezone-note'>
-      {`${subject} 내 프로필 시간대 기준입니다 (${label} · ${tzAbbr(zone)})`}
+      {`${subject} 헤더 시간대 기준입니다 (${label})`}
     </p>
   );
 }

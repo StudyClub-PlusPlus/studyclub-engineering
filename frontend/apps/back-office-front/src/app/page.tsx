@@ -14,8 +14,8 @@ import {
   useDashboardSummary,
   useStudiesByCategory,
   useStudyBoard,
-  useBrowserTimeZoneFallback,
 } from '@/features/dashboard/queries';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 운영 대시보드. 화면 정본은 playground 운영 콘솔 › 대시보드, 기획은 PRD `console-dashboard`,
@@ -25,13 +25,12 @@ import {
  * 한 곳이 실패해도 나머지는 그린다. 수는 모두 서버가 센 값을 그대로 그린다.
  */
 export default function Dashboard() {
-  // 브라우저 값은 대체값이다. 서버가 프로필을 우선하고, 화면은 각 응답의 timeZone을 사용한다.
-  const { ready, timeZone } = useBrowserTimeZoneFallback();
-  const summary = useDashboardSummary(timeZone, ready);
-  const ongoing = useStudyBoard('ONGOING', timeZone, ready);
-  const recruitment = useStudyBoard('RECRUITMENT', timeZone, ready);
+  const timeZone = useDisplayTimeZone();
+  const summary = useDashboardSummary(timeZone, true);
+  const ongoing = useStudyBoard('ONGOING', timeZone, true);
+  const recruitment = useStudyBoard('RECRUITMENT', timeZone, true);
   const crewTimezones = useCrewTimezones();
-  const trend = useAttendanceTrend(timeZone, ready);
+  const trend = useAttendanceTrend(timeZone, true);
   const categories = useStudiesByCategory();
 
   useDashboardConsistency({ summary, boards: [ongoing, recruitment], trend });

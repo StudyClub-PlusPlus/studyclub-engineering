@@ -6,7 +6,6 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import { getUser, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { resetMemberData, setTimeZone, setMarketing } from '@core/lib/me';
@@ -23,7 +22,7 @@ import {
   type OnboardingRequest,
   type OnboardingScenario,
 } from '@core/lib/onboarding';
-import { Button, Input } from '@studyclub/ui';
+import { TimeZoneField, Button, Input } from '@studyclub/ui';
 import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 
 
@@ -341,7 +340,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           </p>
         </div>
 
-        <TimeZoneField
+        <TimeZoneField annotation='3'
           prioritizeCountries
           value={draft.timeZone}
           onChange={(value) => update('timeZone', value)}

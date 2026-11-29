@@ -21,6 +21,7 @@ import {
   type MailType,
 } from '@/features/events/types';
 import { ApiError } from '@/lib/http';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 import { pageOf, useUrlState } from '@/lib/use-url-state';
 
 const TABS = ['attendees', 'info', 'mails'] as const;
@@ -37,6 +38,7 @@ const REOPEN_BLOCKED_TEXT = {
 
 /** 행사 상세: 상태 전환 · 모집 현황 · 참가자 · 행사 정보 · 메일 이력. 버튼은 서버의 `can*` 판정으로만 보인다. */
 export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch: () => Promise<unknown> }) {
+  const zone = useDisplayTimeZone();
   const [url, setUrl] = useUrlState(URL_DEFAULTS, URL_ALLOWED);
   const tab = url.tab;
   const page = pageOf(url.page);
@@ -48,7 +50,7 @@ export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch
   const [formKey, setFormKey] = useState(0);
   const change = useChangeEventStatus(detail.eventId);
   const update = useUpdateEvent(detail.eventId);
-  const zone = detail.timeZone;
+
   const cancelled = detail.status === 'CANCELLED';
   const pendingTotal = detail.seats.reduce((sum, s) => sum + s.pending, 0);
 

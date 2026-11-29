@@ -1,8 +1,13 @@
 // 문의·오류 신고 화면의 이름표와 문구. 서버 값(DB enum)을 화면 이름으로 바꾸는 곳은 여기 한 곳이다.
 import type { BadgeTone } from '@studyclub/ui';
 
-import type { ApiFeedbackPerson, ApiAdminFeedbackDetail, FeedbackStatus, FeedbackType } from '@/features/feedbacks/types';
-import { wallParts } from '@/features/schedule/time';
+import type {
+  ApiFeedbackPerson,
+  ApiAdminFeedbackDetail,
+  FeedbackStatus,
+  FeedbackType,
+} from '@/features/feedbacks/types';
+import { tzAbbr, wallParts } from '@/features/schedule/time';
 
 /** 고르는 순서 — 문의 · 개선 의견 · 오류 신고 (프로토 `FEEDBACK_TYPES`). */
 export const TYPE_OPTIONS: { value: FeedbackType; label: string }[] = [
@@ -64,7 +69,7 @@ export function formatStamp(iso: string, tz: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
   const { date, time } = wallParts(at, tz);
-  return `${date.slice(2).replaceAll('-', '.')} ${time}`;
+  return `${date.slice(2).replaceAll('-', '.')} ${time} ${tzAbbr(tz, at)}`;
 }
 
 // ── 안내 문구 (PRD 「상태별 화면」)

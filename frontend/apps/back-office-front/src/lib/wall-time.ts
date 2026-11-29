@@ -1,23 +1,28 @@
+import { formattingZone } from '@studyclub/utils';
+
 import { tzAbbr } from '@/features/schedule/time';
 
 // 행사 일정 입력은 행사 기준 시간대의 현지 시각(`datetime-local`)이다. 서버는 UTC 한 순간만 받으므로
 // 서머타임 판정(사라지는 시각 · 두 번 나오는 시각)은 화면이 한다.
 // core-front `features/schedule/meetings.ts` 의 `resolveWallInput` 과 같은 계산이다.
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
 function parts(instant: Date, zone: string) {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone,
+  const effective = formattingZone(zone, instant);
+  let format = formatters.get(effective);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: effective,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
-    })
-      .formatToParts(instant)
-      .map((x) => [x.type, x.value]),
-  );
+    });
+    formatters.set(effective, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(instant).map((part) => [part.type, part.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 

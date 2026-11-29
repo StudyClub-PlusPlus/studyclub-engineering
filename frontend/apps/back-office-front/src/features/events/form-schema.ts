@@ -1,13 +1,14 @@
+import { isNamedTimeZone } from '@studyclub/utils';
+
 import {
   EVENT_LIMITS,
-  EVENT_ZONES,
   type EventConfirmation,
   type EventDetail,
   type EventFormat,
   type EventPayload,
   type QuestionType,
 } from '@/features/events/types';
-import { resolveDateField, wallTime, type DateResolution } from '@/features/events/wall-time';
+import { resolveDateField, wallTime, type DateResolution } from '@/lib/wall-time';
 
 export type QuestionDraft = {
   /** 화면 안에서만 쓰는 React 키. 서버로 보내지 않는다 */
@@ -46,7 +47,7 @@ export function emptyEventForm(): EventFormValues {
     title: '',
     summary: '',
     description: '',
-    timeZone: EVENT_ZONES[0].value,
+    timeZone: 'Asia/Seoul',
     startsAt: '',
     endsAt: '',
     deadlineAt: '',
@@ -139,7 +140,7 @@ export function validateEventForm(
   if (!description) errors.description = '모집 상세를 입력해 주세요.';
   else if (description.length > EVENT_LIMITS.description)
     errors.description = `모집 상세는 ${EVENT_LIMITS.description.toLocaleString()}자 이내로 입력해 주세요.`;
-  if (!EVENT_ZONES.some((z) => z.value === values.timeZone)) errors.timeZone = '기준 시간대를 선택해 주세요.';
+  if (!isNamedTimeZone(values.timeZone)) errors.timeZone = '기준 시간대를 선택해 주세요.';
 
   for (const field of ['startsAt', 'deadlineAt'] as const) {
     if (!values[field]) errors[field] = field === 'startsAt' ? '행사 시작 시각을 입력해 주세요.' : '신청 마감 시각을 입력해 주세요.';

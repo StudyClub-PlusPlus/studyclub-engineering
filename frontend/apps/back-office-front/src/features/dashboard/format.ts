@@ -1,6 +1,7 @@
-import { CATEGORY_DISPLAY } from '@studyclub/utils';
+import { formattingZone, CATEGORY_DISPLAY } from '@studyclub/utils';
 
-import type { ApiStudyBoardItem, CrewTimeZoneGroupCode } from '@/features/dashboard/types';
+import type { ApiStudyBoardItem } from '@/features/dashboard/types';
+import { tzAbbr } from '@/features/schedule/time';
 
 // 대시보드 표시 형식 — 서버가 준 수·시각을 글자로 바꾸는 곳은 여기 하나다.
 // 값을 다시 세거나 판정하지 않는다. 하는 일은 반올림과 「그 시간대의 달력 날짜」 계산뿐이다 (spec 2.4).
@@ -52,7 +53,7 @@ export function formatDelta(pp: number): { text: string; tone: DeltaTone } {
 /** 그 시간대의 달력 날짜 `YYYY-MM-DD`. */
 export function localDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: safeZone(timeZone),
+    timeZone: formattingZone(safeZone(timeZone), new Date(iso)),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -66,12 +67,7 @@ export function daysBetween(from: string, to: string): number {
 
 /** 그 날짜의 시간대 약칭(서머타임 반영 — EDT·EST). 한국은 KST — Intl 은 `GMT+9` 로만 준다. */
 export function zoneAbbr(iso: string, timeZone: string): string {
-  const zone = safeZone(timeZone);
-  if (zone === 'Asia/Seoul') return 'KST';
-  const part = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
-    .formatToParts(new Date(iso))
-    .find((p) => p.type === 'timeZoneName');
-  return part?.value ?? zone;
+  return tzAbbr(safeZone(timeZone), new Date(iso));
 }
 
 /** 1-1 갱신 시각 — `YYYY-MM-DD HH:mm KST`. 24시간제(POL-0006). 「N분 전」 꼴은 쓰지 않는다. */
@@ -79,7 +75,7 @@ export function formatAsOf(asOf: string, timeZone: string): string {
   const zone = safeZone(timeZone);
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone,
+      timeZone: formattingZone(zone, new Date(asOf)),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -103,11 +99,13 @@ export type DeadlineTone = 'muted' | 'normal' | 'closed';
  * 날짜·D-N 은 응답의 timeZone 으로 센다 — 마감 날짜와 asOf 날짜의 달력 차이다.
  */
 export function deadlineLabel(
-  item: Pick<ApiStudyBoardItem, 'recruitDeadlineAt' | 'deadlineBadge'>,
+  item: Pick<ApiStudyBoardItem, 'recruitDeadlineAt' | 'deadlineBadge' | 'recruitDeadlineFormatted'>,
   asOf: string,
   timeZone: string,
 ): { text: string; tone: DeadlineTone } {
-  const date = item.recruitDeadlineAt ? localDate(item.recruitDeadlineAt, timeZone) : null;
+  const date =
+    item.recruitDeadlineFormatted?.localDate ??
+    (item.recruitDeadlineAt ? localDate(item.recruitDeadlineAt, timeZone) : null);
   const shown = date ? `~${date.slice(5)}` : null;
   switch (item.deadlineBadge) {
     case 'DEADLINE_PASSED':
@@ -119,7 +117,10 @@ export function deadlineLabel(
     case 'CLOSING_SOON':
     case 'NORMAL':
       if (shown && date) {
-        return { text: `${shown} (D-${Math.max(0, daysBetween(localDate(asOf, timeZone), date))})`, tone: 'normal' };
+        return {
+          text: `${shown} (D-${item.recruitDeadlineFormatted?.dDay ?? Math.max(0, daysBetween(localDate(asOf, timeZone), date))})`,
+          tone: 'normal',
+        };
       }
       return { text: '마감일 미등록', tone: 'muted' };
     default:
@@ -132,14 +133,3 @@ export function deadlineLabel(
 export function categoryLabel(code: string): string {
   return CATEGORY_DISPLAY[code] ?? code;
 }
-
-/**
- * 4 크루 지역 분포 — 그룹 코드별 이름. 시간대가 곧 거주 지역이다(POL-0006).
- * 시간대는 계절을 타지 않는 이름으로 적는다 — 북미는 PST/PDT 가 아니라 PT (PRD 4).
- */
-export const TIME_ZONE_GROUP_LABEL: Record<CrewTimeZoneGroupCode, { region: string; zone?: string }> = {
-  KST: { region: '한국', zone: 'KST' },
-  ET: { region: '북미 동부', zone: 'ET' },
-  PT: { region: '북미 서부', zone: 'PT' },
-  UNKNOWN: { region: '미분류' },
-};

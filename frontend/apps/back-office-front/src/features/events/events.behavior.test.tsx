@@ -439,6 +439,22 @@ describe('행사 등록', () => {
 
 
 describe('행사 일정 입력', () => {
+  it('기준 지역을 바꿔도 저장 시각과 초를 유지하고, 일부만 입력하면 지역 변경을 막는다', () => {
+    const onSubmit = vi.fn();
+    const times = { startsAt: '2099-01-15T19:00:30Z', endsAt: '2099-01-15T20:00:45Z', deadlineAt: '2099-01-14T19:00:15Z' };
+    render(<EventEditor detail={detail({ timeZone: 'Europe/London', ...times })} submitting={false} onSubmit={onSubmit} />);
+    const picker = screen.getByRole('button', { name: /기준 시간대/ });
+    fireEvent.click(picker);
+    fireEvent.change(screen.getByRole('combobox', { name: '시간대 검색' }), { target: { value: '토론토' } });
+    fireEvent.click(screen.getByRole('option', { name: /토론토/ }));
+    const start = screen.getByRole('textbox', { name: /행사 시작 시각/ });
+    expect(start).toHaveValue('14:00');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ timeZone: 'America/Toronto', ...times }));
+    fireEvent.change(start, { target: { value: '' } });
+    expect(picker).toBeDisabled();
+  });
+
   it('공통 날짜·시각 선택기로 편집해도 시작·종료·마감 시각을 정확히 저장한다', () => {
     const onSubmit = vi.fn();
     render(<EventEditor detail={detail({ startsAt: '2099-12-05T10:00:00Z', endsAt: '2099-12-05T12:00:00Z', deadlineAt: '2099-12-03T10:00:00Z' })} submitting={false} onSubmit={onSubmit} />);
