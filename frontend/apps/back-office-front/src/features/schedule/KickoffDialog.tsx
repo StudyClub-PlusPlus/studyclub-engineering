@@ -52,6 +52,7 @@ export function KickoffDialog({
   const { date, time } = watch();
   const [picked, setPicked] = useState('');
   const resolved = resolveDateField(date + 'T' + time, tz, { savedIso: current?.scheduledAt, pickedIso: picked });
+  const inputInstant = resolved.iso ? new Date(resolved.iso) : undefined;
   const submit = handleSubmit(() => {
     if (resolved.iso) onSave({ date, time, scheduledAt: resolved.iso }, dayLabel(date) + ' ' + time);
   });
@@ -65,7 +66,7 @@ export function KickoffDialog({
       open
       onClose={onCancel}
       title={current ? '킥오프 수정' : '킥오프 정하기'}
-      description={`${group.title} · ${zoneTitle(tz)} 기준`}
+      description={`${group.title} · ${zoneTitle(tz, inputInstant)} 기준`}
       footer={
         <>
           <Button variant='secondary' onClick={onCancel}>
@@ -89,7 +90,7 @@ export function KickoffDialog({
             onChange={(value) => change('date', value)}
           />
           <TimePicker
-            label={`시작 시각 (${zoneLabel(tz)})`}
+            label={`시작 시각 (${zoneLabel(tz, inputInstant)})`}
             required
             value={time}
             error={shown.time?.message ?? (time ? resolved.error : undefined)}

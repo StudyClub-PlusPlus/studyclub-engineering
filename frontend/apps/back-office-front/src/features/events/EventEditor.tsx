@@ -24,6 +24,7 @@ import {
   type EventPayload,
 } from '@/features/events/types';
 import { ApiError } from '@/lib/http';
+import { wallTime } from '@/lib/wall-time';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
@@ -56,6 +57,20 @@ export function EventEditor({
   const confirmationLocked = Boolean(detail) && !detail!.canChangeConfirmation;
   const viewer = useDisplayTimeZone();
   const dates = resolveDates(values, picked, detail);
+  const unresolvedDate = (['startsAt', 'endsAt', 'deadlineAt'] as const).some(
+    (field) => values[field] && !dates[field].iso,
+  );
+  function changeTimeZone(timeZone: string) {
+    const { startsAt, endsAt, deadlineAt } = dates;
+    setValues((current) => ({
+      ...current,
+      timeZone,
+      startsAt: wallTime(startsAt.iso, timeZone),
+      endsAt: wallTime(endsAt.iso, timeZone),
+      deadlineAt: wallTime(deadlineAt.iso, timeZone),
+    }));
+    setPicked({ startsAt: startsAt.iso ?? undefined, endsAt: endsAt.iso ?? undefined, deadlineAt: deadlineAt.iso ?? undefined });
+  }
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
@@ -89,7 +104,8 @@ export function EventEditor({
   function dateField(field: DateField, label: string, required: boolean, helper?: string) {
     const { choices, error } = dates[field];
     const ambiguous = choices.length > 1;
-    const chosen = choices.find((c) => c.iso === dates[field].iso)?.iso ?? '';
+    const instant = dates[field].iso;
+    const chosen = instant ? choices.find((c) => Math.abs(Date.parse(c.iso) - Date.parse(instant)) < 60_000)?.iso : '';
     const [date = '', time = ''] = values[field].split('T');
     function changeDateTime(next: string) {
       set(field, next);
@@ -103,7 +119,7 @@ export function EventEditor({
             required={required}
             disabled={readOnly}
             value={date}
-            onChange={(next) => changeDateTime(next ? `${next}T${time}` : '')}
+            onChange={(next) => changeDateTime(next || time ? `${next}T${time}` : '')}
             error={errorOf(field) ?? (values[field] && !ambiguous && !readOnly ? error : undefined)}
             helper={readOnly ? undefined : helper}
           />
@@ -122,7 +138,7 @@ export function EventEditor({
           <Select
             label={`${label} 시각 구분`}
             required
-            value={chosen}
+            value={chosen ?? ''}
             helper='이날은 같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.'
             onChange={(e) => setPicked((current) => ({ ...current, [field]: e.target.value }))}
           >
@@ -202,12 +218,9 @@ export function EventEditor({
             size='md'
             value={values.timeZone}
             locale='ko'
-            disabled={readOnly}
-            error={errorOf('timeZone')}
-            onChange={(zone) => {
-              set('timeZone', zone);
-              setPicked({});
-            }}
+            disabled={readOnly || unresolvedDate}
+            error={errorOf('timeZone') ?? (unresolvedDate && !readOnly ? '날짜·시각 입력을 완료한 뒤 시간대를 변경해 주세요.' : undefined)}
+            onChange={changeTimeZone}
           />
           <div className='grid gap-4 sm:grid-cols-2'>
             {dateField(

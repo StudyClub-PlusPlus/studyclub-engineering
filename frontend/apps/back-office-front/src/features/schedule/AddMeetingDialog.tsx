@@ -32,6 +32,7 @@ import {
   zoneLabel,
   zoneTitle,
 } from '@/features/schedule/time';
+import { resolveDateField } from '@/lib/wall-time';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 const REPEAT_OPTIONS: { key: Repeat; label: string }[] = [
@@ -109,13 +110,15 @@ export function AddMeetingDialog({
 
   const preview = plan ? previewOf(plan, existing) : undefined;
   const first = plan?.dates[0];
+  const inputIso = resolveDateField(draft.date + 'T' + draft.time, tz, { pickedIso: draft.occurrences?.[draft.date] }).iso;
+  const inputInstant = inputIso ? new Date(inputIso) : undefined;
 
   return (
     <Modal
       open
       onClose={onCancel}
       title='회차 추가'
-      description={`${group.title} · ${zoneTitle(tz)} 기준`}
+      description={`${group.title} · ${zoneTitle(tz, inputInstant)} 기준`}
       footer={
         <>
           <Button variant='secondary' onClick={onCancel}>
@@ -137,7 +140,7 @@ export function AddMeetingDialog({
             onChange={(value) => change({ date: value })}
           />
           <TimePicker
-            label={`시작 시각 (${zoneLabel(tz)})`}
+            label={`시작 시각 (${zoneLabel(tz, inputInstant)})`}
             required
             value={draft.time}
             error={live.time ?? errors.time?.message}

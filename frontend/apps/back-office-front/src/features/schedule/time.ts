@@ -77,14 +77,15 @@ export function tzAbbr(iana: string, at = new Date()) {
 }
 
 /** 표 머리·칸 이름의 시간대 약칭. 시간대 탭과 같은 글자를 쓴다. */
-export function zoneLabel(iana: string): string {
+export function zoneLabel(iana: string, at?: Date): string {
+  if (at) return tzAbbr(iana, at);
   return DISPLAY_ZONES.find((z) => z.iana === iana)?.label ?? tzAbbr(iana);
 }
 
 /** 「한국 시간(KST)」 — 회차 추가 창 머리의 기준 시간대. */
-export function zoneTitle(iana: string): string {
+export function zoneTitle(iana: string, at?: Date): string {
   const name = DISPLAY_ZONES.find((z) => z.iana === iana)?.name ?? regionLabel(iana, 'ko');
-  return `${name}(${zoneLabel(iana)})`;
+  return `${name}(${zoneLabel(iana, at)})`;
 }
 
 export function dowOf(ymd: string): number {
