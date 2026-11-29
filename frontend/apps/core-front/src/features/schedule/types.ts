@@ -28,4 +28,6 @@ export type ApiMeetingList = {
     presenter2: { participantId: number; name: string | null; active: boolean } | null;
     started: boolean;
   }>;
+  /** 이 스터디의 반 전부, ID 순 — 참여자는 어느 반이든 보기만 한다 */
+  groups?: Array<{ id: number; name: string }>;
 };

@@ -11,7 +11,7 @@ import { ScreenSpecRegistrar } from '@/proto/annotate';
 
 /** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 오늘(내 기록). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
-  const { study, group, canEdit, setDirty, locale } = useManage();
+  const { study, group, canEdit, setDirty, locale, otherGroup } = useManage();
   const club = clubOfStudy(study);
   if (club)
     return (
@@ -26,8 +26,11 @@ export default function StudyManageSchedulePage() {
       <ScreenSpecRegistrar spec={MANAGE_SPEC} />
       <ScreenSpecRegistrar spec={SCHEDULE_SPEC} />
       <ScheduleManager
+        // 다른 반은 그 반 회차를 보기만 한다 — 발표 신청도 그 반 명부에 있어야 해서 칸이 닫힌다
+        key={group.id}
         study={study}
         group={group}
+        source={otherGroup?.source}
         calendarLocale={locale === 'en' ? 'en' : 'ko'}
         canEdit={canEdit}
         onDirtyChange={setDirty}

@@ -55,4 +55,5 @@ export const apiMeetingListSchema = z.object({
       started: z.boolean(),
     }),
   ),
+  groups: z.array(z.object({ id: z.number(), name: z.string() })).optional().default([]),
 });

@@ -124,6 +124,8 @@ export function ScheduleManager({
   // 킥오프는 캡틴만 정한다. 백오피스가 넘긴 반에만 있다
   const canSetKickoff = canEdit && Boolean(src.setKickoff);
   const people = src.people;
+  // 발표 신청은 그 반 명부에 있을 때만 — 반 칩으로 다른 반을 보면 칸이 닫힌다
+  const onRoster = people.some((p) => p.id === ME_ID);
   const nameOf = (id?: string) => people.find((p) => p.id === id)?.name;
   const started = (m: ProtoMeeting) => src.startOf(m).getTime() <= now;
   const nextMeeting = calendarLocale && meetings.find((meeting) => !started(meeting));
@@ -520,7 +522,7 @@ export function ScheduleManager({
                     const other = slot === 'presenter1' ? m.presenter2 : m.presenter1;
                     const which = slot === 'presenter1' ? '발표자1' : '발표자2';
                     // 크루의 선착순 신청 — 빈 칸은 포인트 색 실선 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
-                    if (!canEdit && !past && !id && other !== ME_ID) {
+                    if (!canEdit && !past && onRoster && !id && other !== ME_ID) {
                       return (
                         <Button
                           type='button'
