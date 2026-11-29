@@ -120,7 +120,7 @@ Q8 결정: 같은 행사의 신청과 정원 변경은 한 번에 하나씩 처�
 - 시각은 초 단위 이하를 0 으로 맞춰 저장한다 (제안). 편집 폼이 분 단위라 비교가 흔들리지 않게 한다
 - `timeZone` 은 저장하고, 서버는 `effectiveEndsAt` 계산에 쓴다
 - **수정으로 저장 즉시 종료되는 시각은 받지 않는다** (N2 결정). 진행 중 행사의 종료 시각을 바꿀 때 새 `effectiveEndsAt ≤ now` 가 되면 저장을 막는다. `endsAt` 을 과거·현재로 바꾸는 경우와, 기본 종료 시각(시작일 다음 날 00:00)이 이미 지난 상태에서 `endsAt` 을 null 로 비우는 경우도 포함한다. 400 `INVALID_INPUT` (`endsAt`) 으로 다른 종료 시각을 고르게 한다
-- **`timeZone` 허용 값**: 지역 이름이 있는 모든 IANA ([timezone §3.1](../timezone/spec.md) · §11, 2026-11-27 BE 반영). 네 개 목록(`EventLimits.TIME_ZONES`)은 지웠다. 오프셋만 있는 ID 는 400 `timeZone`, deprecated 링크는 정본으로 저장한다. 응답의 `FormattedInstant` 는 후속 PR
+- **`timeZone` 허용 값**: 지역 이름이 있는 모든 IANA ([timezone §3.1](../timezone/spec.md) · §11, 2026-11-27 BE 반영). 네 개 목록(`EventLimits.TIME_ZONES`)은 지웠다. 오프셋만 있는 ID 는 400 `timeZone`, deprecated 링크는 정본으로 저장한다. 회원 목록·상세의 표시 시각은 [행사 신청 스펙](../event-registration/spec.md#시각과-시간대)을 따른다. 운영자 응답의 `FormattedInstant`는 후속 PR
 
 ### 수정할 수 있는 범위 (Q9 결정)
 

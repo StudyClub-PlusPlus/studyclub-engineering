@@ -232,7 +232,8 @@ Playground `time-zone-rules` · POL §날짜·시간과 정합:
 | 온보딩·`PATCH /api/me` | `timeZone` 검증 → §3.1 |
 | `GET/POST/PATCH` 스터디 admin·site | `recruitmentTimeZones` · `FormattedInstant` 필드. `timezone` enum 필터 폐기 → `recruitmentZone` Query |
 | 대시보드 stats | `timeZone` Query = 헤더 우선. `crew-timezones` → §10 · [dashboard §4.5](../dashboard/spec.md) 5칸 규칙 |
-| 회차·행사·알림 등 | 응답에 `FormattedInstant` 적용 (후속 PR에서 필드 추가) |
+| 회원 행사 목록·상세 | 조회자 기준 일정과 상세의 행사 기준 일정을 `FormattedInstant`로 반환 ([행사 신청](../event-registration/spec.md#시각과-시간대)) |
+| 회차·운영 행사·알림 등 | 후속 PR에서 표시 필드 추가 |
 
 ---
 

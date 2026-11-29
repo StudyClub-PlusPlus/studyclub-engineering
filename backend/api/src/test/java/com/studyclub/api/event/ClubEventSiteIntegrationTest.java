@@ -118,6 +118,37 @@ class ClubEventSiteIntegrationTest {
     // ── 목록 · 상세 ────────────────────────────────────────────────────────
 
     @Test
+    void formatsListAndDetailForTheViewerAndKeepsTheOriginalEventSchedule() {
+        long id = create(now.plus(Duration.ofDays(5)), "AUTO");
+        moveTimes(id, Instant.parse("2027-01-15T19:00:00Z"));
+        jdbcTemplate.update(
+                "UPDATE CLUB_EVENT SET TIME_ZONE = 'Europe/London', ENDS_AT = NULL WHERE ID = ?",
+                id);
+        jdbcTemplate.update("UPDATE ACCOUNT SET TIME_ZONE = 'Asia/Seoul' WHERE ID = ?", CREW);
+
+        String query = "?timeZone=America/Vancouver";
+        Map<String, Object> detail = get("/api/events/" + id + query, CREW).getBody();
+        Map<?, ?> viewer = (Map<?, ?>) detail.get("viewerSchedule");
+        Map<?, ?> start = (Map<?, ?>) viewer.get("startsAt");
+        assertThat(start.get("localDate")).isEqualTo("2027-01-16");
+        assertThat(start.get("localTime")).isEqualTo("04:00");
+        assertThat(start.get("abbreviation")).isEqualTo("KST");
+        assertThat(viewer.get("endsAt")).isNull();
+        assertThat(((Map<?, ?>) viewer.get("deadlineAt")).get("localTime")).isEqualTo("04:00");
+        Map<?, ?> original = (Map<?, ?>) detail.get("eventSchedule");
+        assertThat(((Map<?, ?>) original.get("startsAt")).get("localTime")).isEqualTo("19:00");
+        assertThat(list(get("/api/events" + query, CREW)).get(0).get("viewerSchedule"))
+                .isEqualTo(viewer);
+
+        Map<?, ?> guest =
+                (Map<?, ?>) get("/api/events/" + id + query, null).getBody().get("viewerSchedule");
+        assertThat(((Map<?, ?>) guest.get("startsAt")).get("abbreviation")).isEqualTo("PCT");
+        assertThat(((Map<?, ?>) guest.get("startsAt")).get("localTime")).isEqualTo("12:00");
+        assertError(
+                get("/api/events?timeZone=invalid", null), HttpStatus.BAD_REQUEST, "INVALID_INPUT");
+    }
+
+    @Test
     @DisplayName("목록 — 비로그인도 읽는다. 예정된 행사는 시작이 가까운 순, 그다음 지난 행사(종료 · 취소)는 최근 순")
     void listOrdersUpcomingThenPast() {
         long later = create(now.plus(Duration.ofDays(5)), "REVIEW");
