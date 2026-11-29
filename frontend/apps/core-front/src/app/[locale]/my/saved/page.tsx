@@ -10,6 +10,7 @@ import { Heart } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
 import { useBookmarks } from '@/features/bookmarks/queries';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useStudies } from '@/features/studies/queries';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -68,7 +69,10 @@ export default function SavedStudiesPage() {
           내 스터디룸
         </Button>
       </div>
-      <p className='mt-1 type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
+      <div className='mt-1 flex items-center justify-between gap-3'>
+        <p className='type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
+        <StudyFeedbackButton locale={locale} />
+      </div>
 
       {saved.length === 0 ? (
         <div className='mt-8'>
