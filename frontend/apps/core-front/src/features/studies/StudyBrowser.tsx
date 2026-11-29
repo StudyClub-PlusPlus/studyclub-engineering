@@ -8,6 +8,7 @@ import { CATEGORY_DISPLAY } from '@studyclub/utils';
 import { Search, X } from 'lucide-react';
 
 import { StudyListCard } from './StudyListCard';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useStudies } from '@/features/studies/queries';
 import type { StudyPhaseFilter, StudySearch, StudyTimezoneFilter } from '@/features/studies/types';
 import { track, type AnalyticsEvent } from '@/lib/analytics';
@@ -169,38 +170,41 @@ export function StudyBrowser({
               onChange={(tz) => setFilters({ tz: tz as TimezoneFilter })}
             />
           </div>
-          <div className='relative flex h-9 w-full shrink-0 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:ml-auto sm:w-[200px] sm:focus-within:w-full lg:focus-within:w-[312px]'>
-            <input
-              // ui-native: 늘어나는 알약 검색창 — 지우기 · 검색 단추를 품은 고유 검색칸
-              role='searchbox'
-              type='text'
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && commitSearch()}
-              placeholder={m('filter.search_studies', locale)}
-              className='h-9 min-w-0 flex-1 bg-transparent pl-3 pr-2 type-label-lg outline-none'
-            />
-            {(input || hasQuery) && (
+          <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
+            <div className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'>
+              <input
+                // ui-native: 늘어나는 알약 검색창 — 지우기 · 검색 단추를 품은 고유 검색칸
+                role='searchbox'
+                type='text'
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && commitSearch()}
+                placeholder={m('filter.search_studies', locale)}
+                className='h-9 min-w-0 flex-1 bg-transparent pl-3 pr-2 type-label-lg outline-none'
+              />
+              {(input || hasQuery) && (
+                <button
+                  // ui-native: 꾸민 검색창 안의 지우기 표시 — 늘어나는 알약 검색창의 일부
+                  type='button'
+                  onClick={clearSearch}
+                  aria-label='검색어 지우기'
+                  className='shrink-0 rounded-full p-1 text-fg-muted hover:text-fg'
+                >
+                  <X size={14} />
+                </button>
+              )}
+              <div className='mx-1 h-5 w-px shrink-0 bg-border' />
               <button
-                // ui-native: 꾸민 검색창 안의 지우기 표시 — 늘어나는 알약 검색창의 일부
+                // ui-native: 꾸민 검색창 안의 검색 단추 — 늘어나는 알약 검색창의 일부
                 type='button'
-                onClick={clearSearch}
-                aria-label='검색어 지우기'
-                className='shrink-0 rounded-full p-1 text-fg-muted hover:text-fg'
+                onClick={commitSearch}
+                aria-label='검색'
+                className='shrink-0 rounded-lg px-3 py-2 text-fg-secondary hover:text-fg'
               >
-                <X size={14} />
+                <Search size={16} />
               </button>
-            )}
-            <div className='mx-1 h-5 w-px shrink-0 bg-border' />
-            <button
-              // ui-native: 꾸민 검색창 안의 검색 단추 — 늘어나는 알약 검색창의 일부
-              type='button'
-              onClick={commitSearch}
-              aria-label='검색'
-              className='shrink-0 rounded-lg px-3 py-2 text-fg-secondary hover:text-fg'
-            >
-              <Search size={16} />
-            </button>
+            </div>
+            <StudyFeedbackButton locale={locale} />
           </div>
         </div>
         <FilterRow>
