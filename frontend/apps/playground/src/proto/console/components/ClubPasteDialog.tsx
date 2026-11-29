@@ -38,14 +38,14 @@ export function ClubPasteDialog({
       title='시트에서 붙여넣기'
       size='lg'
       footer={
-        <Button data-anno='clubbook:5-3' disabled={result.cells.length === 0} onClick={() => onApply(result.cells)}>
+        <Button data-anno='clubbook:6-3' disabled={result.cells.length === 0} onClick={() => onApply(result.cells)}>
           {result.cells.length}칸 반영
         </Button>
       }
     >
       <div className='flex flex-col gap-4 py-2'>
         <Textarea
-          data-anno='clubbook:5-1'
+          data-anno='clubbook:6-1'
           label='시트에서 복사한 줄'
           helper={`첫 칸은 디스코드 별명, 그 뒤는 1일부터 차례로. 값: ${valueHint}. 빈 칸은 그대로 둡니다.`}
           rows={8}
@@ -54,7 +54,7 @@ export function ClubPasteDialog({
           placeholder={'새벽세시\tO\tO\tX\t휴\n모닝커피\tO\t\tO\tO'}
         />
         {text.trim() && (
-          <div data-anno='clubbook:5-2' className='rounded-md bg-surface-1 px-4 py-3 type-body-sm'>
+          <div data-anno='clubbook:6-2' className='rounded-md bg-surface-1 px-4 py-3 type-body-sm'>
             <p className='text-fg'>
               {result.people}명 · {result.cells.length}칸을 반영합니다.
             </p>

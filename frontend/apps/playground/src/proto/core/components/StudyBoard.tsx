@@ -74,9 +74,7 @@ export function StudyBoard({
               size='sm'
               variant='secondary'
               trailingIcon={<ExternalLink size={14} />}
-              onClick={() =>
-                router.push(meets ? `/proto/console/studies/${study.study_id}?tab=attendance` : '/proto/console/clubs')
-              }
+              onClick={() => router.push(`/proto/console/studies/${study.study_id}?tab=attendance`)}
             >
               백오피스 출석부
             </Button>

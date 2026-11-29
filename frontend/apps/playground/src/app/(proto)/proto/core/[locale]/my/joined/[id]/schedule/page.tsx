@@ -1,15 +1,14 @@
 'use client';
 
 import { clubOfStudy } from '@console/lib/clubs';
-import { MyClub } from '@core/components/MyClub';
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { useManage } from '@core/components/StudyManageShell';
 
-import { CLUB_TODAY_SPEC } from './club-spec';
-import { MANAGE_SPEC, SCHEDULE_SPEC } from './spec';
+import { CLUB_BOARD_SPEC, MANAGE_SPEC, SCHEDULE_SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
+import { ClubAttendance } from '@/proto/club/ClubAttendance';
 
-/** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 오늘(내 기록). 껍데기는 같다 */
+/** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜, 보기만). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
   const { study, group, canEdit, setDirty, locale, otherGroup } = useManage();
   const club = clubOfStudy(study);
@@ -17,8 +16,8 @@ export default function StudyManageSchedulePage() {
     return (
       <>
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
-        <ScreenSpecRegistrar spec={CLUB_TODAY_SPEC} />
-        <MyClub club={club} study={study} locale={locale} />
+        <ScreenSpecRegistrar spec={CLUB_BOARD_SPEC} />
+        <ClubAttendance club={club} />
       </>
     );
   return (

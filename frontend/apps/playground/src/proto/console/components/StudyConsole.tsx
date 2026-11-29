@@ -10,6 +10,7 @@ import { ClassPicker } from '@console/components/ClassPicker';
 import { ClassScheduleDialog } from '@console/components/ClassScheduleDialog';
 import { ClubStudyAttendance, useClubCohort } from '@console/components/ClubBookSection';
 import { CrewTab } from '@console/components/CrewTab';
+import { NextCohortDialog } from '@console/components/NextCohortDialog';
 import { ResultsTab } from '@console/components/ResultsTab';
 import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
@@ -30,7 +31,7 @@ import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type AttendanceStatus, type Crew, type Study } from '@studyclub/types';
-import { Badge, Button, ButtonLink, Modal, Switch, Tabs } from '@studyclub/ui';
+import { Badge, Button, Modal, Switch, Tabs } from '@studyclub/ui';
 import { attendancePoint, attendanceRate, applyFormUrl, lifecycleState, publishState } from '@studyclub/utils';
 import { ArrowLeft, CalendarPlus, Plus } from 'lucide-react';
 
@@ -127,17 +128,20 @@ export function StudyConsole({ study }: { study: Study }) {
   // 종류마다 다른 것(탭 · 반 · 출석률 설명 · 다음 기수)은 한 표에서 읽는다 — 화면에서 종류를 직접 가르지 않는다
   const rules = kindRules(study);
   const tabs = TABS.filter((t) => !rules.hiddenTabs.includes(t.key));
-  // 클럽 설정이 있으면 출석은 날짜별 출석부다 — 위 숫자 칸과 출석 탭이 같은 출석부를 본다
+  // 클럽 기수면 출석은 날짜별 출석부(구글 시트를 대신한다) — 위 숫자 칸 · 출석 탭 · 다음 달 기수 창이 같은 시트를 본다
   const club = clubOfStudy(study);
-  const clubCohort = useClubCohort(club);
+  const [clubSheet, setClubSheet] = useClubCohort(club);
   const clubStats = useMemo(
     () =>
       club && {
-        rate: clubAverageRate(clubCohort.book),
-        attendees: clubCohort.members.filter((m) => !m.leftOn).length,
+        rate: clubAverageRate(clubSheet.book),
+        attendees: clubSheet.members.filter((m) => !m.leftOn).length,
       },
-    [club, clubCohort.book, clubCohort.members],
+    [club, clubSheet.book, clubSheet.members],
   );
+  const [nextOpen, setNextOpen] = useState(false);
+  // 프로토 — 다음 달 기수를 만들었으면 버튼을 닫는다. TODO(api): 같은 프로그램에 다음 달 기수가 있는지 서버 값으로
+  const [nextMade, setNextMade] = useState(false);
   // 회고 탭에서 고른 회차 — 없으면 가장 최근에 끝난 회차
   const [retroMeetingId, setRetroMeetingId] = useState<string | undefined>();
   const [crewDirty, setCrewDirty] = useState(false);
@@ -425,11 +429,18 @@ export function StudyConsole({ study }: { study: Study }) {
                 스터디 복제
               </Button>
             )}
-            {/* 클럽의 다음 기수는 클럽 운영 화면이 맡는다 — 매달 초안이 자동으로 생기고 거기서 모집을 시작한다 */}
-            {rules.nextCohort && (
-              <ButtonLink size='sm' variant='secondary' linkAs={Link} href={rules.nextCohort.href}>
-                {rules.nextCohort.label}
-              </ButtonLink>
+            {/* 클럽 기수는 달마다 하나 — 다음 달 기수는 이번 기수를 복사해 만든다 (지금 다음 달 시트를 복사하는 일) */}
+            {rules.monthlyCohort && club && (
+              <Button
+                data-anno='cohort:0'
+                size='sm'
+                variant='secondary'
+                leadingIcon={<Plus size={14} />}
+                disabled={nextMade}
+                onClick={() => setNextOpen(true)}
+              >
+                {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
+              </Button>
             )}
             <span title={deadline}>
               <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
@@ -616,8 +627,8 @@ export function StudyConsole({ study }: { study: Study }) {
           ))}
         {tab === 'attendance' && club && (
           <ClubStudyAttendance
-            club={club}
-            cohort={clubCohort}
+            sheet={clubSheet}
+            setSheet={setClubSheet}
             onDirtyChange={(d) => setDirtyBooks((m) => (m.club === d ? m : { ...m, club: d }))}
           />
         )}
@@ -717,6 +728,14 @@ export function StudyConsole({ study }: { study: Study }) {
       </div>
 
       {reusable && <StudyCreateDialog open={reuseOpen} onClose={() => setReuseOpen(false)} reuseOf={study} />}
+      {club && (
+        <NextCohortDialog
+          open={nextOpen}
+          onClose={() => setNextOpen(false)}
+          sheet={clubSheet}
+          onCreated={() => setNextMade(true)}
+        />
+      )}
 
       <Modal
         open={leave !== null}

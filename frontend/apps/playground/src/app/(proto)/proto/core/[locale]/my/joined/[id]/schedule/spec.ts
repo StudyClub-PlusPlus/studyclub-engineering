@@ -1,4 +1,9 @@
 import type { ScreenSpec } from '@/proto/annotate';
+import { CLUB_BOARD_SPEC } from '@/proto/specs/club-cohort';
+
+export { CLUB_BOARD_SPEC };
+/** PRD 로 내보내는 명세 — 클럽 출석 판만 PRD(crew-my-club) 를 가진다 */
+export const SPECS = [CLUB_BOARD_SPEC];
 
 /**
  * 스터디 일정 (사용자 사이트) — 구글 시트 출석부를 옮긴 화면. 참가자 누구나 보고,
@@ -44,7 +49,7 @@ export const MANAGE_SPEC: ScreenSpec = {
       behavior: ['탭마다 주소가 다르다(…/schedule · …/schedule/attendance). 새로고침해도 그 탭에 머문다'],
       policy: [
         '규칙은 탭이 아니라 탭 위 정보 카드(3)에 둔다. 어느 탭을 보든 규칙이 함께 보인다',
-        '클럽에는 이 화면이 없다 — 일정 · 회차 · 미팅이 없다. 내 스터디룸에서 「내 클럽」으로 가고, 이 주소로 와도 「내 클럽」으로 보낸다 (POL-0012)',
+        '클럽 기수는 탭이 「출석 · 공지」다 — 일정 · 회고가 없고 첫 탭이 출석 판이다 (POL-0012 · ST-044)',
       ],
     },
     {
@@ -316,7 +321,9 @@ export const SCHEDULE_SPEC: ScreenSpec = {
       title: '다음 회차 Google 캘린더에 추가',
       when: '사용자 사이트에서 내 분반에 저장된 회차 중 아직 시작하지 않은 회차가 있을 때. 크루·캡틴·네비게이터에게 표시한다',
       display: ['일정표 상단 시간대 왼쪽에 「다음 회차 Google 캘린더에 추가」를 둔다'],
-      behavior: ['가장 이른 다음 회차 한 건의 Google 일정 작성 화면을 새 탭에서 연다. 사용자가 Google에서 직접 저장한다'],
+      behavior: [
+        '가장 이른 다음 회차 한 건의 Google 일정 작성 화면을 새 탭에서 연다. 사용자가 Google에서 직접 저장한다',
+      ],
       policy: [
         '제목은 스터디명, 회차(킥오프 포함), 회차 제목 순으로 채우고 중복 문구는 한 번만 쓴다. 시작은 저장된 회차 시각, 종료는 1시간 후다. 디스코드 채널 주소가 있으면 설명에 넣는다',
         '스터디룸 캘린더 연동 여부와 관계없이 사용할 수 있다. 이 버튼으로 저장한 일정은 이후 회차 변경을 자동으로 반영하지 않는다',
