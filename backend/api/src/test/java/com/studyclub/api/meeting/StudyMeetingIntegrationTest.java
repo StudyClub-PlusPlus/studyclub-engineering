@@ -198,6 +198,29 @@ class StudyMeetingIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 같은 스터디의 다른 반 네비게이터도 이 반 일정을 본다. 고칠 수는 없다 · 반 목록을 함께 준다")
+    void otherGroupNavigatorCanViewReadOnly() {
+        ResponseEntity<Map> response =
+                exchange(
+                        HttpMethod.GET,
+                        "/api/studies/{studyId}/meetings?studyGroupId={groupId}",
+                        null,
+                        OTHER_GROUP_LEADER_ID,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((Map<String, Object>) response.getBody().get("studyGroup"))
+                .containsEntry("name", "목요일반");
+        Map<String, Object> me = (Map<String, Object>) response.getBody().get("me");
+        assertThat(me).containsEntry("canEdit", false);
+        assertThat(me.get("participantId")).isNull();
+        assertThat((List<Map<String, Object>>) response.getBody().get("groups"))
+                .extracting(g -> g.get("name"))
+                .containsExactly("목요일반", "미주반");
+    }
+
+    @Test
     @DisplayName("성공 - 크루도 내 분반 일정을 본다. 고칠 수는 없다 (canEdit=false)")
     void memberCanList() {
         ResponseEntity<Map> response =

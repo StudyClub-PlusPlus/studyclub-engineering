@@ -1,0 +1,175 @@
+import { studies } from '@studyclub/mock';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { StudyManageShell, useManage } from './StudyManageShell';
+import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
+
+const nav = vi.hoisted(() => ({
+  pathname: '/ko/my/joined/20/schedule',
+  search: '',
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ locale: 'ko', id: '20' }),
+  useRouter: () => ({ push: nav.push, replace: nav.replace }),
+  usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(nav.search),
+}));
+vi.mock('@/features/auth/auth', () => ({ getUser: () => ({ id: 1 }) }));
+vi.mock('@/features/studies/queries', () => ({
+  useStudyDetail: () => ({ data: { ...studies[0], id: '20' }, isPending: false, isError: false }),
+}));
+vi.mock('@/features/my-studies/queries', () => ({
+  useJoinedStudyMemberships: () => ({ data: { items: [{ studyId: 20, captain: false }] } }),
+}));
+vi.mock('@/features/meeting-retro/queries', () => ({ useRetroStatus: () => ({ data: undefined }) }));
+vi.mock('@/features/schedule/queries', () => ({ useStudyGroupInfo: vi.fn(), useStudyMeetings: vi.fn() }));
+// 정보 카드는 따로 테스트한다 — 여기서는 어느 반 정보가 들어왔는지만 본다
+vi.mock('@/features/schedule/StudyInfoCard', () => ({
+  StudyInfoCard: (p: { navigatorName: string | null; canEdit: boolean }) => (
+    <div data-testid='info'>
+      {p.navigatorName} · {p.canEdit ? '편집' : '보기'}
+    </div>
+  ),
+}));
+
+const GROUPS = [
+  { id: 10, name: '수요일반' },
+  { id: 11, name: '토요일반' },
+];
+
+function info(id: number, name: string, navigatorName: string, canEdit: boolean) {
+  return {
+    study: { id: 20, title: 'DDIA', discordChannelUrl: null, driveUrl: null },
+    studyGroup: { id, name, timezone: 'Asia/Seoul', startTime: '20:30', navigatorName, rules: null },
+    me: { participantId: 1, canEdit },
+    participants: [],
+    meetings: [],
+    groups: GROUPS,
+  };
+}
+
+/** 내 반(수요일반)의 네비게이터로 들어온다. 토요일반은 다른 네비게이터 반 — 서버는 canEdit false 로 내린다 */
+function mockGroups(groups = GROUPS) {
+  vi.mocked(useStudyGroupInfo).mockReturnValue({
+    data: { ...info(10, '수요일반', '홍길동', true), groups },
+    isPending: false,
+    isError: false,
+  } as unknown as ReturnType<typeof useStudyGroupInfo>);
+  vi.mocked(useStudyMeetings).mockImplementation(
+    (_studyId, groupId) =>
+      (groupId === 11
+        ? { data: info(11, '토요일반', '하람', false), isPending: false }
+        : { data: undefined, isPending: true }) as unknown as ReturnType<typeof useStudyMeetings>,
+  );
+}
+
+function Probe() {
+  const m = useManage();
+  return (
+    <div>
+      <p data-testid='probe'>
+        {m.groupId} · {m.role} · {m.canEdit ? '편집' : '보기'}
+      </p>
+      <button type='button' onClick={() => m.setDirty(true)}>
+        고침
+      </button>
+    </div>
+  );
+}
+
+function setup() {
+  return render(
+    <StudyManageShell>
+      <Probe />
+    </StudyManageShell>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  nav.pathname = '/ko/my/joined/20/schedule';
+  nav.search = '';
+  mockGroups();
+});
+afterEach(cleanup);
+
+describe('StudyManageShell 반 고르기', () => {
+  it('일정 탭에서 이 스터디의 반을 모두 칩으로 보이고, 내 반이 기본으로 골라져 있다', () => {
+    setup();
+    const mine = screen.getByRole('button', { name: '수요일반 (내 반)' });
+    const other = screen.getByRole('button', { name: '토요일반' });
+    expect(mine).toHaveAttribute('aria-pressed', 'true');
+    expect(other).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('info')).toHaveTextContent('홍길동 · 편집');
+    expect(screen.getByTestId('probe')).toHaveTextContent('10 · navigator · 편집');
+  });
+
+  it('다른 반 칩을 누르면 같은 탭에 ?group= 을 붙여 옮긴다', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '토요일반' }));
+    expect(nav.push).toHaveBeenCalledWith('/ko/my/joined/20/schedule?group=11');
+  });
+
+  it('다른 반을 보면 그 반 회차 · 네비게이터를 보이고, 내 반 네비게이터여도 크루처럼 보기만 한다', () => {
+    nav.search = 'group=11';
+    setup();
+    expect(useStudyMeetings).toHaveBeenCalledWith(20, 11);
+    expect(screen.getByRole('button', { name: '토요일반' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('info')).toHaveTextContent('하람 · 보기');
+    expect(screen.getByTestId('probe')).toHaveTextContent('11 · crew · 보기');
+  });
+
+  it('다른 반을 보는 동안 일정 · 출석 탭은 그 반을 이어 가고, 회고 · 공지 탭은 내 반으로 간다', () => {
+    nav.search = 'group=11';
+    setup();
+    const tab = (name: string) => screen.getByRole('link', { name });
+    expect(tab('일정')).toHaveAttribute('href', '/ko/my/joined/20/schedule?group=11');
+    expect(tab('출석')).toHaveAttribute('href', '/ko/my/joined/20/schedule/attendance?group=11');
+    expect(tab('회고')).toHaveAttribute('href', '/ko/my/joined/20/schedule/retro');
+    // 공지 탭은 내 반에서 쓸 수 있는지로 정한다 — 다른 반을 보는 중에도 내 반 네비게이터에게 남는다
+    expect(tab('공지')).toHaveAttribute('href', '/ko/my/joined/20/schedule/notice');
+  });
+
+  it('내 반 칩을 누르면 ?group= 을 떼고 돌아온다', () => {
+    nav.pathname = '/ko/my/joined/20/schedule/attendance';
+    nav.search = 'group=11';
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '수요일반 (내 반)' }));
+    expect(nav.push).toHaveBeenCalledWith('/ko/my/joined/20/schedule/attendance');
+  });
+
+  it('회고 탭에서는 반 칩이 없고 ?group= 이 있어도 내 반이다', () => {
+    nav.pathname = '/ko/my/joined/20/schedule/retro';
+    nav.search = 'group=11';
+    setup();
+    expect(screen.queryByRole('navigation', { name: '반' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('probe')).toHaveTextContent('10 · navigator · 편집');
+  });
+
+  it('이 스터디에 없는 반 id 는 무시하고 내 반을 보인다', () => {
+    nav.search = 'group=999';
+    setup();
+    expect(useStudyMeetings).toHaveBeenCalledWith(20, Number.NaN);
+    expect(screen.getByTestId('probe')).toHaveTextContent('10 · navigator · 편집');
+  });
+
+  it('반이 하나뿐이면 칩 줄을 보이지 않는다', () => {
+    mockGroups([GROUPS[0]]);
+    setup();
+    expect(screen.queryByRole('navigation', { name: '반' })).not.toBeInTheDocument();
+  });
+
+  it('저장하지 않은 변경이 있으면 반을 바꾸기 전에 묻는다', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '고침' }));
+    fireEvent.click(screen.getByRole('button', { name: '토요일반' }));
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(screen.getByText('저장하지 않은 변경이 있습니다')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '저장하지 않고 나가기' }));
+    expect(nav.push).toHaveBeenCalledWith('/ko/my/joined/20/schedule?group=11');
+  });
+});

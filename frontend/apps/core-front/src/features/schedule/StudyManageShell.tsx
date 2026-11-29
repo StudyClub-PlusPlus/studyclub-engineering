@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import type { Study } from '@studyclub/types';
 import type { Locale } from '@studyclub/types';
-import { Button, Modal, cx } from '@studyclub/ui';
+import { Button, FilterChip, Modal, cx } from '@studyclub/ui';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
@@ -15,7 +15,7 @@ import { pendingRetroCount } from '@/features/meeting-retro/model';
 import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
 import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meetings';
-import { useStudyGroupInfo } from '@/features/schedule/queries';
+import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
 import { useStudyDetail } from '@/features/studies/queries';
 import { t } from '@/lib/i18n';
@@ -45,6 +45,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
   const id = typeof params?.id === 'string' ? params.id : '';
   const base = `/${locale}/my/joined/${id}/schedule`;
@@ -94,11 +95,28 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const { data: myStudies } = useJoinedStudyMemberships();
   const { data: retroStatus } = useRetroStatus(Number(id), groupInfo?.studyGroup.id);
 
-  if (!ready || isPending || groupPending) {
+  // 일정 · 출석은 같은 스터디의 다른 반도 보기만 한다 (?group=). 회고 · 공지는 늘 내 반이다 — 남의 반에 쓰는 곳이라서
+  const groupScoped = pathname === base || pathname === `${base}/attendance`;
+  const myGroupId = groupInfo?.studyGroup.id;
+  const requestedGroupId = Number(searchParams.get('group'));
+  const otherGroupId =
+    groupScoped && requestedGroupId !== myGroupId && groupInfo?.groups.some((g) => g.id === requestedGroupId)
+      ? requestedGroupId
+      : undefined;
+  const viewingOther = otherGroupId !== undefined;
+  const otherGroupQuery = useStudyMeetings(Number(id), otherGroupId ?? Number.NaN);
+  const viewInfo = viewingOther ? otherGroupQuery.data : groupInfo;
+
+  function goTo(to: string) {
+    if (anyDirty) setLeaveTo(to);
+    else router.push(to);
+  }
+
+  if (!ready || isPending || groupPending || (viewingOther && otherGroupQuery.isPending)) {
     return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
   }
 
-  if (isError || !study || groupError || !groupInfo) {
+  if (isError || !study || groupError || !groupInfo || !viewInfo) {
     return (
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
         <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
@@ -116,25 +134,26 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const groupId = groupInfo.studyGroup.id;
+  const groupId = viewInfo.studyGroup.id;
   const group: NavigatorGroup = {
-    id: String(groupInfo.studyGroup.id),
-    name: groupInfo.studyGroup.name,
-    timeZone: groupInfo.studyGroup.timezone,
-    startAt: groupInfo.studyGroup.startTime ?? '',
+    id: String(viewInfo.studyGroup.id),
+    name: viewInfo.studyGroup.name,
+    timeZone: viewInfo.studyGroup.timezone,
+    startAt: viewInfo.studyGroup.startTime ?? '',
   };
-  const canEdit = groupInfo.me.canEdit;
+  const canEdit = viewInfo.me.canEdit;
   // 명부에 없는 캡틴(신청하지 않음)은 participantId 가 null 이다. 신청한 캡틴은 명부의 captain 표시로 안다
   const captainInRoster = Boolean(myStudies?.items.find((item) => item.studyId === Number(id))?.captain);
   const captain = groupInfo.me.participantId === null || captainInRoster;
   const role: ScheduleRole = captain ? 'captain' : canEdit ? 'navigator' : 'crew';
 
+  const groupQs = viewingOther ? `?group=${groupId}` : '';
   const tabs = [
-    { href: base, label: '일정' },
-    { href: `${base}/attendance`, label: '출석' },
+    { href: base, label: '일정', to: `${base}${groupQs}` },
+    { href: `${base}/attendance`, label: '출석', to: `${base}/attendance${groupQs}` },
     // 공지는 보내는 사람(캡틴·네비게이터)만 쓴다. 반 멤버가 읽는 공지 목록은 없다 (POL-0010)
-    { href: `${base}/retro`, label: '회고' },
-    ...(canEdit ? [{ href: `${base}/notice`, label: '공지' }] : []),
+    { href: `${base}/retro`, label: '회고', to: `${base}/retro` },
+    ...(groupInfo.me.canEdit ? [{ href: `${base}/notice`, label: '공지', to: `${base}/notice` }] : []),
   ];
   // 쓸 수 있는데 안 쓴 회고가 있으면 회고 탭 옆 점. 명부에 없는 캡틴은 retroMine 이 null 이라 늘 0 (명부에 있는 캡틴은 크루와 같다)
   const pendingRetros = pendingRetroCount(retroStatus);
@@ -152,8 +171,24 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
+        {groupScoped && groupInfo.groups.length > 1 && (
+          // 백오피스 반 칩(GroupPicker)과 같은 모양 — 내 반이 기본값
+          <nav aria-label='반' className='mt-5 flex flex-wrap gap-1.5'>
+            {groupInfo.groups.map((g) => (
+              <FilterChip
+                key={g.id}
+                selected={g.id === groupId}
+                selectMode='single'
+                onClick={() => g.id !== groupId && goTo(g.id === myGroupId ? pathname : `${pathname}?group=${g.id}`)}
+              >
+                {g.id === myGroupId ? `${g.name} (내 반)` : g.name}
+              </FilterChip>
+            ))}
+          </nav>
+        )}
         <div className='mt-5'>
           <StudyInfoCard
+            key={groupId}
             study={study}
             group={group}
             groupId={groupId}
@@ -161,8 +196,8 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             onDirty={setRulesDirty}
             discordChannelUrl={groupInfo.study.discordChannelUrl}
             driveUrlOverride={groupInfo.study.driveUrl}
-            navigatorName={groupInfo.studyGroup.navigatorName}
-            initialRules={groupInfo.studyGroup.rules}
+            navigatorName={viewInfo.studyGroup.navigatorName}
+            initialRules={viewInfo.studyGroup.rules}
             leadingAction={
               captain ? (
                 <Button
@@ -184,7 +219,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             return (
               <Link
                 key={tb.href}
-                href={tb.href}
+                href={tb.to}
                 aria-current={on ? 'page' : undefined}
                 className={cx(
                   '-mb-px border-b-2 px-4 py-2.5 type-label-lg transition-colors',
