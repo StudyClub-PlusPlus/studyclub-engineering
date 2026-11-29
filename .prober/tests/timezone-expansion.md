@@ -11,6 +11,7 @@ stage 는 Flyway 가 꺼져 있다. 시작 전에 V71 의 이관(아래 `TZ-MIGR
 | TZ-IANA-01 | `PATCH /api/me` 에 `Asia/Tokyo` · `Europe/London` · `US/Pacific` | 200. 저장값은 `Asia/Tokyo` · `Europe/London` · `America/Los_Angeles`(정본) |
 | TZ-IANA-02 | `PATCH /api/me` 에 `+09:00` · `UTC+09:00` · `GMT+9` · `KST` | 400 `INVALID_INPUT`, 메시지 `timeZone: 지역 이름이 있는 IANA 시간대여야 합니다`. 저장값 그대로 |
 | TZ-IANA-03 | 행사 등록(`POST /api/admin/events`) `timeZone=America/Vancouver`, 반 수정 `timezone=Europe/Paris` | 둘 다 성공. 네 개 목록 제한 없음 |
+| TZ-EVENT-01 | 1월 15일 런던 19시 행사 목록·상세를 서울 회원으로 조회하고 상세의 ⓘ 열기 | 목록·본문은 1월 16일 04:00 KST, ⓘ는 1월 15일 19:00 런던 기준. 종료 미입력은 빈 값. |
 | TZ-CAND-01 | ADMIN 으로 `GET /api/admin/member-time-zones` | 200. `asOf` · `items[{timeZone, memberCount}]`. 인원 내림차순, 같으면 IANA 오름차순. 온보딩 안 한 계정 · 무효 값은 없음 |
 | TZ-CAND-02 | 크루 하나가 `PATCH /api/me` 로 시간대를 바꾼 뒤 다시 TZ-CAND-01 | 옛 지역 인원 −1, 새 지역 +1. 60초를 기다리지 않아도 바로 반영 |
 | TZ-CAND-03 | 그 지역의 마지막 회원이 탈퇴한 뒤 TZ-CAND-01 | 그 지역이 `items` 에서 빠짐 |

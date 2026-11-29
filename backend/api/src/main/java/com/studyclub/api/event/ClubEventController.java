@@ -38,8 +38,9 @@ public class ClubEventController {
             description =
                     "비로그인도 호출 가능. 예정된 행사(시작이 가까운 순) 다음 지난 행사(최근 순), 페이지 없음. 로그인하면 행사별 내 최신 신청 상태.")
     @GetMapping
-    public List<ClubEventListItemResponse> list(Authentication authentication) {
-        return siteService.list(optionalAccountId(authentication));
+    public List<ClubEventListItemResponse> list(
+            @RequestParam(required = false) String timeZone, Authentication authentication) {
+        return siteService.list(optionalAccountId(authentication), timeZone);
     }
 
     @Operation(
@@ -49,8 +50,10 @@ public class ClubEventController {
                             + " myRegistration.onlineUrl 로.")
     @GetMapping("/{eventId}")
     public ClubEventDetailResponse detail(
-            @PathVariable Long eventId, Authentication authentication) {
-        return siteService.detail(eventId, optionalAccountId(authentication));
+            @PathVariable Long eventId,
+            @RequestParam(required = false) String timeZone,
+            Authentication authentication) {
+        return siteService.detail(eventId, optionalAccountId(authentication), timeZone);
     }
 
     @Operation(
