@@ -447,10 +447,10 @@ describe('활성 크루 시간대 분포', () => {
   it('미설정가 0명이면 범례에서 숨기고, 비율은 그룹마다 반올림한다', async () => {
     renderDashboard();
 
-    expect(await screen.findByText('한국')).toBeInTheDocument();
+    expect(await screen.findByText('한국 · 서울')).toBeInTheDocument();
     expect(screen.getByText('67%')).toBeInTheDocument();
     expect(screen.getByText('33%')).toBeInTheDocument();
-    expect(screen.queryByText('미국 · LA')).not.toBeInTheDocument();
+    expect(screen.queryByText('미국 · 로스앤젤레스')).not.toBeInTheDocument();
     expect(screen.queryByText('미설정')).toBeNull();
   });
 
@@ -484,7 +484,7 @@ describe('활성 크루 시간대 분포', () => {
     renderDashboard();
 
     expect(await screen.findByText('활성 크루가 없습니다.')).toBeInTheDocument();
-    expect(screen.queryByText('한국')).toBeNull();
+    expect(screen.queryByText('한국 · 서울')).toBeNull();
   });
 });
 
