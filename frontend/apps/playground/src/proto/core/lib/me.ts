@@ -3,6 +3,7 @@
 import { seedMyAttendance } from '@core/lib/attendance';
 import { getUser } from '@core/lib/auth';
 import { resolveDisplayZone } from '@core/lib/schedule-timezone';
+import { studies } from '@studyclub/mock';
 import type { MemberRegion } from '@studyclub/types';
 
 import { saveMemberTimeZone } from '@/proto/lib/member-timezone-store';
@@ -47,10 +48,28 @@ function writeJSON(key: string, value: unknown) {
   }
 }
 
+/** Google 캘린더 구독 미리보기. 이전에 다른 앱으로 저장한 값은 적용하지 않는다. */
+export function hasGoogleCalendarSubscription(): boolean {
+  const user = getUser();
+  return !!user && readJSON<string | null>(`sc_calendar_subscription_${user.id}`, null) === 'Google';
+}
+
+export function setGoogleCalendarSubscription(subscribed: boolean) {
+  const user = getUser();
+  if (user) writeJSON(`sc_calendar_subscription_${user.id}`, subscribed ? 'Google' : null);
+}
+
+// 예전 로컬 미리보기는 STUDY.ID를 저장했고 지금은 같은 스터디의 슬러그를 쓴다.
+const slugByStudyId = new Map(studies.map((study) => [String(study.study_id), study.id]));
+
+function storedStudySlug(id: string | number): string {
+  return slugByStudyId.get(String(id)) ?? String(id);
+}
+
 /* ── 관심 스터디 ─────────────────────────────────────────────────────────────── */
 
 export function getBookmarks(): string[] {
-  return readJSON<string[]>(BOOKMARK_KEY, []);
+  return [...new Set(readJSON<(string | number)[]>(BOOKMARK_KEY, []).map(storedStudySlug))];
 }
 
 export function setBookmarked(studyId: string, on: boolean) {
@@ -80,7 +99,14 @@ export type Application = {
 };
 
 export function getApplications(): Application[] {
-  return readJSON<Application[]>(APPLICATION_KEY, []).map((a) => ({ ...a, status: 'accepted' }));
+  const applications = new Map<string, Application>();
+  for (const app of readJSON<Application[]>(APPLICATION_KEY, [])) {
+    const studyId = storedStudySlug(app.studyId);
+    if (!applications.has(studyId) || app.studyId === studyId) {
+      applications.set(studyId, { ...app, studyId, status: 'accepted' });
+    }
+  }
+  return [...applications.values()];
 }
 
 export function getApplication(studyId: string): Application | undefined {
@@ -231,7 +257,13 @@ function accepted(studyId: string, appliedAt: string): Application {
 }
 
 export function seedDemoData() {
-  if (readJSON<number>(SEED_KEY, 0) >= SEED_VERSION) return;
+  const version = readJSON<number>(SEED_KEY, 0);
+  if (version >= SEED_VERSION) return;
+  // 숫자 ID를 쓰던 v7 기록도 이제 읽을 수 있다. 마이페이지 방문 시 신청·취소·찜을 덮어쓰지 않는다.
+  if (version === 7) {
+    writeJSON(SEED_KEY, SEED_VERSION);
+    return;
+  }
   writeJSON(SEED_KEY, SEED_VERSION);
   {
     writeJSON(APPLICATION_KEY, [
