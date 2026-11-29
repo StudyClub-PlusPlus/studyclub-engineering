@@ -24,8 +24,8 @@ import {
   type EventPayload,
 } from '@/features/events/types';
 import { ApiError } from '@/lib/http';
-import { wallTime } from '@/lib/wall-time';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
+import { wallTime } from '@/lib/wall-time';
 
 /**
  * 행사 입력 폼 — 등록 팝업과 「행사 정보」 탭이 같이 쓴다.
