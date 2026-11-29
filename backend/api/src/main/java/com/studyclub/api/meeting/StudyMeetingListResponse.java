@@ -9,7 +9,8 @@ public record StudyMeetingListResponse(
         StudyGroupView studyGroup,
         MeView me,
         List<ParticipantView> participants,
-        List<MeetingView> meetings) {
+        List<MeetingView> meetings,
+        List<GroupOption> groups) {
 
     /** 정보 카드의 「디스코드」 · 「자료실」 버튼. 비어 있으면 버튼을 두지 않는다. */
     public record StudyView(Long id, String title, String discordChannelUrl, String driveUrl) {}
@@ -43,4 +44,7 @@ public record StudyMeetingListResponse(
             PresenterView presenter1,
             PresenterView presenter2,
             boolean started) {}
+
+    /** 반 고르기 — 이 스터디의 반 전부, ID 순. 참여자는 어느 반이든 보기만 한다. */
+    public record GroupOption(Long id, String name) {}
 }

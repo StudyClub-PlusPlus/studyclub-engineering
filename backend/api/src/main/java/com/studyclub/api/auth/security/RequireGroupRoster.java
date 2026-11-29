@@ -19,4 +19,7 @@ public @interface RequireGroupRoster {
     String studyIdParam() default "studyId";
 
     String studyGroupIdParam() default "studyGroupId";
+
+    /** true 면 그 분반이 아니어도 같은 스터디의 활성 참여자는 통과한다 — 다른 반을 보기만 하는 조회용. */
+    boolean wholeStudy() default false;
 }

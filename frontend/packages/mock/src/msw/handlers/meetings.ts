@@ -5,6 +5,8 @@ import { getStudyCrew } from "../../data/crew";
 import { currentUserName, mockClient, type MockResolveContext } from "../utils";
 
 const GROUP_ID_OFFSET = 1000;
+// 같은 스터디의 다른 반 — 크루·네비게이터도 보기만 한다
+const OTHER_GROUP_ID_OFFSET = 1500;
 /** 4줄 — line-clamp-4 에서 잘리지 않으므로 「모두 보기」 버튼 없음 */
 const RULES_SHORT = `1. 각 주차에 최대 2명(발표자1, 발표자2)이 발표를 진행합니다.
 2. 발표자1이 메인으로 발표하고, 발표자2는 부족한 점을 보충하거나 덧붙입니다.
@@ -71,6 +73,7 @@ type MeetingResponse = {
     active?: boolean;
   }>;
   meetings: MeetingRow[];
+  groups: Array<{ id: number; name: string }>;
 };
 const meetingState = new Map<number, MeetingRow[]>();
 
@@ -158,6 +161,10 @@ function responseFor({
   const withdrawnSet = getWithdrawnParticipants(study.study_id);
 
   const navigatorName = isNavigator ? myName : isCaptain ? "가온" : "소율";
+  const otherGroupId = study.study_id + OTHER_GROUP_ID_OFFSET;
+  const viewingOther =
+    request != null &&
+    Number(new URL(request.url).searchParams.get("studyGroupId")) === otherGroupId;
 
   let participants: Array<{
     participantId: number;
@@ -215,18 +222,22 @@ function responseFor({
       driveUrl: study.driveUrl ?? null,
     },
     studyGroup: {
-      id: groupId,
-      name: "내 스터디 분반",
+      id: viewingOther ? otherGroupId : groupId,
+      name: viewingOther ? "다른 분반" : "내 스터디 분반",
       timezone: "Asia/Seoul",
       startTime: study.schedule?.ko.match(/(\d{1,2}:\d{2})/)?.[1] ?? "20:00",
-      navigatorName,
-      rules: rulesFor(study.study_id),
+      navigatorName: viewingOther ? "하람" : navigatorName,
+      rules: viewingOther ? null : rulesFor(study.study_id),
     },
     me: {
-      participantId: offRoster ? null : 1,
-      canEdit: isCaptain || isNavigator,
+      participantId: offRoster || viewingOther ? null : 1,
+      canEdit: isCaptain || (isNavigator && !viewingOther),
       captain: isCaptain,
     },
+    groups: [
+      { id: groupId, name: "내 스터디 분반" },
+      { id: otherGroupId, name: "다른 분반" },
+    ],
     participants,
     meetings: meetingsWithKickoff(study, crew.meetings).map((meeting) => ({
       id: numericId(meeting.id),

@@ -86,7 +86,7 @@ PRD 「4. 미확정」 을 아래로 닫는다. 1~6 · 9~12 는 기획(세은님
 2. `STUDY_PARTICIPANT` 에 `(STUDY_GROUP_ID = 대상 분반, ACCOUNT_ID = 나, PARTICIPANT_ROLE = LEADER)` 행이 있으면 통과
 3. 그 밖 → 403
 
-**보기**(목록 GET): 위 1·2 이거나, 그 분반에 내 활성 명부 행(`STATUS IN (ACTIVE, PAUSED)`)이 있으면 통과. 그 밖 → 403
+**보기**(목록 GET): 위 1·2 이거나, **그 스터디**에 내 활성 명부 행(`STATUS IN (ACTIVE, PAUSED)`)이 있으면 통과 — 크루 · 네비게이터도 같은 스터디의 다른 반 일정을 캡틴처럼 본다. 보기만 하고 `canEdit` 은 위 1·2 그대로다 (2026-11-29). 그 밖 → 403
 
 **발표 신청·취소**: 그 분반에 내 활성 명부 행이 있어야 한다. **캡틴 우회 없음** — 발표자 칸에 넣을 명부 행이 없으면 신청할 수 없다. 명부에 없는 (만든) 캡틴은 회차 수정(PUT)으로 지정한다.
 
@@ -201,6 +201,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | study.driveUrl | String | Y | 정보 카드 「자료실」 버튼. 없으면 null | STUDY.DRIVE_URL |
 | me.participantId | Long | Y | 내 명부 행. 명부에 없는 캡틴은 null | STUDY_PARTICIPANT.ID |
 | me.canEdit | Boolean | N | true 면 네비게이터·캡틴 — 화면이 표를 고칠 수 있게 연다 | 계산: 위 「권한 판정」 고치기 |
+| groups | Array | N | 반 고르기 — 이 스터디의 반 전부 `{ id, name }`, ID 순. 화면은 반이 둘 이상이면 일정 · 출석 탭 위에 반 고르기를 둔다 (내 반이 기본) | STUDY_GROUP (`STUDY_ID` = 이 스터디) |
 | participants | Array | N | 발표자 드롭다운 후보. 그 분반 활성 참여자, 이름순. `name` 은 디스코드 닉네임이 없는 계정에서 null — 화면은 「(알 수 없음)」 | STUDY_PARTICIPANT `STATUS IN (ACTIVE, PAUSED)` |
 | meetings[].id | Long | N | | STUDY_MEETING.ID |
 | meetings[].type | String | N | `KICKOFF` · `REGULAR` | STUDY_MEETING.MEETING_TYPE |
@@ -218,7 +219,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | 401 | UNAUTHORIZED | 토큰 없음 |
 | 400 | INVALID_INPUT | `studyGroupId` 가 없는데 이 스터디 명부에 내가 없음 (캡틴 등) |
 | 400 | INVALID_INPUT | `studyGroupId` 가 이 스터디 소속이 아님 |
-| 403 | FORBIDDEN | 그 분반 참여자도 캡틴도 아님 |
+| 403 | FORBIDDEN | 그 스터디 활성 참여자도 담당 캡틴도 아님 |
 | 404 | NOT_FOUND | 없는 `studyId` · 없는 `studyGroupId` |
 
 ### 프론트엔드 사용처
@@ -667,7 +668,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 - 킥오프는 캡틴이 `PUT /api/admin/studies/{studyId}/groups/{groupId}/kickoff` 로 정한다 (결정 11, 2026-10-22). 반 만들기 · 회차 추가는 킥오프를 만들지 않는다.
 - 참여자가 분반을 떠나면(하차·탈퇴) 그가 맡은 **예정** 회차의 발표자 칸을 비운다. 지난 회차는 기록이라 둔다.
 - 캡틴 판정을 `SYSTEM_ROLE = ADMIN` 에서 「그 스터디를 만든 캡틴(`STUDY.CREATED_BY`, V29)」으로 좁힌다 (2026-11-16 부터 `STUDY.OWNER_CAPTAIN_ID`) — 회차 API 와 출석 API(GET·POST) 모두. 다른 ADMIN 의 운영은 백오피스 API 로.
-- 출석부 GET(`/api/studies/{studyId}/attendances`)도 위 「권한 판정」 보기를 따른다 — 크루는 내 분반 전원의 출석(휴가 표시 포함)을 본다. 다른 분반은 403.
+- 출석부 GET(`/api/studies/{studyId}/attendances`)도 위 「권한 판정」 보기를 따른다 — 크루는 내 분반 전원의 출석(휴가 표시 포함)을 본다. 같은 스터디의 다른 반도 보기만 한다 (2026-11-29, 전에는 403). 다른 스터디 명부만 있으면 403.
 - 출석률 계산에서 킥오프를 뺀다 — [명부·출석 스펙](../attendance/spec.md) 「출석률 산식」 의 `countable_meetings` 에 `MEETING_TYPE = REGULAR` 조건을 더한다.
 - `ErrorCode` 에 `KICKOFF_NOT_DELETABLE(409)` · `PRESENTER_SLOT_TAKEN(409)` · `PRESENTER_ALREADY_ASSIGNED(409)` · `PRESENTER_NOT_ME(409)` 를 더한다.
 - `SERIES_ID` 컬럼은 새 마이그레이션 `V{n}__add_study_meeting_series_id.sql` 로 더한다. `n` 은 머지 시점 beta 최신 번호의 다음이다 — 열린 PR 여럿이 V26 을 쓰고 있어 번호를 미리 박지 않는다. 기존 행은 null 로 둔다 — 이미 만든 반복 회차는 묶을 근거가 없다. 응답에는 아직 내보내지 않는다(쓰는 화면이 없다).

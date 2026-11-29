@@ -40,10 +40,12 @@ public class MyAttendanceController {
 
     @Operation(
             summary = "출석 명부 조회",
-            description = "지정한 분반의 명부. 그 분반의 활성 참여자(크루 포함) · 네비게이터 · 캡틴 (specs/authz-guards).")
+            description =
+                    "지정한 분반의 명부. 그 스터디의 활성 참여자(크루 · 다른 반 네비게이터 포함, 보기만) · 그 분반 네비게이터 · 캡틴"
+                            + " (specs/authz-guards).")
     @SecurityRequirement(name = "bearerAuth")
     @RequireOnboarding
-    @RequireGroupRoster
+    @RequireGroupRoster(wholeStudy = true)
     @GetMapping
     public ResponseEntity<AttendanceResponse> getAttendances(
             @PathVariable Long studyId,

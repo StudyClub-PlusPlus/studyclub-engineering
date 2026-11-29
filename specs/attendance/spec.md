@@ -67,7 +67,7 @@ STUDY_ATTENDANCE {
 
 - **Method**: GET
 - **Path**: `/api/me/studies/{studyId}/attendances` (크루·네비게이터·캡틴) / `/api/admin/studies/{studyId}/attendances` (캡틴 전용)
-- **인증**: 필요 (Bearer) — `/api/me`: 그 분반의 활성 참여자(크루 포함, 조회만) · 네비게이터 · 캡틴. 다른 분반은 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
+- **인증**: 필요 (Bearer) — `/api/me`: 그 스터디의 활성 참여자(크루 · 다른 반 네비게이터 포함, 조회만 — 2026-11-29 부터 같은 스터디의 다른 반도 본다) · 그 분반 네비게이터 · 캡틴. 이 스터디 명부에 없으면 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
 - **설명**: 지정한 그룹의 명부(모든 회차 × 해당 그룹 참가자)를 기본으로 반환. `meetingId` 쿼리 파라미터로 특정 회차 하나만 필터링 가능 — 응답 구조는 동일, 내용만 좁아짐
 
 ### Path Parameters

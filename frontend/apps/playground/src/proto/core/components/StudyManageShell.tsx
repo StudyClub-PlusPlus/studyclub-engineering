@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { StudyBoard } from '@core/components/StudyBoard';
@@ -9,8 +9,9 @@ import { getUser } from '@core/lib/auth';
 import { t } from '@core/lib/i18n';
 import { scheduleAccessOf, type NavigatorGroup, type ScheduleRole } from '@core/lib/meetings';
 import { retroStatuses } from '@core/lib/retros';
+import { otherGroupView, otherGroupsOf, type OtherGroupView } from '@core/lib/study-groups';
 import { type Study } from '@studyclub/types';
-import { Button, Modal, cx } from '@studyclub/ui';
+import { Button, FilterChip, Modal, cx } from '@studyclub/ui';
 import { ArrowLeft } from 'lucide-react';
 
 import { kindRules } from '@/proto/lib/study-kind';
@@ -23,7 +24,8 @@ import { useMswStudies } from '@/proto/lib/use-msw-studies';
  * 회차 목록과 출석 격자는 넓은 화면이 필요하다.
  *
  * 캡틴·네비게이터는 고치고, 크루는 본다(빈 발표자 칸 신청만 한다).
- * 범위는 **내 분반**이다. 스터디 전체 참여자는 백오피스 출석부에서 본다(캡틴).
+ * 일정 · 출석은 반 칩으로 **같은 스터디의 다른 반**도 본다 — 캡틴처럼 모든 반을 보되, 다른 반은 보기만 한다(2026-11-29).
+ * 회고 · 공지는 늘 내 반이다.
  */
 
 type ManageCtx = {
@@ -35,6 +37,8 @@ type ManageCtx = {
   /** 캡틴·네비게이터만 true. 크루는 조회(+ 발표 신청)만. */
   canEdit: boolean;
   setDirty: (dirty: boolean) => void;
+  /** 반 칩으로 고른 다른 반. 내 반을 보고 있으면 undefined. */
+  otherGroup?: OtherGroupView;
 };
 
 const Ctx = createContext<ManageCtx | null>(null);
@@ -49,6 +53,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const locale = (params?.locale as string) ?? 'ko';
   const id = typeof params?.id === 'string' ? params.id : '';
   const base = `/proto/core/${locale}/my/joined/${id}/schedule`;
@@ -116,23 +121,38 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const { role, group, canEdit } = access;
-  const captain = role === 'captain';
+  // 일정 · 출석만 반을 고른다. 클럽은 반이 없다
+  const groupScoped = kindRules(study).meetings && (pathname === base || pathname === `${base}/attendance`);
+  const others = groupScoped ? otherGroupsOf(study) : [];
+  const picked = searchParams.get('group');
+  const otherGroup = picked && others.some((g) => g.id === picked) ? otherGroupView(study, picked) : undefined;
+
+  const captain = access.role === 'captain';
+  // 다른 반은 보기만 — 캡틴도 사용자 사이트에서는 다른 반을 고치지 않는다(백오피스 몫)
+  const role: ScheduleRole = otherGroup && !captain ? 'crew' : access.role;
+  const group = otherGroup?.group ?? access.group;
+  const canEdit = otherGroup ? false : access.canEdit;
+  const groupQs = otherGroup ? `?group=${otherGroup.cls.id}` : '';
+  function pickGroup(id: string | null) {
+    const to = id ? `${pathname}?group=${id}` : pathname;
+    if (anyDirty) setLeaveTo(to);
+    else router.push(to);
+  }
   // 껍데기는 스터디 · 클럽이 같고 탭만 종류 규칙 표에서 고른다 — 스터디: 일정 · 출석 · 회고 · 공지 / 클럽: 오늘 · 출석 · 공지
   const crewTabs = kindRules(study).crewTabs;
-  const REST: Record<(typeof crewTabs.rest)[number], { href: string; label: string; match?: string } | null> = {
-    attendance: { href: `${base}/attendance`, label: '출석' },
-    retro: { href: `${base}/retro`, label: '회고', match: `${base}/retro` },
+  const REST: Record<(typeof crewTabs.rest)[number], { href: string; to: string; label: string; match?: string } | null> = {
+    attendance: { href: `${base}/attendance`, to: `${base}/attendance${groupQs}`, label: '출석' },
+    retro: { href: `${base}/retro`, to: `${base}/retro`, label: '회고', match: `${base}/retro` },
     // 공지는 보내는 사람(캡틴·네비게이터)만 쓴다. 반 멤버가 읽는 공지 목록은 없다 (POL-0010)
-    notice: canEdit ? { href: `${base}/notice`, label: '공지' } : null,
+    notice: access.canEdit ? { href: `${base}/notice`, to: `${base}/notice`, label: '공지' } : null,
   };
   const tabs = [
-    { href: base, label: crewTabs.first },
+    { href: base, to: `${base}${groupQs}`, label: crewTabs.first },
     ...crewTabs.rest.map((k) => REST[k]).filter((x): x is NonNullable<typeof x> => x !== null),
   ];
 
   return (
-    <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, setDirty }}>
+    <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, setDirty, otherGroup }}>
       {/* 일정 표(일자·시각·제목·발표자 두 칸)가 가로 스크롤 없이 들어가는 폭 */}
       <div className='mx-auto max-w-6xl px-6 pb-16 pt-8'>
         <Link
@@ -148,8 +168,35 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        {others.length > 0 && (
+          // 백오피스 반 칩과 같은 모양 — 내 반이 첫 칩이자 기본값
+          <nav data-anno='manage:4' aria-label='반' className='mt-5 flex flex-wrap gap-1.5'>
+            <FilterChip selected={!otherGroup} selectMode='single' onClick={() => otherGroup && pickGroup(null)}>
+              {access.group.name} (내 반)
+            </FilterChip>
+            {others.map((g) => (
+              <FilterChip
+                key={g.id}
+                selected={otherGroup?.cls.id === g.id}
+                selectMode='single'
+                onClick={() => otherGroup?.cls.id !== g.id && pickGroup(g.id)}
+              >
+                {g.title}
+              </FilterChip>
+            ))}
+          </nav>
+        )}
+
         <div className='mt-5'>
-          <StudyBoard study={study} group={group} role={role} canEdit={canEdit} onDirtyChange={setRulesDirty} />
+          <StudyBoard
+            key={group.id}
+            study={study}
+            group={group}
+            role={role}
+            canEdit={canEdit}
+            onDirtyChange={setRulesDirty}
+            otherGroup={otherGroup}
+          />
         </div>
 
         <nav data-anno='manage:2' className='mt-6 flex gap-1 border-b border-border'>
@@ -160,7 +207,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             return (
               <Link
                 key={tb.href}
-                href={tb.href}
+                href={tb.to}
                 data-anno={tb.label === '회고' ? 'retro:2' : undefined}
                 aria-current={on ? 'page' : undefined}
                 className={cx(

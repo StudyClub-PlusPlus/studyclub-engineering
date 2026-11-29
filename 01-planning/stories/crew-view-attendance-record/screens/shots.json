@@ -1,0 +1,25 @@
+{
+  "shots": [
+    {
+      "story": "crew-view-attendance-record",
+      "name": "group-chips-my-group",
+      "title": "일정 탭 — 반 칩, 내 반(네비게이터라 고칠 수 있음)",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-view-attendance-record",
+      "name": "other-group-schedule",
+      "title": "일정 탭 — 다른 반(미국 금요일반)은 보기만",
+      "path": "/proto/core/ko/my/joined/20/schedule?group=c2",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-view-attendance-record",
+      "name": "other-group-attendance",
+      "title": "출석 탭 — 다른 반 출석부 보기만",
+      "path": "/proto/core/ko/my/joined/20/schedule/attendance?group=c2",
+      "viewport": "desktop"
+    }
+  ]
+}

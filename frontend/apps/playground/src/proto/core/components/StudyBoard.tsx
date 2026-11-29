@@ -9,6 +9,7 @@ import { canOpenDiscord, canOpenDrive, discordUrl, driveUrl } from '@core/lib/jo
 import { dowOf, isKickoff, type NavigatorGroup, type ScheduleRole } from '@core/lib/meetings';
 import { regularScheduleDisplay } from '@core/lib/regular-schedule';
 import { navigatorNameOf } from '@core/lib/schedule-board';
+import { type OtherGroupView } from '@core/lib/study-groups';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type Study } from '@studyclub/types';
@@ -29,12 +30,15 @@ export function StudyBoard({
   role,
   canEdit,
   onDirtyChange,
+  otherGroup,
 }: {
   study: Study;
   group: NavigatorGroup;
   role: ScheduleRole;
   canEdit: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  /** 반 칩으로 고른 다른 반 — 그 반의 시간 · 네비게이터 · 규칙을 보인다. */
+  otherGroup?: OtherGroupView;
 }) {
   const router = useRouter();
   const viewerZone = useDisplayTimeZone();
@@ -54,7 +58,7 @@ export function StudyBoard({
     ...group,
     weekdays: group.weekdays ?? (firstRegular ? [dowOf(firstRegular.date)] : []),
   };
-  const time = regularScheduleDisplay(regularGroup, meetingsOf(study), viewerZone);
+  const time = regularScheduleDisplay(regularGroup, otherGroup?.meetings ?? meetingsOf(study), viewerZone);
   // 클럽은 모임 시각이 없다 — 시간 칸만 두지 않는다. 네비게이터 · 바로가기 · 규칙은 스터디와 같다
   const meets = kindRules(study).meetings;
 
@@ -62,7 +66,7 @@ export function StudyBoard({
     <StudyInfoCard
       anno='manage:3'
       time={meets ? <RegularTime summary={time} /> : undefined}
-      navigator={navigatorNameOf(study, role)}
+      navigator={otherGroup ? otherGroup.navigatorNames : navigatorNameOf(study, role)}
       leadingAction={
         role === 'captain' ? (
           <span data-anno='book:2'>
@@ -82,7 +86,7 @@ export function StudyBoard({
       // 참여를 중단한 사람에게는 바로가기를 닫는다 — 완주한 사람의 디스코드는 클럽 로비
       discordHref={canOpenDiscord(study) ? discordUrl(study) : undefined}
       driveHref={canOpenDrive(study) ? driveUrl(study) : undefined}
-      rulesKey={study.id}
+      rulesKey={otherGroup?.key ?? study.id}
       canEdit={canEdit}
       onDirtyChange={onDirtyChange}
     />
