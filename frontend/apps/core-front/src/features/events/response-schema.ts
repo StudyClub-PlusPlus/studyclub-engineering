@@ -8,6 +8,23 @@ const channelSchema = z.enum(['ONLINE', 'OFFLINE']);
 const confirmationSchema = z.enum(['AUTO', 'REVIEW']);
 const questionTypeSchema = z.enum(['TEXT', 'TEXTAREA', 'RADIO', 'CHECKBOX']);
 
+const formattedInstantSchema = z.object({
+  displayTimeZone: z.string(),
+  localDate: z.string(),
+  localTime: z.string(),
+  abbreviation: z.string().nullable(),
+  offsetLabel: z.string(),
+});
+
+const eventScheduleSchema = z.object({
+  startsAt: formattedInstantSchema,
+  endsAt: formattedInstantSchema.nullable(),
+  deadlineAt: formattedInstantSchema,
+});
+
+export type EventLocalTime = z.infer<typeof formattedInstantSchema>;
+export type EventSchedule = z.infer<typeof eventScheduleSchema>;
+
 export const eventListRegistrationSchema = z.object({
   status: registrationStatusSchema,
   channel: channelSchema,
@@ -17,6 +34,7 @@ export const eventListItemSchema = z.object({
   eventId: z.number(),
   title: z.string(),
   summary: z.string(),
+  viewerSchedule: eventScheduleSchema,
   startsAt: z.string(),
   endsAt: z.string().nullable(),
   effectiveEndsAt: z.string(),
@@ -70,7 +88,9 @@ export const eventDetailSchema = z.object({
   eventId: z.number(),
   title: z.string(),
   summary: z.string(),
+  viewerSchedule: eventScheduleSchema,
   description: z.string(),
+  eventSchedule: eventScheduleSchema,
   timeZone: z.string(),
   startsAt: z.string(),
   endsAt: z.string().nullable(),

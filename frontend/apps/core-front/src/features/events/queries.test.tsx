@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useEventDetail, useEventList } from './queries';
 import { fetchEventDetail, fetchEventList, type ApiEventDetail, type ApiEventListItem } from './repository';
+import { viewerSchedule, eventSchedule } from './schedule.fixture';
 
 vi.mock('./repository', () => ({
   fetchEventDetail: vi.fn(), fetchEventList: vi.fn(),
@@ -22,8 +23,8 @@ function queryWrapper() {
 }
 
 const anonymous: ApiEventDetail = {
-  eventId: 1, title: '온라인 밋업', summary: '소개', description: '본문', timeZone: 'Asia/Seoul',
-  startsAt: '2099-12-05T10:00:00Z', endsAt: null, effectiveEndsAt: '2099-12-05T15:00:00Z', deadlineAt: '2099-12-03T10:00:00Z',
+  eventId: 1, title: '온라인 밋업', summary: '소개', description: '본문', timeZone: 'Europe/London', viewerSchedule, eventSchedule,
+  startsAt: '2027-01-15T19:00:00Z', endsAt: null, effectiveEndsAt: '2027-01-16T00:00:00Z', deadlineAt: '2027-01-14T19:00:00Z',
   format: 'ONLINE', offline: null, online: {}, confirmation: 'AUTO', displayStatus: 'RECRUITING',
   seats: [{ channel: 'ONLINE', capacity: 10, remaining: 9 }], questions: [], questionVersion: '1',
   canApply: false, applyBlockedReason: 'LOGIN_REQUIRED', myRegistration: null,
@@ -39,7 +40,7 @@ describe('행사 첫 진입의 로그인 정보', () => {
     vi.mocked(fetchEventDetail).mockResolvedValue(authenticated);
     const { result } = renderHook(() => useEventDetail(1, anonymous), { wrapper: queryWrapper() });
     await waitFor(() => expect(result.current.data).toEqual(authenticated));
-    expect(fetchEventDetail).toHaveBeenCalledWith(1);
+    expect(fetchEventDetail).toHaveBeenCalledWith(1, Intl.DateTimeFormat().resolvedOptions().timeZone);
   });
 
   it('목록도 서버의 초기 응답을 받은 직후 로그인 기준으로 다시 조회한다', async () => {

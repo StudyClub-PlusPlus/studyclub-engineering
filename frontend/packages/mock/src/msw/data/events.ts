@@ -91,7 +91,42 @@ const past: ListItem = {
 let detailState: Detail = structuredClone(upcomingBase);
 const registrations = new Map<number, { channel: Channel; answers: Record<string, string[]> }>();
 
-export function mockEventList(): ListItem[] {
+function mockLocalTime(instant: string, displayTimeZone: string) {
+  const date = new Date(instant);
+  const pacific = displayTimeZone === 'America/Vancouver' && date.getTime() >= Date.UTC(2026, 2, 8, 10);
+  const timeZone = pacific ? 'Etc/GMT+7' : displayTimeZone;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23', timeZoneName: 'longOffset',
+  }).formatToParts(date);
+  const part = (name: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === name)?.value;
+  const offset = part('timeZoneName')?.replace('GMT', '') || '+00:00';
+  const short = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+    .formatToParts(date).find((p) => p.type === 'timeZoneName')?.value;
+  const abbreviation = pacific ? 'PCT' : displayTimeZone === 'Asia/Seoul' ? 'KST' : short;
+  return {
+    instant, displayTimeZone, localDate: `${part('year')}-${part('month')}-${part('day')}`,
+    localTime: `${part('hour')}:${part('minute')}`, clock24: true,
+    abbreviation: abbreviation && !/^GMT[+-]/.test(abbreviation) ? abbreviation : null,
+    offsetLabel: `UTC${offset}`, dDay: null,
+  };
+}
+
+function mockSchedule(event: Pick<Detail, 'startsAt' | 'endsAt' | 'deadlineAt'>, zone: string) {
+  const deadline = mockLocalTime(event.deadlineAt, zone);
+  const now = new Date();
+  const today = mockLocalTime(now.toISOString(), zone).localDate;
+  const dDay = now.getTime() < Date.parse(event.deadlineAt)
+    ? (Date.parse(deadline.localDate) - Date.parse(today)) / 86_400_000
+    : null;
+  return {
+    startsAt: mockLocalTime(event.startsAt, zone),
+    endsAt: event.endsAt ? mockLocalTime(event.endsAt, zone) : null,
+    deadlineAt: { ...deadline, dDay },
+  };
+}
+
+export function mockEventList(zone = 'Asia/Seoul') {
   const upcomingItem: ListItem = {
     eventId: detailState.eventId,
     title: detailState.title,
@@ -107,10 +142,13 @@ export function mockEventList(): ListItem[] {
       ? { status: detailState.myRegistration.status, channel: detailState.myRegistration.channel }
       : null,
   };
-  return [upcomingItem, past];
+  return [
+    { ...upcomingItem, viewerSchedule: mockSchedule(detailState, zone) },
+    { ...past, viewerSchedule: mockSchedule({ ...past, deadlineAt: past.startsAt }, zone) },
+  ];
 }
 
-export function mockEventDetail(eventId: number): Detail | null {
+function findEventDetail(eventId: number): Detail | null {
   if (eventId === detailState.eventId) return structuredClone(detailState);
   if (eventId === past.eventId) {
     return {
@@ -138,6 +176,13 @@ export function mockEventDetail(eventId: number): Detail | null {
     };
   }
   return null;
+}
+
+export function mockEventDetail(eventId: number, zone = 'Asia/Seoul') {
+  const event = findEventDetail(eventId);
+  return event && {
+    ...event, viewerSchedule: mockSchedule(event, zone), eventSchedule: mockSchedule(event, event.timeZone),
+  };
 }
 
 export function mockSubmitRegistration(eventId: number, channel: Channel, answers: Record<string, string[]>) {

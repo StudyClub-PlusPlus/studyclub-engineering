@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { getUser, USER_CHANGED_EVENT } from '@/features/auth/auth';
 import { resolveDisplayZone } from '@/features/schedule/timezone';
 
-function subscribe(onChange: () => void) {
+export function subscribeToUserChanges(onChange: () => void) {
   window.addEventListener('storage', onChange);
   window.addEventListener(USER_CHANGED_EVENT, onChange);
   return () => {
@@ -20,5 +20,5 @@ export function getDisplayTimeZone(): string {
 
 /** 프로필 저장·다른 탭의 프로필 변경을 즉시 반영한다. */
 export function useDisplayTimeZone() {
-  return useSyncExternalStore(subscribe, getDisplayTimeZone, () => 'Asia/Seoul');
+  return useSyncExternalStore(subscribeToUserChanges, getDisplayTimeZone, () => 'Asia/Seoul');
 }

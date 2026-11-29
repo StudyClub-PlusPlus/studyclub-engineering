@@ -8,7 +8,20 @@ import {
   mockRegistrationMe,
   mockSubmitRegistration,
 } from '../data/events';
-import { mockClient, type MockResolveContext } from '../utils';
+import { mockClient, readSessionUser, type MockResolveContext } from '../utils';
+
+function mockViewerZone(request: Request) {
+  const deviceZone = new URL(request.url).searchParams.get('timeZone') ?? 'Asia/Seoul';
+  try {
+    const profileZone = readSessionUser()?.timeZone;
+    if (typeof profileZone === 'string') {
+      return new Intl.DateTimeFormat('en', { timeZone: profileZone }).resolvedOptions().timeZone;
+    }
+  } catch {
+    // 저장된 프로필 값이 유효하지 않으면 기기 시간대로 표시한다.
+  }
+  return deviceZone;
+}
 
 export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
   {
@@ -18,7 +31,7 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
       {
         label: '목록',
         status: 200,
-        response: () => mockEventList(),
+        response: ({ request }: MockResolveContext) => mockEventList(mockViewerZone(request)),
       },
     ],
   },
@@ -29,9 +42,9 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
       {
         label: '상세',
         status: 200,
-        response: ({ params }: MockResolveContext) => {
+        response: ({ params, request }: MockResolveContext) => {
           const id = Number(params.eventId);
-          const detail = mockEventDetail(id);
+          const detail = mockEventDetail(id, mockViewerZone(request));
           if (!detail) return HttpResponse.json({ errorCode: 'NOT_FOUND', errorMessage: 'Not found' }, { status: 404 });
           return detail;
         },
