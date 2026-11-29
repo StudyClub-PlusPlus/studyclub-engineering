@@ -5,6 +5,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { StudyBoard } from '@core/components/StudyBoard';
+import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { getUser } from '@core/lib/auth';
 import { t } from '@core/lib/i18n';
 import { scheduleAccessOf, type NavigatorGroup, type ScheduleRole } from '@core/lib/meetings';
@@ -49,7 +50,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
-  const locale = (params?.locale as string) ?? 'ko';
+  const locale = params?.locale === 'en' ? 'en' : 'ko';
   const id = typeof params?.id === 'string' ? params.id : '';
   const base = `/proto/core/${locale}/my/joined/${id}/schedule`;
 
@@ -106,12 +107,15 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
         <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
         <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
-        <Link
-          href={`/proto/core/${locale}/my/joined`}
-          className='mt-4 inline-block type-label-lg text-brand underline-offset-4 hover:underline'
-        >
-          내 스터디룸으로
-        </Link>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <Link
+            href={`/proto/core/${locale}/my/joined`}
+            className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
+          >
+            내 스터디룸으로
+          </Link>
+          <StudyFeedbackButton key={pathname} locale={locale} />
+        </div>
       </div>
     );
   }
@@ -142,10 +146,9 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           <ArrowLeft size={15} /> 내 스터디룸
         </Link>
 
-        <header data-anno='manage:1' className='mt-3 flex flex-wrap items-start justify-between gap-3'>
-          <div className='min-w-0'>
-            <h1 className='type-headline-lg'>{t(study.title, locale === 'en' ? 'en' : 'ko')}</h1>
-          </div>
+        <header data-anno='manage:1' className='mt-3 flex items-center justify-between gap-3'>
+          <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
+          <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
 
         <div className='mt-5'>

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { MarkdownLite } from '@core/components/ApplicationFormUi';
 import { ApplyButton } from '@core/components/ApplyButton';
+import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@core/lib/layout';
@@ -79,34 +80,22 @@ export function StudyDetailView({
     };
   }, [id, initialStudy]);
 
-  if (errorStatus === 404) {
-    return (
-      <div className={`${PAGE} py-20 text-center`}>
-        <p className='type-title-md text-fg-secondary'>
-          {t({ ko: '스터디를 찾을 수 없어요.', en: 'Study not found.' }, locale)}
-        </p>
-        <ButtonLink linkAs={Link} href={`/proto/core/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />} className='mt-4'>
-          {m('common.back_studies', locale)}
-        </ButtonLink>
-      </div>
-    );
-  }
-
   if (errorStatus !== null) {
+    const message = errorStatus === 404
+      ? { ko: '스터디를 찾을 수 없어요.', en: 'Study not found.' }
+      : {
+          ko: '스터디 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+          en: 'Could not load study details. Please try again.',
+        };
     return (
       <div className={`${PAGE} py-20 text-center`}>
-        <p className='type-title-md text-fg-secondary'>
-          {t(
-            {
-              ko: '스터디 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
-              en: 'Could not load study details. Please try again.',
-            },
-            locale,
-          )}
-        </p>
-        <ButtonLink linkAs={Link} href={`/proto/core/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />} className='mt-4'>
-          {m('common.back_studies', locale)}
-        </ButtonLink>
+        <p className='type-title-md text-fg-secondary'>{t(message, locale)}</p>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <ButtonLink linkAs={Link} href={`/proto/core/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
+            {m('common.back_studies', locale)}
+          </ButtonLink>
+          <StudyFeedbackButton locale={locale} />
+        </div>
       </div>
     );
   }
@@ -139,12 +128,15 @@ export function StudyDetailView({
       {SPECS.map((spec) => (
         <ScreenSpecRegistrar key={spec.chip ?? spec.screen} spec={spec} />
       ))}
-      <Link
-        href={`/proto/core/${locale}/studies`}
-        className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
-      >
-        <ArrowLeft size={15} /> {m('common.back_studies', locale)}
-      </Link>
+      <div className='flex items-center justify-between gap-3'>
+        <Link
+          href={`/proto/core/${locale}/studies`}
+          className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
+        >
+          <ArrowLeft size={15} /> {m('common.back_studies', locale)}
+        </Link>
+        <StudyFeedbackButton locale={locale} />
+      </div>
 
       {/* 넓은 화면: 왼쪽 본문 + 오른쪽 고정 신청 카드. 좁은 화면은 위아래로 */}
       <div className={`mt-4 ${DETAIL_GRID}`}>

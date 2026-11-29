@@ -20,7 +20,7 @@ import {
 } from '@/proto/lib/feedback';
 
 /**
- * 문의·오류 신고 작성 팝업 — 푸터의 「문의·오류 신고」와 「내 문의」 목록의 [문의하기] 가 연다.
+ * 문의·오류 신고 작성 팝업 — 푸터·내 문의·스터디 화면에서 연다.
  *
  * 목록에서 열고 전송하면 닫히며, 방금 쓴 건이 같은 목록 맨 위에 선다. 로그인은 목록이 이미 확인했다.
  * 입력·설정 팝업 규칙(POL-0008) — X 와 전송 하나, 취소 없음. 닫으면 입력은 사라지고 묻지 않는다.
@@ -79,13 +79,15 @@ export function FeedbackDialog({
   open,
   onClose,
   onSent,
+  initialType = '',
 }: {
   open: boolean;
   onClose: () => void;
   /** 전송된 뒤 — 목록을 다시 읽는다 */
-  onSent: () => void;
+  onSent?: () => void;
+  initialType?: Draft['type'];
 }) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY, type: initialType });
   const pasteKey = usePasteKey();
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
@@ -96,10 +98,10 @@ export function FeedbackDialog({
   // 열 때마다 빈 칸에서 시작한다 — 닫으면 입력은 사라진다
   useEffect(() => {
     if (!open) return;
-    setDraft(EMPTY);
+    setDraft({ ...EMPTY, type: initialType });
     setTouched(false);
     setImageError(null);
-  }, [open]);
+  }, [open, initialType]);
 
   const title = draft.title.trim();
   const body = draft.body.trim();
@@ -190,7 +192,7 @@ export function FeedbackDialog({
     }
     setSending(false);
     toast.success('의견을 보내주셔서 감사합니다.');
-    onSent();
+    onSent?.();
     onClose();
   }
 
@@ -198,7 +200,7 @@ export function FeedbackDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title='문의·오류 신고'
+      title={initialType === 'idea' ? '의견 보내기' : '문의·오류 신고'}
       size='lg'
       footer={
         <Button data-anno='feedback:5' onClick={send} loading={sending} disabled={sending}>
@@ -220,7 +222,6 @@ export function FeedbackDialog({
             <span className='type-label-lg text-neutral-800'>
               유형<span className='ml-0.5 text-error-600'>*</span>
             </span>
-            {/* 기본 선택이 없다 — 무엇을 보내는지는 보내는 사람이 고른다 */}
             <div role='radiogroup' aria-label='유형' className='flex flex-wrap gap-x-5 gap-y-2'>
               {FEEDBACK_TYPES.map((t) => (
                 <Radio
@@ -251,6 +252,7 @@ export function FeedbackDialog({
           <div data-anno='feedback:4'>
             <Textarea
               label='내용'
+              data-autofocus={initialType === 'idea' ? true : undefined}
               required
               rows={7}
               value={draft.body}
