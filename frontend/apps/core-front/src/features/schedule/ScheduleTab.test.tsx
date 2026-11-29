@@ -88,6 +88,22 @@ afterEach(() => {
 });
 
 describe('schedule timezone interaction', () => {
+  it('추가 입력 아래에 내 시각과 서머타임 변경 회차를 구체적으로 안내한다', () => {
+    vi.setSystemTime(new Date('2027-03-10T12:00:00Z'));
+    setUser({ id: 1, nickname: '테스트', email: 'test@example.com', picture: null, role: 'MEMBER', timeZone: 'America/Toronto' });
+    setup(true, { ...data, meetings: [] }, { ...group, startAt: '20:00' });
+    fireEvent.click(screen.getByRole('button', { name: '회차 추가' }));
+    const modal = within(screen.getByRole('dialog'));
+    fireEvent.change(modal.getByRole('textbox', { name: /일자/ }), { target: { value: '2027-03-11' } });
+    const hint = modal.getByText('토론토(ET) 기준 · 2027-03-11 (목) 06:00');
+    expect(hint.compareDocumentPosition(modal.getByRole('group', { name: '반복' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(modal.getByRole('button', { name: '매일' }));
+    fireEvent.change(modal.getByRole('textbox', { name: /종료일/ }), { target: { value: '2027-03-18' } });
+    expect(modal.getByRole('status')).toHaveTextContent('2027-03-14 (일) 회차부터 토론토(ET) 기준 06:00 → 07:00 · 서머타임');
+    fireEvent.change(modal.getByRole('textbox', { name: /종료일/ }), { target: { value: '' } });
+    expect(hint).toBeVisible();
+  });
+
   it('starts from the profile, lets editors switch regions without saving, and preserves UTC on title-only edits', async () => {
     setup();
     expect(timeValue('1회차 시작 시각 (EST)', screen)).toBe('06:30');
@@ -111,7 +127,7 @@ describe('schedule timezone interaction', () => {
     fireEvent.click(screen.getByRole('button', { name: '회차 추가' }));
     const modal = within(screen.getByRole('dialog'));
     expect(timeValue(/시작 시각/, modal)).toBe('20:30');
-    expect(modal.getByText(/내 시간 .*06:30 EST/)).toBeInTheDocument();
+    expect(modal.getByText(/뉴욕\(ET\) 기준 · .*06:30/)).toBeInTheDocument();
     fireEvent.click(modal.getByRole('button', { name: '추가' }));
     fireEvent.click(await screen.findByRole('button', { name: '저장' }));
     await waitFor(() =>

@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Input, Modal, FilterChip, TimePicker, DatePicker } from '@studyclub/ui';
+import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from '@studyclub/utils';
 import { useForm } from 'react-hook-form';
 
 import { FoldField } from './FoldField';
@@ -24,11 +25,10 @@ import {
 import {
   addDaysYmd,
   dayLabel,
+  dateWithDow,
   DOW_LABEL,
   dowOf,
-  scheduleLabel,
   wallParts,
-  tzAbbr,
   zoneLabel,
   zoneTitle,
 } from '@/features/schedule/time';
@@ -112,6 +112,7 @@ export function AddMeetingDialog({
   const first = plan?.dates[0];
   const inputIso = resolveDateField(draft.date + 'T' + draft.time, tz, { pickedIso: draft.occurrences?.[draft.date] }).iso;
   const inputInstant = inputIso ? new Date(inputIso) : undefined;
+  const timeChanges = plan ? relativeTimeChanges(plan.scheduledAts, tz, viewer) : [];
 
   return (
     <Modal
@@ -147,6 +148,12 @@ export function AddMeetingDialog({
             onChange={(time) => change({ time })}
           />
         </div>
+
+        {inputInstant && viewer !== tz && (
+          <p className='type-label-sm text-fg-muted' aria-live='polite'>
+            {scheduleZoneTitle(viewer)} 기준 · {localDateTime(inputInstant, viewer)}
+          </p>
+        )}
 
         <div className='flex flex-col gap-1.5'>
           <span className='type-label-lg text-neutral-800'>반복</span>
@@ -207,6 +214,16 @@ export function AddMeetingDialog({
             onChange={(iso) => change({ occurrences: { ...draft.occurrences, [date]: iso } })}
           />
         ))}
+        {timeChanges.length > 0 && (
+          <div className='type-label-sm text-warning-700' role='status'>
+            {timeChanges.map((change) => (
+              <p key={change.at}>
+                {dateWithDow(wallParts(new Date(change.at), viewer).date)} 회차부터 {scheduleZoneTitle(viewer)}{' '}
+                기준 {change.before} → {change.after} · 서머타임
+              </p>
+            ))}
+          </div>
+        )}
         <Input
           label='제목'
           labelHint={`선택 · ${draft.title.trim().length}/${TITLE_MAX}`}
@@ -240,20 +257,6 @@ export function AddMeetingDialog({
                     {dayLabel(first)} ~ {dayLabel(plan.dates[plan.dates.length - 1])}
                   </li>
                 )}
-                {viewer !== tz && (
-                  <li>
-                    내 시간 {scheduleLabel(new Date(plan.scheduledAts[0]), viewer)}{' '}
-                    {tzAbbr(viewer, new Date(plan.scheduledAts[0]))}
-                  </li>
-                )}
-                {viewer !== tz &&
-                  plan.scheduledAts
-                    .slice(1)
-                    .some(
-                      (iso) =>
-                        wallParts(new Date(iso), viewer).time !==
-                        wallParts(new Date(plan.scheduledAts[0]), viewer).time,
-                    ) && <li>시계 전환으로 일부 회차의 내 지역 시각이 달라집니다.</li>}
                 {plan.skipped.length > 0 && (
                   <li className='text-warning-700'>
                     건너뜀 <b className='tnum'>{plan.skipped.length}</b>개:{' '}

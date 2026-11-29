@@ -19,6 +19,7 @@ import {
   DatePicker,
   TimeZoneField,
 } from '@studyclub/ui';
+import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from '@studyclub/utils';
 import { CalendarPlus, Mic, Plus, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
@@ -47,7 +48,6 @@ import {
   wallParts,
   zonedInstant,
   zoneLabel,
-  scheduleLabel,
   zoneTitle,
   type DraftErrors,
   type MeetingDraft,
@@ -63,7 +63,6 @@ import {
   unregisterPresenter,
   updateStudyMeeting,
 } from '@/features/schedule/repository';
-import { scheduleZoneTitle } from '@/features/schedule/timezone';
 import { type ApiMeetingList } from '@/features/schedule/types';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
@@ -183,6 +182,8 @@ function AddMeetingForm({
   if (preview?.extendsTo && plan) preview.extendsTo = plan.dates[plan.dates.length - 1];
   const first = plan?.dates[0];
   const firstInstant = plan ? new Date(plan.scheduledAts[0]) : undefined;
+  const inputInstant = resolveWallInput(draft.date, draft.time, inputZone, [draft.occurrences?.[draft.date]]).instant;
+  const timeChanges = plan ? relativeTimeChanges(plan.scheduledAts, inputZone, viewerZone) : [];
   const repeatOptions: { key: Repeat; label: string }[] = [
     { key: 'none', label: '반복 안 함' },
     { key: 'daily', label: '매일' },
@@ -237,6 +238,12 @@ function AddMeetingForm({
             onChange={(time) => change({ time })}
           />
         </div>
+
+        {inputInstant && viewerZone !== inputZone && (
+          <p className='type-label-sm text-fg-muted' aria-live='polite'>
+            {scheduleZoneTitle(viewerZone)} 기준 · {localDateTime(inputInstant, viewerZone)}
+          </p>
+        )}
 
         {ambiguousTimes.map(({ date, choices }) => (
           <Select
@@ -308,6 +315,16 @@ function AddMeetingForm({
           </div>
         )}
 
+        {timeChanges.length > 0 && (
+          <div className='type-label-sm text-warning-700' role='status'>
+            {timeChanges.map((change) => (
+              <p key={change.at}>
+                {dateWithDow(wallParts(new Date(change.at), viewerZone).date)} 회차부터 {scheduleZoneTitle(viewerZone)}{' '}
+                기준 {change.before} → {change.after} · 서머타임
+              </p>
+            ))}
+          </div>
+        )}
         <Input
           label='제목'
           labelHint={`선택 · ${draft.title.trim().length}/${TITLE_MAX}`}
@@ -345,17 +362,6 @@ function AddMeetingForm({
                   {plan.dates.length > 1 ? '첫 회차 ' : ''}
                   {first}
                 </li>
-                {viewerZone !== inputZone && (
-                  <li>
-                    내 시간 {scheduleLabel(firstInstant!, viewerZone)} {zoneLabel(viewerZone, firstInstant)}
-                  </li>
-                )}
-                {viewerZone !== inputZone &&
-                  plan.scheduledAts
-                    .slice(1)
-                    .some(
-                      (iso) => wallParts(new Date(iso), viewerZone).time !== wallParts(firstInstant!, viewerZone).time,
-                    ) && <li>시계 전환으로 일부 회차의 내 지역 시각이 달라집니다.</li>}
                 {plan.skipped.length > 0 && (
                   <li className='text-warning-700'>
                     건너뜀 <b className='tnum'>{plan.skipped.length}</b>개:{' '}
