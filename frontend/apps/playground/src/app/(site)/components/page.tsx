@@ -39,6 +39,7 @@ import {
   DatePicker,
   TimePicker,
   TimeZonePicker,
+  TimeZoneField,
   HeatGrid,
 } from '@studyclub/ui';
 import type { HeatGridCell } from '@studyclub/ui';
@@ -831,6 +832,18 @@ export default function ComponentsCatalog() {
             <TimePicker label='15분 간격' minuteStep={15} value={pickedTime} onChange={setPickedTime} />
             <TimePicker label='오류' value='' error='시작 시각을 입력해 주세요.' onChange={() => {}} />
             <TimePicker label='비활성' value='09:00' disabled onChange={() => {}} />
+          </div>
+        </Case>
+
+        <Case title='TimeZoneField' note='회원이 있는 지역을 먼저 보고, 필요하면 전 세계에서 검색할 수 있다.'>
+          <div className='max-w-xs'>
+            <TimeZoneField
+              value={zone}
+              onChange={setZone}
+              locale='ko'
+              allowedZones={['Asia/Seoul', 'America/Toronto']}
+              allowWorldwide
+            />
           </div>
         </Case>
 

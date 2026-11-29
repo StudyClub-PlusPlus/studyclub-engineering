@@ -5,10 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { Badge, Button, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
+import { zoneName, Badge, Button, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
 import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
 
-import { zoneName } from '@/components/TimeZoneField';
 import { getUser } from '@/features/auth/auth';
 import {
   answersForUnchangedQuestions,

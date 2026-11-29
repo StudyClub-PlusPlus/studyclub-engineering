@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import { calendarEvent, googleEventUrl } from '@core/lib/calendar';
 import {
   addDaysYmd,
@@ -41,6 +40,7 @@ import { localDateTime, relativeTimeChanges } from '@core/lib/time-zone-preview'
 import { useDisplayTimeZone, useIsConsoleTimeZone, useTimeZoneChangeLock } from '@core/lib/use-display-timezone';
 import type { Locale, Study } from '@studyclub/types';
 import {
+  TimeZoneField,
   Button,
   ButtonLink,
   Checkbox,

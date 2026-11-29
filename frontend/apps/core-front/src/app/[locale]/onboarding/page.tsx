@@ -6,11 +6,10 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Locale } from '@studyclub/types';
-import { Button, Input } from '@studyclub/ui';
+import { TimeZoneField, Button, Input } from '@studyclub/ui';
 import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 
-import { TimeZoneField } from '@/components/TimeZoneField';
 import {
   getLoginMethod,
   getSuggestedNickname,

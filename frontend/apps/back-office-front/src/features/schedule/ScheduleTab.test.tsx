@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -158,6 +158,7 @@ describe('일정 탭', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '스터디 시간 수정' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByLabelText('반 기준 시간대'));
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('combobox'), { target: { value: '뉴욕' } });
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /뉴욕/ }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '저장' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '반 정보만 바꾸기' }));
