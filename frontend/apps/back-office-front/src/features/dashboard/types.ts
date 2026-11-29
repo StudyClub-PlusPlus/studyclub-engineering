@@ -1,3 +1,6 @@
+import type { z } from 'zod';
+
+import type { apiCrewTimezonesSchema, apiStudyBoardSchema } from './response-schema';
 // 운영 대시보드 응답 타입 — specs/dashboard/spec.md 4절. 집계·판정은 서버가 끝내서 준다. 화면은 그리기만 한다.
 
 export type AggregateKey = 'participation' | 'attendance' | 'communityMembers';
@@ -49,6 +52,7 @@ export type ApiStudyBoardItem = {
   recruitStatus?: RecruitStatus | null;
   recruitDeadlineAt?: string | null;
   deadlineBadge?: DeadlineBadge | null;
+  recruitDeadlineFormatted?: z.infer<typeof apiStudyBoardSchema>['items'][number]['recruitDeadlineFormatted'];
 };
 
 export type ApiStudyBoard = {
@@ -62,15 +66,7 @@ export type ApiStudyBoard = {
   items: ApiStudyBoardItem[];
 };
 
-/** 차트 그룹 코드. 날짜 계산용 IANA 시간대와 다른 값이다. */
-export type CrewTimeZoneGroupCode = 'KST' | 'ET' | 'PT' | 'UNKNOWN';
-
-export type ApiCrewTimezones = {
-  asOf: string;
-  totalCrew: number;
-  /** KST · ET · PT · UNKNOWN 네 개가 이 순서로 늘 온다. 인원 합 = totalCrew. */
-  timeZoneGroups: { code: CrewTimeZoneGroupCode; count: number; percentage: number | null }[];
-};
+export type ApiCrewTimezones = z.infer<typeof apiCrewTimezonesSchema>;
 
 export type ApiTrendPoint = {
   weekStart: string;

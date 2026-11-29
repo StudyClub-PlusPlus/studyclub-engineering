@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 
-import { Button, TimeZonePicker, toast } from '@studyclub/ui';
+import { Button, toast } from '@studyclub/ui';
 import { CalendarPlus } from 'lucide-react';
 
 import { toBook, toUpdates, useGroupAttendance, useSaveAttendance } from '@/features/attendance/api';
@@ -11,7 +11,7 @@ import { toMeetings, useGroupMeetings } from '@/features/schedule/api';
 import { GroupPicker } from '@/features/schedule/GroupPicker';
 import { useScheduleGroups } from '@/features/schedule/groups';
 import { hasTime, isKickoff } from '@/features/schedule/meetings';
-import { DISPLAY_ZONES, utcOffset, wallParts, ZONE_PLACE } from '@/features/schedule/time';
+import { wallParts } from '@/features/schedule/time';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
 /**
@@ -31,7 +31,6 @@ export function AttendanceTab({
   onDirtyChange,
   guard,
   zone,
-  onZone,
   onGoCrew,
   onAddMeeting,
 }: {
@@ -44,7 +43,6 @@ export function AttendanceTab({
   guard: (go: () => void) => void;
   /** 회차 머리의 시간대 — 반을 바꿔도 남는다. */
   zone: string;
-  onZone: (zone: string) => void;
   onGoCrew: () => void;
   /** 회차가 없는 반 — 일정 탭으로 가서 회차 추가(스터디 시간이 없으면 스터디 시간 정하기) 창을 연다. */
   onAddMeeting: () => void;
@@ -168,21 +166,6 @@ export function AttendanceTab({
               },
             );
           }}
-          toolbar={
-            <TimeZonePicker
-              className='w-48'
-              size='sm'
-              label='회차 표시 시간대'
-              hideLabel
-              value={zone}
-              onChange={onZone}
-              options={DISPLAY_ZONES.map((z) => ({
-                value: z.iana,
-                label: ZONE_PLACE[z.iana],
-                detail: utcOffset(z.iana),
-              }))}
-            />
-          }
         />
       )}
     </div>

@@ -8,7 +8,6 @@ import { type ApplicationQuestionType, type MemberRegion } from '@studyclub/type
 import type { Locale, Study } from '@studyclub/types';
 import { Button, ButtonLink, Checkbox, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
-import { seoulDate } from '@studyclub/utils';
 import { CalendarClock } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
@@ -19,10 +18,12 @@ import { useStudyApplicationForm, useSubmitApplication } from '@/features/applic
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { getUser, setUser } from '@/features/auth/auth';
+import { formatEventInstant } from '@/features/events/format';
 import { DiscordPopupError, linkDiscord, requestDiscordCode, syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
 import { profileKeys } from '@/features/profile/queries';
 import { fetchAccount } from '@/features/profile/repository';
+import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
@@ -39,7 +40,9 @@ function StudyFormHeader({
 }) {
   const cats = categoriesOf(study);
   const schedule = form?.schedule ? form.schedule : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
-  const deadline = seoulDate(form?.recruitDeadline);
+  const viewer = useDisplayTimeZone();
+  const deadline =
+    study.deadlineLabel ?? (form?.recruitDeadline ? formatEventInstant(form.recruitDeadline, viewer, locale) : null);
   const deadlineLabel = deadline
     ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
     : t({ ko: '모집 기한 미정', en: 'Deadline TBD' }, locale);

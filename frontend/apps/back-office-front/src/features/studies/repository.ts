@@ -5,7 +5,8 @@ import {
   studyProgramsSchema,
 } from '@/features/studies/response-schema';
 import type { StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
-import { http } from '@/lib/http';
+import { http, qs } from '@/lib/http';
+import { getDisplayTimeZone } from '@/lib/use-display-timezone';
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -14,11 +15,11 @@ export function clubPrograms() {
 }
 
 export function studyDetail(studyId: number) {
-  return http(`/api/admin/studies/${studyId}`, apiStudyDetailSchema);
+  return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, apiStudyDetailSchema);
 }
 
 export function createStudy(payload: StudyCreatePayload) {
-  return http('/api/admin/studies', emptyResponseSchema, {
+  return http('/api/admin/studies' + qs({ displayTimeZone: getDisplayTimeZone() }), emptyResponseSchema, {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
@@ -26,7 +27,7 @@ export function createStudy(payload: StudyCreatePayload) {
 }
 
 export function updateStudy(studyId: number, payload: StudyUpdatePayload) {
-  return http(`/api/admin/studies/${studyId}`, emptyResponseSchema, {
+  return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, emptyResponseSchema, {
     method: 'PATCH',
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),

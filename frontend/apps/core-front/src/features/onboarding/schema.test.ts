@@ -18,6 +18,7 @@ describe('onboarding form schema', () => {
   });
   it('rejects invalid nicknames and unsupported onboarding zones', () => {
     expect(makeOnboardingSchema('en').safeParse({ ...valid, nickname: '!' }).success).toBe(false);
-    expect(makeOnboardingSchema('en').safeParse({ ...valid, timeZone: 'UTC' }).success).toBe(false);
+    expect(makeOnboardingSchema('en').safeParse({ ...valid, timeZone: 'UTC' }).success).toBe(true);
+    expect(makeOnboardingSchema('en').safeParse({ ...valid, timeZone: '+09:00' }).success).toBe(false);
   });
 });

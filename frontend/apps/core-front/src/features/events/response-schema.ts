@@ -1,3 +1,4 @@
+import { formattedInstantSchema } from '@studyclub/utils';
 import { z } from 'zod';
 
 const registrationStatusSchema = z.enum(['PENDING', 'CONFIRMED', 'DECLINED', 'CANCELLED']);
@@ -7,14 +8,6 @@ const formatSchema = z.enum(['ONLINE', 'OFFLINE', 'HYBRID']);
 const channelSchema = z.enum(['ONLINE', 'OFFLINE']);
 const confirmationSchema = z.enum(['AUTO', 'REVIEW']);
 const questionTypeSchema = z.enum(['TEXT', 'TEXTAREA', 'RADIO', 'CHECKBOX']);
-
-const formattedInstantSchema = z.object({
-  displayTimeZone: z.string(),
-  localDate: z.string(),
-  localTime: z.string(),
-  abbreviation: z.string().nullable(),
-  offsetLabel: z.string(),
-});
 
 const eventScheduleSchema = z.object({
   startsAt: formattedInstantSchema,

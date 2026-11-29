@@ -15,10 +15,23 @@ export function subscribeToUserChanges(onChange: () => void) {
 }
 
 export function getDisplayTimeZone(): string {
-  return resolveDisplayZone(getUser()?.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  let device: string | undefined;
+  try {
+    device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    /* device zone unavailable */
+  }
+  return resolveDisplayZone(getUser()?.timeZone, device);
 }
 
 /** 프로필 저장·다른 탭의 프로필 변경을 즉시 반영한다. */
 export function useDisplayTimeZone() {
   return useSyncExternalStore(subscribeToUserChanges, getDisplayTimeZone, () => 'Asia/Seoul');
+}
+
+function viewerKey() {
+  return [getUser()?.id ?? 'guest', getDisplayTimeZone()].join(':');
+}
+export function useViewerKey() {
+  return useSyncExternalStore(subscribeToUserChanges, viewerKey, () => 'guest:Asia/Seoul');
 }

@@ -1,4 +1,5 @@
 import type { Locale } from '@studyclub/types';
+import { isNamedTimeZone } from '@studyclub/utils';
 import { z } from 'zod';
 
 import { nicknameError } from '@/features/onboarding/model';
@@ -10,7 +11,9 @@ export function profileSchema(locale: Locale) {
       const message = nicknameError(value, locale);
       if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
     }),
-    timeZone: z.string().min(1, '시간대를 다시 선택해 주세요'),
+    timeZone: z
+      .string()
+      .refine(isNamedTimeZone, locale === 'ko' ? '시간대를 다시 선택해 주세요' : 'Choose a time zone'),
   });
 }
 

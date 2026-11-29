@@ -26,7 +26,10 @@ const original: ApiStudyDetail = {
   curriculum: null,
   capacity: null,
   schedule: null,
-  timezone: null,
+  recruitmentTimeZones: { mode: 'unset', zones: [] },
+  recruitmentTimeZoneLabel: '미정',
+  recruitDeadlineFormatted: null,
+  startAtFormatted: null,
   recruitDeadlineAt: '2020-01-01T14:59:59Z',
   startAt: null,
   endAt: null,
@@ -57,6 +60,7 @@ beforeEach(() => {
       }
       return response;
     }
+    if (String(_url).includes('member-time-zones')) return Response.json({ items: [] });
     return Response.json(detail);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -133,10 +137,11 @@ describe('스터디 수정·삭제 API 연결', () => {
     await screen.findByText('저장되었습니다.');
     expect(mutations()).toHaveLength(1);
     const [url, init] = mutations()[0];
-    expect(url).toMatch(/\/api\/admin\/studies\/7$/);
+    expect(new URL(url).pathname).toBe('/api/admin/studies/7');
+    expect(new URL(url).searchParams.get('displayTimeZone')).toBe('Asia/Seoul');
     expect(init).toMatchObject({ method: 'PATCH', credentials: 'include' });
     expect(JSON.parse(init.body)).toEqual({ title: '새 제목' });
-    expect(client.getQueryData(['studies', 'detail', 7])).toMatchObject({ title: '새 제목' });
+    expect(client.getQueryData(['studies', 'detail', 7, 'Asia/Seoul'])).toMatchObject({ title: '새 제목' });
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
   });
@@ -159,17 +164,21 @@ describe('스터디 수정·삭제 API 연결', () => {
     fireEvent.change(deadline, { target: { value: '2027-07-10' } });
     await user.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(mutations()).toHaveLength(1));
-    expect(JSON.parse(mutations()[0][1].body)).toEqual({ recruitDeadline: '2027-07-11T06:59:59.000Z' });
+    expect(JSON.parse(mutations()[0][1].body)).toEqual({ recruitDeadline: '2027-07-10' });
   });
 
   it('저장된 시간대를 골라 둔 채 열고, 바꾼 시간대만 PATCH 한다', async () => {
-    detail = { ...original, timezone: 'PST' };
+    detail = {
+      ...original,
+      recruitmentTimeZones: { mode: 'selected', zones: ['America/Los_Angeles'] },
+      recruitmentTimeZoneLabel: '미국 · LA',
+    };
     const user = await open();
-    expect(screen.getByRole('radio', { name: 'PST' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('radio', { name: '동시 진행(KST·PST)' }));
+    expect(screen.getByRole('radio', { name: '특정 시간대 선택' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: '모든 시간대에서 모집' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
     await screen.findByText('저장되었습니다.');
-    expect(JSON.parse(mutations()[0][1].body)).toEqual({ timezone: 'BOTH' });
+    expect(JSON.parse(mutations()[0][1].body)).toEqual({ recruitmentTimeZones: { mode: 'all', zones: [] } });
   });
 
   it('수정 실패 시 입력을 유지하고 성공 안내나 목록 갱신을 하지 않는다', async () => {
@@ -337,7 +346,7 @@ describe('디스코드 연결 재시도', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
     // 연결 상태 변경으로 숨긴 뒤에도 열림 상태가 남아 창이 다시 나타나면 안 된다.
     await act(async () => {
-      client.setQueryData(['studies', 'detail', 7], { ...detail, discordLinked: false });
+      client.setQueryData(['studies', 'detail', 7, 'Asia/Seoul'], { ...detail, discordLinked: false });
     });
     await screen.findByRole('button', { name: '다시 연결' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

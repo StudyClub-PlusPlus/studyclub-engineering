@@ -1,29 +1,29 @@
 import type { L10n } from './i18n';
 
-export type StudyStatus = "recruiting" | "ongoing" | "closed";
-export type StudyFormat = "online" | "offline" | "hybrid";
-export type StudyKind = "study" | "club";
-export type StudyTimezone = "KST" | "PST" | "both";
+export type StudyStatus = 'recruiting' | 'ongoing' | 'closed';
+export type StudyFormat = 'online' | 'offline' | 'hybrid';
+export type StudyKind = 'study' | 'club';
+export type StudyTimezone = 'KST' | 'PST' | 'both';
 /** 모집 범위. 실제 반 일정의 기준 시간대와 별개다. */
 export type RecruitmentTimeZones = { mode: 'unset' | 'all' | 'selected'; zones: string[] };
 
 export type StudyCategory =
-  | "AI · ML"
-  | "알고리즘"
-  | "데이터"
-  | "소프트웨어 개발"
-  | "커리어"
-  | "북클럽"
-  | "어학"
-  | "라이프스타일"
-  | "기획 · PM"
-  | "비즈니스"
-  | "기타";
+  | 'AI · ML'
+  | '알고리즘'
+  | '데이터'
+  | '소프트웨어 개발'
+  | '커리어'
+  | '북클럽'
+  | '어학'
+  | '라이프스타일'
+  | '기획 · PM'
+  | '비즈니스'
+  | '기타';
 
-export type RecruitmentStatus = "open" | "monthly" | "always" | "closed";
+export type RecruitmentStatus = 'open' | 'monthly' | 'always' | 'closed';
 export type Recruitment = {
   status: RecruitmentStatus;
-  cadence?: "one-time" | "monthly" | "weekly" | "rolling";
+  cadence?: 'one-time' | 'monthly' | 'weekly' | 'rolling';
   form_url?: string;
   start?: string;
   deadline?: string;
@@ -32,12 +32,7 @@ export type Recruitment = {
   note?: L10n;
 };
 
-export type ApplicationQuestionType =
-  | "text"
-  | "textarea"
-  | "radio"
-  | "checkbox"
-  | "select";
+export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select';
 
 export type ApplicationQuestion = {
   id: string;
@@ -70,6 +65,14 @@ export type Study = {
   schedule?: L10n;
   timezone?: StudyTimezone;
   recruitmentTimeZones?: RecruitmentTimeZones;
+  recruitmentTimeZoneLabel?: string;
+  canApply?: boolean;
+  recruitDeadlineAt?: string;
+  deadlineLabel?: string;
+  deadlineDays?: number | null;
+  deadlineReadAt?: number;
+  startLocalDate?: string;
+  displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };
   discord_url?: string;
@@ -110,10 +113,10 @@ export type Study = {
   past_participants?: L10n[];
 };
 
-export type StudyProgram = NonNullable<Study["program"]> & { cohorts: number };
+export type StudyProgram = NonNullable<Study['program']> & { cohorts: number };
 
-export type RecruitState = "apply" | "closed";
-export type PublishState = "draft" | "live";
-export type LifecycleState = "DRAFT" | "OPEN" | "ONGOING" | "ENDED" | "CLOSED";
+export type RecruitState = 'apply' | 'closed';
+export type PublishState = 'draft' | 'live';
+export type LifecycleState = 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
 /** API 의 STUDY.STATUS 그대로. {@link LifecycleState} 와 같은 값이다. */
 export type StudyLifecycleStatus = LifecycleState;

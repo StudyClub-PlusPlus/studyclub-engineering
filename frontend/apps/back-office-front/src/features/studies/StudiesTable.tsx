@@ -9,6 +9,7 @@ import { Badge, Input, Pagination, Select, cx, type BadgeTone } from '@studyclub
 import { applyFormUrl, publishState, toISODate } from '@studyclub/utils';
 import { Search } from 'lucide-react';
 
+import { formatInstant } from '@/features/events/format';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   CATEGORY_OPTIONS,
@@ -52,11 +53,6 @@ import './studies-table.css';
  * 모든 조건은 서버에 전달한다. 받은 한 페이지의 순서와 전체 건수를 그대로 표시한다.
  */
 
-const TIMEZONE_LABEL: Record<NonNullable<Study['timezone']>, string> = {
-  KST: 'KST',
-  PST: 'PST',
-  both: '동시 진행(KST·PST)',
-};
 
 const STUDY_STATUS_GUIDE = [
   {
@@ -528,13 +524,19 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       <Badge tone='neutral'>{s.category ?? '—'}</Badge>
                     </td>
                     <td className='whitespace-nowrap text-fg-secondary'>
-                      {s.timezone ? TIMEZONE_LABEL[s.timezone] : <span className='text-fg-muted'>미정</span>}
+                      {s.recruitmentTimeZoneLabel ? (
+                        s.recruitmentTimeZoneLabel
+                      ) : (
+                        <span className='text-fg-muted'>미정</span>
+                      )}
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
                       {displayDate(s.recruitment?.start, displayTz)}
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {displayDate(s.recruitment?.deadline, displayTz)}
+                      {s.recruitment?.deadline?.includes('T')
+                        ? formatInstant(s.recruitment.deadline, displayTz)
+                        : displayDate(s.recruitment?.deadline, displayTz)}
                     </td>
                     <td>
                       <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>

@@ -27,7 +27,10 @@ const detail: ApiStudyDetail = {
   curriculum: null,
   capacity: null,
   schedule: '매주 목 20:00',
-  timezone: 'KST',
+  recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul'] },
+  recruitmentTimeZoneLabel: '한국',
+  recruitDeadlineFormatted: null,
+  startAtFormatted: null,
   // KST 10월 1일 23:59:59 = UTC 10월 1일 14:59:59
   recruitDeadlineAt: '2026-10-01T14:59:59Z',
   // KST 10월 15일 00:00 = UTC 10월 14일 15:00 — UTC 로 자르면 하루 앞당겨진다
@@ -53,8 +56,11 @@ describe('detailToForm', () => {
   });
 
   it('시간대는 응답 값 그대로, 없으면 미정(빈 값)으로 연다', () => {
-    expect(detailToForm(detail, 'Asia/Seoul').timezone).toBe('KST');
-    expect(detailToForm({ ...detail, timezone: null }, 'Asia/Seoul').timezone).toBe('');
+    expect(detailToForm(detail, 'Asia/Seoul').recruitmentTimeZones.zones).toEqual(['Asia/Seoul']);
+    expect(
+      detailToForm({ ...detail, recruitmentTimeZones: { mode: 'unset', zones: [] } }, 'Asia/Seoul').recruitmentTimeZones
+        .mode,
+    ).toBe('unset');
   });
 });
 
@@ -62,36 +68,40 @@ describe('formToPayload', () => {
   const initial = detailToForm(detail, 'Asia/Seoul');
 
   it('아무것도 안 바꾸면 빈 바디다 — 지난 마감일을 다시 보내지 않는다', () => {
-    expect(formToPayload(initial, initial, 'Asia/Seoul')).toEqual({});
+    expect(formToPayload(initial, initial)).toEqual({});
   });
 
   it('바뀐 칸만 보낸다', () => {
     const form: StudyFormValues = { ...initial, title: '  새 제목 ' };
-    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({ title: '새 제목' });
+    expect(formToPayload(form, initial)).toEqual({ title: '새 제목' });
   });
 
-  it('마감일은 KST 그날 끝, 시작일은 KST 그날 0시로 보낸다', () => {
+  it('마감일과 시작일은 헤더에서 입력한 달력 날짜로 보낸다', () => {
     const form: StudyFormValues = { ...initial, deadline: '2026-11-01', startAt: '2026-11-10' };
-    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({
-      recruitDeadline: '2026-11-01T14:59:59.000Z',
-      startAt: '2026-11-09T15:00:00.000Z',
+    expect(formToPayload(form, initial)).toEqual({
+      recruitDeadline: '2026-11-01',
+      startAt: '2026-11-10',
     });
   });
 
   it('정원을 정하면 숫자로, 다시 제한 없음으로 돌리면 null 로 보낸다', () => {
     const limited: StudyFormValues = { ...initial, unlimited: false, capacity: '12' };
-    expect(formToPayload(limited, initial, 'Asia/Seoul')).toEqual({ capacity: 12 });
-    expect(formToPayload({ ...limited, unlimited: true, capacity: '' }, limited, 'Asia/Seoul')).toEqual({ capacity: null });
+    expect(formToPayload(limited, initial)).toEqual({ capacity: 12 });
+    expect(formToPayload({ ...limited, unlimited: true, capacity: '' }, limited)).toEqual({ capacity: null });
   });
 
   it('비운 주소·시작일은 null 로 보내 서버 값도 비운다', () => {
     const form: StudyFormValues = { ...initial, discordUrl: '  ', startAt: '' };
-    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({ discordChannelUrl: null, startAt: null });
+    expect(formToPayload(form, initial)).toEqual({ discordChannelUrl: null, startAt: null });
   });
 
   it('시간대를 바꾸면 값을, 미정으로 돌리면 null 을 보낸다', () => {
-    expect(formToPayload({ ...initial, timezone: 'BOTH' }, initial, 'Asia/Seoul')).toEqual({ timezone: 'BOTH' });
-    expect(formToPayload({ ...initial, timezone: '' }, initial, 'Asia/Seoul')).toEqual({ timezone: null });
+    expect(formToPayload({ ...initial, recruitmentTimeZones: { mode: 'all', zones: [] } }, initial)).toEqual({
+      recruitmentTimeZones: { mode: 'all', zones: [] },
+    });
+    expect(formToPayload({ ...initial, recruitmentTimeZones: { mode: 'unset', zones: [] } }, initial)).toEqual({
+      recruitmentTimeZones: { mode: 'unset', zones: [] },
+    });
   });
 });
 
@@ -148,30 +158,33 @@ describe('formToCreatePayload', () => {
   };
 
   it('새 프로그램이면 studyKind 를 보내고 studyProgramId 는 안 보낸다', () => {
-    const payload = formToCreatePayload({ ...base, programMode: 'new', kind: 'CLUB' }, 'Asia/Seoul');
+    const payload = formToCreatePayload({ ...base, programMode: 'new', kind: 'CLUB' });
     expect(payload.studyKind).toBe('CLUB');
     expect(payload).not.toHaveProperty('studyProgramId');
   });
 
   it('기존 클럽의 새 기수면 studyProgramId 만 보낸다 — 종류는 바꿀 수 없어 함께 보내면 서버가 400 이다', () => {
-    const payload = formToCreatePayload({ ...base, programMode: 'existing', programId: '3', kind: 'CLUB' }, 'Asia/Seoul');
+    const payload = formToCreatePayload({ ...base, programMode: 'existing', programId: '3', kind: 'CLUB' });
     expect(payload.studyProgramId).toBe(3);
     expect(payload).not.toHaveProperty('studyKind');
   });
 
-  it('마감일은 KST 그날 끝으로 보낸다', () => {
-    expect(formToCreatePayload(base, 'Asia/Seoul').recruitDeadline).toBe('2026-11-01T14:59:59.000Z');
+  it('마감일은 달력 날짜로 보낸다', () => {
+    expect(formToCreatePayload(base).recruitDeadline).toBe('2026-11-01');
   });
 
   it('비어 있는 선택 칸은 싣지 않는다', () => {
-    const payload = formToCreatePayload(base, 'Asia/Seoul');
+    const payload = formToCreatePayload(base);
     expect(payload).not.toHaveProperty('schedule');
     expect(payload).not.toHaveProperty('description');
     expect(payload).not.toHaveProperty('timezone');
   });
 
   it('고른 시간대를 싣는다', () => {
-    expect(formToCreatePayload({ ...base, timezone: 'PST' }, 'Asia/Seoul').timezone).toBe('PST');
+    expect(
+      formToCreatePayload({ ...base, recruitmentTimeZones: { mode: 'selected', zones: ['America/Los_Angeles'] } })
+        .recruitmentTimeZones?.zones,
+    ).toEqual(['America/Los_Angeles']);
   });
 });
 
@@ -199,16 +212,16 @@ describe('썸네일', () => {
 
   it('새로 올렸으면 번호를 보낸다 — 등록과 수정 둘 다', () => {
     const uploaded = { ...withThumb, thumbnailFileId: 7, thumbnailUrl: 'https://cdn.test/gigs/thumbnails/b.jpg' };
-    expect(formToPayload(uploaded, withThumb, 'Asia/Seoul')).toEqual({ thumbnailFileId: 7 });
-    expect(formToCreatePayload({ ...uploaded, programMode: 'new' }, 'Asia/Seoul').thumbnailFileId).toBe(7);
+    expect(formToPayload(uploaded, withThumb)).toEqual({ thumbnailFileId: 7 });
+    expect(formToCreatePayload({ ...uploaded, programMode: 'new' }).thumbnailFileId).toBe(7);
   });
 
   it('있던 것을 지웠으면 null 을 보낸다', () => {
-    expect(formToPayload({ ...withThumb, thumbnailUrl: '' }, withThumb, 'Asia/Seoul')).toEqual({ thumbnailFileId: null });
+    expect(formToPayload({ ...withThumb, thumbnailUrl: '' }, withThumb)).toEqual({ thumbnailFileId: null });
   });
 
   it('그대로면 보내지 않는다 — 같은 번호를 두 번 연결하면 400', () => {
-    expect(formToPayload(withThumb, withThumb, 'Asia/Seoul')).toEqual({});
-    expect(formToCreatePayload({ ...withThumb, programMode: 'new' }, 'Asia/Seoul')).not.toHaveProperty('thumbnailFileId');
+    expect(formToPayload(withThumb, withThumb)).toEqual({});
+    expect(formToCreatePayload({ ...withThumb, programMode: 'new' })).not.toHaveProperty('thumbnailFileId');
   });
 });

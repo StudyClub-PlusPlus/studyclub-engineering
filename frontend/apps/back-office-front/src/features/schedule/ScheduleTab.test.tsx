@@ -157,8 +157,8 @@ describe('일정 탭', () => {
     await setTimeAndAddMeetings();
 
     await userEvent.click(screen.getByRole('button', { name: '스터디 시간 수정' }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByLabelText('시간대'));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /미국 · 뉴욕/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByLabelText('반 기준 시간대'));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /뉴욕/ }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '저장' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '반 정보만 바꾸기' }));
     await waitFor(() =>
@@ -311,16 +311,15 @@ describe('일정 탭', () => {
     expect(date2).toHaveAccessibleDescription('이 날에는 이미 1회차가 있습니다.');
   });
 
-  it('표시 시간대를 고르면 표의 일자 · 시각이 그 시간대 기준으로 바뀐다', async () => {
+  it('헤더의 운영자별 선택값으로 표의 일자와 시각을 읽는다', async () => {
+    localStorage.setItem(
+      'bo_user',
+      JSON.stringify({ id: 1, email: 'captain@example.com', nickname: null, picture: null, role: 'ADMIN' }),
+    );
+    localStorage.setItem('bo_display_timezone:1', 'America/New_York');
     mount();
     await setTimeAndAddMeetings();
-    const picker = screen.getByRole('button', { name: /일정 표시 시간대/ });
-    expect(picker).toHaveTextContent('한국 · 서울');
-
-    await userEvent.click(picker);
-    await userEvent.click(screen.getByRole('option', { name: /미국 · 뉴욕/ }));
-
-    expect(picker).toHaveTextContent('미국 · 뉴욕');
+    expect(screen.queryByRole('button', { name: /일정 표시 시간대/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText('1회차 일자 (ET)')).toBeVisible();
   });
 

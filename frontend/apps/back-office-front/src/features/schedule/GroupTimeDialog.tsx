@@ -3,12 +3,13 @@
 import { useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Modal, FilterChip, TimePicker, TimeZonePicker } from '@studyclub/ui';
+import { Button, Modal, FilterChip, TimePicker, TimeZoneField } from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
 import { groupTimeSchema, type GroupTimeValues } from '@/features/schedule/form-schemas';
 import { hasTime, type GroupTime, type ScheduleGroup } from '@/features/schedule/meetings';
-import { DOW_LABEL, otherClock, STUDY_TZS, type StudyTz, utcOffset, ZONE_PLACE } from '@/features/schedule/time';
+import { DOW_LABEL, otherClock, zoneTitle } from '@/features/schedule/time';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 반의 스터디 시간(요일 · 시각 · 시간대) — 「스터디 시간 정하기」(처음) · 「스터디 시간 수정」(있을 때) (일정 탭 14-1).
@@ -45,7 +46,8 @@ export function GroupTimeDialog({
   const time = watch();
   const valid = !errors.weekdays;
 
-  const other = otherClock(time.weekdays, time.time, time.tz);
+  const viewerZone = useDisplayTimeZone();
+  const other = time.tz !== viewerZone && otherClock(time.weekdays, time.time, time.tz, new Date(), viewerZone);
 
   function toggleDay(d: number) {
     const on = time.weekdays.includes(d);
@@ -132,21 +134,20 @@ export function GroupTimeDialog({
               onChange={(value) => setValue('time', value, { shouldDirty: true, shouldValidate: touched })}
             />
           </div>
-          <TimeZonePicker
-            className='min-w-0'
+          <TimeZoneField
+            locale='ko'
             size='sm'
-            label='시간대'
+            label='반 기준 시간대'
             hideLabel
             value={time.tz}
-            onChange={(zone) => setValue('tz', zone as StudyTz, { shouldDirty: true, shouldValidate: touched })}
-            options={STUDY_TZS.map((tz) => ({ value: tz.key, label: ZONE_PLACE[tz.key], detail: utcOffset(tz.key) }))}
+            onChange={(zone) => setValue('tz', zone, { shouldDirty: true, shouldValidate: touched })}
           />
         </div>
 
         {/* 반대편 시각을 같이 적는다 — 목 21:00 KST 는 미국에서 수요일이다 */}
         {other && (
           <p className='type-label-sm text-fg-muted'>
-            {time.tz === 'Asia/Seoul' ? '뉴욕' : '서울'} 기준 <b className='font-semibold'>{other}</b>
+            {zoneTitle(viewerZone)} 기준 <b className='font-semibold'>{other}</b>
           </p>
         )}
 

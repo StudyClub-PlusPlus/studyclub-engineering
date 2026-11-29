@@ -200,10 +200,19 @@ const crewTimezones = () => ({
   asOf: new Date().toISOString(),
   totalCrew: 128,
   timeZoneGroups: [
-    { code: 'KST', count: 81, percentage: (81 / 128) * 100 },
-    { code: 'ET', count: 26, percentage: (26 / 128) * 100 },
-    { code: 'PT', count: 17, percentage: (17 / 128) * 100 },
-    { code: 'UNKNOWN', count: 4, percentage: (4 / 128) * 100 },
+    { code: 'Asia/Seoul', count: 81, percentage: (81 / 128) * 100 },
+    { code: 'America/New_York', count: 26, percentage: (26 / 128) * 100 },
+    { code: 'America/Los_Angeles', count: 12, percentage: (12 / 128) * 100 },
+    { code: 'America/Toronto', count: 5, percentage: (5 / 128) * 100 },
+    {
+      code: 'other',
+      count: 4,
+      percentage: (4 / 128) * 100,
+      breakdown: [
+        { code: 'America/Vancouver', count: 3, percentage: (3 / 128) * 100 },
+        { code: 'Australia/Sydney', count: 1, percentage: (1 / 128) * 100 },
+      ],
+    },
   ],
 });
 
@@ -292,7 +301,7 @@ export const adminStatsHandlers = mockClient.createHandlerGroup('/api/admin/stat
         response: () => ({
           asOf: new Date().toISOString(),
           totalCrew: 0,
-          timeZoneGroups: ['KST', 'ET', 'PT', 'UNKNOWN'].map((code) => ({ code, count: 0, percentage: null })),
+          timeZoneGroups: [],
         }),
       },
       { label: '서버 오류', status: 500, response: internalError },

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 
-import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker, TimeZonePicker } from '@studyclub/ui';
+import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker, TimeZoneField } from '@studyclub/ui';
 
+import { formatInstant } from './format';
 import {
   emptyEventForm,
   fieldOfServerError,
@@ -18,12 +19,12 @@ import {
 import { QuestionEditor } from '@/features/events/QuestionEditor';
 import {
   EVENT_LIMITS,
-  EVENT_ZONES,
   type EventDetail,
   type EventFormat,
   type EventPayload,
 } from '@/features/events/types';
 import { ApiError } from '@/lib/http';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 행사 입력 폼 — 등록 팝업과 「행사 정보」 탭이 같이 쓴다.
@@ -53,6 +54,7 @@ export function EventEditor({
   const [errors, setErrors] = useState<EventFormErrors>({});
   const readOnly = Boolean(detail) && !detail!.canEdit;
   const confirmationLocked = Boolean(detail) && !detail!.canChangeConfirmation;
+  const viewer = useDisplayTimeZone();
   const dates = resolveDates(values, picked, detail);
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
@@ -113,6 +115,9 @@ export function EventEditor({
             onChange={(next) => changeDateTime(date || next ? `${date}T${next}` : '')}
           />
         </div>
+        {viewer !== values.timeZone && dates[field].iso && (
+          <p className='type-label-sm text-fg-muted'>내 시간 {formatInstant(dates[field].iso, viewer)}</p>
+        )}
         {!readOnly && ambiguous && (
           <Select
             label={`${label} 시각 구분`}
@@ -192,11 +197,11 @@ export function EventEditor({
             error={errorOf('description')}
             onChange={(e) => set('description', e.target.value)}
           />
-          <TimeZonePicker
+          <TimeZoneField
             label='기준 시간대'
             size='md'
             value={values.timeZone}
-            options={EVENT_ZONES}
+            locale='ko'
             disabled={readOnly}
             error={errorOf('timeZone')}
             onChange={(zone) => {
@@ -209,7 +214,9 @@ export function EventEditor({
               'startsAt',
               '행사 시작',
               true,
-              detail && !detail.canSetFutureStart && !readOnly ? '이미 시작한 행사는 시작 시각을 미래로 옮길 수 없어요.' : undefined,
+              detail && !detail.canSetFutureStart && !readOnly
+                ? '이미 시작한 행사는 시작 시각을 미래로 옮길 수 없어요.'
+                : undefined,
             )}
             {dateField('endsAt', '행사 종료 (선택)', false)}
           </div>
@@ -277,7 +284,9 @@ export function EventEditor({
               error={errorOf('onlineUrl')}
               onChange={(e) => set('onlineUrl', e.target.value)}
               placeholder='https://'
-              helper={readOnly ? undefined : '참가 확정자에게만 보여요. 아직 정해지지 않았다면 나중에 입력할 수 있습니다.'}
+              helper={
+                readOnly ? undefined : '참가 확정자에게만 보여요. 아직 정해지지 않았다면 나중에 입력할 수 있습니다.'
+              }
             />
           )}
           <fieldset className='flex flex-col gap-3' disabled={confirmationLocked}>
@@ -322,7 +331,10 @@ export function EventEditor({
       {!readOnly && (
         <div className='border-t border-border pt-5'>
           {server && (
-            <div role='alert' className='mb-3 flex flex-col gap-2 rounded-control bg-danger-bg p-3 type-body-sm text-danger-fg'>
+            <div
+              role='alert'
+              className='mb-3 flex flex-col gap-2 rounded-control bg-danger-bg p-3 type-body-sm text-danger-fg'
+            >
               <p>
                 {server.code === 'EVENT_VERSION_CONFLICT'
                   ? '다른 캡틴이 먼저 저장했거나 행사 상태가 바뀌었어요. 작성한 내용은 그대로 두었어요. 최신 정보를 불러와 다시 확인해 주세요.'

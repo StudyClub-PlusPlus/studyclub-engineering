@@ -11,6 +11,7 @@ import {
 } from '@/features/studies/repository';
 import type { ApiStudyDetail, StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
 import { ApiError } from '@/lib/http';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 // 스터디 조회·수정·삭제 — 키·fetcher·훅을 한 파일에 둔다.
 //
@@ -52,8 +53,9 @@ export function useClubPrograms(enabled: boolean) {
  * 사용자 사이트(`/api/studies/{id}`)는 네비게이터용 상세·수정을 따로 받는다. 서버 로직은 같다.
  */
 export function useStudyDetail(studyId: number) {
+  const zone = useDisplayTimeZone();
   return useQuery({
-    queryKey: studyKeys.detail(studyId),
+    queryKey: [...studyKeys.detail(studyId), zone],
     queryFn: () => studyDetail(studyId),
     retry: false,
   });
@@ -108,8 +110,9 @@ export function useLinkStudyDiscord(studyId: number) {
       const queryKey = studyKeys.detail(studyId);
       // POST 성공으로 연결은 확정됐다. 먼저 진행 중인 조회를 취소해 이전 false 응답이 덮어쓰지 못하게 한다.
       await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<ApiStudyDetail>(queryKey, (detail) =>
-        detail ? { ...detail, discordLinked: true } : detail,
+      queryClient.setQueriesData<ApiStudyDetail>(
+        { queryKey, exact: false, predicate: (q) => q.queryKey.length === 4 && q.queryKey[3] !== 'attendance-summary' },
+        (detail) => (detail ? { ...detail, discordLinked: true } : detail),
       );
       return queryClient.invalidateQueries({ queryKey });
     },

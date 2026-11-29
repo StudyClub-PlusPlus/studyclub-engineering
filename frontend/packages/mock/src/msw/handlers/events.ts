@@ -1,3 +1,4 @@
+import { mockViewerZone } from '../timezone';
 import { HttpResponse } from 'msw';
 
 import {
@@ -9,19 +10,6 @@ import {
   mockSubmitRegistration,
 } from '../data/events';
 import { mockClient, readSessionUser, type MockResolveContext } from '../utils';
-
-function mockViewerZone(request: Request) {
-  const deviceZone = new URL(request.url).searchParams.get('timeZone') ?? 'Asia/Seoul';
-  try {
-    const profileZone = readSessionUser()?.timeZone;
-    if (typeof profileZone === 'string') {
-      return new Intl.DateTimeFormat('en', { timeZone: profileZone }).resolvedOptions().timeZone;
-    }
-  } catch {
-    // 저장된 프로필 값이 유효하지 않으면 기기 시간대로 표시한다.
-  }
-  return deviceZone;
-}
 
 export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
   {
@@ -67,7 +55,10 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
           const id = mockSubmitRegistration(eventId, body.channel, body.answers);
           if (!id) return HttpResponse.json({ errorCode: 'NOT_FOUND', errorMessage: 'Not found' }, { status: 404 });
           const detail = mockRegistrationMe(eventId, id);
-          return HttpResponse.json(detail, { status: 201, headers: { Location: `/api/events/${eventId}/registrations/me` } });
+          return HttpResponse.json(detail, {
+            status: 201,
+            headers: { Location: `/api/events/${eventId}/registrations/me` },
+          });
         },
       },
     ],

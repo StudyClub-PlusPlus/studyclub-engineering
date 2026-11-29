@@ -26,7 +26,10 @@ const cohort = (patch: Partial<ApiStudyDetail>) =>
     curriculum: null,
     endAt: null,
     discordLinked: false,
-    timezone: 'KST',
+    recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul'] },
+    recruitmentTimeZoneLabel: '한국',
+    recruitDeadlineFormatted: null,
+    startAtFormatted: null,
     discordChannelUrl: 'https://discord.com/channels/1/2',
     driveUrl: null,
     capacity: 20,
@@ -49,7 +52,7 @@ describe('클럽 「다음 기수 만들기」 (정보 탭 명세 1-2)', () => {
       summary: '3기 소개',
       description: '3기 설명',
       category: 'LIFESTYLE',
-      timezone: 'KST',
+      recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul'] },
       discordUrl: 'https://discord.com/channels/1/2',
       deadline: '',
       schedule: '',
@@ -57,7 +60,7 @@ describe('클럽 「다음 기수 만들기」 (정보 탭 명세 1-2)', () => {
       unlimited: true,
     });
     // 기존 클럽에 붙인다 — 종류는 보내지 않는다(서버가 둘을 함께 받으면 400)
-    const payload = formToCreatePayload({ ...form, deadline: '2026-12-01' }, 'Asia/Seoul');
+    const payload = formToCreatePayload({ ...form, deadline: '2026-12-01' });
     expect(payload).toMatchObject({ studyProgramId: 70 });
     expect(payload).not.toHaveProperty('studyKind');
   });

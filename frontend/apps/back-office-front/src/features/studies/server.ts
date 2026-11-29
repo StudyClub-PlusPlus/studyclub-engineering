@@ -1,11 +1,13 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { isNamedTimeZone, studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 import type { StudyListData } from '@/features/studies/list-filters';
 import { mapToStudy } from '@/features/studies/model';
 import { ACCESS_COOKIE } from '@/lib/cookie-names';
+import { HEADER_ZONE_COOKIE } from '@/lib/header-zone-cookie';
 import { ApiResponseError } from '@/lib/http';
 
 const API_BASE = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
@@ -23,7 +25,7 @@ const apiStudySchema = z.object({
   recruitmentStartAt: z.string().nullable(),
   recruitDeadlineAt: z.string().nullable(),
   startAt: z.string().nullable(),
-  timezone: z.enum(['KST', 'PST', 'BOTH']).nullable(),
+  ...studyTimeFields,
   hasApplicationForm: z.boolean(),
   authorNickname: z.string().nullable(),
 });
@@ -80,17 +82,28 @@ async function fetchStudyPage(token: string | undefined, query: string): Promise
 
 /** 쿠키를 통째로 넘기지 않는다 — 사이트(sc_) 쿠키도 같이 실려 API 가 다른 앱의 계정으로 판단한다(2026-10-16 stage /studies 403).
  * 백오피스 액세스 토큰만 Authorization 으로 보낸다 (core-front bff 와 같은 방식) */
-async function accessToken(): Promise<string | undefined> {
-  return (await cookies()).get(ACCESS_COOKIE)?.value;
-}
-
 /**
  * 스터디 관리 목록 한 페이지 — 서버가 거르고 정렬해 자른다 (specs/dashboard 4.4).
  * `query` 는 features/studies/list-filters 의 serverListQuery 가 만든다. 끝을 넘는 페이지면 서버가 빈 items 와
  * 실제 total 을 주므로 마지막 페이지를 다시 받는다 — 지워진 뒤 뒤로 가기로 온 주소가 빈 표가 되지 않게.
  */
 export async function fetchStudyListPage(query: string): Promise<StudyListData & { mode: 'server' }> {
-  const token = await accessToken();
+  const jar = await cookies();
+  const token = jar.get(ACCESS_COOKIE)?.value;
+  const raw = jar.get(HEADER_ZONE_COOKIE)?.value;
+  if (raw) {
+    let zone: string | undefined;
+    try {
+      zone = decodeURIComponent(raw);
+    } catch {
+      /* Ignore malformed preferences. */
+    }
+    if (isNamedTimeZone(zone)) {
+      const params = new URLSearchParams(query);
+      params.set('displayTimeZone', zone);
+      query = params.toString();
+    }
+  }
   let page = await fetchStudyPage(token, query);
   if (page.items.length === 0 && page.total > 0 && page.offset > 0) {
     const lastOffset = Math.floor((page.total - 1) / page.limit) * page.limit;

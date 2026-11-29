@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Checkbox, Input, Select, Textarea, useImageUpload, Button, FilterChip, DatePicker } from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
+import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   EMPTY_FORM,
@@ -20,7 +21,7 @@ import {
 } from '@/features/studies/form-schema';
 import { useClubPrograms } from '@/features/studies/queries';
 import { studyDetail } from '@/features/studies/repository';
-import { CATEGORY_OPTIONS, type ApiStudyDetail, type StudyTimezone } from '@/features/studies/types';
+import { CATEGORY_OPTIONS, type ApiStudyDetail } from '@/features/studies/types';
 import { ApiError } from '@/lib/http';
 import { uploadImage } from '@/lib/upload';
 
@@ -109,49 +110,8 @@ function cohortDefaults(latest: ApiStudyDetail): Partial<StudyFormValues> {
     category: latest.category,
     discordUrl: latest.discordChannelUrl ?? '',
     driveUrl: latest.driveUrl ?? '',
-    timezone: latest.timezone ?? '',
+    recruitmentTimeZones: latest.recruitmentTimeZones,
   };
-}
-
-const TIMEZONE_OPTIONS: { key: StudyTimezone | ''; label: string }[] = [
-  { key: '', label: '미정' },
-  { key: 'KST', label: 'KST' },
-  { key: 'PST', label: 'PST' },
-  { key: 'BOTH', label: '동시 진행(KST·PST)' },
-];
-
-/**
- * 시간대 — **선택 입력.** 「진행 일정」(요일·시간 문구)과는 다른 축이다 — 어느 시간대를 기준으로
- * 도는가 하나만 고르고, 몇 시인지는 진행 일정이 말한다.
- *
- * 「미정」을 명시적인 선택지로 둔다 — 셋 중 하나를 강제하면 모르는데 아는 것처럼 값이 채워진다.
- */
-function TimezoneField({
-  value,
-  onChange,
-}: {
-  value: StudyTimezone | '';
-  onChange: (next: StudyTimezone | '') => void;
-}) {
-  return (
-    <div className='flex flex-col gap-1.5'>
-      <span className='type-label-lg text-neutral-800'>시간대</span>
-      <div role='radiogroup' aria-label='시간대' className='flex flex-wrap gap-1'>
-        {TIMEZONE_OPTIONS.map((o) => (
-          <FilterChip
-            key={o.key || 'unset'}
-            role='radio'
-            selected={value === o.key}
-            selectMode='single'
-            onClick={() => onChange(o.key)}
-          >
-            {o.label}
-          </FilterChip>
-        ))}
-      </div>
-      <span className='type-label-sm text-fg-muted'>모임이 실제로 도는 요일·시간은 「진행 일정」에 적습니다</span>
-    </div>
-  );
 }
 
 /**
@@ -489,11 +449,15 @@ export function StudyForm({
         label='진행 일정'
         value={value.schedule}
         onChange={(ev) => set('schedule', ev.target.value)}
-        placeholder='매주 목 20:00 · 8주 과정'
+        placeholder='매주 목 20:00 KST · 8주 과정'
         labelHint='비우면 신청 화면에 일정 미정으로 안내합니다'
       />
 
-      <TimezoneField value={value.timezone} onChange={(next) => set('timezone', next)} />
+      <RecruitmentTimeZoneField
+        value={value.recruitmentTimeZones}
+        error={errors.recruitmentTimeZones}
+        onChange={(next) => set('recruitmentTimeZones', next)}
+      />
 
       <TimezoneNote subject='모집 마감일과 진행 시작일은' />
       <div className='grid gap-3 sm:grid-cols-2'>

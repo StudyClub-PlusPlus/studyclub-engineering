@@ -82,6 +82,21 @@ describe('회차 추가 검사', () => {
     expect(plan?.skipped.map((s) => s.reason)).toEqual(['이미 1회차', '이미 2회차']);
   });
 
+  it('뉴욕에서 사라진 02:30은 막고, 중복 01:30은 선택한 UTC를 유지한다', () => {
+    const zone = 'America/New_York';
+    const spring = planDraft(draft({ date: '2027-03-14', time: '02:30' }), [], zone, NOW);
+    expect(spring.plan).toBeUndefined();
+    expect(spring.errors.time).toContain('사라지는');
+    const fall = draft({ date: '2026-11-01', time: '01:30' });
+    const overlap = planDraft(fall, [], zone, NOW);
+    expect(overlap.plan).toBeUndefined();
+    expect(overlap.ambiguous?.[0].choices).toHaveLength(2);
+    const selected = '2026-11-01T06:30:00.000Z';
+    expect(planDraft({ ...fall, occurrences: { [fall.date]: selected } }, [], zone, NOW).plan?.scheduledAts).toEqual([
+      selected,
+    ]);
+  });
+
   it('반복은 시작 일자부터 1년 뒤 같은 날까지', () => {
     const errors = planDraft(draft({ repeat: 'daily', until: '2027-11-05' }), [], KST, NOW).errors;
     expect(errors.until).toContain('1년 안에서만');

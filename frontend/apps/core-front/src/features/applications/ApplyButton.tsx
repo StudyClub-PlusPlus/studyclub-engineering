@@ -16,6 +16,7 @@ import { clearSession, getUser } from '@/features/auth/auth';
 import { withApplyIntent, withoutApplyIntent } from '@/features/onboarding/model';
 import { fetchDiscordLinkState, forgetDiscordLinkState } from '@/features/profile/discord';
 import { recruitLabel, recruitState } from '@/features/studies/recruit';
+import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 
@@ -41,7 +42,8 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
     };
   }, []);
 
-  const state = recruitState(study);
+  const now = useDeadlineClock(study.recruitDeadlineAt);
+  const state = recruitState(study, now);
   const applyLabel = deadlineLabel ?? recruitLabel(state, locale);
   const doneLabel = t({ ko: '신청 완료', en: 'Applied' }, locale);
   const withdrawnLabel = t({ ko: '참여 중단됨', en: 'Withdrawn' }, locale);

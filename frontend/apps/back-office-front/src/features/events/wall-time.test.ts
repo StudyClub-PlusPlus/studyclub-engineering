@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveDateField, wallTime, wallTimeChoices } from '@/features/events/wall-time';
+import { resolveDateField, wallTime, wallTimeChoices } from '@/lib/wall-time';
 
 describe('행사 일정 입력의 시계 전환 처리', () => {
   it('UTC 순간을 행사 시간대의 입력값으로 바꾼다', () => {
@@ -21,7 +21,9 @@ describe('행사 일정 입력의 시계 전환 처리', () => {
     const choices = wallTimeChoices('2026-11-01', '01:30', 'America/New_York');
     expect(choices.map((c) => c.iso)).toEqual(['2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z']);
     expect(resolveDateField('2026-11-01T01:30', 'America/New_York').iso).toBeNull();
-    expect(resolveDateField('2026-11-01T01:30', 'America/New_York', { pickedIso: choices[1].iso }).iso).toBe(choices[1].iso);
+    expect(resolveDateField('2026-11-01T01:30', 'America/New_York', { pickedIso: choices[1].iso }).iso).toBe(
+      choices[1].iso,
+    );
   });
 
   it('고치지 않은 일정은 저장된 UTC 를 그대로 쓴다', () => {

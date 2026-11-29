@@ -1,3 +1,4 @@
+import { mockLocalTime } from '../timezone';
 type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
 type Channel = 'ONLINE' | 'OFFLINE';
 
@@ -90,27 +91,6 @@ const past: ListItem = {
 
 let detailState: Detail = structuredClone(upcomingBase);
 const registrations = new Map<number, { channel: Channel; answers: Record<string, string[]> }>();
-
-function mockLocalTime(instant: string, displayTimeZone: string) {
-  const date = new Date(instant);
-  const pacific = displayTimeZone === 'America/Vancouver' && date.getTime() >= Date.UTC(2026, 2, 8, 10);
-  const timeZone = pacific ? 'Etc/GMT+7' : displayTimeZone;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23', timeZoneName: 'longOffset',
-  }).formatToParts(date);
-  const part = (name: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === name)?.value;
-  const offset = part('timeZoneName')?.replace('GMT', '') || '+00:00';
-  const short = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
-    .formatToParts(date).find((p) => p.type === 'timeZoneName')?.value;
-  const abbreviation = pacific ? 'PCT' : displayTimeZone === 'Asia/Seoul' ? 'KST' : short;
-  return {
-    instant, displayTimeZone, localDate: `${part('year')}-${part('month')}-${part('day')}`,
-    localTime: `${part('hour')}:${part('minute')}`, clock24: true,
-    abbreviation: abbreviation && !/^GMT[+-]/.test(abbreviation) ? abbreviation : null,
-    offsetLabel: `UTC${offset}`, dDay: null,
-  };
-}
 
 function mockSchedule(event: Pick<Detail, 'startsAt' | 'endsAt' | 'deadlineAt'>, zone: string) {
   const deadline = mockLocalTime(event.deadlineAt, zone);

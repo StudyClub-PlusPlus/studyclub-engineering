@@ -1,8 +1,5 @@
-import { useSyncExternalStore } from 'react';
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getUser } from '@/features/auth/auth';
 import {
   cancelMyEventRegistration,
   fetchEventDetail,
@@ -12,15 +9,7 @@ import {
   submitEventRegistration,
   type SubmitEventRegistrationPayload,
 } from '@/features/events/repository';
-import { getDisplayTimeZone, subscribeToUserChanges } from '@/features/profile/use-display-timezone';
-
-function viewerKey() {
-  return `${getUser()?.id ?? 'guest'}:${getDisplayTimeZone()}`;
-}
-
-function useEventViewerKey() {
-  return useSyncExternalStore(subscribeToUserChanges, viewerKey, () => 'guest:Asia/Seoul');
-}
+import { useViewerKey } from '@/features/profile/use-display-timezone';
 
 export const eventKeys = {
   all: ['events'] as const,
@@ -31,7 +20,7 @@ export const eventKeys = {
 };
 
 export function useEventList(initial?: Awaited<ReturnType<typeof fetchEventList>>) {
-  const viewer = useEventViewerKey();
+  const viewer = useViewerKey();
   return useQuery({
     queryKey: [...eventKeys.list(), viewer],
     queryFn: () => fetchEventList(Intl.DateTimeFormat().resolvedOptions().timeZone),
@@ -42,7 +31,7 @@ export function useEventList(initial?: Awaited<ReturnType<typeof fetchEventList>
 }
 
 export function useEventDetail(eventId: number, initial?: Awaited<ReturnType<typeof fetchEventDetail>>) {
-  const viewer = useEventViewerKey();
+  const viewer = useViewerKey();
   return useQuery({
     queryKey: [...eventKeys.detail(eventId), viewer],
     queryFn: () => fetchEventDetail(eventId, Intl.DateTimeFormat().resolvedOptions().timeZone),

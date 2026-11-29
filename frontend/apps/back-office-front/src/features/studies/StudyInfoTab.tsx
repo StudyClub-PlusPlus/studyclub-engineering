@@ -11,7 +11,7 @@ import { useDeleteStudy, useUpdateStudy } from '@/features/studies/queries';
 import { StudyDiscordLinkDialog } from '@/features/studies/StudyDiscordLinkDialog';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import type { ApiStudyDetail } from '@/features/studies/types';
-import { useDisplayTimeZone } from '@/lib/use-display-timezone';
+import { useDisplayTimeZone, useLockDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 정보 탭.
@@ -45,6 +45,7 @@ export function StudyInfoTab({
   const [showDiscordLink, setShowDiscordLink] = useState(false);
   const [uploading, setUploading] = useState(false);
 
+  useLockDisplayTimeZone(dirty);
   const update = useUpdateStudy(detail.id);
   const remove = useDeleteStudy(detail.id);
   const busy = uploading || update.isPending || remove.isPending;
@@ -74,7 +75,7 @@ export function StudyInfoTab({
     if (busy || !dirty) return;
     setSaveError(null);
 
-    update.mutate(formToPayload(form, initial, displayTz), {
+    update.mutate(formToPayload(form, initial), {
       onSuccess: () => {
         setSaved(true);
         // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.

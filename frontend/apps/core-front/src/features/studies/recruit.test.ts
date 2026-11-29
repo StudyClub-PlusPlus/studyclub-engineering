@@ -1,7 +1,7 @@
 import type { Study } from '@studyclub/types';
 import { describe, expect, it } from 'vitest';
 
-import { recruitBadge, recruitState, studyStartValue, studyTimezone, studyTimezoneLabel } from './recruit';
+import { recruitBadge, recruitState, studyStartValue, studyTimezoneLabel } from './recruit';
 
 const base: Study = {
   id: '1',
@@ -12,22 +12,14 @@ const base: Study = {
   format: 'online',
 };
 
-describe('studyTimezone', () => {
-  it('운영자가 고른 값이 일정 문구보다 앞선다 — BOTH 는 동시 진행', () => {
-    const study = { ...base, timezone: 'both' as const, schedule: { ko: '매주 화 21:00 KST', en: 'Tue 21:00 KST' } };
-    expect(studyTimezone(study)).toBe('both');
-    expect(studyTimezoneLabel(study, 'ko')).toBe('동시 진행(KST·PST)');
-    expect(studyTimezoneLabel(study, 'en')).toBe('Multiple timezones (KST·PST)');
+describe('모집 시간대', () => {
+  it('일정에 KST가 있어도 모집 지역을 추정하지 않는다', () => {
+    expect(studyTimezoneLabel({ ...base, schedule: { ko: '목 20:00 KST', en: '' } }, 'ko')).toBe('미정');
   });
-
-  it('고른 값이 없으면 일정 문구로 추정한다', () => {
-    expect(studyTimezone({ ...base, schedule: { ko: '매주 수 19:00 PDT', en: '' } })).toBe('PST');
-    expect(studyTimezone({ ...base, schedule: { ko: '매주 화 21:00 KST', en: '' } })).toBe('KST');
-  });
-
-  it('표기조차 없으면 동시 진행이라 단정하지 않고 시간대 미정', () => {
-    expect(studyTimezone(base)).toBeUndefined();
-    expect(studyTimezoneLabel(base, 'ko')).toBe('시간대 미정');
+  it('동일한 순간에 어느 지역에서도 신청이 닫힌다', () => {
+    const study = { ...base, canApply: true, recruitDeadlineAt: '2026-11-10T07:59:59Z' };
+    expect(recruitState(study, new Date('2026-11-10T07:59:58.999Z'))).toBe('apply');
+    expect(recruitState(study, new Date('2026-11-10T07:59:59Z'))).toBe('closed');
   });
 });
 

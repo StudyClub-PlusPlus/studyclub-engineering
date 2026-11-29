@@ -1,3 +1,4 @@
+import { studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const studyProgramsSchema = z.object({
@@ -31,7 +32,7 @@ export const apiStudyDetailSchema = z.object({
   curriculum: z.union([z.null(), z.string()]),
   capacity: z.union([z.null(), z.number()]),
   schedule: z.union([z.null(), z.string()]),
-  timezone: z.union([z.null(), z.literal('KST'), z.literal('PST'), z.literal('BOTH')]),
+  ...studyTimeFields,
   recruitDeadlineAt: z.union([z.null(), z.string()]),
   startAt: z.union([z.null(), z.string()]),
   endAt: z.union([z.null(), z.string()]),
