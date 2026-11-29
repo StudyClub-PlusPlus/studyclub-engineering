@@ -18,11 +18,13 @@ const ZONE_COLORS = ['var(--color-primary-600)', 'var(--color-info-500)', 'var(-
 
 export function Card({
   title,
+  description,
   action,
   anno,
   children,
 }: {
   title: string;
+  description?: string;
   action?: React.ReactNode;
   anno?: string;
   children: React.ReactNode;
@@ -33,6 +35,7 @@ export function Card({
         <h2 className='type-title-md'>{title}</h2>
         {action}
       </div>
+      {description && <p className='mt-1 type-label-sm text-fg-muted'>{description}</p>}
       <div className='mt-4'>{children}</div>
     </section>
   );
@@ -54,7 +57,7 @@ export function RegionDonut({ data }: { data: ZoneCount[] }) {
   return (
     <div>
       <div className='flex flex-col gap-4'>
-        <svg viewBox='0 0 140 140' className='h-[120px] w-[120px] shrink-0 self-center -rotate-90' role='img' aria-label='크루 시간대 분포'>
+        <svg viewBox='0 0 140 140' className='h-[120px] w-[120px] shrink-0 self-center -rotate-90' role='img' aria-label='활성 크루 시간대 분포'>
           <circle cx='70' cy='70' r={R} fill='none' stroke='var(--color-surface-2)' strokeWidth='20' />
           {rows.map((row, index) => {
             const len = row.count / total * C;
