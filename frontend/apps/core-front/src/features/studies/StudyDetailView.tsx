@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarClock, Globe, Rocket, Users } from 'lucide-react';
 
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
 import { ApplyButton } from '@/features/applications/ApplyButton';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useStudyDetail } from '@/features/studies/queries';
 import { recruitBadge, studyStartValue, studyTimezoneLabel, toISODate } from '@/features/studies/recruit';
 import { ApiError } from '@/lib/http';
@@ -43,9 +44,12 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
                 locale,
               )}
         </p>
-        <ButtonLink linkAs={Link} href={`/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />} className='mt-4'>
-          {m('common.back_studies', locale)}
-        </ButtonLink>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <ButtonLink linkAs={Link} href={`/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
+            {m('common.back_studies', locale)}
+          </ButtonLink>
+          <StudyFeedbackButton locale={locale} />
+        </div>
       </div>
     );
   }
@@ -78,12 +82,15 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
           ]),
         ]}
       />
-      <Link
-        href={`/${locale}/studies`}
-        className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
-      >
-        <ArrowLeft size={15} /> {m('common.back_studies', locale)}
-      </Link>
+      <div className='flex items-center justify-between gap-3'>
+        <Link
+          href={`/${locale}/studies`}
+          className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
+        >
+          <ArrowLeft size={15} /> {m('common.back_studies', locale)}
+        </Link>
+        <StudyFeedbackButton locale={locale} />
+      </div>
 
       {/* 넓은 화면: 왼쪽 본문 + 오른쪽 고정 신청 카드. 좁은 화면은 위아래로 */}
       <div className={`mt-4 ${DETAIL_GRID}`}>
