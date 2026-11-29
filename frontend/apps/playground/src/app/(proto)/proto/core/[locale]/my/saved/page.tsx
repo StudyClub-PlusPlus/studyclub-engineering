@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { getUser } from '@core/lib/auth';
 import { userStudyPath, type Locale } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
@@ -54,7 +55,10 @@ export default function SavedStudiesPage() {
           내 스터디룸
         </Button>
       </div>
-      <p className='mt-1 type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
+      <div className='mt-1 flex items-center justify-between gap-2'>
+        <p className='type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
+        <StudyFeedbackButton locale={locale} />
+      </div>
 
       {saved.length === 0 ? (
         <div className='mt-8'>
