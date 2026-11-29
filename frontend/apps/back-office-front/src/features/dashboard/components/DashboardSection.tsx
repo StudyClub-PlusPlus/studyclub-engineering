@@ -21,11 +21,13 @@ export function queryState<T>(query: Pick<UseQueryResult<T>, 'data' | 'isError'>
 export function DashboardSection({
   title,
   note,
+  description,
   action,
   children,
 }: {
   title: string;
   note?: string;
+  description?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -36,6 +38,7 @@ export function DashboardSection({
         {note && <span className='type-label-sm text-fg-muted'>{note}</span>}
         {action && <div className='ml-auto'>{action}</div>}
       </div>
+      {description && <p className='mt-1 type-label-sm text-fg-muted'>{description}</p>}
       <div className='mt-4'>{children}</div>
     </section>
   );

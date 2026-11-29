@@ -19,8 +19,8 @@ const colors = [
   'var(--color-primary-600)',
   'var(--color-info-500)',
   'var(--color-primary-300)',
-  'var(--color-warning-500)',
   'var(--color-neutral-400)',
+  'var(--color-neutral-300)',
 ];
 function label(code: string) {
   return code === 'other' ? '기타' : code === 'unset' ? '미설정' : recruitmentLocationLabel(code, 'ko');
@@ -29,10 +29,10 @@ function label(code: string) {
 export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTimezones>, 'data' | 'isError'> }) {
   const state = queryState(query);
   return (
-    <DashboardSection title='활성 크루 시간대 분포' note='진행 중 스터디 참여자'>
+    <DashboardSection title='활성 크루 시간대 분포' description='진행 중 스터디 참여자'>
       {state.status === 'loading' && (
-        <div className='flex min-h-32 items-center gap-4'>
-          <SkeletonBar className='h-28 w-28 rounded-full' />
+        <div className='flex min-h-32 flex-col gap-4'>
+          <SkeletonBar className='h-[120px] w-[120px] self-center rounded-full' />
           <span className='sr-only'>불러오는 중</span>
         </div>
       )}
@@ -56,9 +56,9 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
   let offset = 0;
 
   return (
-    <div className='flex min-h-32 flex-wrap items-center gap-4'>
+    <div className='flex flex-col gap-4'>
       {/* 수치는 범례가 글자로 말한다 — 도넛은 모양만 */}
-      <svg viewBox='0 0 140 140' className='h-28 w-28 shrink-0 -rotate-90' aria-hidden='true'>
+      <svg viewBox='0 0 140 140' className='h-[120px] w-[120px] shrink-0 self-center -rotate-90' aria-hidden='true'>
         <circle cx='70' cy='70' r={R} fill='none' stroke='var(--color-surface-2)' strokeWidth='20' />
         {groups.map((g, i) => {
           const length = (g.count / data.totalCrew) * C;
@@ -80,8 +80,8 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
         })}
       </svg>
 
-      {/* 좁으면 범례를 도넛 아래로 내린다 — 지역 이름·비율·인원 한 줄을 자르지 않는다 */}
-      <ul className='flex min-w-48 flex-1 flex-col gap-2.5'>
+      {/* Playground와 같이 도넛 아래에 시간대·비율·인원 목록을 표시한다. */}
+      <ul className='flex min-w-0 flex-col gap-2.5'>
         {groups.map((g, i) => {
           return (
             <li key={g.code} className='flex items-center gap-2.5'>
@@ -119,10 +119,10 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
                   label(g.code)
                 )}
               </span>
-              <span className='tnum shrink-0 type-label-lg text-fg'>
+              <span className='tnum w-10 shrink-0 whitespace-nowrap text-right type-label-lg text-fg'>
                 {g.percentage === null ? '—' : `${Math.round(g.percentage)}%`}
               </span>
-              <span className='tnum w-14 shrink-0 text-right type-label-sm text-fg-muted'>
+              <span className='tnum w-12 shrink-0 whitespace-nowrap text-right type-label-sm text-fg-muted'>
                 {formatCount(g.count)}명
               </span>
             </li>
