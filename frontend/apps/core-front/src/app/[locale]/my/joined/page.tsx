@@ -13,6 +13,7 @@ import { SegmentTabs } from '@/components/SegmentTabs';
 import { bookScore, myAttendanceBook, type MyAttendanceBook } from '@/features/attendance/book';
 import { getUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import {
   LEFT_BADGE,
   LIFE_LABEL,
@@ -433,7 +434,10 @@ function MyJoinedPageContent() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
-      <h1 className='type-headline-lg'>내 스터디룸</h1>
+      <div className='flex items-center justify-between gap-3'>
+        <h1 className='min-w-0 type-headline-lg'>내 스터디룸</h1>
+        <StudyFeedbackButton locale={locale} />
+      </div>
 
       <WeekStrip
         days={days}
