@@ -19,7 +19,10 @@ public final class MeetingRetroResponses {
     /**
      * GET /api/studies/{studyId}/meetings/{meetingId}/retros
      *
-     * <p>{@code targets}: 쓸 사람 수. 네비게이터·캡틴에게만 채운다 — 크루에게는 {@code null}.
+     * <p>회고는 익명이다 — 회고 항목에 작성자를 싣지 않는다. 내 회고는 뷰어 컨텍스트의 {@code retroId} 로 안다.
+     *
+     * <p>{@code targets} · {@code written} · {@code missing}: 작성 현황. 네비게이터·캡틴에게만 채운다 — 크루에게는 {@code
+     * null} · {@code []} · {@code []}. 누가 썼는지만 알리고 어느 회고를 썼는지는 잇지 않는다.
      */
     public record RetroList(
             Long meetingId,
@@ -27,21 +30,19 @@ public final class MeetingRetroResponses {
             boolean open,
             Integer targets,
             List<RetroItem> retros,
-            List<MissingItem> missing) {}
+            List<RosterMember> written,
+            List<RosterMember> missing) {}
 
+    /** 익명 회고 — 작성자 · 작성 시각을 싣지 않는다(작성 현황과 맞춰 보면 누가 썼는지 드러난다). */
     public record RetroItem(
             Long retroId,
-            Author author,
             String good,
             String improve,
             String feeling,
-            Instant writtenAt,
             Map<String, Integer> likes) {}
 
-    public record Author(Long participantId, String displayName, String role) {}
-
-    /** 아직 회고를 쓰지 않은 쓸 사람 — 네비게이터·캡틴에게만 내려준다. */
-    public record MissingItem(Long participantId, String displayName) {}
+    /** 작성 현황의 한 사람 — 명부 순서로 내려준다(쓴 순서가 아니다). */
+    public record RosterMember(Long participantId, String displayName) {}
 
     /** PUT/DELETE .../likes/{section} */
     public record LikeResult(int count, boolean liked) {}

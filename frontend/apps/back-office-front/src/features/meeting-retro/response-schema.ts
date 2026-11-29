@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const sectionCounts = z.object({ GOOD: z.number(), IMPROVE: z.number(), FEELING: z.number() });
+const rosterMember = z.object({ participantId: z.number(), displayName: z.string() });
 
 export const apiRetroStatusSchema = z.object({
   meetings: z.array(
@@ -21,16 +22,17 @@ export const apiRetroListSchema = z.object({
   targets: z.number().nullable(),
   retros: z.array(
     z.object({
+      // 회고는 익명이다 — 작성자 · 작성 시각이 없다
       retroId: z.number(),
-      author: z.object({ participantId: z.number(), displayName: z.string(), role: z.string() }),
       good: z.string(),
       improve: z.string(),
       feeling: z.string().nullable(),
-      writtenAt: z.string(),
       likes: sectionCounts.partial(),
     }),
   ),
-  missing: z.array(z.object({ participantId: z.number(), displayName: z.string() })),
+  // 작성 현황 — 누가 썼는지만, 어느 회고인지는 잇지 않는다
+  written: z.array(rosterMember),
+  missing: z.array(rosterMember),
 });
 
 export const apiAdminRetrosSchema = z.object({
@@ -45,14 +47,15 @@ export const apiAdminRetrosSchema = z.object({
   }),
   total: z.number(),
   items: z.array(
+    // 회고는 익명이다 — 참여자 이름이 없다
     z.object({
+      retroId: z.number(),
       studyId: z.number(),
       studyTitle: z.string(),
       groupName: z.string(),
       meetingId: z.number(),
       meetingNo: z.number(),
       meetingStartAt: z.string(),
-      participantName: z.string(),
       closed: z.boolean(),
       retro: z.object({
         good: z.string(),

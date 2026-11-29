@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   status: vi.fn(),
   list: vi.fn(),
+  viewer: vi.fn(),
   save: vi.fn(),
   meetings: vi.fn(),
   success: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('@/features/schedule/repository', () => ({ getStudyMeetings: mocks.meeti
 vi.mock('@/features/meeting-retro/repository', () => ({
   getRetroStatus: mocks.status,
   getMeetingRetros: mocks.list,
-  getRetroViewer: vi.fn(),
+  getRetroViewer: mocks.viewer,
   saveMyRetro: mocks.save,
   setRetroLike: vi.fn(),
 }));
@@ -111,31 +112,29 @@ describe('RetroWriteForm', () => {
     expect(mocks.success).toHaveBeenCalledWith('회고를 남겼어요.');
   });
 
-  it('수정이면 내 participantId 의 회고로 폼을 채운다', async () => {
+  it('수정이면 뷰어 응답의 retroId 회고로 폼을 채운다', async () => {
     mocks.status.mockResolvedValue(status(true));
+    mocks.viewer.mockResolvedValue({ participantId: 1, retroId: 9, liked: {} });
     mocks.list.mockResolvedValue({
       meetingId: 303,
       deadline: '2099-12-01T11:00:00Z',
       open: true,
       targets: null,
+      written: [],
       missing: [],
       retros: [
         {
           retroId: 8,
-          author: { participantId: 2, displayName: '민호', role: 'MEMBER' },
           good: '남의 회고',
           improve: '남의 회고',
           feeling: '',
-          writtenAt: '2026-11-24T13:00:00Z',
           likes: {},
         },
         {
           retroId: 9,
-          author: { participantId: 1, displayName: '나', role: 'MEMBER' },
           good: '내가 쓴 좋았던 점',
           improve: '내가 쓴 개선할 점',
           feeling: '',
-          writtenAt: '2026-11-24T14:00:00Z',
           likes: {},
         },
       ],
@@ -148,6 +147,7 @@ describe('RetroWriteForm', () => {
 
   it('쓴 회고를 못 읽으면 빈 폼을 열지 않는다 — 제출하면 쓴 내용을 덮어쓴다', async () => {
     mocks.status.mockResolvedValue(status(true));
+    mocks.viewer.mockResolvedValue({ participantId: 1, retroId: 9, liked: {} });
     mocks.list.mockRejectedValue(new Error('down'));
     renderForm();
 

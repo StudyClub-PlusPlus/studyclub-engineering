@@ -47,21 +47,21 @@ export function endedRetroMeetings(
   return out.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
 }
 
-export type RetroEntry = { retroId: number; authorName: string; answer: string; likes: number };
+/** 익명 답 — 작성자 이름이 없다. */
+export type RetroEntry = { retroId: number; answer: string; likes: number };
 
-/** 한 문항의 답 — 비운 답은 빼고 👍 많은 순, 같으면 쓴 순서(서버가 writtenAt 오름차순으로 준다). */
+/** 한 문항의 답 — 비운 답은 빼고 👍 많은 순, 같으면 서버가 준 순서. */
 export function sectionEntries(list: ApiRetroList, section: (typeof RETRO_SECTIONS)[number]): RetroEntry[] {
   return list.retros
     .map((r, order) => ({
       order,
       retroId: r.retroId,
-      authorName: r.author.displayName,
       answer: r[section.key] ?? '',
       likes: r.likes[section.api] ?? 0,
     }))
     .filter((e) => e.answer.trim() !== '')
     .sort((a, b) => b.likes - a.likes || a.order - b.order)
-    .map((e) => ({ retroId: e.retroId, authorName: e.authorName, answer: e.answer, likes: e.likes }));
+    .map((e) => ({ retroId: e.retroId, answer: e.answer, likes: e.likes }));
 }
 
 export type WritingStatus = {
@@ -70,14 +70,14 @@ export type WritingStatus = {
   rows: { participantId: number; name: string; wrote: boolean }[];
 };
 
-/** 작성 현황 — 쓴 사람이 앞, 안 쓴 사람이 뒤. 서버가 targets 를 비워 주면(캡틴 권한이 아닌 응답) 그리지 않는다. */
+/** 작성 현황 — 쓴 사람이 앞, 안 쓴 사람이 뒤. 누가 어느 회고를 썼는지는 모른다. 서버가 targets 를 비워 주면(캡틴 권한이 아닌 응답) 그리지 않는다. */
 export function writingStatus(list: ApiRetroList): WritingStatus | null {
   if (list.targets === null) return null;
   return {
     targets: list.targets,
-    written: list.retros.length,
+    written: list.written.length,
     rows: [
-      ...list.retros.map((r) => ({ participantId: r.author.participantId, name: r.author.displayName, wrote: true })),
+      ...list.written.map((m) => ({ participantId: m.participantId, name: m.displayName, wrote: true })),
       ...list.missing.map((m) => ({ participantId: m.participantId, name: m.displayName, wrote: false })),
     ],
   };

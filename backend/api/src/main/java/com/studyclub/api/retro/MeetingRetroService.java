@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -204,23 +203,15 @@ public class MeetingRetroService {
         List<StudyMeetingRetro> retros =
                 retroRepository.findByMeetingIdOrderByCreatedAtAsc(meetingId);
 
-        // 참여자 이름 맵
-        Map<Long, StudyParticipant> participantById =
-                roster.stream()
-                        .collect(Collectors.toMap(StudyParticipant::getId, Function.identity()));
         Map<Long, String> nameByAccountId = nicknames(roster);
 
         // 공감 수 집계
         List<Long> retroIds = retros.stream().map(StudyMeetingRetro::getId).toList();
         Map<Long, Map<RetroSection, Integer>> likeCounts = aggregateLikes(retroIds);
 
-        // 회고 항목 조립
+        // 회고 항목 조립 — 익명이라 작성자 · 작성 시각을 싣지 않는다
         List<MeetingRetroResponses.RetroItem> retroItems = new ArrayList<>(retros.size());
         for (StudyMeetingRetro retro : retros) {
-            StudyParticipant p = participantById.get(retro.getParticipantId());
-            String displayName = p != null ? nameByAccountId.get(p.getAccountId()) : null;
-            String role = p != null ? p.getParticipantRole().name() : null;
-
             Map<String, Integer> likes = new HashMap<>();
             Map<RetroSection, Integer> counts = likeCounts.getOrDefault(retro.getId(), Map.of());
             for (RetroSection section : RetroSection.values()) {
@@ -230,38 +221,43 @@ public class MeetingRetroService {
             retroItems.add(
                     new MeetingRetroResponses.RetroItem(
                             retro.getId(),
-                            new MeetingRetroResponses.Author(
-                                    retro.getParticipantId(), displayName, role),
                             retro.getGood(),
                             retro.getImprove(),
                             retro.getFeeling(),
-                            retro.getUpdatedAt(),
                             likes));
         }
 
-        // targets · missing — 네비게이터·캡틴에게만
+        // targets · written · missing — 네비게이터·캡틴에게만. 쓴 사람도 명부 순서로 — 쓴 순서를 드러내지 않는다
         boolean leaderOrCaptain = isNavigatorOrCaptain(callerAccount, accountId, resolvedGroupId);
 
         Integer targets = leaderOrCaptain ? writables.size() : null;
-        List<MeetingRetroResponses.MissingItem> missing = List.of();
+        List<MeetingRetroResponses.RosterMember> written = List.of();
+        List<MeetingRetroResponses.RosterMember> missing = List.of();
         if (leaderOrCaptain) {
             Set<Long> writtenParticipantIds =
                     retros.stream()
                             .map(StudyMeetingRetro::getParticipantId)
                             .collect(Collectors.toSet());
-            missing =
-                    writables.stream()
-                            .filter(p -> !writtenParticipantIds.contains(p.getId()))
-                            .map(
-                                    p ->
-                                            new MeetingRetroResponses.MissingItem(
-                                                    p.getId(),
-                                                    nameByAccountId.get(p.getAccountId())))
-                            .toList();
+            written = rosterMembers(writables, nameByAccountId, writtenParticipantIds, true);
+            missing = rosterMembers(writables, nameByAccountId, writtenParticipantIds, false);
         }
 
         return new MeetingRetroResponses.RetroList(
-                meetingId, deadline, open, targets, retroItems, missing);
+                meetingId, deadline, open, targets, retroItems, written, missing);
+    }
+
+    private static List<MeetingRetroResponses.RosterMember> rosterMembers(
+            List<StudyParticipant> writables,
+            Map<Long, String> nameByAccountId,
+            Set<Long> writtenParticipantIds,
+            boolean wrote) {
+        return writables.stream()
+                .filter(p -> writtenParticipantIds.contains(p.getId()) == wrote)
+                .map(
+                        p ->
+                                new MeetingRetroResponses.RosterMember(
+                                        p.getId(), nameByAccountId.get(p.getAccountId())))
+                .toList();
     }
 
     // ── PUT /api/me/studies/{studyId}/meetings/{meetingId}/retro ────────────

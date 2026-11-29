@@ -51,13 +51,13 @@ function item(
 ): ApiAdminRetro {
   const { retro, ...rest } = patch;
   return {
+    retroId: 9001,
     studyId: 5,
     studyTitle: 'React 실전 스터디 3기',
     groupName: 'A반',
     meetingId: 301,
     meetingNo: 3,
     meetingStartAt: '2026-11-17T11:00:00Z',
-    participantName: '하늘',
     closed: true,
     ...rest,
     retro: {
@@ -91,7 +91,7 @@ beforeEach(() => {
   httpMock.mockReset();
   retros = page([
     item(),
-    item({ participantName: '민호', meetingNo: 2, retro: { improve: '시작이 늦어요', feeling: '뿌듯해요' } }),
+    item({ retroId: 9002, meetingNo: 2, retro: { improve: '시작이 늦어요', feeling: '뿌듯해요' } }),
   ]);
   httpMock.mockImplementation(async (path) => {
     const p = String(path);
@@ -139,7 +139,7 @@ describe('회고 모아보기', () => {
     mount();
     const list = await screen.findByRole('list');
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-      '실습 코드를 미리 주세요React 실전 스터디 3기 · A반 · 3회차 2026-11-17 (화) · 하늘 · 11.17 21:42 KST 작성',
+      '실습 코드를 미리 주세요React 실전 스터디 3기 · A반 · 3회차 2026-11-17 (화) · 11.17 21:42 KST 작성',
     );
     const q = lastRetrosQuery();
     expect(Object.fromEntries(q)).toEqual({ section: 'IMPROVE', sort: 'RECENT', offset: '0', limit: '20' });
@@ -176,14 +176,14 @@ describe('회고 모아보기', () => {
     expect(memoryUrl.get()).toBe('section=GOOD&sort=LIKES');
   });
 
-  it('스터디를 고르고 이름을 검색하면 그 조건으로 묻는다', async () => {
+  it('스터디를 고르면 그 조건으로 묻고, 회고는 익명이라 참여자 이름 검색 · 이름이 없다', async () => {
     mount();
     await screen.findByRole('list');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/하늘|민호/)).not.toBeInTheDocument();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: '전체 스터디' }), '5');
-    await userEvent.type(screen.getByRole('searchbox', { name: '참여자 이름 검색' }), '하늘');
-    await waitFor(() => expect(Object.fromEntries(lastRetrosQuery())).toMatchObject({ studyId: '5', q: '하늘' }), {
-      timeout: 2000,
-    });
+    await waitFor(() => expect(Object.fromEntries(lastRetrosQuery())).toMatchObject({ studyId: '5' }));
+    expect(lastRetrosQuery().has('q')).toBe(false);
     expect(httpMock).toHaveBeenCalledWith(
       '/api/admin/studies?status=ONGOING&sort=TITLE_ASC&offset=0&limit=100',
       expect.anything(),
@@ -216,7 +216,7 @@ describe('회고 모아보기', () => {
     await screen.findByRole('list');
     await userEvent.click(screen.getByRole('tab', { name: '표' }));
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
-    expect(rows[1]).toHaveTextContent('React 실전 스터디 3기A반 · 3회차하늘예제가 좋았어요 3실습 코드를 미리 주세요 2-11.1721:42 KST');
+    expect(rows[1]).toHaveTextContent('React 실전 스터디 3기A반 · 3회차예제가 좋았어요 3실습 코드를 미리 주세요 2-11.1721:42 KST');
     expect(lastRetrosQuery().has('section')).toBe(false);
     expect(lastRetrosQuery().has('sections')).toBe(false);
   });

@@ -22,7 +22,6 @@ function adminRetrosParams(query: Omit<AdminRetrosQuery, 'offset' | 'limit'>) {
   return {
     studyId: query.studyId,
     meetingId: query.meetingId,
-    q: query.q,
     section: query.section,
     sections: query.sections?.join(','),
     sort: query.sort,

@@ -19,7 +19,6 @@ export type AdminRetrosQuery = {
   studyId?: number;
   /** studyId 가 있을 때만. */
   meetingId?: number;
-  q?: string;
   /** 문항별 보기 — 그 문항을 쓴 회고만. */
   section?: RetroSectionKey;
   /** 표 보기의 보이는 문항. */

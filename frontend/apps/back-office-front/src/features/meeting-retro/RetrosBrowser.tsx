@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
-import { Button, ButtonLink, FilterChip, Input, Pagination, Segmented, cx } from '@studyclub/ui';
-import { Download, Search, ThumbsUp } from 'lucide-react';
+import { Button, ButtonLink, FilterChip, Pagination, Segmented, cx } from '@studyclub/ui';
+import { Download, ThumbsUp } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui';
 import { FilterSelect } from '@/features/feedbacks/components/FilterSelect';
@@ -19,7 +19,6 @@ import { useAdminRetros, useRetroMeetingOptions, useRetroStudyOptions } from '@/
 import { adminRetrosCsvUrl } from '@/features/meeting-retro/repository';
 import type { AdminRetrosQuery, ApiAdminRetro, RetroSectionKey, RetroSort } from '@/features/meeting-retro/types';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 import { pageOf, useUrlState } from '@/lib/use-url-state';
 
@@ -28,10 +27,9 @@ import { pageOf, useUrlState } from '@/lib/use-url-state';
  * 명세: playground `console/retros/spec.ts`. 좁히기 · 정렬 · 페이지 · 건수는 서버가 한다(GET /api/admin/retros).
  *
  * 처음엔 「문항별」 — 캡틴이 먼저 찾는 건 「최근에 어떤 개선 의견이 나왔나」라서 개선할 점을 세로로 모아 최근 것부터 읽는다.
- * 「표」는 한 사람의 문항을 한 줄로 보는 용도다.
+ * 「표」는 한 회고의 세 문항을 한 줄로 보는 용도다. 회고는 익명이라 참여자 이름은 없다.
  */
 const PAGE_SIZE = 20;
-const SEARCH_DEBOUNCE_MS = 400;
 const ALL_COLS = RETRO_SECTIONS.map((s) => s.api);
 /** 문항별 보기의 고르는 순서 — 다음 미팅에 반영할 내용을 찾는 화면이라 개선할 점이 먼저다. 표 · CSV 의 열 순서는 RETRO_SECTIONS. */
 const PICK_ORDER: RetroSectionKey[] = ['IMPROVE', 'GOOD', 'FEELING'];
@@ -41,7 +39,6 @@ const LIKE_SORTS = ALL_COLS.flatMap((s) => [`${s}:DESC`, `${s}:ASC`]);
 const URL_DEFAULTS = {
   study: 'ALL',
   meeting: 'ALL',
-  q: '',
   view: 'question',
   section: 'IMPROVE',
   sort: 'RECENT',
@@ -79,15 +76,6 @@ export function RetrosBrowser() {
     return filters.like && cols.includes(s) ? { section: s, dir } : null;
   }, [filters.like, cols]);
 
-  const [search, setSearch] = useState(filters.q);
-  const debounced = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
-  const lastDebounced = useRef(debounced);
-  useEffect(() => {
-    if (debounced === lastDebounced.current) return;
-    lastDebounced.current = debounced;
-    if (debounced !== filters.q) setFilters({ q: debounced, page: '1' });
-  }, [debounced, filters.q, setFilters]);
-
   const studyOptions = useRetroStudyOptions();
   const studyId = filters.study === 'ALL' ? undefined : Number(filters.study);
   const meetingOptions = useRetroMeetingOptions(studyId);
@@ -96,7 +84,6 @@ export function RetrosBrowser() {
     const base = {
       studyId,
       meetingId: studyId !== undefined && filters.meeting !== 'ALL' ? Number(filters.meeting) : undefined,
-      q: filters.q || undefined,
       sort,
     };
     if (view === 'question') return base;
@@ -106,7 +93,7 @@ export function RetrosBrowser() {
       likeSort: likeSort?.section,
       likeDir: likeSort?.dir,
     };
-  }, [studyId, filters.meeting, filters.q, sort, view, cols, likeSort]);
+  }, [studyId, filters.meeting, sort, view, cols, likeSort]);
   const query = useMemo<AdminRetrosQuery>(
     () => ({
       ...csvQuery,
@@ -179,16 +166,7 @@ export function RetrosBrowser() {
             onChange={(next) => setFilters({ meeting: next, page: '1' })}
           />
         )}
-        <Input
-          type='search'
-          size='sm'
-          aria-label='참여자 이름 검색'
-          leadingIcon={<Search size={15} />}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder='참여자 이름 검색'
-          className='w-48'
-        />
+        {/* 회고는 익명이다 — 참여자 이름으로 찾지 않는다 */}
         <div className='ml-auto'>
           <Segmented<View>
             size='sm'
@@ -324,12 +302,11 @@ function OpinionList({ rows, section, zone }: { rows: ApiAdminRetro[]; section: 
   return (
     <ul className='card divide-y divide-border'>
       {rows.map((r) => (
-        <li key={`${r.meetingId}-${r.participantName}-${r.retro.writtenAt}`} className='flex items-start gap-4 px-5 py-4'>
+        <li key={r.retroId} className='flex items-start gap-4 px-5 py-4'>
           <div className='min-w-0 flex-1'>
             <p className='whitespace-pre-wrap break-words type-body-md text-fg'>{r.retro[field]}</p>
             <p className='tnum mt-1.5 type-label-sm text-fg-muted'>
               {r.studyTitle} · {r.groupName} · {r.meetingNo}회차 {meetingDate(r.meetingStartAt, zone)} ·{' '}
-              <span className='font-semibold text-fg-secondary'>{r.participantName}</span> ·{' '}
               {shortDateTime(r.retro.writtenAt, zone)} 작성
             </p>
           </div>
@@ -363,9 +340,9 @@ function RetroTable({
   const topScrollRef = useRef<HTMLDivElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const visible = RETRO_SECTIONS.filter((s) => cols.includes(s.api));
-  // 한 사람의 세 문항이 한 줄에 다 보이게 — 고정 열(스터디 · 회차 160 · 참여자 80 · 작성일 92)을 줄이고
+  // 한 회고의 세 문항이 한 줄에 다 보이게 — 고정 열(스터디 · 회차 160 · 작성일 92)을 줄이고
   // 문항 열이 남는 폭을 나눠 쓴다. 콘솔 본문 폭이면 세 문항이 다 들어가고, 더 좁은 화면에서만 가로로 민다
-  const minWidth = 332 + 200 * visible.length;
+  const minWidth = 252 + 200 * visible.length;
   const sticky = 'sticky z-[1] bg-surface-raised';
 
   return (
@@ -393,7 +370,6 @@ function RetroTable({
         <table className='bo-table w-full table-fixed border-separate border-spacing-0' style={{ minWidth }}>
           <colgroup>
             <col className='w-[160px]' />
-            <col className='w-[80px]' />
             {visible.map((s) => (
               <col key={s.api} />
             ))}
@@ -401,8 +377,8 @@ function RetroTable({
           </colgroup>
           <thead>
             <tr>
-              <th className={cx(sticky, 'left-0')}>스터디 · 회차</th>
-              <th className={cx(sticky, 'left-[160px] shadow-[4px_0_6px_-4px_var(--color-border-strong)]')}>참여자</th>
+              {/* 회고는 익명이다 — 참여자 열이 없다 */}
+              <th className={cx(sticky, 'left-0 shadow-[4px_0_6px_-4px_var(--color-border-strong)]')}>스터디 · 회차</th>
               {visible.map((s) => {
                 const active = likeSort?.section === s.api ? likeSort.dir : null;
                 return (
@@ -431,7 +407,7 @@ function RetroTable({
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={3 + visible.length} className='py-12 text-center text-fg-muted'>
+                <td colSpan={2 + visible.length} className='py-12 text-center text-fg-muted'>
                   조건에 맞는 회고가 없어요.
                 </td>
               </tr>
@@ -439,23 +415,15 @@ function RetroTable({
             {rows.map((r) => {
               const [date, ...time] = shortDateTime(r.retro.writtenAt, zone).split(' ');
               return (
-                <tr key={`${r.meetingId}-${r.participantName}-${r.retro.writtenAt}`} className='align-top'>
+                <tr key={r.retroId} className='align-top'>
                   {/* 스터디 · 반 · 회차를 한 칸에 — 따로 열을 두면 문항 칸이 좁아진다 */}
-                  <td className={cx(sticky, 'left-0')}>
+                  <td className={cx(sticky, 'left-0 shadow-[4px_0_6px_-4px_var(--color-border-strong)]')}>
                     <span className='line-clamp-2 break-words' title={r.studyTitle}>
                       {r.studyTitle}
                     </span>
                     <span className='tnum mt-0.5 block type-label-sm text-fg-muted'>
                       {r.groupName} · {r.meetingNo}회차
                     </span>
-                  </td>
-                  <td
-                    className={cx(
-                      sticky,
-                      'left-[160px] break-words font-semibold shadow-[4px_0_6px_-4px_var(--color-border-strong)]',
-                    )}
-                  >
-                    {r.participantName}
                   </td>
                   {visible.map((s) => {
                     const answer = r.retro[s.key];

@@ -297,15 +297,20 @@ export const meetingRetroHandlers = mockClient.createHandlerGroup('/api/studies'
             deadline: new Date(meeting.deadline).toISOString(),
             open: Date.now() < meeting.deadline,
             targets: lead ? ctx.people.length : null,
+            // 회고는 익명이다 — 작성자 · 작성 시각을 싣지 않는다
             retros: list.map((r) => ({
               retroId: r.retroId,
-              author: { participantId: r.participantId, displayName: r.displayName, role: r.role },
               good: r.good,
               improve: r.improve,
               feeling: r.feeling,
-              writtenAt: r.writtenAt,
               likes: { ...r.likes },
             })),
+            // 작성 현황 — 명부 순서로. 누가 썼는지만, 어느 회고인지는 잇지 않는다
+            written: lead
+              ? ctx.people
+                  .filter((p) => wrote.has(p.participantId))
+                  .map((p) => ({ participantId: p.participantId, displayName: p.name }))
+              : [],
             missing: lead
               ? ctx.people
                   .filter((p) => !wrote.has(p.participantId))
@@ -337,7 +342,6 @@ type AdminRow = {
   meetingId: number;
   meetingNo: number;
   meetingStartAt: string;
-  participantName: string;
   closed: boolean;
   retro: StoredRetro | null;
 };
@@ -363,7 +367,6 @@ function adminRows(request?: Request): AdminRow[] {
             meetingId: m.id,
             meetingNo: m.no,
             meetingStartAt: m.scheduledAt,
-            participantName: p.name,
             closed: now >= m.deadline,
             retro: list.find((r) => r.participantId === p.participantId) ?? null,
           }));
@@ -388,7 +391,6 @@ export const adminRetrosHandlers = mockClient.createHandlerGroup('/api/admin', [
           const get = (k: string) => url.searchParams.get(k) ?? '';
           const studyId = Number(get('studyId')) || null;
           const meetingId = (studyId && Number(get('meetingId'))) || null;
-          const q = get('q');
           const section = get('section') as Section | '';
           const sections = (get('sections') ? get('sections').split(',') : SECTIONS) as Section[];
           const likeSort = get('likeSort') as Section | '';
@@ -399,8 +401,7 @@ export const adminRetrosHandlers = mockClient.createHandlerGroup('/api/admin', [
           const rows = adminRows(request).filter(
             (r) =>
               (!studyId || r.studyId === studyId) &&
-              (!meetingId || r.meetingId === meetingId) &&
-              (!q || r.participantName.includes(q)),
+              (!meetingId || r.meetingId === meetingId),
           );
           const written = rows.filter((r) => r.retro) as (AdminRow & { retro: StoredRetro })[];
           const has = (r: StoredRetro, s: Section) => Boolean(r[FIELD[s]]);
@@ -438,14 +439,15 @@ export const adminRetrosHandlers = mockClient.createHandlerGroup('/api/admin', [
               feeling: written.filter((r) => has(r.retro, 'FEELING')).length,
             },
             total: items.length,
+            // 회고는 익명이다 — 참여자 이름을 싣지 않는다
             items: items.slice(offset, offset + limit).map((r) => ({
+              retroId: r.retro.retroId,
               studyId: r.studyId,
               studyTitle: r.studyTitle,
               groupName: r.groupName,
               meetingId: r.meetingId,
               meetingNo: r.meetingNo,
               meetingStartAt: r.meetingStartAt,
-              participantName: r.participantName,
               closed: r.closed,
               retro: {
                 good: r.retro.good,

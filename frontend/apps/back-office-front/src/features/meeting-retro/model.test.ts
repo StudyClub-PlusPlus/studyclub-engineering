@@ -81,22 +81,22 @@ const list: ApiRetroList = {
   retros: [
     {
       retroId: 1,
-      author: { participantId: 55, displayName: '민호', role: 'MEMBER' },
       good: '예제가 좋았어요',
       improve: '시간이 부족했어요',
       feeling: '',
-      writtenAt: '2026-11-15T13:10:00Z',
       likes: { GOOD: 1, IMPROVE: 3, FEELING: 0 },
     },
     {
       retroId: 2,
-      author: { participantId: 56, displayName: '하늘', role: 'LEADER' },
       good: '발표가 깔끔했어요',
       improve: '자료를 미리 주세요',
       feeling: '뿌듯해요',
-      writtenAt: '2026-11-15T14:00:00Z',
       likes: { GOOD: 1, IMPROVE: 0 },
     },
+  ],
+  written: [
+    { participantId: 55, displayName: '민호' },
+    { participantId: 56, displayName: '하늘' },
   ],
   missing: [
     { participantId: 57, displayName: '지우' },
@@ -107,17 +107,17 @@ const list: ApiRetroList = {
 describe('sectionEntries', () => {
   it('👍 많은 순, 같으면 쓴 순서', () => {
     const good = sectionEntries(list, RETRO_SECTIONS[0]);
-    expect(good.map((e) => e.authorName)).toEqual(['민호', '하늘']);
+    expect(good.map((e) => e.retroId)).toEqual([1, 2]);
     const improve = sectionEntries(list, RETRO_SECTIONS[1]);
-    expect(improve.map((e) => [e.authorName, e.likes])).toEqual([
-      ['민호', 3],
-      ['하늘', 0],
+    expect(improve.map((e) => [e.retroId, e.likes])).toEqual([
+      [1, 3],
+      [2, 0],
     ]);
   });
 
   it('비운 소감은 빼고, 응답에 없는 👍 수는 0', () => {
     expect(sectionEntries(list, RETRO_SECTIONS[2])).toEqual([
-      { retroId: 2, authorName: '하늘', answer: '뿌듯해요', likes: 0 },
+      { retroId: 2, answer: '뿌듯해요', likes: 0 },
     ]);
   });
 });
@@ -137,7 +137,7 @@ describe('writingStatus', () => {
   });
 
   it('서버가 targets 를 비워 주면 작성 현황을 그리지 않는다', () => {
-    expect(writingStatus({ ...list, targets: null, missing: [] })).toBeNull();
+    expect(writingStatus({ ...list, targets: null, written: [], missing: [] })).toBeNull();
   });
 });
 

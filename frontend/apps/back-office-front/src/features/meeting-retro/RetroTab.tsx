@@ -178,13 +178,13 @@ function QuestionCard({
         {entries.map((e) => (
           <li
             key={e.retroId}
-            className='grid grid-cols-[7rem_1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0'
+            className='grid grid-cols-[1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0'
           >
-            <span className='truncate type-label-sm text-fg-secondary'>{e.authorName}</span>
+            {/* 회고는 익명이다 — 이름 없이 답만 */}
             <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>{e.answer}</span>
             <span
               className='tnum inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-2 px-3 type-label-lg text-fg-secondary'
-              aria-label={`${e.authorName}의 ${section.label}에 받은 공감 ${e.likes}개`}
+              aria-label={`이 ${section.label} 답이 받은 공감 ${e.likes}개`}
             >
               <ThumbsUp size={14} aria-hidden /> {e.likes}
             </span>

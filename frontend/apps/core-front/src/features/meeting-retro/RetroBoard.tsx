@@ -121,7 +121,6 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
               meetingId={current.meetingId}
               list={listQuery.data}
               viewer={viewerQuery.data}
-              myParticipantId={myParticipantId}
             />
           )}
         </div>
@@ -135,13 +134,11 @@ function RetroSections({
   meetingId,
   list,
   viewer,
-  myParticipantId,
 }: {
   studyId: number;
   meetingId: number;
   list: ApiRetroList;
   viewer: ApiRetroViewer | undefined;
-  myParticipantId: number | null;
 }) {
   const like = useToggleRetroLike(studyId, meetingId);
   // 같은 칸을 빠르게 두 번 누르면 PUT · DELETE 가 엇갈려 도착할 수 있다 — 응답 전에는 그 칸만 막는다
@@ -174,7 +171,7 @@ function RetroSections({
           key={section.key}
           index={i + 1}
           section={section}
-          entries={sectionEntries(list, viewer, section, myParticipantId)}
+          entries={sectionEntries(list, viewer, section)}
           onLike={(e) => toggle(e, section)}
         />
       ))}
@@ -207,15 +204,19 @@ function QuestionCard({
           <li
             key={e.retroId}
             className={cx(
-              'grid grid-cols-[7rem_1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
+              'grid grid-cols-[1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
               e.me && '-mx-3 rounded-control bg-brand-subtle/40 px-3',
             )}
           >
-            <span className='flex min-w-0 items-center gap-1.5 type-label-sm text-fg-secondary'>
-              <span className='truncate'>{e.authorName}</span>
-              {e.me && <Badge tone='member'>나</Badge>}
+            {/* 회고는 익명이다 — 이름 없이 답만. 내 답에만 「나」 */}
+            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>
+              {e.me && (
+                <Badge tone='member' className='mr-1.5 align-middle'>
+                  나
+                </Badge>
+              )}
+              {e.answer}
             </span>
-            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>{e.answer}</span>
             <LikeChip entry={e} label={section.label} onToggle={() => onLike(e)} />
           </li>
         ))}
@@ -225,7 +226,7 @@ function QuestionCard({
 }
 
 function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string; onToggle: () => void }) {
-  if (entry.me) {
+  if (!entry.canLike) {
     return (
       <span
         className='tnum inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-2 px-3 type-label-lg text-fg-secondary'
@@ -239,7 +240,7 @@ function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string
     <FilterChip
       selected={entry.liked}
       onClick={onToggle}
-      aria-label={`${entry.authorName}의 ${label}에 공감 ${entry.likes}개${entry.liked ? ' · 공감 취소' : ''}`}
+      aria-label={`이 ${label} 답에 공감 ${entry.likes}개${entry.liked ? ' · 공감 취소' : ''}`}
       className='tnum'
     >
       <ThumbsUp size={14} aria-hidden /> {entry.likes}

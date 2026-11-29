@@ -54,7 +54,7 @@ function LikeChip({ retro, section, onToggle }: { retro: Retro; section: RetroSe
       data-anno='retro:3-3'
       selected={retro.liked[section]}
       onClick={onToggle}
-      aria-label={`${retro.authorName}의 ${label}에 공감 ${count}개${retro.liked[section] ? ' · 공감 취소' : ''}`}
+      aria-label={`이 ${label} 답에 공감 ${count}개${retro.liked[section] ? ' · 공감 취소' : ''}`}
       className='tnum'
     >
       <ThumbsUp size={14} aria-hidden /> {count}
@@ -228,15 +228,19 @@ function QuestionCard({
           <li
             key={r.authorId}
             className={cx(
-              'grid grid-cols-[7rem_1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
+              'grid grid-cols-[1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
               r.me && '-mx-3 rounded-control bg-brand-subtle/40 px-3',
             )}
           >
-            <span className='flex min-w-0 items-center gap-1.5 type-label-sm text-fg-secondary'>
-              <span className='truncate'>{r.authorName}</span>
-              {r.me && <Badge tone='member'>나</Badge>}
+            {/* 회고는 익명이다 — 이름 없이 답만. 내 답에만 「나」 */}
+            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>
+              {r.me && (
+                <Badge tone='member' className='mr-1.5 align-middle'>
+                  나
+                </Badge>
+              )}
+              {r[section]}
             </span>
-            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>{r[section]}</span>
             <LikeChip retro={r} section={section} onToggle={() => onLike(r, section)} />
           </li>
         ))}
@@ -254,7 +258,8 @@ function WritingStatus({ retros, missing }: { retros: Retro[]; missing: { id: st
     >
       <p className='type-label-lg text-fg'>작성 현황</p>
       <ul className='mt-2'>
-        {retros.map((r) => (
+        {/* 누가 썼는지만 — 쓴 순서로 두면 답 순서와 맞춰 볼 수 있다. 서버는 명부 순서, 프로토는 이름순으로 대신한다 */}
+        {[...retros].sort((a, b) => a.authorName.localeCompare(b.authorName, 'ko')).map((r) => (
           <li key={r.authorId} className='flex items-center justify-between border-t border-border py-2 type-body-sm'>
             <span>
               {r.authorName}

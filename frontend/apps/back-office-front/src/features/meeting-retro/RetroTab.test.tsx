@@ -92,22 +92,22 @@ const list = (meetingId: number, patch: Partial<ApiRetroList> = {}): ApiRetroLis
   retros: [
     {
       retroId: meetingId * 10 + 1,
-      author: { participantId: 1, displayName: '민호', role: 'MEMBER' },
       good: `${meetingId} 예제가 좋았어요`,
       improve: '시간이 부족했어요',
       feeling: '',
-      writtenAt: '2026-01-15T13:10:00Z',
       likes: { GOOD: 1, IMPROVE: 0, FEELING: 0 },
     },
     {
       retroId: meetingId * 10 + 2,
-      author: { participantId: 2, displayName: '하늘', role: 'LEADER' },
       good: '발표가 깔끔했어요',
       improve: '자료를 미리 주세요',
       feeling: '뿌듯해요',
-      writtenAt: '2026-01-15T14:00:00Z',
       likes: { GOOD: 4, IMPROVE: 2, FEELING: 1 },
     },
+  ],
+  written: [
+    { participantId: 1, displayName: '민호' },
+    { participantId: 2, displayName: '하늘' },
   ],
   missing: [{ participantId: 3, displayName: '지우' }],
   ...patch,
@@ -117,7 +117,7 @@ let paths: string[];
 
 beforeEach(() => {
   paths = [];
-  server.lists = { 11: list(11), 12: list(12), 21: list(21, { retros: [], targets: 2, missing: [] }) };
+  server.lists = { 11: list(11), 12: list(12), 21: list(21, { retros: [], targets: 2, written: [], missing: [] }) };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -184,8 +184,9 @@ describe('스터디 상세 회고 탭', () => {
     mount();
     const good = await screen.findByRole('region', { name: '좋았던 점' });
     expect(within(good).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '하늘발표가 깔끔했어요 4',
-      '민호12 예제가 좋았어요 1',
+      // 회고는 익명이다 — 답에 이름이 없다
+      '발표가 깔끔했어요 4',
+      '12 예제가 좋았어요 1',
     ]);
     expect(within(good).queryByRole('button')).not.toBeInTheDocument();
     // 비운 소감은 나오지 않는다

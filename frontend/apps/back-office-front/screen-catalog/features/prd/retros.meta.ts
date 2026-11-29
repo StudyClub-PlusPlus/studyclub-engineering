@@ -35,16 +35,16 @@ const status = {
     { meetingId: 103, meetingEndAt: '2026-11-05T13:00:00Z', retroDeadline: '2026-11-12T13:00:00Z', retroOpen: false, retroMine: null },
   ],
 };
-const retro = (retroId: number, participantId: number, displayName: string, good: string, improve: string, feeling: string,
-  likes: { GOOD: number; IMPROVE: number; FEELING: number }, writtenAt: string) => ({
-  retroId, author: { participantId, displayName, role: 'MEMBER' }, good, improve, feeling, writtenAt, likes,
-});
+/** 회고는 익명이다 — 작성자 · 작성 시각이 없다. 누가 썼는지는 written 에만 */
+const retro = (retroId: number, good: string, improve: string, feeling: string,
+  likes: { GOOD: number; IMPROVE: number; FEELING: number }) => ({ retroId, good, improve, feeling, likes });
 const list = {
   meetingId: 102, deadline: '2026-11-05T11:00:00Z', open: true, targets: 4,
   retros: [
-    retro(1, 11, '테스트크루', '같은 예제로 비교해 줘서 차이가 바로 보였어요.', '실습 코드를 미리 공유해 주세요.', '', { GOOD: 1, IMPROVE: 3, FEELING: 0 }, '2026-10-29T13:10:00Z'),
-    retro(2, 12, '테스트크루2', '발표 자료가 깔끔했어요.', '마지막 장은 시간이 부족했어요.', '첫 발표라 떨렸는데 뿌듯해요.', { GOOD: 4, IMPROVE: 1, FEELING: 2 }, '2026-10-29T14:00:00Z'),
+    retro(1, '같은 예제로 비교해 줘서 차이가 바로 보였어요.', '실습 코드를 미리 공유해 주세요.', '', { GOOD: 1, IMPROVE: 3, FEELING: 0 }),
+    retro(2, '발표 자료가 깔끔했어요.', '마지막 장은 시간이 부족했어요.', '첫 발표라 떨렸는데 뿌듯해요.', { GOOD: 4, IMPROVE: 1, FEELING: 2 }),
   ],
+  written: [{ participantId: 11, displayName: '테스트크루' }, { participantId: 12, displayName: '테스트크루2' }],
   missing: [{ participantId: 13, displayName: '테스트크루3' }, { participantId: 14, displayName: '테스트네비' }],
 };
 
@@ -57,16 +57,17 @@ const retroTabApi = (overrides: NonNullable<Recipe['api']> = []): NonNullable<Re
   { path: listPath(102), json: list },
 ];
 
-const adminRetro = (participantName: string, meetingNo: number, good: string, improve: string, feeling: string,
+/** 회고는 익명이다 — 참여자 이름이 없다 */
+const adminRetro = (retroId: number, meetingNo: number, good: string, improve: string, feeling: string,
   likes: { GOOD: number; IMPROVE: number; FEELING: number }, writtenAt: string) => ({
-  studyId: study.id, studyTitle: study.title, groupName: 'A반', meetingId: 100 + meetingNo, meetingNo,
-  meetingStartAt: meetingNo === 1 ? '2026-10-15T11:00:00Z' : '2026-10-29T11:00:00Z', participantName, closed: meetingNo === 1,
+  retroId, studyId: study.id, studyTitle: study.title, groupName: 'A반', meetingId: 100 + meetingNo, meetingNo,
+  meetingStartAt: meetingNo === 1 ? '2026-10-15T11:00:00Z' : '2026-10-29T11:00:00Z', closed: meetingNo === 1,
   retro: { good, improve, feeling, likes, writtenAt },
 });
 const adminItems = [
-  adminRetro('테스트크루2', 2, '발표 자료가 깔끔했어요.', '마지막 장은 시간이 부족했어요.', '첫 발표라 떨렸는데 뿌듯해요.', { GOOD: 4, IMPROVE: 1, FEELING: 2 }, '2026-10-29T14:00:00Z'),
-  adminRetro('테스트크루', 2, '같은 예제로 비교해 줘서 차이가 바로 보였어요.', '실습 코드를 미리 공유해 주세요.', '', { GOOD: 1, IMPROVE: 3, FEELING: 0 }, '2026-10-29T13:10:00Z'),
-  adminRetro('테스트크루', 1, '시간 안에 딱 끝나서 집중이 잘 됐어요.', '토론 주제를 미리 알려 주세요.', '다음 주가 기다려져요.', { GOOD: 2, IMPROVE: 2, FEELING: 1 }, '2026-10-15T15:00:00Z'),
+  adminRetro(2, 2, '발표 자료가 깔끔했어요.', '마지막 장은 시간이 부족했어요.', '첫 발표라 떨렸는데 뿌듯해요.', { GOOD: 4, IMPROVE: 1, FEELING: 2 }, '2026-10-29T14:00:00Z'),
+  adminRetro(1, 2, '같은 예제로 비교해 줘서 차이가 바로 보였어요.', '실습 코드를 미리 공유해 주세요.', '', { GOOD: 1, IMPROVE: 3, FEELING: 0 }, '2026-10-29T13:10:00Z'),
+  adminRetro(3, 1, '시간 안에 딱 끝나서 집중이 잘 됐어요.', '토론 주제를 미리 알려 주세요.', '다음 주가 기다려져요.', { GOOD: 2, IMPROVE: 2, FEELING: 1 }, '2026-10-15T15:00:00Z'),
 ];
 const adminPage = (items: typeof adminItems) => ({
   summary: { rows: 8, written: items.length, closedRows: 4, closedWritten: items.filter((i) => i.closed).length,
@@ -90,7 +91,7 @@ export const prdRetroStates: ScreenStateDef[] = [
   state('study-detail--retro-no-ended', 'BO-ST-040-S01', 'study-detail', tabUrl, '이 반은 아직 끝난 미팅이 없습니다.',
     retroTabApi([{ path: statusPath, query: { studyGroupId: '1' }, json: { meetings: [status.meetings[0], status.meetings[3]] } }])),
   state('study-detail--retro-empty', 'BO-ST-040-S01', 'study-detail', tabUrl, '아직 이 회차에 남긴 회고가 없습니다.',
-    retroTabApi([{ path: listPath(102), json: { ...list, retros: [], missing: [...list.missing, { participantId: 11, displayName: '테스트크루' }, { participantId: 12, displayName: '테스트크루2' }] } }])),
+    retroTabApi([{ path: listPath(102), json: { ...list, retros: [], written: [], missing: [...list.missing, { participantId: 11, displayName: '테스트크루' }, { participantId: 12, displayName: '테스트크루2' }] } }])),
   state('retros--default', 'BO-ST-041-V01', 'retros', '/retros', '총 3건', [studyOptions, { path: retrosPath, json: adminPage(adminItems) }]),
   state('retros--table', 'BO-ST-041-V02', 'retros', '/retros?view=table', '총 3건', [studyOptions, { path: retrosPath, json: adminPage(adminItems) }]),
   state('retros--loading', 'BO-ST-041-V03', 'retros', '/retros', '회고 모아보기', [studyOptions, { path: retrosPath, pending: true }]),
