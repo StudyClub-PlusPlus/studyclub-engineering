@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
-import { recruitmentLocationLabel } from '@studyclub/utils';
+import { Button } from '@studyclub/ui';
+import { zoneLabel } from '@studyclub/utils';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import {
@@ -23,7 +24,7 @@ const colors = [
   'var(--color-neutral-300)',
 ];
 function label(code: string) {
-  return code === 'other' ? '기타' : code === 'unset' ? '미설정' : recruitmentLocationLabel(code, 'ko');
+  return code === 'other' ? '기타' : code === 'unset' ? '미설정' : zoneLabel(code, 'ko');
 }
 
 export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTimezones>, 'data' | 'isError'> }) {
@@ -50,7 +51,10 @@ export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTi
 function RegionDonut({ data }: { data: ApiCrewTimezones }) {
   const groups = data.timeZoneGroups.filter((g) => g.count > 0);
   const [expanded, setExpanded] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const detailsId = useId();
+  const summaryId = useId();
+  const other = groups.find((g) => g.code === 'other');
   const R = 56;
   const C = 2 * Math.PI * R;
   let offset = 0;
@@ -84,41 +88,51 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
       <ul className='flex min-w-0 flex-col gap-2.5'>
         {groups.map((g, i) => {
           return (
-            <li key={g.code} className='flex items-center gap-2.5'>
+            <li key={g.code} className='relative flex items-center gap-2.5'>
               <span
                 aria-hidden='true'
                 className='h-2.5 w-2.5 shrink-0 rounded-full'
                 style={{ background: colors[i] }}
               />
-              {/* 지역 이름과 시간대는 한 덩어리다 */}
-              <span className='min-w-0 flex-1 break-keep type-label-lg text-fg'>
-                {g.code === 'other' ? (
-                  <button
-                    // ui-native: 같은 범례 글꼴의 기타 항목이 hover, focus 및 클릭으로 지역 내역을 연다.
-                    type='button'
-                    className='font-[inherit] underline decoration-dotted'
-                    aria-expanded={expanded || preview}
-                    onMouseEnter={() => setPreview(true)}
-                    onMouseLeave={() => setPreview(false)}
-                    onFocus={() => setPreview(true)}
-                    onBlur={() => setPreview(false)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        setPreview(false);
-                        setExpanded(false);
-                      }
+              {g.code === 'other' ? (
+                <span
+                  className='flex-1'
+                  onMouseEnter={() => setShowSummary(true)}
+                  onMouseLeave={() => setShowSummary(false)}
+                >
+                  <Button
+                    variant='tertiary'
+                    size='md'
+                    className='min-h-8 min-w-0 px-0 text-fg'
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    aria-describedby={showSummary ? summaryId : undefined}
+                    onFocus={() => setShowSummary(true)}
+                    onBlur={() => setShowSummary(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') setShowSummary(false);
                     }}
                     onClick={() => {
-                      setPreview(false);
                       setExpanded(!expanded);
+                      setShowSummary(false);
                     }}
                   >
-                    기타
-                  </button>
-                ) : (
-                  label(g.code)
-                )}
-              </span>
+                    기타 {expanded ? '⌃' : '⌄'}
+                  </Button>
+                  {showSummary && (
+                    <span
+                      id={summaryId}
+                      role='tooltip'
+                      className='absolute bottom-full left-0 z-10 mb-1 rounded-control border border-border bg-surface-raised px-3 py-2 type-label-sm shadow-lg'
+                    >
+                      {formatCount(g.count)}명 · {g.percentage == null ? '—' : Math.round(g.percentage) + '%'} ·{' '}
+                      {g.breakdown?.length ?? 0}개 시간대
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className='min-w-0 flex-1 break-keep type-label-lg text-fg'>{label(g.code)}</span>
+              )}
               <span className='tnum w-10 shrink-0 whitespace-nowrap text-right type-label-lg text-fg'>
                 {g.percentage === null ? '—' : `${Math.round(g.percentage)}%`}
               </span>
@@ -129,18 +143,19 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
           );
         })}
       </ul>
-      {(expanded || preview) && (
-        <ul className='w-full rounded-control bg-surface-2 p-3 type-label-sm' aria-label='기타 지역 상세'>
-          {groups
-            .find((g) => g.code === 'other')
-            ?.breakdown?.map((row) => (
-              <li key={row.code} className='flex justify-between gap-3'>
-                <span>{label(row.code)}</span>
-                <span>
-                  {row.count}명 · {row.percentage == null ? '—' : Math.round(row.percentage) + '%'}
-                </span>
-              </li>
-            ))}
+      {expanded && other && (
+        <ul id={detailsId} className='flex flex-col gap-2 border-t border-border pt-3' aria-label='기타 시간대 상세'>
+          {other.breakdown?.map((row) => (
+            <li key={row.code} className='flex items-center gap-2.5 type-label-sm'>
+              <span className='min-w-0 flex-1 break-keep text-fg-secondary'>{label(row.code)}</span>
+              <span className='tnum w-10 shrink-0 whitespace-nowrap text-right'>
+                {row.percentage == null ? '—' : Math.round(row.percentage) + '%'}
+              </span>
+              <span className='tnum w-12 shrink-0 whitespace-nowrap text-right text-fg-muted'>
+                {formatCount(row.count)}명
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

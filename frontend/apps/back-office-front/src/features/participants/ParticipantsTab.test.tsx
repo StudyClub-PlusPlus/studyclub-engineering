@@ -449,7 +449,7 @@ describe('참여자 반 편성', () => {
     expect(screen.getByRole('combobox', { name: '반 필터' })).toHaveValue('all');
   });
 
-  it('참여 크루의 시간대를 약칭으로 보여 주고 시간대로 거른다', async () => {
+  it('참여 크루의 시간대를 국가·도시로 보여 주고 시간대로 거른다', async () => {
     memoryUrl.set('');
     mount({
       ...data,
@@ -469,8 +469,8 @@ describe('참여자 반 편성', () => {
     expect(table.getByRole('columnheader', { name: '시간대' })).toBeVisible();
     expect(table.queryByRole('columnheader', { name: '지역' })).not.toBeInTheDocument();
     const cellOf = (nickname: string) => table.getByText(nickname).closest('tr')!;
-    expect(within(cellOf('한국크루')).getByText('KST')).toBeVisible();
-    expect(within(cellOf('북미캡틴')).getByText('PCT')).toBeVisible();
+    expect(within(cellOf('한국크루')).getByText('한국 · 서울')).toBeVisible();
+    expect(within(cellOf('북미캡틴')).getByText('캐나다 · 벤쿠버')).toBeVisible();
     expect(within(cellOf('시간대없음')).getByText('미설정')).toBeVisible();
 
     await pickZoneFilter('America/Vancouver');
