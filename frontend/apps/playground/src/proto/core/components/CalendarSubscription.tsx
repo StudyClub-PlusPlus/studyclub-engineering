@@ -15,6 +15,7 @@ const screenLabels = {
   error: { ko: '연동 실패', en: 'Connection failed' },
   success: { ko: '연동 완료', en: 'Connection complete' },
   connected: { ko: '연동 중 · 해제 안내', en: 'Connected · disconnect options' },
+  revoked: { ko: '연동 후 권한 취소', en: 'Access revoked after connection' },
   disconnectError: { ko: '연동 해제 실패', en: 'Disconnect failed' },
   disconnected: { ko: '연동 해제 완료', en: 'Disconnect complete' },
   reconnected: { ko: '재연동 완료', en: 'Reconnected' },
@@ -23,6 +24,20 @@ const screenLabels = {
 type CalendarExample = keyof typeof screenLabels;
 type Step = CalendarExample | 'closed';
 type CalendarProps = { studies: Study[]; locale: Locale };
+type Subscription = 'new' | 'connected' | 'revoked' | 'disconnected';
+
+const subscriptionByExample: Record<CalendarExample, Subscription> = {
+  review: 'new',
+  cancelled: 'new',
+  denied: 'new',
+  error: 'new',
+  success: 'connected',
+  connected: 'connected',
+  revoked: 'revoked',
+  disconnectError: 'connected',
+  disconnected: 'disconnected',
+  reconnected: 'connected',
+};
 
 function isCalendarExample(value: string | null): value is CalendarExample {
   return value !== null && Object.hasOwn(screenLabels, value);
@@ -36,7 +51,7 @@ export function CalendarSubscription(props: CalendarProps) {
 
 function CalendarDialog({ studies, locale, example }: CalendarProps & { example: CalendarExample | null }) {
   const [step, setStep] = useState<Step>(example ?? 'closed');
-  const [subscribed, setSubscribed] = useState(false);
+  const [subscription, setSubscription] = useState<Subscription>(subscriptionByExample[example ?? 'review']);
   const en = locale === 'en';
   const title = en ? 'Connect Google Calendar' : '구글 캘린더 연동';
   const connected = step === 'connected';
@@ -45,12 +60,12 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
   const summary = review || connected ? calendarSummary(studies, locale, connected) : null;
 
   function open() {
-    setStep(example ?? (subscribed ? 'connected' : 'review'));
+    setStep(subscription === 'connected' || subscription === 'revoked' ? subscription : 'review');
   }
 
   function updateSubscription(next: boolean) {
-    if (!example) setSubscribed(next);
-    setStep(next ? 'success' : 'disconnected');
+    setStep(next ? (subscription === 'new' ? 'success' : 'reconnected') : 'disconnected');
+    setSubscription(next ? 'connected' : 'disconnected');
   }
 
   return (
@@ -76,7 +91,10 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
               value={step}
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                if (isCalendarExample(value)) setStep(value);
+                if (isCalendarExample(value)) {
+                  setStep(value);
+                  setSubscription(subscriptionByExample[value]);
+                }
               }}
             >
               {Object.entries(screenLabels).map(([value, label]) => (
@@ -126,6 +144,24 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
                 {en ? 'Disconnect' : '연동 해제'}
               </Button>
             )}
+          </>
+        )}
+        {step === 'revoked' && (
+          <>
+            <div role='status'>
+              <p className='flex items-center gap-2 type-title-md'>
+                <CircleAlert size={20} className='shrink-0 text-warning-700' aria-hidden='true' />
+                {en ? 'Your Google Calendar connection was lost.' : 'Google 캘린더 연결이 끊어졌어요.'}
+              </p>
+              <p className='mt-2 break-keep type-body-sm text-fg-secondary'>
+                {en
+                  ? 'Reconnect to keep your study schedule up to date.'
+                  : '스터디 일정을 계속 반영하려면 다시 연동해 주세요.'}
+              </p>
+            </div>
+            <Button className='mt-5 w-full' onClick={() => updateSubscription(true)}>
+              {en ? 'Reconnect' : '다시 연동하기'}
+            </Button>
           </>
         )}
         {failed && (
