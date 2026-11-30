@@ -20,6 +20,12 @@
       "name": "calendar-denied",
       "title": "권한 거절 후 연동 안내",
       "path": "/proto/core/ko/my/joined?calendarExample=denied"
+    },
+    {
+      "story": "crew-joined-studies",
+      "name": "calendar-revoked",
+      "title": "연동 후 Google 권한 취소와 재연동 안내",
+      "path": "/proto/core/ko/my/joined?calendarExample=revoked"
     }
   ]
 }
