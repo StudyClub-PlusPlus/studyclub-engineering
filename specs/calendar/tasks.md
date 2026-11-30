@@ -19,7 +19,7 @@
 
 ## Phase 1: Infrastructure (domain · DB)
 
-- [ ] T010 `backend/domain/src/main/resources/db/migration/V{n}__create_calendar_connection.sql` — `CALENDAR_CONNECTION` · `CALENDAR_EVENT_LINK`, 유일 제약·인덱스
+- [ ] T010 `backend/domain/src/main/resources/db/migration/V{n}__create_calendar_connection.sql` — `CALENDAR_CONNECTION`(`CONNECT_STARTED_AT` · `SYNC_LOCKED_UNTIL` 포함) · `CALENDAR_EVENT_LINK`, 유일 제약 · 인덱스
 - [ ] T011 `domain/calendar/CalendarConnection.java` · `CalendarEventLink.java` (`BaseEntity` 상속, setter 없음, 상태 전이 메서드)
 - [ ] T012 [P] `domain/calendar/CalendarConnectionRepository.java`
 - [ ] T013 [P] 포트 `domain/calendar/CalendarGateway.java` · `CalendarTargetReader.java`
@@ -39,18 +39,18 @@
 - [ ] T031 `api/calendar/CalendarTargetReaderImpl.java` — 대상 스터디·회차 쿼리 (`my-studies` relation 판정 재사용, N+1 없음)
 - [ ] T032 `api/calendar/CalendarEventTitle.java` + 단위 테스트 (킥오프 · 중복 문구 · 회차 제목 없음. PRD 예시를 케이스로)
 - [ ] T033 `api/calendar/CalendarSyncService.java` — `reconcile` (D−L · D∩L · L−D, 해시, 잠금) + 단위 테스트
-- [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization · connect · disconnect
+- [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization · connect(임대 획득, 토큰 `PENDING` 저장, batch 등록, 예산) · disconnect(메모리 토큰 폐기, 임대 무시)
 - [ ] T035 `api/calendar/CalendarConnectionController.java` (`@RequireOnboarding`)
-- [ ] T036 통합 테스트 — 성공(신규·재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동 409 · Google 실패 503 + `PENDING` 보존 + 재시도 중복 없음 · 해제 멱등 204 · 401 · 403 · 남의 연동 비노출
+- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/임대 경합 409 · Google 실패 · 예산 초과 503 + `PENDING` + 토큰 보존 + 재시도 중복 없음 · 해제 멱등 204 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · 401 · 403 · 남의 연동 비노출
 - [ ] T037 [P] SecurityConfig 변경 없음 확인 (기본 인증 필요)
 
 ## Phase 4: 자동 반영
 
 - [ ] T040 `study_meeting.changed` 이벤트 정의 + 사이트·백오피스 회차 생성·수정·삭제 서비스에서 발행 (`StudyMeetingService` · `AdminStudyMeetingController` 경로)
 - [ ] T041 `CalendarSyncListener` — 회차 변경 · `study_participant.joined` · `withdrawn` 구독 (`AFTER_COMMIT` · `@Async` · `fallbackExecution`, 다른 빈)
-- [ ] T042 주기 대조 스케줄러 (실행 중 건너뜀, 개별 연동 실패 격리, 토큰 `invalid_grant` → `REVOKED`)
+- [ ] T042 주기 대조 스케줄러 (임대 획득 실패 시 건너뜀, 개별 연동 실패 격리, 토큰 `invalid_grant` → `REVOKED`, `PENDING` 이어서 등록 → `CONNECTED` 승격 + `calendar.connected` 한 번, 24시간 지난 `PENDING` 정리)
 - [ ] T043 통합 테스트 — 회차 추가·시간 변경이 연동에 반영 / 해시 같으면 Google 미호출 / 삭제·명부 이탈·반 이동 시 구글 일정과 대응 기록 삭제(404·410 은 성공, 결정 12) / 주기 대조가 유실을 메움
-- [ ] T044 `AccountDeletionService` 에 연동 삭제 단계 + 테스트, [user-leave](../user-leave/spec.md) 스펙 한 줄
+- [ ] T044 `AccountDeletionService` 에 연동 삭제 단계 (삭제 전 토큰 복호화 → 커밋 뒤 폐기) + 테스트, [user-leave](../user-leave/spec.md) 스펙 한 줄
 
 ## Phase 5: 계측
 
