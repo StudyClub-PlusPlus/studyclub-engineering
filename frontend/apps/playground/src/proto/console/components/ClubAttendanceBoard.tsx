@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { ClubPasteDialog } from '@console/components/ClubPasteDialog';
 import { ATTENDANCE_STATUSES, STATUS_LABEL, shortDate, type ClubBook, type ClubMember } from '@console/lib/clubs';
 import type { AttendanceStatus } from '@studyclub/types';
 import { Button, Checkbox, Modal, Select, SelectionCount, TableActionBar } from '@studyclub/ui';
-import { ClipboardPaste } from 'lucide-react';
+import { MessageSquareText } from 'lucide-react';
 
 import { ClubBoard, editableCell, monthDays, setCell } from '@/proto/club/ClubBoard';
 import type { ClubSheet } from '@/proto/club/sheet';
@@ -23,7 +23,7 @@ function changedCount(a: ClubBook, b: ClubBook): number {
 
 /**
  * 운영 콘솔 › 스터디 상세(클럽 기수) › 출석 — **구글 시트를 대신하는 출석부.**
- * 사용자 사이트 출석 탭과 같은 판(`ClubBoard`)에 캡틴 도구를 얹는다: 시트에서 붙여넣기 · 고르기 · 일괄 변경 · 참여 중단.
+ * 사용자 사이트 출석 탭과 같은 판(`ClubBoard`)에 캡틴 도구를 얹는다: 디스코드 댓글 붙여넣기 · 고르기 · 일괄 변경 · 참여 중단.
  *
  * 칸을 눌러도 저장하지 않는다. 여러 칸을 고친 뒤 「저장」으로 한 번에 반영한다 (스터디 출석부와 같다).
  *
@@ -65,6 +65,13 @@ export function ClubAttendanceBoard({
   const selected = active.filter((m) => picked.has(m.id));
   const view: ClubSheet = { ...sheet, book: draft };
 
+  // 다른 달(1주차 앞 · 마지막 주 뒤)은 다른 기수다 — 건너뛴다
+  const month = today.slice(0, 7);
+  const pasteEditable = useCallback(
+    (m: ClubMember, day: string) => day.slice(0, 7) === month && editableCell(sheet, m, day),
+    [month, sheet],
+  );
+
   function applyBulk(v: string) {
     let b = draft;
     for (const m of selected)
@@ -90,10 +97,10 @@ export function ClubAttendanceBoard({
             data-anno='clubbook:1-1'
             size='sm'
             variant='secondary'
-            leadingIcon={<ClipboardPaste size={14} />}
+            leadingIcon={<MessageSquareText size={14} />}
             onClick={() => setPasteOpen(true)}
           >
-            시트에서 붙여넣기
+            디스코드 댓글 붙여넣기
           </Button>
         }
         actionBar={
@@ -218,8 +225,10 @@ export function ClubAttendanceBoard({
 
       <ClubPasteDialog
         open={pasteOpen}
-        days={past}
+        today={today}
         members={members}
+        book={draft}
+        editable={pasteEditable}
         onClose={() => setPasteOpen(false)}
         onApply={(cells) => {
           let b = draft;
