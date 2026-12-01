@@ -48,6 +48,14 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
         response: { errorCode: 'STUDY_WITHDRAWN', errorMessage: '참여 중단된 스터디는 다시 신청할 수 없어요.' },
       },
       {
+        label: '신청 폼 변경됨',
+        status: 409,
+        response: {
+          errorCode: 'APPLICATION_FORM_CHANGED',
+          errorMessage: '신청 폼이 변경되었습니다. 변경된 질문을 확인해 주세요.',
+        },
+      },
+      {
         label: '서버 오류',
         status: 500,
         response: { errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류가 발생했습니다.' },
