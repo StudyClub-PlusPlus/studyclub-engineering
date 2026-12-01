@@ -1,7 +1,6 @@
 {
   "shots": [
     { "story": "captain-club-monthly-attendance", "name": "club-book", "title": "클럽 출석부 — 얼리버드", "path": "/proto/console/studies/11?tab=attendance" },
-    { "story": "captain-club-monthly-attendance", "name": "club-book-paste", "title": "디스코드 댓글 붙여넣기", "path": "/proto/console/studies/11?tab=attendance", "click": ["디스코드 댓글 붙여넣기"] },
     { "story": "captain-club-monthly-attendance", "name": "club-book-mobile", "title": "클럽 출석부 — 휴대폰", "path": "/proto/console/studies/11?tab=attendance", "viewport": "mobile" }
   ]
 }

@@ -1,13 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
-import { ClubPasteDialog } from '@console/components/ClubPasteDialog';
 import { ATTENDANCE_STATUSES, STATUS_LABEL, shortDate, type ClubBook, type ClubMember } from '@console/lib/clubs';
 import type { AttendanceStatus } from '@studyclub/types';
 import { Button, Checkbox, Modal, Select, SelectionCount, TableActionBar } from '@studyclub/ui';
-import { MessageSquareText } from 'lucide-react';
 
 import { ClubBoard, editableCell, monthDays, setCell } from '@/proto/club/ClubBoard';
 import type { ClubSheet } from '@/proto/club/sheet';
@@ -23,7 +21,7 @@ function changedCount(a: ClubBook, b: ClubBook): number {
 
 /**
  * 운영 콘솔 › 스터디 상세(클럽 기수) › 출석 — **구글 시트를 대신하는 출석부.**
- * 사용자 사이트 출석 탭과 같은 판(`ClubBoard`)에 캡틴 도구를 얹는다: 디스코드 댓글 붙여넣기 · 고르기 · 일괄 변경 · 참여 중단.
+ * 사용자 사이트 출석 탭과 같은 판(`ClubBoard`)에 캡틴 도구를 얹는다: 고르기 · 일괄 변경 · 참여 중단.
  *
  * 칸을 눌러도 저장하지 않는다. 여러 칸을 고친 뒤 「저장」으로 한 번에 반영한다 (스터디 출석부와 같다).
  *
@@ -51,7 +49,6 @@ export function ClubAttendanceBoard({
   const [saving, setSaving] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkDay, setBulkDay] = useState(today);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [reinstate, setReinstate] = useState<ClubMember | null>(null);
 
@@ -64,13 +61,6 @@ export function ClubAttendanceBoard({
   const active = members.filter((m) => !m.leftOn);
   const selected = active.filter((m) => picked.has(m.id));
   const view: ClubSheet = { ...sheet, book: draft };
-
-  // 다른 달(1주차 앞 · 마지막 주 뒤)은 다른 기수다 — 건너뛴다
-  const month = today.slice(0, 7);
-  const pasteEditable = useCallback(
-    (m: ClubMember, day: string) => day.slice(0, 7) === month && editableCell(sheet, m, day),
-    [month, sheet],
-  );
 
   function applyBulk(v: string) {
     let b = draft;
@@ -92,17 +82,6 @@ export function ClubAttendanceBoard({
         sheet={view}
         title={`${Number(today.slice(5, 7))}월 출석부`}
         note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
-        toolbar={
-          <Button
-            data-anno='clubbook:1-1'
-            size='sm'
-            variant='secondary'
-            leadingIcon={<MessageSquareText size={14} />}
-            onClick={() => setPasteOpen(true)}
-          >
-            디스코드 댓글 붙여넣기
-          </Button>
-        }
         actionBar={
           <TableActionBar
             position='top'
@@ -220,24 +199,6 @@ export function ClubAttendanceBoard({
           cell: 'clubbook:3-4',
           total: 'clubbook:3-5',
           counts: 'clubbook:3-6',
-        }}
-      />
-
-      <ClubPasteDialog
-        open={pasteOpen}
-        today={today}
-        members={members}
-        book={draft}
-        editable={pasteEditable}
-        onClose={() => setPasteOpen(false)}
-        onApply={(cells) => {
-          let b = draft;
-          for (const c of cells) {
-            const m = members.find((x) => x.id === c.id);
-            if (m && editableCell(sheet, m, c.day)) b = setCell(b, c.id, c.day, c.status);
-          }
-          setDraft(b);
-          setPasteOpen(false);
         }}
       />
 
