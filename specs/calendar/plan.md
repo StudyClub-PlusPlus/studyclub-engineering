@@ -30,7 +30,7 @@ A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는
 | 스케줄러 | 기존 cleanup 스케줄러 패턴 재사용. 실행 중이면 건너뜀 | 새 인프라(큐) 없음 |
 | 목표 집합 계산 | `my-studies` 의 `relation` 판정과 같은 메서드를 재사용, 쿼리는 연동 전체를 한 번에 (연동 계정 ID 묶음 → 회차 IN) | N+1 방지. 같은 판정을 두 곳에서 구현하지 않는다 |
 | 연동하기 처리 | 접수 후 비동기. 요청 안에서는 코드 교환 · 계정 확인까지만 하고 202. 일정은 하나씩 등록, 복구 가능 오류는 `PENDING` 유지 + 15분 주기 대조가 재시도, 복구 불가 · 24시간 초과는 `FAILED` | spec 결정 4 · 11 · 19. 결정적 일정 ID 와 토큰 보존으로 동의 반복 없이 수렴한다 |
-| 토큰 폐기 | 이벤트가 아니라 서비스가 복호화한 토큰을 메모리로 커밋 뒤 호출에 직접 넘김 (해제 · 탈퇴) | spec 결정 9. 이벤트에는 토큰을 싣지 못한다 ([domain-events](../domain-events/spec.md)). 폐기 실패는 삼킨다 |
+| 토큰 폐기 | 해제 요청 안에서 동기 호출(제한 시간 잠정 5초). 성공이면 해제 완료, 실패면 연동 유지. 탈퇴는 요청 뒤 최선 노력. 둘 다 메모리의 토큰을 직접 넘김 | spec 결정 9. 늦은 폐기가 새 연결을 취소하는 경쟁을 없앤다. 이벤트에는 토큰을 싣지 못한다 ([domain-events](../domain-events/spec.md)) |
 | 삭제된 일정 | 끝나지 않은 `L − D` 는 Google 일정을 지운다 (404·410 은 성공) | spec 결정 12 |
 | 회차 제목 규칙 | 서버에 한 곳(`CalendarEventTitle`)만 둔다. FE(B 버튼)는 이미 같은 규칙을 가진다 | 두 곳이 어긋나지 않게 테스트 케이스를 공유 (PRD 의 예시 값을 양쪽 테스트에 넣는다) |
 
@@ -50,7 +50,7 @@ A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는
 2. 도메인: `CalendarConnection` 상태 전이 + 단위 테스트, `CalendarGateway` 포트, `CalendarTargetReader` 포트
 3. 인프라: `TokenCipher`, `StateSigner`, `GoogleCalendarClient`(토큰 교환·캘린더·일정·폐기) — 설정이 비면 `EXTERNAL_SERVICE_ERROR`
 4. 서비스: `CalendarConnectionService`(authorization · connect · disconnect · status), `CalendarSyncService.reconcile`
-5. 컨트롤러 + DTO + 오류 코드 3종 (`CALENDAR_AUTHORIZATION_INVALID` · `CALENDAR_SCOPE_MISSING` · `CALENDAR_ALREADY_CONNECTED`) + SecurityConfig(인증 필요: 기본값이라 변경 없음 확인)
+5. 컨트롤러 + DTO + 오류 코드 4종 (`CALENDAR_AUTHORIZATION_INVALID` · `CALENDAR_SCOPE_MISSING` · `CALENDAR_ALREADY_CONNECTED` · `CALENDAR_OPERATION_IN_PROGRESS`) + SecurityConfig(인증 필요: 기본값이라 변경 없음 확인)
 6. 신호: `study_meeting.changed` 발행(회차 생성·수정·삭제 서비스, 같은 트랜잭션) + 구독자 `CalendarSyncListener`(AFTER_COMMIT · @Async · fallbackExecution). 기존 `study_participant.joined` · `withdrawn` 구독 추가
 7. 주기 대조 스케줄러: 시도 번호가 달라진 작업은 폐기, 개별 연동 실패 격리, 복구 가능 오류는 `PENDING` 유지 후 재시도, 복구 불가 오류 · 24시간 초과는 `FAILED`, 전부 등록되면 `CONNECTED` 승격
 8. 탈퇴 연동: `AccountDeletionService` 단계에 연동 행·대응 기록 삭제 + 폐기 시도 ([user-leave](../user-leave/spec.md) 한 줄)

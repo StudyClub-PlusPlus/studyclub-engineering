@@ -19,7 +19,7 @@
 
 ## Phase 1: Infrastructure (domain · DB)
 
-- [ ] T010 `backend/domain/src/main/resources/db/migration/V{n}__create_calendar_connection.sql` — `CALENDAR_CONNECTION`(`CONNECT_STARTED_AT` · `ATTEMPT_NO` · `ATTEMPT_RECONNECT` 포함) · `CALENDAR_EVENT_LINK`, 유일 제약 · 인덱스
+- [ ] T010 `backend/domain/src/main/resources/db/migration/V{n}__create_calendar_connection.sql` — `CALENDAR_CONNECTION`(`CONNECT_STARTED_AT` · `ATTEMPT_NO` · `ATTEMPT_RECONNECT` · `DISCONNECTING_SINCE` 포함) · `CALENDAR_EVENT_LINK`, 유일 제약 · 인덱스
 - [ ] T011 `domain/calendar/CalendarConnection.java` · `CalendarEventLink.java` (`BaseEntity` 상속, setter 없음, 상태 전이 메서드)
 - [ ] T012 [P] `domain/calendar/CalendarConnectionRepository.java`
 - [ ] T013 [P] 포트 `domain/calendar/CalendarGateway.java` · `CalendarTargetReader.java`
@@ -33,7 +33,7 @@
 - [ ] T022 `api/calendar/GoogleCalendarClient.java` — `calendars.get/insert` · `events.insert/patch/delete`, 429/5xx 백오프
 - [ ] T022a `api/calendar/GoogleCalendarOAuthClient.java` — 코드 교환 · 리프레시 · `revoke` · userinfo. 캘린더 전용 설정(`GOOGLE_CALENDAR_*`)이 없으면 `EXTERNAL_SERVICE_ERROR`. 기존 `GoogleOAuthClient` 와 설정 · 빈을 공유하지 않는다
 - [ ] T022b [P] 설정: `application.yml` · `.env.example` · `docker-compose.yml` · 배포 워크플로 시크릿 참조에 `GOOGLE_CALENDAR_CLIENT_ID/SECRET/REDIRECT_URI` 추가 (값은 레포에 없음, 로컬은 비워 둔다)
-- [ ] T023 `ErrorCode` 에 `CALENDAR_AUTHORIZATION_INVALID`(400) · `CALENDAR_SCOPE_MISSING`(400) · `CALENDAR_ALREADY_CONNECTED`(409)
+- [ ] T023 `ErrorCode` 에 `CALENDAR_AUTHORIZATION_INVALID`(400) · `CALENDAR_SCOPE_MISSING`(400) · `CALENDAR_ALREADY_CONNECTED`(409) · `CALENDAR_OPERATION_IN_PROGRESS`(409)
 
 ## Phase 3: 연동 API (GET · POST authorization · POST · DELETE /api/me/calendar-connection)
 
@@ -41,9 +41,9 @@
 - [ ] T031 `api/calendar/CalendarTargetReaderImpl.java` — 대상 스터디·회차 쿼리 (`my-studies` relation 판정 재사용, N+1 없음)
 - [ ] T032 `api/calendar/CalendarEventTitle.java` + 단위 테스트 (킥오프 · 중복 문구 · 회차 제목 없음. PRD 예시를 케이스로)
 - [ ] T033 `api/calendar/CalendarSyncService.java` — `reconcile` (D−L · D∩L · L−D, 해시, `ATTEMPT_NO` 조건부 저장) + 단위 테스트
-- [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization · connect(코드 교환 · 계정 확인 후 `PENDING` 저장, 202 접수, 비동기 작업 시작) · disconnect(메모리 토큰 폐기, 시도 번호 증가로 진행 중 작업 무효화)
+- [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization(`CONNECTED` · `PENDING` · `DISCONNECTING` 이면 409) · connect(코드 교환 · 계정 확인 후 `PENDING` 저장, 202 접수, 비동기 작업 시작) · disconnect(`DISCONNECTING` 표시, 이 요청 안에서 메모리 토큰으로 구글 폐기, 성공 시 `DISCONNECTED`, 실패 시 `CONNECTED` 복귀 + 503, 시도 번호 증가로 진행 중 작업 무효화)
 - [ ] T035 `api/calendar/CalendarConnectionController.java` (`@RequireOnboarding`)
-- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/진행 중 409 · 시도 번호 경합(해제 중 완료, 재연동 뒤 이전 작업 완료)에서 늦은 작업이 `CONNECTED` 를 만들지 못하고 이벤트도 없음 · 접수 202 와 처리 중 `GET`(`PENDING`) · Google 실패는 `PENDING` 유지 + 토큰 보존 + 재시도 중복 없음 · 복구 불가 오류 · 24시간 초과는 `FAILED` 이고 자동 완료 없음 · 코드 교환 실패는 503 이고 작업이 시작되지 않음 · 해제 멱등 204 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · `GET` 상태별 `status` · `actions` (`NOT_CONNECTED` 와 `REVOKED` 구분) · 401 · 403 · 남의 연동 비노출
+- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/진행 중 409 · 시도 번호 경합(해제 중 완료, 재연동 뒤 이전 작업 완료)에서 늦은 작업이 `CONNECTED` 를 만들지 못하고 이벤트도 없음 · 접수 202 와 처리 중 `GET`(`PENDING`) · Google 실패는 `PENDING` 유지 + 토큰 보존 + 재시도 중복 없음 · 복구 불가 오류 · 24시간 초과는 `FAILED` 이고 자동 완료 없음 · 코드 교환 실패는 503 이고 작업이 시작되지 않음 · 해제 멱등(연동 중이 아니면 200) · 폐기 실패 · 시간 초과 503 + `CONNECTED` 유지 · `DISCONNECTING` 중 인증 시작 · 연동하기 409 · 중단된 `DISCONNECTING` 은 `CONNECTED` 취급 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · `GET` 상태별 `status` · `actions` (`NOT_CONNECTED` 와 `REVOKED` 구분) · 401 · 403 · 남의 연동 비노출
 - [ ] T037 [P] SecurityConfig 변경 없음 확인 (기본 인증 필요)
 
 ## Phase 4: 자동 반영
