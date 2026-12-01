@@ -30,8 +30,8 @@
 |--------|------|------|------|------|
 | GET | /api/me/calendar-connection | 연동 상태 · 연동할(연동 중인) 스터디 · 일정 수 · 연동 계정 | O | 스펙작성중 |
 | POST | /api/me/calendar-connection/authorization | Google 동의 화면 주소와 `state` 만들기 | O | 스펙작성중 |
-| POST | /api/me/calendar-connection | 인가 코드를 받아 연동: 토큰 교환 → 전용 캘린더 만들기·재사용 → 대상 회차 등록 | O | 스펙작성중 |
-| DELETE | /api/me/calendar-connection | 연동 해제: 동기화 중지. Google 에 이미 만든 캘린더·일정은 그대로 | O | 스펙작성중 |
+| POST | /api/me/calendar-connection | 인가 코드로 연동을 접수(202): 코드 교환 · 계정 확인 뒤 `PENDING` 으로 저장. 캘린더 준비와 일정 등록은 작업이 이어서 한다 | O | 스펙작성중 |
+| DELETE | /api/me/calendar-connection | 연동 해제: `DISCONNECTING` 표시 후 요청 안에서 구글 토큰 폐기까지 끝낸다. Google 에 이미 만든 캘린더·일정은 그대로 | O | 스펙작성중 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
 

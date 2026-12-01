@@ -1,7 +1,7 @@
 # 구글 캘린더 연동 구현 계획
 
 > Spec: [spec.md](./spec.md) | 날짜: 2026-11-29
-> **2026-11-29: 미확정 1~9 · 11 은 결정됨.** PR #578 리뷰로 결정 4 · 9 · 11 을 고치고 결정 17(시도 번호) · 18(상태 응답) · 19(재시도 정책)를 더했다. 남은 것은 10(구글 클라우드 설정 · 구글 API 실제 호출 확인, 인프라)과 12(코드 교환 · 계정 확인 단계 실패의 즉시 실패 처리, 기획)이다. 10 의 ⑤(삭제한 일정 ID 재사용)는 일정 대응 코드를 쓰기 전에 확인한다 ([미확정과 결정](./spec.md#미확정과-결정))
+> **2026-11-29: 미확정 1~9 · 11 은 결정됨.** PR #578 리뷰로 결정 4 · 9 · 11 을 고치고 결정 17(시도 번호) · 18(상태 응답) · 19(재시도 정책) · 20(OAuth 클라이언트) · 21(캘린더 존재 확인) · 22(생성 결과 불명확) · 23(연동 시작 저장 순서)를 더했다. 남은 것은 10(구글 클라우드 설정 · 구글 API 실제 호출 확인, 인프라)과 12(코드 교환 · 계정 확인 단계 실패의 즉시 실패 처리, 기획)이다. 10 의 ⑤(삭제한 일정 ID 재사용)는 일정 대응 코드를 쓰기 전에 확인한다 ([미확정과 결정](./spec.md#미확정과-결정))
 
 ## 대상 엔드포인트
 
@@ -9,8 +9,8 @@
 |--------|------|------|
 | GET | /api/me/calendar-connection | 연동 상태 · 대상 스터디 · 일정 수 · 연동 계정 |
 | POST | /api/me/calendar-connection/authorization | 동의 화면 주소 + `state` |
-| POST | /api/me/calendar-connection | 코드 교환 → 캘린더 → 대상 일정 등록 |
-| DELETE | /api/me/calendar-connection | 해제 (멱등 204) |
+| POST | /api/me/calendar-connection | 연동 접수(202): 코드 교환 · 계정 확인 → `PENDING` 저장. 일정 등록은 비동기 작업 |
+| DELETE | /api/me/calendar-connection | 해제: `DISCONNECTING` 표시 + 요청 안 동기 폐기, 200 `{status}` (멱등) |
 
 내부(API 아님): `CalendarSyncService.reconcile(connectionId)`, 주기 대조 스케줄러, 동기화 신호 구독자.
 A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는 event-registration 상세 응답에 `myRegistration.canAddToCalendar` 한 필드를 더하고(스펙 반영 완료) 화면이 그 값으로 버튼을 그린다. B 는 변경 없음.
