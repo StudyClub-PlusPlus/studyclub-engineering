@@ -11,9 +11,21 @@
     },
     {
       "story": "crew-joined-studies",
+      "name": "calendar-pending",
+      "title": "캘린더 연동 처리 중 안내",
+      "path": "/proto/core/ko/my/joined?calendarExample=pending"
+    },
+    {
+      "story": "crew-joined-studies",
       "name": "calendar-connected",
       "title": "연동 계정과 해제 안내",
       "path": "/proto/core/ko/my/joined?calendarExample=connected"
+    },
+    {
+      "story": "crew-joined-studies",
+      "name": "calendar-disconnecting",
+      "title": "캘린더 해제 처리 중 안내",
+      "path": "/proto/core/ko/my/joined?calendarExample=disconnecting"
     },
     {
       "story": "crew-joined-studies",
