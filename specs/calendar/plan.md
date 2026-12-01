@@ -38,10 +38,10 @@ A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는
 [ddd-guide](../../docs/backend-development-guide/ddd-guide.md) 기준.
 
 - `CalendarConnection` (루트) → `CalendarConnectionRepository`
-  - 규칙은 엔티티에: `connect(...)` · `markPending()` · `disconnect()` · `revoke()` · `isConnected()` · `reconnectedWith(subject)`. setter 없음
+  - 규칙은 엔티티에: `connect(...)` · `markPending()` · `disconnect()` · `revoke()` · `statusView()` · `actions()` · `reconnectedWith(subject)`. setter 없음
   - `CalendarEventLink` 는 루트를 통해서만 (같은 애그리거트라 FK 허용)
 - 회차(`StudyMeeting`) · 명부(`StudyParticipant`) · 스터디 → **ID 참조**, 읽기 전용 쿼리 포트 `CalendarTargetReader` (domain 정의, api 구현). 연동 애그리거트가 회차를 소유하지 않는다
-- 판정 필드(`connected`, `studyCount`, `meetingCount`)는 `CalendarConnection.isConnected()` + `CalendarTargetReader` 결과로 한 서비스가 계산, 컨트롤러는 그대로 싣는다
+- 판정 필드(`status`, `actions`, `studyCount`, `meetingCount`)는 `CalendarConnection.statusView()` · `actions()` + `CalendarTargetReader` 결과로 한 서비스가 계산, 컨트롤러는 그대로 싣는다
 
 ## 구현 순서
 

@@ -24,7 +24,7 @@
 - [ ] T012 [P] `domain/calendar/CalendarConnectionRepository.java`
 - [ ] T013 [P] 포트 `domain/calendar/CalendarGateway.java` · `CalendarTargetReader.java`
 - [ ] T014 [P] `docs/erd/CALENDAR_CONNECTION.md` · `CALENDAR_EVENT_LINK.md` · `docs/erd/README.md` 행
-- [ ] T015 단위 테스트 `CalendarConnectionTest` — 상태 전이(PENDING→CONNECTED→DISCONNECTED→CONNECTED, REVOKED), `reconnectedWith`, 토큰 비움 규칙
+- [ ] T015 단위 테스트 `CalendarConnectionTest` — 상태 전이(PENDING→CONNECTED→DISCONNECTED→CONNECTED, REVOKED), `statusView()` · `actions()` 상태별 표(행 없음 · `DISCONNECTED` 는 `NOT_CONNECTED`), `reconnectedWith`, 토큰 비움 규칙
 
 ## Phase 2: Google 연결 (api)
 
@@ -41,7 +41,7 @@
 - [ ] T033 `api/calendar/CalendarSyncService.java` — `reconcile` (D−L · D∩L · L−D, 해시, 잠금) + 단위 테스트
 - [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization · connect(임대 획득, 토큰 `PENDING` 저장, batch 등록, 예산) · disconnect(메모리 토큰 폐기, 임대 무시)
 - [ ] T035 `api/calendar/CalendarConnectionController.java` (`@RequireOnboarding`)
-- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/임대 경합 409 · Google 실패 · 예산 초과 503 + `PENDING` + 토큰 보존 + 재시도 중복 없음 · 해제 멱등 204 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · 401 · 403 · 남의 연동 비노출
+- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/임대 경합 409 · Google 실패 · 예산 초과 503 + `PENDING` + 토큰 보존 + 재시도 중복 없음 · 해제 멱등 204 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · `GET` 상태별 `status` · `actions` (`NOT_CONNECTED` 와 `REVOKED` 구분) · 401 · 403 · 남의 연동 비노출
 - [ ] T037 [P] SecurityConfig 변경 없음 확인 (기본 인증 필요)
 
 ## Phase 4: 자동 반영
