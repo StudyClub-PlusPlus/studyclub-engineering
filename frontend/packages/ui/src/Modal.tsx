@@ -23,6 +23,8 @@ export interface ModalProps {
   /** 제목 오른쪽 — 닫기(X) 같은 헤더 액션. */
   headerEnd?: ReactNode;
   size?: 'md' | 'lg';
+  /** 처리 중 — 닫기(X)를 잠그고 Esc 로 닫지 않는다. 저장 · 적용을 보내 놓고 결과를 기다릴 때 */
+  busy?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -37,6 +39,7 @@ export function Modal({
   footer,
   headerEnd,
   size = 'md',
+  busy = false,
   children,
   className,
 }: ModalProps) {
@@ -46,6 +49,8 @@ export function Modal({
   // 입력 한 글자마다 아래 효과가 재실행돼 **포커스가 첫 요소로 튄다.** ref 로 최신 값만 참조한다.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +77,7 @@ export function Modal({
         // Next 앱은 React 이벤트를 document 에 달아 stopPropagation 으로는 이 리스너를 못 막는다
         if (e.defaultPrevented) return;
         e.preventDefault();
-        onCloseRef.current();
+        if (!busyRef.current) onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -133,8 +138,9 @@ export function Modal({
           <button
             type='button'
             onClick={onClose}
+            disabled={busy}
             aria-label='닫기'
-            className='-mr-1.5 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-control text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg'
+            className='-mr-1.5 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-control text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
           >
             <X size={18} />
           </button>
