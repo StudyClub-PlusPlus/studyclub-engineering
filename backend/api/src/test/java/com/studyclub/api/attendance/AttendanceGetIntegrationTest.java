@@ -364,8 +364,36 @@ class AttendanceGetIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 다른 분반 소속이면 403")
-    void otherGroupMemberGetsForbidden() {
+    @DisplayName("성공 - 같은 스터디의 다른 반 크루도 이 반 출석부를 본다")
+    void otherGroupMemberCanView() {
+        StudyGroup otherGroup =
+                studyGroupRepo.save(new StudyGroup(study.getId(), "수요반", null, "Asia/Seoul", 10));
+        studyParticipantRepo.save(
+                StudyParticipant.builder()
+                        .accountId(ACCOUNT_C_ID)
+                        .studyGroupId(otherGroup.getId())
+                        .studyId(study.getId())
+                        .participantRole(ParticipantRole.MEMBER)
+                        .status(ParticipantStatus.ACTIVE)
+                        .joinedAt(Instant.now().minus(7, ChronoUnit.DAYS))
+                        .build());
+
+        var response =
+                rest.exchange(
+                        "/api/me/studies/{studyId}/attendances?studyGroupId={groupId}",
+                        HttpMethod.GET,
+                        authenticatedRequest(ACCOUNT_C_ID),
+                        Map.class,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<?>) response.getBody().get("participants")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("실패 - 이 스터디 명부에 없으면 403")
+    void outsiderGetsForbidden() {
         var response =
                 rest.exchange(
                         "/api/me/studies/{studyId}/attendances?studyGroupId={groupId}",

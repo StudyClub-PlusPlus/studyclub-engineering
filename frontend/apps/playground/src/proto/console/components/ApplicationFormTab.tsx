@@ -48,6 +48,17 @@ function newQuestion(): ApplicationQuestion {
   return { id: `q${Date.now()}`, label: '', type: 'text', required: true };
 }
 
+const CHOICE_TYPES: ApplicationQuestionType[] = ['radio', 'checkbox', 'select'];
+
+/** 글 답과 선택 답이 결과 탭의 한 집계에 섞이지 않게, 답 모양이 바뀐 저장된 질문은 새 질문으로 저장한다. */
+function reassignIdsOnAnswerShapeChange(saved: ApplicationQuestion[], next: ApplicationQuestion[]) {
+  const savedChoice = new Map(saved.map((q) => [q.id, CHOICE_TYPES.includes(q.type)]));
+  return next.map((q, i) => {
+    const wasChoice = savedChoice.get(q.id);
+    return wasChoice === undefined || wasChoice === CHOICE_TYPES.includes(q.type) ? q : { ...q, id: `q${Date.now()}-${i}` };
+  });
+}
+
 function extrasOf(study: Study): ApplicationQuestion[] {
   return (study.applicationForm ?? []).filter((q) => q.id !== DISCORD_QUESTION.id);
 }
@@ -79,6 +90,7 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
     discordNickname: undefined as string | undefined,
   }));
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const savedQuestions = useRef(extrasOf(study));
 
   useEffect(() => {
     const live = readApplicantAccount();
@@ -179,7 +191,10 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
     setSaving(true);
     // TODO(api): PUT /api/admin/studies/{studyId}/application-form
     await new Promise((r) => setTimeout(r, 400));
-    onSave?.({ applicationForm: [DISCORD_QUESTION, ...questions], applicationFormTitle: formTitle, applicationFormDescription: formDescription });
+    const next = reassignIdsOnAnswerShapeChange(savedQuestions.current, questions);
+    savedQuestions.current = next;
+    setQuestions(next);
+    onSave?.({ applicationForm: [DISCORD_QUESTION, ...next], applicationFormTitle: formTitle, applicationFormDescription: formDescription });
     setSaving(false);
     setSaved(true);
   }
@@ -212,7 +227,8 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
         <DiscordNicknameField value={account.discordNickname} disabled />
       </section>
 
-      <div data-anno='form:3' className='flex justify-end'>
+      <div data-anno='form:3' className='flex items-center justify-between gap-3'>
+        <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>
         <Button data-anno='form:3-1' size='sm' variant='secondary' leadingIcon={<Plus size={15} />} onClick={add}>
           질문 추가
         </Button>

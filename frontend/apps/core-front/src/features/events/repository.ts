@@ -10,12 +10,12 @@ import {
 } from '@/features/events/response-schema';
 import { http } from '@/lib/http';
 
-export function fetchEventList() {
-  return http('/api/events', eventListSchema);
+export function fetchEventList(timeZone: string) {
+  return http(`/api/events?timeZone=${encodeURIComponent(timeZone)}`, eventListSchema);
 }
 
-export function fetchEventDetail(eventId: number) {
-  return http(`/api/events/${eventId}`, eventDetailSchema);
+export function fetchEventDetail(eventId: number, timeZone: string) {
+  return http(`/api/events/${eventId}?timeZone=${encodeURIComponent(timeZone)}`, eventDetailSchema);
 }
 
 export type SubmitEventRegistrationPayload = {

@@ -1,5 +1,9 @@
 'use client';
 
+import { useId, useState } from 'react';
+
+import { Button } from '@studyclub/ui';
+import { zoneLabel } from '@studyclub/utils';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import {
@@ -9,28 +13,27 @@ import {
   SkeletonBar,
   queryState,
 } from '@/features/dashboard/components/DashboardSection';
-import { TIME_ZONE_GROUP_LABEL, formatCount } from '@/features/dashboard/format';
-import type { ApiCrewTimezones, CrewTimeZoneGroupCode } from '@/features/dashboard/types';
+import { formatCount } from '@/features/dashboard/format';
+import type { ApiCrewTimezones } from '@/features/dashboard/types';
 
-const GROUP_COLOR: Record<CrewTimeZoneGroupCode, string> = {
-  KST: 'var(--color-primary-600)',
-  ET: 'var(--color-info-500)',
-  PT: 'var(--color-primary-300)',
-  UNKNOWN: 'var(--color-neutral-300)',
-};
+const colors = [
+  'var(--color-primary-600)',
+  'var(--color-info-500)',
+  'var(--color-primary-300)',
+  'var(--color-neutral-400)',
+  'var(--color-neutral-300)',
+];
+function label(code: string) {
+  return code === 'other' ? '기타' : code === 'unset' ? '미설정' : zoneLabel(code, 'ko');
+}
 
-/**
- * 크루 지역 분포 (화면 4). 활성 크루를 각자 **회원 설정 시간대**로 나눈다 — 보는 사람의 시간대와 상관없다.
- * 범례 순서는 KST → ET → PT → 미분류. 미분류가 0명이면 조각·범례를 숨긴다.
- * 비율은 그룹마다 따로 반올림한다 — 합이 100% 가 아니어도 맞추지 않는다 (spec 4).
- */
 export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTimezones>, 'data' | 'isError'> }) {
   const state = queryState(query);
   return (
-    <DashboardSection title='크루 지역 분포' note='회원 설정 시간대 기준'>
+    <DashboardSection title='활성 크루 시간대 분포' description='진행 중 스터디 참여자'>
       {state.status === 'loading' && (
-        <div className='flex min-h-32 items-center gap-4'>
-          <SkeletonBar className='h-28 w-28 rounded-full' />
+        <div className='flex min-h-32 flex-col gap-4'>
+          <SkeletonBar className='h-[120px] w-[120px] self-center rounded-full' />
           <span className='sr-only'>불러오는 중</span>
         </div>
       )}
@@ -46,17 +49,22 @@ export function CrewRegionCard({ query }: { query: Pick<UseQueryResult<ApiCrewTi
 }
 
 function RegionDonut({ data }: { data: ApiCrewTimezones }) {
-  const groups = data.timeZoneGroups.filter((g) => g.code !== 'UNKNOWN' || g.count > 0);
+  const groups = data.timeZoneGroups.filter((g) => g.count > 0);
+  const [expanded, setExpanded] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const detailsId = useId();
+  const summaryId = useId();
+  const other = groups.find((g) => g.code === 'other');
   const R = 56;
   const C = 2 * Math.PI * R;
   let offset = 0;
 
   return (
-    <div className='flex min-h-32 flex-wrap items-center gap-4'>
+    <div className='flex flex-col gap-4'>
       {/* 수치는 범례가 글자로 말한다 — 도넛은 모양만 */}
-      <svg viewBox='0 0 140 140' className='h-28 w-28 shrink-0 -rotate-90' aria-hidden='true'>
+      <svg viewBox='0 0 140 140' className='h-[120px] w-[120px] shrink-0 self-center -rotate-90' aria-hidden='true'>
         <circle cx='70' cy='70' r={R} fill='none' stroke='var(--color-surface-2)' strokeWidth='20' />
-        {groups.map((g) => {
+        {groups.map((g, i) => {
           const length = (g.count / data.totalCrew) * C;
           const slice = (
             <circle
@@ -65,7 +73,7 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
               cy='70'
               r={R}
               fill='none'
-              stroke={GROUP_COLOR[g.code]}
+              stroke={colors[i]}
               strokeWidth='20'
               strokeDasharray={`${length} ${C - length}`}
               strokeDashoffset={-offset}
@@ -76,32 +84,80 @@ function RegionDonut({ data }: { data: ApiCrewTimezones }) {
         })}
       </svg>
 
-      {/* 좁으면 범례를 도넛 아래로 내린다 — 지역 이름·비율·인원 한 줄을 자르지 않는다 */}
-      <ul className='flex min-w-48 flex-1 flex-col gap-2.5'>
-        {groups.map((g) => {
-          const label = TIME_ZONE_GROUP_LABEL[g.code] ?? { region: g.code };
+      {/* Playground와 같이 도넛 아래에 시간대·비율·인원 목록을 표시한다. */}
+      <ul className='flex min-w-0 flex-col gap-2.5'>
+        {groups.map((g, i) => {
           return (
-            <li key={g.code} className='flex items-center gap-2.5'>
+            <li key={g.code} className='relative flex items-center gap-2.5'>
               <span
                 aria-hidden='true'
                 className='h-2.5 w-2.5 shrink-0 rounded-full'
-                style={{ background: GROUP_COLOR[g.code] ?? GROUP_COLOR.UNKNOWN }}
+                style={{ background: colors[i] }}
               />
-              {/* 지역 이름과 시간대는 한 덩어리다 */}
-              <span className='flex-1 whitespace-nowrap type-label-lg text-fg'>
-                {label.region}
-                {label.zone && <span className='ml-1.5 type-label-sm text-fg-muted'>{label.zone}</span>}
-              </span>
-              <span className='tnum shrink-0 type-label-lg text-fg'>
+              {g.code === 'other' ? (
+                <span
+                  className='flex-1'
+                  onMouseEnter={() => setShowSummary(true)}
+                  onMouseLeave={() => setShowSummary(false)}
+                >
+                  <Button
+                    variant='tertiary'
+                    size='md'
+                    className='min-h-8 min-w-0 px-0 text-fg'
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    aria-describedby={showSummary ? summaryId : undefined}
+                    onFocus={() => setShowSummary(true)}
+                    onBlur={() => setShowSummary(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') setShowSummary(false);
+                    }}
+                    onClick={() => {
+                      setExpanded(!expanded);
+                      setShowSummary(false);
+                    }}
+                  >
+                    기타 {expanded ? '⌃' : '⌄'}
+                  </Button>
+                  {showSummary && (
+                    <span
+                      id={summaryId}
+                      role='tooltip'
+                      className='absolute bottom-full left-0 z-10 mb-1 rounded-control border border-border bg-surface-raised px-3 py-2 type-label-sm shadow-lg'
+                    >
+                      {formatCount(g.count)}명 · {g.percentage == null ? '—' : Math.round(g.percentage) + '%'} ·{' '}
+                      {g.breakdown?.length ?? 0}개 시간대
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className='min-w-0 flex-1 break-keep type-label-lg text-fg'>{label(g.code)}</span>
+              )}
+              <span className='tnum w-10 shrink-0 whitespace-nowrap text-right type-label-lg text-fg'>
                 {g.percentage === null ? '—' : `${Math.round(g.percentage)}%`}
               </span>
-              <span className='tnum w-14 shrink-0 text-right type-label-sm text-fg-muted'>
+              <span className='tnum w-12 shrink-0 whitespace-nowrap text-right type-label-sm text-fg-muted'>
                 {formatCount(g.count)}명
               </span>
             </li>
           );
         })}
       </ul>
+      {expanded && other && (
+        <ul id={detailsId} className='flex flex-col gap-2 border-t border-border pt-3' aria-label='기타 시간대 상세'>
+          {other.breakdown?.map((row) => (
+            <li key={row.code} className='flex items-center gap-2.5 type-label-sm'>
+              <span className='min-w-0 flex-1 break-keep text-fg-secondary'>{label(row.code)}</span>
+              <span className='tnum w-10 shrink-0 whitespace-nowrap text-right'>
+                {row.percentage == null ? '—' : Math.round(row.percentage) + '%'}
+              </span>
+              <span className='tnum w-12 shrink-0 whitespace-nowrap text-right text-fg-muted'>
+                {formatCount(row.count)}명
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

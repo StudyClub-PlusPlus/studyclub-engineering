@@ -11,6 +11,7 @@ import { ApplyButton } from '@/features/applications/ApplyButton';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useStudyDetail } from '@/features/studies/queries';
 import { recruitBadge, studyStartValue, studyTimezoneLabel, toISODate } from '@/features/studies/recruit';
+import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
 import { JsonLd, breadcrumbJsonLd, courseJsonLd } from '@/lib/jsonld';
@@ -21,6 +22,7 @@ import { SITE_URL } from '@/lib/seo';
 export function StudyDetailView({ id, locale, initial }: { id: number; locale: Locale; initial?: Study | null }) {
   const { data: study, error, isPending } = useStudyDetail(id, initial);
 
+  const now = useDeadlineClock(study?.recruitDeadlineAt);
   if (isPending) {
     return (
       <div className={`${PAGE} py-20 text-center type-body-sm text-fg-muted`}>
@@ -56,17 +58,33 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
 
   const rec = study.recruitment;
   const { icon: CategoryIcon, label: categoryLabel } = categoryMeta(study.category);
-  const deadline = toISODate(rec?.deadline);
+  const deadline = study.deadlineLabel ?? toISODate(rec?.deadline);
   const { background, ink } = categoryTint(study.category);
   const artUrl = study.image ?? categoryArtUrl(study.category);
-  const badge = recruitBadge(study, locale);
+  const badge = recruitBadge(study, locale, now);
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양(ui 스킬 §3 일관성)
   const facts = [
-    ...(study.schedule ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }] : []),
-    { icon: Globe, label: t({ ko: '시간대', en: 'Time zone' }, locale), value: studyTimezoneLabel(study, locale) },
+    ...(study.schedule
+      ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }]
+      : []),
+    {
+      icon: Globe,
+      label: t({ ko: '모집 시간대', en: 'Recruitment time zones' }, locale),
+      value: studyTimezoneLabel(study, locale),
+    },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
-    ...(rec?.capacity ? [{ icon: Users, label: t({ ko: '정원', en: 'Capacity' }, locale), value: `${rec.capacity}${t({ ko: '명', en: '' }, locale)}` }] : []),
-    ...(deadline ? [{ icon: CalendarClock, label: t({ ko: '모집 마감', en: 'Apply by' }, locale), value: deadline }] : []),
+    ...(rec?.capacity
+      ? [
+          {
+            icon: Users,
+            label: t({ ko: '정원', en: 'Capacity' }, locale),
+            value: `${rec.capacity}${t({ ko: '명', en: '' }, locale)}`,
+          },
+        ]
+      : []),
+    ...(deadline
+      ? [{ icon: CalendarClock, label: t({ ko: '모집 마감', en: 'Apply by' }, locale), value: deadline }]
+      : []),
   ];
   const url = `${SITE_URL}/${locale}/studies/${id}`;
 

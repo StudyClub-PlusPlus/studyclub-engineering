@@ -51,6 +51,8 @@ public enum ErrorCode {
     STUDY_WITHDRAWN(409, "참여 중단된 스터디는 다시 신청할 수 없어요."),
     /** 신청 폼이 없거나 질문이 0개 — publish 차단. FE 가 별도 안내 화면으로 분기 */
     APPLICATION_FORM_REQUIRED(409, "신청 폼을 먼저 연결하세요."),
+    /** 신청서를 쓰는 동안 캡틴이 신청 폼 질문을 고침. 화면은 폼을 다시 읽고 바뀌지 않은 질문의 답만 남긴다 (specs/study-application) */
+    APPLICATION_FORM_CHANGED(409, "신청 폼이 변경되었습니다. 변경된 질문을 확인해 주세요."),
     /** 처음 보는 (issuer, sub) 인데 같은 이메일 계정이 이미 있음 → 새 계정 안 만들고 연결 유도. 프론트가 별도 안내 화면으로 분기 */
     ACCOUNT_LINK_REQUIRED(409, "같은 이메일의 계정이 이미 있습니다. 기존 방식으로 로그인 후 연결해 주세요."),
     /** 시작한 회차(예정 시각 경과 또는 디스코드가 먼저 엶)를 고치거나 지우려 함. 화면이 그 줄을 「시작함」 으로 바꾸도록 분기 */
@@ -144,6 +146,8 @@ public enum ErrorCode {
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
     EXTERNAL_SERVICE_ERROR(503, "외부 서비스와 통신하지 못했습니다."),
+    /** 회원 시간대 후보 집계 실패 — 빈 집계와 다르다. 화면은 이전 후보를 두고 재시도를 보인다 (specs/timezone §6) */
+    TIME_ZONE_CANDIDATES_UNAVAILABLE(503, "회원 시간대 후보를 불러오지 못했습니다."),
     /** 예상하지 못한 서버 오류. 내부 사정은 절대 메시지에 담지 않는다 */
     INTERNAL_ERROR(500, "서버 오류가 발생했습니다.");
 

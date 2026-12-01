@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Locale, Study } from '@studyclub/types';
 import { Button, FilterChip, Segmented, TimeZonePicker } from '@studyclub/ui';
-import { CATEGORY_DISPLAY } from '@studyclub/utils';
+import { CATEGORY_DISPLAY, isNamedTimeZone, recruitmentLocationLabel } from '@studyclub/utils';
 import { Search, X } from 'lucide-react';
 
 import { StudyListCard } from './StudyListCard';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
-import { useStudies } from '@/features/studies/queries';
+import { useRecruitmentZones, useStudies } from '@/features/studies/queries';
 import type { StudyPhaseFilter, StudySearch, StudyTimezoneFilter } from '@/features/studies/types';
 import { track, type AnalyticsEvent } from '@/lib/analytics';
 import { m, t } from '@/lib/i18n';
@@ -19,23 +19,16 @@ type RecruitmentFilter = 'all' | StudyPhaseFilter;
 type TimezoneFilter = 'all' | StudyTimezoneFilter;
 
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
-  { value: 'all', label: '전체' },
-  { value: 'recruiting', label: '모집 중' },
-  { value: 'ongoing', label: '진행 중' },
-  { value: 'closed', label: '종료' },
+  { value: 'all', label: 'ì „ì²´' },
+  { value: 'recruiting', label: 'ëª¨ì§‘ ì¤‘' },
+  { value: 'ongoing', label: 'ì§„í–‰ ì¤‘' },
+  { value: 'closed', label: 'ì¢…ë£Œ' },
 ];
-/** 값은 API enum(`AI_ML` …), 라벨은 화면 표기. 순서는 `CATEGORY_DISPLAY` 선언 순서. */
+/** ê°’ì€ API enum(`AI_ML` â€¦), ë¼ë²¨ì€ í™”ë©´ í‘œê¸°. ìˆœì„œëŠ” `CATEGORY_DISPLAY` ì„ ì–¸ ìˆœì„œ. */
 const CATEGORY_OPTIONS: { value: string; label: string }[] = [
-  { value: 'all', label: '전체' },
+  { value: 'all', label: 'ì „ì²´' },
   ...Object.entries(CATEGORY_DISPLAY).map(([value, label]) => ({ value, label })),
 ];
-/** 값은 API enum, 라벨은 playground 모집 시간대 필터와 같은 지역 이름(한국 · 미국 · LA). 서버가 아직 KST · PST · BOTH 로만 거른다. */
-const TIMEZONE_OPTIONS: { value: TimezoneFilter; label: string }[] = [
-  { value: 'KST', label: '한국' },
-  { value: 'PST', label: '미국 · LA' },
-  { value: 'both', label: '동시 모집' },
-];
-
 function FilterOption({
   active,
   onClick,
@@ -52,12 +45,11 @@ function FilterOption({
   );
 }
 
-/** URL 쿼리 — `?q=react&status=recruiting&category=AI_ML&tz=KST`. 기본값은 싣지 않는다. */
+/** URL ì¿¼ë¦¬ â€” `?q=react&status=recruiting&category=AI_ML&tz=KST`. ê¸°ë³¸ê°’ì€ ì‹£ì§€ ì•ŠëŠ”ë‹¤. */
 const URL_DEFAULTS = { q: '', status: 'all', category: 'all', tz: 'all' };
 const URL_ALLOWED = {
   status: RECRUITMENT_OPTIONS.map((o) => o.value),
   category: CATEGORY_OPTIONS.map((o) => o.value),
-  tz: ['all', ...TIMEZONE_OPTIONS.map((o) => o.value)],
 };
 
 function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>) {
@@ -69,8 +61,8 @@ function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>)
 }
 
 /**
- * 스터디 목록 + 필터. 필터는 **서버가** 한다 — 조건이 바뀌면 `/api/studies` 를 다시 부른다.
- * 첫 화면은 서버 컴포넌트가 기본 조건으로 받아 둔 `studies` 를 그대로 쓴다.
+ * ìŠ¤í„°ë”” ëª©ë¡ + í•„í„°. í•„í„°ëŠ” **ì„œë²„ê°€** í•œë‹¤ â€” ì¡°ê±´ì´ ë°”ë€Œë©´ `/api/studies` ë¥¼ ë‹¤ì‹œ ë¶€ë¥¸ë‹¤.
+ * ì²« í™”ë©´ì€ ì„œë²„ ì»´í¬ë„ŒíŠ¸ê°€ ê¸°ë³¸ ì¡°ê±´ìœ¼ë¡œ ë°›ì•„ ë‘” `studies` ë¥¼ ê·¸ëŒ€ë¡œ ì“´ë‹¤.
  */
 export function StudyBrowser({
   studies: initial,
@@ -79,30 +71,43 @@ export function StudyBrowser({
   studies?: Study[];
   locale: Locale;
 }) {
-  // 조건은 URL 이 정본이다 — 스터디를 열었다 뒤로 와도 걸어 둔 조건이 그대로다
+  // ì¡°ê±´ì€ URL ì´ ì •ë³¸ì´ë‹¤ â€” ìŠ¤í„°ë””ë¥¼ ì—´ì—ˆë‹¤ ë’¤ë¡œ ì™€ë„ ê±¸ì–´ ë‘” ì¡°ê±´ì´ ê·¸ëŒ€ë¡œë‹¤
   const [filters, setFilters] = useUrlState(URL_DEFAULTS, URL_ALLOWED);
   const query = filters.q;
   const recruitment = filters.status as RecruitmentFilter;
   const category = filters.category;
-  const timezone = filters.tz as TimezoneFilter;
-  // 입력칸의 글자만 화면 state — Enter·검색 버튼으로 확정할 때 URL 에 쓴다
+  const timezone = isNamedTimeZone(filters.tz) ? filters.tz : 'all';
+  const candidates = useRecruitmentZones();
+  useEffect(() => {
+    if (
+      candidates.isSuccess &&
+      filters.tz !== 'all' &&
+      !candidates.data.items.some((item) => item.timeZone === filters.tz)
+    )
+      setFilters({ tz: 'all' });
+  }, [candidates.isSuccess, candidates.data, filters.tz, setFilters]);
+  const zoneOptions = (candidates.data?.items ?? []).map((item) => ({
+    value: item.timeZone,
+    label: locale === 'ko' ? item.recruitmentZoneShortLabel : recruitmentLocationLabel(item.timeZone, locale),
+  }));
+  // ìž…ë ¥ì¹¸ì˜ ê¸€ìžë§Œ í™”ë©´ state â€” EnterÂ·ê²€ìƒ‰ ë²„íŠ¼ìœ¼ë¡œ í™•ì •í•  ë•Œ URL ì— ì“´ë‹¤
   const [input, setInput] = useState(query);
 
   const search: StudySearch = {
     keyword: query.trim() || undefined,
     status: recruitment === 'all' ? undefined : recruitment,
-    timezone: timezone === 'all' ? undefined : timezone,
+    recruitmentZone: timezone === 'all' ? undefined : timezone,
     category: category === 'all' ? undefined : category,
   };
-  // 첫 화면은 서버가 기본 조건으로 받아 뒀다(initial) — 같은 조건이면 다시 부르지 않는다.
-  // 늦게 온 이전 응답이 새 결과를 덮는 문제는 쿼리 키가 조건별로 갈려 생기지 않는다.
+  // ì²« í™”ë©´ì€ ì„œë²„ê°€ ê¸°ë³¸ ì¡°ê±´ìœ¼ë¡œ ë°›ì•„ ë’€ë‹¤(initial) â€” ê°™ì€ ì¡°ê±´ì´ë©´ ë‹¤ì‹œ ë¶€ë¥´ì§€ ì•ŠëŠ”ë‹¤.
+  // ëŠ¦ê²Œ ì˜¨ ì´ì „ ì‘ë‹µì´ ìƒˆ ê²°ê³¼ë¥¼ ë®ëŠ” ë¬¸ì œëŠ” ì¿¼ë¦¬ í‚¤ê°€ ì¡°ê±´ë³„ë¡œ ê°ˆë ¤ ìƒê¸°ì§€ ì•ŠëŠ”ë‹¤.
   const { data, isFetching, isError } = useStudies(search, initial);
   const studies = data ?? initial ?? [];
   const loading = isFetching;
   const failed = isError;
 
-  // 결과 수는 새 조건의 응답이 와야 안다 — 클릭 순간의 studies 는 이전 조건의 목록이다.
-  // 조건이 바뀌고 로딩이 끝나면 그때 보낸다. 실패한 조회는 보내지 않는다(결과 수가 없다).
+  // ê²°ê³¼ ìˆ˜ëŠ” ìƒˆ ì¡°ê±´ì˜ ì‘ë‹µì´ ì™€ì•¼ ì•ˆë‹¤ â€” í´ë¦­ ìˆœê°„ì˜ studies ëŠ” ì´ì „ ì¡°ê±´ì˜ ëª©ë¡ì´ë‹¤.
+  // ì¡°ê±´ì´ ë°”ë€Œê³  ë¡œë”©ì´ ëë‚˜ë©´ ê·¸ë•Œ ë³´ë‚¸ë‹¤. ì‹¤íŒ¨í•œ ì¡°íšŒëŠ” ë³´ë‚´ì§€ ì•ŠëŠ”ë‹¤(ê²°ê³¼ ìˆ˜ê°€ ì—†ë‹¤).
   const searchKey = JSON.stringify(search);
   const pendingTrack = useRef<{ fromKey: string; build: (resultCount: number) => AnalyticsEvent } | null>(null);
   const trackAfterLoad = (build: (resultCount: number) => AnalyticsEvent) => {
@@ -134,14 +139,14 @@ export function StudyBrowser({
   return (
     <div>
       {/*
-        층마다 다른 모양을 쓴다. 상단 사이트 메뉴가 이미 밑줄 탭이라, 여기서도 밑줄을 쓰면
-        같은 위계로 읽힌다. 상태는 **세그먼트**, 카테고리는 **테두리 칩**.
+        ì¸µë§ˆë‹¤ ë‹¤ë¥¸ ëª¨ì–‘ì„ ì“´ë‹¤. ìƒë‹¨ ì‚¬ì´íŠ¸ ë©”ë‰´ê°€ ì´ë¯¸ ë°‘ì¤„ íƒ­ì´ë¼, ì—¬ê¸°ì„œë„ ë°‘ì¤„ì„ ì“°ë©´
+        ê°™ì€ ìœ„ê³„ë¡œ ì½ížŒë‹¤. ìƒíƒœëŠ” **ì„¸ê·¸ë¨¼íŠ¸**, ì¹´í…Œê³ ë¦¬ëŠ” **í…Œë‘ë¦¬ ì¹©**.
       */}
       <div className='mb-6 flex flex-col gap-4'>
         <div className='flex flex-wrap items-center justify-start gap-3'>
           <Segmented
             shape='pill'
-            aria-label='모집 상태'
+            aria-label='ëª¨ì§‘ ìƒíƒœ'
             value={recruitment}
             options={RECRUITMENT_OPTIONS}
             onChange={(value) => {
@@ -163,17 +168,22 @@ export function StudyBrowser({
             <TimeZonePicker
               className='w-40'
               size='sm'
-              label='모집 시간대 필터'
+              label='ëª¨ì§‘ ì‹œê°„ëŒ€ í•„í„°'
               hideLabel
               value={timezone}
-              options={[{ value: 'all', label: '시간대 전체' }, ...TIMEZONE_OPTIONS]}
+              options={[{ value: 'all', label: 'ì‹œê°„ëŒ€ ì „ì²´' }, ...zoneOptions]}
               onChange={(tz) => setFilters({ tz: tz as TimezoneFilter })}
             />
+            {candidates.isError && (
+              <Button size='sm' variant='tertiary' onClick={() => void candidates.refetch()}>
+                ì‹œê°„ëŒ€ ë‹¤ì‹œ ë¶ˆëŸ¬ì˜¤ê¸°
+              </Button>
+            )}
           </div>
           <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
             <div className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'>
               <input
-                // ui-native: 늘어나는 알약 검색창 — 지우기 · 검색 단추를 품은 고유 검색칸
+                // ui-native: ëŠ˜ì–´ë‚˜ëŠ” ì•Œì•½ ê²€ìƒ‰ì°½ â€” ì§€ìš°ê¸° Â· ê²€ìƒ‰ ë‹¨ì¶”ë¥¼ í’ˆì€ ê³ ìœ  ê²€ìƒ‰ì¹¸
                 role='searchbox'
                 type='text'
                 value={input}
@@ -184,10 +194,10 @@ export function StudyBrowser({
               />
               {(input || hasQuery) && (
                 <button
-                  // ui-native: 꾸민 검색창 안의 지우기 표시 — 늘어나는 알약 검색창의 일부
+                  // ui-native: ê¾¸ë¯¼ ê²€ìƒ‰ì°½ ì•ˆì˜ ì§€ìš°ê¸° í‘œì‹œ â€” ëŠ˜ì–´ë‚˜ëŠ” ì•Œì•½ ê²€ìƒ‰ì°½ì˜ ì¼ë¶€
                   type='button'
                   onClick={clearSearch}
-                  aria-label='검색어 지우기'
+                  aria-label='ê²€ìƒ‰ì–´ ì§€ìš°ê¸°'
                   className='shrink-0 rounded-full p-1 text-fg-muted hover:text-fg'
                 >
                   <X size={14} />
@@ -195,10 +205,10 @@ export function StudyBrowser({
               )}
               <div className='mx-1 h-5 w-px shrink-0 bg-border' />
               <button
-                // ui-native: 꾸민 검색창 안의 검색 단추 — 늘어나는 알약 검색창의 일부
+                // ui-native: ê¾¸ë¯¼ ê²€ìƒ‰ì°½ ì•ˆì˜ ê²€ìƒ‰ ë‹¨ì¶” â€” ëŠ˜ì–´ë‚˜ëŠ” ì•Œì•½ ê²€ìƒ‰ì°½ì˜ ì¼ë¶€
                 type='button'
                 onClick={commitSearch}
-                aria-label='검색'
+                aria-label='ê²€ìƒ‰'
                 className='shrink-0 rounded-lg px-3 py-2 text-fg-secondary hover:text-fg'
               >
                 <Search size={16} />
@@ -234,7 +244,7 @@ export function StudyBrowser({
           <p className='type-title-md text-fg-secondary'>
             {t(
               {
-                ko: '스터디 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+                ko: 'ìŠ¤í„°ë”” ëª©ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆì–´ìš”. ìž ì‹œ í›„ ë‹¤ì‹œ ì‹œë„í•´ ì£¼ì„¸ìš”.',
                 en: 'Could not load studies. Please try again.',
               },
               locale,
@@ -254,10 +264,10 @@ export function StudyBrowser({
         <div className='flex min-h-[240px] flex-col items-center justify-center gap-4 text-center'>
           <p className='type-title-md text-fg-secondary'>
             <span className='text-fg'>&quot;{query.trim()}&quot;</span>
-            {t({ ko: '에 해당하는 스터디를 찾을 수 없어요', en: ': no studies found' }, locale)}
+            {t({ ko: 'ì— í•´ë‹¹í•˜ëŠ” ìŠ¤í„°ë””ë¥¼ ì°¾ì„ ìˆ˜ ì—†ì–´ìš”', en: ': no studies found' }, locale)}
           </p>
           <Button type='button' variant='secondary' size='sm' onClick={clearSearch}>
-            {t({ ko: '검색어 지우기', en: 'Clear search' }, locale)}
+            {t({ ko: 'ê²€ìƒ‰ì–´ ì§€ìš°ê¸°', en: 'Clear search' }, locale)}
           </Button>
         </div>
       ) : (

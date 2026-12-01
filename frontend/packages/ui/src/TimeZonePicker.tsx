@@ -106,6 +106,7 @@ export function TimeZonePicker({
   const [open, setOpenState] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const focusSelectedOnOpen = useRef(false);
   const withSearch = searchable ?? options.length > 6;
   const selected = options.find((o) => o.value === value);
   const selectedName = selected ? (selected.selectedLabel ?? selected.label) : undefined;
@@ -138,6 +139,14 @@ export function TimeZonePicker({
 
   useEffect(() => {
     if (!open) return;
+    if (focusSelectedOnOpen.current) {
+      focusSelectedOnOpen.current = false;
+      setActive(Math.max(0, options.findIndex((option) => option.value === value)));
+    }
+  }, [open, options, value]);
+
+  useEffect(() => {
+    if (!open) return;
     (withSearch ? document.getElementById(`${id}-search`) : listRef.current)?.focus();
   }, [open, withSearch, id]);
 
@@ -156,12 +165,7 @@ export function TimeZonePicker({
 
   function show() {
     setQuery('');
-    setActive(
-      Math.max(
-        0,
-        options.findIndex((o) => o.value === value),
-      ),
-    );
+    focusSelectedOnOpen.current = true;
     setOpen(true);
   }
 

@@ -151,21 +151,18 @@ public class StudyCaptainGuard {
     }
 
     /**
-     * 「스터디 일정」 보기 — 고칠 수 있는 사람이거나 그 분반의 활성 참여자(ACTIVE·PAUSED). 참여를 중단한 사람은 들어오지 못한다.
+     * 「스터디 일정」 보기 — 고칠 수 있는 사람이거나 <b>그 스터디</b>의 활성 참여자(ACTIVE·PAUSED). 크루 · 네비게이터도 캡틴처럼 같은 스터디의 다른
+     * 반을 본다 — 보기만 하고 고치기는 {@link #canEditGroup} 그대로다. 참여를 중단한 사람은 들어오지 못한다. 분반이 이 스터디 소속인지는 부르는 쪽이
+     * 먼저 확인한다.
      *
      * @return 고칠 수 있으면 true
      */
     public boolean assertCanViewGroup(
-            Long accountId, Long ownerCaptainId, Long studyGroupId, String message) {
+            Long accountId, Long ownerCaptainId, Long studyId, Long studyGroupId, String message) {
         if (canEditGroup(accountId, ownerCaptainId, studyGroupId)) {
             return true;
         }
-        boolean member =
-                studyParticipantRepository
-                        .findByStudyGroupIdAndAccountId(studyGroupId, accountId)
-                        .filter(p -> ROSTER_STATUSES.contains(p.getStatus()))
-                        .isPresent();
-        if (!member) {
+        if (!isActiveMemberOfStudy(accountId, studyId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
         return false;
@@ -185,6 +182,23 @@ public class StudyCaptainGuard {
                                 .filter(p -> studyId.equals(p.getStudyId()))
                                 .isPresent();
         if (member) {
+            return;
+        }
+        assertCaptainOrNavigatorOfGroup(accountId, studyId, studyGroupId, message);
+    }
+
+    /**
+     * 출석부 보기 — 캡틴 · 그 분반 네비게이터에 더해 <b>그 스터디</b>의 활성 참여자도 본다. 크루 · 네비게이터는 같은 스터디의 다른 반 출석도 보기만 한다.
+     * 다른 스터디의 분반이면 400.
+     */
+    public void assertCaptainNavigatorOrMemberOfStudy(
+            Long accountId, Long studyId, Long studyGroupId, String message) {
+        if (accountId != null
+                && studyGroupRepository
+                        .findById(studyGroupId)
+                        .filter(group -> studyId.equals(group.getStudyId()))
+                        .isPresent()
+                && isActiveMemberOfStudy(accountId, studyId)) {
             return;
         }
         assertCaptainOrNavigatorOfGroup(accountId, studyId, studyGroupId, message);
@@ -213,6 +227,11 @@ public class StudyCaptainGuard {
         return studyParticipantRepository
                 .existsByStudyIdAndAccountIdAndParticipantRoleInAndStatusIn(
                         studyId, accountId, NAVIGATOR_ROLES, ROSTER_STATUSES);
+    }
+
+    private boolean isActiveMemberOfStudy(Long accountId, Long studyId) {
+        return studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
+                studyId, accountId, ROSTER_STATUSES);
     }
 
     private boolean isActiveNavigatorOfGroup(Long accountId, Long studyGroupId) {

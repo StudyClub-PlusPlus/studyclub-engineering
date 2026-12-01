@@ -6,7 +6,7 @@
 <!-- NUMBER LEDGER — 모든 ID의 단일 발급처. 수동 편집 금지(에이전트가 갱신). -->
 | prefix | next |
 |---|---|
-| ST | 46 |
+| ST | 56 |
 | EP | 1 |
 | FN | 1 |
 | IA | 45 |
@@ -77,3 +77,13 @@
 | ST-043 | 캡틴은 클럽 기수의 월간 출석부를 입력할 수 있다. | 캡틴 | [PRD](../stories/captain-club-monthly-attendance/PRD.md) | [콘솔 › 클럽 › 출석부](https://playground.studyclub.life/proto/console/clubs) | [club-cohort](../../specs/club-cohort/spec.md) | | R1 은 시트와 함께 쓴다 — 출석 여부만 |
 | ST-044 | 크루는 「내 클럽」에서 매일 인증하고 이번 달 기록을 볼 수 있다. | 크루 | [PRD](../stories/crew-my-club/PRD.md) | 사용자 사이트 › 스터디 일정(클럽) › 오늘 · 출석 | | | 스케치 · R2. 스터디와 같은 껍데기, 탭만 오늘 · 출석 · 공지. 출석 탭은 멤버 전원의 판(캡틴 출석부와 같은 부품) |
 | ST-045 | 캡틴은 지난 기수를 끝까지 마친 참여자를 다음 기수로 이어 받을 수 있다. | 캡틴 | [PRD](../stories/captain-carry-over-club-members/PRD.md) | [콘솔 › 클럽 › 기수](https://playground.studyclub.life/proto/console/clubs) | [club-cohort](../../specs/club-cohort/spec.md) | | 클럽 자동 연장 — 멤버가 계속 남고 캡틴은 빠질 사람만 고른다 (POL-0012) |
+| ST-046 | 캡틴은 신청자의 참여 가능 시간으로 AI 가 제안한 반 편성안을 확인하고 적용할 수 있다. | 캡틴 |  |  | [study-group](../../specs/study-group/spec.md) | | R1 · ZAPP #145. 번호만 먼저 받았다 — PRD · 프로토 전. ST-025 참여 가능 시간 칸판의 후속 |
+| ST-047 | 캡틴은 AI 가 만든 회차 일정안을 확인하고 한 번에 등록할 수 있다. | 캡틴 |  |  | [study-meeting](../../specs/study-meeting/spec.md) | | R1 · ZAPP #151. 번호만 먼저 받았다 |
+| ST-048 | 캡틴은 스터디를 등록할 때 AI 로 썸네일과 상세 설명 초안을 만들 수 있다. | 캡틴 |  |  | [study](../../specs/study/spec.md) | | R1 · ZAPP #163. 번호만 먼저 받았다 |
+| ST-049 | 캡틴은 스터디의 모집과 진행을 따로 켜고 끌 수 있다. | 캡틴 |  |  | [study-recruit-status](../../specs/study-recruit-status/spec.md) | | R1 · ZAPP #147. 번호만 먼저 받았다. ST-050 · ST-051 의 전제 |
+| ST-050 | 크루는 이미 시작한 스터디에 중간에 신청해 참여할 수 있다. | 크루 |  |  | [study-application](../../specs/study-application/spec.md) · [attendance](../../specs/attendance/spec.md) | | R1 · ZAPP #104. 번호만 먼저 받았다. ST-049 다음 |
+| ST-051 | 캡틴은 진행 중인 스터디에 회원을 초대할 수 있다. | 캡틴 |  |  | | | R1 추후 고려 · ZAPP #148. 번호만 먼저 받았다. ST-050 다음 |
+| ST-052 | 크루는 회차별 상세 페이지에서 일정 확인부터 출석 · 회고까지 이어서 할 수 있다. | 크루 |  |  | [study-meeting](../../specs/study-meeting/spec.md) · [meeting-retro](../../specs/meeting-retro/spec.md) | | R1 · ZAPP #149. 번호만 먼저 받았다 |
+| ST-053 | 크루는 끝난 스터디에 전체 후기를 남기고 다른 크루의 후기를 볼 수 있다. | 크루 |  |  | | | R1 · ZAPP #106. 번호만 먼저 받았다 |
+| ST-054 | 크루는 관심 있는 스터디를 찜하고 모아 볼 수 있다. | 크루 |  |  | [study-bookmark](../../specs/study-bookmark/spec.md) | | R1 · ZAPP #105. 번호만 먼저 받았다. 화면은 IA-012 찜한 스터디 |
+| ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |

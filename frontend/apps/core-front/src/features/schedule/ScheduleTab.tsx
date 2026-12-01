@@ -17,13 +17,13 @@ import {
   cx,
   FilterChip,
   DatePicker,
-  TimeZonePicker,
+  TimeZoneField,
 } from '@studyclub/ui';
+import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from '@studyclub/utils';
 import { CalendarPlus, Mic, Plus, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { type ApiAttendance } from '@/features/attendance/types';
-import { zoneOffset } from '@/features/onboarding/model';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { meetingFormSchema, type MeetingFormValues } from '@/features/schedule/form-schema';
 import { googleCalendarUrl } from '@/features/schedule/google-calendar';
@@ -63,7 +63,6 @@ import {
   unregisterPresenter,
   updateStudyMeeting,
 } from '@/features/schedule/repository';
-import { SCHEDULE_ZONES, scheduleZoneTitle, zonePlace } from '@/features/schedule/timezone';
 import { type ApiMeetingList } from '@/features/schedule/types';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
@@ -149,6 +148,7 @@ function AddMeetingForm({
     defaultValues: initialMeetingDraft(group, existing, inputZone),
     resolver: zodResolver(meetingFormSchema(existing, inputZone, group.timeZone)),
   });
+  const viewerZone = useDisplayTimeZone();
   const draft = watch();
   const errors = Object.fromEntries(
     Object.entries(formState.errors).map(([key, error]) => [key, error?.message]),
@@ -182,6 +182,8 @@ function AddMeetingForm({
   if (preview?.extendsTo && plan) preview.extendsTo = plan.dates[plan.dates.length - 1];
   const first = plan?.dates[0];
   const firstInstant = plan ? new Date(plan.scheduledAts[0]) : undefined;
+  const inputInstant = resolveWallInput(draft.date, draft.time, inputZone, [draft.occurrences?.[draft.date]]).instant;
+  const timeChanges = plan ? relativeTimeChanges(plan.scheduledAts, inputZone, viewerZone) : [];
   const repeatOptions: { key: Repeat; label: string }[] = [
     { key: 'none', label: '반복 안 함' },
     { key: 'daily', label: '매일' },
@@ -199,7 +201,7 @@ function AddMeetingForm({
       open
       onClose={onClose}
       title='회차 추가'
-      description={`${group.name} · 내 시간대: ${zoneTitle(inputZone, firstInstant)}`}
+      description={`${group.name} · 반 기준 시간대: ${zoneTitle(inputZone, firstInstant)}`}
       footer={
         <>
           <Button variant='secondary' onClick={onClose}>
@@ -236,6 +238,12 @@ function AddMeetingForm({
             onChange={(time) => change({ time })}
           />
         </div>
+
+        {inputInstant && viewerZone !== inputZone && (
+          <p className='type-label-sm text-fg-muted' aria-live='polite'>
+            {scheduleZoneTitle(viewerZone)} 기준 · {localDateTime(inputInstant, viewerZone)}
+          </p>
+        )}
 
         {ambiguousTimes.map(({ date, choices }) => (
           <Select
@@ -307,6 +315,16 @@ function AddMeetingForm({
           </div>
         )}
 
+        {timeChanges.length > 0 && (
+          <div className='type-label-sm text-warning-700' role='status'>
+            {timeChanges.map((change) => (
+              <p key={change.at}>
+                {dateWithDow(wallParts(new Date(change.at), viewerZone).date)} 회차부터 {scheduleZoneTitle(viewerZone)}{' '}
+                기준 {change.before} → {change.after} · 서머타임
+              </p>
+            ))}
+          </div>
+        )}
         <Input
           label='제목'
           labelHint={`선택 · ${draft.title.trim().length}/${TITLE_MAX}`}
@@ -343,20 +361,6 @@ function AddMeetingForm({
                 <li className='tnum'>
                   {plan.dates.length > 1 ? '첫 회차 ' : ''}
                   {first}
-                </li>
-                <li className='grid grid-cols-1 gap-x-4 gap-y-1 min-[400px]:grid-cols-2'>
-                  {SCHEDULE_ZONES.map(({ iana }) => {
-                    const at = firstInstant!;
-                    const local = wallParts(at, iana);
-                    const shift = Math.round((Date.parse(local.date) - Date.parse(first)) / 86_400_000);
-                    const day = shift === -1 ? '전날 ' : shift === 1 ? '다음 날 ' : shift ? `${local.date} ` : '';
-                    return (
-                      <span key={iana} className='tnum'>
-                        {zoneTitle(iana, at)} {day}
-                        {local.time}
-                      </span>
-                    );
-                  })}
                 </li>
                 {plan.skipped.length > 0 && (
                   <li className='text-warning-700'>
@@ -788,18 +792,15 @@ export function ScheduleTab({
             </ButtonLink>
           )}
           {canEdit ? (
-            <TimeZonePicker
-              className='w-48'
+            <TimeZoneField
               size='sm'
-              label='시간대'
+              locale='ko'
+              label='일정 표시 시간대'
               hideLabel
+              required={false}
               value={zone}
               disabled={Object.keys(incompleteWalls).length > 0}
               onChange={setInputZone}
-              options={[
-                ...(SCHEDULE_ZONES.some((z) => z.iana === zone) ? [] : [zone]),
-                ...SCHEDULE_ZONES.map((z) => z.iana),
-              ].map((iana) => ({ value: iana, label: zonePlace(iana), detail: zoneOffset(iana, new Date()) }))}
             />
           ) : (
             <span className='type-label-sm text-fg-muted'>내 시간대: {scheduleZoneTitle(zone)}</span>
@@ -826,8 +827,8 @@ export function ScheduleTab({
 
       {adding && (
         <AddMeetingForm
-          key={viewerZone}
-          inputZone={viewerZone}
+          key={group.timeZone}
+          inputZone={group.timeZone}
           group={group}
           existing={meetings}
           onClose={() => setAdding(false)}

@@ -468,7 +468,7 @@ class StudyApplicationEmailIntegrationTest {
         return service.submit(
                 who.getId(),
                 study.getId(),
-                new SubmitStudyApplicationRequest("별명", List.of("mon"), null, Map.of()));
+                new SubmitStudyApplicationRequest("별명", List.of("mon"), null, Map.of(), null));
     }
 
     private Notification onlyMail() {

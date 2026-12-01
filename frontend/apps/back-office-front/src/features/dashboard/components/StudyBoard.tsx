@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { formattedTimeLabel } from '@studyclub/utils';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import { LOAD_FAILED, SkeletonBar, queryState } from '@/features/dashboard/components/DashboardSection';
@@ -144,6 +145,11 @@ function BoardRows({
 function DeadlineCell({ item, asOf, timeZone }: { item: ApiStudyBoardItem; asOf: string; timeZone: string }) {
   const { text, tone } = deadlineLabel(item, asOf, timeZone);
   return (
-    <span className={`tnum shrink-0 whitespace-nowrap text-right type-label-lg ${DEADLINE_TONE[tone]}`}>{text}</span>
+    <span
+      title={item.recruitDeadlineFormatted ? formattedTimeLabel(item.recruitDeadlineFormatted) : undefined}
+      className={`tnum shrink-0 whitespace-nowrap text-right type-label-lg ${DEADLINE_TONE[tone]}`}
+    >
+      {text}
+    </span>
   );
 }

@@ -1,6 +1,7 @@
 package com.studyclub.domain.application;
 
 import java.time.Instant;
+import java.util.List;
 
 public record StudyApplicationWithAccount(
         Long id,
@@ -9,4 +10,5 @@ public record StudyApplicationWithAccount(
         String nickname,
         String email,
         String formAnswer,
+        List<ApplicationQuestionSnapshot> questionsSnapshot,
         Instant createdAt) {}

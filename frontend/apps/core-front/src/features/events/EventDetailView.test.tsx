@@ -1,11 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EventDetailView } from './EventDetailView';
 import type { ApiEventDetail } from './repository';
+import { viewerSchedule, eventSchedule } from './schedule.fixture';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/features/profile/use-display-timezone', () => ({ useDisplayTimeZone: () => 'Asia/Seoul' }));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('./queries', () => ({
   useEventDetail: (_id: number, initial: ApiEventDetail) => ({ data: initial, refetch: vi.fn(), isFetching: false }),
@@ -21,11 +21,13 @@ const event: ApiEventDetail = {
   title: '온라인 밋업',
   summary: '소개',
   description: '본문',
-  timeZone: 'Asia/Seoul',
-  startsAt: '2099-12-05T10:00:00Z',
+  timeZone: 'Europe/London',
+  viewerSchedule,
+  eventSchedule,
+  startsAt: '2027-01-15T19:00:00Z',
   endsAt: null,
-  effectiveEndsAt: '2099-12-05T15:00:00Z',
-  deadlineAt: '2099-12-03T10:00:00Z',
+  effectiveEndsAt: '2027-01-16T00:00:00Z',
+  deadlineAt: '2027-01-14T19:00:00Z',
   format: 'HYBRID',
   offline: { location: '테스트 장소' },
   online: {},
@@ -98,4 +100,20 @@ describe('참가 상태에 맞는 온라인 참여 안내', () => {
     expect(screen.queryByText('내 신청 내역에서 온라인 참여 링크를 확인해 주세요.')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '온라인 참여 링크 열기' })).not.toBeInTheDocument();
   });
+});
+
+it('서울 일정과 마감을 표시하고 안내를 열면 런던 기준 시각을 보여준다', () => {
+  render(<EventDetailView eventId={1} locale='ko' initial={event} />);
+  expect(screen.getByText(/1월 16일.*04:00 KST/)).toBeInTheDocument();
+  expect(screen.queryByText(/19:00 GMT/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '행사 기준 시간' }));
+  expect(screen.getByText(/1월 15일.*19:00 GMT/)).toBeInTheDocument();
+  expect(screen.getByText(/신청 마감.*1월 14일.*19:00 GMT/)).toBeInTheDocument();
+});
+
+it('약칭이 없는 시각에는 서버가 보낸 UTC 오프셋을 표시한다', () => {
+  const startsAt = { ...viewerSchedule.startsAt, abbreviation: null, offsetLabel: 'UTC+05:45' };
+  const initial = { ...event, viewerSchedule: { ...viewerSchedule, startsAt } };
+  render(<EventDetailView eventId={1} locale='en' initial={initial} />);
+  expect(screen.getByText(/04:00 UTC\+05:45/)).toBeInTheDocument();
 });

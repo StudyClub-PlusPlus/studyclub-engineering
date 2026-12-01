@@ -175,8 +175,9 @@
 
 ### 시각과 시간대
 
-- 요청 · 응답 시각은 모두 UTC ISO 8601 ([event 「시각과 시간대」](../event/spec.md#시각과-시간대))
-- 상세의 시간대 선택(로그인하면 프로필 시간대를 기본으로, 고른 시간대로 시작 · 종료 · 마감 변환, 서머타임 반영 약어)은 **화면이 한다.** 시간대를 바꿔도 프로필은 바꾸지 않는다 (§2-2). 서버는 `timeZone`(행사 기준) 과 UTC 만 준다
+- 요청과 응답의 원본 시각 필드는 UTC ISO 8601 ([event 「시각과 시간대」](../event/spec.md#시각과-시간대))
+- 공개 목록·상세의 선택 Query `timeZone`은 기기 시간대다. 회원 프로필 → 기기 → 서울 순서로 조회하며, 명시한 무효 값은 400이다. 기존 UTC 필드는 유지한다.
+- 목록·상세의 `viewerSchedule`은 조회자 기준의 `startsAt`, `endsAt`(종료 미입력 시 null), `deadlineAt`을 [FormattedInstant](../timezone/spec.md#33-formattedinstant)로 준다. 상세의 `eventSchedule`은 같은 세 시각을 행사 기준으로 준다. 본문은 조회자 기준, ⓘ는 행사 기준이며 서버가 준 해당 날짜의 시각·약칭(없으면 오프셋)을 표시한다.
 - 신청 행에는 **신청 당시 신청자 프로필 시간대**를 사본으로 둔다(`APPLICANT_TIME_ZONE` = 그 순간의 `ACCOUNT.TIME_ZONE`). 개인별 메일 일정은 메일을 예약할 때 「현재 프로필 → 신청 당시 시간대 → 행사 시간대」 순서로 고른다 (M3 결정, §5). 메일 쪽 규칙은 event-mail 이 정한다
 - 화면이 보낸 표시 시간대를 저장하지 않는다. 프로토 APPLY 는 `applicant.timeZone` 에 화면의 표시 시간대를 넣지만, 이 값은 「신청 당시 회원 **프로필** 시간대」(`@studyclub/types` `EventRegistration.timeZone` 주석)라 서버가 계정에서 읽는다 (아래 「근거와 PRD·프로토의 차이」)
 
@@ -218,7 +219,7 @@
 
 ### Query Parameters
 
-없음
+`timeZone` (선택) — 기기 IANA 시간대. 회원 프로필에 유효한 값이 있으면 프로필을 우선한다.
 
 - 페이지를 나누지 않는다. 행사는 운영진이 하나씩 등록하는 수(한 해 수십 건)라 한 번에 준다. 화면은 탭마다 개수를 보여 줘야 해서(§1 「예정된 행사·지난 행사 탭과 각 행사 수」) 전체가 필요하다 (R2 결정. 기록이 많이 쌓이면 페이지 나누기 · 더 보기를 다시 검토)
 - 정렬: `listGroup = UPCOMING` 은 `STARTS_AT ASC, ID ASC`(시작이 가까운 순), `PAST` 는 `STARTS_AT DESC, ID DESC`(§1 「날짜 최신순」). 응답은 UPCOMING 묶음 다음 PAST 묶음이다 (R2 결정)
@@ -228,6 +229,8 @@
 없음
 
 ### Response — 200
+
+아래 예시는 표시 일정 객체를 생략했다. 전체 필드는 이어지는 표를 따른다.
 
 ```json
 [
@@ -265,6 +268,7 @@
 | [].eventId | Long | N | | CLUB_EVENT.ID |
 | [].title | String | N | | CLUB_EVENT.TITLE |
 | [].summary | String | N | 한 줄 소개 | CLUB_EVENT.SUMMARY |
+| [].viewerSchedule | Object | N | [조회자 기준 시작·종료·마감](#시각과-시간대) | 계산 |
 | [].startsAt | String | N | UTC | CLUB_EVENT.STARTS_AT |
 | [].endsAt | String | Y | 미입력이면 null — 화면은 시작 시각만 표시 (§2-2) | CLUB_EVENT.ENDS_AT |
 | [].effectiveEndsAt | String | N | 종료 판정 시각 | 계산: `ClubEvent.effectiveEndsAt()` |
@@ -281,7 +285,7 @@
 
 ### Error Responses
 
-없음 (공개 조회. 토큰이 무효해도 비로그인 응답을 준다)
+명시한 `timeZone`이 무효이면 400 `INVALID_INPUT`. 비로그인도 조회할 수 있다.
 
 ### 프론트엔드 사용처
 
@@ -308,7 +312,7 @@
 
 ### Query Parameters
 
-없음
+`timeZone` (선택) — 기기 IANA 시간대. 회원 프로필에 유효한 값이 있으면 프로필을 우선한다.
 
 ### Request Body
 
@@ -366,6 +370,8 @@
 | summary | String | N | | CLUB_EVENT.SUMMARY |
 | description | String | N | 모집 상세. 서식 없는 글 (§2-1) | CLUB_EVENT.DESCRIPTION |
 | timeZone | String | N | 행사 기준 시간대 | CLUB_EVENT.TIME_ZONE |
+| viewerSchedule | Object | N | [조회자 기준 시작·종료·마감](#시각과-시간대) | 계산 |
+| eventSchedule | Object | N | ⓘ에 표시할 행사 지역 기준 시작·종료·마감 | 계산 |
 | startsAt | String | N | UTC | CLUB_EVENT.STARTS_AT |
 | endsAt | String | Y | 미입력이면 null | CLUB_EVENT.ENDS_AT |
 | effectiveEndsAt | String | N | | 계산: `ClubEvent.effectiveEndsAt()` |
@@ -406,7 +412,7 @@
 
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
-| 400 | INVALID_INPUT | `eventId` 가 숫자가 아님 |
+| 400 | INVALID_INPUT | `eventId`가 숫자가 아니거나 `timeZone`이 무효 |
 | 404 | NOT_FOUND | 없는 행사 |
 
 ### 프론트엔드 사용처

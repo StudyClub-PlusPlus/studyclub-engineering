@@ -1,3 +1,5 @@
+import { memberTimeZones, recruitmentLocationLabel } from '@studyclub/utils';
+import { studyTimes, mockViewerZone } from '../timezone';
 import { HttpResponse } from 'msw';
 
 import { apiStudies, findApiStudyDetail, findApiApplicationForm, type ApiPage, type ApiStudy } from '../data';
@@ -46,6 +48,14 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
         response: { errorCode: 'STUDY_WITHDRAWN', errorMessage: '참여 중단된 스터디는 다시 신청할 수 없어요.' },
       },
       {
+        label: '신청 폼 변경됨',
+        status: 409,
+        response: {
+          errorCode: 'APPLICATION_FORM_CHANGED',
+          errorMessage: '신청 폼이 변경되었습니다. 변경된 질문을 확인해 주세요.',
+        },
+      },
+      {
         label: '서버 오류',
         status: 500,
         response: { errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류가 발생했습니다.' },
@@ -87,8 +97,7 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
         status: 200,
         response: ({ params }: MockResolveContext) => {
           const form = findApiApplicationForm(Number(params.id));
-          if (!form)
-            return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
+          if (!form) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
           return form;
         },
       },
@@ -110,9 +119,7 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
           const keyword = url.searchParams.get('keyword')?.toLowerCase();
           if (keyword)
             items = items.filter(
-              (s) =>
-                s.title.toLowerCase().includes(keyword) ||
-                s.oneLineSummary.toLowerCase().includes(keyword),
+              (s) => s.title.toLowerCase().includes(keyword) || s.oneLineSummary.toLowerCase().includes(keyword),
             );
 
           const status = url.searchParams.get('status');
@@ -121,22 +128,46 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
           const category = url.searchParams.get('category');
           if (category) items = items.filter((s) => s.category === category);
 
-          const timezone = url.searchParams.get('timezone');
-          if (timezone) items = items.filter((s) => s.timezone === timezone);
+          const region = url.searchParams.get('recruitmentZone');
+          if (region)
+            items = items.filter(
+              (s) => s.recruitmentTimeZones.mode !== 'selected' || s.recruitmentTimeZones.zones.includes(region),
+            );
 
           const sort = url.searchParams.get('sort');
           if (sort === 'DEADLINE')
-            items = items.sort((a, b) =>
-              (a.recruitDeadlineAt ?? '').localeCompare(b.recruitDeadlineAt ?? ''),
-            );
-          else if (sort === 'PARTICIPANTS')
-            items = items.sort((a, b) => b.currentApplicants - a.currentApplicants);
+            items = items.sort((a, b) => (a.recruitDeadlineAt ?? '').localeCompare(b.recruitDeadlineAt ?? ''));
+          else if (sort === 'PARTICIPANTS') items = items.sort((a, b) => b.currentApplicants - a.currentApplicants);
 
-          return { items, total: items.length, offset: 0, limit: 100 } satisfies ApiPage<ApiStudy>;
+          const zone = mockViewerZone(request);
+          return {
+            items: items.map((study) => studyTimes(study, zone)),
+            total: items.length,
+            offset: 0,
+            limit: 100,
+            displayTimeZone: zone,
+          };
         },
       },
       { label: '빈 목록', status: 200, response: emptyPage },
       { label: '서버 오류', status: 500, response: { errorMessage: '서버 오류가 발생했습니다.' } },
+    ],
+  },
+  {
+    method: 'GET',
+    path: '/recruitment-zones',
+    presets: [
+      {
+        label: '정상',
+        status: 200,
+        response: () => ({
+          items: memberTimeZones(
+            '',
+            'ko',
+            apiStudies.filter((s) => s.status !== 'DRAFT').flatMap((s) => s.recruitmentTimeZones.zones),
+          ).map((timeZone) => ({ timeZone, recruitmentZoneShortLabel: recruitmentLocationLabel(timeZone, 'ko') })),
+        }),
+      },
     ],
   },
   {
@@ -146,14 +177,13 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
       {
         label: '정상',
         status: 200,
-        response: ({ params }: MockResolveContext) => {
+        response: ({ params, request }: MockResolveContext) => {
           const detail = findApiStudyDetail(Number(params.id));
-          if (!detail)
-            return HttpResponse.json(
-              { errorMessage: '스터디를 찾을 수 없습니다.' },
-              { status: 404 },
-            );
-          return detail;
+          if (!detail) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
+          return studyTimes(
+            detail,
+            new URL(request.url).searchParams.get('displayTimeZone') ?? mockViewerZone(request),
+          );
         },
       },
       {
@@ -190,13 +220,9 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       {
         label: '정상',
         status: 200,
-        response: ({ params }: MockResolveContext) => {
+        response: ({ params, request }: MockResolveContext) => {
           const detail = findApiStudyDetail(Number(params.id));
-          if (!detail)
-            return HttpResponse.json(
-              { errorMessage: '스터디를 찾을 수 없습니다.' },
-              { status: 404 },
-            );
+          if (!detail) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
           return {
             studyId: detail.id,
             title: detail.title,
@@ -238,14 +264,13 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       {
         label: '정상',
         status: 200,
-        response: ({ params }: MockResolveContext) => {
+        response: ({ params, request }: MockResolveContext) => {
           const detail = findApiStudyDetail(Number(params.id));
-          if (!detail)
-            return HttpResponse.json(
-              { errorMessage: '스터디를 찾을 수 없습니다.' },
-              { status: 404 },
-            );
-          return detail;
+          if (!detail) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
+          return studyTimes(
+            detail,
+            new URL(request.url).searchParams.get('displayTimeZone') ?? mockViewerZone(request),
+          );
         },
       },
       {
@@ -317,26 +342,23 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
   },
 ]);
 
-export const adminStudyProgramsHandlers = mockClient.createHandlerGroup(
-  '/api/admin/study-programs',
-  [
-    {
-      method: 'GET',
-      path: '/',
-      presets: [
-        {
-          label: '정상',
-          status: 200,
-          response: {
-            items: [
-              { id: 1, name: '웹 프론트엔드 심화 클럽', kind: 'CLUB', latestStudyId: 1 },
-              { id: 2, name: '백엔드 아키텍처 클럽', kind: 'CLUB', latestStudyId: 2 },
-            ],
-          },
+export const adminStudyProgramsHandlers = mockClient.createHandlerGroup('/api/admin/study-programs', [
+  {
+    method: 'GET',
+    path: '/',
+    presets: [
+      {
+        label: '정상',
+        status: 200,
+        response: {
+          items: [
+            { id: 1, name: '웹 프론트엔드 심화 클럽', kind: 'CLUB', latestStudyId: 1 },
+            { id: 2, name: '백엔드 아키텍처 클럽', kind: 'CLUB', latestStudyId: 2 },
+          ],
         },
-        { label: '빈 목록', status: 200, response: { items: [] } },
-        { label: '서버 오류', status: 500, response: { errorMessage: '서버 오류가 발생했습니다.' } },
-      ],
-    },
-  ],
-);
+      },
+      { label: '빈 목록', status: 200, response: { items: [] } },
+      { label: '서버 오류', status: 500, response: { errorMessage: '서버 오류가 발생했습니다.' } },
+    ],
+  },
+]);

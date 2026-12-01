@@ -13,6 +13,7 @@ import {
   TimeZonePicker,
   cx,
 } from '@studyclub/ui';
+import { memberTimeZones, isNamedTimeZone, zoneLabel as regionLabel } from '@studyclub/utils';
 import { availableDaysText } from '@studyclub/utils';
 import { useIsMutating } from '@tanstack/react-query';
 import { X } from 'lucide-react';
@@ -25,12 +26,11 @@ import { OwnerCaptainSection } from '@/features/participants/OwnerCaptainSection
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import type { Participant, ParticipantsResponse } from '@/features/participants/types';
 import { useGroupAssignment } from '@/features/participants/use-group-assignment';
-import { DISPLAY_ZONES, utcOffset, ZONE_PLACE, zoneLabel } from '@/features/schedule/time';
 import { ApiError } from '@/lib/http';
 import { useUrlState } from '@/lib/use-url-state';
 
 const FILTER_DEFAULTS = { tz: 'all', group: 'all' };
-const FILTER_ALLOWED = { tz: ['all', ...DISPLAY_ZONES.map((z) => z.iana)] };
+
 const ROLE_LABELS = { MEMBER: '크루', LEADER: '네비게이터' };
 
 export function ParticipantsTab({
@@ -74,7 +74,8 @@ function ParticipantAssignment({
   data: ParticipantsResponse;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [filters, setUrlFilters] = useUrlState(FILTER_DEFAULTS, FILTER_ALLOWED);
+  const zones = memberTimeZones('', 'ko', data.participants.map((p) => p.timeZone).filter(isNamedTimeZone));
+  const [filters, setUrlFilters] = useUrlState(FILTER_DEFAULTS, { tz: ['all', ...zones] });
   const [timePick, setTimePick] = useState<AvailabilityPick | null>(null);
   // 반 · 시간대 필터를 바꾸면 센 사람이 달라진다 — 고른 시각은 푼다
   const setFilters = (next: Partial<typeof FILTER_DEFAULTS>) => {
@@ -161,7 +162,7 @@ function ParticipantAssignment({
               onChange={(next) => setFilters({ tz: next })}
               options={[
                 { value: 'all', label: '전체 시간대' },
-                ...DISPLAY_ZONES.map((z) => ({ value: z.iana, label: ZONE_PLACE[z.iana], detail: utcOffset(z.iana) })),
+                ...zones.map((value) => ({ value, label: regionLabel(value, 'ko') })),
               ]}
             />
             {timePick && (
@@ -325,7 +326,7 @@ function ParticipantAssignment({
                   <td>{p.discordNickname ?? '-'}</td>
                   <td>{p.email}</td>
                   {/* 시간대 없는 크루 — 칸판은 KST 로 세지만 명단은 「미설정」 그대로 보인다 (#527 과 맞춤) */}
-                  <td title={p.timeZone ?? undefined}>{p.timeZone ? zoneLabel(p.timeZone) : '미설정'}</td>
+                  <td title={p.timeZone ?? undefined}>{p.timeZone ? regionLabel(p.timeZone, 'ko') : '미설정'}</td>
                   {/* 크루가 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
                   <td className='whitespace-nowrap'>{availableDaysText(p.availableDays) || '-'}</td>
                   <td>

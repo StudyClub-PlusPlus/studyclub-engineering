@@ -15,7 +15,13 @@ import {
   OptionEditor,
   QuestionFillView,
 } from '@/features/application-form/ApplicationFormUi';
-import { allowsOther, needsOptions, QUESTION_TYPES, TYPE_LABEL } from '@/features/application-form/question';
+import {
+  allowsOther,
+  needsOptions,
+  QUESTION_TYPES,
+  reassignIdsOnAnswerShapeChange,
+  TYPE_LABEL,
+} from '@/features/application-form/question';
 import { applicationFormSchema, type ApplicationFormValues } from '@/features/application-form/schema';
 
 const HEADER_ID = '__form-header__';
@@ -70,6 +76,7 @@ export function ApplicationFormEditor({
   const [dragId, setDragId] = useState<string | null>(null);
   const [focusOption, setFocusOption] = useState<{ id: string; index: number } | null>(null);
   const cards = useRef<Record<string, HTMLElement | null>>({});
+  const savedQuestions = useRef(initialValues.questions);
   const disabled = readOnly || saving;
 
   useEffect(() => {
@@ -95,8 +102,10 @@ export function ApplicationFormEditor({
   const submit = handleSubmit(
     async (data) => {
       if (disabled) return;
-      await onSave(data);
-      reset(data);
+      const next = { ...data, questions: reassignIdsOnAnswerShapeChange(savedQuestions.current, data.questions) };
+      await onSave(next);
+      savedQuestions.current = next.questions;
+      reset(next);
     },
     (issues) => {
       const index = values.questions.findIndex((_, i) => issues.questions?.[i]);
@@ -149,7 +158,8 @@ export function ApplicationFormEditor({
           <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
         </section>
         {!readOnly && (
-          <div className='flex justify-end'>
+          <div className='flex items-center justify-between gap-3'>
+            <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>
             <Button
               type='button'
               size='sm'

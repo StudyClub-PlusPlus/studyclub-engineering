@@ -41,7 +41,6 @@
 | `study-detail--application-form-saved` | BO-ST-023-V11 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-saved--desktop.png) |
 | `study-detail--application-form-save-error` | BO-ST-023-V12 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-save-error--desktop.png) |
 | `study-detail--application-form-forbidden` | BO-ST-023-V04 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-forbidden--desktop.png) |
-| `study-detail--application-form-locked` | BO-ST-023-V13 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-locked--desktop.png) |
 | `study-detail--application-results-loading` | BO-ST-024-V01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-results-loading--desktop.png) |
 | `study-detail--application-results-error` | BO-ST-024-V02 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-results-error--desktop.png) |
 | `study-detail--application-results-forbidden` | BO-ST-024-V04 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-results-forbidden--desktop.png) |
@@ -302,7 +301,7 @@
 
 **자동화 상태: 표시 상태 일부 실행 연결. 행동 전체는 예정.** 추가 전 부분 근거: study-detail--application-form; e2e/specs/application-form.spec.ts (질문 추가·저장·재조회 일부)
 
-**현재 추가된 실행 근거:** [study-detail--application-form-loading](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-loading--desktop.png), [study-detail--application-form-read-error](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-read-error--desktop.png), [study-detail--application-form-empty](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-empty--desktop.png), [study-detail--application-form-editing](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-editing--desktop.png), [study-detail--application-form-invalid](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-invalid--desktop.png), [study-detail--application-form-saving](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-saving--desktop.png), [study-detail--application-form-saved](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-saved--desktop.png), [study-detail--application-form-save-error](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-save-error--desktop.png), [study-detail--application-form-forbidden](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-forbidden--desktop.png), [study-detail--application-form-locked](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-locked--desktop.png). PC·모바일 전체 목록은 위 실행 카탈로그 표를 참고한다.
+**현재 추가된 실행 근거:** [study-detail--application-form-loading](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-loading--desktop.png), [study-detail--application-form-read-error](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-read-error--desktop.png), [study-detail--application-form-empty](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-empty--desktop.png), [study-detail--application-form-editing](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-editing--desktop.png), [study-detail--application-form-invalid](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-invalid--desktop.png), [study-detail--application-form-saving](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-saving--desktop.png), [study-detail--application-form-saved](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-saved--desktop.png), [study-detail--application-form-save-error](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-save-error--desktop.png), [study-detail--application-form-forbidden](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--application-form-forbidden--desktop.png). PC·모바일 전체 목록은 위 실행 카탈로그 표를 참고한다.
 
 | 완료 기준 | PRD 원문 | 연결 시나리오 |
 |---|---|---|
@@ -312,12 +311,14 @@
 | 4 | 디스코드 서버 별명 문항 고정 — 삭제·타입 변경 불가 | `BO-ST-023-S01` |
 | 5 | 이름·이메일 문항 없음 | `BO-ST-023-S01` |
 | 6 | 저장 시 해당 기수 폼 반영 및 「저장되었습니다.」 | `BO-ST-023-S02` |
-| 7 | 신청이 들어왔거나 모집 시작 시각이 지나면 수정 차단 | `BO-ST-023-S03` |
+| 7 | 모집 시작·신청 접수 뒤에도 질문 수정 | `BO-ST-023-S03` |
 | 8 | 추가 질문 없이도 저장 — 지원자는 기본 문항만 | `BO-ST-023-S02` |
 | 9 | 저장된 폼이 없어도 탭 열림 — 기수 제목·소개와 기본 질문 표시 | `BO-ST-023-S02` |
 | 10 | 입력 길이 상한, 접힌 카드의 제목·설명은 줄바꿈으로 전부 표시 | `BO-ST-023-S04` |
 | 11 | 불러오기·저장 실패와 권한 없음 안내. 조회 완료 전 저장 차단 | `BO-ST-023-S05` |
 | 12 | 권한 — 담당 캡틴만 수정, 다른 캡틴은 조회. 네비게이터·크루는 백오피스 진입 불가 | `BO-ST-023-S03` |
+| 13 | 바꾼 질문은 이후 신청부터 적용 — 먼저 낸 신청은 신청 당시 질문과 답 유지 | `BO-ST-023-S03` (단위 테스트 `StudyApplicationFormIntegrationTest`) |
+| 14 | 답 모양이 바뀌는 유형 변경은 새 질문으로 저장 | `BO-ST-023-S03` (단위 테스트 `ApplicationFormEditor.test.tsx`) |
 
 | 상태 | PRD의 화면·카피 | 연결 시나리오 |
 |---|---|---|
@@ -333,7 +334,6 @@
 | 처리중 | 저장 버튼 / `저장`. 다시 누르지 못함. 닫기 불가 | `BO-ST-023-V10` |
 | 완료 | 같은 탭 / `저장되었습니다.` | `BO-ST-023-V11` |
 | 저장 실패 | 같은 탭 / `저장하지 못했습니다. 다시 시도해 주세요.` `다시 시도` | `BO-ST-023-V12` |
-| 잠금 | 같은 탭 / `모집이 시작되어 신청 폼을 수정할 수 없습니다.` 연필·추가·삭제·저장 불가 | `BO-ST-023-V13` |
 
 ### ST-024 captain-application-results
 
@@ -350,11 +350,14 @@
 | 3 | 질문별·응답자별 전환 — 기본은 질문별 | `BO-ST-024-S01` |
 | 4 | 질문별 보기에는 응답자를 붙이지 않음 — 인원과 답 내용만 | `BO-ST-024-S01` |
 | 5 | 응답자별 보기 — 디스코드 별명·이메일·질문별 답을 한 행으로 | `BO-ST-024-S01` |
-| 6 | 추가 질문 없을 때 안내. 모집 시작 전에는 신청 폼 탭에서 질문 추가 | `BO-ST-024-S02` |
+| 6 | 추가 질문 없을 때 안내. 신청 폼 탭에서 질문 추가 | `BO-ST-024-S02` |
 | 7 | 신청 없을 때 「아직 들어온 신청이 없습니다.」 | `BO-ST-024-S02` |
 | 8 | 조회 전용 — 신청 수정·삭제 없음. 담당 기수만 열람 | `BO-ST-024-S03` |
 | 9 | 불러오기 실패·미로그인 안내 | `BO-ST-024-S03` |
 | 10 | 긴 선택지·별명·이메일은 한 줄 말줄임, 답 본문은 줄바꿈으로 전부 | `BO-ST-024-S04` |
+| 11 | 신청마다 신청 당시 질문으로 답 표시 — 폼을 고친 뒤에도 먼저 낸 답 유지 | `BO-ST-024-S05` (단위 테스트 `ApplicationResultsTab.test.tsx`) |
+| 12 | 삭제된 질문 · 삭제된 선택지 구분 | `BO-ST-024-S05` (단위 테스트 `answers.test.ts`) |
+| 13 | 그 신청이 받지 않은 질문 칸은 「질문 추가 전」·「질문 삭제 후」로 구분 | `BO-ST-024-S05` (단위 테스트 `answers.test.ts`) |
 
 | 상태 | PRD의 화면·카피 | 연결 시나리오 |
 |---|---|---|

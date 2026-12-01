@@ -1,10 +1,12 @@
 package com.studyclub.api.application;
 
 import com.studyclub.api.application.AdminApplicationResponses.ApplicationQuestionResponse;
+import com.studyclub.api.application.AdminApplicationResponses.AppliedQuestionResponse;
 import com.studyclub.api.application.AdminApplicationResponses.StudyApplicationResponse;
 import com.studyclub.api.application.AdminApplicationResponses.StudyApplicationsResponse;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.application.ApplicationQuestionSnapshot;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.application.StudyApplicationWithAccount;
 import com.studyclub.domain.participant.StudyParticipantHistory;
@@ -37,18 +39,21 @@ public class AdminApplicationQueryService {
     private final StudyApplicationRepository studyApplicationRepository;
     private final StudyParticipantRepository studyParticipantRepository;
     private final ObjectMapper objectMapper;
+    private final ApplicationFormQuestionReader formQuestionReader;
 
     public AdminApplicationQueryService(
             StudyRepository studyRepository,
             StudyRecruitmentRepository studyRecruitmentRepository,
             StudyApplicationRepository studyApplicationRepository,
             StudyParticipantRepository studyParticipantRepository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ApplicationFormQuestionReader formQuestionReader) {
         this.studyRepository = studyRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.studyParticipantRepository = studyParticipantRepository;
         this.objectMapper = objectMapper;
+        this.formQuestionReader = formQuestionReader;
     }
 
     public StudyApplicationsResponse getApplications(
@@ -79,13 +84,22 @@ public class AdminApplicationQueryService {
                                         Collectors.toMap(
                                                 StudyParticipantHistory::accountId,
                                                 Function.identity()));
+        // 사본이 없는 신청이 남은 기수는 그 뒤로 폼이 저장된 적이 없다 — 지금 폼이 그 신청이 받은 질문이다
+        List<ApplicationQuestionSnapshot> formQuestions =
+                applicationRows.stream().anyMatch(row -> row.questionsSnapshot() == null)
+                        ? ApplicationQuestionSnapshot.snapshotOf(
+                                formQuestionReader.questionsOf(study))
+                        : List.of();
         List<StudyApplicationResponse> applications =
                 applicationRows.stream()
                         .map(
                                 application ->
                                         toResponse(
                                                 application,
-                                                histories.get(application.accountId())))
+                                                histories.get(application.accountId()),
+                                                application.questionsSnapshot() != null
+                                                        ? application.questionsSnapshot()
+                                                        : formQuestions))
                         .toList();
         return new StudyApplicationsResponse(applications.size(), questionsOf(study), applications);
     }
@@ -112,7 +126,9 @@ public class AdminApplicationQueryService {
     }
 
     private StudyApplicationResponse toResponse(
-            StudyApplicationWithAccount application, StudyParticipantHistory history) {
+            StudyApplicationWithAccount application,
+            StudyParticipantHistory history,
+            List<ApplicationQuestionSnapshot> questions) {
         FormAnswer answer = formAnswerOf(application.formAnswer());
         long previousParticipationCount =
                 history != null ? history.previousParticipationCount() : 0;
@@ -127,7 +143,8 @@ public class AdminApplicationQueryService {
                 history != null ? history.completionRate() : null,
                 answer.availableDays(),
                 answer.scheduleAgreed(),
-                answer.answers());
+                answer.answers(),
+                questions.stream().map(AppliedQuestionResponse::from).toList());
     }
 
     private List<ApplicationQuestionResponse> questionsOf(Study study) {

@@ -28,7 +28,10 @@ function apiStudy(id: number) {
     recruitmentStartAt: null,
     recruitDeadlineAt: '2026-09-18T14:59:00Z',
     startAt: null,
-    timezone: 'KST',
+    recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul'] },
+    recruitmentTimeZoneLabel: '한국',
+    recruitDeadlineFormatted: null,
+    startAtFormatted: null,
     hasApplicationForm: true,
     authorNickname: null,
   };

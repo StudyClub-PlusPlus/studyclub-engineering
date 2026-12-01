@@ -9,11 +9,12 @@ import { ruleFromMeetings } from '@console/lib/schedule';
 import { ClubDemoBar } from '@core/components/MyClub';
 import { useManage } from '@core/components/StudyManageShell';
 import { getMyAttendance, meetingWindow, meetingsOf } from '@core/lib/attendance';
-import { bookFromSchedule, wallParts } from '@core/lib/meetings';
+import { bookFromSchedule, wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
 import { getGroupAttendance, saveGroupAttendance, type AttendanceBook } from '@core/lib/navigator-attendance';
 import { ME_ID, participantsOf, withdrawParticipant } from '@core/lib/schedule-board';
 import { dropPresenters, studySource } from '@core/lib/schedule-source';
 import { scheduleZoneTitle } from '@core/lib/schedule-timezone';
+import { type OtherGroupView } from '@core/lib/study-groups';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { Button } from '@studyclub/ui';
 
@@ -37,7 +38,7 @@ import { ClubAttendance } from '@/proto/club/ClubAttendance';
  */
 /** 클럽 기수면 클럽 출석부(멤버 × 날짜), 스터디면 회차 출석부 — 같은 탭 · 같은 자리 */
 export default function StudyManageAttendancePage() {
-  const { study, canEdit, setDirty } = useManage();
+  const { study, canEdit, setDirty, otherGroup } = useManage();
   const club = clubOfStudy(study);
   if (club)
     return (
@@ -50,7 +51,63 @@ export default function StudyManageAttendancePage() {
         </div>
       </>
     );
+  if (otherGroup)
+    return (
+      <>
+        <ScreenSpecRegistrar spec={MANAGE_SPEC} />
+        <ScreenSpecRegistrar spec={ATTENDANCE_SPEC} />
+        <OtherGroupAttendance view={otherGroup} />
+      </>
+    );
   return <StudyAttendance />;
+}
+
+/** 반 칩으로 고른 다른 반 — 그 반 전원의 출석을 보기만 한다. 체크 · 저장 · 참여 중단은 없다. */
+function OtherGroupAttendance({ view }: { view: OtherGroupView }) {
+  const { study, locale } = useManage();
+  const zone = useDisplayTimeZone();
+  const rows = view.crew
+    .map((c) => ({ ...c, left: c.left && { label: '참여 중단', at: c.left.at }, manageable: false, withdrawable: false }))
+    .sort((a, b) => Number(Boolean(a.left)) - Number(Boolean(b.left)));
+  const instantOf = (m: ProtoMeeting) =>
+    m.scheduledAt ? new Date(m.scheduledAt) : zonedInstant(m.date, m.time ?? view.group.startAt, view.group.timeZone);
+  if (view.meetings.length === 0) {
+    return (
+      <div className='card px-6 py-10 text-center'>
+        <p className='type-label-lg text-fg'>아직 회차가 없습니다.</p>
+        <p className='mt-1.5 type-body-sm text-fg-muted'>회차가 생기면 출석부가 보입니다.</p>
+      </div>
+    );
+  }
+  return (
+    <div data-anno='book:3'>
+      <AttendanceTab
+        key={view.cls.id}
+        study={study}
+        crew={rows}
+        meetings={view.meetings}
+        attendance={view.attendance}
+        classes={[view.cls]}
+        classId={view.cls.id}
+        onClass={() => {}}
+        onSave={async () => {}}
+        onGoCrew={() => {}}
+        readOnly
+        presentersOf={view.book.presentersOf}
+        notCounted={view.book.notCounted}
+        headOf={view.book.headOf}
+        startAt={view.group.startAt}
+        title='출석'
+        toolbar={
+          <span className='type-label-sm text-fg-secondary'>
+            내 시간대: {scheduleZoneTitle(zone, locale === 'en' ? 'en' : 'ko')}
+          </span>
+        }
+        instantOf={instantOf}
+        whenOf={(m) => wallParts(instantOf(m as ProtoMeeting), zone)}
+      />
+    </div>
+  );
 }
 
 function StudyAttendance() {

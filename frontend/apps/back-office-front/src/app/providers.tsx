@@ -11,7 +11,6 @@ import { USER_KEY } from '@/features/auth/auth';
 import { trackHistoryNavigation } from '@/lib/history-guard';
 import { isMockApiEnabled } from '@/lib/mock-api';
 import { getQueryClient } from '@/lib/query-client';
-import { ProfileTimeZoneSync } from '@/lib/use-display-timezone';
 
 const MSWProvider = dynamic(() => import('@studyclub/mock/msw').then((m) => m.MSWProvider), { ssr: false });
 
@@ -71,7 +70,6 @@ export function Providers({ children }: { children: ReactNode }) {
   const content = (
     <QueryClientProvider client={queryClient}>
       {mockEnabled && <MswQueryInvalidator />}
-      <ProfileTimeZoneSync />
       {children}
       <Toaster position='bottom-center' />
     </QueryClientProvider>

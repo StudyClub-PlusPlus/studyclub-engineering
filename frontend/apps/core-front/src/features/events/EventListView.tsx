@@ -7,6 +7,7 @@ import type { StudyclubEvent, Locale } from '@studyclub/types';
 import { Badge, Segmented } from '@studyclub/ui';
 import { ArrowUpRight } from 'lucide-react';
 
+import { scheduleClock } from '@/features/events/format';
 import {
   DISPLAY_STATUS_LABEL,
   FORMAT_LABEL,
@@ -16,7 +17,6 @@ import {
 } from '@/features/events/labels';
 import { useEventList } from '@/features/events/queries';
 import type { ApiEventListItem } from '@/features/events/repository';
-import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 
@@ -37,7 +37,6 @@ export function EventListView({
   archiveEvents: StudyclubEvent[];
   archiveDetailIds: string[];
 }) {
-  const displayTimeZone = useDisplayTimeZone();
   const { data = initial } = useEventList(initial);
   const [view, setView] = useState<ListView>('upcoming');
 
@@ -95,12 +94,12 @@ export function EventListView({
       <div className='divide-y divide-border border-y border-border'>
         {view === 'upcoming' &&
           upcoming.map((item) => (
-            <ApiRow key={item.eventId} item={item} locale={locale} displayTimeZone={displayTimeZone} />
+            <ApiRow key={item.eventId} item={item} locale={locale} />
           ))}
         {view === 'past' &&
           pastItems.map((row) =>
             row.kind === 'api' ? (
-              <ApiRow key={`api-${row.item.eventId}`} item={row.item} locale={locale} displayTimeZone={displayTimeZone} />
+              <ApiRow key={`api-${row.item.eventId}`} item={row.item} locale={locale} />
             ) : (
               <ArchiveRow
                 key={row.event.id}
@@ -125,7 +124,7 @@ export function EventListView({
   );
 }
 
-function ApiRow({ item, locale, displayTimeZone }: { item: ApiEventListItem; locale: Locale; displayTimeZone: string }) {
+function ApiRow({ item, locale }: { item: ApiEventListItem; locale: Locale }) {
   const statusLabel = DISPLAY_STATUS_LABEL[item.displayStatus]?.[locale] ?? item.displayStatus;
   return (
     <Link
@@ -138,9 +137,10 @@ function ApiRow({ item, locale, displayTimeZone }: { item: ApiEventListItem; loc
         })
       }
     >
-      <DateBadge iso={item.startsAt} locale={locale} timeZone={displayTimeZone} />
+      <DateBadge localDate={item.viewerSchedule.startsAt.localDate} locale={locale} />
       <div className='min-w-0 flex-1'>
         <div className='mb-2 flex flex-wrap items-center gap-2'>
+          <span className='type-label-sm text-fg-secondary'>{scheduleClock(item.viewerSchedule.startsAt)}</span>
           <span className='type-label-sm text-fg-secondary'>{FORMAT_LABEL[item.format]?.[locale]}</span>
           <Badge tone={displayStatusTone(item.displayStatus)} dot>
             {statusLabel}
@@ -191,14 +191,14 @@ function ArchiveRow({
   );
 }
 
-function DateBadge({ iso, locale, timeZone }: { iso: string; locale: Locale; timeZone: string }) {
+function DateBadge({ localDate, locale }: { localDate: string; locale: Locale }) {
   return (
     <div className='flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-card bg-brand-subtle text-brand sm:h-20 sm:w-20'>
       <span className='type-label-sm'>
-        {new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { timeZone, month: 'long' }).format(new Date(iso))}
+        {new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { timeZone: 'UTC', month: 'long' }).format(new Date(localDate))}
       </span>
       <span className='type-headline-md'>
-        {new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { timeZone, day: 'numeric' }).format(new Date(iso))}
+        {new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { timeZone: 'UTC', day: 'numeric' }).format(new Date(localDate))}
       </span>
     </div>
   );

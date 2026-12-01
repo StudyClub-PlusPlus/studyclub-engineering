@@ -93,7 +93,7 @@ public class StudyMeetingService {
         }
         boolean canEdit =
                 studyCaptainGuard.assertCanViewGroup(
-                        accountId, study.getOwnerCaptainId(), groupId, VIEW_FORBIDDEN);
+                        accountId, study.getOwnerCaptainId(), studyId, groupId, VIEW_FORBIDDEN);
         return listView(study, group, accountId, canEdit);
     }
 
@@ -218,7 +218,11 @@ public class StudyMeetingService {
                         group.getDaysOfWeek()),
                 new StudyMeetingListResponse.MeView(myParticipantId, canEdit),
                 candidates,
-                meetingViews);
+                meetingViews,
+                studyGroupRepository.findByStudyId(study.getId()).stream()
+                        .sorted(Comparator.comparing(StudyGroup::getId))
+                        .map(g -> new StudyMeetingListResponse.GroupOption(g.getId(), g.getName()))
+                        .toList());
     }
 
     @Transactional

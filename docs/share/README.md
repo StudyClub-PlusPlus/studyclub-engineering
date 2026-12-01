@@ -155,3 +155,7 @@
 | 2026-11-21 | [문의 첨부 사진은 비공개 폴더에 두고, 작성자와 캡틴만 서버를 거쳐 본다](2026-11-21-feedback-attachment-private.md) | 결정됨 | 됨 (이 브랜치, stage 에 V64 손으로 적용 필요) | 공유전 |
 | 2026-11-21 | [참여 가능 요일을 시간대별로 겹쳐 본다 — 신청자 탭 「참여 가능 시간」 칸판 · 명단에 참여 가능 요일 열](2026-11-21-availability-overlap.md) | 결정됨 | 됨 | 공유전 |
 | 2026-11-26 | [스터디 신청을 담당 캡틴에게 메일로 알린다](2026-11-26-study-application-captain-email.md) | 결정됨 | 됨 (이 브랜치, stage 양식 등록 필요) | 공유전 |
+| 2026-11-30 | [Google 캘린더 권한 취소 시 연결 끊김을 안내한다](2026-11-30-calendar-revoked-guidance.md) | 결정됨 | 일부 (calendar 스펙) | 공유전 |
+| 2026-11-30 | [캘린더 연동 작업이 계속되는 동안 처리 중으로 표시한다](2026-11-30-calendar-pending-guidance.md) | 결정됨 | 일부 (calendar 스펙) | 공유전 |
+| 2026-11-30 | [캘린더 해제 처리 중에는 새 연동을 시작하지 않는다](2026-11-30-calendar-disconnecting-guidance.md) | 결정됨 · 예외 처리 미확정 | 일부 (calendar 스펙) | 공유전 |
+| 2026-12-01 | [스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다: 신청마다 질문 사본을 저장한다](2026-12-01-study-form-edit-after-recruit.md) | 결정됨 · 질문 1 | 됨 (study-application 스펙 · 신청 폼 · 신청 결과 · 크루 신청 PRD) | 공유전 |

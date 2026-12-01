@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 
-import { TimeZoneField } from '@core/components/TimeZoneField';
 import { scheduleZoneTitle } from '@core/lib/schedule-timezone';
 import { localDateTime } from '@core/lib/time-zone-preview';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import type { PreviewEvent } from '@studyclub/types';
-import { Button, DatePicker, Input, Select, Textarea, TimePicker } from '@studyclub/ui';
+import { TimeZoneField, Button, DatePicker, Input, Select, Textarea, TimePicker } from '@studyclub/ui';
 
 import { EventQuestionEditor } from './EventQuestionEditor';
 import { EVENT_LIMITS, resolveEventInput, wallTime } from './model';
