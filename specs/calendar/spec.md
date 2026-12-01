@@ -62,6 +62,7 @@
 | 17 | 잠금 방식 (PR #578 리뷰) | 연동 행의 **비관적 잠금을 외부 호출 동안 쥐지 않는다.** 짧은 트랜잭션으로 임대(`SYNC_LOCKED_UNTIL`)만 건다: `UPDATE … SET SYNC_LOCKED_UNTIL = now + 임대 시간 WHERE ID = ? AND (SYNC_LOCKED_UNTIL IS NULL OR SYNC_LOCKED_UNTIL < now)` 의 영향 행이 1이면 획득. Google 호출은 트랜잭션 밖에서 하고, 끝나면 짧은 트랜잭션으로 상태를 바꾸며 임대를 푼다. 임대는 만료로도 풀려 프로세스가 죽어도 막히지 않는다(잠정 60초). 해제는 임대를 기다리지 않고 상태만 바꾼다 | [jpa-guide](../../docs/backend-development-guide/jpa-guide.md) 「외부 API 호출은 트랜잭션 밖에서」. 행 잠금으로 최대 20초 동안 커넥션을 쥐면 풀이 마른다 |
 | 18 | 상태 응답 (PR #578 리뷰, #579 PRD) | `GET` 은 `connected` 불리언 대신 `status`(`NOT_CONNECTED` · `PENDING` · `CONNECTED` · `REVOKED` · `FAILED` · `DISCONNECTING`)를 준다. 보조로 `previouslyConnected` · `reconnected` · `actions`(`connect` · `retry` · `disconnect`)를 함께 내린다. 권한 취소는 `status = REVOKED` 로 노출한다 | [#579 PRD 「캘린더 상태 계약」](../../01-planning/stories/crew-joined-studies/PRD.md#캘린더-상태-계약)이 `connected` 하나로 화면을 판정하지 말고 최초 미연동 · 직접 해제 · 권한 취소를 구분하라고 정했다. 지금 가능한 동작은 AGENT.md 「판정은 서버가 내려준다」에 따라 화면이 상태로 다시 계산하지 않고 서버가 `actions` 로 준다 |
 | 19 | 재시도 정책 (PR #578 리뷰) | **복구 가능한 오류**(Google 429 · 5xx · 비율 제한 403, 시간 초과, 네트워크 오류)는 `PENDING` 을 유지하고 다음 주기 대조(15분)가 다시 시도한다. **복구 불가 오류**(`invalid_grant` = 권한 철회, 스코프 취소, 비율 제한이 아닌 403)이거나 시작 후 24시간(잠정)을 넘기면 `FAILED` 로 끝내고 토큰을 지운다. 만든 캘린더와 일정 대응은 `FAILED` 뒤에도 남겨 사용자가 「다시 시도」하면 재사용한다. `FAILED` 는 종료 상태라 어떤 작업도 `CONNECTED` 로 바꾸지 못한다 | #579 PRD 가 횟수 · 간격 · 최대 처리 시간을 스펙에서 정하라고 했다. 별도 백오프 스케줄러 없이 기존 15분 주기 대조를 재시도 간격으로 쓰고, 종료는 `CONNECT_STARTED_AT` 기준으로 판정한다. 24시간과 오류 분류는 잠정값이다 |
+| 20 | OAuth 클라이언트 (PR #578 리뷰) | 캘린더는 **로그인과 별개의 전용 구글 OAuth 클라이언트**를 쓴다. 설정 키는 로그인과 분리한다(가칭 `GOOGLE_CALENDAR_CLIENT_ID` · `GOOGLE_CALENDAR_CLIENT_SECRET` · `GOOGLE_CALENDAR_REDIRECT_URI`). 코드는 캘린더 전용 어댑터(`GoogleCalendarOAuthClient`)가 이 설정만 읽고, 기존 `GoogleOAuthClient` 와 설정 · 빈을 공유하지 않는다. 로그인 설정과 콜백(`/api/auth/callback`)은 바꾸지 않는다 | 리뷰어 제안: 기존 로그인 설정과 캘린더 설정을 구분해서 관리한다. 로그인은 구글 토큰을 보관하지 않아 분리해도 영향이 없고, 스코프 · 리디렉션 URI · 동의 화면 심사를 로그인과 독립으로 다룰 수 있다. 구글 클라우드 설정과 환경별 등록은 구현 중 BE 담당과 인프라가 정한다 ([미확정 10](#미확정과-결정)) |
 
 ---
 
@@ -177,11 +178,12 @@
 
 | 파라미터 | 값 | 이유 |
 |---|---|---|
+| `client_id` | 캘린더 전용 클라이언트 ID (`GOOGLE_CALENDAR_CLIENT_ID`) | 결정 20. 로그인 클라이언트와 별개 |
 | `scope` | `openid email https://www.googleapis.com/auth/calendar.app.created` | 결정 1 |
 | `access_type` | `offline` | 리프레시 토큰 |
 | `prompt` | `select_account consent` | PRD 「Google 에서 대상 계정을 선택」. `consent` 가 없으면 두 번째 연동부터 리프레시 토큰이 안 온다 |
 | `include_granted_scopes` | `false` | 로그인 때 받은 스코프를 합치지 않는다 |
-| `redirect_uri` | 설정값 (core-front 콜백 라우트). 로그인 콜백과 **다른** 경로 | 로그인 콜백으로 오면 로그인 흐름이 코드를 가로챈다 |
+| `redirect_uri` | 캘린더용 설정값 `GOOGLE_CALENDAR_REDIRECT_URI` (core-front 콜백 라우트). 로그인 콜백과 **다른** 경로 | 로그인 콜백으로 오면 로그인 흐름이 코드를 가로챈다 (결정 20) |
 | `state` | 결정 8 | |
 
 ### Error Responses
@@ -190,7 +192,7 @@
 |------|-----------|------|
 | 401 | UNAUTHORIZED | |
 | 403 | ONBOARDING_REQUIRED | |
-| 503 | EXTERNAL_SERVICE_ERROR | 구글 OAuth 클라이언트 설정이 없음 (`GOOGLE_CLIENT_ID/SECRET` 기존 `GoogleOAuthClient` 와 같은 검사) |
+| 503 | EXTERNAL_SERVICE_ERROR | 캘린더용 구글 OAuth 클라이언트 설정이 없음 (`GOOGLE_CALENDAR_CLIENT_ID/SECRET/REDIRECT_URI` 중 하나라도 비었음. 캘린더 전용 어댑터가 검사한다) |
 
 ---
 
@@ -220,7 +222,7 @@
 
 1. `state` 검증 (서명 · 만료 · `accountId` = 로그인 계정). 실패 400 `CALENDAR_AUTHORIZATION_INVALID`
 2. 이 계정의 `CALENDAR_CONNECTION` 행을 잡는다. 행이 없으면 만들고(동시에 두 요청이 만들면 유일 제약을 어긴 쪽을 잡아 409 로 돌려준다), 이미 `CONNECTED` 면 409 `CALENDAR_ALREADY_CONNECTED`. 그다음 **짧은 트랜잭션으로 임대를 건다** (결정 17). 다른 요청이 임대를 쥐고 있으면 409 `CALENDAR_ALREADY_CONNECTED`. 이후 Google 호출은 모두 트랜잭션 밖에서 한다
-3. 코드 → 토큰 교환. 응답의 허용된 스코프에 `calendar.app.created` 가 **없으면** 400 `CALENDAR_SCOPE_MISSING` (동의 화면에서 캘린더 체크만 끈 경우. 프론트는 거절과 같은 문구). 통과하면 **리프레시 토큰을 암호화해 바로 저장하고 `STATUS = PENDING`, `CONNECT_STARTED_AT = now`** (짧은 트랜잭션, 결정 4). 요청 밖에서 이어지는 작업이 중단돼도 토큰이 남아 있어야 주기 대조가 이어서 끝낼 수 있다
+3. 코드 → 토큰 교환(캘린더용 클라이언트, 결정 20). 응답의 허용된 스코프에 `calendar.app.created` 가 **없으면** 400 `CALENDAR_SCOPE_MISSING` (동의 화면에서 캘린더 체크만 끈 경우. 프론트는 거절과 같은 문구). 통과하면 **리프레시 토큰을 암호화해 바로 저장하고 `STATUS = PENDING`, `CONNECT_STARTED_AT = now`** (짧은 트랜잭션, 결정 4). 요청 밖에서 이어지는 작업이 중단돼도 토큰이 남아 있어야 주기 대조가 이어서 끝낼 수 있다
 4. `openid email` 로 `GOOGLE_SUBJECT` · `GOOGLE_EMAIL` 확인. 저장된 `GOOGLE_SUBJECT` 와 다르면 옛 대응 기록을 지우고 `CALENDAR_ID` 를 비운다 (결정 10). **여기까지가 요청 안에서 하는 일이다. 요청은 202 로 끝나고, 5번부터는 접수한 작업이 요청 밖에서 이어서 한다** (즉시 시작하고, 끝나지 않으면 주기 대조가 이어받는다). `ATTEMPT_RECONNECT` 도 이때 정한다: 처리 시작 때 `CONNECTED_AT` 이 있었고 `GOOGLE_SUBJECT` 가 같으면 true
 5. 전용 캘린더: `CALENDAR_ID` 가 있으면 그대로 쓴다. 없으면 `calendars.insert`(이름 ‘StudyClub’)로 만든다. 이후 일정 호출이 캘린더를 찾지 못하면(404·410, 사용자가 Google 에서 캘린더를 지움) `calendars.insert` 로 다시 만들고 대응 기록을 비운 뒤 처음부터 등록한다. (`calendars.get` 은 쓰지 않는다. `calendar.app.created` 로 허용되는지 공식 문서에 명시가 없다)
 6. 대상 일정(M) 전부 대조해 하나씩 등록한다 ([동기화 규칙](#동기화-규칙)와 같은 대조). 복구 가능한 오류가 나면 멈추고 `PENDING` 을 유지한다. 복구 불가 오류이거나 기한을 넘기면 `FAILED` 로 끝낸다 (결정 19)
@@ -440,6 +442,6 @@ ops 알림은 보내지 않는다 (결정 14). 연속 실패가 문제가 되면
 | 7 | 연동 기록 보관 기간 | **결정됨** | 결정 15. 기간을 두지 않는다. 해제 때 이메일을 비우고 나머지는 탈퇴 때까지. 개인정보처리방침에 Google 계정 연동 항목이 들어가는지는 법무·기획 확인 (data-retention 스펙도 처리방침 개정은 범위 밖으로 두었다) |
 | 8 | 행사 버튼 노출 판정 | **결정됨** | 서버 필드 `myRegistration.canAddToCalendar` ([행사 한 건 저장](#행사-한-건-저장-a-새-api-없음)). event-registration 스펙 · PRD 반영 완료 |
 | 9 | OMTM | **결정됨** | 결정 16. 서비스 OMTM 은 없고 이 기능은 회차 출석률 관찰로 적는다 |
-| 10 | **[NEEDS CLARIFICATION]** Google Cloud 동의 화면과 구글 API 확인 | 열림 | 공식 문서로 확인된 것: 이 스코프는 보조 캘린더 생성과 그 안 일정의 조회·생성·변경·삭제를 허용한다. 확인 안 된 것: ① 이 스코프가 민감 범주(앱 심사 대상)인지 — 콘솔에서 확인 ② 기존 로그인용 OAuth 클라이언트에 스코프·리디렉션 URI 를 더할지 새 클라이언트를 둘지 ③ stage/prod 등록 ④ 앱 게시 상태가 「테스트」이면 리프레시 토큰이 짧게 만료할 수 있는지(기억 기반, 공식 문서 미확인) ⑤ 삭제한 일정 ID 재사용 · `patch` 로 복원 가능 여부는 구현 때 실제 호출로 확인 인프라 담당 확인 (값은 내부 SSOT) |
+| 10 | **[NEEDS CLARIFICATION]** Google Cloud 동의 화면과 구글 API 확인 | 열림 | 공식 문서로 확인된 것: 이 스코프는 보조 캘린더 생성과 그 안 일정의 조회·생성·변경·삭제를 허용한다. 확인 안 된 것: ① 이 스코프가 민감 범주(앱 심사 대상)인지 — 콘솔에서 확인 ② (결정됨) 캘린더 전용 새 OAuth 클라이언트를 둔다 (결정 20) ③ stage/prod 등록 ④ 앱 게시 상태가 「테스트」이면 리프레시 토큰이 짧게 만료할 수 있는지(기억 기반, 공식 문서 미확인) ⑤ 삭제한 일정 ID 재사용 · `patch` 로 복원 가능 여부는 구현 때 실제 호출로 확인 나머지는 구현 중 BE 담당이 확인하고, 인프라 지원이 필요하면 인프라 담당과 협의한다 (값은 내부 SSOT) |
 | 11 | 연동 작업이 진행되는 동안의 표시 | **결정됨** | 결정 4 · 11 · 19. 서버 재시도를 유지하고 재시도 중에는 「처리 중」을 보인다. 요청 시간 초과만으로 실패를 보이지 않고, 복구 불가 오류나 기한 초과로 끝난 작업만 `FAILED` (#579 PRD). 재시도 간격 15분, 최대 24시간(잠정) |
 | 12 | **[NEEDS CLARIFICATION]** 코드 교환 · 계정 확인 단계의 실패 | 열림 | 인가 코드가 1회용이라 이 단계에서 실패하면 서버가 재시도할 작업이 아직 없다. 지금은 503 과 「캘린더를 연동하지 못했어요」+「다시 시도」로 즉시 실패를 보인다. #579 PRD 의 「서버가 재시도하는 동안은 처리 중」 문구와 어긋나지 않는지 기획 확인 |

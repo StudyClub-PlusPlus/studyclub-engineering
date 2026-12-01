@@ -20,6 +20,7 @@ A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는
 | 결정 | 선택 | 이유 |
 |------|------|------|
 | Google 호출 | `RestClient` 직접 호출 (`GoogleCalendarClient`) | 새 라이브러리 합의 불필요. 호출이 5종뿐. 기존 `GoogleOAuthClient` 패턴 |
+| OAuth 클라이언트 | 캘린더 전용 클라이언트와 설정 키(`GOOGLE_CALENDAR_*`), 어댑터 `GoogleCalendarOAuthClient` 분리 | spec 결정 20. 로그인 설정과 독립으로 스코프 · 리디렉션 · 심사를 다룬다 |
 | 도메인 ↔ Google 경계 | `domain.calendar` 에 포트 `CalendarGateway`, `api.calendar` 에 Google 어댑터 | 서비스·도메인 테스트에서 Google 을 대역으로 바꾼다. 기존 포트·어댑터 방식 ([ddd-guide](../../docs/backend-development-guide/ddd-guide.md)) |
 | 동기화 | 목표 상태 대조 + 이벤트는 신호 + 15분 주기 안전망 | spec 결정 5. 이벤트 유실·입구 누락에 강하다 |
 | 토큰 암호화 | AES-256-GCM, 키 번호(`ENC_KEY_ID`)로 교체 가능 | spec 결정 7. 키는 env (`CALENDAR_TOKEN_KEYS` 형태), 값은 내부 SSOT |
@@ -63,7 +64,7 @@ A(행사 한 건)·B(다음 회차 한 건)는 새 엔드포인트 없음. A 는
 
 - ERD 변경: **있음** (새 테이블 2개)
 - SecurityConfig: 변경 없음 (인증 필요가 기본). 새 `permitAll` 없음
-- 설정·시크릿: OAuth 클라이언트에 캘린더 스코프·콜백 URI 등록, 토큰 암호화 키, `state` 서명 키. 모두 내부 SSOT 에서 주입 (미확정 10)
+- 설정·시크릿: **캘린더 전용 OAuth 클라이언트**(스코프 `calendar.app.created` 와 콜백 URI 등록, 로그인 클라이언트와 별개), 토큰 암호화 키, `state` 서명 키. 모두 내부 SSOT 에서 주입 (미확정 10). `.env.example` · `docker-compose.yml` · 배포 시크릿 참조에 `GOOGLE_CALENDAR_*` 를 더한다
 - 다른 스펙: [my-studies](../my-studies/spec.md)(relation 판정), [study-meeting](../study-meeting/spec.md)(회차 번호·변경 입구), [study-participant](../study-participant/spec.md)·명부 이벤트, [user-leave](../user-leave/spec.md)(탈퇴 단계), [domain-events](../domain-events/spec.md), [analytics](../analytics/spec.md), [event-registration](../event-registration/spec.md)(A, 미확정 8)
 - 새 외부 라이브러리: 없음
 

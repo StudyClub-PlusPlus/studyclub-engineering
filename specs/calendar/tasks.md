@@ -14,7 +14,7 @@
 ## Phase 0: 착수 조건 (코드 전)
 
 - [ ] T000 구현 전 확인(미확정 10): 구글 클라우드 콘솔에서 스코프 범주 · 클라이언트 · 게시 상태 확인, 프록시 시간 초과 값 확인, **삭제한 일정 ID 를 `insert`/`patch` 로 되살릴 수 있는지 실제 호출로 확인**(결정 6). 결과를 spec 결정 6 · 11 에 반영하고 `docs/share/2026-11-29-calendar-integration-decisions.md` 에 적는다 (미확정 1~5 · 7 · 8 · 9 는 2026-11-29 추천안으로 결정 완료)
-- [ ] T001 [P] 인프라 담당에게 OAuth 클라이언트 스코프·콜백 URI·심사 범주, 토큰 암호화 키·`state` 서명 키 주입 방식 확인 (미확정 10). 값은 레포에 적지 않는다
+- [ ] T001 [P] 인프라 담당과 캘린더 전용 OAuth 클라이언트 생성 · 스코프 · 콜백 URI · 심사 범주(stage · 운영 별), 토큰 암호화 키 · `state` 서명 키 주입 방식 확인 (미확정 10). 값은 레포에 적지 않는다
 - [ ] T002 결정에 따라 spec.md 상태를 `스펙확정` 으로 올리고 PRD §3 개발 범위 표(`BE · Google 캘린더 연동`)를 「구현중」으로
 
 ## Phase 1: Infrastructure (domain · DB)
@@ -30,7 +30,9 @@
 
 - [ ] T020 [P] `api/calendar/TokenCipher.java` + 단위 테스트 (암복호화 · 키 교체 · 변조 거절)
 - [ ] T021 [P] `api/calendar/StateSigner.java` + 단위 테스트 (서명 · 만료 · 계정 불일치)
-- [ ] T022 `api/calendar/GoogleCalendarClient.java` — 토큰 교환·리프레시·`calendars.get/insert`·`events.insert/patch/delete`·`revoke`, 429/5xx 백오프, 설정 없으면 `EXTERNAL_SERVICE_ERROR`
+- [ ] T022 `api/calendar/GoogleCalendarClient.java` — `calendars.get/insert` · `events.insert/patch/delete`, 429/5xx 백오프
+- [ ] T022a `api/calendar/GoogleCalendarOAuthClient.java` — 코드 교환 · 리프레시 · `revoke` · userinfo. 캘린더 전용 설정(`GOOGLE_CALENDAR_*`)이 없으면 `EXTERNAL_SERVICE_ERROR`. 기존 `GoogleOAuthClient` 와 설정 · 빈을 공유하지 않는다
+- [ ] T022b [P] 설정: `application.yml` · `.env.example` · `docker-compose.yml` · 배포 워크플로 시크릿 참조에 `GOOGLE_CALENDAR_CLIENT_ID/SECRET/REDIRECT_URI` 추가 (값은 레포에 없음, 로컬은 비워 둔다)
 - [ ] T023 `ErrorCode` 에 `CALENDAR_AUTHORIZATION_INVALID`(400) · `CALENDAR_SCOPE_MISSING`(400) · `CALENDAR_ALREADY_CONNECTED`(409)
 
 ## Phase 3: 연동 API (GET · POST authorization · POST · DELETE /api/me/calendar-connection)
