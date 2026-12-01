@@ -81,144 +81,140 @@ export function ClubAttendanceBoard({
 
   return (
     <div>
-      <div data-anno='clubbook:1' className='mb-3 flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-wrap items-baseline gap-2'>
-          <h2 className='type-title-md text-fg'>{Number(today.slice(5, 7))}월 출석부</h2>
-          <span className='tnum type-label-sm text-fg-muted'>전체 {members.length}</span>
-        </div>
-        <Button
-          data-anno='clubbook:1-1'
-          size='sm'
-          variant='secondary'
-          leadingIcon={<ClipboardPaste size={14} />}
-          onClick={() => setPasteOpen(true)}
-        >
-          시트에서 붙여넣기
-        </Button>
-      </div>
-
-      <div className='card overflow-clip'>
-        <TableActionBar
-          position='top'
-          className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
-          data-anno='clubbook:4'
-          selection={
-            <>
-              <SelectionCount count={selected.length} total={active.length} unit='명' />
-              <Select
-                data-anno='clubbook:4-1'
-                size='sm'
-                aria-label='바꿀 날짜'
-                disabled={selected.length === 0}
-                value={bulkDay}
-                onChange={(e) => setBulkDay(e.target.value)}
-              >
-                {past.map((d) => (
-                  <option key={d} value={d}>
-                    {shortDate(d)}
-                  </option>
-                ))}
-              </Select>
-              <span data-anno='clubbook:4-2'>
-                <BulkSelect
-                  label='바꿀 기록'
-                  placeholder='기록'
-                  options={[
-                    ...ATTENDANCE_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
-                    { value: 'clear', label: '기록 지우기' },
-                  ]}
-                  disabled={saving || selected.length === 0}
-                  onPick={applyBulk}
-                />
-              </span>
-              <Button
-                data-anno='clubbook:4-3'
-                size='sm'
-                variant='danger'
-                disabled={saving || selected.length === 0}
-                onClick={() => setWithdrawOpen(true)}
-              >
-                참여 중단
-              </Button>
-              {selected.length > 0 && (
-                <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
-                  선택 해제
-                </Button>
-              )}
-            </>
-          }
-          save={
-            <span data-anno='clubbook:4-4' className='flex items-center gap-2'>
-              {dirty && <span className='tnum type-label-sm text-fg-muted'>저장 안 한 칸 {changed}</span>}
-              {dirty && (
-                <Button variant='tertiary' size='sm' onClick={() => setDraft(sheet.book)} disabled={saving}>
-                  변경 취소
-                </Button>
-              )}
-              <Button size='sm' onClick={save} loading={saving} disabled={!dirty}>
-                저장
-              </Button>
-            </span>
-          }
-        />
-        <div className='p-3'>
-          <ClubBoard
-            sheet={view}
-            baseline={sheet.book}
-            onBook={setDraft}
-            lead={{
-              head: (
-                <SelectAll
-                  checked={active.length > 0 && selected.length === active.length}
-                  partial={selected.length > 0 && selected.length < active.length}
-                  onChange={() =>
-                    setPicked(selected.length === active.length ? new Set() : new Set(active.map((m) => m.id)))
-                  }
-                />
-              ),
-              cell: (m) =>
-                m.leftOn ? null : (
-                  <Checkbox
-                    label={`${m.name} 선택`}
-                    hideLabel
-                    checked={picked.has(m.id)}
-                    onChange={() =>
-                      setPicked((p) => {
-                        const n = new Set(p);
-                        if (n.has(m.id)) n.delete(m.id);
-                        else n.add(m.id);
-                        return n;
-                      })
-                    }
-                  />
-                ),
-            }}
-            nameExtra={(m) =>
-              m.leftOn ? (
-                <Button
-                  data-anno={members.find((x) => x.leftOn)?.id === m.id ? 'clubbook:3-7' : undefined}
+      <ClubBoard
+        sheet={view}
+        title={`${Number(today.slice(5, 7))}월 출석부`}
+        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
+        toolbar={
+          <Button
+            data-anno='clubbook:1-1'
+            size='sm'
+            variant='secondary'
+            leadingIcon={<ClipboardPaste size={14} />}
+            onClick={() => setPasteOpen(true)}
+          >
+            시트에서 붙여넣기
+          </Button>
+        }
+        actionBar={
+          <TableActionBar
+            position='top'
+            className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
+            data-anno='clubbook:4'
+            selection={
+              <>
+                <SelectionCount count={selected.length} total={active.length} unit='명' />
+                <Select
+                  data-anno='clubbook:4-1'
                   size='sm'
-                  variant='tertiary'
-                  disabled={saving}
-                  onClick={() => setReinstate(m)}
+                  aria-label='바꿀 날짜'
+                  disabled={selected.length === 0}
+                  value={bulkDay}
+                  onChange={(e) => setBulkDay(e.target.value)}
                 >
-                  참여 중단 취소
+                  {past.map((d) => (
+                    <option key={d} value={d}>
+                      {shortDate(d)}
+                    </option>
+                  ))}
+                </Select>
+                <span data-anno='clubbook:4-2'>
+                  <BulkSelect
+                    label='바꿀 기록'
+                    placeholder='기록'
+                    options={[
+                      ...ATTENDANCE_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+                      { value: 'clear', label: '기록 지우기' },
+                    ]}
+                    disabled={saving || selected.length === 0}
+                    onPick={applyBulk}
+                  />
+                </span>
+                <Button
+                  data-anno='clubbook:4-3'
+                  size='sm'
+                  variant='danger'
+                  disabled={saving || selected.length === 0}
+                  onClick={() => setWithdrawOpen(true)}
+                >
+                  참여 중단
                 </Button>
-              ) : null
+                {selected.length > 0 && (
+                  <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
+                    선택 해제
+                  </Button>
+                )}
+              </>
             }
-            anno={{
-              legend: 'clubbook:2',
-              table: 'clubbook:3',
-              name: 'clubbook:3-1',
-              extra: 'clubbook:3-2',
-              dayHead: 'clubbook:3-3',
-              cell: 'clubbook:3-4',
-              total: 'clubbook:3-5',
-              counts: 'clubbook:3-6',
-            }}
+            save={
+              <span data-anno='clubbook:4-4' className='flex items-center gap-2'>
+                {dirty && <span className='tnum type-label-sm text-fg-muted'>저장 안 한 칸 {changed}</span>}
+                {dirty && (
+                  <Button variant='tertiary' size='sm' onClick={() => setDraft(sheet.book)} disabled={saving}>
+                    변경 취소
+                  </Button>
+                )}
+                <Button size='sm' onClick={save} loading={saving} disabled={!dirty}>
+                  저장
+                </Button>
+              </span>
+            }
           />
-        </div>
-      </div>
+        }
+        baseline={sheet.book}
+        onBook={setDraft}
+        lead={{
+          head: (
+            <SelectAll
+              checked={active.length > 0 && selected.length === active.length}
+              partial={selected.length > 0 && selected.length < active.length}
+              onChange={() =>
+                setPicked(selected.length === active.length ? new Set() : new Set(active.map((m) => m.id)))
+              }
+            />
+          ),
+          cell: (m) =>
+            m.leftOn ? null : (
+              <Checkbox
+                label={`${m.name} 선택`}
+                hideLabel
+                checked={picked.has(m.id)}
+                onChange={() =>
+                  setPicked((p) => {
+                    const n = new Set(p);
+                    if (n.has(m.id)) n.delete(m.id);
+                    else n.add(m.id);
+                    return n;
+                  })
+                }
+              />
+            ),
+        }}
+        nameExtra={(m) =>
+          m.leftOn ? (
+            <Button
+              data-anno={members.find((x) => x.leftOn)?.id === m.id ? 'clubbook:3-7' : undefined}
+              size='sm'
+              variant='tertiary'
+              disabled={saving}
+              onClick={() => setReinstate(m)}
+            >
+              참여 중단 취소
+            </Button>
+          ) : null
+        }
+        anno={{
+          head: 'clubbook:1',
+          legend: 'clubbook:2',
+          table: 'clubbook:3',
+          name: 'clubbook:3-1',
+          extra: 'clubbook:3-2',
+          dayHead: 'clubbook:3-3',
+          cell: 'clubbook:3-4',
+          total: 'clubbook:3-5',
+          counts: 'clubbook:3-6',
+        }}
+      />
 
       <ClubPasteDialog
         open={pasteOpen}

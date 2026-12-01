@@ -10,14 +10,14 @@ import { ClubAttendance } from '@/proto/club/ClubAttendance';
 
 /** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜, 보기만). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
-  const { study, group, canEdit, setDirty, locale, otherGroup } = useManage();
+  const { study, group, role, canEdit, setDirty, locale, otherGroup } = useManage();
   const club = clubOfStudy(study);
   if (club)
     return (
       <>
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
         <ScreenSpecRegistrar spec={CLUB_BOARD_SPEC} />
-        <ClubAttendance club={club} />
+        <ClubAttendance club={club} crew={role === 'crew'} />
       </>
     );
   return (

@@ -1,6 +1,6 @@
 {
   "shots": [
-    { "story": "crew-my-club", "name": "crew-board", "title": "스터디 일정(클럽) — 출석 판", "path": "/proto/core/ko/my/joined/11/schedule" },
+    { "story": "crew-my-club", "name": "crew-board", "title": "스터디 일정(클럽) — 출석 판 (캡틴으로 들어옴)", "path": "/proto/core/ko/my/joined/11/schedule" },
     { "story": "crew-my-club", "name": "crew-board-mobile", "title": "출석 판 — 휴대폰", "path": "/proto/core/ko/my/joined/11/schedule", "viewport": "mobile" }
   ]
 }

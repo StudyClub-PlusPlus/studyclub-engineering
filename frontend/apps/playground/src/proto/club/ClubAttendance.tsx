@@ -11,31 +11,37 @@ import { useClubSheet } from './sheet';
  *
  * TODO(api): GET /api/me/studies/{studyId}/attendances — 그 기수 멤버만
  */
-export function ClubAttendance({ club }: { club: ClubConfig }) {
+export function ClubAttendance({
+  club,
+  crew = true,
+}: {
+  club: ClubConfig;
+  /** 캡틴은 명단에 없다 — 「나」 줄이 없다 */ crew?: boolean;
+}) {
   const [sheet] = useClubSheet(club);
   const month = Number(sheet.today.slice(5, 7));
   return (
-    <div className='flex flex-col gap-3'>
-      <div data-anno='clubboard:1' className='flex flex-wrap items-baseline gap-2'>
-        <h2 className='type-title-md text-fg'>{month}월 출석</h2>
-        <span className='tnum type-label-sm text-fg-muted'>멤버 {sheet.members.length}</span>
-        <span className='type-label-sm text-fg-muted'>· 출석은 캡틴이 디스코드 인증을 보고 입력합니다</span>
-      </div>
-      <ClubBoard
-        sheet={sheet}
-        // 프로토의 「나」 — 명단 첫 사람
-        meId={sheet.members[0]?.id}
-        anno={{
-          legend: 'clubboard:2',
-          table: 'clubboard:3',
-          name: 'clubboard:3-1',
-          extra: 'clubboard:3-2',
-          dayHead: 'clubboard:3-3',
-          cell: 'clubboard:3-4',
-          total: 'clubboard:3-5',
-          counts: 'clubboard:3-6',
-        }}
-      />
-    </div>
+    <ClubBoard
+      sheet={sheet}
+      title={`${month}월 출석`}
+      note={
+        crew
+          ? '출석은 캡틴이 디스코드 인증을 보고 입력합니다.'
+          : '여기서는 보기만 합니다. 입력은 「백오피스 출석부」에서 합니다.'
+      }
+      // 프로토의 「나」 — 크루면 명단 첫 사람
+      meId={crew ? sheet.members[0]?.id : undefined}
+      anno={{
+        head: 'clubboard:1',
+        legend: 'clubboard:2',
+        table: 'clubboard:3',
+        name: 'clubboard:3-1',
+        extra: 'clubboard:3-2',
+        dayHead: 'clubboard:3-3',
+        cell: 'clubboard:3-4',
+        total: 'clubboard:3-5',
+        counts: 'clubboard:3-6',
+      }}
+    />
   );
 }

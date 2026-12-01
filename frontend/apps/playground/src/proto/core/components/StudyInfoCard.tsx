@@ -20,6 +20,7 @@ export function StudyInfoCard({
   time,
   onEditTime,
   navigator,
+  leadLabel = '네비게이터',
   leadingAction,
   discordHref,
   driveHref,
@@ -35,6 +36,8 @@ export function StudyInfoCard({
   onEditTime?: () => void;
   /** 네비게이터 이름. 비었으면 부르는 쪽이 「미지정」 등으로 넘긴다. undefined 면 칸을 두지 않는다(클럽 — 네비게이터가 없다). */
   navigator?: string;
+  /** `navigator` 칸의 이름표 — 클럽은 네비게이터가 없어 「캡틴」 */
+  leadLabel?: string;
   /** 바로가기 줄 맨 앞(「디스코드」 왼쪽)에 붙일 버튼. */
   leadingAction?: ReactNode;
   /** 비면 그 버튼을 두지 않는다. */
@@ -77,7 +80,7 @@ export function StudyInfoCard({
           )}
           {navigator !== undefined && (
             <div className='flex items-center gap-2'>
-              <dt className='text-fg-muted'>네비게이터</dt>
+              <dt className='text-fg-muted'>{leadLabel}</dt>
               <dd className='font-semibold text-fg'>{navigator}</dd>
             </div>
           )}
