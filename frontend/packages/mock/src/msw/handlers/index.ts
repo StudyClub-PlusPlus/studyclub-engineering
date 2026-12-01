@@ -12,7 +12,7 @@ import { studyNoticesHandlers } from './notices';
 import { notificationTemplatesHandlers } from './notification-templates';
 import { notificationsHandlers } from './notifications';
 import { adminParticipantsHandlers } from './participants';
-import { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
+import { meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
 import { rolePermissionsHandlers } from './role-permissions';
 import { studiesHandlers, adminStudiesHandlers, adminStudyProgramsHandlers } from './studies';
 import { eventsHandlers, myEventsHandlers } from './events';
@@ -31,7 +31,7 @@ export { adminParticipantsHandlers } from './participants';
 export { notificationTemplatesHandlers, mockNotificationTemplates } from './notification-templates';
 export { notificationsHandlers, resetMockNotifications } from './notifications';
 export { studyNoticesHandlers, resetMockNotices } from './notices';
-export { adminRetrosHandlers, meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
+export { meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
 
 export const mockHandlerGroups: MockHandlerGroup[] = [
   timeZoneHandlers,
@@ -50,7 +50,6 @@ export const mockHandlerGroups: MockHandlerGroup[] = [
   studyNoticesHandlers,
   meetingRetroMeHandlers,
   meetingRetroHandlers,
-  adminRetrosHandlers,
   attendanceHandlers,
   adminAttendanceSummaryHandlers,
   adminParticipantsHandlers,

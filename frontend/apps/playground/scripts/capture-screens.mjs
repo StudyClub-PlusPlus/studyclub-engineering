@@ -19,7 +19,7 @@
  *         "path": "/proto/core/ko/my/joined/18/schedule/retro",
  *         "viewport": "desktop",                     // desktop(1280×900) · mobile(390×844)
  *         "fullPage": false,                         // 기본 false — 첫 화면만
- *         "click": ["문항별"],                        // 찍기 전에 누를 버튼·링크의 글자 (순서대로)
+ *         "click": ["문항별"],                        // 찍기 전에 누를 버튼·링크·서랍 머리의 글자 (순서대로)
  *         "scrollTo": "[data-anno=\"retros:3\"]",     // 찍기 전에 이 요소를 화면 가운데로
  *         "scrollLeft": { "selector": "...", "px": 600 }, // 가로 스크롤 상자를 민다
  *         "hover": "월 21시 KST · 9명",               // 찍기 직전에 마우스를 올릴 버튼의 글자 (말풍선 · 툴팁)
@@ -149,7 +149,9 @@ async function capture(browser, shot) {
       .getByRole('button', { name: text, exact: true })
       .or(page.getByRole('link', { name: text, exact: true }))
       .or(page.getByRole('radio', { name: text, exact: true }))
-      .or(page.getByRole('tab', { name: text, exact: true }));
+      .or(page.getByRole('tab', { name: text, exact: true }))
+      // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
+      .or(page.locator('summary').filter({ hasText: text }));
     await target.first().click({ timeout: 15_000 });
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(800);

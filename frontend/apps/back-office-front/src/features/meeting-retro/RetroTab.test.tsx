@@ -169,7 +169,12 @@ describe('스터디 상세 회고 탭', () => {
 
   it('작성 현황 · 「n명 중 m명 작성」 · 마감 시각을 보이고, 작성 단추는 없다', async () => {
     mount();
-    const status = await screen.findByRole('complementary', { name: '작성 현황' });
+    // 작성 현황은 서랍 — 처음엔 닫혀 있고, 머리를 누르면 열린다
+    const status = await screen.findByRole('group', { name: '작성 현황' });
+    expect(status).not.toHaveAttribute('open');
+    expect(within(status).getByText('2/3')).toBeInTheDocument();
+    await userEvent.click(within(status).getByText(/^작성 현황/));
+    expect(status).toHaveAttribute('open');
     expect(within(status).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       '민호작성',
       '하늘작성',

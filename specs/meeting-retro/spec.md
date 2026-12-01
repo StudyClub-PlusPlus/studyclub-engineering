@@ -26,10 +26,12 @@
 | PUT | /api/studies/{studyId}/meetings/{meetingId}/retros/{retroId}/likes/{section} | 👍 누르기 | 필요 (반 참여자, 자기 회고 제외) | 구현완료 |
 | DELETE | /api/studies/{studyId}/meetings/{meetingId}/retros/{retroId}/likes/{section} | 👍 취소 | 필요 (같음) | 구현완료 |
 | GET | /api/me/studies/{studyId}/retros/status | 반 회차별 회고 상태 (deadline·open·mine) | 필요 (반 참여자·네비·캡틴) | 구현완료 |
-| GET | /api/admin/retros | 회고 모아보기 (쓴 회고만, 익명) | 필요 (ADMIN) | 스펙작성중 |
-| GET | /api/admin/retros/export.csv | 같은 조건 CSV | 필요 (ADMIN) | 스펙작성중 |
+| GET | /api/admin/retros | 회고 모아보기 (쓴 회고만, 익명) | 필요 (ADMIN) | 보류 |
+| GET | /api/admin/retros/export.csv | 같은 조건 CSV | 필요 (ADMIN) | 보류 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
+
+`보류`: 회고 모아보기는 필요한지 정하기 전이라 playground 프로토에만 둔다 (2026-12-01). 백오피스 앱에서 뺐고 서버도 만들지 않는다 — 아래 두 절은 다시 열 때를 위해 남긴다.
 
 `section` = `GOOD` · `IMPROVE` · `FEELING`
 
@@ -178,6 +180,8 @@ GET /api/me/studies/{studyId}/retros/status?studyGroupId={groupId}
 - 기한과 상관없이 누른다
 
 ## GET /api/admin/retros
+
+> 보류 (2026-12-01) — 위 엔드포인트 목록의 `보류` 참고
 
 쿼리: `studyId` · `meetingId`(studyId 가 있을 때만) · `section=GOOD|IMPROVE|FEELING`(선택, 문항별 보기 — 그 문항을 쓴 회고만) · `sections=GOOD,IMPROVE,FEELING`(선택, 표 보기의 보이는 문항 — 하나도 안 쓴 회고는 뺀다. 없으면 셋 다) · `sort=RECENT|LIKES`(기본 RECENT) · `likeSort=GOOD|IMPROVE|FEELING`(선택, 표 보기에서 그 문항 👍 수로 먼저 세운다) · `likeDir=DESC|ASC`(기본 DESC) · `offset` · `limit`(기본 20)
 

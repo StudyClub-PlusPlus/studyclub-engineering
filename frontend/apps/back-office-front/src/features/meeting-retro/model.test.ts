@@ -4,10 +4,8 @@ import {
   RETRO_SECTIONS,
   deadlineText,
   endedRetroMeetings,
-  retroMeetingOptions,
   sectionEntries,
   shortDateTime,
-  writingRate,
   writingStatus,
 } from '@/features/meeting-retro/model';
 import type { ApiRetroList, ApiRetroStatus } from '@/features/meeting-retro/types';
@@ -149,47 +147,5 @@ describe('표시', () => {
   it('마감 문구 — 열려 있으면 「까지」, 지났으면 「마감」', () => {
     expect(deadlineText({ deadline: '2026-11-22T11:00:00Z', open: true }, 'Asia/Seoul')).toBe('11.22 20:00 KST까지');
     expect(deadlineText({ deadline: '2026-11-22T11:00:00Z', open: false }, 'Asia/Seoul')).toBe('11.22 20:00 KST 마감');
-  });
-});
-
-describe('writingRate', () => {
-  const summary = { rows: 31, written: 21, closedRows: 24, closedWritten: 18, good: 21, improve: 21, feeling: 15 };
-
-  it('기한 지난 줄 중 쓴 줄, 반올림한 정수 %', () => {
-    expect(writingRate(summary)).toBe(75);
-    expect(writingRate({ ...summary, closedRows: 3, closedWritten: 2 })).toBe(67);
-  });
-
-  it('기한 지난 회차가 없으면 null', () => {
-    expect(writingRate({ ...summary, closedRows: 0, closedWritten: 0 })).toBeNull();
-  });
-});
-
-describe('retroMeetingOptions', () => {
-  const a = [
-    meeting(30, 0, '2026-11-01T11:00:00Z'),
-    meeting(32, 2, '2026-11-15T11:00:00Z'),
-    meeting(31, 1, '2026-11-08T11:00:00Z'),
-    meeting(33, 3, '2026-11-22T11:00:00Z'),
-  ];
-
-  it('반이 하나면 시작한 정규 회차만 회차순, 반 이름 없이', () => {
-    expect(retroMeetingOptions([{ groupId: 1, name: '기본반', meetings: a }], NOW)).toEqual([
-      { value: '31', label: '1회차' },
-      { value: '32', label: '2회차' },
-    ]);
-  });
-
-  it('반이 여럿이면 「반 · n회차」, 회차를 아직 못 받은 반은 건너뛴다', () => {
-    expect(
-      retroMeetingOptions(
-        [
-          { groupId: 1, name: 'A반', meetings: a },
-          { groupId: 2, name: 'B반', meetings: [meeting(41, 1, '2026-11-09T11:00:00Z')] },
-          { groupId: 3, name: 'C반', meetings: undefined },
-        ],
-        NOW,
-      ).map((o) => o.label),
-    ).toEqual(['A반 · 1회차', 'A반 · 2회차', 'B반 · 1회차']);
   });
 });

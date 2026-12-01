@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { Badge, FilterChip, cx } from '@studyclub/ui';
-import { ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 import {
   RETRO_SECTIONS,
@@ -197,16 +197,38 @@ function QuestionCard({
 
 function WritingStatusPanel({ status }: { status: WritingStatus }) {
   return (
-    <aside className='h-fit rounded-card border border-border bg-surface-raised p-4 shadow-sm' aria-label='작성 현황'>
-      <p className='type-label-lg text-fg'>작성 현황</p>
-      <ul className='mt-2'>
+    <details
+      className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
+      aria-label='작성 현황'
+    >
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      <summary
+        tabIndex={0}
+        className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
+      >
+        <span className='type-label-lg text-fg'>
+          작성 현황{' '}
+          <span className='tnum type-label-sm text-fg-muted'>
+            {status.written}/{status.targets}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className='shrink-0 text-fg-muted group-open:rotate-180 motion-safe:transition-transform'
+        />
+      </summary>
+      <ul className='px-4 pb-2'>
         {status.rows.map((r) => (
-          <li key={r.participantId} className='flex items-center justify-between gap-2 border-t border-border py-2 type-body-sm'>
+          <li
+            key={r.participantId}
+            className='flex items-center justify-between gap-2 border-t border-border py-2 type-body-sm'
+          >
             <span className='min-w-0 truncate'>{r.name}</span>
             <Badge tone={r.wrote ? 'present' : 'neutral'}>{r.wrote ? '작성' : '미작성'}</Badge>
           </li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }

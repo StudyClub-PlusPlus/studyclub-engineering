@@ -30,7 +30,7 @@ import {
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import type { Study } from '@studyclub/types';
 import { Badge, Button, ButtonLink, FilterChip, Textarea, cx, toast } from '@studyclub/ui';
-import { ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 /* ── 👍 ───────────────────────────────────────────────────────────────── */
 
@@ -251,23 +251,41 @@ function QuestionCard({
 
 function WritingStatus({ retros, missing }: { retros: Retro[]; missing: { id: string; name: string }[] }) {
   return (
-    <aside
+    <details
       data-anno='retro-lead:1'
-      className='h-fit rounded-card border border-border bg-surface-raised p-4 shadow-sm'
+      className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
       aria-label='작성 현황'
     >
-      <p className='type-label-lg text-fg'>작성 현황</p>
-      <ul className='mt-2'>
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      <summary
+        tabIndex={0}
+        className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
+      >
+        <span className='type-label-lg text-fg'>
+          작성 현황{' '}
+          <span className='tnum type-label-sm text-fg-muted'>
+            {retros.length}/{retros.length + missing.length}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className='shrink-0 text-fg-muted group-open:rotate-180 motion-safe:transition-transform'
+        />
+      </summary>
+      <ul className='px-4 pb-2'>
         {/* 누가 썼는지만 — 쓴 순서로 두면 답 순서와 맞춰 볼 수 있다. 서버는 명부 순서, 프로토는 이름순으로 대신한다 */}
-        {[...retros].sort((a, b) => a.authorName.localeCompare(b.authorName, 'ko')).map((r) => (
-          <li key={r.authorId} className='flex items-center justify-between border-t border-border py-2 type-body-sm'>
-            <span>
-              {r.authorName}
-              {r.me ? ' (나)' : ''}
-            </span>
-            <Badge tone='present'>작성</Badge>
-          </li>
-        ))}
+        {[...retros]
+          .sort((a, b) => a.authorName.localeCompare(b.authorName, 'ko'))
+          .map((r) => (
+            <li key={r.authorId} className='flex items-center justify-between border-t border-border py-2 type-body-sm'>
+              <span>
+                {r.authorName}
+                {r.me ? ' (나)' : ''}
+              </span>
+              <Badge tone='present'>작성</Badge>
+            </li>
+          ))}
         {missing.map((m) => (
           <li key={m.id} className='flex items-center justify-between border-t border-border py-2 type-body-sm'>
             <span>{m.name}</span>
@@ -275,7 +293,7 @@ function WritingStatus({ retros, missing }: { retros: Retro[]; missing: { id: st
           </li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }
 

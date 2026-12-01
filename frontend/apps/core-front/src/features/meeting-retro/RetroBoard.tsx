@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 
 import { Badge, Button, ButtonLink, FilterChip, cx, toast } from '@studyclub/ui';
-import { ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 import {
   RETRO_SECTIONS,
@@ -41,7 +41,11 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
     return <p className='py-16 text-center type-body-sm text-fg-muted'>불러오는 중…</p>;
   }
   if (statusQuery.isError || meetingsQuery.isError) {
-    return <p className='py-16 text-center type-body-sm text-fg-muted'>회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>;
+    return (
+      <p className='py-16 text-center type-body-sm text-fg-muted'>
+        회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
+      </p>
+    );
   }
   if (!current) {
     return (
@@ -110,7 +114,9 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
           {listQuery.isPending ? (
             <p className='py-12 text-center type-body-sm text-fg-muted'>불러오는 중…</p>
           ) : listQuery.isError || !listQuery.data ? (
-            <p className='py-12 text-center type-body-sm text-fg-muted'>회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>
+            <p className='py-12 text-center type-body-sm text-fg-muted'>
+              회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
+            </p>
           ) : listQuery.data.retros.length === 0 ? (
             <p className='rounded-card border border-dashed border-border py-12 text-center type-body-sm text-fg-muted'>
               아직 이 회차에 남긴 회고가 없어요.
@@ -250,9 +256,28 @@ function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string
 
 function WritingStatusPanel({ status }: { status: WritingStatus }) {
   return (
-    <aside className='h-fit rounded-card border border-border bg-surface-raised p-4 shadow-sm' aria-label='작성 현황'>
-      <p className='type-label-lg text-fg'>작성 현황</p>
-      <ul className='mt-2'>
+    <details
+      className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
+      aria-label='작성 현황'
+    >
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      <summary
+        tabIndex={0}
+        className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
+      >
+        <span className='type-label-lg text-fg'>
+          작성 현황{' '}
+          <span className='tnum type-label-sm text-fg-muted'>
+            {status.written}/{status.targets}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className='shrink-0 text-fg-muted group-open:rotate-180 motion-safe:transition-transform'
+        />
+      </summary>
+      <ul className='px-4 pb-2'>
         {status.rows.map((r) => (
           <li
             key={r.participantId}
@@ -266,6 +291,6 @@ function WritingStatusPanel({ status }: { status: WritingStatus }) {
           </li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }

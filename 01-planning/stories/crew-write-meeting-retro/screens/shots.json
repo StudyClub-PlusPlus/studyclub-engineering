@@ -53,14 +53,24 @@
     {
       "story": "navigator-view-meeting-retros",
       "name": "retro-navigator",
-      "title": "회고 탭 — 네비게이터 (작성 현황은 누가 썼는지만 · 답은 익명 · 「n명 중 m명 작성」)",
+      "title": "회고 탭 — 네비게이터 (작성 현황 서랍은 처음엔 닫힘 · 답은 익명 · 「n명 중 m명 작성」)",
       "path": "/proto/core/ko/my/joined/20/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
     {
       "story": "navigator-view-meeting-retros",
+      "name": "retro-navigator-status-open",
+      "title": "회고 탭 — 네비게이터 작성 현황 서랍을 연 상태 (누가 썼는지만 · 명부 순서)",
+      "path": "/proto/core/ko/my/joined/20/schedule/retro",
+      "click": [
+        "작성 현황"
+      ],
+      "scrollTo": "[data-anno~=\"retro:2-1\"]"
+    },
+    {
+      "story": "navigator-view-meeting-retros",
       "name": "retro-captain",
-      "title": "회고 탭 — 명부에 있는 캡틴 (작성 현황 · 「회고 작성」)",
+      "title": "회고 탭 — 명부에 있는 캡틴 (작성 현황 서랍 · 「회고 작성」)",
       "path": "/proto/core/ko/my/joined/1/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
@@ -79,7 +89,7 @@
     {
       "story": "navigator-view-meeting-retros",
       "name": "console-study-retro-tab",
-      "title": "콘솔 스터디 상세 — 회고 탭 (반 칩 · 캡틴으로 본 회고 탭)",
+      "title": "콘솔 스터디 상세 — 회고 탭 (반 칩 · 캡틴으로 본 회고 탭 · 작성 현황 서랍)",
       "path": "/proto/console/studies/20?tab=retro"
     },
     {
