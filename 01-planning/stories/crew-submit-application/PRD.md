@@ -4,7 +4,7 @@
 
 기준 프로토타입: 스터디 신청 (playground 사용자 사이트 · 상세의 신청하기)
 
-관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 신청하면 기본반 명부에 들어간다](../../../docs/share/2026-10-18-roster-on-apply.md) · [11-26 스터디 신청을 담당 캡틴에게 메일로 알린다](../../../docs/share/2026-11-26-study-application-captain-email.md)
+관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 신청하면 기본반 명부에 들어간다](../../../docs/share/2026-10-18-roster-on-apply.md) · [11-26 스터디 신청을 담당 캡틴에게 메일로 알린다](../../../docs/share/2026-11-26-study-application-captain-email.md) · [12-01 스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다](../../../docs/share/2026-12-01-study-form-edit-after-recruit.md)
 
 > 갱신: 2026-09-22 — 신청하기·찜은 목록에서 뺐다. 목록은 둘러보기 전용, 신청은 상세에서만 한다. [crew-browse-studies](../crew-browse-studies/PRD.md) 참고
 
@@ -164,7 +164,9 @@ flowchart LR
   - 처리 중에는 취소·Esc·바깥 클릭으로 닫지 않는다. 브라우저를 닫거나 새로고침하면 요청은 이어질 수 있다. 다시 열면 저장된 신청이면 `신청 완료`, 아니면 다시 신청한다
   - 저장 실패·시간 초과·통신 끊김은 같은 문구다. 폼에 잔류하고 `다시 시도`로 같은 신청을 다시 보낸다
   - 재시도가 `409` 이미 신청이면 완료 화면으로 바꾼다. `409` 모집 마감·정원 초과면 폼을 닫고 상세 CTA를 그 상태로 바꾼다
-- **데이터**: `POST /api/studies/{id}/applications`
+  - 신청서를 쓰는 동안 캡틴이 질문을 고쳐 `409` 신청 폼 변경을 받으면 폼을 다시 읽어 최신 질문을 보여 준다. `신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.`
+  - 폼을 다시 읽었을 때 바뀐 질문(제목·유형·필수·선택지·기타 허용 중 하나라도 다름)의 답은 지우고, 바뀌지 않은 질문의 답은 남긴다
+- **데이터**: `POST /api/studies/{id}/applications` — 폼 조회의 `questionVersion` 을 함께 보낸다
 
 > **화면**: 디스코드 연동
 
@@ -252,6 +254,7 @@ flowchart LR
 | 검증 실패 | 해당 항목 | §3 표의 실패 카피 |
 | 처리중 | 신청 버튼 | `신청`. 중복 제출 및 닫기 차단 |
 | 제출 실패 | 신청 폼 | `신청하지 못했습니다. 다시 시도해 주세요.` `다시 시도` |
+| 신청 폼 변경 | 신청 폼 | `신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.` 최신 질문, 바뀌지 않은 질문의 답 유지 |
 | 완료 | 완료 팝업 | `스터디 신청이 완료되었습니다. 내 스터디로 이동할까요?` |
 | 이미 신청 | 상세 CTA | `신청 완료`. 폼 없음. 수정·삭제 없음 |
 | 모집 마감 | 상세 CTA | `모집 마감`. 폼 없음 |
@@ -295,7 +298,7 @@ erDiagram
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | core-front 신청 창 (`ApplyButton` · `ApplyDialog`) | 있음 — 폼 조회 · 내 신청 · 제출 API 연결 | 없음 |
+| FE | core-front 신청 창 (`ApplyButton` · `ApplyDialog`) | 있음 — 폼 조회 · 내 신청 · 제출 API 연결, 신청 폼 변경 409 처리 (ZAPP #165) | 없음 |
 | FE | 디스코드 연동 (`ApplyDiscordGate`) | 있음 — 연동 여부는 `GET /api/me` 의 `discordLinked`(DSC-02, #327), 연동은 디스코드 OAuth 팝업으로 받은 코드로 `POST /api/me/discord/link` 를 부른다 (#292, DSC-04). 빌드에 `NEXT_PUBLIC_DISCORD_CLIENT_ID` 가 없는 환경은 「준비 중」만 보인다 | 운영·stage 에 client id · 서버 OAuth 시크릿 · Discord Redirects 를 넣는다 |
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
@@ -326,6 +329,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 | 계정 | `DISCORD_NICKNAME` | VARCHAR(100). 위 표. 신청 제출 때 계정에도 쓴다 |
 | 계정 | `DISCORD_ID` · `DISCORD_HANDLE` | 연동 완료 뒤에만 폼을 연다. 신청 POST도 이 값이 있어야 한다 |
 | 신청 | `FORM_ANSWER` | JSON. 별명·요일·일정 확인·추가 질문 답. 행이 있으면 제출 완료 |
+| 신청 | `QUESTIONS_SNAPSHOT` | JSON. 답을 검사한 그 질문의 사본. 캡틴이 폼을 고쳐도 이 신청은 이 사본으로 읽는다 |
 | 신청 | `RECRUITMENT_ID` | 제출 시점 열려 있는 `STUDY_RECRUITMENT`. 없으면 신청 불가 |
 | 신청 | `ACCOUNT_ID` + 기수 | 같은 기수에 열린 신청이 있으면 거절 |
 | 기수 | `APPLICATION_FORM` | JSON 객체. `title`·`description`·`questions`. 아래 스키마 |
@@ -374,6 +378,7 @@ min/max 필드 없음. 길이·개수 상한은 유효값 표.
 - 저장: 신청 1건. `STUDY_APPLICATION.RECRUITMENT_ID` = 그 기수에서 열려 있는 모집 회차. 별명이 바뀌었으면 계정 갱신. 같은 트랜잭션에서 명부 편입 — 스터디의 기본반으로 (반을 나누면 캡틴이 옮긴다)
 - 신청 취소·승인·거절 없음. 대기·취소 상태값을 두지 않는다. 신청을 없앨 때는 `STUDY_APPLICATION` 행을 삭제하고, 제출 때 만든 명부 행도 같이 삭제한다
 - 중복: 같은 기수에 신청 행이 있으면 저장하지 않음
+- 신청 폼 변경: 보낸 `questionVersion` 이 지금 폼과 다르면 저장하지 않고 `409` 신청 폼 변경. 이미 신청·참여 중·마감·정원 검사 뒤에 본다
 - 모집: 열려 있는 `STUDY_RECRUITMENT`가 없거나 마감이면 저장하지 않음. 화면 CTA `모집 마감`
 - 정원: `STUDY_COHORT.CAPACITY`만 본다. 비교 대상은 그 기수 명부 활성 인원(`STUDY_PARTICIPANT` 중 `WITHDRAWN` 제외). 가득이면 저장하지 않음. 화면 CTA는 `정원 마감`. 신청자는 모두 기본반으로 들어오고 반은 나중에 나누므로 반 정원은 보지 않음. 대기열 없음
 - 완료: 신청 행이 생긴 뒤 완료 팝업
@@ -401,7 +406,7 @@ min/max 필드 없음. 길이·개수 상한은 유효값 표.
 - `401` 미로그인
 - `403` 디스코드 미연동
 - `404` 기수 없음. 화면 `이 스터디를 찾을 수 없습니다.` 폼 없음
-- `409` 이미 신청, 모집 마감, 또는 정원 초과
+- `409` 이미 신청, 모집 마감, 정원 초과, 또는 신청 폼 변경(`APPLICATION_FORM_CHANGED`)
 
 계약은 [study-application/spec.md](../../../specs/study-application/spec.md).
 

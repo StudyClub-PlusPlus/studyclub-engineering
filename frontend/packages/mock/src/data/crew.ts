@@ -152,6 +152,32 @@ function answersFor(
   return answers;
 }
 
+const REMOVED_OPTION = '이전 선택지';
+const RETIRED_QUESTION: ApplicationQuestion = {
+  id: 'q-retired-referral',
+  label: '스터디를 알게 된 경로',
+  type: 'text',
+  required: false,
+};
+
+/**
+ * 폼을 고치기 전에 낸 신청이 받은 질문 — 지금 폼에서 마지막 질문은 그 뒤에 넣은 것으로, 첫 선택형 질문에는 그 뒤에 지운
+ * 선택지를 더하고, 그 뒤에 지운 질문 하나를 붙인다. 신청 결과 탭이 고치기 전·후 답을 구분해 보이는 모습을 보여 준다.
+ */
+function formBeforeEdit(questions: ApplicationQuestion[]): ApplicationQuestion[] {
+  const kept = questions.length > 1 ? questions.slice(0, -1) : questions;
+  const choiceIndex = kept.findIndex((q) => q.type !== 'text' && q.type !== 'textarea' && q.options?.length);
+  const edited = kept.map((q, i) => (i === choiceIndex ? { ...q, options: [...(q.options ?? []), REMOVED_OPTION] } : q));
+  return [...edited, RETIRED_QUESTION];
+}
+
+/** 지운 선택지를 고른 답 — 결과 탭의 「삭제된 선택지」 막대에 잡힌다. */
+function pickRemovedOption(questions: ApplicationQuestion[], answers: Record<string, string | string[]>) {
+  const choice = questions.find((q) => q.options?.includes(REMOVED_OPTION));
+  if (choice) answers[choice.id] = choice.type === 'checkbox' ? [REMOVED_OPTION] : REMOVED_OPTION;
+  return answers;
+}
+
 const FALLBACK_DATE = '2026-08-01';
 
 /** 마감일 표기가 흔들리거나 비어 있어도(예: "상시") 회차 계산이 깨지지 않게 한다. */
@@ -345,6 +371,8 @@ export function getStudyCrew(
     const s = seed + i * 101;
     const past = pick(s + 3, 5); // 0~4
     const name = CLEAN_NAMES[pick(s, CLEAN_NAMES.length)];
+    // 앞의 두 명은 폼을 고치기 전에 신청했다 (TODO(api): 신청 목록 응답의 applications[].questions)
+    const appliedQuestions = formQuestions.length && i < 2 ? formBeforeEdit(formQuestions) : undefined;
     crew.push({
       id: `${study.id}-c${i + 1}`,
       name,
@@ -354,7 +382,14 @@ export function getStudyCrew(
       pastStudies: past,
       completionRate: past === 0 ? undefined : 60 + pick(s + 11, 5) * 10, // 60~100
       motivation: undefined,
-      answers: formQuestions.length ? answersFor(formQuestions, s + 17) : undefined,
+      answers: appliedQuestions
+        ? i === 0
+          ? pickRemovedOption(appliedQuestions, answersFor(appliedQuestions, s + 17))
+          : answersFor(appliedQuestions, s + 17)
+        : formQuestions.length
+          ? answersFor(formQuestions, s + 17)
+          : undefined,
+      appliedQuestions,
       discordNickname: discordNicknameFor(name, s + 23),
     });
   }
