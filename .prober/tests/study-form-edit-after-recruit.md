@@ -18,6 +18,6 @@
 | FM-LEGACY-01 | 이 변경 전에 신청이 있던 스터디에서, 폼을 고치기 전에 신청 결과 탭을 연다 | 예전과 같은 결과. 질문 칸이 모두 답으로 보인다 |
 | FM-LEGACY-02 | 그 스터디의 질문 하나를 고쳐 저장한 뒤 신청 결과 탭을 다시 연다 | 먼저 들어온 신청은 고치기 전 질문으로 보인다(FM-RESULT-01 · 03 과 같은 구분) |
 | FM-API-01 | 크루로 `GET /api/studies/{id}/application-form` | 응답에 64자 `questionVersion`. 백오피스 `GET /api/admin/studies/{id}/application-form` 에 `locked` · `lockReason` 이 없다 |
-| FM-API-02 | 캡틴 저장 전 받은 `questionVersion` 으로 크루가 `POST /api/studies/{id}/applications` | 409 `APPLICATION_FORM_CHANGED`. 신청 행이 생기지 않는다 |
+| FM-API-02 | 크루가 `questionVersion` 을 받은 뒤 캡틴이 질문 제목이나 선택지를 고쳐 저장한다. 크루가 그 옛 값으로 `POST /api/studies/{id}/applications` | 409 `APPLICATION_FORM_CHANGED`. 신청 행이 생기지 않는다. 설문 제목 · 질문 설명만 고쳤으면 버전이 같아 신청된다 |
 
 로컬 회귀 테스트: `backend/api/src/test/java/com/studyclub/api/application/` (`StudyApplicationFormIntegrationTest` · `StudyApplicationSubmissionIntegrationTest` · `AdminApplicationIntegrationTest`), `backend/domain/src/test/java/com/studyclub/domain/application/`, 백오피스 `src/features/application-form` · `src/features/application-results`, core-front `src/features/applications/ApplyDialog.test.tsx`.
