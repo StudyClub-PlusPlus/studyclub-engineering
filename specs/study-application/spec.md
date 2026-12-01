@@ -1,6 +1,7 @@
 # 스터디 신청 API Spec
 
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존)
 > 갱신: 2026-11-18 — 참여 중단(`WITHDRAWN`)된 사람은 같은 스터디에 다시 신청할 수 없다(`409 STUDY_WITHDRAWN`). 내 신청 여부는 스터디 전체 기준 `applied` 와 `withdrawn` 을 준다
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-09-19
@@ -147,6 +148,42 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 
 행이 있으면 제출 완료다. 대기·취소·검토 상태값을 두지 않는다. 이미 낸 신청은 덮어쓰지 않는다.
 
+### QUESTIONS_SNAPSHOT (STUDY_APPLICATION.QUESTIONS_SNAPSHOT)
+
+신청할 때 답을 검사한 그 질문의 사본. `APPLICATION_FORM.questions` 순서 그대로다.
+
+```json
+[
+  { "id": "reason", "label": "지원 사유", "type": "TEXT", "required": true, "options": [], "allowOther": false },
+  { "id": "level", "label": "경험 수준", "type": "RADIO", "required": true, "options": ["처음", "1년 미만", "1년 이상"], "allowOther": true }
+]
+```
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | String | `APPLICATION_FORM.questions[].id`. `FORM_ANSWER.answers` 의 키와 같다 |
+| label | String | 신청 당시 질문 제목 |
+| type | String | `TEXT` / `TEXTAREA` / `RADIO` / `CHECKBOX` / `SELECT` |
+| required | Boolean | 신청 당시 필수 여부 |
+| options | String[] | 신청 당시 선택지. TEXT·TEXTAREA 는 `[]` |
+| allowOther | Boolean | 신청 당시 기타 허용. 폼에 없으면 `false` |
+
+`placeholder` · `description` 은 담지 않는다. 결과 화면이 쓰지 않는다. 컬럼은 NULL 을 허용한다. NULL 인 행은 아래 「사본이 없는 신청」이다.
+
+### 신청 질문의 보존
+
+행사 신청 질문과 같은 규칙이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존), 2026-12-01 결정).
+
+- 신청 폼 저장은 질문 목록 전체를 교체한다. 기존 신청은 **신청 당시 질문 사본**(`QUESTIONS_SNAPSHOT`)과 그때 낸 답(`FORM_ANSWER.answers`)으로 읽는다. 질문을 고치거나 지워도 기존 신청은 바뀌지 않는다
+- 지금 폼 질문을 붙여 기존 답을 다시 그리지 않는다. 그래서 바꾼 질문은 이후 신청부터 적용된다. 새로 넣은 필수 질문도 기존 신청에는 없다. 기존 신청자에게 다시 받지 않는다(덮어쓰기 없음)
+- 질문 `id` 는 폼 안에서 유지되는 안정 키다. 화면은 기존 질문의 `id` 를 그대로 보내고 새 질문에만 새 `id` 를 붙인다. 서버는 저장 전 폼과 비교하지 않는다
+  - 단답·장문과 선택형(객관식·체크박스·드롭다운) 사이로 유형을 바꾸면 화면이 **새 `id`** 를 붙인다. 옛 답은 결과 화면에서 삭제된 질문으로 남고 새 유형의 집계와 섞이지 않는다. 선택형끼리 바꾸면 `id` 를 유지한다. 결과 집계가 문자열 답과 배열 답을 같이 센다 (2026-12-01 결정)
+- **사본이 없는 신청** (이 변경 전에 낸 신청, `QUESTIONS_SNAPSHOT` NULL): 그때까지 폼은 신청이 한 건이라도 들어오면 잠겼으므로 이 신청은 모두 지금 폼으로 답했다. 신청 폼 저장은 질문을 바꾸기 **전에** 같은 트랜잭션에서, 사본이 없는 이 기수 신청에 **저장 전 폼의 질문**을 사본으로 채운다. 그래서 사본이 NULL 인 신청이 남아 있는 기수는 그 뒤로 폼이 저장된 적이 없다. 읽을 때는 지금 폼 질문을 그 신청의 사본으로 쓴다
+  - 마이그레이션은 컬럼만 더하고 기존 행을 채우지 않는다. stage(Flyway off · Hibernate `update`)도 손으로 돌릴 SQL 이 없다
+- **질문 버전 `questionVersion`**: 지금 폼 질문의 지문. 질문을 화면 순서로 `[id, label, type, required, options, allowOther]` 배열로 만든 정규 JSON 의 SHA-256 16진수다. 행사 [event-registration 「신청 질문과 질문 버전」](../event-registration/spec.md#신청-질문과-질문-버전) 과 같은 방법이고 재료에 `allowOther` 를 더한다. 질문이 없으면 `[]` 의 지문. 저장하지 않고 요청마다 계산한다. 설문 제목·설명·질문 설명·자리 표시를 고쳐도 바뀌지 않는다
+  - 신청 폼 조회가 주고, 신청 제출이 그대로 돌려보낸다. 잠금 뒤 다시 계산한 값과 다르면 `409 APPLICATION_FORM_CHANGED`
+  - 화면은 409 를 받으면 폼을 다시 읽어 **최신 질문**을 보여 주고, **바뀌지 않은 질문의 답만** 남긴다. 질문 하나하나를 `[id, label, type, required, options, allowOther]` 로 비교한다. 이 비교는 화면의 일이고 서버는 이전 질문을 기억하지 않는다
+
 ### 유효값 표
 
 trim 후 판정. 화면과 서버가 같은 표. 실패 카피는 화면용. API `errorMessage`에는 필드명과 사유 코드를 담는다.
@@ -221,7 +258,8 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
       "placeholder": "내 답변",
       "description": null
     }
-  ]
+  ],
+  "questionVersion": "9f2c…(64자)"
 }
 ```
 
@@ -236,8 +274,11 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | summary | String | N | 한 줄 소개 (등록 폼 항목 표시용) | STUDY.ONE_LINE_SUMMARY |
 | detail | String | Y | 상세 소개 | STUDY.DESCRIPTION |
 | questions | Array | N | 캡틴 추가 질문. 없으면 `[]` | APPLICATION_FORM.questions |
+| questionVersion | String | N | 지금 질문의 지문. 신청 제출에 그대로 보낸다 | 계산: [신청 질문의 보존](#신청-질문의-보존) 「질문 버전」 |
 
 `APPLICATION_FORM` 이 null 이면 `title`/`description` 은 기수 제목·한 줄 소개, `questions` 는 `[]`.
+
+백오피스 조회(`GET /api/admin/studies/{studyId}/application-form`)와 저장 응답도 같은 shape 이다. 예전에 백오피스 응답에만 있던 `locked` · `lockReason` 은 없앤다 (2026-12-01, 잠금 폐지).
 
 ### Error Responses
 
@@ -273,16 +314,31 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 
 - **설명**: 기수 신청 폼을 통째로 교체한다. 질문 설명은 여러 줄·마크다운 원문을 그대로 저장한다.
 - 백오피스는 캡틴만 들어간다(POL-0001). **네비게이터는 신청 폼을 고치지 않는다** (2026-10-04 확정). 그래서 네비게이터용으로 열었던 사용자 사이트 경로 `PUT /api/studies/{studyId}/application-form` 은 **지운다** — `StudyApplicationFormController.replaceForm`·`StudyApplicationFormService.replaceFormFromSite` 와 그 테스트. 부르는 화면은 없다(core-front·back-office-front 호출 0건). 남겨 두면 네비게이터가 이 경로로 폼을 고칠 수 있다. 같은 경로의 `GET`(공개 조회)은 남긴다.
-- 담당 캡틴 판정: `@RequireAdmin` 을 통과한 뒤, 서비스가 `STUDY.OWNER_CAPTAIN_ID` 를 요청 계정과 비교한다. 다르면 `403`. `OWNER_CAPTAIN_ID` 가 NULL 이면 통과한다. 판정은 잠금(`409`) 검사보다 먼저 한다 — 담당이 아닌 캡틴에게 잠금 여부를 알려 줄 이유가 없다.
-  - 지금 서버는 이 판정 없이 캡틴이면 누구나 통과시킨다. 고칠 곳: `StudyApplicationFormService.replaceFormFromBackOffice`.
+- 담당 캡틴 판정: `@RequireAdmin` 을 통과한 뒤, 서비스가 `STUDY.OWNER_CAPTAIN_ID` 를 요청 계정과 비교한다. 다르면 `403`. `OWNER_CAPTAIN_ID` 가 NULL 이면 통과한다.
   이전 결정 기록: [`docs/share/2026-09-24-admin-api-path.md`](../../docs/share/2026-09-24-admin-api-path.md)
 
 ### 정책
 
-- 모집이 시작되기 **전**에만 수정한다. 이미 들어온 신청서와 질문이 어긋나지 않게 잠근다.
-- 잠금 조건: 이 기수에 `STUDY_APPLICATION` 이 1건 이상 **또는** 열려 있는/`START_AT` 이 지난 `STUDY_RECRUITMENT` 가 있으면 `409 CONFLICT`.
+- **모집이 시작됐거나 신청이 들어온 뒤에도 고친다** (2026-12-01, ZAPP #165). 예전에는 신청이 1건 이상이거나 모집이 시작되면 `409 CONFLICT` 로 잠갔다. 이제 잠그지 않는다
+- 행사 신청 질문과 같이 질문 추가·삭제·순서 변경, 제목·설명·선택지·필수 여부·유형 변경을 모두 받는다. 바꾼 질문은 이후 신청부터 적용되고, 기존 신청은 신청 당시 사본으로 읽는다 ([신청 질문의 보존](#신청-질문의-보존))
+- 화면은 질문 영역에 보조 문구 `변경한 질문은 이후 신청부터 적용됩니다.` 를 둔다 (행사와 같은 문구). 저장 전 확인 창은 띄우지 않는다
 - 디스코드 별명 문항은 이 API 로 지우거나 타입을 바꿀 수 없다 — `questions` 에 `id=discord` 를 넣으면 `400 INVALID_INPUT`.
 - 미리보기 전용 엔드포인트는 없다. 저장한 JSON 이 곧 지원자 화면이다.
+
+### 처리
+
+한 트랜잭션에서 아래 순서로 처리한다. 먼저 걸리는 것 하나만 응답한다.
+
+| # | 단계 | 실패 |
+|---|---|---|
+| 1 | `STUDY` 행을 쓰기 잠금으로 읽는다. 신청 제출이 같은 행을 잠그므로 저장과 신청이 한 줄로 선다 | 404 `NOT_FOUND` |
+| 2 | 담당 캡틴 판정 | 403 `FORBIDDEN` |
+| 3 | 요청 규칙 검사 (공백 정리, 플랫폼 문항 id, id 중복, 타입별 조합) | 400 `INVALID_INPUT` |
+| 4 | 사본이 없는 이 기수 신청(`QUESTIONS_SNAPSHOT` NULL)에 **저장 전 폼의 질문**을 사본으로 채운다 ([신청 질문의 보존](#신청-질문의-보존) 「사본이 없는 신청」) | — |
+| 5 | `STUDY.APPLICATION_FORM` 을 통째로 교체한다 | — |
+
+- 1 의 잠금 덕분에, 신청 제출이 잠금을 얻은 뒤 읽은 폼·질문 버전은 그 신청이 커밋될 때까지 바뀌지 않는다
+- 4 는 저장할 때마다 하지만 채울 행이 없으면 아무것도 바꾸지 않는다
 
 ### Request Body
 
@@ -290,7 +346,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 
 ### Response — 200
 
-GET 신청 폼 조회와 같은 shape.
+GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 
 ### Error Responses
 
@@ -300,10 +356,14 @@ GET 신청 폼 조회와 같은 shape.
 | 401 | UNAUTHORIZED | 로그인 필요 |
 | 403 | FORBIDDEN | 이 기수 담당 캡틴이 아님 |
 | 404 | NOT_FOUND | studyId 없음 |
-| 409 | CONFLICT | 모집 시작 이후 또는 신청이 이미 들어온 뒤 수정 |
+
+### 퍼널·계측
+
+해당 없음. 퍼널 단계와 이벤트를 바꾸지 않는다.
 
 ### 프론트엔드 사용처
 
+- `frontend/apps/back-office-front/src/features/application-form/ApplicationFormTab.tsx` · `ApplicationFormEditor.tsx` — 보조 문구, 답 모양이 바뀐 질문의 새 id (`question.ts` `reassignIdsOnAnswerShapeChange`)
 - `frontend/apps/playground/src/proto/console/components/ApplicationFormTab.tsx`
 
 ---
@@ -328,11 +388,16 @@ GET 신청 폼 조회와 같은 shape.
   "scheduleAgreed": true,
   "answers": {
     "reason": "논문을 같이 읽고 싶습니다."
-  }
+  },
+  "questionVersion": "9f2c…(64자)"
 }
 ```
 
-`FORM_ANSWER` 스키마와 같다. `recruitmentId` 는 클라이언트가 보내지 않는다 — 서버가 열려 있는 회차를 고른다.
+`FORM_ANSWER` 스키마에 `questionVersion` 하나를 더한다. `recruitmentId` 는 클라이언트가 보내지 않는다 — 서버가 열려 있는 회차를 고른다.
+
+| 필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| questionVersion | String | N | 신청 폼 조회에서 받은 값. 잠금 뒤 다시 계산한 값과 다르면 `409 APPLICATION_FORM_CHANGED`. 보내지 않으면 검사하지 않는다. 화면과 서버가 따로 배포되므로, 이 필드를 모르는 옛 화면의 신청을 배포 사이에 막지 않으려는 것이다. 새 화면은 언제나 보낸다 |
 
 ### 처리
 
@@ -342,16 +407,17 @@ GET 신청 폼 조회와 같은 shape.
    기존 기수 신청 여부는 모집 기간과 답변 검사보다 먼저 확인한다. 저장 후 마감된 요청의 재시도도 `409` 이미 신청으로 응답하며 새 행을 만들지 않는다.
    이 기수 명부에 `ACTIVE`·`PAUSED`로 있으면 신청할 수 없다. 기존 신청 확인 다음, 모집 기간 검사 전에 확인한다.
    DB의 `UNIQUE(RECRUITMENT_ID, ACCOUNT_ID)`는 회차 안의 중복만 막는다. 기수 전체 중복을 막기 위해 계정 행을 잠근 상태에서 기존 신청 확인과 저장을 같은 트랜잭션으로 처리한다. **신청이 명부를 늘리므로** 정원 검사와 명부 insert 사이에 다른 신청이 끼지 않게 모집 회차 행도 잠근다 (마지막 한 자리에 두 명이 동시에 들어오지 않게). 이 트랜잭션은 `READ COMMITTED` 로 연다 — MySQL 기본(`REPEATABLE READ`)이면 회차 잠금 전 첫 일반 조회에서 스냅샷이 고정돼, 잠금을 얻은 뒤의 정원 COUNT 가 먼저 커밋된 신청을 못 본다 (2026-11-18, bug-49).
-2. 유효값 표 검사. 한 필드라도 실패하면 저장하지 않는다. 공통 오류 응답의 `errorMessage`로 사유를 전달한다.
-3. `STUDY_APPLICATION` insert. `FORM_ANSWER` 저장
+2. `questionVersion` 을 보냈고 지금 폼으로 다시 계산한 값과 다르면 `409 APPLICATION_FORM_CHANGED` (2026-12-01). 1의 상태 검사를 모두 지난 뒤에 본다. 그래서 이미 신청한 사람의 재시도는 폼이 바뀌었어도 `409` 이미 신청을 받는다
+3. 유효값 표 검사. 한 필드라도 실패하면 저장하지 않는다. 공통 오류 응답의 `errorMessage`로 사유를 전달한다.
+4. `STUDY_APPLICATION` insert. `FORM_ANSWER` 와, 3에서 답을 검사한 그 질문의 사본 `QUESTIONS_SNAPSHOT` 을 함께 저장한다 ([신청 질문의 보존](#신청-질문의-보존))
 
    저장된 신청 폼이 없거나 `questions`가 배열이 아닌 손상된 폼은 서버 오류로 차단한다. 정상적인 `questions: []`는 기본 문항만 제출할 수 있다.
-4. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디에서 id 가 가장 작은 반) · `JOINED_AT = 지금`
+5. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디에서 id 가 가장 작은 반) · `JOINED_AT = 지금`
 
    기본 반이 없는 옛 스터디는 이때 「기본반」을 만든다 (모집 회차 행을 잠근 뒤라 둘이 생기지 않는다). 이 스터디 명부에 `COMPLETED`·`DELETED` 로 남은 행이 있으면(1단계를 지났으니 이 기수 신청서는 없다. 모집 회차를 지우면 신청서도 같이 지워진다) 새 행 대신 그 행을 되살린다 — `ACTIVE`·`MEMBER`, 반은 그대로, `JOINED_AT = 지금`, `LEFT_AT = NULL` (같은 반에 새 행을 만들면 `UNIQUE(ACCOUNT_ID, STUDY_GROUP_ID)` 에 걸린다)
-5. `ACCOUNT.DISCORD_NICKNAME` 을 제출 별명으로 갱신
-6. 도메인 이벤트 `study_application.submitted` 와 `study_participant.joined` 를 발행한다 — 4단계에서 들어온 명부 행(새 행·되살린 행 모두)으로 낸다. 신청 메일 예약 구독자는 커밋 전에 받고, 외부 알림 구독자는 커밋 뒤에 받는다 ([domain-events](../domain-events/spec.md)). 디스코드 스터디 role 부여(DSC-07)가 `joined` 를 듣는다
-7. 커밋. 이후 같은 기수 POST 는 `409`
+6. `ACCOUNT.DISCORD_NICKNAME` 을 제출 별명으로 갱신
+7. 도메인 이벤트 `study_application.submitted` 와 `study_participant.joined` 를 발행한다 — 5단계에서 들어온 명부 행(새 행·되살린 행 모두)으로 낸다. 신청 메일 예약 구독자는 커밋 전에 받고, 외부 알림 구독자는 커밋 뒤에 받는다 ([domain-events](../domain-events/spec.md)). 디스코드 스터디 role 부여(DSC-07)가 `joined` 를 듣는다
+8. 커밋. 이후 같은 기수 POST 는 `409`
 
 덮어쓰기 없음. 승인·거절 상태값 없음. 신청자는 분반을 선택하지 않는다. **신청 제출 = 기본 반 명부 편입**이다. 캡틴이 신청 결과를 보고 반을 더 나누면 참가자를 새 반으로 옮긴다.
 
@@ -370,6 +436,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 | 403 | FORBIDDEN | `DISCORD_ID` 없음. 화면은 연동 팝업을 연다 |
 | 404 | NOT_FOUND | studyId 없음 또는 공개 상태가 아님(`STATUS != OPEN` 또는 숨김) |
 | 409 | STUDY_WITHDRAWN | 이 기수 명부에서 참여 중단됨. 화면은 버튼을 `참여 중단됨` 으로 바꾼다 |
+| 409 | APPLICATION_FORM_CHANGED | 보낸 `questionVersion` 이 지금 폼과 다름. 화면은 폼을 다시 읽어 최신 질문을 보여 주고 바뀌지 않은 질문의 답만 남긴다. 문구 `신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.` |
 | 409 | CONFLICT | 이미 이 기수에 신청함 · 이미 참여 중 · 모집 마감 · 정원 초과. `errorMessage` 로 구분 |
 
 `errorMessage` (409):
@@ -386,7 +453,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 ### 프론트엔드 사용처
 
 - `frontend/apps/core-front/src/features/applications/queries.ts` (`useSubmitApplication`)
-- `frontend/apps/core-front/src/features/applications/ApplyDialog.tsx`
+- `frontend/apps/core-front/src/features/applications/ApplyDialog.tsx` — `questionVersion` 을 보내고, `409 APPLICATION_FORM_CHANGED` 면 폼을 다시 읽어 바뀌지 않은 질문의 답만 남긴다 (`form-changes.ts`)
 - `frontend/apps/core-front/src/features/applications/schema.ts` (`makeApplySchema` Zod 팩토리)
 - `frontend/apps/core-front/e2e/specs/study-apply.spec.ts`
 - `frontend/apps/playground/src/proto/core/components/ApplyButton.tsx`
@@ -474,6 +541,15 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 - 플랫폼 기본 문항(별명·요일·일정 확인)은 질문별 카드에 넣지 않는다. 별명은 응답자별 표의 식별 컬럼으로만 쓴다
 - 추가 질문이 없으면(`questions` 가 `[]`) 탭은 두고 안내: `이 스터디는 신청 폼에 추가 질문이 없습니다.`
 
+#### 폼을 고치기 전·후의 신청 (2026-12-01)
+
+신청마다 `applications[].questions` 가 그 신청이 받은 질문이다 ([신청 질문의 보존](#신청-질문의-보존)). 화면은 지금 폼 질문(`questions`)으로 기존 답을 다시 해석하지 않는다.
+
+- **질문별 카드 순서**: 지금 질문을 폼 순서대로, 그 아래에 신청 사본에만 있는 질문을 「삭제된 질문」 카드로 둔다. 삭제된 질문의 제목·선택지는 그 질문을 받은 가장 최근 신청(ID 가 가장 큰 신청)의 사본에서 읽는다
+- **응답 수**: 그 질문을 받은 신청 중 답한 수다. 그 질문을 받지 않은 신청이 있으면 `이 질문을 받은 {N}명 중` 을 함께 보인다
+- **선택지 막대**: 카드의 선택지마다, 그 선택지가 신청 당시에도 있었던 신청 중 고른 인원이다. 신청 당시 선택지였지만 카드 선택지에 없는 답은 「삭제된 선택지」 막대로 따로 센다. **그 신청 사본의 선택지에 없는** 답은 `기타 답변` 목록에 넣는다(기타를 끈 질문이면 `보기에 없는 답변`). 기타로 쓴 답이 나중에 선택지가 돼도 그 신청에서는 기타 답이다
+- **응답자별 열**: 지금 질문, 그 뒤에 삭제된 질문(제목 옆 `(삭제된 질문)`). 그 질문을 받지 않은 신청의 칸은 흐린 글로 구분한다. 지금 질문이면 `질문 추가 전`, 삭제된 질문이면 그 질문을 받은 마지막 신청보다 뒤에 낸 신청은 `질문 삭제 후`, 앞에 낸 신청은 `질문 추가 전` 이다. `-` 는 질문을 받았지만 답하지 않은 칸이다
+
 ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다. 명부 `WITHDRAWN` 과의 관계는 [미확정](#미확정).
 
 ### Response — 200
@@ -498,7 +574,10 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
       "scheduleAgreed": true,
       "answers": {
         "reason": "논문을 같이 읽고 싶습니다."
-      }
+      },
+      "questions": [
+        { "id": "reason", "label": "지원 사유", "type": "TEXT", "required": true, "options": [], "allowOther": false }
+      ]
     }
   ]
 }
@@ -507,7 +586,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | respondentCount | Integer | N | `applications.length` 와 같다 | 계산 |
-| questions | Array | N | 캡틴 추가 질문. 집계 대상 | APPLICATION_FORM.questions (`id`/`label`/`type`/`options`/`allowOther`) |
+| questions | Array | N | 지금 폼의 추가 질문. 질문별 카드의 순서·제목·선택지 | APPLICATION_FORM.questions (`id`/`label`/`type`/`options`/`allowOther`) |
 | applications[].id | Long | N | | STUDY_APPLICATION.ID |
 | applications[].recruitmentId | Long | N | | STUDY_APPLICATION.RECRUITMENT_ID |
 | applications[].discordNickname | String | N | 계정 실명이 아니라 제출 별명 | FORM_ANSWER.discordNickname |
@@ -516,6 +595,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | applications[].availableDays | String[] | N | | FORM_ANSWER.availableDays |
 | applications[].scheduleAgreed | Boolean | Y | 일정 없는 기수는 null | FORM_ANSWER.scheduleAgreed |
 | applications[].answers | Object | N | | FORM_ANSWER.answers |
+| applications[].questions | Array | N | 이 신청이 받은 질문. `QUESTIONS_SNAPSHOT` 과 같은 shape. 질문이 없던 폼이면 `[]` | STUDY_APPLICATION.QUESTIONS_SNAPSHOT. NULL 이면 지금 폼 질문 ([신청 질문의 보존](#신청-질문의-보존) 「사본이 없는 신청」) |
 
 정렬: 신청 행 ID 오름차순 (먼저 낸 순).
 
@@ -531,7 +611,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 ### 프론트엔드 사용처
 
 - `frontend/apps/playground/src/proto/console/components/ResultsTab.tsx`
-- `frontend/apps/back-office-front/src/features/application-results/ApplicationResultsTab.tsx` — 신청 결과 탭. 질문별 집계·기타 답변·응답자별 표, 빈 상태·조회 실패·권한 오류를 처리한다. 보기는 URL에 저장하고 `recruitmentId`가 있으면 해당 회차를 조회한다.
+- `frontend/apps/back-office-front/src/features/application-results/ApplicationResultsTab.tsx` — 신청 결과 탭. 질문별 집계·기타 답변·응답자별 표, 빈 상태·조회 실패·권한 오류를 처리한다. 보기는 URL에 저장하고 `recruitmentId`가 있으면 해당 회차를 조회한다. 폼을 고치기 전·후 구분은 `answers.ts` (`resultColumns` · `summarizeAnswers` · `notAskedLabel`)
 - 모집 회차 선택 드롭다운은 회차 목록 조회 계약이 없어 미구현이다. 현재 응답은 선택된 회차의 신청만 포함하므로 여기서 전체 회차를 추론하지 않는다.
 
 ---
@@ -681,6 +761,7 @@ Playground는 OAuth 없이 연결 성공·실패·인증 취소를 시뮬레이�
 | 항목 | 목적 | 수명 |
 |------|------|------|
 | `FORM_ANSWER` | 스터디 운영·연락 | 신청 행이 있는 동안 |
+| `QUESTIONS_SNAPSHOT` | 신청 당시 질문으로 답을 읽기. 캡틴이 쓴 질문 문구라 개인정보가 없다 | 신청 행이 있는 동안 |
 | `DISCORD_NICKNAME` | 서버에서 사람을 찾기 | 계정에 남김. 탈퇴 때 계정과 함께 파기 |
 | `DISCORD_ID` · `DISCORD_HANDLE` | 연동 식별 | 연동 해제 또는 탈퇴 때 삭제 |
 
@@ -694,6 +775,7 @@ Playground는 OAuth 없이 연결 성공·실패·인증 취소를 시뮬레이�
 - [NEEDS CLARIFICATION] 신청 행 삭제·계정 탈퇴 이후 법정 최소 보관 기간
 - [NEEDS CLARIFICATION] 열려 있는 모집 회차가 동시에 둘이면 어느 회차에 붙일지. 지금은 1건이라고 가정
 - [NEEDS CLARIFICATION] 결과 목록에서 명부 `WITHDRAWN` 인 사람의 신청을 뺄지. ERD 는 신청 행에 거절 상태가 없음
+- [NEEDS CLARIFICATION] 공개한 기수(`STATUS` 가 `DRAFT` 가 아님)에서 추가 질문을 0개로 저장해도 되는지. 공개는 질문 1개 이상을 요구하는데(`409 APPLICATION_FORM_REQUIRED`), 모집 뒤 수정을 열면서 공개한 뒤에 0개가 될 수 있게 됐다 (2026-12-01). 확인 전까지 지금처럼 받는다
 
 
 ## 디스코드 연결 후 신청 복귀 (화면 계약)
