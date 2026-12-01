@@ -64,7 +64,7 @@ export default function SavedStudiesPage() {
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
       <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
-        <h1 className='type-headline-lg'>찜한 스터디</h1>
+        <h1 className='type-headline-md sm:type-headline-lg'>찜한 스터디</h1>
         <div className='ml-auto flex shrink-0 items-center gap-2'>
           <Button variant='secondary' size='sm' onClick={() => router.push(`/${locale}/my/joined`)}>
             내 스터디룸
