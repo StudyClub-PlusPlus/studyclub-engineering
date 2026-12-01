@@ -31,6 +31,7 @@ class StudyApplicationFormIntegrationTest {
     private static final Long LEADER_ID = 9601L;
     private static final Long MEMBER_ID = 9602L;
     private static final Long APPLICANT_ID = 9603L;
+    private static final Long OTHER_CAPTAIN_ID = 9605L;
     private static final Long PUBLIC_STUDY_ID = 9701L;
     private static final Long EDITABLE_STUDY_ID = 9702L;
     private static final Long DRAFT_STUDY_ID = 9703L;
@@ -56,6 +57,11 @@ class StudyApplicationFormIntegrationTest {
         insertAccount(MEMBER_ID, "application-form-member@example.com", SystemRole.MEMBER, now);
         insertAccount(
                 APPLICANT_ID, "application-form-applicant@example.com", SystemRole.MEMBER, now);
+        insertAccount(
+                OTHER_CAPTAIN_ID,
+                "application-form-other-captain@example.com",
+                SystemRole.ADMIN,
+                now);
         insertStudy(
                 PUBLIC_STUDY_ID,
                 "OPEN",
@@ -263,6 +269,52 @@ class StudyApplicationFormIntegrationTest {
                         question ->
                                 assertThat((Map<String, Object>) question)
                                         .containsEntry("id", "motivation"));
+    }
+
+    @Test
+    @DisplayName("실패 - 토큰 없이 신청 폼을 저장하면 401이다")
+    void rejectsUnauthenticatedSave() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        new HttpEntity<>(validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).containsEntry("errorCode", "UNAUTHORIZED");
+    }
+
+    @Test
+    @DisplayName("실패 - 없는 스터디의 신청 폼을 저장하면 404이다")
+    void rejectsUnknownStudy() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/99999999/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).containsEntry("errorCode", "NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("실패 - 담당이 아닌 캡틴은 신청 폼을 저장할 수 없고 신청 사본도 채우지 않는다")
+    void rejectsNonOwnerCaptain() {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET OWNER_CAPTAIN_ID = ? WHERE ID = ?", CAPTAIN_ID, APPLIED_STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + APPLIED_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(OTHER_CAPTAIN_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody()).containsEntry("errorCode", "FORBIDDEN");
+        assertThat(applicationSnapshot(APPLIED_RECRUITMENT_ID)).isNull();
     }
 
     @Test

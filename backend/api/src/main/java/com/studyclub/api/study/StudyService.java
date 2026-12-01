@@ -163,7 +163,7 @@ public class StudyService {
                                 .studyId(study.getId())
                                 .title(DEFAULT_RECRUITMENT_TITLE)
                                 .description("")
-                                // 모집 시작 시각은 비워 둔다 — 공개(= 모집 시작)할 때 채운다. 채워 두면 신청 폼이 잠긴다
+                                // 모집 시작 시각은 비워 둔다 — 공개(= 모집 시작)할 때 채운다
                                 .recruitDeadlineAt(recruitDeadline)
                                 .build());
         if (request.capacity() != null) recruitment.updateCapacity(request.capacity());

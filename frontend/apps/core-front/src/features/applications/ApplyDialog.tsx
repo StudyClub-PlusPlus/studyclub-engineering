@@ -309,7 +309,7 @@ export function ApplyDialog({
     shownQuestions.current = null;
   }, [open, reset, setValue]);
 
-  // 폼을 다시 읽었더니 질문이 바뀌었으면(409 뒤 · 창으로 돌아올 때) 바뀌지 않은 질문의 답만 남긴다
+  // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
     if (!open || !form) return;
     const previous = shownQuestions.current;
