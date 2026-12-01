@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CalendarSubscription } from '@core/components/CalendarSubscription';
 import { SegmentTabs } from '@core/components/SegmentTabs';
+import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { meetingWindow, meetingsOf } from '@core/lib/attendance';
 import { bookScore, myAttendanceBook, type MyAttendanceBook } from '@core/lib/attendance-book';
 import { getUser } from '@core/lib/auth';
@@ -327,9 +328,10 @@ export default function MyJoinedPage() {
     <div className={`${PAGE} pb-16 pt-10`}>
       <ScreenSpecRegistrar spec={SPEC} />
       <ScreenSpecRegistrar spec={MEETING_SPEC} />
-      <h1 data-anno='1' className='type-headline-lg'>
-        내 스터디룸
-      </h1>
+      <header className='flex items-center justify-between gap-3'>
+        <h1 data-anno='1' className='type-headline-lg'>내 스터디룸</h1>
+        <StudyFeedbackButton locale={locale} />
+      </header>
 
       <WeekStrip
         days={days}

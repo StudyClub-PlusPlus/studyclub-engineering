@@ -28,11 +28,12 @@ import {
   viewportOf,
   type FeedbackFormInput,
   type FeedbackFormValues,
+  type FeedbackType,
 } from './feedback';
 import { uploadFeedbackImage, useSubmitFeedback, type MyFeedbackItem } from './queries';
 
 /**
- * 문의·오류 신고 작성 팝업 — 「내 문의」 목록의 [문의하기] 와 푸터 「문의·오류 신고」(`?write=1`)가 연다.
+ * 문의·오류 신고 작성 팝업 — 스터디 화면의 [개선 의견 남기기], 「내 문의」 목록의 [문의하기], 푸터에서 연다.
  * 프로토 proto/core/components/Feedback.tsx 를 옮겼다.
  *
  * - 입력·설정 팝업 규칙(POL-0008): X 와 [전송] 하나, 취소 없음. 닫으면 입력은 사라지고 묻지 않는다
@@ -77,7 +78,9 @@ export type FeedbackDialogProps = {
   accountId: number;
   onClose: () => void;
   /** 201 — 서버가 돌려준 목록 한 줄 */
-  onSent: (created: MyFeedbackItem) => void;
+  onSent?: (created: MyFeedbackItem) => void;
+  initialType?: FeedbackType;
+  dialogTitle?: string;
 };
 
 export function FeedbackDialog({ open, ...rest }: FeedbackDialogProps) {
@@ -86,7 +89,13 @@ export function FeedbackDialog({ open, ...rest }: FeedbackDialogProps) {
   return <FeedbackDialogBody {...rest} />;
 }
 
-function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogProps, 'open'>) {
+function FeedbackDialogBody({
+  accountId,
+  onClose,
+  onSent,
+  initialType,
+  dialogTitle = '문의·오류 신고',
+}: Omit<FeedbackDialogProps, 'open'>) {
   const pasteKey = usePasteKey();
   const submit = useSubmitFeedback(accountId);
   const {
@@ -95,7 +104,7 @@ function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogP
     watch,
     formState: { errors },
   } = useForm<FeedbackFormInput, unknown, FeedbackFormValues>({
-    defaultValues: EMPTY_FEEDBACK,
+    defaultValues: { ...EMPTY_FEEDBACK, type: initialType ?? '' },
     resolver: zodResolver(feedbackSchema),
     // 처음 [전송] 전에는 사유를 띄우지 않고, 그 뒤로는 고칠 때마다 다시 본다
     mode: 'onSubmit',
@@ -186,7 +195,7 @@ function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogP
     try {
       const created = await submit.mutateAsync(toSubmitBody(values, fileIds, viewportOf(window)));
       toast.success(SENT_MESSAGE);
-      onSent(created);
+      onSent?.(created);
       onClose();
     } catch (err) {
       // 실패 — 팝업을 닫지 않고 입력을 남긴다
@@ -222,7 +231,7 @@ function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogP
     <Modal
       open
       onClose={onClose}
-      title='문의·오류 신고'
+      title={dialogTitle}
       size='lg'
       footer={
         <Button onClick={() => void send()} loading={sending || uploading} disabled={sending || uploading}>
@@ -244,7 +253,6 @@ function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogP
           <span id='feedback-type-label' className='text-sm font-medium text-neutral-800'>
             유형<span className='ml-0.5 text-error-600'>*</span>
           </span>
-          {/* 기본 선택이 없다. 무엇을 보내는지는 보내는 사람이 고른다 */}
           <div
             role='radiogroup'
             aria-labelledby='feedback-type-label'
@@ -269,6 +277,7 @@ function FeedbackDialogBody({ accountId, onClose, onSent }: Omit<FeedbackDialogP
 
         <Textarea
           label='내용'
+          data-autofocus={initialType === 'IDEA' ? true : undefined}
           required
           rows={7}
           maxLength={CONTENT_MAX}
