@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { daysIn, isoDay, monthOf, nextMonth, shortDate, type ClubMember } from '@console/lib/clubs';
-import { Button, Checkbox, Input, Modal, toast } from '@studyclub/ui';
+import { daysIn, fullDate, isoDay, monthOf, nextMonth } from '@console/lib/clubs';
+import { Button, HelpPopover, Input, Modal, toast } from '@studyclub/ui';
 
 import type { ClubSheet } from '@/proto/club/sheet';
 
@@ -12,32 +12,33 @@ import type { ClubSheet } from '@/proto/club/sheet';
  *
  * - 제목 · 소개 · 신청 폼 · 디스코드 · 자료실은 이번 기수에서 그대로 복사한다
  * - 기간은 다음 달 1일~말일, 모집 마감은 이번 달 말일로 정해진다 — 캡틴이 고르지 않는다
- * - 이번 기수 멤버를 이어서 넣는다. 참여 중단한 사람은 빠지고, 캡틴이 체크를 풀어 뺄 수 있다
+ * - 이번 기수에서 참여 중인 멤버를 모두 이어서 넣는다. 빼야 할 사람은 먼저 출석 탭에서 참여 중단한다 — 이 창에서 고르지 않는다
  * - 미공개로 만든다. 공개(모집 시작)는 지금처럼 스터디 목록 · 상세의 「사이트 공개」로 한다
  *
- * TODO(api): POST /api/admin/studies/{studyId}/next-cohort — { capacity, carryParticipantIds[] } → 201 Location
+ * TODO(api): POST /api/admin/studies/{studyId}/next-cohort — { capacity } — 이번 기수 ACTIVE 참여자 전원을 넘긴다 → 201 Location
  */
 export function NextCohortDialog({
   open,
   onClose,
   sheet,
   onCreated,
+  onGoAttendance,
 }: {
   open: boolean;
   onClose: () => void;
   sheet: ClubSheet;
   onCreated: () => void;
+  /** 「출석 탭으로」 — 뺄 사람을 참여 중단하러 간다 */
+  onGoAttendance: () => void;
 }) {
   const { club, today, members } = sheet;
   const next = nextMonth(monthOf(today));
   const cur = monthOf(today);
   const active = members.filter((m) => !m.leftOn);
-  const [carry, setCarry] = useState<Set<string>>(new Set());
   const [capacity, setCapacity] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setCarry(new Set(active.map((m) => m.id)));
     setCapacity(club.capacity ? String(club.capacity) : '');
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- 열 때 한 번 채운다
 
@@ -45,18 +46,9 @@ export function NextCohortDialog({
   const capError =
     cap !== undefined && (!Number.isInteger(cap) || cap < 1)
       ? '1 이상의 정수를 입력하세요.'
-      : cap !== undefined && cap < carry.size
-        ? `이어서 참여하는 ${carry.size}명보다 작을 수 없습니다.`
+      : cap !== undefined && cap < active.length
+        ? `이어서 참여하는 ${active.length}명보다 작을 수 없습니다.`
         : undefined;
-
-  function toggle(m: ClubMember) {
-    setCarry((s) => {
-      const n = new Set(s);
-      if (n.has(m.id)) n.delete(m.id);
-      else n.add(m.id);
-      return n;
-    });
-  }
 
   async function create() {
     setSaving(true);
@@ -64,7 +56,7 @@ export function NextCohortDialog({
     setSaving(false);
     onCreated();
     onClose();
-    toast.success(`${club.title} ${next.month}월 기수를 미공개로 만들었습니다 — ${carry.size}명 이어서 참여`);
+    toast.success(`${club.title} ${next.month}월 기수를 미공개로 만들었습니다 — ${active.length}명 이어서 참여`);
   }
 
   return (
@@ -85,11 +77,11 @@ export function NextCohortDialog({
           <dd className='text-fg'>{club.title}</dd>
           <dt className='text-fg-muted'>진행</dt>
           <dd className='tnum text-fg'>
-            {shortDate(isoDay(next, 1))} ~ {shortDate(isoDay(next, daysIn(next)))}
+            {fullDate(isoDay(next, 1))} ~ {fullDate(isoDay(next, daysIn(next)))}
           </dd>
           <dt className='text-fg-muted'>모집 마감</dt>
-          <dd className='tnum text-fg'>{shortDate(isoDay(cur, daysIn(cur)))}</dd>
-          <dt className='text-fg-muted'>그 밖</dt>
+          <dd className='tnum text-fg'>{fullDate(isoDay(cur, daysIn(cur)))}</dd>
+          <dt className='text-fg-muted'>기타</dt>
           <dd className='text-fg-secondary'>소개 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 그대로 가져옵니다</dd>
         </dl>
 
@@ -106,21 +98,36 @@ export function NextCohortDialog({
           />
         </div>
 
-        <fieldset data-anno='cohort:3' className='flex flex-col gap-2'>
-          <legend className='type-label-lg text-fg'>
-            이어서 참여 <span className='tnum text-fg-muted'>{carry.size}명</span>
-          </legend>
-          <p className='type-label-sm text-fg-muted'>
-            체크한 멤버는 다시 신청하지 않아도 다음 달 명단에 들어갑니다. 참여 중단한 사람은 넣지 않습니다.
-          </p>
-          <ul className='grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3'>
-            {active.map((m) => (
+        <section data-anno='cohort:3' className='flex flex-col gap-2'>
+          <h3 className='flex items-center gap-1 type-label-lg text-fg'>
+            이어서 참여 <span className='tnum text-fg-muted'>{active.length}명</span>
+            <HelpPopover label='이어서 참여 설명'>
+              <p>이번 기수에서 참여 중인 멤버는 다시 신청하지 않아도 다음 달 명단에 들어갑니다.</p>
+              <p className='mt-1.5'>참여 중단한 사람은 넣지 않습니다. 이어서 참여한 인원도 정원에 셉니다.</p>
+            </HelpPopover>
+          </h3>
+          <ul className='flex flex-wrap gap-x-3 gap-y-1 rounded-md bg-surface-1 px-4 py-3 type-body-sm text-fg'>
+            {active.map((m, i) => (
               <li key={m.id}>
-                <Checkbox label={m.name} checked={carry.has(m.id)} onChange={() => toggle(m)} />
+                {m.name}
+                {i < active.length - 1 && <span className='ml-3 text-fg-muted'>·</span>}
               </li>
             ))}
           </ul>
-        </fieldset>
+          <p data-anno='cohort:3-1' className='flex flex-wrap items-center gap-x-2 type-label-sm text-fg-muted'>
+            다음 달에 넣지 않을 사람은 먼저 출석 탭에서 참여 중단하세요.
+            <Button
+              size='sm'
+              variant='tertiary'
+              onClick={() => {
+                onClose();
+                onGoAttendance();
+              }}
+            >
+              출석 탭으로
+            </Button>
+          </p>
+        </section>
       </div>
     </Modal>
   );

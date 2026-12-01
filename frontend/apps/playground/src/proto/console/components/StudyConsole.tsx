@@ -735,6 +735,7 @@ export function StudyConsole({ study }: { study: Study }) {
           onClose={() => setNextOpen(false)}
           sheet={clubSheet}
           onCreated={() => setNextMade(true)}
+          onGoAttendance={() => requestTab('attendance')}
         />
       )}
 

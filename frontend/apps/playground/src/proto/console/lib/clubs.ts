@@ -95,6 +95,11 @@ export function weekdayOf(iso: string): string {
   return WEEKDAY[new Date(`${iso}T00:00:00Z`).getUTCDay()];
 }
 
+/** 「2027/1/1(금)」 — 연도까지. 기수 기간처럼 해를 넘길 수 있는 날짜 */
+export function fullDate(iso: string): string {
+  return `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}(${weekdayOf(iso)})`;
+}
+
 /** 「12/31(목)」 */
 export function shortDate(iso: string): string {
   return `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}(${weekdayOf(iso)})`;

@@ -56,28 +56,27 @@
 
 ```json
 {
-  "capacity": 20,
-  "carryParticipantIds": [501, 502, 503]
+  "capacity": 20
 }
 ```
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · `carryParticipantIds` 수 이상 |
-| `carryParticipantIds` | Long[] | O | 이어서 참여할 이번 기수 명부 행 ID. 빈 배열이면 아무도 넘기지 않는다 |
+| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이번 기수 `ACTIVE` 참여자 수 이상 |
+
+이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` 참여자 전원이다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다.
 
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
 2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 말일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
-4. `carryParticipantIds` 마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
-   - 이번 기수의 `ACTIVE` 참여자가 아니면(참여 중단 · 다른 스터디) 400 — 하나라도 틀리면 아무것도 만들지 않는다
+4. 이번 기수의 `ACTIVE` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
 
 - 201 — `Location: /api/admin/studies/{newStudyId}` · `{ "studyId": 131, "carried": 11 }`
-- 400 — 클럽 기수가 아님 · 정원 오류 · 넘길 수 없는 참여자
+- 400 — 클럽 기수가 아님 · 정원 오류
 - 409 CONFLICT — 다음 달 기수가 이미 있다
 
 ### 만든 뒤
