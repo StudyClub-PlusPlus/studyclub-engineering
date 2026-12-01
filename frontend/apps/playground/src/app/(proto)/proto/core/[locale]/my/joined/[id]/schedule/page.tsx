@@ -7,8 +7,9 @@ import { useManage } from '@core/components/StudyManageShell';
 import { CLUB_BOARD_SPEC, MANAGE_SPEC, SCHEDULE_SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 import { ClubAttendance } from '@/proto/club/ClubAttendance';
+import { CLUBBOOK_SPEC } from '@/proto/specs/club-cohort';
 
-/** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜, 보기만). 껍데기는 같다 */
+/** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜 — 크루는 보기만, 캡틴은 고친다). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
   const { study, group, role, canEdit, setDirty, locale, otherGroup } = useManage();
   const club = clubOfStudy(study);
@@ -16,8 +17,9 @@ export default function StudyManageSchedulePage() {
     return (
       <>
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
-        <ScreenSpecRegistrar spec={CLUB_BOARD_SPEC} />
-        <ClubAttendance club={club} crew={role === 'crew'} />
+        {/* 캡틴은 운영 콘솔 출석부와 같은 편집 판 — 번호도 그 명세(ST-043)를 따른다 */}
+        <ScreenSpecRegistrar spec={role === 'captain' ? CLUBBOOK_SPEC : CLUB_BOARD_SPEC} />
+        <ClubAttendance club={club} captain={role === 'captain'} onDirtyChange={setDirty} />
       </>
     );
   return (
