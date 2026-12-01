@@ -1,0 +1,12 @@
+{
+  "shots": [
+    {
+      "story": "captain-application-form",
+      "name": "form-edit-after-recruit",
+      "title": "신청 폼 탭: 모집 중에도 질문을 고치고, 바꾼 질문은 이후 신청부터 적용된다고 알린다",
+      "path": "/proto/console/studies/1?tab=form",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno~=\"form:3\"]"
+    }
+  ]
+}
