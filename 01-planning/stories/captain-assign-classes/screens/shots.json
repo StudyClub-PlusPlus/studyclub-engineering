@@ -34,7 +34,7 @@
         "표 펼치기"
       ],
       "scrollTo": "[data-anno~=\"class:3\"]",
-      "hover": "토 21시 KST · 11명"
+      "hover": "토 21시 KST · 11명 (KST 5 · ET 3 · Sydney Time 2 · United Kingdom Time 1)"
     },
     {
       "story": "captain-assign-classes",
@@ -58,7 +58,7 @@
       "click": [
         "신청자",
         "표 펼치기",
-        "목 21시 KST · 10명"
+        "목 21시 KST · 7명 (KST 5 · Sydney Time 2)"
       ],
       "scrollTo": "[data-anno~=\"class:4\"]"
     },

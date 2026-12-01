@@ -8,6 +8,7 @@ import { Button, FilterChip, HeatGrid, HelpPopover, Switch, type HeatGridCell } 
 import {
   NIGHT_END_HOUR,
   WEEKDAY_KEYS,
+  WORKDAY_EVENING_WINDOW,
   WEEKDAY_LABELS_KO,
   availabilityOverlap,
   bestSlots,
@@ -56,7 +57,8 @@ export function AvailabilityBoard({
   const gridId = useId();
   const hours = showNightRows ? ALL_HOURS : DAY_HOURS;
   const overlap = useMemo(
-    () => availabilityOverlap(people, { baseZone, excludeNight }),
+    // 직장인 가정 — 고른 평일은 크루 현지 17 ~ 24시, 고른 주말은 하루 전체. 반 편성안(ST-046)과 같은 판정이다
+    () => availabilityOverlap(people, { baseZone, excludeNight, window: WORKDAY_EVENING_WINDOW }),
     [people, baseZone, excludeNight],
   );
   const best = useMemo(() => bestSlots(overlap, { hours, limit: BEST_LIMIT }), [overlap, hours]);
@@ -112,10 +114,11 @@ export function AvailabilityBoard({
           </span>
           <span data-anno='class:3-5'>
             <HelpPopover label='참여 가능 시간 설명'>
-              신청서는 요일만 받습니다. 고른 요일은 그 크루 현지의 하루 전체로 보고, 기준 시간대의 요일 · 시각으로 옮겨
-              셉니다. 기준은 백오피스 표시 시간대입니다. 프로필 시간대가 없는 크루는 한국 시간으로 봅니다. 북미
-              서머타임은 이번 주 날짜로 계산합니다. 「크루 새벽 빼기」는 크루 현지 0~{NIGHT_END_HOUR}시를 세지 않고,
-              「0~6시 줄 보기」는 기준 시간대의 0~6시 줄을 펼칩니다.
+              신청서는 요일만 받습니다. 크루를 직장인으로 보고, 고른 평일은 그 크루 현지 17~24시, 고른 주말은 하루
+              전체로 봅니다. 이 시간을 기준 시간대의 요일 · 시각으로 옮겨 셉니다. 기준은 백오피스 표시 시간대입니다.
+              프로필 시간대가 없는 크루는 한국 시간으로 봅니다. 북미 서머타임은 이번 주 날짜로 계산합니다. 「크루 새벽
+              빼기」는 크루 현지 0~{NIGHT_END_HOUR}시를 세지 않고, 「0~6시 줄 보기」는 기준 시간대의 0~6시 줄을
+              펼칩니다.
             </HelpPopover>
           </span>
         </h2>

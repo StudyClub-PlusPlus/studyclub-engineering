@@ -1,0 +1,82 @@
+{
+  "shots": [
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-entry",
+      "title": "신청자 탭 — 반 목록 머리의 「반 편성안 만들기」",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ],
+      "scrollTo": "[data-anno~=\"suggest:1\"]"
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-default",
+      "title": "편성안 — 반 개수 자동 · 시각이 정해진 기본반을 후보로 · 크루별 현지 시각",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-warning",
+      "title": "반 개수를 직접 고르면 — 권장 개수 · 5명 미만 반 경고, 희망 요일과 다른 크루 표시",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ],
+      "select": {
+        "반 개수": "5"
+      }
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-other-day",
+      "title": "새 반 요일을 바꾸면 — 그 반 크루마다 현지 시각을 다시 계산하고, 가능 시간 밖이면 「희망 요일과 다름」 · 「가능 시간 밖」",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ],
+      "select": {
+        "새 반 1 요일": "1"
+      },
+      "scrollTo": "[data-anno~=\"suggest:3-2\"]"
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-unassigned",
+      "title": "「배정 안 함」으로 뺀 크루 — 배정 못 함 목록에 이유와 함께, 기본반에 남는다",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ],
+      "select": {
+        "하준 바꿀 반": ""
+      },
+      "scrollTo": "[data-anno~=\"suggest:4\"]"
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-confirm",
+      "title": "적용 확인 — 만들 반 · 옮길 크루 · 기본반에 남는 크루",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기",
+        "적용"
+      ]
+    }
+  ]
+}
