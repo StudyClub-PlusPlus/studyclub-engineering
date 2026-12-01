@@ -49,16 +49,16 @@ export default function SavedStudiesPage() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
-      <div className='flex items-center justify-between gap-3'>
+      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
         <h1 className='type-headline-lg'>찜한 스터디</h1>
-        <Button variant='secondary' size='sm' onClick={() => router.push(`/proto/core/${locale}/my/joined`)}>
-          내 스터디룸
-        </Button>
+        <div className='ml-auto flex shrink-0 items-center gap-2'>
+          <Button variant='secondary' size='sm' onClick={() => router.push(`/proto/core/${locale}/my/joined`)}>
+            내 스터디룸
+          </Button>
+          <StudyFeedbackButton locale={locale} />
+        </div>
       </div>
-      <div className='mt-1 flex items-center justify-between gap-2'>
-        <p className='type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
-        <StudyFeedbackButton locale={locale} />
-      </div>
+      <p className='mt-1 type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
 
       {saved.length === 0 ? (
         <div className='mt-8'>
