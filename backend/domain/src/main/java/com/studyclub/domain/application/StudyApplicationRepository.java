@@ -34,7 +34,7 @@ public interface StudyApplicationRepository extends JpaRepository<StudyApplicati
             "SELECT new com.studyclub.domain.application.StudyApplicationWithAccount("
                     + "application.id, application.recruitmentId, application.accountId, "
                     + "account.nickname, account.email, application.formAnswer, "
-                    + "application.createdAt) "
+                    + "application.questionsSnapshot, application.createdAt) "
                     + "FROM StudyApplication application "
                     + "LEFT JOIN Account account ON account.id = application.accountId "
                     + "WHERE application.recruitmentId = :recruitmentId "
@@ -60,12 +60,10 @@ public interface StudyApplicationRepository extends JpaRepository<StudyApplicati
             @Param("studyId") Long studyId, @Param("accountIds") Collection<Long> accountIds);
 
     @Query(
-            "SELECT COUNT(application) > 0 "
-                    + "FROM StudyApplication application "
-                    + "JOIN StudyRecruitment recruitment "
-                    + "ON recruitment.id = application.recruitmentId "
-                    + "WHERE recruitment.studyId = :studyId")
-    boolean existsByStudyId(@Param("studyId") Long studyId);
+            "SELECT application FROM StudyApplication application "
+                    + "JOIN StudyRecruitment recruitment ON recruitment.id = application.recruitmentId "
+                    + "WHERE recruitment.studyId = :studyId AND application.questionsSnapshot IS NULL")
+    List<StudyApplication> findWithoutQuestionsSnapshotByStudyId(@Param("studyId") Long studyId);
 
     @Query(
             "SELECT application.recruitmentId, COUNT(application) "
