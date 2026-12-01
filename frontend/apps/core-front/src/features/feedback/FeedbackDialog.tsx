@@ -80,6 +80,7 @@ export type FeedbackDialogProps = {
   /** 201 — 서버가 돌려준 목록 한 줄 */
   onSent?: (created: MyFeedbackItem) => void;
   initialType?: FeedbackType;
+  dialogTitle?: string;
 };
 
 export function FeedbackDialog({ open, ...rest }: FeedbackDialogProps) {
@@ -88,7 +89,13 @@ export function FeedbackDialog({ open, ...rest }: FeedbackDialogProps) {
   return <FeedbackDialogBody {...rest} />;
 }
 
-function FeedbackDialogBody({ accountId, onClose, onSent, initialType }: Omit<FeedbackDialogProps, 'open'>) {
+function FeedbackDialogBody({
+  accountId,
+  onClose,
+  onSent,
+  initialType,
+  dialogTitle = '문의·오류 신고',
+}: Omit<FeedbackDialogProps, 'open'>) {
   const pasteKey = usePasteKey();
   const submit = useSubmitFeedback(accountId);
   const {
@@ -224,7 +231,7 @@ function FeedbackDialogBody({ accountId, onClose, onSent, initialType }: Omit<Fe
     <Modal
       open
       onClose={onClose}
-      title={initialType === 'IDEA' ? '의견 보내기' : '문의·오류 신고'}
+      title={dialogTitle}
       size='lg'
       footer={
         <Button onClick={() => void send()} loading={sending || uploading} disabled={sending || uploading}>

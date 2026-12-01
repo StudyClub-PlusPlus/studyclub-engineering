@@ -45,7 +45,7 @@ it('로그인 복귀 시 한 번만 열고 회차와 해시를 유지한다', as
   const path = '/ko/my/joined/18/schedule/retro/write?meeting=303';
   window.history.replaceState(null, '', path + '&feedback=idea#answers');
   const user = showButton();
-  const dialog = await screen.findByRole('dialog', { name: '의견 보내기' });
+  const dialog = await screen.findByRole('dialog', { name: '개선 의견 남기기' });
   expect(location.pathname + location.search + location.hash).toBe(path + '#answers');
   expect(within(dialog).getByLabelText('개선 의견')).toBeChecked();
   expect(within(dialog).getByRole('textbox', { name: /내용/ })).toHaveFocus();
