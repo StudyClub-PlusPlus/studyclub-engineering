@@ -33,6 +33,7 @@ flowchart LR
 6. 캡틴은 같은 자리에서 편집 · 모든 달 넘기기([ST-043](../captain-club-monthly-attendance/PRD.md))
 7. 정보 카드에 네비게이터 대신 「캡틴 · 이름」
 8. 그 기수 멤버가 아니면 접근 차단
+9. 내 스터디룸 클럽 카드는 날짜로 표시 — 기간 1일~말일 · 진행 「16일째 · 출석 11일 · 출석률」(캡틴은 멤버 수 · 기수 출석률) · 완주 「출석한 날 / 그 달 날짜 수 일」
 
 ---
 
@@ -46,6 +47,8 @@ flowchart LR
 ![스터디 일정(클럽) — 출석 판 (캡틴으로 들어옴)](screens/crew-board.png)
 
 ![출석 판 — 휴대폰](screens/crew-board-mobile.png)
+
+![내 스터디룸 — 클럽 카드](screens/studyroom-card.png)
 
 <!-- spec:start clubboard -->
 
