@@ -16,6 +16,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -31,6 +32,8 @@ import org.hibernate.type.SqlTypes;
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
+// 바뀐 칸만 UPDATE 한다 — 폼 저장의 사본 채우기와 회원 탈퇴의 별명 비식별화가 같은 행을 따로 고치면서 서로의 값을 옛 값으로 되돌리지 않게
+@DynamicUpdate
 public class StudyApplication extends BaseEntity {
 
     @Id

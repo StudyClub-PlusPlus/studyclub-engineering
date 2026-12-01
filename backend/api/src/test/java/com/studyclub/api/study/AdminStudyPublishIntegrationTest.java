@@ -136,7 +136,7 @@ class AdminStudyPublishIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(studyRepository.findById(studyId).orElseThrow().getStatus())
                 .isEqualTo(StudyStatus.DRAFT);
-        // 모집 시작 전으로 돌아간다 — 신청서가 없으면 신청 폼을 다시 고칠 수 있다
+        // 모집 시작 전으로 돌아간다
         assertThat(latestStartAt(studyId)).isNull();
     }
 
