@@ -2,9 +2,10 @@ import { formattingZone } from './time-zone-rules';
 /**
  * 참여 가능 요일 겹쳐 보기 — 신청자가 고른 요일을 기준 시간대의 「요일 × 시각」 칸으로 옮겨 센다.
  *
- * 신청 폼은 요일만 받는다(`FORM_ANSWER.availableDays`). 고른 요일은 **신청자 현지의 하루 전체**로 본다.
- * 그래서 PT 의 「월요일」은 KST 로 월 16시 ~ 화 16시에 걸친다. 칸마다 그 순간 신청자 현지 요일 · 시각을
- * 다시 계산해 세므로, 서머타임은 기준 주(이번 주)의 실제 날짜로 반영된다.
+ * 신청 폼은 요일만 받는다(`FORM_ANSWER.availableDays`). 고른 요일의 어느 시각에 되는지는 **가능 시간 규칙**
+ * (`AvailabilityWindow`)이 정한다. 넘기지 않으면 **신청자 현지의 하루 전체**로 본다 — 그래서 PT 의 「월요일」은
+ * KST 로 월 16시 ~ 화 16시에 걸친다. 칸마다 그 순간 신청자 현지 요일 · 시각을 다시 계산해 세므로,
+ * 서머타임은 기준 주(이번 주)의 실제 날짜로 반영된다.
  */
 
 export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -25,6 +26,33 @@ export const NIGHT_END_HOUR = 7;
 
 /** 프로필 시간대가 없거나 읽을 수 없는 사람은 한국 시간으로 본다. */
 export const DEFAULT_AVAILABILITY_ZONE = 'Asia/Seoul';
+
+/** 현지 시각 `from` 시 이상 `to` 시 미만 (0 ~ 24). */
+export type HourRange = { from: number; to: number };
+
+/** 가능 시간 규칙 — 고른 요일 중 평일(월~금) · 주말(토 · 일)에 각각 몇 시부터 몇 시까지 되는가. 모두 크루 현지 시각. */
+export type AvailabilityWindow = { weekday: HourRange; weekend: HourRange };
+
+/** 고른 요일 하루 전체. 규칙을 넘기지 않으면 이 값이다. */
+export const ALL_DAY_WINDOW: AvailabilityWindow = { weekday: { from: 0, to: 24 }, weekend: { from: 0, to: 24 } };
+
+/** 직장인 가정 — 고른 평일은 17 ~ 24시, 고른 주말은 하루 전체 (share 2026-12-02). */
+export const WORKDAY_EVENING_WINDOW: AvailabilityWindow = { weekday: { from: 17, to: 24 }, weekend: { from: 0, to: 24 } };
+
+export type AvailabilityRule = {
+  /** 가능 시간 규칙. 없으면 {@link ALL_DAY_WINDOW} */
+  window?: AvailabilityWindow;
+  /** 현지 0시 이상 {@link NIGHT_END_HOUR} 미만은 뺀다 */
+  excludeNight: boolean;
+};
+
+/** 현지 요일(0 = 월 … 6 = 일) · 시각에 그 사람이 되는가 — 칸판과 반 편성이 같이 쓰는 판정. */
+function availableLocal(days: readonly string[], weekday: number, hour: number, rule: AvailabilityRule): boolean {
+  if (rule.excludeNight && hour < NIGHT_END_HOUR) return false;
+  if (!days.includes(WEEKDAY_KEYS[weekday]!)) return false;
+  const range = (rule.window ?? ALL_DAY_WINDOW)[weekday >= 5 ? 'weekend' : 'weekday'];
+  return hour >= range.from && hour < range.to;
+}
 
 export type AvailabilityPerson<Id = string | number> = {
   id: Id;
@@ -142,14 +170,42 @@ function ymd(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/** 기준 시간대 기준 이번 주의 월요일 (UTC 자정으로 둔 날짜). */
+function mondayOf(baseZone: string, now: number): Date {
+  const today = partsOf(baseZone, now);
+  return new Date(Date.UTC(today.y, today.m - 1, today.d - today.weekday));
+}
+
+/** 그 시간대 기준 이번 주 `day`(0 = 월 … 6 = 일) `hour`:`minute` 의 순간(UTC 밀리초). 서머타임은 그 날짜로 맞춘다. */
+export function weekSlotInstant(zone: string, day: number, hour: number, minute = 0, now: Date = new Date()): number {
+  const date = new Date(mondayOf(zone, now.getTime()).getTime() + day * 86_400_000);
+  return zonedToUtc(zone, date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), hour) + minute * 60_000;
+}
+
+/** 그 순간 그 시간대의 요일(0 = 월 … 6 = 일) · 시각 · 분. */
+export function localWeekdayHour(zone: string, at: number): { weekday: number; hour: number; minute: number } {
+  const p = partsOf(zone, at);
+  return { weekday: p.weekday, hour: p.hour, minute: p.minute };
+}
+
+/** 그 순간 이 사람이 되는가 — {@link availabilityOverlap} 칸과 같은 판정. 시간대가 없거나 틀리면 KST. */
+export function isAvailableAt(
+  person: Pick<AvailabilityPerson, 'days' | 'timeZone'>,
+  at: number,
+  rule: AvailabilityRule,
+): boolean {
+  const zone = isValidTimeZone(person.timeZone) ? person.timeZone : DEFAULT_AVAILABILITY_ZONE;
+  const lp = partsOf(zone, at);
+  return availableLocal(person.days, lp.weekday, lp.hour, rule);
+}
+
 export function availabilityOverlap<Id extends string | number>(
   people: readonly AvailabilityPerson<Id>[],
-  options: { baseZone: string; excludeNight: boolean; now?: Date },
+  options: AvailabilityRule & { baseZone: string; now?: Date },
 ): AvailabilityOverlap<Id> {
-  const { baseZone, excludeNight } = options;
+  const { baseZone } = options;
   const now = (options.now ?? new Date()).getTime();
-  const today = partsOf(baseZone, now);
-  const monday = new Date(Date.UTC(today.y, today.m - 1, today.d - today.weekday));
+  const monday = mondayOf(baseZone, now);
 
   const withDays = people.filter((p) => p.days.some((k) => (WEEKDAY_KEYS as readonly string[]).includes(k)));
   const zoned = withDays.map((p) => ({
@@ -170,8 +226,7 @@ export function availabilityOverlap<Id extends string | number>(
       const byZone: Record<string, number> = {};
       for (const p of zoned) {
         const lp = local.get(p.timeZone)!;
-        if (excludeNight && lp.hour < NIGHT_END_HOUR) continue;
-        if (!p.days.includes(WEEKDAY_KEYS[lp.weekday]!)) continue;
+        if (!availableLocal(p.days, lp.weekday, lp.hour, options)) continue;
         ids.push(p.id);
         byZone[p.timeZone] = (byZone[p.timeZone] ?? 0) + 1;
       }
