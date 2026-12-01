@@ -48,17 +48,6 @@ function writeJSON(key: string, value: unknown) {
   }
 }
 
-/** Google 캘린더 구독 미리보기. 이전에 다른 앱으로 저장한 값은 적용하지 않는다. */
-export function hasGoogleCalendarSubscription(): boolean {
-  const user = getUser();
-  return !!user && readJSON<string | null>(`sc_calendar_subscription_${user.id}`, null) === 'Google';
-}
-
-export function setGoogleCalendarSubscription(subscribed: boolean) {
-  const user = getUser();
-  if (user) writeJSON(`sc_calendar_subscription_${user.id}`, subscribed ? 'Google' : null);
-}
-
 // 예전 로컬 미리보기는 STUDY.ID를 저장했고 지금은 같은 스터디의 슬러그를 쓴다.
 const slugByStudyId = new Map(studies.map((study) => [String(study.study_id), study.id]));
 
