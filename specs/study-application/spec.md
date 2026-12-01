@@ -1,7 +1,7 @@
 # 스터디 신청 API Spec
 
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
-> 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존)
+> 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존) (→ [share 12-01](../../docs/share/2026-12-01-study-form-edit-after-recruit.md))
 > 갱신: 2026-11-18 — 참여 중단(`WITHDRAWN`)된 사람은 같은 스터디에 다시 신청할 수 없다(`409 STUDY_WITHDRAWN`). 내 신청 여부는 스터디 전체 기준 `applied` 와 `withdrawn` 을 준다
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-09-19
@@ -269,7 +269,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | title | String | N | 설문 제목. 폼 title 없으면 기수 제목 | APPLICATION_FORM.title ?? STUDY.TITLE |
 | description | String | Y | 설문 설명 마크다운. 폼 description 없으면 한 줄 소개 | APPLICATION_FORM.description ?? STUDY.ONE_LINE_SUMMARY |
 | schedule | String | Y | 진행 일정. null 이면 신청 화면은 `일정 미정` 이고 참여 확인을 받지 않는다 | STUDY.SCHEDULE |
-| recruitDeadline | String | N | 열려 있는 모집 회차 마감 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT |
+| recruitDeadline | String | Y | 열려 있는 모집 회차 마감. 열려 있는 회차가 없으면 null | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT |
 | category | String | N | 주제 | STUDY.CATEGORY |
 | summary | String | N | 한 줄 소개 (등록 폼 항목 표시용) | STUDY.ONE_LINE_SUMMARY |
 | detail | String | Y | 상세 소개 | STUDY.DESCRIPTION |
@@ -278,7 +278,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 
 `APPLICATION_FORM` 이 null 이면 `title`/`description` 은 기수 제목·한 줄 소개, `questions` 는 `[]`.
 
-백오피스 조회(`GET /api/admin/studies/{studyId}/application-form`)와 저장 응답도 같은 shape 이다. 예전에 백오피스 응답에만 있던 `locked` · `lockReason` 은 없앤다 (2026-12-01, 잠금 폐지).
+백오피스 조회(`GET /api/admin/studies/{studyId}/application-form`)와 저장 응답도 같은 shape 이다. 예전 응답(사용자 사이트 · 백오피스 공통)에 있던 `locked` · `lockReason` 은 뺐다 (2026-12-01, 잠금 폐지).
 
 ### Error Responses
 
@@ -411,7 +411,7 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 3. 유효값 표 검사. 한 필드라도 실패하면 저장하지 않는다. 공통 오류 응답의 `errorMessage`로 사유를 전달한다.
 4. `STUDY_APPLICATION` insert. `FORM_ANSWER` 와, 3에서 답을 검사한 그 질문의 사본 `QUESTIONS_SNAPSHOT` 을 함께 저장한다 ([신청 질문의 보존](#신청-질문의-보존))
 
-   저장된 신청 폼이 없거나 `questions`가 배열이 아닌 손상된 폼은 서버 오류로 차단한다. 정상적인 `questions: []`는 기본 문항만 제출할 수 있다.
+   `questions`가 배열이 아니거나 질문의 `id`·`type`·`required` 가 빠진 손상된 폼은 서버 오류로 차단한다. 폼을 저장한 적 없는 스터디(`APPLICATION_FORM` NULL · 빈 값, 위 유효값 표 아래 문단)와 정상적인 `questions: []`는 기본 문항만 제출할 수 있다.
 5. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디에서 id 가 가장 작은 반) · `JOINED_AT = 지금`
 
    기본 반이 없는 옛 스터디는 이때 「기본반」을 만든다 (모집 회차 행을 잠근 뒤라 둘이 생기지 않는다). 이 스터디 명부에 `COMPLETED`·`DELETED` 로 남은 행이 있으면(1단계를 지났으니 이 기수 신청서는 없다. 모집 회차를 지우면 신청서도 같이 지워진다) 새 행 대신 그 행을 되살린다 — `ACTIVE`·`MEMBER`, 반은 그대로, `JOINED_AT = 지금`, `LEFT_AT = NULL` (같은 반에 새 행을 만들면 `UNIQUE(ACCOUNT_ID, STUDY_GROUP_ID)` 에 걸린다)
@@ -444,6 +444,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 | 조건 | errorMessage |
 |------|----------------|
 | 참여 중단 (`STUDY_WITHDRAWN`) | `참여 중단된 스터디는 다시 신청할 수 없어요.` |
+| 신청 폼 변경 (`APPLICATION_FORM_CHANGED`) | `신청 폼이 변경되었습니다. 변경된 질문을 확인해 주세요.` (화면은 이 값 대신 위 문구를 띄운다) |
 | 이미 신청 | `이미 신청한 스터디입니다.` |
 | 이미 참여 중 | `이미 참여 중인 스터디입니다.` |
 | 클럽 이어서 참여 예정 | `다음 기수로 이어서 참여합니다. 따로 신청하지 않아도 돼요.` |
@@ -539,7 +540,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 - **질문별**: 질문마다 응답 수. 선택지는 옵션별 인원만. 단답·장문은 답 텍스트만. **누가 답했는지는 붙이지 않는다**
 - **응답자별**: 행 = 신청 1건. 열 = 디스코드 별명 · 이메일 · 추가 질문. 체크박스 답은 쉼표로 나열
 - 플랫폼 기본 문항(별명·요일·일정 확인)은 질문별 카드에 넣지 않는다. 별명은 응답자별 표의 식별 컬럼으로만 쓴다
-- 추가 질문이 없으면(`questions` 가 `[]`) 탭은 두고 안내: `이 스터디는 신청 폼에 추가 질문이 없습니다.`
+- 지금 폼 질문도 신청 사본의 질문도 없으면(`questions` 와 모든 `applications[].questions` 가 `[]`) 탭은 두고 안내: `이 스터디는 신청 폼에 추가 질문이 없습니다.` 지금 폼 질문이 `[]` 여도 사본에 질문이 있으면 아래 「삭제된 질문」으로 그린다
 
 #### 폼을 고치기 전·후의 신청 (2026-12-01)
 
@@ -592,6 +593,9 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | applications[].discordNickname | String | N | 계정 실명이 아니라 제출 별명 | FORM_ANSWER.discordNickname |
 | applications[].applicantName | String | N | 신청자가 탈퇴했으면 `탈퇴한 회원` — 신청서는 탈퇴 후에도 보존된다 ([user-leave](../user-leave/spec.md)) | ACCOUNT.NICKNAME |
 | applications[].email | String | Y | 신청자가 탈퇴했으면 null | ACCOUNT.EMAIL |
+| applications[].submittedAt | String | N | 신청 시각 | STUDY_APPLICATION.CREATED_AT |
+| applications[].previousParticipationCount | Long | N | 이 기수를 뺀 다른 기수 명부에서 `COMPLETED` · `WITHDRAWN` 으로 끝난 참여 수 | 계산: STUDY_PARTICIPANT |
+| applications[].completionRate | Integer | Y | 위 참여 중 `COMPLETED` 비율(%, 반올림). 이전 참여가 없으면 null | 계산: STUDY_PARTICIPANT |
 | applications[].availableDays | String[] | N | | FORM_ANSWER.availableDays |
 | applications[].scheduleAgreed | Boolean | Y | 일정 없는 기수는 null | FORM_ANSWER.scheduleAgreed |
 | applications[].answers | Object | N | | FORM_ANSWER.answers |
