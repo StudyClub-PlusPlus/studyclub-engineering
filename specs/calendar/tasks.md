@@ -43,14 +43,14 @@
 - [ ] T033 `api/calendar/CalendarSyncService.java` — `reconcile` (D−L · D∩L · L−D, 해시, `ATTEMPT_NO` 조건부 저장, 캘린더 존재 확인 · 일정 404 구분, 생성 응답 직후 `CALENDAR_ID` 즉시 저장) + 단위 테스트
 - [ ] T034 `api/calendar/CalendarConnectionService.java` — status · authorization(`CONNECTED` · `PENDING` · `DISCONNECTING` 이면 409) · connect(코드 교환 · 스코프 · 계정 확인까지 DB 쓰기 없이 마친 뒤 한 트랜잭션으로 토큰 · 계정 · `PENDING` · 시도 번호 저장(계정이 바뀌면 옛 캘린더 정보 정리), 202 접수, 비동기 작업 시작) · disconnect(`DISCONNECTING` 표시, 이 요청 안에서 메모리 토큰으로 구글 폐기, 성공 시 `DISCONNECTED`, 실패 시 `CONNECTED` 복귀 + 503, 시도 번호 증가로 진행 중 작업 무효화)
 - [ ] T035 `api/calendar/CalendarConnectionController.java` (`@RequireOnboarding`)
-- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/진행 중 409 · 시도 번호 경합(해제 중 완료, 재연동 뒤 이전 작업 완료)에서 늦은 작업이 `CONNECTED` 를 만들지 못하고 이벤트도 없음 · 접수 202 와 처리 중 `GET`(`PENDING`) · Google 실패는 `PENDING` 유지 + 토큰 보존 + 재시도 중복 없음 · 복구 불가 오류 · 24시간 초과는 `FAILED` 이고 자동 완료 없음 · 코드 교환 · 계정 확인 실패는 503 이고 DB 변경 없음(다른 계정 전환 중에도 기존 연동 정보 유지) · 해제 멱등(연동 중이 아니면 200) · 폐기 실패 · 시간 초과 503 + `CONNECTED` 유지 · `DISCONNECTING` 중 인증 시작 · 연동하기 409 · 중단된 `DISCONNECTING` 은 `CONNECTED` 취급 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · `GET` 상태별 `status` · `actions` (`NOT_CONNECTED` 와 `REVOKED` 구분) · 재연동 때 삭제된 캘린더 재생성 · 일정 404 구분 · 401 · 403 · 남의 연동 비노출
+- [ ] T036 통합 테스트 — 성공(신규 · 재연동) · `state` 변조/만료/타 계정 400 · 스코프 누락 400 · 이미 연동/진행 중 409 · 시도 번호 경합(해제 중 완료, 재연동 뒤 이전 작업 완료)에서 늦은 작업이 `CONNECTED` 를 만들지 못하고 이벤트도 없음 · 접수 202 와 처리 중 `GET`(`PENDING`) · Google 실패는 `PENDING` 유지 + 토큰 보존 + 재시도 중복 없음 · 복구 불가 오류 · 2시간 초과는 `FAILED` 이고 자동 완료 없음 · 코드 교환 · 계정 확인 실패는 503 이고 DB 변경 없음(다른 계정 전환 중에도 기존 연동 정보 유지) · 해제 멱등(연동 중이 아니면 200) · 폐기 실패 · 시간 초과 503 + `CONNECTED` 유지 · `DISCONNECTING` 중 인증 시작 · 연동하기 409 · 중단된 `DISCONNECTING` 은 `CONNECTED` 취급 · 해제 때 폐기가 메모리 토큰으로 가고 이벤트에 토큰 없음 · `GET` 상태별 `status` · `actions` (`NOT_CONNECTED` 와 `REVOKED` 구분) · 재연동 때 삭제된 캘린더 재생성 · 일정 404 구분 · 401 · 403 · 남의 연동 비노출
 - [ ] T037 [P] SecurityConfig 변경 없음 확인 (기본 인증 필요)
 
 ## Phase 4: 자동 반영
 
 - [ ] T040 `study_meeting.changed` 이벤트 정의 + 사이트·백오피스 회차 생성·수정·삭제 서비스에서 발행 (`StudyMeetingService` · `AdminStudyMeetingController` 경로)
 - [ ] T041 `CalendarSyncListener` — 회차 변경 · `study_participant.joined` · `withdrawn` 구독 (`AFTER_COMMIT` · `@Async` · `fallbackExecution`, 다른 빈)
-- [ ] T042 주기 대조 스케줄러 (시도 번호가 달라진 작업은 폐기, 완료 · 실패 저장은 `ATTEMPT_NO` 조건부 갱신, 개별 연동 실패 격리, 복구 가능 오류는 `PENDING` 유지 후 재시도, 복구 불가 오류 · 24시간 초과는 `FAILED` + 토큰 삭제, 토큰 `invalid_grant` 는 `CONNECTED` 면 `REVOKED` · `PENDING` 이면 `FAILED`, 전부 등록되면 `CONNECTED` 승격 + `calendar.connected` 한 번)
+- [ ] T042 주기 대조 스케줄러 (시도 번호가 달라진 작업은 폐기, 완료 · 실패 저장은 `ATTEMPT_NO` 조건부 갱신, 개별 연동 실패 격리, 복구 가능 오류는 `PENDING` 유지 후 재시도, 복구 불가 오류 · 2시간 초과는 `FAILED` + 토큰 삭제, 토큰 `invalid_grant` 는 `CONNECTED` 면 `REVOKED` · `PENDING` 이면 `FAILED`, 전부 등록되면 `CONNECTED` 승격 + `calendar.connected` 한 번)
 - [ ] T043 통합 테스트 — 회차 추가·시간 변경이 연동에 반영 / 해시 같으면 Google 미호출 / 삭제·명부 이탈·반 이동 시 구글 일정과 대응 기록 삭제(404·410 은 성공, 결정 12) / 주기 대조가 유실을 메움
 - [ ] T044 `AccountDeletionService` 에 연동 삭제 단계 (삭제 전 토큰 복호화 → 커밋 뒤 폐기) + 테스트, [user-leave](../user-leave/spec.md) 스펙 한 줄
 
