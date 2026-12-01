@@ -11,7 +11,7 @@ test('스터디 화면마다 같은 문의창이 열리고 의견을 보내면 �
   const page = await browser.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T18:00:00Z'));
   const action = page.getByRole('button', { name: '개선 의견 남기기', exact: true });
-  const dialog = page.getByRole('dialog', { name: '의견 보내기' });
+  const dialog = page.getByRole('dialog', { name: '개선 의견 남기기' });
   const idea = dialog.getByRole('radio', { name: '개선 의견', exact: true });
   const schedule = 'my/joined/1/schedule';
   const retro = 'my/joined/18/schedule/retro';
@@ -27,14 +27,22 @@ test('스터디 화면마다 같은 문의창이 열리고 의견을 보내면 �
   ]) {
     await page.goto(url(route));
     if (route === write) await retroAnswer.fill(draft);
-    if (route === 'my/joined') {
-      const heading = page.getByRole('heading', { name: '내 스터디룸', exact: true });
+    if (route === 'my/joined' || route === 'my/saved') {
+      const saved = route === 'my/saved';
+      const heading = page.getByRole('heading', { name: saved ? '찜한 스터디' : '내 스터디룸', exact: true });
       await heading.waitFor();
       for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         const titleBox = await heading.boundingBox();
         const buttonBox = await action.boundingBox();
         assert.ok(titleBox && buttonBox);
+        if (saved) {
+          const roomBox = await page.getByRole('button', { name: '내 스터디룸', exact: true }).boundingBox();
+          assert.ok(roomBox);
+          assert.ok(roomBox.x >= titleBox.x + titleBox.width);
+          assert.ok(buttonBox.x >= roomBox.x + roomBox.width);
+          assert.ok(Math.abs(buttonBox.y - roomBox.y) < 2);
+        }
         assert.ok(buttonBox.x >= titleBox.x + titleBox.width);
         assert.ok(Math.abs((buttonBox.y + buttonBox.height / 2) - (titleBox.y + titleBox.height / 2)) < 2);
       }
