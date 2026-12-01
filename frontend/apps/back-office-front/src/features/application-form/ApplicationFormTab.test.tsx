@@ -93,30 +93,24 @@ describe('신청 폼', () => {
     expect(payload.questions[0]).not.toHaveProperty('allowOther');
   });
 
-  it('조회 응답이 locked=true면 저장 전부터 편집 컨트롤을 제거하고 사유를 표시한다', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValue(
-        reply({ ...response, locked: true, lockReason: '모집이 시작되어 신청 폼을 수정할 수 없습니다.' }),
-      );
+  it('신청이 들어온 뒤에도 편집할 수 있고 바꾼 질문은 이후 신청부터 적용된다고 알린다', async () => {
+    const fetch = vi.fn().mockResolvedValue(reply({ ...response, questionVersion: 'v1' }));
     vi.stubGlobal('fetch', fetch);
     mount();
-    expect(await screen.findByRole('alert')).toHaveTextContent('모집이 시작되어');
-    expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '질문 추가' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '설문지 제목·설명 수정' })).not.toBeInTheDocument();
-    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    expect(await screen.findByText('변경한 질문은 이후 신청부터 적용됩니다.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '질문 추가' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
   });
 
-  it.each([403, 409])('%s 저장 응답이면 편집 컨트롤을 제거한다', async (status) => {
+  it('403 저장 응답이면 편집 컨트롤을 제거한다', async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(reply(response))
-      .mockResolvedValueOnce(reply({ errorMessage: '모집이 시작되어 신청 폼을 수정할 수 없습니다.' }, status));
+      .mockResolvedValueOnce(reply({ errorMessage: '담당 캡틴만 신청 폼을 수정할 수 있습니다.' }, 403));
     vi.stubGlobal('fetch', fetch);
     mount();
     await userEvent.click(await screen.findByRole('button', { name: '저장' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(status === 403 ? '권한이 없습니다' : '모집이 시작되어');
+    expect(await screen.findByRole('alert')).toHaveTextContent('권한이 없습니다');
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '질문 추가' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '설문지 제목·설명 수정' })).not.toBeInTheDocument();

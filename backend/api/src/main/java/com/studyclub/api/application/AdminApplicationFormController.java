@@ -47,7 +47,7 @@ public class AdminApplicationFormController {
                     """
                     캡틴이 만든 추가 질문을 통째로 교체합니다 (부분 수정이 아니라 전체 교체라 PUT).
                     백오피스는 캡틴만 들어옵니다 — 네비게이터는 사용자 사이트 경로를 씁니다 (POL-0001).
-                    이미 신청서가 있거나 모집 시작 시간이 지난 모집 회차가 있으면 CONFLICT입니다.
+                    모집이 시작됐거나 신청이 들어온 뒤에도 고칠 수 있습니다. 먼저 낸 신청은 신청 당시 질문 사본으로 읽습니다.
                     질문 설명과 폼 설명은 마크다운 원문으로 저장하며 서버는 HTML로 변환하지 않습니다.""")
     @SecurityRequirement(name = "bearerAuth")
     @PutMapping

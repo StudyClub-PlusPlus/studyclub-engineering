@@ -158,3 +158,4 @@
 | 2026-11-30 | [Google 캘린더 권한 취소 시 연결 끊김을 안내한다](2026-11-30-calendar-revoked-guidance.md) | 결정됨 | 일부 (calendar 스펙) | 공유전 |
 | 2026-11-30 | [캘린더 연동 작업이 계속되는 동안 처리 중으로 표시한다](2026-11-30-calendar-pending-guidance.md) | 결정됨 | 일부 (calendar 스펙) | 공유전 |
 | 2026-11-30 | [캘린더 해제 처리 중에는 새 연동을 시작하지 않는다](2026-11-30-calendar-disconnecting-guidance.md) | 결정됨 · 예외 처리 미확정 | 일부 (calendar 스펙) | 공유전 |
+| 2026-12-01 | [스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다: 신청마다 질문 사본을 저장한다](2026-12-01-study-form-edit-after-recruit.md) | 결정됨 · 질문 1 | 됨 (study-application 스펙 · 신청 폼 · 신청 결과 · 크루 신청 PRD) | 공유전 |

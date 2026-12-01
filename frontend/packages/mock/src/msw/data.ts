@@ -179,6 +179,8 @@ export type ApiStudyApplicationForm = {
   summary: string;
   detail: string | null;
   questions: ApiApplicationFormQuestion[];
+  /** 지금 질문의 지문. 신청 제출에 그대로 보낸다 (옛 서버 응답에는 없다). */
+  questionVersion?: string;
 };
 
 export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm | undefined {
@@ -197,6 +199,8 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
       ...q,
       type: q.type.toUpperCase() as ApiApplicationFormQuestion['type'],
     })),
+    // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
+    questionVersion: `mock-${s.study_id}`,
   };
 }
 

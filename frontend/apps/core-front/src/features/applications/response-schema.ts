@@ -40,4 +40,6 @@ export const apiStudyApplicationFormSchema = z.object({
       allowOther: optionalFromNull(z.boolean()),
     }),
   ),
+  // 질문 버전을 내려주기 전의 서버면 없다 — 그때는 보내지 않는다
+  questionVersion: optionalFromNull(z.string()),
 });

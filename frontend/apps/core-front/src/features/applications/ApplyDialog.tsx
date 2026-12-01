@@ -14,6 +14,7 @@ import type { z } from 'zod';
 
 import { FormHeaderCard, QuestionFillView, formCardClass } from '@/features/applications/ApplicationFormUi';
 import { DiscordNicknameField } from '@/features/applications/DiscordNicknameField';
+import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/form-changes';
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
@@ -28,6 +29,11 @@ import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
 import { getQueryClient } from '@/lib/query-client';
+
+const FORM_CHANGED = {
+  ko: '신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.',
+  en: 'The application form has changed. Review the updated questions and apply again.',
+};
 
 function StudyFormHeader({
   study,
@@ -169,7 +175,7 @@ export function ApplyDialog({
 
   type FormInput = z.input<typeof applySchema>;
   type FormValues = z.output<typeof applySchema>;
-  const { control, setValue, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
+  const { control, setValue, getValues, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(applySchema),
     defaultValues: { agreed: false, days: [], discordNickname: '', answers: {}, otherSelected: {}, otherTexts: {} },
     shouldFocusError: false,
@@ -190,6 +196,7 @@ export function ApplyDialog({
   const [attention, setAttention] = useState(0);
   const [refreshingNick, setRefreshingNick] = useState(false);
   const [nickError, setNickError] = useState<string | null>(null);
+  const shownQuestions = useRef<ApiStudyApplicationForm['questions'] | null>(null);
 
   const dialogOpenTracked = useRef(false);
 
@@ -299,7 +306,22 @@ export function ApplyDialog({
     setAttention(0);
     setSubmitError(null);
     setDone(false);
+    shownQuestions.current = null;
   }, [open, reset, setValue]);
+
+  // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
+  useEffect(() => {
+    if (!open || !form) return;
+    const previous = shownQuestions.current;
+    shownQuestions.current = form.questions;
+    if (!previous || sameQuestions(previous, form.questions)) return;
+    const answersBefore = getValues('answers') ?? {};
+    const answersAfter = keepUnchangedQuestions(previous, form.questions, answersBefore);
+    setValue('answers', answersAfter);
+    setValue('otherSelected', keepUnchangedQuestions(previous, form.questions, getValues('otherSelected') ?? {}));
+    setValue('otherTexts', keepUnchangedQuestions(previous, form.questions, getValues('otherTexts') ?? {}));
+    if (Object.keys(answersAfter).length < Object.keys(answersBefore).length) setSubmitError(t(FORM_CHANGED, locale));
+  }, [open, form, getValues, setValue, locale]);
 
   function close(silent = false) {
     if (!done && !silent) {
@@ -405,12 +427,14 @@ export function ApplyDialog({
         availableDays: string[];
         answers: Record<string, string | string[]>;
         scheduleAgreed?: boolean;
+        questionVersion?: string;
       } = {
         discordNickname: normalizedNick,
         availableDays: days,
         answers: finalAnswers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
+      if (form?.questionVersion) reqBody.questionVersion = form.questionVersion;
 
       await submitMutation.mutateAsync(reqBody);
 
@@ -444,6 +468,12 @@ export function ApplyDialog({
         }
 
         if (err.status === 409) {
+          if ((err.body as { errorCode?: string } | undefined)?.errorCode === 'APPLICATION_FORM_CHANGED') {
+            setSubmitError(t(FORM_CHANGED, locale));
+            void refetchForm();
+            return;
+          }
+
           if ((err.body as { errorCode?: string } | undefined)?.errorCode === 'STUDY_WITHDRAWN') {
             close(true);
             onWithdrawn?.();
