@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { ATTENDANCE_STATUSES, STATUS_LABEL, shortDate, type ClubBook, type ClubMember } from '@console/lib/clubs';
@@ -33,8 +33,14 @@ export function ClubAttendanceBoard({
   onWithdraw,
   onReinstate,
   onDirtyChange,
+  titleExtra,
+  current = true,
 }: {
   sheet: ClubSheet;
+  /** 제목 오른쪽(달 넘기기) — 저장 안 한 칸이 있는지를 받는다 */
+  titleExtra?: (dirty: boolean) => ReactNode;
+  /** 진행 중인 기수인가 — 지난 기수는 참여 중단 · 취소를 닫는다 (기록 고치기만) */
+  current?: boolean;
   onSave: (book: ClubBook) => Promise<void>;
   /** 참여 중단 — 오늘 날짜로 끝난다 */
   onWithdraw: (ids: string[]) => void;
@@ -80,7 +86,8 @@ export function ClubAttendanceBoard({
     <div>
       <ClubBoard
         sheet={view}
-        title={`${Number(today.slice(5, 7))}월 출석부`}
+        title='출석'
+        titleExtra={titleExtra?.(dirty)}
         note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
         actionBar={
           <TableActionBar
@@ -116,15 +123,17 @@ export function ClubAttendanceBoard({
                     onPick={applyBulk}
                   />
                 </span>
-                <Button
-                  data-anno='clubbook:4-3'
-                  size='sm'
-                  variant='danger'
-                  disabled={saving || selected.length === 0}
-                  onClick={() => setWithdrawOpen(true)}
-                >
-                  참여 중단
-                </Button>
+                {current && (
+                  <Button
+                    data-anno='clubbook:4-3'
+                    size='sm'
+                    variant='danger'
+                    disabled={saving || selected.length === 0}
+                    onClick={() => setWithdrawOpen(true)}
+                  >
+                    참여 중단
+                  </Button>
+                )}
                 {selected.length > 0 && (
                   <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
                     선택 해제
@@ -177,7 +186,7 @@ export function ClubAttendanceBoard({
             ),
         }}
         nameExtra={(m) =>
-          m.leftOn ? (
+          current && m.leftOn ? (
             <Button
               data-anno={members.find((x) => x.leftOn)?.id === m.id ? 'clubbook:3-7' : undefined}
               size='sm'

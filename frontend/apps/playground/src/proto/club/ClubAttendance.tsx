@@ -1,16 +1,20 @@
 'use client';
 
+import { useState } from 'react';
+
 import { ClubStudyAttendance } from '@console/components/ClubBookSection';
+import { CLUB_MONTHS, MY_CLUB_MONTHS } from '@console/lib/club-seed';
 import type { ClubConfig } from '@console/lib/clubs';
 
 import { ClubBoard } from './ClubBoard';
-import { useClubSheet } from './sheet';
+import { MonthNav } from './MonthNav';
+import { CURRENT_MONTH, useClubSheet } from './sheet';
 
 /**
  * 사용자 사이트 › 스터디 일정(클럽) › 출석 — 지금 멤버에게 열어 두는 구글 시트를 대신한다.
  *
- * - 크루: 멤버 전원의 출석 판을 **보기만** 한다. 내 줄이 맨 위
- * - 캡틴: 운영 콘솔 출석부와 같은 편집 판(칸 누르기 · 일괄 변경 · 붙여넣기 · 참여 중단 · 저장)을 그대로 쓴다.
+ * - 크루: 멤버 전원의 출석 판을 **보기만** 한다. 내 줄이 맨 위. 달은 내가 참여한 기수만 넘긴다
+ * - 캡틴: 모든 달을 넘긴다. 운영 콘솔 출석부와 같은 편집 판(칸 누르기 · 일괄 변경 · 참여 중단 · 저장)을 그대로 쓴다.
  *   스터디에서 네비게이터가 사용자 사이트 출석 탭에서 출석을 고치는 것과 같다. 같은 기록이라 어디서 고쳐도 같다
  *
  * TODO(api): 크루 GET /api/me/studies/{studyId}/attendances — 그 기수 멤버만
@@ -26,12 +30,14 @@ export function ClubAttendance({
   captain?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [sheet, setSheet] = useClubSheet(club);
-  if (captain) return <ClubStudyAttendance sheet={sheet} setSheet={setSheet} onDirtyChange={onDirtyChange} />;
+  const [month, setMonth] = useState(CURRENT_MONTH);
+  const [sheet] = useClubSheet(club, month);
+  if (captain) return <ClubStudyAttendance club={club} months={CLUB_MONTHS} onDirtyChange={onDirtyChange} />;
   return (
     <ClubBoard
       sheet={sheet}
-      title={`${Number(sheet.today.slice(5, 7))}월 출석`}
+      title='출석'
+      titleExtra={<MonthNav months={MY_CLUB_MONTHS} value={month} onChange={setMonth} anno='clubboard:1-1' />}
       note='출석은 캡틴이 디스코드 인증을 보고 입력합니다.'
       // 프로토의 「나」 — 명단 첫 사람
       meId={sheet.members[0]?.id}

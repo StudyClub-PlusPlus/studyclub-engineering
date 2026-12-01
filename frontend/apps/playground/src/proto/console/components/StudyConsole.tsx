@@ -16,6 +16,7 @@ import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
 import { classView, FIRST_CLASS, type ClassView } from '@console/lib/class-view';
 import { classTime, hasSchedule, type StudyClass } from '@console/lib/classes';
+import { CLUB_MONTHS } from '@console/lib/club-seed';
 import { clubAverageRate, clubOfStudy } from '@console/lib/clubs';
 import { tx } from '@console/lib/l10n';
 import { useStudiesListHref } from '@console/lib/list-return';
@@ -130,7 +131,7 @@ export function StudyConsole({ study }: { study: Study }) {
   const tabs = TABS.filter((t) => !rules.hiddenTabs.includes(t.key));
   // 클럽 기수면 출석은 날짜별 출석부(구글 시트를 대신한다) — 위 숫자 칸 · 출석 탭 · 다음 달 기수 창이 같은 시트를 본다
   const club = clubOfStudy(study);
-  const [clubSheet, setClubSheet] = useClubCohort(club);
+  const [clubSheet] = useClubCohort(club);
   const clubStats = useMemo(
     () =>
       club && {
@@ -627,8 +628,8 @@ export function StudyConsole({ study }: { study: Study }) {
           ))}
         {tab === 'attendance' && club && (
           <ClubStudyAttendance
-            sheet={clubSheet}
-            setSheet={setClubSheet}
+            club={club}
+            months={CLUB_MONTHS}
             onDirtyChange={(d) => setDirtyBooks((m) => (m.club === d ? m : { ...m, club: d }))}
           />
         )}

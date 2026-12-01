@@ -86,7 +86,21 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
       n: '1',
       title: '출석부 머리',
       when: CLUB_ONLY,
-      display: ['「{달}월 출석부」 · 전체 인원 · 「?」 — 스터디 출석부와 같은 제목 줄'],
+      display: ['「출석」 · 전체 인원 · 「?」 — 스터디 출석부와 같은 제목 줄'],
+    },
+    {
+      n: '1-2',
+      title: '달 넘기기',
+      when: CLUB_ONLY,
+      display: ['「‹ 2026년 12월 ›」 — 처음엔 진행 중인 기수의 달'],
+      behavior: ['화살표로 이전 · 다음 달 기수의 출석부를 연다', '저장 안 한 칸이 있으면 화살표가 닫힌다'],
+      policy: [
+        '캡틴은 이 클럽의 모든 기수(달)를 본다',
+        '지난 기수도 기록을 고칠 수 있다. 참여 중단 · 참여 중단 취소는 진행 중인 기수만',
+      ],
+      data: [
+        '같은 프로그램의 `STUDY.COHORT_MONTH` 목록 — 달마다 그 기수의 `GET /api/admin/studies/{studyId}/attendances`',
+      ],
     },
     {
       n: '2',
@@ -143,7 +157,7 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
     {
       n: '3-7',
       title: '참여 중단 취소',
-      when: '참여 중단한 사람이 있을 때',
+      when: '진행 중인 기수 · 참여 중단한 사람이 있을 때',
       behavior: ['누르면 확인 창(5-1)을 거쳐 다시 참여 중으로 돌린다'],
     },
     {
@@ -162,7 +176,7 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
     {
       n: '4-3',
       title: '참여 중단',
-      when: CLUB_ONLY,
+      when: '진행 중인 기수',
       behavior: ['고른 사람을 확인 창(5)을 거쳐 오늘 날짜로 참여 중단한다'],
     },
     {
@@ -207,7 +221,17 @@ export const CLUB_BOARD_SPEC: ScreenSpec = {
     '프로토 가정: 로그인 회원은 얼리버드 캡틴이다 — 정보 카드에 「백오피스 출석부」 · 탭에 공지가 보이고, 출석 탭은 편집 판이다. 크루로 들어오면 보기만 하고 내 줄이 맨 위다',
   ],
   entries: [
-    { n: '1', title: '머리', display: ['「{달}월 출석」 · 전체 인원 · 「?」 — 스터디 출석 탭과 같은 제목 줄'] },
+    { n: '1', title: '머리', display: ['「출석」 · 전체 인원 · 「?」 — 스터디 출석 탭과 같은 제목 줄'] },
+    {
+      n: '1-1',
+      title: '달 넘기기',
+      display: ['「‹ 2026년 12월 ›」 — 처음엔 진행 중인 기수의 달'],
+      behavior: ['화살표로 이전 · 다음 달 기수의 출석 판을 연다'],
+      policy: ['크루는 내가 참여한 기수(달)만 오간다 — 참여하지 않은 달은 건너뛴다'],
+      data: [
+        '내 `STUDY_PARTICIPANT` 가 있는 같은 프로그램의 기수 — 달마다 그 기수의 `GET /api/me/studies/{studyId}/attendances`',
+      ],
+    },
     {
       n: '2',
       title: '「?」 출석 판 설명',

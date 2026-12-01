@@ -97,6 +97,7 @@ function nextValue(cur: AttendanceStatus | undefined): AttendanceStatus | undefi
 export function ClubBoard({
   sheet,
   title,
+  titleExtra,
   note,
   toolbar,
   actionBar,
@@ -110,6 +111,8 @@ export function ClubBoard({
   sheet: ClubSheet;
   /** 표 위 제목 — 옆에 「전체 N」과 「?」 (스터디 출석부와 같은 줄) */
   title: string;
+  /** 제목 바로 오른쪽 — 달 넘기기 */
+  titleExtra?: ReactNode;
   /** 「?」 첫 줄 — 누가 어떻게 입력하는지 */
   note: string;
   /** 제목 줄 오른쪽 */
@@ -139,13 +142,16 @@ export function ClubBoard({
   return (
     <div>
       <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
-        <h2 data-anno={anno.head} className='type-title-md'>
-          {title}
-          <span className='tnum ml-2 type-label-lg text-fg-muted'>전체 {sheet.members.length}</span>
-          <span data-anno={anno.legend} className='ml-1'>
-            <BoardHelp note={note} />
-          </span>
-        </h2>
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+          <h2 data-anno={anno.head} className='type-title-md'>
+            {title}
+            <span className='tnum ml-2 type-label-lg text-fg-muted'>전체 {sheet.members.length}</span>
+            <span data-anno={anno.legend} className='ml-1'>
+              <BoardHelp note={note} />
+            </span>
+          </h2>
+          {titleExtra}
+        </div>
         {toolbar}
       </div>
       <div className='card overflow-clip'>
