@@ -13,6 +13,7 @@
 | ACCOUNT_ID | BIGINT | N | 신청자. ACCOUNT 참조 (인덱스만) |
 | RECRUITMENT_ID | BIGINT | N | 신청한 모집 회차. STUDY_RECRUITMENT 참조 (인덱스만) |
 | FORM_ANSWER | JSON | N | 답변 |
+| QUESTIONS_SNAPSHOT | JSON | Y | 신청 당시 질문 사본 `[{id, label, type, required, options, allowOther}]`. 폼을 고쳐도 이 신청은 이 사본으로 읽는다. NULL 이면 사본을 두기 전에 낸 신청이고, 그 기수 폼을 처음 저장할 때 저장 전 질문으로 채운다 ([study-application 「신청 질문의 보존」](../../specs/study-application/spec.md#신청-질문의-보존)). V74 |
 
 ## 관계
 - N : 1 [ACCOUNT](./ACCOUNT.md), [STUDY_RECRUITMENT](./STUDY_RECRUITMENT.md)
