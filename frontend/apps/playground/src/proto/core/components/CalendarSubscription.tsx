@@ -6,16 +6,18 @@ import { useState } from 'react';
 import { calendarSummary } from '@core/lib/calendar';
 import type { Locale, Study } from '@studyclub/types';
 import { Button, Modal, Select } from '@studyclub/ui';
-import { CalendarDays, CheckCircle2, CircleAlert } from 'lucide-react';
+import { CalendarDays, CheckCircle2, CircleAlert, LoaderCircle } from 'lucide-react';
 
 const screenLabels = {
   review: { ko: '연동 전', en: 'Before connection' },
   cancelled: { ko: '동의 창 닫음', en: 'Consent window closed' },
   denied: { ko: '권한 거절', en: 'Permission denied' },
+  pending: { ko: '연동 처리 중', en: 'Connection in progress' },
   error: { ko: '연동 실패', en: 'Connection failed' },
   success: { ko: '연동 완료', en: 'Connection complete' },
   connected: { ko: '연동 중 · 해제 안내', en: 'Connected · disconnect options' },
   revoked: { ko: '연동 후 권한 취소', en: 'Access revoked after connection' },
+  disconnecting: { ko: '해제 처리 중', en: 'Disconnection in progress' },
   disconnectError: { ko: '연동 해제 실패', en: 'Disconnect failed' },
   disconnected: { ko: '연동 해제 완료', en: 'Disconnect complete' },
   reconnected: { ko: '재연동 완료', en: 'Reconnected' },
@@ -24,16 +26,18 @@ const screenLabels = {
 type CalendarExample = keyof typeof screenLabels;
 type Step = CalendarExample | 'closed';
 type CalendarProps = { studies: Study[]; locale: Locale };
-type Subscription = 'new' | 'connected' | 'revoked' | 'disconnected';
+type Subscription = 'new' | 'pending' | 'connected' | 'revoked' | 'disconnecting' | 'disconnected';
 
 const subscriptionByExample: Record<CalendarExample, Subscription> = {
   review: 'new',
   cancelled: 'new',
   denied: 'new',
+  pending: 'pending',
   error: 'new',
   success: 'connected',
   connected: 'connected',
   revoked: 'revoked',
+  disconnecting: 'disconnecting',
   disconnectError: 'connected',
   disconnected: 'disconnected',
   reconnected: 'connected',
@@ -60,12 +64,17 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
   const summary = review || connected ? calendarSummary(studies, locale, connected) : null;
 
   function open() {
-    setStep(subscription === 'connected' || subscription === 'revoked' ? subscription : 'review');
+    setStep(subscription === 'new' || subscription === 'disconnected' ? 'review' : subscription);
   }
 
-  function updateSubscription(next: boolean) {
-    setStep(next ? (subscription === 'new' ? 'success' : 'reconnected') : 'disconnected');
-    setSubscription(next ? 'connected' : 'disconnected');
+  function connect() {
+    setStep(subscription === 'new' ? 'success' : 'reconnected');
+    setSubscription('connected');
+  }
+
+  function disconnect() {
+    setStep('disconnecting');
+    setSubscription('disconnecting');
   }
 
   return (
@@ -140,7 +149,7 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
               </p>
             )}
             {connected && (
-              <Button className='mt-5 w-full' variant='destructive' onClick={() => updateSubscription(false)}>
+              <Button className='mt-5 w-full' variant='destructive' onClick={disconnect}>
                 {en ? 'Disconnect' : '연동 해제'}
               </Button>
             )}
@@ -159,8 +168,45 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
                   : '스터디 일정을 계속 반영하려면 다시 연동해 주세요.'}
               </p>
             </div>
-            <Button className='mt-5 w-full' onClick={() => updateSubscription(true)}>
+            <Button className='mt-5 w-full' onClick={connect}>
               {en ? 'Reconnect' : '다시 연동하기'}
+            </Button>
+          </>
+        )}
+        {(step === 'pending' || step === 'disconnecting') && (
+          <>
+            <div role='status'>
+              <p className='flex items-center gap-2 type-title-md'>
+                <LoaderCircle
+                  size={20}
+                  className='shrink-0 text-primary-700 motion-safe:animate-spin'
+                  aria-hidden='true'
+                />
+                {step === 'disconnecting'
+                  ? en
+                    ? 'Disconnecting your calendar'
+                    : '캘린더 연동을 해제하고 있어요'
+                  : en
+                    ? 'Connecting your calendar'
+                    : '캘린더를 연동하고 있어요'}
+              </p>
+              <p className='mt-2 break-keep type-body-sm text-fg-secondary'>
+                {step === 'disconnecting'
+                  ? en
+                    ? 'Please wait a moment.'
+                    : '잠시만 기다려 주세요.'
+                  : en
+                    ? 'We’re adding your study sessions to Google Calendar. This will continue even if you close this window.'
+                    : '스터디 일정을 구글 캘린더에 등록하고 있어요. 창을 닫아도 계속 진행돼요.'}
+              </p>
+            </div>
+            <Button
+              className='mt-5 w-full'
+              variant={step === 'disconnecting' ? 'destructive' : 'primary'}
+              disabled={step === 'disconnecting'}
+              onClick={() => setStep('closed')}
+            >
+              {step === 'disconnecting' ? (en ? 'Disconnecting…' : '해제 중…') : en ? 'Close' : '닫기'}
             </Button>
           </>
         )}
@@ -188,7 +234,7 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
           </div>
         )}
         {review && (
-          <Button className='mt-5 w-full' onClick={() => updateSubscription(true)}>
+          <Button className='mt-5 w-full' onClick={connect}>
             {en ? 'Connect' : '연동하기'}
           </Button>
         )}
@@ -196,7 +242,7 @@ function CalendarDialog({ studies, locale, example }: CalendarProps & { example:
           <Button
             className='mt-5 w-full'
             variant={step === 'disconnectError' ? 'destructive' : 'primary'}
-            onClick={() => (step === 'disconnectError' ? updateSubscription(false) : setStep('review'))}
+            onClick={() => (step === 'disconnectError' ? disconnect() : setStep('review'))}
           >
             {en ? 'Try again' : '다시 시도'}
           </Button>
