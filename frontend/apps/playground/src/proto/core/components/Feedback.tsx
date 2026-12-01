@@ -80,12 +80,14 @@ export function FeedbackDialog({
   onClose,
   onSent,
   initialType = '',
+  dialogTitle = '문의·오류 신고',
 }: {
   open: boolean;
   onClose: () => void;
   /** 전송된 뒤 — 목록을 다시 읽는다 */
   onSent?: () => void;
   initialType?: Draft['type'];
+  dialogTitle?: string;
 }) {
   const [draft, setDraft] = useState<Draft>({ ...EMPTY, type: initialType });
   const pasteKey = usePasteKey();
@@ -200,7 +202,7 @@ export function FeedbackDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={initialType === 'idea' ? '의견 보내기' : '문의·오류 신고'}
+      title={dialogTitle}
       size='lg'
       footer={
         <Button data-anno='feedback:5' onClick={send} loading={sending} disabled={sending}>

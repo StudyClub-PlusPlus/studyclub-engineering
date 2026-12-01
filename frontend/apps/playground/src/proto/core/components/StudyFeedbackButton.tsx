@@ -55,7 +55,7 @@ export function StudyFeedbackButton({ locale }: { locale: Locale }) {
           <span>개선 의견<span className='hidden sm:inline'> 남기기</span></span>
         )}
       </Button>
-      {open && <FeedbackDialog open initialType='idea' onClose={() => setOpen(false)} />}
+      {open && <FeedbackDialog open initialType='idea' dialogTitle={label} onClose={() => setOpen(false)} />}
     </>
   );
 }
