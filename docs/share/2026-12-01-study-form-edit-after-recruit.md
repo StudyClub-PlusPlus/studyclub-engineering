@@ -2,11 +2,11 @@
 상태: 결정됨 · 질문 1
 물어볼 사람: 기획 (스터디 스쿼드)
 반영:
-  - specs/study-application/spec.md — 됨 (이 PR)
-  - docs/erd/STUDY_APPLICATION.md — 됨 (이 PR)
-  - 01-planning/stories/captain-application-form/PRD.md — 됨 (이 PR)
-  - 01-planning/stories/captain-application-results/PRD.md — 됨 (이 PR)
-  - 01-planning/stories/crew-submit-application/PRD.md — 됨 (이 PR)
+  - specs/study-application/spec.md — 됨 (#581)
+  - docs/erd/STUDY_APPLICATION.md — 됨 (#581)
+  - 01-planning/stories/captain-application-form/PRD.md — 됨 (#581)
+  - 01-planning/stories/captain-application-results/PRD.md — 됨 (#581)
+  - 01-planning/stories/crew-submit-application/PRD.md — 됨 (#581)
 ---
 
 # 스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다
