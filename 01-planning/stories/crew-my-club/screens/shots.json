@@ -1,6 +1,39 @@
 {
   "shots": [
-    { "story": "crew-my-club", "name": "crew-board", "title": "스터디 일정(클럽) — 출석 판 (캡틴으로 들어옴)", "path": "/proto/core/ko/my/joined/11/schedule" },
-    { "story": "crew-my-club", "name": "crew-board-mobile", "title": "출석 판 — 휴대폰", "path": "/proto/core/ko/my/joined/11/schedule", "viewport": "mobile" }
+    {
+      "story": "crew-my-club",
+      "name": "crew-board",
+      "title": "스터디 일정(클럽) — 출석 판 (캡틴으로 들어옴)",
+      "path": "/proto/core/ko/my/joined/11/schedule"
+    },
+    {
+      "story": "crew-my-club",
+      "name": "crew-board-mobile",
+      "title": "출석 판 — 휴대폰",
+      "path": "/proto/core/ko/my/joined/11/schedule",
+      "viewport": "mobile"
+    },
+    {
+      "story": "crew-my-club",
+      "name": "studyroom-card",
+      "title": "내 스터디룸 — 클럽 카드(날짜로 센 기간 · 진행)",
+      "path": "/proto/core/ko/my/joined",
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "early-bird-g3",
+            "appliedAt": "2026-08-25",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ddia-2nd",
+            "appliedAt": "2026-08-25",
+            "status": "accepted",
+            "region": "KR"
+          }
+        ]
+      }
+    }
   ]
 }
