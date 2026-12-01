@@ -102,7 +102,7 @@ export function shortDate(iso: string): string {
 
 export type ClubMember = {
   id: string;
-  /** 디스코드 별명 — 시트에서 붙여넣을 때 이 이름으로 찾는다 */
+  /** 닉네임 — 시트에서 붙여넣을 때 이 이름으로 찾는다 */
   name: string;
   /** 「명단에 보이기」 질문의 답 */
   extra?: string;

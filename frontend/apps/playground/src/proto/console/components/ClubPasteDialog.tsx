@@ -8,7 +8,7 @@ import { Button, Modal, Select, Textarea } from '@studyclub/ui';
 
 /**
  * 디스코드 댓글 붙여넣기 — 캡틴이 올린 주차 포스트(「12월 1주차」)의 댓글을 통째로 복사해 온다.
- * 한 줄에 한 사람: 「디스코드 별명 - 인증한 요일」. 규칙은 `club-discord.ts`.
+ * 한 줄에 한 사람: 「닉네임 - 인증한 요일」. 규칙은 `club-discord.ts`.
  * 반영해도 저장 전이다 — 출석부에서 확인한 뒤 「저장」.
  */
 export function ClubPasteDialog({
@@ -73,7 +73,7 @@ export function ClubPasteDialog({
         <Textarea
           data-anno='clubbook:6-2'
           label='주차 포스트의 댓글'
-          helper='한 줄에 한 사람 — 「디스코드 별명 - 인증한 요일」. 요일은 출석, (요일)은 지각, 적지 않은 요일은 결석입니다. 휴가는 바꾸지 않습니다.'
+          helper='한 줄에 한 사람 — 「닉네임 - 인증한 요일」. 요일은 출석, (요일)은 지각, 적지 않은 요일은 결석입니다. 휴가는 바꾸지 않습니다.'
           rows={8}
           value={text}
           onChange={(e) => setText(e.target.value)}

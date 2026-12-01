@@ -162,7 +162,7 @@ export function ClubBoard({
                     nameLeft,
                   )}
                 >
-                  디스코드 별명
+                  닉네임
                 </th>
                 {club.rosterQuestion && (
                   <th
