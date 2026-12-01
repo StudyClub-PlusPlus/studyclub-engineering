@@ -19,14 +19,14 @@ import { kindRules } from '@/proto/lib/study-kind';
 import { useMswStudies } from '@/proto/lib/use-msw-studies';
 
 /**
- * ìŠ¤í„°ë”” ì¼ì • â€” êµ¬ê¸€ ì‹œíŠ¸ ì¶œì„ë¶€ë¥¼ ì˜®ê¸´ ê³³. ê·¸ ìŠ¤í„°ë”” ì°¸ê°€ìž ëˆ„êµ¬ë‚˜ ë“¤ì–´ì˜¨ë‹¤.
+ * 스터디 일정 — 구글 시트 출석부를 옮긴 곳. 그 스터디 참가자 누구나 들어온다.
  *
- * ì¼ì •(ê·œì¹™ Â· íšŒì°¨ Â· ë°œí‘œìž)ê³¼ ì¶œì„ë¶€ ë‘ íƒ­. ì°½ ìœ„ì— ì°½ì„ ë„ìš°ëŠ” ëŒ€ì‹  íŽ˜ì´ì§€ë¡œ ëºë‹¤ â€”
- * íšŒì°¨ ëª©ë¡ê³¼ ì¶œì„ ê²©ìžëŠ” ë„“ì€ í™”ë©´ì´ í•„ìš”í•˜ë‹¤.
+ * 일정(규칙 · 회차 · 발표자)과 출석부 두 탭. 창 위에 창을 띄우는 대신 페이지로 뺐다 —
+ * 회차 목록과 출석 격자는 넓은 화면이 필요하다.
  *
- * ìº¡í‹´Â·ë„¤ë¹„ê²Œì´í„°ëŠ” ê³ ì¹˜ê³ , í¬ë£¨ëŠ” ë³¸ë‹¤(ë¹ˆ ë°œí‘œìž ì¹¸ ì‹ ì²­ë§Œ í•œë‹¤).
- * ì¼ì • Â· ì¶œì„ì€ ë°˜ ì¹©ìœ¼ë¡œ **ê°™ì€ ìŠ¤í„°ë””ì˜ ë‹¤ë¥¸ ë°˜**ë„ ë³¸ë‹¤ â€” ìº¡í‹´ì²˜ëŸ¼ ëª¨ë“  ë°˜ì„ ë³´ë˜, ë‹¤ë¥¸ ë°˜ì€ ë³´ê¸°ë§Œ í•œë‹¤(2026-11-29).
- * íšŒê³  Â· ê³µì§€ëŠ” ëŠ˜ ë‚´ ë°˜ì´ë‹¤.
+ * 캡틴·네비게이터는 고치고, 크루는 본다(빈 발표자 칸 신청만 한다).
+ * 일정 · 출석은 반 칩으로 **같은 스터디의 다른 반**도 본다 — 캡틴처럼 모든 반을 보되, 다른 반은 보기만 한다(2026-11-29).
+ * 회고 · 공지는 늘 내 반이다.
  */
 
 type ManageCtx = {
@@ -35,10 +35,10 @@ type ManageCtx = {
   locale: string;
   role: ScheduleRole;
   captain: boolean;
-  /** ìº¡í‹´Â·ë„¤ë¹„ê²Œì´í„°ë§Œ true. í¬ë£¨ëŠ” ì¡°íšŒ(+ ë°œí‘œ ì‹ ì²­)ë§Œ. */
+  /** 캡틴·네비게이터만 true. 크루는 조회(+ 발표 신청)만. */
   canEdit: boolean;
   setDirty: (dirty: boolean) => void;
-  /** ë°˜ ì¹©ìœ¼ë¡œ ê³ ë¥¸ ë‹¤ë¥¸ ë°˜. ë‚´ ë°˜ì„ ë³´ê³  ìžˆìœ¼ë©´ undefined. */
+  /** 반 칩으로 고른 다른 반. 내 반을 보고 있으면 undefined. */
   otherGroup?: OtherGroupView;
 };
 
@@ -46,7 +46,7 @@ const Ctx = createContext<ManageCtx | null>(null);
 
 export function useManage(): ManageCtx {
   const v = useContext(Ctx);
-  if (!v) throw new Error('useManage ëŠ” StudyManageShell ì•ˆì—ì„œë§Œ ì“´ë‹¤');
+  if (!v) throw new Error('useManage 는 StudyManageShell 안에서만 쓴다');
   return v;
 }
 
@@ -61,7 +61,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
-  /** íƒ­ ìœ„ ê·œì¹™ ì¹´ë“œì˜ ì €ìž¥í•˜ì§€ ì•Šì€ ê¸€ â€” íƒ­ì˜ ê³ ì¹¨ê³¼ ë”°ë¡œ ì„¼ë‹¤. */
+  /** 탭 위 규칙 카드의 저장하지 않은 글 — 탭의 고침과 따로 센다. */
   const [rulesDirty, setRulesDirty] = useState(false);
   const anyDirty = dirty || rulesDirty;
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     setReady(true);
   }, [locale, pathname, router]);
 
-  // ì¶œì„ë¶€ì— ì €ìž¥í•˜ì§€ ì•Šì€ ì¹¸ì´ ìžˆìœ¼ë©´, íƒ­Â·ë’¤ë¡œê°€ê¸° ë§í¬ë¥¼ ëˆ„ë¥¼ ë•Œ í•œ ë²ˆ ë¬»ëŠ”ë‹¤.
+  // 출석부에 저장하지 않은 칸이 있으면, 탭·뒤로가기 링크를 누를 때 한 번 묻는다.
   useEffect(() => {
     if (!anyDirty) return;
     function onClick(e: MouseEvent) {
@@ -93,11 +93,11 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   }, [anyDirty]);
 
   const studies = useMswStudies();
-  // ì£¼ì†Œ ê°’ì€ study_id(STUDY.ID) ë‹¤. ì—­í•  íŒì •ì€ ë‚´ë¶€ í‚¤(`id`)ë¡œ í•œë‹¤.
+  // 주소 값은 study_id(STUDY.ID) 다. 역할 판정은 내부 키(`id`)로 한다.
   const study = studies.find((s) => String(s.study_id) === id);
-  // TODO(api): ì°¸ê°€ìžê°€ ì•„ë‹Œ ì‚¬ëžŒì€ ì„œë²„ê°€ 403 ì„ ì¤€ë‹¤. í”„ë¡œí† ëŠ” ì°¾ì€ ìŠ¤í„°ë””ë©´ í¬ë£¨ë¡œ ë“¤ì¸ë‹¤.
+  // TODO(api): 참가자가 아닌 사람은 서버가 403 을 준다. 프로토는 찾은 스터디면 크루로 들인다.
   const access = study ? scheduleAccessOf(study) : undefined;
-  // ë‚´ê°€ ì§€ê¸ˆ ì“¸ ìˆ˜ ìžˆëŠ”ë° ì•ˆ ì“´ íšŒê³  ìˆ˜ â€” íšŒê³  íƒ­ ì˜† ì . ëª…ë¶€ì— ì—†ëŠ” ìº¡í‹´ì€ ì“°ì§€ ì•ŠëŠ”ë‹¤(iWrite ê°€ false). í™”ë©´ì„ ì˜®ê¸¸ ë•Œë§ˆë‹¤ ë‹¤ì‹œ ì„¼ë‹¤(ì“°ê³  ëŒì•„ì˜¤ë©´ ì‚¬ë¼ì§„ë‹¤)
+  // 내가 지금 쓸 수 있는데 안 쓴 회고 수 — 회고 탭 옆 점. 명부에 없는 캡틴은 쓰지 않는다(iWrite 가 false). 화면을 옮길 때마다 다시 센다(쓰고 돌아오면 사라진다)
   const [pendingRetros, setPendingRetros] = useState(0);
   const myRole = access?.role;
   useEffect(() => {
@@ -105,19 +105,19 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     setPendingRetros(retroStatuses(study).filter((s) => s.iWrite && s.open && !s.mine).length);
   }, [study, myRole, pathname]);
 
-  if (!ready) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦</div>;
+  if (!ready) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
   if (!study || !access) {
     return (
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
-        <p className='font-semibold text-fg'>ì´ ìŠ¤í„°ë””ì˜ ì¼ì •ì„ ë³¼ ìˆ˜ ì—†ìŠµë‹ˆë‹¤.</p>
-        <p className='mt-1.5 type-body-sm text-fg-muted'>ì°¸ì—¬ ì¤‘ì¸ ìŠ¤í„°ë””ë§Œ ì—¬ê¸°ì„œ ì¼ì •ì„ ë´…ë‹ˆë‹¤.</p>
+        <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
+        <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
         <div className='mt-4 flex items-center justify-center gap-3'>
           <Link
             href={`/proto/core/${locale}/my/joined`}
             className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
           >
-            ë‚´ ìŠ¤í„°ë””ë£¸ìœ¼ë¡œ
+            내 스터디룸으로
           </Link>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </div>
@@ -125,14 +125,14 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     );
   }
 
-  // ì¼ì • Â· ì¶œì„ë§Œ ë°˜ì„ ê³ ë¥¸ë‹¤. í´ëŸ½ì€ ë°˜ì´ ì—†ë‹¤
+  // 일정 · 출석만 반을 고른다. 클럽은 반이 없다
   const groupScoped = kindRules(study).meetings && (pathname === base || pathname === `${base}/attendance`);
   const others = groupScoped ? otherGroupsOf(study) : [];
   const picked = searchParams.get('group');
   const otherGroup = picked && others.some((g) => g.id === picked) ? otherGroupView(study, picked) : undefined;
 
   const captain = access.role === 'captain';
-  // ë‹¤ë¥¸ ë°˜ì€ ë³´ê¸°ë§Œ â€” ìº¡í‹´ë„ ì‚¬ìš©ìž ì‚¬ì´íŠ¸ì—ì„œëŠ” ë‹¤ë¥¸ ë°˜ì„ ê³ ì¹˜ì§€ ì•ŠëŠ”ë‹¤(ë°±ì˜¤í”¼ìŠ¤ ëª«)
+  // 다른 반은 보기만 — 캡틴도 사용자 사이트에서는 다른 반을 고치지 않는다(백오피스 몫)
   const role: ScheduleRole = otherGroup && !captain ? 'crew' : access.role;
   const group = otherGroup?.group ?? access.group;
   const canEdit = otherGroup ? false : access.canEdit;
@@ -142,13 +142,13 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     if (anyDirty) setLeaveTo(to);
     else router.push(to);
   }
-  // ê»ë°ê¸°ëŠ” ìŠ¤í„°ë”” Â· í´ëŸ½ì´ ê°™ê³  íƒ­ë§Œ ì¢…ë¥˜ ê·œì¹™ í‘œì—ì„œ ê³ ë¥¸ë‹¤ â€” ìŠ¤í„°ë””: ì¼ì • Â· ì¶œì„ Â· íšŒê³  Â· ê³µì§€ / í´ëŸ½: ì˜¤ëŠ˜ Â· ì¶œì„ Â· ê³µì§€
+  // 껍데기는 스터디 · 클럽이 같고 탭만 종류 규칙 표에서 고른다 — 스터디: 일정 · 출석 · 회고 · 공지 / 클럽: 오늘 · 출석 · 공지
   const crewTabs = kindRules(study).crewTabs;
   const REST: Record<(typeof crewTabs.rest)[number], { href: string; to: string; label: string; match?: string } | null> = {
-    attendance: { href: `${base}/attendance`, to: `${base}/attendance${groupQs}`, label: 'ì¶œì„' },
-    retro: { href: `${base}/retro`, to: `${base}/retro`, label: 'íšŒê³ ', match: `${base}/retro` },
-    // ê³µì§€ëŠ” ë³´ë‚´ëŠ” ì‚¬ëžŒ(ìº¡í‹´Â·ë„¤ë¹„ê²Œì´í„°)ë§Œ ì“´ë‹¤. ë°˜ ë©¤ë²„ê°€ ì½ëŠ” ê³µì§€ ëª©ë¡ì€ ì—†ë‹¤ (POL-0010)
-    notice: access.canEdit ? { href: `${base}/notice`, to: `${base}/notice`, label: 'ê³µì§€' } : null,
+    attendance: { href: `${base}/attendance`, to: `${base}/attendance${groupQs}`, label: '출석' },
+    retro: { href: `${base}/retro`, to: `${base}/retro`, label: '회고', match: `${base}/retro` },
+    // 공지는 보내는 사람(캡틴·네비게이터)만 쓴다. 반 멤버가 읽는 공지 목록은 없다 (POL-0010)
+    notice: access.canEdit ? { href: `${base}/notice`, to: `${base}/notice`, label: '공지' } : null,
   };
   const tabs = [
     { href: base, to: `${base}${groupQs}`, label: crewTabs.first },
@@ -157,13 +157,13 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, setDirty, otherGroup }}>
-      {/* ì¼ì • í‘œ(ì¼ìžÂ·ì‹œê°Â·ì œëª©Â·ë°œí‘œìž ë‘ ì¹¸)ê°€ ê°€ë¡œ ìŠ¤í¬ë¡¤ ì—†ì´ ë“¤ì–´ê°€ëŠ” í­ */}
+      {/* 일정 표(일자·시각·제목·발표자 두 칸)가 가로 스크롤 없이 들어가는 폭 */}
       <div className='mx-auto max-w-6xl px-6 pb-16 pt-8'>
         <Link
           href={`/proto/core/${locale}/my/joined`}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary hover:text-fg'
         >
-          <ArrowLeft size={15} /> ë‚´ ìŠ¤í„°ë””ë£¸
+          <ArrowLeft size={15} /> 내 스터디룸
         </Link>
 
         <header data-anno='manage:1' className='mt-3 flex items-center justify-between gap-3'>
@@ -172,10 +172,10 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
         </header>
 
         {others.length > 0 && (
-          // ë°±ì˜¤í”¼ìŠ¤ ë°˜ ì¹©ê³¼ ê°™ì€ ëª¨ì–‘ â€” ë‚´ ë°˜ì´ ì²« ì¹©ì´ìž ê¸°ë³¸ê°’
-          <nav data-anno='manage:4' aria-label='ë°˜' className='mt-5 flex flex-wrap gap-1.5'>
+          // 백오피스 반 칩과 같은 모양 — 내 반이 첫 칩이자 기본값
+          <nav data-anno='manage:4' aria-label='반' className='mt-5 flex flex-wrap gap-1.5'>
             <FilterChip selected={!otherGroup} selectMode='single' onClick={() => otherGroup && pickGroup(null)}>
-              {access.group.name} (ë‚´ ë°˜)
+              {access.group.name} (내 반)
             </FilterChip>
             {others.map((g) => (
               <FilterChip
@@ -203,15 +203,15 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav data-anno='manage:2' className='mt-6 flex gap-1 border-b border-border'>
-          {/* ì¼ì • í‘œì—ì„œ íšŒê³  ì—´ì„ ëºë‹¤ â€” ë‚´ê°€ ì“¸ ìˆ˜ ìžˆëŠ” íšŒê³ ê°€ ë‚¨ì•˜ìœ¼ë©´ íšŒê³  íƒ­ ì˜† ì ìœ¼ë¡œ ì•Œë¦°ë‹¤ */}
+          {/* 일정 표에서 회고 열을 뺐다 — 내가 쓸 수 있는 회고가 남았으면 회고 탭 옆 점으로 알린다 */}
           {tabs.map((tb) => {
-            // íšŒê³  ìž‘ì„± íŽ˜ì´ì§€(â€¦/retro/write)ë„ íšŒê³  íƒ­ì— ë¨¸ë¬¸ë‹¤
+            // 회고 작성 페이지(…/retro/write)도 회고 탭에 머문다
             const on = pathname === tb.href || ('match' in tb && tb.match && pathname.startsWith(`${tb.match}/`));
             return (
               <Link
                 key={tb.href}
                 href={tb.to}
-                data-anno={tb.label === 'íšŒê³ ' ? 'retro:2' : undefined}
+                data-anno={tb.label === '회고' ? 'retro:2' : undefined}
                 aria-current={on ? 'page' : undefined}
                 className={cx(
                   '-mb-px border-b-2 px-4 py-2.5 type-label-lg transition-colors',
@@ -219,14 +219,14 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
                 )}
               >
                 {tb.label}
-                {tb.label === 'íšŒê³ ' && pendingRetros > 0 && (
+                {tb.label === '회고' && pendingRetros > 0 && (
                   <>
                     <span
                       data-anno='retro:1'
                       aria-hidden
                       className='ml-1.5 inline-block size-1.5 -translate-y-2 rounded-full bg-brand'
                     />
-                    <span className='sr-only'>â€” ì“¸ ìˆ˜ ìžˆëŠ” íšŒê³  {pendingRetros}ê°œ</span>
+                    <span className='sr-only'>— 쓸 수 있는 회고 {pendingRetros}개</span>
                   </>
                 )}
               </Link>
@@ -240,7 +240,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
       <Modal
         open={leaveTo !== null}
         onClose={() => setLeaveTo(null)}
-        title='ì €ìž¥í•˜ì§€ ì•Šì€ ë³€ê²½ì´ ìžˆìŠµë‹ˆë‹¤'
+        title='저장하지 않은 변경이 있습니다'
         footer={
           <>
             <Button
@@ -253,14 +253,14 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
                 router.push(to);
               }}
             >
-              ì €ìž¥í•˜ì§€ ì•Šê³  ë‚˜ê°€ê¸°
+              저장하지 않고 나가기
             </Button>
-            <Button onClick={() => setLeaveTo(null)}>ì´ í™”ë©´ì— ë¨¸ë¬¼ê¸°</Button>
+            <Button onClick={() => setLeaveTo(null)}>이 화면에 머물기</Button>
           </>
         }
       >
         <p className='type-body-sm text-fg-secondary'>
-          ì €ìž¥ì„ ëˆ„ë¥´ì§€ ì•Šìœ¼ë©´ ê³ ì¹œ ë‚´ìš©ì´ ì‚¬ë¼ì§‘ë‹ˆë‹¤. ë‚˜ê°€ê¸° ì „ì— ì €ìž¥í•´ ì£¼ì„¸ìš”.
+          저장을 누르지 않으면 고친 내용이 사라집니다. 나가기 전에 저장해 주세요.
         </p>
       </Modal>
     </Ctx.Provider>
