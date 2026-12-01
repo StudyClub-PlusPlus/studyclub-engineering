@@ -10,5 +10,6 @@ export type SubmitApplicationPayload = {
   availableDays: string[];
   scheduleAgreed?: boolean;
   answers: Record<string, string | string[]>;
+  questionVersion?: string;
 };
 

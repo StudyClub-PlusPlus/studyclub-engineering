@@ -1,17 +1,19 @@
 import { TableCard } from '@/components/ui';
-import { answerText } from '@/features/application-results/answers';
+import { answerText, notAskedLabel, resultColumns } from '@/features/application-results/answers';
 import type { ApplicationResultsResponse } from '@/features/application-results/types';
 
 export function RespondentsTable({ data }: { data: ApplicationResultsResponse }) {
+  const columns = resultColumns(data);
   return (
     <TableCard>
       <thead>
         <tr>
           <th className='whitespace-nowrap'>디스코드 별명</th>
           <th>이메일</th>
-          {data.questions.map((question) => (
-            <th key={question.id} className='min-w-48 whitespace-normal break-words'>
-              {question.label || '(제목 없음)'}
+          {columns.map((column) => (
+            <th key={column.id} className='min-w-48 whitespace-normal break-words'>
+              {column.label || '(제목 없음)'}
+              {column.removed && <span className='ml-1 font-normal text-fg-muted'>(삭제된 질문)</span>}
             </th>
           ))}
         </tr>
@@ -29,11 +31,16 @@ export function RespondentsTable({ data }: { data: ApplicationResultsResponse })
                 {application.email || '-'}
               </span>
             </td>
-            {data.questions.map((question) => (
-              <td key={question.id} className='whitespace-pre-wrap break-words'>
-                <div className='w-64'>{answerText(application.answers[question.id])}</div>
-              </td>
-            ))}
+            {columns.map((column) => {
+              const notAsked = notAskedLabel(column, application, data.applications);
+              return (
+                <td key={column.id} className='whitespace-pre-wrap break-words'>
+                  <div className={notAsked ? 'w-64 text-fg-muted' : 'w-64'}>
+                    {notAsked ?? answerText(application.answers[column.id])}
+                  </div>
+                </td>
+              );
+            })}
           </tr>
         ))}
       </tbody>

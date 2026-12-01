@@ -38,7 +38,6 @@ export const prdStudyStates: ScreenStateDef[] = [
   state('study-detail--application-form-saved', 'BO-ST-023-V11', '신청 폼 저장 완료', formUrl, '저장되었습니다.', [{ path: formPath, method: 'PUT', json: form }], [save]),
   state('study-detail--application-form-save-error', 'BO-ST-023-V12', '신청 폼 저장 실패', formUrl, '저장하지 못했습니다. 다시 시도해 주세요.', [{ path: formPath, method: 'PUT', status: 500, json: {} }], [save]),
   state('study-detail--application-form-forbidden', 'BO-ST-023-V04', '신청 폼 수정 권한 없음', formUrl, '이 스터디의 신청 폼을 고칠 권한이 없습니다.', [{ path: formPath, method: 'PUT', status: 403, json: {} }], [save]),
-  state('study-detail--application-form-locked', 'BO-ST-023-V13', '모집 시작 후 신청 폼 잠금', formUrl, '모집이 시작되어 신청 폼을 수정할 수 없습니다.', [{ path: detailPath, json: { ...study, status: 'OPEN', recruitStatus: 'RECRUITING' } }, { path: formPath, method: 'PUT', status: 409, json: { errorCode: 'LOCKED', errorMessage: '모집이 시작되어 신청 폼을 수정할 수 없습니다.' } }], [save]),
   ...[
     ['loading', '01', '불러오는 중', { pending: true }],
     ['error', '02', '결과를 불러오지 못했습니다.', { status: 500, json: {} }],
@@ -54,7 +53,7 @@ export const prdStudyStates: ScreenStateDef[] = [
 for (const item of prdStudyStates) {
   if (item.id === 'study-detail--application-form-editing') item.assertions!.visible = ['[aria-label="질문 타입"]', '[aria-label="질문 제목"]'];
   if (item.id === 'study-detail--application-form-saving') item.assertions!.disabled = ['form[aria-label="신청 폼 설계"] button[type="submit"]'];
-  if (['study-detail--application-form-forbidden', 'study-detail--application-form-locked'].includes(item.id)) item.assertions!.hidden = ['form[aria-label="신청 폼 설계"] button[type="submit"]'];
+  if (['study-detail--application-form-forbidden'].includes(item.id)) item.assertions!.hidden = ['form[aria-label="신청 폼 설계"] button[type="submit"]'];
   if (['study-list--create', 'study-detail--next-cohort', 'study-detail--publish-confirm', 'study-detail--unpublish-confirm'].includes(item.id)) item.assertions!.visible = [dialog];
   if (['study-detail--application-form-empty', 'study-detail--application-results-individual'].includes(item.id)) item.viewports = ['desktop', 'mobile'];
 }
