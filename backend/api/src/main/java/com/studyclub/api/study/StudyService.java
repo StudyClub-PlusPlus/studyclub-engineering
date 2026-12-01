@@ -443,7 +443,7 @@ public class StudyService {
         studyCaptainGuard.assertCaptain(accountId, "스터디 공개 취소 권한이 없습니다.");
         Study study = findStudy(studyId);
         study.unpublish(Instant.now());
-        // 모집 시작 전으로 되돌린다 — 신청서가 없으면 신청 폼을 다시 고칠 수 있다
+        // 모집 시작 전으로 되돌린다
         studyRecruitmentRepository
                 .findFirstByStudyIdOrderByIdDesc(studyId)
                 .ifPresent(recruitment -> recruitment.updateStartAt(null));

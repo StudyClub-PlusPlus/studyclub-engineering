@@ -94,6 +94,82 @@ class AdminApplicationIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 사본이 없는 신청은 지금 폼 질문을 그 신청이 받은 질문으로 준다")
+    void fallsBackToCurrentFormForApplicationWithoutSnapshot() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + STUDY_ID + "/applications",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(appliedQuestions(response.getBody()))
+                .singleElement()
+                .satisfies(
+                        question ->
+                                assertThat(question)
+                                        .containsEntry("id", "reason")
+                                        .containsEntry("label", "지원 사유")
+                                        .containsEntry("type", "TEXT")
+                                        .containsEntry("required", true)
+                                        .containsEntry("options", List.of())
+                                        .containsEntry("allowOther", false));
+    }
+
+    @Test
+    @DisplayName("성공 - 폼을 고친 뒤에도 신청마다 신청 당시 질문을 준다")
+    void returnsQuestionsAsAppliedAfterFormEdit() {
+        var saved =
+                rest.exchange(
+                        "/api/admin/studies/" + STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        new HttpEntity<>(
+                                Map.of(
+                                        "questions",
+                                        List.of(
+                                                Map.of(
+                                                        "id",
+                                                        "goal",
+                                                        "label",
+                                                        "목표",
+                                                        "type",
+                                                        "RADIO",
+                                                        "required",
+                                                        true,
+                                                        "options",
+                                                        List.of("취업", "이직")))),
+                                authenticatedRequest(ADMIN_ID).getHeaders()),
+                        Map.class);
+        assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + STUDY_ID + "/applications",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("questions"))
+                .asList()
+                .singleElement()
+                .satisfies(
+                        question ->
+                                assertThat((Map<String, Object>) question)
+                                        .containsEntry("id", "goal"));
+        assertThat(appliedQuestions(response.getBody()))
+                .singleElement()
+                .satisfies(
+                        question ->
+                                assertThat(question)
+                                        .containsEntry("id", "reason")
+                                        .containsEntry("label", "지원 사유")
+                                        .containsEntry("type", "TEXT")
+                                        .containsEntry("options", List.of()));
+    }
+
+    @Test
     @DisplayName("성공 - 신청자가 탈퇴해 계정이 없어도 신청서는 목록에 남고 신청자명은 '탈퇴한 회원'이다")
     void keepsApplicationOfWithdrawnApplicant() {
         // 탈퇴 후 상태 재현 — ACCOUNT 만 사라지고 STUDY_APPLICATION 은 남는다(FK 없음).
@@ -212,6 +288,12 @@ class AdminApplicationIntegrationTest {
         jdbcTemplate.update("DELETE FROM STUDY WHERE ID IN (?, ?)", STUDY_ID, OTHER_STUDY_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY_PROGRAM WHERE ID IN (?, ?)", STUDY_ID, OTHER_STUDY_ID);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> appliedQuestions(Map<?, ?> body) {
+        List<?> applications = (List<?>) body.get("applications");
+        return (List<Map<String, Object>>) ((Map<?, ?>) applications.get(0)).get("questions");
     }
 
     private void insertStudy(Long id, Timestamp now) {
