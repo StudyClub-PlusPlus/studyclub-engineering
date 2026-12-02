@@ -49,6 +49,7 @@ export function ApplicationFormEditor({
   saved,
   message,
   onSave,
+  onDirtyChange,
 }: {
   initialValues: ApplicationFormValues;
   title: string;
@@ -57,6 +58,7 @@ export function ApplicationFormEditor({
   saving: boolean;
   saved: boolean;
   message?: string;
+  onDirtyChange?: (dirty: boolean) => void;
   onSave: (values: ApplicationFormValues) => Promise<void>;
 }) {
   const {
@@ -78,6 +80,11 @@ export function ApplicationFormEditor({
   const cards = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(initialValues.questions);
   const disabled = readOnly || saving;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (!selectedId || saving) return;

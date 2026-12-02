@@ -23,8 +23,10 @@ import { useDisplayTimeZone, useLockDisplayTimeZone } from '@/lib/use-display-ti
 export function StudyInfoTab({
   detail,
   onSavingChange,
+  onDirtyChange,
 }: {
   detail: ApiStudyDetail;
+  onDirtyChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
 }) {
   const router = useRouter();
@@ -49,6 +51,11 @@ export function StudyInfoTab({
   const update = useUpdateStudy(detail.id);
   const remove = useDeleteStudy(detail.id);
   const busy = uploading || update.isPending || remove.isPending;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     onSavingChange?.(busy);

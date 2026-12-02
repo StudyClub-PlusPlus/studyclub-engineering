@@ -360,3 +360,28 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+for (const tab of ['info', 'form'] as const) {
+  test(`종료된 일반 스터디 복제는 ${tab} 탭의 미저장 입력을 보호한다`, async ({ page, context }) => {
+    await mockParticipants(context, undefined, { ...study, status: 'ENDED', recruitStatus: 'RECRUIT_CLOSED' });
+    await page.goto(`/studies/20?tab=${tab}`);
+    if (tab === 'form') await page.getByRole('button', { name: '질문 추가', exact: true }).click();
+    const input = page.getByRole('textbox', { name: tab === 'info' ? '상세 설명' : '질문 제목', exact: true });
+    await input.fill('저장 전 내용');
+    const copy = page.getByRole('button', { name: '스터디 복제' });
+    const confirmation = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' });
+    const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
+    await copy.click();
+    await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
+    if (tab === 'form') await page.getByRole('button', { name: '질문 1 수정' }).click();
+    await expect(input).toHaveValue('저장 전 내용');
+    await expect(copyDialog).toHaveCount(0);
+
+    await copy.click();
+    await confirmation.getByRole('button', { name: '저장하지 않고 나가기' }).click();
+    await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+    await page.keyboard.press('Escape');
+    if (tab === 'info') await expect(input).toHaveValue('');
+    else await expect(page.getByRole('region', { name: '질문 1', exact: true })).toHaveCount(0);
+  });
+}

@@ -45,6 +45,8 @@ type TabKey = (typeof TABS)[number]['key'];
 
 /** 나가기 전 확인 창의 문구 — 고친 것이 있는 탭마다. */
 const LEAVE_COPY: Partial<Record<TabKey, string>> = {
+  info: '저장하지 않은 스터디 정보 변경이 사라집니다.',
+  form: '저장하지 않은 신청 폼 변경이 사라집니다.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다.',
   attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
 };
@@ -55,6 +57,8 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   const [{ tab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
+  const [dirtyEditor, setDirtyEditor] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [savingForm, setSavingForm] = useState(false);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
@@ -214,13 +218,17 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
               <CopyStudyButton
                 detail={detail}
                 guard={(open) => {
-                  if (savingParticipants) return;
+                  if (savingParticipants || savingForm) return;
                   const openCopy = () => {
                     if (dirty || dirtyParticipants) setTab('info');
+                    if (dirtyEditor) setEditorVersion((version) => version + 1);
                     open();
                   };
                   if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
-                  else guard(openCopy);
+                  else if (dirtyEditor) {
+                    pendingLeave.current = openCopy;
+                    setLeaving(true);
+                  } else guard(openCopy);
                 }}
               />
             )}
@@ -294,8 +302,22 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
             onStartedAdding={startedAdding}
           />
         )}
-        {tab === 'form' && <ApplicationFormTab study={detail} onSavingChange={setSavingForm} />}
-        {tab === 'info' && <StudyInfoTab detail={detail} onSavingChange={setSavingForm} />}
+        {tab === 'form' && (
+          <ApplicationFormTab
+            key={editorVersion}
+            study={detail}
+            onSavingChange={setSavingForm}
+            onDirtyChange={setDirtyEditor}
+          />
+        )}
+        {tab === 'info' && (
+          <StudyInfoTab
+            key={editorVersion}
+            detail={detail}
+            onSavingChange={setSavingForm}
+            onDirtyChange={setDirtyEditor}
+          />
+        )}
       </div>
 
       <Modal
