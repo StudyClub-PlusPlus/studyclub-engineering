@@ -1,4 +1,5 @@
 import type { ScreenSpec } from '@/proto/annotate';
+import { CLUBBOOK_SPEC, COHORT_SPEC } from '@/proto/specs/club-cohort';
 import { REUSE_SPEC } from '@/proto/specs/study-reuse';
 
 /**
@@ -276,7 +277,9 @@ export const EDIT_SPEC: ScreenSpec = {
       title: '다음 기수 · 클럽 운영',
       when: '클럽의 운영 화면 머리',
       display: ['헤더 오른쪽 「다음 기수 · 클럽 운영」 — 클럽에만 보인다'],
-      behavior: ['누르면 클럽 운영 화면으로 간다. 다음 기수 초안 확인 · 모집 시작 · 이어서 참여는 그 화면이 맡는다 (ST-021 · ST-045)'],
+      behavior: [
+        '누르면 클럽 운영 화면으로 간다. 다음 기수 초안 확인 · 모집 시작 · 이어서 참여는 그 화면이 맡는다 (ST-021 · ST-045)',
+      ],
     },
     {
       n: '2',
@@ -1042,7 +1045,9 @@ export const CLASS_SPEC: ScreenSpec = {
     {
       n: '3-9',
       title: '표 접기 · 펼치기',
-      display: ['「가장 많이 되는 시간」 줄 오른쪽 「표 펼치기 ⌄」 · 펼치면 「표 접기 ⌃」. 처음은 접힘 — 간단히 보기가 기본'],
+      display: [
+        '「가장 많이 되는 시간」 줄 오른쪽 「표 펼치기 ⌄」 · 펼치면 「표 접기 ⌃」. 처음은 접힘 — 간단히 보기가 기본',
+      ],
       behavior: ['칸판(3-4)만 접고 편다. 가장 많이 되는 시간(3-7) · 고른 시각(3-8) · 명단 필터(4)는 그대로'],
       policy: ['처음 보이는 것은 「가장 많이 되는 시간」 — 캡틴이 먼저 알고 싶은 답이다. 칸판은 자세히 볼 때만 편다'],
     },
@@ -1075,7 +1080,6 @@ export const FORM_SPEC: ScreenSpec = {
   notes: [
     '유저스토리 "캡틴은 스터디 폼을 작성할 수 있다" 2단계 프로토타입',
     '저장은 화면 상태로만 처리한다. 새로고침하면 되돌아간다 — 저장 API(STUDY_COHORT.APPLICATION_FORM)가 아직 없다',
-    '신청 폼 수정은 모집 시작 전일 때만 가능해야 한다. 모집이 시작되면 이미 들어온 신청서와 질문이 어긋나지 않게 잠근다 — 이 화면은 아직 잠그지 않고 기획만 적는다',
   ],
   entries: [
     {
@@ -1105,8 +1109,15 @@ export const FORM_SPEC: ScreenSpec = {
     {
       n: '3',
       title: '질문 설계 영역',
-      display: ['기본 질문 아래 추가 질문 목록. 추가 질문이 없으면 안내 문구'],
-      policy: ['이름·이메일은 신청 폼에 받지 않고 계정에서 읽는다'],
+      display: [
+        '기본 질문 아래 추가 질문 목록. 추가 질문이 없으면 안내 문구',
+        '「변경한 질문은 이후 신청부터 적용됩니다.」',
+      ],
+      policy: [
+        '이름·이메일은 신청 폼에 받지 않고 계정에서 읽는다',
+        '모집이 시작됐거나 신청이 들어온 뒤에도 질문 추가·삭제·순서·제목·설명·선택지·필수 여부·유형을 고친다',
+        '바꾼 질문은 이후 신청부터 적용한다. 먼저 낸 신청은 신청 당시 질문과 답으로 읽는다 — 결과는 신청 결과 탭이 보여 준다',
+      ],
     },
     {
       n: '3-1',
@@ -1128,6 +1139,8 @@ export const FORM_SPEC: ScreenSpec = {
       ],
       policy: [
         '질문 설명에는 설문지 헤더와 같은 마크다운(#~###### 제목·**굵게**·*기울임*·~~취소선~~·`코드`·[링크](url)·순서/비순서 목록·펜스 코드 블록)을 쓸 수 있다 — 지원자 화면에도 그대로 렌더링된다',
+        '저장된 질문을 단답·장문과 선택형(객관식·체크박스·드롭다운) 사이로 바꾸면 저장할 때 새 질문으로 저장한다 — 옛 답이 새 유형의 결과 집계와 섞이지 않게',
+        '선택형끼리 바꾸면 같은 질문으로 둔다',
       ],
       data: ['ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description'],
     },
@@ -1135,7 +1148,7 @@ export const FORM_SPEC: ScreenSpec = {
       n: '4',
       title: '저장',
       behavior: ['저장 → 완료 문구 표시', '처리 중 스피너로 중복 제출 차단'],
-      policy: ['모집 시작 전에는 저장할 수 있다. 모집 시작 이후 수정은 막아야 한다 — 프로토타입은 아직 막지 않는다'],
+      policy: ['모집 시작 여부 · 신청 건수와 관계없이 저장한다', '저장 전 확인 창 없이 바로 저장한다'],
       data: [
         'PUT /api/admin/studies/{studyId}/application-form — 담당 캡틴(STUDY.OWNER_CAPTAIN_ID)만. 담당 판정 미구현',
       ],
@@ -1183,12 +1196,21 @@ export const RESULTS_SPEC: ScreenSpec = {
         '질문마다 카드 하나. 제목에 번호 · 질문 텍스트, 옆에 질문 타입과 응답 수',
         '객관식·체크박스·드롭다운은 선택지별 응답 수를 가로 막대로 보여준다',
         '단답형·장문형은 옵션이 없어 집계할 수 없다 — 답을 나열한다. 누가 썼는지는 붙이지 않는다',
+        '폼을 고치기 전에 낸 신청에만 있는 질문은 지금 질문 뒤에 「삭제된 질문」으로 보인다',
+        '그 질문을 받지 않은 신청이 있으면 응답 수 앞에 「이 질문을 받은 N명 중」을 붙인다',
+        '신청 당시 선택지였는데 지금 없는 선택지는 「삭제된 선택지」로 따로 센다',
       ],
       policy: [
         '질문별·옵션별 보기에는 응답자(디스코드 별명)를 두지 않는다. 누가 답했는지는 응답자별 표에서 본다',
         '체크박스는 한 사람이 여러 선택지를 고를 수 있어 막대 합이 응답 수를 넘을 수 있다',
+        '신청마다 신청 당시 질문 사본으로 답을 읽는다',
+        '선택지 인원은 그 선택지가 신청 당시에도 있던 신청만 센다',
+        '삭제된 질문의 제목·선택지는 그 질문을 받은 가장 나중 신청의 사본에서 읽는다',
       ],
-      data: ['answersFor() 로 만든 결정적 mock 답 — 실제 저장된 응답이 아니다'],
+      data: [
+        'answersFor() 로 만든 결정적 mock 답 — 실제 저장된 응답이 아니다. 앞의 두 응답자는 폼을 고치기 전에 신청한 예시다',
+        'applications[].questions — 신청 당시 질문 사본',
+      ],
     },
     {
       n: '4',
@@ -1197,8 +1219,14 @@ export const RESULTS_SPEC: ScreenSpec = {
       display: [
         '행은 응답자 한 명, 열은 디스코드 별명 · 이메일 · 시간대 · 참여 가능한 요일 · 질문마다 하나. 체크박스 답은 쉼표로 나열',
         '시간대는 프로필 시간대(예: 「오스트레일리아 · 시드니」), 없으면 「미설정」',
+        '삭제된 질문 열은 지금 질문 열 뒤에 오고, 제목 옆에 「(삭제된 질문)」',
+        '그 신청이 받지 않은 질문 칸은 「질문 추가 전」 또는 「질문 삭제 후」로, 답 칸과 구분해 알려준다',
       ],
-      policy: ['이 표는 훑어보기 전용이다 — 승인 처리는 신청자 탭에서 한다'],
+      policy: [
+        '이 표는 훑어보기 전용이다 — 승인 처리는 신청자 탭에서 한다',
+        '지금 질문 열에서 받지 않은 칸은 「질문 추가 전」이다',
+        '삭제된 질문 열에서 그 질문을 받은 마지막 신청보다 뒤에 낸 신청은 「질문 삭제 후」, 앞에 낸 신청은 「질문 추가 전」이다',
+      ],
     },
     {
       n: '5',
@@ -1224,4 +1252,15 @@ export const RESULTS_SPEC: ScreenSpec = {
   ],
 };
 
-export const SPECS = [REUSE_SPEC, ATTENDEE_SPEC, FORM_SPEC, RESULTS_SPEC, CLASS_SPEC, SCHEDULE_SPEC, ATTENDANCE_SPEC, EDIT_SPEC];
+export const SPECS = [
+  REUSE_SPEC,
+  COHORT_SPEC,
+  ATTENDEE_SPEC,
+  FORM_SPEC,
+  RESULTS_SPEC,
+  CLASS_SPEC,
+  SCHEDULE_SPEC,
+  ATTENDANCE_SPEC,
+  CLUBBOOK_SPEC,
+  EDIT_SPEC,
+];

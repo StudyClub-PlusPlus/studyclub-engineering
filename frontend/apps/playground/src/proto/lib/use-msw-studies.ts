@@ -21,6 +21,11 @@ export function useMswStudies(initialStudies: Study[] = defaultStudies) {
     const syncFromMsw = () => {
       fetch('/api/studies?limit=100')
         .then((res) => {
+          // 워커가 요청을 받지 못하면 Next가 HTML 404를 반환한다. 미리보기 데이터로 계속 표시한다.
+          if (res.status === 404 && res.headers.get('content-type')?.includes('text/html')) {
+            if (!isCancelled) setStudies(initialStudies);
+            return;
+          }
           if (!res.ok) {
             if (!isCancelled) setStudies([]);
             return;
@@ -49,7 +54,7 @@ export function useMswStudies(initialStudies: Study[] = defaultStudies) {
       isCancelled = true;
       window.removeEventListener('msw:config-change', syncFromMsw);
     };
-  }, []);
+  }, [initialStudies]);
 
   return useRecruitmentStudies(studies);
 }

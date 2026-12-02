@@ -10,6 +10,7 @@ import { Button, FilterChip, Modal, cx } from '@studyclub/ui';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { pendingRetroCount } from '@/features/meeting-retro/model';
 import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
@@ -120,12 +121,15 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
         <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
         <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
-        <Link
-          href={`/${locale}/my/joined`}
-          className='mt-4 inline-block type-label-lg text-brand underline-offset-4 hover:underline'
-        >
-          내 스터디룸으로
-        </Link>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <Link
+            href={`/${locale}/my/joined`}
+            className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
+          >
+            내 스터디룸으로
+          </Link>
+          <StudyFeedbackButton key={pathname} locale={locale} />
+        </div>
       </div>
     );
   }
@@ -163,8 +167,9 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
         >
           <ArrowLeft size={15} /> 내 스터디룸
         </Link>
-        <header className='mt-3 flex flex-wrap items-start justify-between gap-3'>
-          <h1 className='type-headline-lg'>{t(study.title, locale === 'en' ? 'en' : 'ko')}</h1>
+        <header className='mt-3 flex items-center justify-between gap-3'>
+          <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
+          <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
         {groupScoped && groupInfo.groups.length > 1 && (
           // 백오피스 반 칩(GroupPicker)과 같은 모양 — 내 반이 기본값

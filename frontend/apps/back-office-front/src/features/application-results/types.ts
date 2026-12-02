@@ -9,6 +9,8 @@ export type ApplicationResult = {
   discordNickname: string | null;
   email: string | null;
   answers: Record<string, string | string[]>;
+  /** 이 신청이 받은 질문(신청 당시 사본). 지금 폼과 다를 수 있다. */
+  questions: ResultQuestion[];
 };
 
 export type ApplicationResultsResponse = {
@@ -16,3 +18,6 @@ export type ApplicationResultsResponse = {
   questions: ResultQuestion[];
   applications: ApplicationResult[];
 };
+
+/** 결과 화면의 질문 한 칸. `removed` 면 지금 폼에는 없고 신청 사본에만 있는 질문이다. */
+export type ResultColumn = ResultQuestion & { removed: boolean };

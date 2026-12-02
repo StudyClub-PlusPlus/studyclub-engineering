@@ -21,6 +21,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
@@ -30,13 +31,14 @@ class StudyApplicationFormIntegrationTest {
     private static final Long LEADER_ID = 9601L;
     private static final Long MEMBER_ID = 9602L;
     private static final Long APPLICANT_ID = 9603L;
+    private static final Long OTHER_CAPTAIN_ID = 9605L;
     private static final Long PUBLIC_STUDY_ID = 9701L;
     private static final Long EDITABLE_STUDY_ID = 9702L;
     private static final Long DRAFT_STUDY_ID = 9703L;
-    private static final Long LOCKED_STUDY_ID = 9704L;
+    private static final Long APPLIED_STUDY_ID = 9704L;
     private static final Long PUBLIC_RECRUITMENT_ID = 9801L;
     private static final Long EDITABLE_RECRUITMENT_ID = 9802L;
-    private static final Long LOCKED_RECRUITMENT_ID = 9804L;
+    private static final Long APPLIED_RECRUITMENT_ID = 9804L;
 
     @Autowired TestRestTemplate rest;
 
@@ -55,6 +57,11 @@ class StudyApplicationFormIntegrationTest {
         insertAccount(MEMBER_ID, "application-form-member@example.com", SystemRole.MEMBER, now);
         insertAccount(
                 APPLICANT_ID, "application-form-applicant@example.com", SystemRole.MEMBER, now);
+        insertAccount(
+                OTHER_CAPTAIN_ID,
+                "application-form-other-captain@example.com",
+                SystemRole.ADMIN,
+                now);
         insertStudy(
                 PUBLIC_STUDY_ID,
                 "OPEN",
@@ -64,7 +71,13 @@ class StudyApplicationFormIntegrationTest {
                 now);
         insertStudy(EDITABLE_STUDY_ID, "OPEN", null, now);
         insertStudy(DRAFT_STUDY_ID, "DRAFT", null, now);
-        insertStudy(LOCKED_STUDY_ID, "OPEN", null, now);
+        insertStudy(
+                APPLIED_STUDY_ID,
+                "OPEN",
+                """
+                {"title":"신청","questions":[{"id":"reason","label":"지원 사유","type":"RADIO","required":true,"options":["논문","실습"],"allowOther":true}]}
+                """,
+                now);
         insertRecruitment(
                 PUBLIC_RECRUITMENT_ID,
                 PUBLIC_STUDY_ID,
@@ -78,15 +91,15 @@ class StudyApplicationFormIntegrationTest {
                 Instant.now().plusSeconds(7200),
                 now);
         insertRecruitment(
-                LOCKED_RECRUITMENT_ID,
-                LOCKED_STUDY_ID,
+                APPLIED_RECRUITMENT_ID,
+                APPLIED_STUDY_ID,
                 Instant.now().plusSeconds(3600),
                 Instant.now().plusSeconds(7200),
                 now);
         insertParticipant(LEADER_ID, EDITABLE_STUDY_ID, "LEADER", now);
         insertParticipant(LEADER_ID, DRAFT_STUDY_ID, "LEADER", now);
-        insertParticipant(LEADER_ID, LOCKED_STUDY_ID, "LEADER", now);
-        insertApplication(LOCKED_RECRUITMENT_ID, now);
+        insertParticipant(LEADER_ID, APPLIED_STUDY_ID, "LEADER", now);
+        insertApplication(APPLIED_RECRUITMENT_ID, now);
     }
 
     @Test
@@ -172,17 +185,136 @@ class StudyApplicationFormIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 이미 신청서가 들어온 스터디는 신청 폼을 수정할 수 없다")
-    void rejectsLockedForm() {
+    @DisplayName("성공 - 신청서가 들어온 뒤에도 고치고, 사본이 없던 신청에는 저장 전 질문을 사본으로 남긴다")
+    void editsFormAfterApplicationsAndKeepsOldQuestions() {
         var response =
                 rest.exchange(
-                        "/api/admin/studies/" + LOCKED_STUDY_ID + "/application-form",
+                        "/api/admin/studies/" + APPLIED_STUDY_ID + "/application-form",
                         HttpMethod.PUT,
                         authenticatedJsonRequest(CAPTAIN_ID, validRequest()),
                         Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).containsEntry("errorCode", "CONFLICT");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody())
+                .doesNotContainKeys("locked", "lockReason")
+                .containsKey("questionVersion");
+        assertThat(
+                        new ObjectMapper()
+                                .readValue(applicationSnapshot(APPLIED_RECRUITMENT_ID), List.class))
+                .containsExactly(
+                        Map.of(
+                                "id",
+                                "reason",
+                                "label",
+                                "지원 사유",
+                                "type",
+                                "RADIO",
+                                "required",
+                                true,
+                                "options",
+                                List.of("논문", "실습"),
+                                "allowOther",
+                                true));
+    }
+
+    @Test
+    @DisplayName("성공 - 이미 사본이 있는 신청은 폼을 다시 저장해도 사본이 그대로다")
+    void keepsExistingSnapshotOnLaterSave() {
+        rest.exchange(
+                "/api/admin/studies/" + APPLIED_STUDY_ID + "/application-form",
+                HttpMethod.PUT,
+                authenticatedJsonRequest(CAPTAIN_ID, validRequest()),
+                Map.class);
+        String first = applicationSnapshot(APPLIED_RECRUITMENT_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + APPLIED_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(
+                                CAPTAIN_ID,
+                                Map.of(
+                                        "questions",
+                                        List.of(
+                                                Map.of(
+                                                        "id",
+                                                        "level",
+                                                        "label",
+                                                        "경험 수준",
+                                                        "type",
+                                                        "TEXT",
+                                                        "required",
+                                                        false)))),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(applicationSnapshot(APPLIED_RECRUITMENT_ID)).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("성공 - 모집이 시작된 스터디도 담당 캡틴이 신청 폼을 고친다")
+    void editsFormAfterRecruitmentStarted() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + PUBLIC_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("questions"))
+                .asList()
+                .singleElement()
+                .satisfies(
+                        question ->
+                                assertThat((Map<String, Object>) question)
+                                        .containsEntry("id", "motivation"));
+    }
+
+    @Test
+    @DisplayName("실패 - 토큰 없이 신청 폼을 저장하면 401이다")
+    void rejectsUnauthenticatedSave() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        new HttpEntity<>(validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).containsEntry("errorCode", "UNAUTHORIZED");
+    }
+
+    @Test
+    @DisplayName("실패 - 없는 스터디의 신청 폼을 저장하면 404이다")
+    void rejectsUnknownStudy() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/99999999/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).containsEntry("errorCode", "NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("실패 - 담당이 아닌 캡틴은 신청 폼을 저장할 수 없고 신청 사본도 채우지 않는다")
+    void rejectsNonOwnerCaptain() {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET OWNER_CAPTAIN_ID = ? WHERE ID = ?", CAPTAIN_ID, APPLIED_STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + APPLIED_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(OTHER_CAPTAIN_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody()).containsEntry("errorCode", "FORBIDDEN");
+        assertThat(applicationSnapshot(APPLIED_RECRUITMENT_ID)).isNull();
     }
 
     @Test
@@ -270,6 +402,13 @@ class StudyApplicationFormIntegrationTest {
                                 "여러 줄 설명")));
     }
 
+    private String applicationSnapshot(Long recruitmentId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT QUESTIONS_SNAPSHOT FROM STUDY_APPLICATION WHERE RECRUITMENT_ID = ?",
+                String.class,
+                recruitmentId);
+    }
+
     private HttpEntity<Map<String, Object>> authenticatedJsonRequest(
             Long accountId, Map<String, Object> body) {
         String email = accountRepository.findById(accountId).orElseThrow().getEmail();
@@ -301,30 +440,30 @@ class StudyApplicationFormIntegrationTest {
                 "DELETE FROM STUDY_APPLICATION WHERE RECRUITMENT_ID IN (?, ?, ?)",
                 PUBLIC_RECRUITMENT_ID,
                 EDITABLE_RECRUITMENT_ID,
-                LOCKED_RECRUITMENT_ID);
+                APPLIED_RECRUITMENT_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY_PARTICIPANT WHERE STUDY_ID IN (?, ?, ?, ?)",
                 PUBLIC_STUDY_ID,
                 EDITABLE_STUDY_ID,
                 DRAFT_STUDY_ID,
-                LOCKED_STUDY_ID);
+                APPLIED_STUDY_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY_RECRUITMENT WHERE ID IN (?, ?, ?)",
                 PUBLIC_RECRUITMENT_ID,
                 EDITABLE_RECRUITMENT_ID,
-                LOCKED_RECRUITMENT_ID);
+                APPLIED_RECRUITMENT_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY WHERE ID IN (?, ?, ?, ?)",
                 PUBLIC_STUDY_ID,
                 EDITABLE_STUDY_ID,
                 DRAFT_STUDY_ID,
-                LOCKED_STUDY_ID);
+                APPLIED_STUDY_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY_PROGRAM WHERE ID IN (?, ?, ?, ?)",
                 PUBLIC_STUDY_ID,
                 EDITABLE_STUDY_ID,
                 DRAFT_STUDY_ID,
-                LOCKED_STUDY_ID);
+                APPLIED_STUDY_ID);
     }
 
     private void insertStudy(Long id, String status, String applicationForm, Timestamp now) {

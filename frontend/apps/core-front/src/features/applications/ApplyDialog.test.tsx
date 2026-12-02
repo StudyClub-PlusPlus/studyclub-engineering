@@ -1,0 +1,125 @@
+import type { Study } from '@studyclub/types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ApplyDialog } from '@/features/applications/ApplyDialog';
+
+vi.mock('@/features/auth/auth', () => ({
+  getUser: () => null,
+  setUser: vi.fn(),
+  USER_CHANGED_EVENT: 'user-changed',
+}));
+vi.mock('@/features/profile/local-state', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/profile/local-state')>()),
+  getDiscordNickname: () => '홍길동/SWE/서울/백엔드',
+  getRegion: () => 'KR',
+}));
+vi.mock('@/features/applications/storage', () => ({
+  getApplication: () => undefined,
+  addApplication: vi.fn(),
+}));
+vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
+
+const study = {
+  id: 'study-1',
+  study_id: 1,
+  title: { ko: '알고리즘 스터디', en: 'Algorithms' },
+  summary: { ko: '함께 풉니다', en: 'Solve together' },
+  status: 'recruiting',
+} as unknown as Study;
+
+const reason = { id: 'reason', label: '지원 사유', type: 'TEXT', required: true, options: null, allowOther: null };
+function form(levelOptions: string[], questionVersion: string) {
+  return {
+    studyId: 1,
+    title: '알고리즘 스터디 신청',
+    description: null,
+    schedule: null,
+    recruitDeadline: null,
+    category: 'SOFTWARE',
+    summary: '함께 풉니다',
+    detail: null,
+    questions: [
+      reason,
+      { id: 'level', label: '경험 수준', type: 'CHECKBOX', required: false, options: levelOptions, allowOther: null },
+    ],
+    questionVersion,
+  };
+}
+
+function mount(forms: unknown[], submitReplies: Response[]) {
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return Promise.resolve(submitReplies.shift()!);
+    if (url.includes('/application-form')) {
+      return Promise.resolve(new Response(JSON.stringify(forms.length > 1 ? forms.shift() : forms[0])));
+    }
+    return Promise.resolve(new Response('{}', { status: 404 }));
+  });
+  vi.stubGlobal('fetch', fetch);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ApplyDialog study={study} locale='ko' open onClose={vi.fn()} onSubmitted={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  return fetch;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () => {
+  it('조회한 질문 버전을 보내고, 409 를 받으면 폼을 다시 읽어 바뀐 질문의 답만 지운다', async () => {
+    const fetch = mount(
+      [form(['처음', '경험 있음'], 'v1'), form(['처음', '1년 이상'], 'v2')],
+      [
+        new Response(
+          JSON.stringify({
+            errorCode: 'APPLICATION_FORM_CHANGED',
+            errorMessage: '신청 폼이 변경되었습니다. 변경된 질문을 확인해 주세요.',
+          }),
+          { status: 409 },
+        ),
+        new Response(null, { status: 201 }),
+      ],
+    );
+    const posts = () =>
+      fetch.mock.calls
+        .filter(([, init]) => init?.method === 'POST')
+        .map(([, init]) => JSON.parse(init!.body as string));
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    await userEvent.click(screen.getByRole('checkbox', { name: '경험 있음' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: '월요일' }));
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({ questionVersion: 'v1', answers: { level: ['경험 있음'] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('신청 폼이 변경되었어요');
+    expect(await screen.findByRole('checkbox', { name: '1년 이상' })).not.toBeChecked();
+    expect(screen.getByRole('textbox', { name: /지원 사유/ })).toHaveValue('같이 풀고 싶어요');
+    expect(screen.getByRole('checkbox', { name: '월요일' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posts()[1]).toMatchObject({ questionVersion: 'v2', answers: { reason: '같이 풀고 싶어요' } });
+    expect(posts()[1].answers).not.toHaveProperty('level');
+  });
+
+  it('질문 버전을 주지 않는 옛 서버에는 질문 버전 없이 신청한다', async () => {
+    const legacy = { ...form(['처음'], 'unused'), questionVersion: undefined };
+    const fetch = mount([legacy], [new Response(null, { status: 201 })]);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    await userEvent.click(screen.getByRole('checkbox', { name: '월요일' }));
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
+    expect(body).not.toHaveProperty('questionVersion');
+  });
+});

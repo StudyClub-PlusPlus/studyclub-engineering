@@ -1,0 +1,22 @@
+{
+  "shots": [
+    {
+      "story": "captain-application-results",
+      "name": "results-by-question-edited",
+      "title": "질문별: 삭제된 선택지 · 이 질문을 받은 N명 중 · 삭제된 질문 카드",
+      "path": "/proto/console/studies/1?tab=results",
+      "viewport": "desktop",
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-results",
+      "name": "results-by-respondent-edited",
+      "title": "응답자별: 받지 않은 질문 칸은 「질문 추가 전」 · 「질문 삭제 후」로 구분한다",
+      "path": "/proto/console/studies/1?tab=results",
+      "viewport": "desktop",
+      "click": ["응답자별"],
+      "scrollTo": "[data-anno~=\"results:4\"]",
+      "scrollLeft": { "selector": "[data-anno~=\"results:4\"] .card", "px": 3000 }
+    }
+  ]
+}
