@@ -57,6 +57,16 @@ export function StudyCreateDialog({
   const [sourceLoading, setSourceLoading] = useState(false);
   const [sourceError, setSourceError] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (pending === null) return;
+    function dismissConfirmation(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setPending(null);
+    }
+    document.addEventListener('keydown', dismissConfirmation, true);
+    return () => document.removeEventListener('keydown', dismissConfirmation, true);
+  }, [pending]);
   const canChooseSource = open && mode === 'create' && form.programMode === 'new' && form.kind === 'STUDY';
   useEffect(() => {
     if (!canChooseSource) return;
@@ -165,6 +175,10 @@ export function StudyCreateDialog({
       // 서버가 `필드: 사유` 로 주면 그 칸에 붙이고, 아니면 입력값을 그대로 둔 채 위에 알린다
       if (form.sourceStudyId !== undefined && err instanceof ApiError && err.status === 404) {
         setFailure('원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.');
+        return;
+      }
+      if (err instanceof ApiError && err.code === 'STUDY_COPY_THUMBNAIL_FAILED') {
+        setFailure(err.message);
         return;
       }
       const message = err instanceof Error ? err.message : '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
