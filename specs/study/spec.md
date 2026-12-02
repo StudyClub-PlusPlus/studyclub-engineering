@@ -87,9 +87,11 @@
 
 | 조건 | 처리 |
 | --- | --- |
-| `sourceStudyId` 생략 또는 null | 기존 등록 분기. 마감일 필수 정책을 따른다 |
+| `sourceStudyId` 생략 또는 null | 기존 등록 분기. 기존 API와 동일하게 마감일 생략·null 허용. 값이 있으면 미래 시각 검증 |
 | `sourceStudyId` 지정, `studyProgramId` 생략 또는 null, `studyKind` 생략 또는 `STUDY` | 캡틴 권한을 확인하고 서버에서 원본을 조회한다. 일반 STUDY의 ENDED·CLOSED만 복제할 수 있다 |
 | 원본 ID와 기존 프로그램 ID를 함께 지정하거나 복제에 `studyKind=CLUB` 지정 | 잘못된 등록 모드 조합으로 400. 생성 작업을 시작하지 않는다 |
+
+복제 원본 목록은 `GET /api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&offset=0&limit=20`으로 조회한다. `statuses`는 쉼표로 구분한 상태 목록이다. 기존 `status`와 함께 지정하면 400을 반환한다. 서버는 상태를 합쳐 필터링한 후 스터디 ID 내림차순으로 정렬하고 페이지를 나눈다. 프론트는 다음 페이지를 같은 조건으로 조회한다.
 
 - **AC-1 · 글과 모집 값.** 제목·한 줄 소개·상세 설명·카테고리는 편집 후 제출한 값을 저장한다. 제목 중복을 허용한다. 모집 마감일·정원·일정·시작일·디스코드·드라이브는 원본에서 상속하지 않는다. 복제도 `recruitDeadline`은 필수이며 기존 미래 시각 검증을 따른다.
 - **AC-2 · 썸네일 수명.** 복제 요청의 `keepSourceThumbnail`은 기본 true다. true면 원본 이미지를 새 키로 복사하고, false면 `thumbnailFileId`가 있으면 새 이미지, 없으면 기본 이미지를 사용한다. true와 새 파일 ID를 함께 보내면 400이다. 기존 일반 등록의 `thumbnailFileId` 계약은 유지한다. 유지 시 서버가 원본으로부터 이미지를 확보한다. 다른 캡틴이 올린 파일도 원본 스터디의 복제 권한으로 처리한다. 새 이미지를 선택한 경우 기존 업로드 계약의 `thumbnailFileId`를 검증해 사용한다. 원본 또는 복제본의 썸네일을 나중에 교체·제거하거나 스터디를 삭제해도 **다른 쪽의 이미지 URL에서 실제 파일을 계속 읽을 수 있어야 한다.** 기존 교체 경로가 이전 파일을 삭제하므로 URL 문자열만 복사하는 구현은 이 조건을 충족하지 않는다. 서버에서 원본 파일을 새 키로 복사하여 수명을 독립시킨다.
@@ -480,7 +482,7 @@ private StudyDetailResponse toDetail(Study study) {
 | description       | String  | N    | —                                                                                                                                                                    | STUDY.DESCRIPTION                                                                         |
 | category          | String  | Y    | StudyCategory enum 값 중 하나. 유효값은 GET 응답의 enum 표 참조                                                                                                      | STUDY.CATEGORY                                                                            |
 | thumbnailFileId | Long | N | 복제 시 원본 유지 여부는 keepSourceThumbnail으로 지정하며 false일 때 파일 ID=교체, 생략·null=기본 이미지. 새 파일 ID는 기존 업로드 검증(내 것·썸네일용·연결 전)을 따른다. 일반 등록의 생략·null은 썸네일 없음. 파일 수명 독립성은 ST-042 AC-2 참조 | STUDY.THUMBNAIL_URL |
-| recruitDeadline | String | Y | 필수. 미래의 ISO 8601 UTC 시각 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT. 정책상 NOT NULL, 현행 API·DB의 NULL 허용은 별도 기존 불일치로 정리 필요 |
+| recruitDeadline | String | 복제만 필수 | 지정 시 미래의 ISO 8601 UTC 시각. 기존 일반 등록·클럽 기수 추가는 생략·null 허용 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT. 정책상 NOT NULL, 현행 API·DB의 NULL 허용은 별도 기존 불일치로 정리 필요 |
 | capacity          | Integer | N    | 1 이상의 정수. 비우면(null) 제한 없음                                                                                                                                | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY                                                    |
 | schedule          | String  | N    | 자유 텍스트                                                                                                                                                          | STUDY.SCHEDULE                                                                            |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`. 생략하면 `unset`. 규칙은 timezone §3.2 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
@@ -510,7 +512,7 @@ Location: /api/admin/studies/{id}
 
 | 상태 | errorCode     | 조건                                                                                                                                                                                                                                                                                                                                                                       |
 | ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400  | INVALID_INPUT | title·oneLineSummary·category·recruitDeadline 누락, title 60자 초과, category 가 유효하지 않은 enum 값, recruitDeadline 이 과거, capacity 가 1 미만, studyKind 가 유효하지 않은 값, recruitmentTimeZones 규칙 위반(timezone §3.2), recruitDeadline · startAt 형식 오류, displayTimeZone 무효, `studyProgramId` 와 `studyKind` 를 함께 보냄, `studyProgramId` 가 없는 프로그램이거나 `CLUB` 이 아님. 복제 요청의 원본이 STUDY의 ENDED·CLOSED가 아님, `sourceStudyId`와 `studyProgramId`를 함께 지정하거나 복제에 `studyKind=CLUB` 지정. 실패한 필드 전부를 `필드명: 사유` 형태로 응답 |
+| 400  | INVALID_INPUT | title·oneLineSummary·category 누락, 복제 요청에서 recruitDeadline 누락·null, title 60자 초과, category 가 유효하지 않은 enum 값, recruitDeadline 이 과거, capacity 가 1 미만, studyKind 가 유효하지 않은 값, recruitmentTimeZones 규칙 위반(timezone §3.2), recruitDeadline · startAt 형식 오류, displayTimeZone 무효, `studyProgramId` 와 `studyKind` 를 함께 보냄, `studyProgramId` 가 없는 프로그램이거나 `CLUB` 이 아님. 복제 요청의 원본이 STUDY의 ENDED·CLOSED가 아님, `sourceStudyId`와 `studyProgramId`를 함께 지정하거나 복제에 `studyKind=CLUB` 지정. 실패한 필드 전부를 `필드명: 사유` 형태로 응답 |
 | 401  | UNAUTHORIZED  | 로그인 필요                                                                                                                                                                                                                                                                                                                                                                |
 | 403  | FORBIDDEN     | `SYSTEM_ROLE` 이 `ADMIN` 아님                                                                                                                                                                                                                                                                                                                                              |
 
