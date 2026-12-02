@@ -18,6 +18,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -112,8 +114,9 @@ class StudyCreateIntegrationTest {
                 .isEqualTo(mapper.readTree(questions));
     }
 
-    @Test
-    void copiesOnlyQuestionsAndRequiresDeadlineForCopy() {
+    @ParameterizedTest
+    @ValueSource(strings = {"ENDED", "CLOSED"})
+    void copiesOnlyQuestionsAndRequiresDeadlineForCopy(String sourceStatus) {
         var source =
                 rest.postForEntity(
                         "/api/admin/studies",
@@ -131,7 +134,7 @@ class StudyCreateIntegrationTest {
         long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = ?, APPLICATION_FORM = ? WHERE ID = ?",
-                "ENDED",
+                sourceStatus,
                 """
                 {"title":"원본 폼","description":"원본 설명","questions":[{"id":"reason","label":"지원 동기","type":"TEXTAREA","required":true}]}
                 """,
