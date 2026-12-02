@@ -21,11 +21,13 @@ export type KindRules = {
   meetings: boolean;
   /**
    * 사용자 사이트 「스터디 일정」의 탭 — 껍데기(머리 · 규칙 카드 · 탭 줄)는 같고 탭만 다르다.
-   * 첫 탭(주소 끝 없음)의 이름과 그 뒤 탭들. 스터디: 일정 · 출석 · 회고 · 공지 / 클럽: 오늘 · 출석 · 공지
+   * 첫 탭(주소 끝 없음)의 이름과 그 뒤 탭들. 스터디: 일정 · 출석 · 회고 · 공지 / 클럽: 출석 · 공지
    */
   crewTabs: { first: string; rest: readonly ('attendance' | 'retro' | 'notice')[] };
-  /** 머리의 다음 기수 링크 — 클럽의 다음 기수는 클럽 운영이 만든다 (POL-0012) */
-  nextCohort?: { label: string; href: string };
+  /** 기수가 달 하나인가 — 운영 콘솔 스터디 상세 머리에 「다음 달 기수 만들기」를 둔다 (POL-0012) */
+  monthlyCohort: boolean;
+  /** 스터디 정보 카드에서 이 스터디를 이끄는 사람 — 스터디는 네비게이터, 클럽은 네비게이터가 없어 캡틴 */
+  lead: '네비게이터' | '캡틴';
 };
 
 export const KIND_RULES: Record<StudyKind, KindRules> = {
@@ -37,6 +39,8 @@ export const KIND_RULES: Record<StudyKind, KindRules> = {
     asksDays: true,
     meetings: true,
     crewTabs: { first: '일정', rest: ['attendance', 'retro', 'notice'] },
+    monthlyCohort: false,
+    lead: '네비게이터',
   },
   club: {
     hiddenTabs: ['schedule'],
@@ -45,8 +49,10 @@ export const KIND_RULES: Record<StudyKind, KindRules> = {
     reusable: false,
     asksDays: false,
     meetings: false,
-    crewTabs: { first: '오늘', rest: ['attendance', 'notice'] },
-    nextCohort: { label: '다음 기수 · 클럽 운영', href: '/proto/console/clubs' },
+    // 첫 탭이 곧 출석 판이다 — 클럽에는 일정 · 회고가 없다
+    crewTabs: { first: '출석', rest: ['notice'] },
+    monthlyCohort: true,
+    lead: '캡틴',
   },
 };
 

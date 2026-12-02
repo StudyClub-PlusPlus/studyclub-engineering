@@ -1,4 +1,5 @@
 import type { ScreenSpec } from '@/proto/annotate';
+import { CLUBBOOK_SPEC, COHORT_SPEC } from '@/proto/specs/club-cohort';
 import { REUSE_SPEC } from '@/proto/specs/study-reuse';
 
 /**
@@ -276,7 +277,9 @@ export const EDIT_SPEC: ScreenSpec = {
       title: '다음 기수 · 클럽 운영',
       when: '클럽의 운영 화면 머리',
       display: ['헤더 오른쪽 「다음 기수 · 클럽 운영」 — 클럽에만 보인다'],
-      behavior: ['누르면 클럽 운영 화면으로 간다. 다음 기수 초안 확인 · 모집 시작 · 이어서 참여는 그 화면이 맡는다 (ST-021 · ST-045)'],
+      behavior: [
+        '누르면 클럽 운영 화면으로 간다. 다음 기수 초안 확인 · 모집 시작 · 이어서 참여는 그 화면이 맡는다 (ST-021 · ST-045)',
+      ],
     },
     {
       n: '2',
@@ -1042,7 +1045,9 @@ export const CLASS_SPEC: ScreenSpec = {
     {
       n: '3-9',
       title: '표 접기 · 펼치기',
-      display: ['「가장 많이 되는 시간」 줄 오른쪽 「표 펼치기 ⌄」 · 펼치면 「표 접기 ⌃」. 처음은 접힘 — 간단히 보기가 기본'],
+      display: [
+        '「가장 많이 되는 시간」 줄 오른쪽 「표 펼치기 ⌄」 · 펼치면 「표 접기 ⌃」. 처음은 접힘 — 간단히 보기가 기본',
+      ],
       behavior: ['칸판(3-4)만 접고 편다. 가장 많이 되는 시간(3-7) · 고른 시각(3-8) · 명단 필터(4)는 그대로'],
       policy: ['처음 보이는 것은 「가장 많이 되는 시간」 — 캡틴이 먼저 알고 싶은 답이다. 칸판은 자세히 볼 때만 편다'],
     },
@@ -1247,4 +1252,15 @@ export const RESULTS_SPEC: ScreenSpec = {
   ],
 };
 
-export const SPECS = [REUSE_SPEC, ATTENDEE_SPEC, FORM_SPEC, RESULTS_SPEC, CLASS_SPEC, SCHEDULE_SPEC, ATTENDANCE_SPEC, EDIT_SPEC];
+export const SPECS = [
+  REUSE_SPEC,
+  COHORT_SPEC,
+  ATTENDEE_SPEC,
+  FORM_SPEC,
+  RESULTS_SPEC,
+  CLASS_SPEC,
+  SCHEDULE_SPEC,
+  ATTENDANCE_SPEC,
+  CLUBBOOK_SPEC,
+  EDIT_SPEC,
+];
