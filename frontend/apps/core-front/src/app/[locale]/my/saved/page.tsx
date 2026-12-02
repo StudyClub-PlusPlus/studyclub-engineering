@@ -10,6 +10,7 @@ import { Heart } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
 import { useBookmarks } from '@/features/bookmarks/queries';
+import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useStudies } from '@/features/studies/queries';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -62,11 +63,14 @@ export default function SavedStudiesPage() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
-      <div className='flex items-center justify-between gap-3'>
-        <h1 className='type-headline-lg'>찜한 스터디</h1>
-        <Button variant='secondary' size='sm' onClick={() => router.push(`/${locale}/my/joined`)}>
-          내 스터디룸
-        </Button>
+      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+        <h1 className='type-headline-md sm:type-headline-lg'>찜한 스터디</h1>
+        <div className='ml-auto flex shrink-0 items-center gap-2'>
+          <Button variant='secondary' size='sm' onClick={() => router.push(`/${locale}/my/joined`)}>
+            내 스터디룸
+          </Button>
+          <StudyFeedbackButton locale={locale} />
+        </div>
       </div>
       <p className='mt-1 type-body-sm text-fg-secondary'>하트로 담아 둔 스터디 {saved.length}개</p>
 

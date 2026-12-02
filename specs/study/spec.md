@@ -440,7 +440,7 @@ private StudyDetailResponse toDetail(Study study) {
 | AC-4 | recruitDeadline 을 비우면 등록되지 않는다(400). 상시 모집은 없다                                                                                  |
 | AC-5 | category 가 목록 카드 색·아이콘의 기준이다                                                                                                        |
 | AC-6 | `studyProgramId` 없이 등록하면 새 프로그램이 첫 기수와 함께 만들어지고, 종류는 `studyKind`(기본 `STUDY`)로 정해진다. 등록 후 종류는 바뀌지 않는다 |
-| AC-7 | (변경 예정) `studyProgramId` 를 보내면 400 — 클럽의 다음 기수는 [club-cohort](../club-cohort/spec.md) 「다음 기수 초안」으로만 만든다 (POL-0012). 지금 구현은 그 프로그램의 새 기수로 붙인다 |
+| AC-7 | (변경 예정) `studyProgramId` 를 보내면 400 — 클럽의 다음 기수는 [club-cohort](../club-cohort/spec.md) 「다음 달 기수 만들기」로만 만든다 (POL-0012). 지금 구현은 그 프로그램의 새 기수로 붙인다 |
 | AC-8 | capacity 를 비우면 제한 없음, 값이 있으면 1 이상의 정수여야 한다                                                                                  |
 
 ### 기본 정보

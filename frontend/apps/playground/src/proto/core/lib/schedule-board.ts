@@ -31,7 +31,7 @@ export type Participant = {
 /** 프로토의 「나」 — 분반 명부에 따로 없어 ID 를 고정한다. */
 export const ME_ID = 'me';
 
-function myName(): string {
+export function myName(): string {
   const user = getUser();
   // 이메일은 이름으로 쓰지 않는다 — 발표자·네비게이터로 다른 사람에게 보인다.
   return user?.nickname || '나';

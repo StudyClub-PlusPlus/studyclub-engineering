@@ -1,4 +1,5 @@
 import type { ScreenSpec } from '@/proto/annotate';
+import { CLUBBOOK_SPEC, COHORT_SPEC } from '@/proto/specs/club-cohort';
 import { REUSE_SPEC } from '@/proto/specs/study-reuse';
 
 /**
@@ -1523,6 +1524,7 @@ export const RESULTS_SPEC: ScreenSpec = {
 
 export const SPECS = [
   REUSE_SPEC,
+  COHORT_SPEC,
   ATTENDEE_SPEC,
   FORM_SPEC,
   RESULTS_SPEC,
@@ -1530,5 +1532,6 @@ export const SPECS = [
   SUGGEST_SPEC,
   SCHEDULE_SPEC,
   ATTENDANCE_SPEC,
+  CLUBBOOK_SPEC,
   EDIT_SPEC,
 ];
