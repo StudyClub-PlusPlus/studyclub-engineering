@@ -1,13 +1,55 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { StudyConsole } from './StudyConsole';
+import type { ApiStudyDetail } from './types';
 import { EMPTY_FORM } from '@/features/studies/form-schema';
 import { StudyCreateDialog } from '@/features/studies/StudyCreateDialog';
 
+vi.mock('@/features/schedule/ScheduleTab', () => ({
+  ScheduleTab: ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => (
+    <>
+      <input aria-label='일정 임시 입력' defaultValue='저장 전 일정' />
+      <button onClick={() => onDirtyChange(true)}>일정 수정 시작</button>
+    </>
+  ),
+}));
+
+const legacyDetail: ApiStudyDetail = {
+  id: 7,
+  programId: 3,
+  programTitle: '프로그램',
+  title: '스터디',
+  oneLineSummary: '소개',
+  description: null,
+  category: 'AI_ML',
+  studyKind: 'STUDY',
+  thumbnailUrl: null,
+  status: 'ENDED',
+  recruitStatus: null,
+  curriculum: null,
+  capacity: null,
+  schedule: null,
+  recruitmentTimeZones: { mode: 'unset', zones: [] },
+  recruitmentTimeZoneLabel: '미정',
+  recruitDeadlineFormatted: null,
+  startAtFormatted: null,
+  recruitDeadlineAt: null,
+  startAt: null,
+  endAt: null,
+  discordLinked: false,
+  discordChannelUrl: null,
+  driveUrl: null,
+};
+
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push }),
+  usePathname: () => '/studies/7',
+  useSearchParams: () => new URLSearchParams('tab=schedule'),
+}));
 afterEach(() => vi.restoreAllMocks());
 
 it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세를 연다', async () => {
@@ -69,7 +111,11 @@ it('덮어쓰기 확인에서 Esc를 누르면 등록 입력을 유지한다', a
   await userEvent.selectOptions(screen.getByRole('combobox', { name: '지난 스터디 불러오기' }), '');
   expect(screen.getByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).toBeInTheDocument();
 
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.queryByRole('textbox', { name: '제목' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('combobox', { name: '지난 스터디 불러오기' })).toHaveFocus();
 
   expect(screen.queryByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
@@ -95,4 +141,52 @@ it.each([
   expect(await screen.findByText(notice)).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it('늦게 완료된 클럽 조회가 새 프로그램 입력을 덮어쓰지 않는다', async () => {
+  let finishClub!: (response: Response) => void;
+  const club = new Promise<Response>((resolve) => {
+    finishClub = resolve;
+  });
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('study-programs'))
+      return Response.json({ items: [{ programId: 1, title: '기존 클럽', latestStudyId: 9 }] });
+    if (url.includes('/studies/9')) return club;
+    return Response.json({ items: [], total: 0 });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StudyCreateDialog open onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole('radio', { name: '기존 클럽의 새 기수' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: '프로그램 선택' }), '1');
+  expect(fetch.mock.calls.some(([url]) => String(url).includes('/studies/9'))).toBe(true);
+  await userEvent.click(screen.getByRole('radio', { name: '새 프로그램' }));
+  const title = screen.getByRole('textbox', { name: '제목' });
+  await userEvent.clear(title);
+  await userEvent.type(title, '새 프로그램 입력');
+  // 늦은 응답이 이전 폼으로 돌아가게 만드는 효과를 확인할 수 있도록 요청을 실제로 완료한다.
+  await act(async () => {
+    finishClub(Response.json({ ...legacyDetail, id: 9, title: '늦은 클럽 제목', studyKind: 'CLUB' }));
+  });
+  expect(title).toHaveValue('새 프로그램 입력');
+  expect(screen.getByRole('radio', { name: '새 프로그램' })).toHaveAttribute('aria-checked', 'true');
+});
+
+it('일정에 미저장 입력이 있으면 복제 진입도 이탈 확인을 거친다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ items: [], total: 0 }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StudyConsole detail={legacyDetail} />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: '일정 수정 시작' }));
+  await userEvent.click(screen.getByRole('button', { name: '스터디 복제' }));
+  const confirmation = screen.getByRole('dialog');
+  expect(confirmation).toHaveTextContent('고친 일정');
+  await userEvent.click(within(confirmation).getByRole('button', { name: '이 화면에 머물기' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: '일정 임시 입력' })).toHaveValue('저장 전 일정');
 });

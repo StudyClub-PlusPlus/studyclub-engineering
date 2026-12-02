@@ -210,7 +210,17 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
         <div className='flex shrink-0 flex-col items-end gap-2'>
           <div className='flex items-center gap-2'>
             {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-            {detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status) && <CopyStudyButton detail={detail} />}
+            {detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status) && (
+              <CopyStudyButton
+                detail={detail}
+                guard={(open) =>
+                  guard(() => {
+                    if (dirty) setTab('info');
+                    open();
+                  })
+                }
+              />
+            )}
             {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
             <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
               {detail.status === 'OPEN' ? (open ? '모집중' : '모집 마감') : STATUS_LABEL[detail.status]}

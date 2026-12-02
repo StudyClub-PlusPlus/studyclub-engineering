@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, Modal, Select, toast } from '@studyclub/ui';
 
@@ -57,15 +57,14 @@ export function StudyCreateDialog({
   const [sourceLoading, setSourceLoading] = useState(false);
   const [sourceError, setSourceError] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const cancelConfirmation = useRef<HTMLButtonElement>(null);
+  const confirmationTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (pending === null) return;
-    function dismissConfirmation(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setPending(null);
+    if (pending) cancelConfirmation.current?.focus();
+    else if (confirmationTrigger.current) {
+      confirmationTrigger.current.focus();
+      confirmationTrigger.current = null;
     }
-    document.addEventListener('keydown', dismissConfirmation, true);
-    return () => document.removeEventListener('keydown', dismissConfirmation, true);
   }, [pending]);
   const canChooseSource = open && mode === 'create' && form.programMode === 'new' && form.kind === 'STUDY';
   useEffect(() => {
@@ -106,7 +105,10 @@ export function StudyCreateDialog({
   function confirmReplace(action: () => void) {
     const empty = JSON.stringify({ ...EMPTY_FORM, programMode: form.programMode, kind: form.kind });
     if (JSON.stringify(form) === empty) action();
-    else setPending(() => action);
+    else {
+      confirmationTrigger.current = document.activeElement as HTMLElement | null;
+      setPending(() => action);
+    }
   }
 
   async function selectSource(id: string) {
@@ -192,16 +194,33 @@ export function StudyCreateDialog({
     <>
       <Modal
         open={open}
-        onClose={close}
-        title={title}
+        onClose={pending ? () => setPending(null) : close}
+        title={pending ? '입력한 내용을 바꿀까요?' : title}
         size='lg'
         footer={
-          <Button onClick={handleSubmit} loading={saving} disabled={busy}>
-            미공개로 등록
-          </Button>
+          pending ? (
+            <>
+              <Button ref={cancelConfirmation} variant='secondary' onClick={() => setPending(null)}>
+                취소
+              </Button>
+              <Button
+                onClick={() => {
+                  pending();
+                  setPending(null);
+                }}
+              >
+                바꾸기
+              </Button>
+            </>
+          ) : (
+            <Button onClick={handleSubmit} loading={saving} disabled={busy}>
+              미공개로 등록
+            </Button>
+          )
         }
       >
-        <>
+        {pending && <p>선택을 바꾸면 작성한 내용이 바뀝니다.</p>}
+        <div hidden={pending !== null} inert={pending !== null}>
           {canChooseSource && (
             <>
               <Select
@@ -243,29 +262,7 @@ export function StudyCreateDialog({
           <fieldset disabled={busy} className='min-w-0'>
             <StudyForm mode={mode} value={form} errors={errors} onChange={change} onUploadingChange={setUploading} />
           </fieldset>
-        </>
-      </Modal>
-      <Modal
-        open={pending !== null}
-        onClose={() => setPending(null)}
-        title='입력한 내용을 바꿀까요?'
-        footer={
-          <>
-            <Button variant='secondary' data-autofocus onClick={() => setPending(null)}>
-              취소
-            </Button>
-            <Button
-              onClick={() => {
-                pending?.();
-                setPending(null);
-              }}
-            >
-              바꾸기
-            </Button>
-          </>
-        }
-      >
-        선택을 바꾸면 작성한 내용이 바뀝니다.
+        </div>
       </Modal>
     </>
   );
