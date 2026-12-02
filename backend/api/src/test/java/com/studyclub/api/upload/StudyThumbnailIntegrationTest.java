@@ -216,6 +216,116 @@ class StudyThumbnailIntegrationTest {
     }
 
     @Test
+    void restoresCleanupRecordIfItWasDeletedDuringUpload() {
+        Long captain = admin();
+        Long source = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", source);
+        var originalKeys = java.util.Set.copyOf(stored.keySet());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            String key = invocation.getArgument(0);
+                            storageObjectRepository.deleteById(
+                                    storageObjectRepository
+                                            .findByObjectKey(key)
+                                            .orElseThrow()
+                                            .getId());
+                            stored.put(key, invocation.getArgument(1));
+                            org.mockito.Mockito.doThrow(
+                                            new IllegalStateException("first delete fails"))
+                                    .doAnswer(
+                                            delete -> {
+                                                stored.remove(key);
+                                                return null;
+                                            })
+                                    .when(storage)
+                                    .delete(key);
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        long count = studyRepository.count();
+        assertThatThrownBy(
+                        () ->
+                                studyService.create(
+                                        captain,
+                                        copyRequest(source, Instant.now().plusSeconds(600)),
+                                        SEOUL))
+                .isInstanceOf(com.studyclub.common.error.BusinessException.class);
+        assertThat(studyRepository.count()).isEqualTo(count);
+        String copyKey =
+                stored.keySet().stream()
+                        .filter(key -> !originalKeys.contains(key))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(storageObjectRepository.findByObjectKey(copyKey)).isPresent();
+        uploadService.cleanUp(Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(stored.keySet()).containsExactlyElementsOf(originalKeys);
+        assertThat(storageObjectRepository.findByObjectKey(copyKey)).isEmpty();
+    }
+
+    @Test
+    void rejectsDeadlineThatExpiresWhileThumbnailIsBeingCopied() {
+        Long captain = admin();
+        Long source = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", source);
+        var originalKeys = java.util.Set.copyOf(stored.keySet());
+        Instant deadline = Instant.now().plusSeconds(2);
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            Thread.sleep(
+                                    Math.max(
+                                                    0,
+                                                    java.time.Duration.between(
+                                                                    Instant.now(), deadline)
+                                                            .toMillis())
+                                            + 10);
+                            stored.put(invocation.getArgument(0), invocation.getArgument(1));
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        long count = studyRepository.count();
+        assertThatThrownBy(() -> studyService.create(captain, copyRequest(source, deadline), SEOUL))
+                .isInstanceOf(com.studyclub.common.error.BusinessException.class)
+                .hasMessageContaining("모집 마감일은 미래");
+        org.mockito.Mockito.verify(storage, org.mockito.Mockito.times(2))
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+        assertThat(studyRepository.count()).isEqualTo(count);
+        assertThat(stored.keySet()).containsExactlyElementsOf(originalKeys);
+    }
+
+    private StudyCreateRequest copyRequest(Long sourceId, Instant deadline) {
+        return new StudyCreateRequest(
+                null,
+                null,
+                "복제",
+                "소개",
+                null,
+                StudyCategory.ALGORITHM,
+                null,
+                StudyDateInput.of(deadline),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                sourceId,
+                true);
+    }
+
+    @Test
     void distinguishesMissingStudyFromMissingThumbnail() {
         Long captain = admin();
         Long sourceId = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));

@@ -53,6 +53,30 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    void rejectsUnreadableStoredQuestionsWithoutLeavingNewStudy() {
+        var body =
+                new HashMap<String, Object>(
+                        Map.of("title", "원본", "oneLineSummary", "소개", "category", "DATA"));
+        var created =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        var path = created.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'ENDED', APPLICATION_FORM = ? WHERE ID = ?",
+                "[null]",
+                sourceId);
+        long studies = studyRepository.count();
+        long programs = studyProgramRepository.count();
+        body.put("sourceStudyId", sourceId);
+        body.put("recruitDeadline", Instant.now().plusSeconds(86400).toString());
+        var copy =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copy.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(studyRepository.count()).isEqualTo(studies);
+        assertThat(studyProgramRepository.count()).isEqualTo(programs);
+    }
+
+    @Test
     void preservesLegacyArrayQuestionOrderAndDefinitions() {
         Map<String, Object> body =
                 new HashMap<>(Map.of("title", "배열 원본", "oneLineSummary", "소개", "category", "DATA"));

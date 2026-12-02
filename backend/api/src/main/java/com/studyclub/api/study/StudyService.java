@@ -13,6 +13,7 @@ import com.studyclub.domain.notice.StudyNoticeRepository;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.StudyParticipantGroupMoveRepository;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.storage.StorageObject;
 import com.studyclub.domain.storage.StoragePurpose;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
@@ -139,7 +140,7 @@ public class StudyService {
                     ErrorCode.INVALID_INPUT, "driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
         }
 
-        Long preparedThumbnail = null;
+        StorageObject preparedThumbnail = null;
         if (source != null && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
             try {
                 preparedThumbnail =
@@ -150,11 +151,17 @@ public class StudyService {
                         "원본 썸네일을 복사할 수 없습니다. 썸네일을 교체하거나 제거한 뒤 다시 시도해 주세요.");
             }
         }
-        Long fileId = preparedThumbnail != null ? preparedThumbnail : request.thumbnailFileId();
+        Long fileId =
+                preparedThumbnail != null ? preparedThumbnail.getId() : request.thumbnailFileId();
         try {
             return registrationTransaction.execute(
                     transaction -> {
-                        Study currentSource = resolveCopySource(request, Instant.now());
+                        Instant registrationTime = Instant.now();
+                        if (recruitDeadline != null && !recruitDeadline.isAfter(registrationTime)) {
+                            throw new BusinessException(
+                                    ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일은 미래여야 합니다.");
+                        }
+                        Study currentSource = resolveCopySource(request, registrationTime);
                         if (source != null
                                 && !Boolean.FALSE.equals(request.keepSourceThumbnail())
                                 && !java.util.Objects.equals(
@@ -172,7 +179,7 @@ public class StudyService {
                                 recruitDeadline,
                                 startAt,
                                 recruitmentTimeZones,
-                                Instant.now());
+                                registrationTime);
                     });
         } catch (RuntimeException e) {
             if (preparedThumbnail != null)

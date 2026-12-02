@@ -265,6 +265,7 @@ public class StudyApplicationFormService {
     public void copyQuestions(Study source, Study destination) {
         String raw = source.getApplicationForm();
         if (raw == null || raw.isBlank()) return;
+        formQuestionReader.questionsOf(source);
         JsonNode form = jsonNodeOf(raw);
         JsonNode questions = form.isArray() ? form : form.get("questions");
         if (questions != null && questions.isArray() && !questions.isEmpty()) {
