@@ -52,6 +52,8 @@ export type ApiStudyProgram = {
  * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
  */
 export type StudyCreatePayload = {
+  sourceStudyId?: number;
+  keepSourceThumbnail?: boolean;
   studyProgramId?: number;
   studyKind?: 'STUDY' | 'CLUB';
   title: string;

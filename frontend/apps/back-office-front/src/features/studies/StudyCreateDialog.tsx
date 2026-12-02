@@ -1,11 +1,14 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { Button, Modal } from '@studyclub/ui';
+import { Button, Modal, Select, toast } from '@studyclub/ui';
 
+import { copySources, studyDetail } from './repository';
 import {
   EMPTY_FORM,
+  copyStudyForm,
   formToCreatePayload,
   serverErrorToField,
   type FormMode,
@@ -13,6 +16,7 @@ import {
 } from '@/features/studies/form-schema';
 import { useCreateStudy } from '@/features/studies/queries';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
+import { ApiError } from '@/lib/http';
 
 /**
  * 스터디 등록 팝업.
@@ -47,27 +51,101 @@ export function StudyCreateDialog({
     setServerErrors,
   } = useStudyForm(initial);
   const [failure, setFailure] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const router = useRouter();
+  const [sources, setSources] = useState<Awaited<ReturnType<typeof copySources>>['items']>([]);
+  const [total, setTotal] = useState(0);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceError, setSourceError] = useState(false);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const canChooseSource = open && mode === 'create' && form.programMode === 'new' && form.kind === 'STUDY';
+  useEffect(() => {
+    if (!canChooseSource) return;
+    let active = true;
+    setSources([]);
+    setTotal(0);
+    setSourceError(false);
+    copySources(0)
+      .then((page) => {
+        if (active) {
+          setSources(page.items);
+          setTotal(page.total);
+        }
+      })
+      .catch(() => {
+        if (active) setSourceError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canChooseSource]);
+
+  async function loadMore() {
+    setSourceLoading(true);
+    setSourceError(false);
+    try {
+      const page = await copySources(sources.length);
+      setSources([...sources, ...page.items]);
+      setTotal(page.total);
+    } catch {
+      setSourceError(true);
+    } finally {
+      setSourceLoading(false);
+    }
+  }
+
+  function confirmReplace(action: () => void) {
+    const empty = JSON.stringify({ ...EMPTY_FORM, programMode: form.programMode, kind: form.kind });
+    if (JSON.stringify(form) === empty) action();
+    else setPending(() => action);
+  }
+
+  async function selectSource(id: string) {
+    if (!id) {
+      reset(EMPTY_FORM);
+      return;
+    }
+    setSourceLoading(true);
+    setFailure(null);
+    try {
+      reset(copyStudyForm(await studyDetail(Number(id))));
+    } catch (error) {
+      setFailure(
+        error instanceof ApiError && error.status === 404
+          ? '원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.'
+          : '원본 스터디를 불러오지 못했습니다.',
+      );
+    } finally {
+      setSourceLoading(false);
+    }
+  }
+
+  function change(next: StudyFormValues) {
+    const switchMode =
+      next.programMode !== form.programMode || next.kind !== form.kind || next.programId !== form.programId;
+    if (switchMode && form.sourceStudyId !== undefined) {
+      confirmReplace(() =>
+        reset({ ...EMPTY_FORM, programMode: next.programMode, kind: next.kind, programId: next.programId }),
+      );
+    } else setForm(next);
+  }
   const [uploading, setUploading] = useState(false);
   const create = useCreateStudy();
   const saving = create.isPending;
-  const busy = saving || uploading;
+  const busy = saving || uploading || sourceLoading;
 
   useEffect(() => {
     if (!open) return;
     reset(initial);
     setFailure(null);
-    setDone(false);
+    setPending(null);
   }, [open, initial, reset]);
 
   function close() {
     if (busy) return;
     reset(EMPTY_FORM);
     setFailure(null);
-    setDone(false);
+    setPending(null);
     onClose();
-    // 등록이 끝났으면 「확인」이든 X·Esc 든 닫는 길과 상관없이 목록을 다시 받는다
-    if (done) onConfirmed?.();
   }
 
   const handleSubmit = submitForm(async (form) => {
@@ -75,10 +153,20 @@ export function StudyCreateDialog({
 
     setFailure(null);
     try {
-      await create.mutateAsync(formToCreatePayload(form));
-      setDone(true);
+      const id = await create.mutateAsync(formToCreatePayload(form));
+      onClose();
+      toast.success('미공개로 등록되었습니다');
+      if (id) router.push(`/studies/${id}`);
+      else {
+        router.push('/studies');
+        onConfirmed?.();
+      }
     } catch (err) {
       // 서버가 `필드: 사유` 로 주면 그 칸에 붙이고, 아니면 입력값을 그대로 둔 채 위에 알린다
+      if (form.sourceStudyId !== undefined && err instanceof ApiError && err.status === 404) {
+        setFailure('원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.');
+        return;
+      }
       const message = err instanceof Error ? err.message : '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
       const fieldError = serverErrorToField(message);
       if (fieldError) setServerErrors(fieldError);
@@ -87,32 +175,49 @@ export function StudyCreateDialog({
   });
 
   return (
-    <Modal
-      open={open}
-      onClose={close}
-      title={title}
-      size='lg'
-      footer={
-        done ? (
-          <Button onClick={close}>확인</Button>
-        ) : (
-          <>
-            <Button variant='secondary' onClick={close} disabled={busy}>
-              취소
-            </Button>
-            <Button onClick={handleSubmit} loading={saving} disabled={busy}>
-              등록
-            </Button>
-          </>
-        )
-      }
-    >
-      {done ? (
-        <p className='py-6 text-center type-body-sm text-fg-muted'>
-          등록되었습니다. 비공개 상태로 만들어지며, 모집을 시작하면 사이트에 공개됩니다.
-        </p>
-      ) : (
+    <>
+      <Modal
+        open={open}
+        onClose={close}
+        title={title}
+        size='lg'
+        footer={
+          <Button onClick={handleSubmit} loading={saving} disabled={busy}>
+            미공개로 등록
+          </Button>
+        }
+      >
         <>
+          {canChooseSource && (
+            <>
+              <Select
+                aria-label='지난 스터디 불러오기'
+                value={form.sourceStudyId ?? ''}
+                disabled={busy}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  confirmReplace(() => void selectSource(id));
+                }}
+              >
+                <option value=''>지난 스터디 불러오기 (선택)</option>
+                {form.sourceStudyId !== undefined && !sources.some((item) => item.studyId === form.sourceStudyId) && (
+                  <option value={form.sourceStudyId}>
+                    {form.title} · #{form.sourceStudyId}
+                  </option>
+                )}
+                {sources.map((item) => (
+                  <option key={item.studyId} value={item.studyId}>
+                    {item.title} · #{item.studyId}
+                  </option>
+                ))}
+              </Select>
+              {(sourceError || sources.length < total) && (
+                <Button variant='secondary' disabled={busy} onClick={() => void loadMore()}>
+                  {sourceError ? '원본 목록 다시 불러오기' : '원본 더 보기'}
+                </Button>
+              )}
+            </>
+          )}
           {failure && (
             <p className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>{failure}</p>
           )}
@@ -122,10 +227,32 @@ export function StudyCreateDialog({
             </p>
           )}
           <fieldset disabled={busy} className='min-w-0'>
-            <StudyForm mode={mode} value={form} errors={errors} onChange={setForm} onUploadingChange={setUploading} />
+            <StudyForm mode={mode} value={form} errors={errors} onChange={change} onUploadingChange={setUploading} />
           </fieldset>
         </>
-      )}
-    </Modal>
+      </Modal>
+      <Modal
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        title='입력한 내용을 바꿀까요?'
+        footer={
+          <>
+            <Button variant='secondary' data-autofocus onClick={() => setPending(null)}>
+              취소
+            </Button>
+            <Button
+              onClick={() => {
+                pending?.();
+                setPending(null);
+              }}
+            >
+              바꾸기
+            </Button>
+          </>
+        }
+      >
+        선택을 바꾸면 작성한 내용이 바뀝니다.
+      </Modal>
+    </>
   );
 }

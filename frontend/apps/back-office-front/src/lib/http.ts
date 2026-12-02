@@ -54,7 +54,12 @@ function codeOf(body: unknown): string | undefined {
   return undefined;
 }
 
-export async function http<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+export async function http<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init?: RequestInit,
+  onResponse?: (response: Response) => void,
+): Promise<T> {
   const request: RequestInit = {
     cache: 'no-store',
     credentials: 'include', // 쿠키 인증 — 빼면 전부 401 이다
@@ -77,6 +82,7 @@ export async function http<T>(path: string, schema: z.ZodType<T>, init?: Request
   if (!res.ok) throw new ApiError(res.status, messageOf(body, res.status), codeOf(body));
   const result = schema.safeParse(body);
   if (!result.success) throw new ApiResponseError(result.error);
+  onResponse?.(res);
   return result.data;
 }
 

@@ -43,6 +43,8 @@ const studyFields = z.object({
   startAt: z.string(),
   discordUrl: z.string(),
   driveUrl: z.string(),
+  sourceStudyId: z.number().optional(),
+  keepSourceThumbnail: z.boolean().optional(),
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
 });
@@ -151,6 +153,19 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
 /**
  * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
  */
+export function copyStudyForm(detail: ApiStudyDetail): StudyFormValues {
+  return {
+    ...EMPTY_FORM,
+    sourceStudyId: detail.id,
+    keepSourceThumbnail: true,
+    title: detail.title,
+    summary: detail.oneLineSummary ?? '',
+    description: detail.description ?? '',
+    category: detail.category ?? '',
+    thumbnailUrl: detail.thumbnailUrl ?? '',
+  };
+}
+
 export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   const payload: StudyCreatePayload = {
     title: form.title.trim(),
@@ -158,6 +173,10 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
     category: form.category,
     recruitDeadline: form.deadline,
   };
+  if (form.sourceStudyId !== undefined) {
+    payload.sourceStudyId = form.sourceStudyId;
+    payload.keepSourceThumbnail = form.keepSourceThumbnail ?? true;
+  }
   if (form.programMode === 'existing') payload.studyProgramId = Number(form.programId);
   else payload.studyKind = form.kind;
   if (form.description.trim()) payload.description = form.description;
