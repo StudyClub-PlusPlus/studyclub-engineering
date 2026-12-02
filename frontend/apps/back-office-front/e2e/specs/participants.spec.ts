@@ -104,6 +104,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 async function mockParticipants(
   context: BrowserContext,
   onSave?: (route: Route, response: ReturnType<typeof participants>) => Promise<void>,
+  detail = study,
 ) {
   const response = participants();
   const writes: unknown[] = [];
@@ -162,7 +163,7 @@ async function mockParticipants(
       await route.fulfill({ status: 204 });
       return;
     }
-    await route.fulfill({ json: study });
+    await route.fulfill({ json: detail });
   });
   return writes;
 }
@@ -328,4 +329,34 @@ test('응답 유실 후 재조회로 저장이 확인되면 불필요한 변경�
   await expect(page.getByRole('button', { name: SAVE })).toBeDisabled();
   await expect(page.getByRole('combobox', { name: '김크루 반' })).toHaveValue('3');
   await expect(page.getByRole('button', { name: '변경 취소', exact: true })).toHaveCount(0);
+});
+
+test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다', async ({ page, context }) => {
+  const writes = await mockParticipants(context, undefined, {
+    ...study,
+    status: 'ENDED',
+    recruitStatus: 'RECRUIT_CLOSED',
+  });
+  await page.goto('/studies/20?tab=crew');
+  await page.getByRole('checkbox', { name: '김크루 선택' }).check();
+  await page.getByRole('combobox', { name: '바꿀 반' }).selectOption('3');
+  const save = page.getByRole('button', { name: '변경 1명 저장' });
+  await expect(save).toBeEnabled();
+
+  const copy = page.getByRole('button', { name: '스터디 복제' });
+  const confirmation = page.getByRole('dialog', { name: '변경을 취소하고 이동' });
+  await copy.click();
+  await confirmation.getByRole('button', { name: '계속 편집' }).click();
+  await expect(save).toBeEnabled();
+  await expect(page.getByRole('dialog', { name: '스터디 복제' })).toHaveCount(0);
+
+  await copy.click();
+  await confirmation.getByRole('button', { name: '변경 취소 후 이동' }).click();
+  const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
+  await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: '신청자' }).click();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
+  expect(writes).toEqual([]);
 });

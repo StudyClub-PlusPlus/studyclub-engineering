@@ -54,7 +54,7 @@ const categoryLabel = (code: string) => CATEGORY_OPTIONS.find((c) => c.value ===
 export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   const [{ tab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
-  const [pendingTab, setPendingTab] = useState<TabKey | null>(null);
+  const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
   const [savingForm, setSavingForm] = useState(false);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
@@ -175,13 +175,13 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   return (
     <div>
       <DiscardGroupChangesDialog
-        open={pendingTab !== null}
+        open={pendingParticipantAction !== null}
         busy={savingParticipants}
-        onClose={() => setPendingTab(null)}
+        onClose={() => setPendingParticipantAction(null)}
         onConfirm={() => {
           if (savingParticipants) return;
-          if (pendingTab) setTab(pendingTab);
-          setPendingTab(null);
+          pendingParticipantAction?.();
+          setPendingParticipantAction(null);
           setDirtyParticipants(false);
         }}
       />
@@ -213,12 +213,15 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
             {detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status) && (
               <CopyStudyButton
                 detail={detail}
-                guard={(open) =>
-                  guard(() => {
-                    if (dirty) setTab('info');
+                guard={(open) => {
+                  if (savingParticipants) return;
+                  const openCopy = () => {
+                    if (dirty || dirtyParticipants) setTab('info');
                     open();
-                  })
-                }
+                  };
+                  if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
+                  else guard(openCopy);
+                }}
               />
             )}
             {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
@@ -255,7 +258,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           const next = key as (typeof TABS)[number]['key'];
           if (next === tab) return;
           // 신청자 탭(반 편성)과 일정 탭은 저장 전 고침을 따로 묻는다 — 한 번에 한 탭만 열려 있다
-          if (dirtyParticipants) setPendingTab(next);
+          if (dirtyParticipants) setPendingParticipantAction(() => () => setTab(next));
           else guard(() => setTab(next));
         }}
       />
