@@ -404,3 +404,23 @@ test('원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열
   await copy.click();
   await expect(title).toHaveValue(detail.title);
 });
+
+test('정보 탭 복제 확인 중 재조회되어도 머물기를 선택하면 미저장 설명을 유지한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'ENDED' as const };
+  await mockParticipants(context, undefined, detail);
+  await page.goto('/studies/20?tab=info');
+  const description = page.getByRole('textbox', { name: '상세 설명', exact: true });
+  await description.fill('저장 전 설명');
+  await page.getByRole('button', { name: '스터디 복제' }).click();
+  const confirmation = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' });
+  await expect(confirmation).toBeVisible();
+  detail.title = '재조회한 원본 제목';
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator('h1')).toHaveText(detail.title);
+  await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
+  await expect(description).toHaveValue('저장 전 설명');
+  await expect(page.getByRole('textbox', { name: '제목', exact: true })).toHaveValue(detail.title);
+  await expect(page.getByRole('button', { name: '저장', exact: true })).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

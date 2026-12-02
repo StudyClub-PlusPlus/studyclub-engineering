@@ -33,6 +33,7 @@ export function StudyInfoTab({
   const displayTz = useDisplayTimeZone();
   const initial = useMemo(() => detailToForm(detail, displayTz), [detail, displayTz]);
   const {
+    formState: { dirtyFields },
     value: form,
     errors,
     isDirty: dirty,
@@ -41,6 +42,7 @@ export function StudyInfoTab({
     handleSubmit: submitForm,
     setServerErrors,
   } = useStudyForm(initial);
+  const hasDirtyFields = Object.keys(dirtyFields).length > 0;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -67,10 +69,10 @@ export function StudyInfoTab({
     if (detail.discordLinked) setShowDiscordLink(false);
   }, [detail.discordLinked]);
 
-  // 저장 뒤 서버 값을 다시 받으면 그 값으로 폼을 맞춘다 — 서버가 다듬은 값(공백 제거 등)을 보여 준다
+  // 편집 중 재조회에서는 입력한 칸을 보존하고 나머지 칸은 최신 원본과 동기화한다.
   useEffect(() => {
-    reset(initial);
-  }, [initial, reset]);
+    reset(initial, { keepDirtyValues: !saved && hasDirtyFields });
+  }, [initial, reset, saved, hasDirtyFields]);
 
   function change(next: StudyFormValues) {
     setForm(next);
