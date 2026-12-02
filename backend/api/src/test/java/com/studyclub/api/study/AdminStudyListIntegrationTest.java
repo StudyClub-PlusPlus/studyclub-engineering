@@ -214,6 +214,42 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
+    @DisplayName("복제 원본은 ENDED·CLOSED 일반 스터디만 ID 내림차순으로 페이지를 나눈다")
+    void paginatesEndedAndClosedStudyCopySources() {
+        jdbcTemplate.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", STUDY_ID);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'CLOSED' WHERE ID IN (?, ?)",
+                DRAFT_STUDY_ID,
+                CLUB_STUDY_ID);
+        jdbcTemplate.update(
+                "INSERT INTO STUDY (ID, PROGRAM_ID, TITLE, ONE_LINE_SUMMARY, CATEGORY, STATUS, CREATED_AT, UPDATED_AT)"
+                        + " VALUES (?, ?, '모집 중', 'copy-list-fixture', 'SOFTWARE', 'OPEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                NEXT_COHORT_ID,
+                STUDY_ID);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET ONE_LINE_SUMMARY = 'copy-list-fixture' WHERE ID IN (?, ?, ?)",
+                STUDY_ID,
+                DRAFT_STUDY_ID,
+                CLUB_STUDY_ID);
+
+        var expectedPages = List.of(List.of(DRAFT_STUDY_ID), List.of(STUDY_ID), List.<Long>of());
+        for (int offset = 0; offset < expectedPages.size(); offset++) {
+            var page =
+                    rest.exchange(
+                            "/api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&keyword=copy-list-fixture&limit=1&offset="
+                                    + offset,
+                            HttpMethod.GET,
+                            authenticatedRequest(ADMIN_ID),
+                            Map.class);
+            assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(studyIds(page.getBody()))
+                    .as("offset=%s", offset)
+                    .isEqualTo(expectedPages.get(offset));
+            assertThat(((Number) page.getBody().get("total")).longValue()).isEqualTo(2L);
+        }
+    }
+
+    @Test
     @DisplayName("성공 - 첫 번째 페이지 조회 시 limit 개수만큼 반환되고 total은 전체 수다")
     void paginationFirstPage() {
         var response =
