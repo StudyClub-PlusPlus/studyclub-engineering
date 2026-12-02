@@ -385,3 +385,22 @@ for (const tab of ['info', 'form'] as const) {
     else await expect(page.getByRole('region', { name: '질문 1', exact: true })).toHaveCount(0);
   });
 }
+
+test('원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'ENDED' as const };
+  await mockParticipants(context, undefined, detail);
+  await page.goto('/studies/20?tab=info');
+  const copy = page.getByRole('button', { name: '스터디 복제' });
+  const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  await copy.click();
+  await title.fill('작성 중인 새 제목');
+  detail.title = '다시 조회한 원본 제목';
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator('h1')).toHaveText(detail.title);
+  await expect(title).toHaveValue('작성 중인 새 제목');
+  await page.keyboard.press('Escape');
+  await copy.click();
+  await expect(title).toHaveValue(detail.title);
+});

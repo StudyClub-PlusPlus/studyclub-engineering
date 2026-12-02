@@ -1,22 +1,26 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@studyclub/ui';
 
-import { copyStudyForm } from './form-schema';
+import { copyStudyForm, EMPTY_FORM } from './form-schema';
 import { StudyCreateDialog } from './StudyCreateDialog';
 import type { ApiStudyDetail } from './types';
 
 export function CopyStudyButton({ detail, guard }: { detail: ApiStudyDetail; guard: (open: () => void) => void }) {
-  const [open, setOpen] = useState(false);
-  const initial = useMemo(() => copyStudyForm(detail), [detail]);
+  const [initial, setInitial] = useState<ReturnType<typeof copyStudyForm> | null>(null);
   return (
     <>
-      <Button size='sm' variant='secondary' onClick={() => guard(() => setOpen(true))}>
+      <Button size='sm' variant='secondary' onClick={() => guard(() => setInitial(copyStudyForm(detail)))}>
         스터디 복제
       </Button>
-      <StudyCreateDialog open={open} onClose={() => setOpen(false)} initial={initial} title='스터디 복제' />
+      <StudyCreateDialog
+        open={initial !== null}
+        onClose={() => setInitial(null)}
+        initial={initial ?? EMPTY_FORM}
+        title='스터디 복제'
+      />
     </>
   );
 }
