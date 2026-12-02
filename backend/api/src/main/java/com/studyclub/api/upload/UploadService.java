@@ -284,6 +284,60 @@ public class UploadService {
         }
     }
 
+    public String copyStudyThumbnail(String url, Long accountId, Instant now) {
+        if (url == null || url.isBlank()) return null;
+        for (ObjectStorage sourceStorage : storages) {
+            Optional<String> sourceKey = sourceStorage.keyFromUrl(url);
+            if (sourceKey.isEmpty()) continue;
+            StorageObject original =
+                    repository
+                            .findByObjectKey(sourceKey.get())
+                            .filter(
+                                    object ->
+                                            object.getPurpose() == StoragePurpose.STUDY_THUMBNAIL
+                                                    && object.getStatus()
+                                                            == StorageObjectStatus.ATTACHED)
+                            .orElseThrow(
+                                    () ->
+                                            new BusinessException(
+                                                    ErrorCode.NOT_FOUND, "원본 썸네일을 찾을 수 없습니다."));
+            byte[] bytes;
+            try (var stream = sourceStorage.open(sourceKey.get())) {
+                bytes = stream.readAllBytes();
+            } catch (java.io.IOException e) {
+                throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR, "원본 썸네일을 읽을 수 없습니다.");
+            }
+            ObjectStorage destination = activeStorage();
+            String key =
+                    StoragePurpose.STUDY_THUMBNAIL.folder()
+                            + "/"
+                            + UUID.randomUUID()
+                            + sourceKey.get().substring(sourceKey.get().lastIndexOf('.'));
+            org.springframework.transaction.support.TransactionSynchronizationManager
+                    .registerSynchronization(
+                            new org.springframework.transaction.support
+                                    .TransactionSynchronization() {
+                                @Override
+                                public void afterCompletion(int status) {
+                                    if (status == STATUS_ROLLED_BACK)
+                                        deleteFileQuietly(destination, key);
+                                }
+                            });
+            destination.put(key, bytes, original.getContentType());
+            StorageObject copy =
+                    repository.save(
+                            new StorageObject(
+                                    accountId,
+                                    StoragePurpose.STUDY_THUMBNAIL,
+                                    destination.provider(),
+                                    key,
+                                    original.getContentType(),
+                                    bytes.length));
+            return publicUrl(attach(copy.getId(), accountId, StoragePurpose.STUDY_THUMBNAIL, now));
+        }
+        throw new BusinessException(ErrorCode.INVALID_INPUT, "관리 저장소의 썸네일만 복제할 수 있습니다.");
+    }
+
     private void deleteFileQuietly(ObjectStorage storage, String key) {
         try {
             storage.delete(key);

@@ -40,6 +40,8 @@ class StudyThumbnailIntegrationTest {
     private static final String SEOUL = "Asia/Seoul";
 
     @Autowired StudyService studyService;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.support.TransactionTemplate transactions;
     @Autowired UploadService uploadService;
     @Autowired StudyRepository studyRepository;
     @Autowired StorageObjectRepository storageObjectRepository;
@@ -100,6 +102,54 @@ class StudyThumbnailIntegrationTest {
         StudyUpdateRequest request = new StudyUpdateRequest();
         request.setThumbnailFileId(fileId);
         return request;
+    }
+
+    @Test
+    void copiedThumbnailHasIndependentKeyAndIsRemovedOnRollback() {
+        Long owner = admin();
+        Long copier = admin();
+        Long sourceId = createStudy(owner, upload(owner, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        String sourceUrl = thumbnailOf(sourceId);
+        var sourceKeys = java.util.Set.copyOf(stored.keySet());
+        long studyCount = studyRepository.count();
+        var request =
+                new StudyCreateRequest(
+                        null,
+                        null,
+                        "복제본",
+                        "소개",
+                        null,
+                        StudyCategory.ALGORITHM,
+                        null,
+                        StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        sourceId,
+                        true);
+
+        assertThatThrownBy(
+                        () ->
+                                transactions.executeWithoutResult(
+                                        status -> {
+                                            studyService.create(copier, request, SEOUL);
+                                            assertThat(stored.keySet()).hasSize(2);
+                                            throw new IllegalStateException("force rollback");
+                                        }))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(studyRepository.count()).isEqualTo(studyCount);
+        assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
+
+        Long copyId = studyService.create(copier, request, SEOUL);
+        assertThat(thumbnailOf(copyId)).isNotEqualTo(sourceUrl);
+        assertThat(stored.keySet()).hasSize(2);
+        studyService.updateFromBackOffice(copier, copyId, thumbnail(null), SEOUL);
+        assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
+        assertThat(thumbnailOf(sourceId)).isEqualTo(sourceUrl);
     }
 
     @Test

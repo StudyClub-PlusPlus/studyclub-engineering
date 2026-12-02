@@ -102,7 +102,9 @@ public class StudyService {
      */
     @Transactional
     public Long create(Long accountId, StudyCreateRequest request, String displayTimeZone) {
+        studyCaptainGuard.assertCaptain(accountId, "스터디 등록 권한이 없습니다.");
         Instant now = Instant.now();
+        Study source = resolveCopySource(request, now);
         Instant recruitDeadline =
                 request.recruitDeadline() == null
                         ? null
@@ -113,6 +115,9 @@ public class StudyService {
                 request.recruitmentTimeZones() == null
                         ? RecruitmentTimeZones.UNSET
                         : request.recruitmentTimeZones().toDomain();
+        if (source != null && recruitDeadline == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일을 입력하세요.");
+        }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일은 미래여야 합니다.");
@@ -142,13 +147,20 @@ public class StudyService {
                                 .category(request.category())
                                 .status(StudyStatus.DRAFT)
                                 .thumbnailUrl(
-                                        attachThumbnail(request.thumbnailFileId(), accountId, now))
+                                        source != null
+                                                        && !Boolean.FALSE.equals(
+                                                                request.keepSourceThumbnail())
+                                                ? uploadService.copyStudyThumbnail(
+                                                        source.getThumbnailUrl(), accountId, now)
+                                                : attachThumbnail(
+                                                        request.thumbnailFileId(), accountId, now))
                                 .schedule(request.schedule())
                                 .createdBy(accountId)
                                 // 처음 담당 캡틴은 만든 캡틴 — 신청자 탭에서 바꾼다 (POL-0001)
                                 .ownerCaptainId(accountId)
                                 .build());
 
+        if (source != null) studyApplicationFormService.copyQuestions(source, study);
         if (startAt != null) study.changeStartAt(startAt);
         if (request.discordChannelUrl() != null && !request.discordChannelUrl().isBlank()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
@@ -182,6 +194,36 @@ public class StudyService {
      * 정하면 바꾸지 못하므로, 기존 프로그램에 {@code studyKind} 를 함께 보내면 <b>조용히 무시하지 않고 거절한다</b> — 무시하면 호출자는 종류가 바뀐
      * 줄 알고 넘어간다.
      */
+    private Study resolveCopySource(StudyCreateRequest request, Instant now) {
+        if (request.sourceStudyId() == null) {
+            if (request.keepSourceThumbnail() != null) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT, "keepSourceThumbnail: 복제 요청에만 사용할 수 있습니다.");
+            }
+            return null;
+        }
+        if (request.studyProgramId() != null
+                || request.studyKind() == StudyKind.CLUB
+                || (!Boolean.FALSE.equals(request.keepSourceThumbnail())
+                        && request.thumbnailFileId() != null)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "sourceStudyId: 복제 요청의 프로그램 또는 썸네일 옵션이 올바르지 않습니다.");
+        }
+        Study source = findStudy(request.sourceStudyId());
+        StudyKind kind =
+                studyProgramRepository
+                        .findById(source.getProgramId())
+                        .map(StudyProgram::getStudyKind)
+                        .orElse(null);
+        StudyStatus status = source.statusAsOf(now);
+        if (kind != StudyKind.STUDY
+                || (status != StudyStatus.ENDED && status != StudyStatus.CLOSED)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "sourceStudyId: 종료된 일반 스터디만 복제할 수 있습니다.");
+        }
+        return source;
+    }
+
     private StudyProgram resolveProgram(StudyCreateRequest request, String trimmedTitle) {
         if (request.studyProgramId() == null) {
             StudyKind kind = request.studyKind() != null ? request.studyKind() : StudyKind.STUDY;

@@ -53,6 +53,62 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    void copiesOnlyQuestionsAndRequiresDeadlineForCopy() {
+        var source =
+                rest.postForEntity(
+                        "/api/admin/studies",
+                        authenticated(
+                                ADMIN_ID,
+                                Map.of(
+                                        "title",
+                                        "종료 원본",
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA")),
+                        Void.class);
+        var path = source.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = ?, APPLICATION_FORM = ? WHERE ID = ?",
+                "ENDED",
+                """
+                {"title":"원본 폼","description":"원본 설명","questions":[{"id":"reason","label":"지원 동기","type":"TEXTAREA","required":true}]}
+                """,
+                sourceId);
+
+        Map<String, Object> body =
+                new HashMap<>(
+                        Map.of(
+                                "title",
+                                "종료 원본",
+                                "oneLineSummary",
+                                "새 소개",
+                                "category",
+                                "DATA",
+                                "sourceStudyId",
+                                sourceId));
+        var missing =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        body.put("recruitDeadline", Instant.now().plusSeconds(86_400).toString());
+        var copied =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        var copyPath = copied.getHeaders().getLocation().getPath();
+        var copy =
+                studyRepository
+                        .findById(Long.parseLong(copyPath.substring(copyPath.lastIndexOf('/') + 1)))
+                        .orElseThrow();
+        var original = studyRepository.findById(sourceId).orElseThrow();
+        assertThat(copy.getProgramId()).isNotEqualTo(original.getProgramId());
+        assertThat(copy.getStatus().name()).isEqualTo("DRAFT");
+        assertThat(copy.getApplicationForm()).contains("지원 동기").doesNotContain("원본 폼", "원본 설명");
+        assertThat(original.getApplicationForm()).contains("원본 폼");
+    }
+
+    @Test
     @DisplayName("성공 - ADMIN 이 필수 항목만 채우면 201 + STUDY·STUDY_RECRUITMENT·기본반 행이 생성된다")
     void adminCreatesStudy() {
         Map<String, Object> body =

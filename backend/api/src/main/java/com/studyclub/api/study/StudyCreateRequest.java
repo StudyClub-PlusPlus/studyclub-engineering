@@ -41,4 +41,40 @@ public record StudyCreateRequest(
         Integer capacity,
         StudyDateInput startAt,
         @Size(max = 2048) String discordChannelUrl,
-        @Size(max = 2048) String driveUrl) {}
+        @Size(max = 2048) String driveUrl,
+        Long sourceStudyId,
+        Boolean keepSourceThumbnail) {
+    public StudyCreateRequest(
+            Long studyProgramId,
+            StudyKind studyKind,
+            @NotBlank @Size(max = 60) String title,
+            @NotBlank @Size(max = 255) String oneLineSummary,
+            String description,
+            @NotNull StudyCategory category,
+            Long thumbnailFileId,
+            StudyDateInput recruitDeadline,
+            String schedule,
+            RecruitmentTimeZonesRequest recruitmentTimeZones,
+            Integer capacity,
+            StudyDateInput startAt,
+            @Size(max = 2048) String discordChannelUrl,
+            @Size(max = 2048) String driveUrl) {
+        this(
+                studyProgramId,
+                studyKind,
+                title,
+                oneLineSummary,
+                description,
+                category,
+                thumbnailFileId,
+                recruitDeadline,
+                schedule,
+                recruitmentTimeZones,
+                capacity,
+                startAt,
+                discordChannelUrl,
+                driveUrl,
+                null,
+                null);
+    }
+}
