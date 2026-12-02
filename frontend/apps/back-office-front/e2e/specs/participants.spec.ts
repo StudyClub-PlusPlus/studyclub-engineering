@@ -424,3 +424,38 @@ test('정보 탭 복제 확인 중 재조회되어도 머물기를 선택하면 
   await expect(page.getByRole('button', { name: '저장', exact: true })).toBeEnabled();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('정보 탭 저장 후 재조회가 실패하면 입력을 유지하고 재시도 성공 시 서버 값을 표시한다', async ({ page, context }) => {
+  const detail = { ...study, recruitDeadlineAt: '2030-10-01T14:59:59Z' };
+  await mockParticipants(context, undefined, detail);
+  let patches = 0;
+  let available = false;
+  await context.route('**/api/admin/studies/20?*', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON()).toMatchObject({ description: '저장한 설명' });
+      patches++;
+      return route.fulfill({ status: 204 });
+    }
+    if (route.request().method() === 'GET' && patches) {
+      return available
+        ? route.fulfill({ json: { ...detail, description: '서버의 최신 설명' } })
+        : route.fulfill({ status: 503, json: { errorMessage: '일시적 조회 실패' } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/studies/20?tab=info');
+  const description = page.getByRole('textbox', { name: '상세 설명', exact: true });
+  await description.fill('저장한 설명');
+  const save = page.getByRole('button', { name: '저장', exact: true });
+  await save.click();
+  await expect(page.getByText('저장되었습니다.', { exact: true })).toBeVisible();
+  const refreshError = page.getByRole('alert').filter({ hasText: '최신 정보를 불러오지 못했습니다.' });
+  await expect(refreshError).toBeVisible();
+  await expect(description).toHaveValue('저장한 설명');
+  await expect(save).toBeDisabled();
+  available = true;
+  await page.getByRole('button', { name: '다시 조회', exact: true }).click();
+  await expect(description).toHaveValue('서버의 최신 설명');
+  await expect(refreshError).toHaveCount(0);
+  expect(patches).toBe(1);
+});

@@ -53,7 +53,13 @@ const LEAVE_COPY: Partial<Record<TabKey, string>> = {
 
 const categoryLabel = (code: string) => CATEGORY_OPTIONS.find((c) => c.value === code)?.label ?? code;
 
-export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
+export function StudyConsole({
+  detail,
+  detailRefreshFailed = false,
+}: {
+  detail: ApiStudyDetail;
+  detailRefreshFailed?: boolean;
+}) {
   const [{ tab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
@@ -314,6 +320,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           <StudyInfoTab
             key={editorVersion}
             detail={detail}
+            detailRefreshFailed={detailRefreshFailed}
             onSavingChange={setSavingForm}
             onDirtyChange={setDirtyEditor}
           />

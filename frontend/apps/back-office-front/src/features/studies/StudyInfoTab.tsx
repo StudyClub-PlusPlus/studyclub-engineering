@@ -1,13 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Modal } from '@studyclub/ui';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { detailToForm, formToPayload, serverErrorToField, type StudyFormValues } from '@/features/studies/form-schema';
 import { studiesListHref } from '@/features/studies/list-return';
-import { useDeleteStudy, useUpdateStudy } from '@/features/studies/queries';
+import { studyKeys, useDeleteStudy, useUpdateStudy } from '@/features/studies/queries';
 import { StudyDiscordLinkDialog } from '@/features/studies/StudyDiscordLinkDialog';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import type { ApiStudyDetail } from '@/features/studies/types';
@@ -22,16 +23,24 @@ import { useDisplayTimeZone, useLockDisplayTimeZone } from '@/lib/use-display-ti
  */
 export function StudyInfoTab({
   detail,
+  detailRefreshFailed = false,
   onSavingChange,
   onDirtyChange,
 }: {
   detail: ApiStudyDetail;
+  detailRefreshFailed?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const displayTz = useDisplayTimeZone();
-  const initial = useMemo(() => detailToForm(detail, displayTz), [detail, displayTz]);
+  const [submitted, setSubmitted] = useState<StudyFormValues | null>(null);
+  const serverValues = useMemo(() => detailToForm(detail, displayTz), [detail, displayTz]);
+  const initial = detailRefreshFailed && submitted ? submitted : serverValues;
+  useEffect(() => {
+    if (!detailRefreshFailed) setSubmitted(null);
+  }, [detailRefreshFailed]);
   const {
     formState: { dirtyFields },
     value: form,
@@ -70,9 +79,14 @@ export function StudyInfoTab({
   }, [detail.discordLinked]);
 
   // 편집 중 재조회에서는 입력한 칸을 보존하고 나머지 칸은 최신 원본과 동기화한다.
+  const previousSync = useRef({ initial, saved });
   useEffect(() => {
-    reset(initial, { keepDirtyValues: !saved && hasDirtyFields });
-  }, [initial, reset, saved, hasDirtyFields]);
+    const previous = previousSync.current;
+    previousSync.current = { initial, saved };
+    if (initial !== previous.initial || (saved && !previous.saved)) {
+      reset(initial, { keepDirtyValues: !saved && hasDirtyFields });
+    }
+  }, [initial, saved, reset, hasDirtyFields]);
 
   function change(next: StudyFormValues) {
     setForm(next);
@@ -86,6 +100,8 @@ export function StudyInfoTab({
 
     update.mutate(formToPayload(form, initial), {
       onSuccess: () => {
+        const query = queryClient.getQueryState([...studyKeys.detail(detail.id), displayTz]);
+        setSubmitted(query?.status === 'error' ? { ...form, thumbnailFileId: null } : null);
         setSaved(true);
         // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.
         router.refresh();
