@@ -284,7 +284,7 @@ public class UploadService {
         }
     }
 
-    public String copyStudyThumbnail(String url, Long accountId, Instant now) {
+    public Long prepareStudyThumbnail(String url, Long accountId) {
         if (url == null || url.isBlank()) return null;
         for (ObjectStorage sourceStorage : storages) {
             Optional<String> sourceKey = sourceStorage.keyFromUrl(url);
@@ -325,17 +325,29 @@ public class UploadService {
                                                     key,
                                                     original.getContentType(),
                                                     bytes.length)));
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCompletion(int status) {
-                            if (status == STATUS_ROLLED_BACK) deleteQuietly(copy);
-                        }
-                    });
-            destination.put(key, bytes, original.getContentType());
-            return publicUrl(attach(copy.getId(), accountId, StoragePurpose.STUDY_THUMBNAIL, now));
+            try {
+                destination.put(key, bytes, original.getContentType());
+            } catch (RuntimeException e) {
+                discardPendingStudyThumbnail(copy.getId());
+                throw e;
+            }
+            return copy.getId();
         }
         throw new BusinessException(ErrorCode.INVALID_INPUT, "관리 저장소의 썸네일만 복제할 수 있습니다.");
+    }
+
+    public void discardPendingStudyThumbnail(Long fileId) {
+        try {
+            repository
+                    .findById(fileId)
+                    .filter(
+                            object ->
+                                    object.getPurpose() == StoragePurpose.STUDY_THUMBNAIL
+                                            && object.getStatus() == StorageObjectStatus.PENDING)
+                    .ifPresent(this::deleteQuietly);
+        } catch (RuntimeException e) {
+            log.warn("복제 썸네일 즉시 정리 실패 — 만료 후 배치가 다시 시도한다 id={}", fileId, e);
+        }
     }
 
     private void deleteFileQuietly(ObjectStorage storage, String key) {

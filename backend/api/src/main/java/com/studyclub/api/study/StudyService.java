@@ -30,7 +30,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * 스터디 등록·조회·수정·삭제. 백오피스({@code /api/admin/studies})와 사용자 사이트({@code /api/studies})가 같이 쓴다.
@@ -61,6 +63,7 @@ public class StudyService {
     private final StudyNoticeRepository studyNoticeRepository;
     private final StudyApplicationFormService studyApplicationFormService;
     private final UploadService uploadService;
+    private final TransactionOperations registrationTransaction;
 
     public StudyService(
             StudyRepository studyRepository,
@@ -78,7 +81,8 @@ public class StudyService {
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyNoticeRepository studyNoticeRepository,
             StudyApplicationFormService studyApplicationFormService,
-            UploadService uploadService) {
+            UploadService uploadService,
+            TransactionOperations registrationTransaction) {
         this.studyRepository = studyRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
@@ -95,12 +99,13 @@ public class StudyService {
         this.studyNoticeRepository = studyNoticeRepository;
         this.studyApplicationFormService = studyApplicationFormService;
         this.uploadService = uploadService;
+        this.registrationTransaction = registrationTransaction;
     }
 
     /**
      * @param displayTimeZone 날짜만 보낸 마감 · 시작일을 해석할 시간대 — 이 탭의 헤더 기준 (specs/timezone/spec.md §7)
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Long create(Long accountId, StudyCreateRequest request, String displayTimeZone) {
         studyCaptainGuard.assertCaptain(accountId, "스터디 등록 권한이 없습니다.");
         Instant now = Instant.now();
@@ -134,6 +139,57 @@ public class StudyService {
                     ErrorCode.INVALID_INPUT, "driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
         }
 
+        Long preparedThumbnail = null;
+        if (source != null && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
+            try {
+                preparedThumbnail =
+                        uploadService.prepareStudyThumbnail(source.getThumbnailUrl(), accountId);
+            } catch (BusinessException e) {
+                throw new BusinessException(
+                        ErrorCode.STUDY_COPY_THUMBNAIL_FAILED,
+                        "원본 썸네일을 복사할 수 없습니다. 썸네일을 교체하거나 제거한 뒤 다시 시도해 주세요.");
+            }
+        }
+        Long fileId = preparedThumbnail != null ? preparedThumbnail : request.thumbnailFileId();
+        try {
+            return registrationTransaction.execute(
+                    transaction -> {
+                        Study currentSource = resolveCopySource(request, Instant.now());
+                        if (source != null
+                                && !Boolean.FALSE.equals(request.keepSourceThumbnail())
+                                && !java.util.Objects.equals(
+                                        source.getThumbnailUrl(),
+                                        currentSource.getThumbnailUrl())) {
+                            throw new BusinessException(
+                                    ErrorCode.STUDY_COPY_THUMBNAIL_FAILED,
+                                    "원본 썸네일이 변경되었습니다. 원본을 다시 선택해 주세요.");
+                        }
+                        return saveRegistration(
+                                accountId,
+                                request,
+                                currentSource,
+                                fileId,
+                                recruitDeadline,
+                                startAt,
+                                recruitmentTimeZones,
+                                Instant.now());
+                    });
+        } catch (RuntimeException e) {
+            if (preparedThumbnail != null)
+                uploadService.discardPendingStudyThumbnail(preparedThumbnail);
+            throw e;
+        }
+    }
+
+    private Long saveRegistration(
+            Long accountId,
+            StudyCreateRequest request,
+            Study source,
+            Long fileId,
+            Instant recruitDeadline,
+            Instant startAt,
+            RecruitmentTimeZones recruitmentTimeZones,
+            Instant now) {
         String trimmedTitle = request.title().trim();
         StudyProgram program = resolveProgram(request, trimmedTitle);
 
@@ -146,14 +202,7 @@ public class StudyService {
                                 .description(request.description())
                                 .category(request.category())
                                 .status(StudyStatus.DRAFT)
-                                .thumbnailUrl(
-                                        source != null
-                                                        && !Boolean.FALSE.equals(
-                                                                request.keepSourceThumbnail())
-                                                ? uploadService.copyStudyThumbnail(
-                                                        source.getThumbnailUrl(), accountId, now)
-                                                : attachThumbnail(
-                                                        request.thumbnailFileId(), accountId, now))
+                                .thumbnailUrl(attachThumbnail(fileId, accountId, now))
                                 .schedule(request.schedule())
                                 .createdBy(accountId)
                                 // 처음 담당 캡틴은 만든 캡틴 — 신청자 탭에서 바꾼다 (POL-0001)

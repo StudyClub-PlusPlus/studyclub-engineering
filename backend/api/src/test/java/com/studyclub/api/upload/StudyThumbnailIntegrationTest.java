@@ -41,7 +41,10 @@ class StudyThumbnailIntegrationTest {
 
     @Autowired StudyService studyService;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
-    @Autowired org.springframework.transaction.support.TransactionTemplate transactions;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.studyclub.api.application.StudyApplicationFormService formService;
+
     @Autowired UploadService uploadService;
     @Autowired StudyRepository studyRepository;
     @Autowired StorageObjectRepository storageObjectRepository;
@@ -132,33 +135,61 @@ class StudyThumbnailIntegrationTest {
                         sourceId,
                         true);
 
-        assertThatThrownBy(
-                        () ->
-                                transactions.executeWithoutResult(
-                                        status -> {
-                                            studyService.create(copier, request, SEOUL);
-                                            assertThat(stored.keySet()).hasSize(2);
-                                            String copyKey =
-                                                    stored.keySet().stream()
-                                                            .filter(
-                                                                    key ->
-                                                                            !sourceKeys.contains(
-                                                                                    key))
-                                                            .findFirst()
-                                                            .orElseThrow();
-                                            org.mockito.Mockito.doThrow(
-                                                            new IllegalStateException(
-                                                                    "storage unavailable"))
-                                                    .doAnswer(
-                                                            invocation -> {
-                                                                stored.remove(copyKey);
-                                                                return null;
-                                                            })
-                                                    .when(storage)
-                                                    .delete(copyKey);
-                                            throw new IllegalStateException("force rollback");
-                                        }))
-                .isInstanceOf(IllegalStateException.class);
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            assertThat(
+                                            org.springframework.transaction.support
+                                                    .TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            return new java.io.ByteArrayInputStream(
+                                    stored.get(invocation.getArgument(0, String.class)));
+                        })
+                .when(storage)
+                .open(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            assertThat(
+                                            org.springframework.transaction.support
+                                                    .TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            stored.put(
+                                    invocation.getArgument(0, String.class),
+                                    invocation.getArgument(1, byte[].class));
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            String copyKey =
+                                    stored.keySet().stream()
+                                            .filter(key -> !sourceKeys.contains(key))
+                                            .findFirst()
+                                            .orElseThrow();
+                            org.mockito.Mockito.doThrow(
+                                            new IllegalStateException("storage unavailable"))
+                                    .doAnswer(
+                                            delete -> {
+                                                stored.remove(copyKey);
+                                                return null;
+                                            })
+                                    .when(storage)
+                                    .delete(copyKey);
+                            throw new IllegalStateException("force rollback");
+                        })
+                .doCallRealMethod()
+                .when(formService)
+                .copyQuestions(
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        assertThatThrownBy(() -> studyService.create(copier, request, SEOUL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("force rollback");
         assertThat(studyRepository.count()).isEqualTo(studyCount);
         assertThat(stored.keySet()).hasSize(2);
         String pendingCopyKey =
@@ -182,6 +213,45 @@ class StudyThumbnailIntegrationTest {
         studyService.updateFromBackOffice(copier, copyId, thumbnail(null), SEOUL);
         assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
         assertThat(thumbnailOf(sourceId)).isEqualTo(sourceUrl);
+    }
+
+    @Test
+    void distinguishesMissingStudyFromMissingThumbnail() {
+        Long captain = admin();
+        Long sourceId = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        stored.clear();
+        assertCopyError(
+                captain,
+                sourceId,
+                com.studyclub.common.error.ErrorCode.STUDY_COPY_THUMBNAIL_FAILED);
+        assertCopyError(captain, Long.MAX_VALUE, com.studyclub.common.error.ErrorCode.NOT_FOUND);
+    }
+
+    private void assertCopyError(
+            Long captain, Long sourceId, com.studyclub.common.error.ErrorCode code) {
+        var request =
+                new StudyCreateRequest(
+                        null,
+                        null,
+                        "복제",
+                        "소개",
+                        null,
+                        StudyCategory.ALGORITHM,
+                        null,
+                        StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        sourceId,
+                        true);
+        assertThatThrownBy(() -> studyService.create(captain, request, SEOUL))
+                .isInstanceOfSatisfying(
+                        com.studyclub.common.error.BusinessException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo(code));
     }
 
     @Test

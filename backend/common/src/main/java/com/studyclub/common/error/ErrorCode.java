@@ -145,6 +145,7 @@ public enum ErrorCode {
     /** 짧은 시간에 같은 요청을 반복함 (문의 제출 rate limit). 화면은 입력을 남긴 채 같은 문구를 보인다 */
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
+    STUDY_COPY_THUMBNAIL_FAILED(503, "원본 썸네일을 복사할 수 없습니다."),
     EXTERNAL_SERVICE_ERROR(503, "외부 서비스와 통신하지 못했습니다."),
     /** 회원 시간대 후보 집계 실패 — 빈 집계와 다르다. 화면은 이전 후보를 두고 재시도를 보인다 (specs/timezone §6) */
     TIME_ZONE_CANDIDATES_UNAVAILABLE(503, "회원 시간대 후보를 불러오지 못했습니다."),
