@@ -51,7 +51,7 @@
 | 6 | Google 일정 ID | 서버가 정한다: `scmtg` + 회차 ID 를 base32hex 로 쓴 문자열. Google 허용 문자는 소문자 `a-v` · 숫자 `0-9`, 길이 5~1024자 ([events.insert](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert)). `events.insert` 가 409 `duplicate` 를 주면 같은 ID 를 `patch` 한다. 지운 일정의 ID 를 다시 쓸 수 있는지는 공식 문서에 없다(「취소된 일정은 복원할 수 있다」고만 한다) → 구현 때 실제 호출로 확인하고, 되살리지 못하면 ID 끝에 순번을 붙여 새 ID 를 쓴다 | 재시도·동시 실행이 같은 회차를 두 번 만들지 못한다 = PRD 「중복 생성을 방지」. 공식 문서도 클라이언트 지정 ID 가 「중간 실패 때 중복 생성을 막는다」고 안내한다 |
 | 7 | 토큰 | 리프레시 토큰만 저장한다. 액세스 토큰은 저장하지 않고 쓸 때 교환한다. 저장은 AES-256-GCM 암호문(키 ID 포함). 재연동마다 새 토큰으로 덮어쓴다(Google 은 클라이언트·사용자당 발급 수를 제한하고 오래된 토큰을 무효화한다) | [security-guide](../../docs/backend-development-guide/security-guide.md). 응답·로그·이벤트·분석에 싣지 않는다 |
 | 8 | 인가 `state` | 상태 없는 서명값: `{accountId, expiresAt}` 를 서버 비밀키로 HMAC. 만료 10분. 코드 교환 때 로그인 계정과 `accountId` 가 같아야 한다 | 저장소 없이 CSRF · 다른 계정 콜백을 막는다. 단회 사용은 `state` 가 아니라 인가 코드가 1회용이라는 Google 의 규칙이 보장한다 (nonce 는 저장소 없이는 무의미해 두지 않는다) |
-| 9 | 해제의 뜻 (PR #578 리뷰로 개정) | 해제는 **`DISCONNECTING` 으로 표시한 뒤 요청 안에서 구글 토큰 폐기(`revoke`)까지 끝낸다.** 폐기가 성공(또는 이미 무효)하면 `DISCONNECTED` 로 바꾸고 토큰 · 이메일을 지운다. 폐기가 실패하거나 시간을 넘기면(잠정 5초) `CONNECTED` 로 되돌리고 토큰을 남긴다(해제 실패, 「다시 시도」). `DISCONNECTING` 동안 새 인증 시작과 연동하기는 서버가 409 로 막는다. 폐기할 토큰은 지우기 **전에** 복호화해 메모리에 두고 이벤트에 싣지 않는다 | 해제 직후 같은 계정으로 재연동하면 늦게 실행된 이전 폐기가 새 연결의 권한을 취소할 수 있다(PR #578 리뷰). 폐기를 요청 안에서 끝내고 그동안 새 인증을 막으면 늦게 실행되는 폐기가 없다. 폐기 실패를 무시하던 이전 결정은 #579 PRD 의 「해제 요청 미반영」(연동 유지) 화면과 맞지 않아 바꿨다. 이벤트 페이로드에는 토큰을 싣지 못하므로([domain-events](../domain-events/spec.md)) 이벤트 구독으로는 폐기할 수 없다 |
+| 9 | 해제의 뜻 (PR #578 리뷰로 개정) | 해제는 **`DISCONNECTING` 으로 표시한 뒤 요청 안에서 구글 토큰 폐기(`revoke`)까지 끝낸다.** 폐기가 성공(또는 이미 무효)하면 `DISCONNECTED` 로 바꾸고 토큰 · 이메일을 지운다. **그 밖의 모든 결과(시간 초과(잠정 5초), 연결 끊김, 5xx 등)는 구글이 폐기를 끝냈는지 알 수 없는 것으로 보고 `DISCONNECT_UNCONFIRMED`(해제 결과 미확인)로 둔다.** `CONNECTED` 로 되돌리지 않고 토큰은 남긴다. 이 상태에서는 일정 동기화를 멈추고 새 인증 시작 · 연동하기를 서버가 409 로 막으며 자동 재시도는 하지 않는다. 사용자가 「다시 시도」를 누르면 해제를 다시 요청한다. `DISCONNECTING` 동안도 새 인증 시작과 연동하기는 막는다. 폐기할 토큰은 지우기 **전에** 복호화해 메모리에 두고 이벤트에 싣지 않는다 | 해제 직후 같은 계정으로 재연동하면 늦게 실행된 이전 폐기가 새 연결의 권한을 취소할 수 있다(PR #578 리뷰). 폐기를 요청 안에서 끝내고 그동안 새 인증을 막으면 늦게 실행되는 폐기가 없다. 우리 서버가 기다리는 시간이 끝나도 구글의 폐기 요청까지 취소되는 것은 아니라서, 시간 초과를 「연동 유지」로 확정하면 실제로는 권한이 취소됐는데 화면은 연동 중으로 보이고 폐기된 토큰으로 동기화를 시도한다(PR #578 리뷰, #579 PRD 「권한 취소 결과가 불명확한 경우를 해제 실패로 단정하지 않는다」). 이미 폐기된 토큰을 다시 폐기하면 400(이미 무효)이 와서 성공으로 보므로 다시 시도는 안전하다. 모든 비성공을 미확인으로 묶어, 처리됐는지 알 수 없는 경우를 구분하는 규칙을 따로 두지 않았다. 이벤트 페이로드에는 토큰을 싣지 못하므로([domain-events](../domain-events/spec.md)) 이벤트 구독으로는 폐기할 수 없다 |
 | 10 | 같은 계정 재연동 | `GOOGLE_SUBJECT` 가 같으면 `CALENDAR_ID` · 일정 대응 기록을 재사용한다(응답 `reconnected = true`). 다른 Google 계정이면 옛 캘린더와는 인연을 끊고 새로 만든다(옛 캘린더는 옛 계정에 남는다) | PRD 「같은 Google 계정으로 재연동할 때는 남아 있는 전용 캘린더를 재사용」 |
 | 11 | 연동하기의 처리 방식 (2026-12-01 개정) | **접수 후 비동기로 처리한다.** 요청 안에서는 인가 코드 교환과 계정 확인까지만 하고 202(`PENDING`)로 응답한다. 캘린더 준비와 일정 등록은 접수한 작업이 요청 밖에서 하나씩 이어서 하고, 화면은 `GET` 폴링으로 진행을 본다. 처리 시간 예산과 batch 는 두지 않는다 | #579 PRD: 서버 재시도를 유지하고 재시도 중에는 「처리 중」을 보이며, 요청 시간 초과만으로 실패를 보이지 않는다. 일정을 하나씩 등록해도 Google 한도(사용자당 분당 600건) 안이고, 결정적 일정 ID(결정 6)와 부분 성공 보존(결정 4)으로 재시도가 수렴한다 |
 | 12 | 끝나지 않은 일정의 회차가 삭제·명부 이탈·반 이동 (2026-11-29) | **구글 일정도 지운다.** 해제 때만 일정을 남긴다 | 취소된 회차가 캘린더에 남으면 사용자가 헛걸음한다. PRD 「해제하면 … 일정은 유지」는 해제에 한한 문장이다 |
@@ -60,7 +60,7 @@
 | 15 | 연동 기록 보관 (2026-11-29) | 해제 때 `GOOGLE_EMAIL` 을 비운다(해제 뒤에는 보일 곳이 없다). `GOOGLE_SUBJECT` · `CALENDAR_ID` · 일정 대응 기록은 같은 계정 재연동 재사용을 위해 **탈퇴 때까지** 둔다. **별도 보관 기간과 정리 작업은 두지 않는다** | 남는 것은 식별자와 대응 번호뿐이고 행 수는 사용자 × 회차(1년 상한)로 한정된다. 이메일은 쓰임이 끝나는 해제 시점에 지워 개인정보 보유를 최소화한다. 정리 작업을 새로 만들 이유가 없다 |
 | 16 | OMTM 기대 변화 (2026-11-29) | 서비스 전체의 OMTM 은 정의돼 있지 않고 기존 스펙은 스토리 단위로 「기대 변화」를 적는다. 이 기능은 **연동 사용자의 스터디 회차 출석률 상승을 관찰**한다 (A/B 없음) | [event-status](../event-status/spec.md) · [event-participant](../event-participant/spec.md) 의 「관찰용」 선례. 서비스 OMTM 이 정해지면 그때 바꾼다 |
 | 17 | 작업 구분 (PR #578 리뷰, 개정) | 같은 연동에 여러 작업이 있을 수 있어서(연동하기 직후의 주기 대조, 해제 중인 작업, 재연동 전의 옛 작업) 상태 전이는 이 저장소의 선례대로 **`WHERE STATUS = ?(읽은 상태)` 조건부 갱신**으로 한다. 여기에 **시도 식별자**를 하나 더한다: 연동 시도가 시작될 때 `CONNECT_STARTED_AT` 을 새 값으로 저장하고, 모든 작업은 시작 때 이 값을 들고 다닌다. 완료 · 실패 저장과 `CALENDAR_ID` · 일정 대응 저장은 `WHERE ID = ? AND STATUS = … AND CONNECT_STARTED_AT = ?` 조건부 갱신(대응 저장은 `INSERT … SELECT` 한 문장)이고, 영향 행이 0 이면 그 작업은 응답도 이벤트도 내지 않고 조용히 포기한다. 해제 · 권한 취소 · 실패 복귀는 상태 조건만으로 충분하므로 식별자를 바꾸지 않는다. Google 호출은 트랜잭션 밖에서 하고 저장만 짧은 트랜잭션으로 한다. 임대(잠금) 컬럼과 별도의 시도 번호 컬럼은 두지 않는다 | 상태 조건만으로는 `PENDING → 해제 → 재연동 → 다시 PENDING` 으로 같은 값이 돌아온 경우(옛 작업이 새 시도를 먼저 완료시키는 문제)를 막지 못하고, 이것을 막는 데는 시도마다 바뀌는 값 하나면 된다. 시도 시작 때만 바뀌는 값이라 고칠 곳이 하나뿐이어서 구현 담당이 빠뜨리기 어렵고, 이미 있는 `CONNECT_STARTED_AT`(DATETIME(6))을 재사용해 컬럼을 늘리지 않는다. 일정은 ID 가 결정적이라(결정 6) 작업이 중복 실행돼도 무해해서 임대는 필요 없다. 캘린더 생성만 결정적이지 않아 한 작업만 하게 한다(결정 24). [jpa-guide](../../docs/backend-development-guide/jpa-guide.md) 「외부 API 호출은 트랜잭션 밖에서」와도 맞다 |
-| 18 | 상태 응답 (PR #578 리뷰, #579 PRD) | `GET` 은 `connected` 불리언 대신 `status`(`NOT_CONNECTED` · `PENDING` · `CONNECTED` · `REVOKED` · `FAILED` · `DISCONNECTING`)를 준다. 보조로 `previouslyConnected` · `reconnected` · `actions`(`connect` · `retry` · `disconnect`)를 함께 내린다. 권한 취소는 `status = REVOKED` 로 노출한다 | [#579 PRD 「캘린더 상태 계약」](../../01-planning/stories/crew-joined-studies/PRD.md#캘린더-상태-계약)이 `connected` 하나로 화면을 판정하지 말고 최초 미연동 · 직접 해제 · 권한 취소를 구분하라고 정했다. 지금 가능한 동작은 AGENT.md 「판정은 서버가 내려준다」에 따라 화면이 상태로 다시 계산하지 않고 서버가 `actions` 로 준다 |
+| 18 | 상태 응답 (PR #578 리뷰, #579 PRD) | `GET` 은 `connected` 불리언 대신 `status`(`NOT_CONNECTED` · `PENDING` · `CONNECTED` · `REVOKED` · `FAILED` · `DISCONNECTING` · `DISCONNECT_UNCONFIRMED`)를 준다. 보조로 `previouslyConnected` · `reconnected` · `actions`(`connect` · `retry` · `disconnect`)를 함께 내린다. 권한 취소는 `status = REVOKED` 로 노출한다 | [#579 PRD 「캘린더 상태 계약」](../../01-planning/stories/crew-joined-studies/PRD.md#캘린더-상태-계약)이 `connected` 하나로 화면을 판정하지 말고 최초 미연동 · 직접 해제 · 권한 취소를 구분하라고 정했다. 지금 가능한 동작은 AGENT.md 「판정은 서버가 내려준다」에 따라 화면이 상태로 다시 계산하지 않고 서버가 `actions` 로 준다 |
 | 19 | 재시도 정책 (PR #578 리뷰) | **복구 가능한 오류**(Google 429 · 5xx · 비율 제한 403, 시간 초과, 네트워크 오류)는 `PENDING` 을 유지하고 다음 주기 대조(15분)가 다시 시도한다. **복구 불가 오류**(`invalid_grant` = 권한 철회, 스코프 취소, 비율 제한이 아닌 403)이거나 시작 후 2시간(잠정)을 넘기면 `FAILED` 로 끝내고 토큰을 지운다. 만든 캘린더와 일정 대응은 `FAILED` 뒤에도 남겨 사용자가 「다시 시도」하면 재사용한다. `FAILED` 는 종료 상태라 어떤 작업도 `CONNECTED` 로 바꾸지 못한다 | #579 PRD 가 횟수 · 간격 · 최대 처리 시간을 스펙에서 정하라고 했다. 별도 백오프 스케줄러 없이 기존 15분 주기 대조를 재시도 간격으로 쓰고, 종료는 `CONNECT_STARTED_AT` 기준으로 판정한다. 2시간과 오류 분류는 잠정값이다. 기한을 짧게 잡은 이유: 처리 중에는 사용자에게 보이는 버튼이 없어(#579 PRD) 기한이 길수록 사용자가 막히고, 구글 장애 · 한도 오류는 대부분 2시간 안에 풀리기 때문이다 (15분 간격이면 최대 8번 시도) |
 | 20 | OAuth 클라이언트 (PR #578 리뷰) | 캘린더는 **로그인과 별개의 전용 구글 OAuth 클라이언트**를 쓴다. 설정 키는 로그인과 분리한다(가칭 `GOOGLE_CALENDAR_CLIENT_ID` · `GOOGLE_CALENDAR_CLIENT_SECRET` · `GOOGLE_CALENDAR_REDIRECT_URI`). 코드는 캘린더 전용 어댑터(`GoogleCalendarOAuthClient`)가 이 설정만 읽고, 기존 `GoogleOAuthClient` 와 설정 · 빈을 공유하지 않는다. 로그인 설정과 콜백(`/api/auth/callback`)은 바꾸지 않는다 | 리뷰어 제안: 기존 로그인 설정과 캘린더 설정을 구분해서 관리한다. 로그인은 구글 토큰을 보관하지 않아 분리해도 영향이 없고, 스코프 · 리디렉션 URI · 동의 화면 심사를 로그인과 독립으로 다룰 수 있다. 구글 클라우드 설정과 환경별 등록은 구현 중 BE 담당과 인프라가 정한다 ([미확정 10](#미확정과-결정)) |
 | 21 | 캘린더 존재 확인 (PR #578 리뷰) | 연동 시작 때 `CALENDAR_ID` 가 있으면 **`calendars.get` 으로 캘린더의 존재와 접근 가능 여부를 먼저 확인**한다(200 이면 그대로 쓰고, 404 · 410 이면 새로 만든다). 일정 호출이 404 면 `calendars.get` 으로 구분한다: 캘린더가 있으면 그 일정만 다시 만들고, 없으면 캘린더를 재생성하고 대응 기록을 비운다. 일정 내용이 같아 호출을 생략하는 규칙(`SYNC_HASH`)은 유지하고 주기적인 존재 확인은 하지 않는다. 사용자가 개별 일정만 지운 경우는 내용이 같으면 되살리지 않는다 | 해시가 같으면 구글을 부르지 않아서, 구글에서 캘린더가 지워졌어도 재연동이 완료로 처리될 수 있다. `calendars.get` 은 `calendar.app.created` 로 허용된다(공식 문서). 새 일정이 생기면 404 로 어차피 감지되므로 주기 확인은 비용 대비 이득이 작다. 삭제된 캘린더의 응답 코드는 문서에 없어 404 · 410 을 모두 「없음」으로 본다 ([미확정 10](#미확정과-결정)) |
@@ -115,7 +115,7 @@
 
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
-| status | String | N | 연결 상태. 아래 표의 6개 값. 저장된 `STATUS` 가 없거나 `DISCONNECTED` 면 `NOT_CONNECTED`, 나머지는 같은 이름. 저장된 `DISCONNECTING` 이 `DISCONNECTING_SINCE` 로부터 2분(잠정)을 넘겨 남아 있으면 해제가 중단된 것이라 `CONNECTED` | 계산: `CalendarConnection.statusView()` |
+| status | String | N | 연결 상태. 아래 표의 7개 값. 저장된 `STATUS` 가 없거나 `DISCONNECTED` 면 `NOT_CONNECTED`, 나머지는 같은 이름. 저장된 `DISCONNECTING` 이 `DISCONNECTING_SINCE` 로부터 2분(잠정)을 넘겨 남아 있으면 해제가 중단된 것이라 `DISCONNECT_UNCONFIRMED` | 계산: `CalendarConnection.statusView()` |
 | previouslyConnected | Boolean | N | 한 번이라도 연동을 완료한 적이 있나. 최초 미연동과 직접 해제 뒤를 가른다 (둘 다 연동 전 화면이지만 재연동 판단에 쓴다) | 계산: `CONNECTED_AT IS NOT NULL` |
 | reconnected | Boolean | N | 마지막 연동 시도가 재연동이었나. 완료 화면에서 「추가했어요」와 「다시 연동했어요」를 가른다 | CALENDAR_CONNECTION.ATTEMPT_RECONNECT |
 | googleEmail | String | Y | 연동한 Google 계정 이메일. `status = CONNECTED` 일 때만. **본인 응답에만** 나간다 | CALENDAR_CONNECTION.GOOGLE_EMAIL |
@@ -127,7 +127,7 @@
 | actions | Object | N | 지금 가능한 동작. 화면은 이 값으로 버튼을 그린다 | 계산: `CalendarConnection.actions()` |
 | actions.connect | Boolean | N | 「연동하기」 · 「다시 연동하기」를 그릴까. `status` 가 `NOT_CONNECTED` 또는 `REVOKED` | 계산 |
 | actions.retry | Boolean | N | 실패 안내의 「다시 시도」를 그릴까. `status = FAILED` | 계산 |
-| actions.disconnect | Boolean | N | 「연동 해제」를 그릴까. `status = CONNECTED` | 계산 |
+| actions.disconnect | Boolean | N | 「연동 해제」(미확인 상태에서는 「다시 시도」)를 그릴까. `status` 가 `CONNECTED` 또는 `DISCONNECT_UNCONFIRMED` | 계산 |
 
 > `studies` 는 「스터디 이름 최대 두 개, 세 개 이상이면 외 K개」 문구용이다. 문구는 프론트가 만들고 서버는 목록만 준다.
 > 응답 크기는 참여 스터디 수에 비례하며 `/api/me/studies` 와 같은 급이라 페이징하지 않는다.
@@ -142,8 +142,9 @@
 | `REVOKED` | 연동 후 구글에서 권한 취소를 서버가 확인 | 「Google 캘린더 연결이 끊어졌어요.」와 「다시 연동하기」 | `connect` |
 | `FAILED` | 연동 작업이 복구 불가이거나 재시도 한도를 넘겨 최종 종료 | 연동 실패 안내와 「다시 시도」 | `retry` |
 | `DISCONNECTING` | 해제 처리 중 | 「캘린더 연동을 해제하고 있어요」와 비활성 「해제 중…」 | 없음 |
+| `DISCONNECT_UNCONFIRMED` | 해제를 요청했지만 구글이 폐기를 끝냈는지 확인하지 못함 (시간 초과 · 연결 끊김 · 5xx, 또는 중단된 해제) | 기존 실패 화면에 「연동 해제를 완료했는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.」와 「다시 시도」. 별도 안내 화면은 두지 않는다 | `disconnect` (「다시 시도」) |
 
-`FAILED` 와 `DISCONNECTING` 으로 가는 전이는 [연동하기](#연동하기)와 [연동 해제](#연동-해제)에서 정한다.
+`FAILED` 로 가는 전이는 [연동하기](#연동하기)에서, `DISCONNECTING` · `DISCONNECT_UNCONFIRMED` 로 가는 전이는 [연동 해제](#연동-해제)에서 정한다.
 
 ### Error Responses
 
@@ -165,7 +166,7 @@
 - **Method**: POST
 - **Path**: `/api/me/calendar-connection/authorization`
 - **인증**: 필요 (`@RequireOnboarding`)
-- **설명**: 「연동하기」를 누르면 부른다. `CONNECTED` 면 409 `CALENDAR_ALREADY_CONNECTED`, `PENDING` · `DISCONNECTING` 이면 409 `CALENDAR_OPERATION_IN_PROGRESS` 로 거절해서 해제 처리 중에 새 인증이 시작되지 않게 한다 (결정 9). 콜백(연동하기)도 같은 상태 검사로 막는다 서버가 `state` 를 만들어 Google 동의 화면 주소를 준다. 프론트는 로그인과 같이 **팝업**으로 열고 콜백에서 코드를 받는다 ([auth-flow](../../docs/frontend-development-guide/auth-flow.md))
+- **설명**: 「연동하기」를 누르면 부른다. `CONNECTED` 면 409 `CALENDAR_ALREADY_CONNECTED`, `PENDING` · `DISCONNECTING` · `DISCONNECT_UNCONFIRMED` 이면 409 `CALENDAR_OPERATION_IN_PROGRESS` 로 거절해서 해제 처리 중에 새 인증이 시작되지 않게 한다 (결정 9). 콜백(연동하기)도 같은 상태 검사로 막는다 서버가 `state` 를 만들어 Google 동의 화면 주소를 준다. 프론트는 로그인과 같이 **팝업**으로 열고 콜백에서 코드를 받는다 ([auth-flow](../../docs/frontend-development-guide/auth-flow.md))
 - 본문 없음. 부수효과 없음(저장하지 않는다). 그래도 POST 인 이유: 호출마다 새 `state` 를 만들고, 캐시되면 안 된다
 
 ### Response — 200
@@ -197,7 +198,7 @@
 | 401 | UNAUTHORIZED | |
 | 403 | ONBOARDING_REQUIRED | |
 | 409 | CALENDAR_ALREADY_CONNECTED | 이미 연동 중(`CONNECTED`) |
-| 409 | CALENDAR_OPERATION_IN_PROGRESS | 연동 작업이 진행 중(`PENDING`)이거나 해제 처리 중(`DISCONNECTING`) |
+| 409 | CALENDAR_OPERATION_IN_PROGRESS | 연동 작업이 진행 중(`PENDING`)이거나 해제 처리 중(`DISCONNECTING`)이거나 해제 결과 미확인(`DISCONNECT_UNCONFIRMED`) |
 | 503 | EXTERNAL_SERVICE_ERROR | 캘린더용 구글 OAuth 클라이언트 설정이 없음 (`GOOGLE_CALENDAR_CLIENT_ID/SECRET/REDIRECT_URI` 중 하나라도 비었음. 캘린더 전용 어댑터가 검사한다) |
 
 ---
@@ -227,7 +228,7 @@
 ### 처리 순서
 
 1. `state` 검증 (서명 · 만료 · `accountId` = 로그인 계정). 실패 400 `CALENDAR_AUTHORIZATION_INVALID`
-2. 이 계정의 `CALENDAR_CONNECTION` 행을 읽는다(없으면 만든다. 동시에 두 요청이 만들면 유일 제약을 어긴 쪽을 잡아 409 로 돌려준다). 연동을 시작할 수 있는 상태는 행 없음 · `DISCONNECTED` · `REVOKED` · `FAILED` 뿐이다. `CONNECTED` 면 409 `CALENDAR_ALREADY_CONNECTED`, `PENDING` · `DISCONNECTING` 이면 진행 중인 작업이 있어 409 `CALENDAR_OPERATION_IN_PROGRESS`. 이후 Google 호출은 모두 트랜잭션 밖에서 하고, 상태를 바꾸는 저장만 읽은 상태 조건부 갱신(`WHERE STATUS = ?`)으로 한다. 다른 요청이 먼저 바꿨으면 409 `CALENDAR_OPERATION_IN_PROGRESS` (결정 17)
+2. 이 계정의 `CALENDAR_CONNECTION` 행을 읽는다(없으면 만든다. 동시에 두 요청이 만들면 유일 제약을 어긴 쪽을 잡아 409 로 돌려준다). 연동을 시작할 수 있는 상태는 행 없음 · `DISCONNECTED` · `REVOKED` · `FAILED` 뿐이다. `CONNECTED` 면 409 `CALENDAR_ALREADY_CONNECTED`, `PENDING` · `DISCONNECTING` · `DISCONNECT_UNCONFIRMED` 이면 진행 중인 작업이 있거나 해제 결과 확인이 필요해 409 `CALENDAR_OPERATION_IN_PROGRESS`. 이후 Google 호출은 모두 트랜잭션 밖에서 하고, 상태를 바꾸는 저장만 읽은 상태 조건부 갱신(`WHERE STATUS = ?`)으로 한다. 다른 요청이 먼저 바꿨으면 409 `CALENDAR_OPERATION_IN_PROGRESS` (결정 17)
 3. 코드 → 토큰 교환(캘린더용 클라이언트, 결정 20). 응답의 허용된 스코프에 `calendar.app.created` 가 **없으면** 400 `CALENDAR_SCOPE_MISSING` (동의 화면에서 캘린더 체크만 끈 경우. 프론트는 거절과 같은 문구). **이 단계까지는 DB 에 아무것도 쓰지 않는다** (결정 23)
 4. 계정 확인: 기존 `GoogleOAuthClient` 처럼 `openid email` 의 userinfo 로 `GOOGLE_SUBJECT` · `GOOGLE_EMAIL` 을 얻는다(DB 쓰기 없음). 그다음 **한 트랜잭션**으로, 읽은 상태가 그대로일 때만(`WHERE STATUS = ?(읽은 상태)`) 저장한다: 리프레시 토큰(암호화), `GOOGLE_SUBJECT`, `GOOGLE_EMAIL`, `STATUS = PENDING`, `CONNECT_STARTED_AT = now`(이번 시도의 식별자, 결정 17), `ATTEMPT_RECONNECT`(처리 시작 때 `CONNECTED_AT` 이 있었고 `GOOGLE_SUBJECT` 가 저장된 값과 같으면 true). 저장된 `GOOGLE_SUBJECT` 와 다른 계정이면 같은 트랜잭션에서 옛 대응 기록을 지우고 `CALENDAR_ID` 를 비운다 (결정 10 · 23). 계정 확인에 실패하면 새 토큰만 덮어쓴 상태를 남기지 않고 기존 연동 정보를 그대로 둔다. 저장한 토큰은 작업이 중단돼도 주기 대조가 이어서 끝낼 수 있게 한다. **여기까지가 요청 안에서 하는 일이다. 요청은 202 로 끝나고, 5번부터는 접수한 작업이 요청 밖에서 이어서 한다** (즉시 시작하고, 끝나지 않으면 주기 대조가 이어받는다)
 5. 전용 캘린더: `CALENDAR_ID` 가 있으면 먼저 `calendars.get` 으로 존재와 접근 가능 여부를 확인한다. 200 이면 그대로 쓰고, 404 · 410 이면 캘린더가 지워진 것이라 대응 기록을 비우고 새로 만든다. `CALENDAR_ID` 가 없으면 `calendars.insert`(이름 ‘StudyClub’)로 만든다. **캘린더를 만들거나 다시 만드는 작업은 같은 연결에서 한 번에 하나뿐이다** (결정 24): 만들기 전에 생성을 선점하고, 선점하지 못한 작업은 저장된 `CALENDAR_ID` 를 다시 읽어 쓰고 아직 없으면 이번 주기를 건너뛴다. 응답을 받으면 **즉시 `CALENDAR_ID` 를 저장**한다(단독 짧은 트랜잭션, 시도 식별자 조건부, 실패하면 메모리의 ID 로 다시 저장). 요청을 보낸 뒤 응답을 받지 못했다면 구글에 만들어졌을 수 있어 재시도 때 같은 이름의 캘린더가 하나 더 생길 수 있고, 응답은 받았지만 DB 저장 전에 서버가 중단돼 ID 를 잃는 경우도 같다. 막을 수 없는 한계로 두고, 사용자가 구글에서 직접 지울 수 있다 (결정 22). 일정 호출이 404 를 받으면 다시 `calendars.get` 으로 구분한다: 200 이면 그 일정만 없는 것이라 그 일정만 다시 만들고(결정적 ID 로 insert, 409 면 patch), 404 · 410 이면 캘린더가 지워진 것이라 새로 만들고 대응 기록을 비운 뒤 처음부터 등록한다 (결정 21). `calendars.get` 은 `calendar.app.created` 로 허용된다(공식 문서). 삭제된 캘린더의 응답 코드는 문서에 없어 404 · 410 을 모두 「없음」으로 본다. 그 밖의 오류(429 · 5xx · 시간 초과)는 복구 가능한 오류다 (결정 19)
@@ -257,7 +258,7 @@
 | 401 | UNAUTHORIZED | | 세션 만료 처리(기존) |
 | 403 | ONBOARDING_REQUIRED | | |
 | 409 | CALENDAR_ALREADY_CONNECTED | 이미 연동 중(`CONNECTED`) | 연동 상태를 다시 읽어 「연동 중」 화면 |
-| 409 | CALENDAR_OPERATION_IN_PROGRESS | 같은 연동의 작업이 진행 중(`PENDING`)이거나 해제 처리 중(`DISCONNECTING`), 또는 동시에 행을 만들거나 상태를 바꾼 두 요청 중 진 쪽 | 연동 상태를 다시 읽어 처리 중 화면 |
+| 409 | CALENDAR_OPERATION_IN_PROGRESS | 같은 연동의 작업이 진행 중(`PENDING`)이거나 해제 처리 중(`DISCONNECTING`) · 해제 결과 미확인(`DISCONNECT_UNCONFIRMED`), 또는 동시에 행을 만들거나 상태를 바꾼 두 요청 중 진 쪽 | 연동 상태를 다시 읽어 처리 중 화면 |
 | 503 | EXTERNAL_SERVICE_ERROR | Google 오류 · 할당량 (인가 코드 교환 · 계정 확인 단계). 작업이 시작되지 않았고 DB 변경이 없다 ([미확정 12](#미확정과-결정)) | 「캘린더를 연동하지 못했어요」 + 「다시 시도」 |
 
 ### 프론트엔드 사용처
@@ -277,13 +278,13 @@
 
 ### 처리
 
-1. 읽은 상태가 `CONNECTED` 가 아니면 해제를 시작하지 않는다. `PENDING` 이거나 2분(잠정) 안의 `DISCONNECTING` 이면 409 `CALENDAR_OPERATION_IN_PROGRESS`. 행이 없거나 `DISCONNECTED` · `REVOKED` · `FAILED` 면 변경 없이 200 (멱등). 2분(잠정)을 넘겨 남은 `DISCONNECTING` 은 중단된 해제라 `CONNECTED` 로 취급한다
-2. **짧은 트랜잭션**: `UPDATE … SET STATUS = 'DISCONNECTING', DISCONNECTING_SINCE = now WHERE ID = ? AND STATUS = 'CONNECTED'`. 영향 행이 0 이면 다른 요청이 먼저 바꾼 것이라 409. 이 표시 뒤로 새 인증 시작과 연동하기(콜백)는 다른 탭에서도 409 로 막힌다 (결정 9). 상태가 `CONNECTED` 가 아니게 되므로 진행 중인 대조는 다음 저장에서 폐기된다 (결정 17). **토큰은 복호화해 메모리에 둔다**
+1. 읽은 상태가 `CONNECTED` 또는 `DISCONNECT_UNCONFIRMED` 일 때만 해제를 시작한다. `PENDING` 이거나 2분(잠정) 안의 `DISCONNECTING` 이면 409 `CALENDAR_OPERATION_IN_PROGRESS`. 행이 없거나 `DISCONNECTED` · `REVOKED` · `FAILED` 면 변경 없이 200 (멱등). 2분(잠정)을 넘겨 남은 `DISCONNECTING` 은 중단된 해제라 `DISCONNECT_UNCONFIRMED` 로 취급한다 (폐기가 이미 끝났을 수 있다)
+2. **짧은 트랜잭션**: `UPDATE … SET STATUS = 'DISCONNECTING', DISCONNECTING_SINCE = now WHERE ID = ? AND STATUS IN ('CONNECTED', 'DISCONNECT_UNCONFIRMED')`. 영향 행이 0 이면 다른 요청이 먼저 바꾼 것이라 409. 이 표시 뒤로 새 인증 시작과 연동하기(콜백)는 다른 탭에서도 409 로 막힌다 (결정 9). 상태가 `CONNECTED` 가 아니게 되므로 진행 중인 대조는 다음 저장에서 폐기된다 (결정 17). **토큰은 복호화해 메모리에 둔다**
 3. 트랜잭션 밖에서 메모리의 토큰으로 구글 폐기(`revoke`)를 **이 요청 안에서** 부른다 (제한 시간 잠정 5초). 응답 200 이거나 이미 무효인 토큰(400)이면 성공으로 본다. 토큰은 메서드 인자로만 넘기고 이벤트 · 로그에 싣지 않는다
 4. **성공**: 짧은 트랜잭션으로 `WHERE STATUS = 'DISCONNECTING'` 일 때 `STATUS = DISCONNECTED`, `DISCONNECTED_AT = now` 로 바꾸고 `DISCONNECTING_SINCE` · 리프레시 토큰 · `GOOGLE_EMAIL` 을 비운다. `CALENDAR_ID` · `GOOGLE_SUBJECT` · 일정 대응 기록은 **남긴다** (같은 계정 재연동 재사용용). 영향 행이 1 일 때만 커밋 뒤 `calendar.disconnected` 를 발행하고 200 을 돌려준다
-5. **실패**(폐기 오류 · 시간 초과): 같은 조건으로 `STATUS = CONNECTED` 로 되돌리고 `DISCONNECTING_SINCE` 를 비운다. 토큰은 그대로다. 503 `EXTERNAL_SERVICE_ERROR` 를 돌려주고 연동은 유지된다 (#579 PRD 「해제 요청 미반영」). 사용자는 「다시 시도」로 해제를 다시 요청한다
+5. **그 밖의 결과**(시간 초과 · 연결 끊김 · 5xx 등, 구글이 폐기를 끝냈는지 알 수 없음): `WHERE STATUS = 'DISCONNECTING'` 일 때 `STATUS = DISCONNECT_UNCONFIRMED` 로 바꾸고 토큰은 그대로 둔다. **`CONNECTED` 로 되돌리지 않는다.** 503 `CALENDAR_DISCONNECT_UNCONFIRMED` 를 돌려준다. 화면은 기존 실패 화면에 「연동 해제를 완료했는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.」를 보이고 자동 재시도는 없다. 결과가 확인될 때까지 일정 동기화는 멈추고 새 연동은 막는다. 사용자는 「다시 시도」로 해제를 다시 요청한다(이미 폐기됐다면 재폐기가 400 이라 성공으로 보고 `DISCONNECTED` 가 된다)
 
-폐기를 요청 안에서 끝내므로 **늦게 실행되는 이전 폐기 작업이 없다.** 프로세스가 폐기 성공 뒤 저장 전에 죽으면 `DISCONNECTING` 이 남고, 2분(잠정) 뒤 `CONNECTED` 로 취급한다. 그 토큰은 이미 폐기됐으므로 다음 호출이 `invalid_grant` 를 받아 `REVOKED` 가 되고, 사용자는 「다시 연동하기」로 복구한다. `DISCONNECTING` 은 주기 대조 대상이 아니다.
+폐기를 요청 안에서 끝내므로 **늦게 실행되는 이전 폐기 작업이 없다.** 프로세스가 폐기 성공 뒤 저장 전에 죽으면 `DISCONNECTING` 이 남고, 2분(잠정) 뒤 `DISCONNECT_UNCONFIRMED` 로 취급한다. 사용자가 「다시 시도」를 누르면 이미 폐기된 토큰의 재폐기가 400(이미 무효)이라 성공으로 보고 `DISCONNECTED` 가 된다. `DISCONNECTING` 과 `DISCONNECT_UNCONFIRMED` 는 주기 대조 대상이 아니다.
 
 구글 문서는 폐기가 완전히 반영되기까지 시간이 걸릴 수 있다고 하고, 같은 계정의 새 토큰에 미치는 영향은 문서에 없다. 해제 직후 같은 계정으로 재연동하는 경우를 구현 때 실제 계정으로 확인한다 ([미확정 10](#미확정과-결정)). 근거 없는 재연동 대기 시간은 두지 않는다.
 
@@ -304,7 +305,7 @@
 | 401 | UNAUTHORIZED | | 세션 만료 처리(기존) |
 | 403 | ONBOARDING_REQUIRED | | |
 | 409 | CALENDAR_OPERATION_IN_PROGRESS | `PENDING` 이거나 해제가 이미 진행 중(`DISCONNECTING`), 또는 동시에 상태를 바꾼 요청에 짐 | 상태를 다시 읽어 해당 화면 |
-| 503 | EXTERNAL_SERVICE_ERROR | 구글 폐기 실패 · 시간 초과. 연동은 `CONNECTED` 로 유지된다 | 「캘린더 연동을 해제하지 못했어요」 + 「다시 시도」 (처리 중 화면으로 돌아간다) |
+| 503 | CALENDAR_DISCONNECT_UNCONFIRMED | 구글 폐기가 시간 초과 · 연결 끊김 · 5xx 등으로 끝났는지 알 수 없음. `DISCONNECT_UNCONFIRMED` 가 되고 토큰은 남는다 | 「연동 해제를 완료했는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.」 + 「다시 시도」 |
 
 ---
 
@@ -345,19 +346,19 @@
 |---|---|---|---|
 | ID | BIGINT PK | N | |
 | ACCOUNT_ID | BIGINT | N | → ACCOUNT. **UNIQUE**. FK 없음(애그리거트 밖, 인덱스만) |
-| STATUS | VARCHAR(16) | N | `PENDING`(연동하기가 끝나지 않음, 토큰 보유) · `CONNECTED` · `DISCONNECTED` · `REVOKED` · `FAILED`(연동 작업 최종 종료) · `DISCONNECTING`(해제 처리 중) |
+| STATUS | VARCHAR(32) | N | `PENDING`(연동하기가 끝나지 않음, 토큰 보유) · `CONNECTED` · `DISCONNECTED` · `REVOKED` · `FAILED`(연동 작업 최종 종료) · `DISCONNECTING`(해제 처리 중) · `DISCONNECT_UNCONFIRMED`(해제 결과 미확인, 토큰 보유) |
 | GOOGLE_SUBJECT | VARCHAR(255) | Y | Google `sub` (OpenID 가 최대 255자까지 허용) |
 | GOOGLE_EMAIL | VARCHAR(320) | Y | 연동한 계정 이메일. 연동 중에만 값이 있고 해제 때 비운다. PII. 응답은 본인에게만, 로그·이벤트·분석에는 싣지 않는다 (필요하면 `maskEmail`) |
 | CALENDAR_ID | VARCHAR(255) | Y | 전용 캘린더 ID |
 | CALENDAR_CREATING_SINCE | DATETIME(6) | Y | 캘린더 생성 · 재생성을 선점한 시각(참고 안, 결정 24). 비어 있거나 2분(잠정)을 넘기면 다른 작업이 선점할 수 있다. 생성 응답을 저장할 때 비운다. 방식은 구현 담당이 달리 정해도 된다 |
-| REFRESH_TOKEN_ENC | VARBINARY(1024) | Y | AES-256-GCM 암호문. `PENDING` · `CONNECTED` 일 때만 값이 있다 |
+| REFRESH_TOKEN_ENC | VARBINARY(1024) | Y | AES-256-GCM 암호문. `PENDING` · `CONNECTED` · `DISCONNECTING` · `DISCONNECT_UNCONFIRMED` 일 때만 값이 있다 |
 | ENC_KEY_ID | VARCHAR(16) | Y | 암호화 키 번호 (키 교체용) |
 | CONNECTED_AT | DATETIME(6) | Y | 마지막으로 `CONNECTED` 가 된 시각. 한 번도 안 됐으면 null |
 | DISCONNECTED_AT | DATETIME(6) | Y | |
 | CONNECT_COUNT | INT | N | 연동 성공 횟수 (분석 `insert_id` 용). 기본 0 |
 | CONNECT_STARTED_AT | DATETIME(6) | Y | 연동 시도가 시작된 시각이자 **시도 식별자**. 시도가 시작될 때마다 새 값으로 저장하고, 작업은 시작 때 이 값을 들고 다니며 완료 · 실패 · 일정 대응 저장은 이 값과 상태가 그대로일 때만 반영된다 (결정 17). 재시도 기한(2시간, 잠정) 판정 기준이기도 하다 |
 | ATTEMPT_RECONNECT | BOOLEAN | N | 마지막 연동 시도가 재연동인가. 연동 시도가 시작될 때 정한다. 기본 false |
-| DISCONNECTING_SINCE | DATETIME(6) | Y | 해제 처리 중이 시작된 시각. 2분(잠정)을 넘겨 남아 있으면 중단된 해제로 보고 `CONNECTED` 로 취급한다 (결정 9) |
+| DISCONNECTING_SINCE | DATETIME(6) | Y | 해제 처리 중이 시작된 시각. 2분(잠정)을 넘겨 `DISCONNECTING` 으로 남아 있으면 중단된 해제로 보고 `DISCONNECT_UNCONFIRMED` 로 취급한다 (결정 9) |
 | LAST_SYNCED_AT | DATETIME(6) | Y | |
 | LAST_ERROR_CODE | VARCHAR(40) | Y | 마지막 실패의 분류 코드만 |
 | CREATED_AT · UPDATED_AT | | N | `BaseEntity` |
@@ -441,7 +442,7 @@ ops 알림은 보내지 않는다 (결정 14). 연속 실패가 문제가 되면
 
 ## 테스트 (구현 때 기준)
 
-- 통합: 연동 접수(202, `PENDING`) 뒤 완료(신규 · 재연동) / `state` 변조·만료·다른 계정 → 400 / 스코프 누락 → 400 / 이미 연동 → 409 / Google 5xx·429 는 `PENDING` 을 유지하고 만든 일정을 보존 → **재시도가 같은 일정을 중복 생성하지 않음** / 해제 멱등(연동 중이 아니면 변경 없이 200) / **`PENDING` 의 토큰 보존, 주기 대조가 끝내면 `CONNECTED` 로 올라가고 `calendar.connected` 가 한 번만 나감 / 복구 불가 오류 · 2시간 초과는 `FAILED` 이고 이후 자동 완료되지 않음 / 인가 코드 교환 · 계정 확인 단계의 실패는 503 이고 DB 변경이 없음(다른 계정으로 전환하던 중이어도 기존 연동 정보가 그대로 유지됨)** / 경합(해제 중 완료 저장, 재연동 뒤 이전 작업의 완료 저장, 연동하기 두 개)에서 늦은 작업은 `CONNECTED` 로 바꾸지 못하고 이벤트도 내지 않음 / 해제 때 폐기 호출이 이 요청 안에서 메모리 토큰으로 가고 이벤트에는 토큰이 없음 / 폐기 실패 · 시간 초과는 503 이고 `CONNECTED` 가 유지됨 / `DISCONNECTING` 중 인증 시작 · 연동하기는 409 / 중단된 `DISCONNECTING` 은 `CONNECTED` 로 취급됨 / `GET` 이 상태별로 `status` · `actions` 를 올바르게 내리고 `NOT_CONNECTED` 와 `REVOKED` 를 구분함 / 재연동 때 캘린더가 지워져 있으면 재생성하고 일정을 모두 다시 등록함 / 일정 호출 404 는 `calendars.get` 으로 구분함(캘린더 있음: 그 일정만 재생성, 없음: 캘린더 재생성과 대응 기록 비움) / 캘린더 생성 응답 직후 `CALENDAR_ID` 저장 실패는 메모리의 ID 로 다시 저장함 / 같은 연동에서 두 작업이 동시에 캘린더가 없는 상태를 읽어도 캘린더는 한 번만 생성됨(선점 경합) / 401 · 403 / 남의 연동이 보이지 않음
+- 통합: 연동 접수(202, `PENDING`) 뒤 완료(신규 · 재연동) / `state` 변조·만료·다른 계정 → 400 / 스코프 누락 → 400 / 이미 연동 → 409 / Google 5xx·429 는 `PENDING` 을 유지하고 만든 일정을 보존 → **재시도가 같은 일정을 중복 생성하지 않음** / 해제 멱등(연동 중이 아니면 변경 없이 200) / **`PENDING` 의 토큰 보존, 주기 대조가 끝내면 `CONNECTED` 로 올라가고 `calendar.connected` 가 한 번만 나감 / 복구 불가 오류 · 2시간 초과는 `FAILED` 이고 이후 자동 완료되지 않음 / 인가 코드 교환 · 계정 확인 단계의 실패는 503 이고 DB 변경이 없음(다른 계정으로 전환하던 중이어도 기존 연동 정보가 그대로 유지됨)** / 경합(해제 중 완료 저장, 재연동 뒤 이전 작업의 완료 저장, 연동하기 두 개)에서 늦은 작업은 `CONNECTED` 로 바꾸지 못하고 이벤트도 내지 않음 / 해제 때 폐기 호출이 이 요청 안에서 메모리 토큰으로 가고 이벤트에는 토큰이 없음 / 폐기 시간 초과 · 모호한 실패는 503 이고 `DISCONNECT_UNCONFIRMED` 가 되며 `CONNECTED` 로 복귀하지 않음 / `DISCONNECTING` · `DISCONNECT_UNCONFIRMED` 중 동기화 제외, 인증 시작 · 연동하기는 409 / 미확인 상태에서 「다시 시도」의 재폐기(400 이미 무효)는 `DISCONNECTED` 가 됨 / 중단된 `DISCONNECTING` 은 `DISCONNECT_UNCONFIRMED` 로 취급됨 / `GET` 이 상태별로 `status` · `actions` 를 올바르게 내리고 `NOT_CONNECTED` 와 `REVOKED` 를 구분함 / 재연동 때 캘린더가 지워져 있으면 재생성하고 일정을 모두 다시 등록함 / 일정 호출 404 는 `calendars.get` 으로 구분함(캘린더 있음: 그 일정만 재생성, 없음: 캘린더 재생성과 대응 기록 비움) / 캘린더 생성 응답 직후 `CALENDAR_ID` 저장 실패는 메모리의 ID 로 다시 저장함 / 같은 연동에서 두 작업이 동시에 캘린더가 없는 상태를 읽어도 캘린더는 한 번만 생성됨(선점 경합) / 401 · 403 / 남의 연동이 보이지 않음
 - 단위: 목표 집합 계산(상태 · 반 · 종료 전 경계 `SCHEDULED_AT + 1시간`) · 제목 조립(킥오프 · 중복 문구) · 해시가 같으면 Google 호출 없음 · 대조의 `D − L` / `D ∩ L` / `L − D` · 토큰 암복호화(키 교체) · `state` 서명
 - Google 은 실제로 부르지 않는다. 어댑터 경계에서 대역으로 바꾼다
 - 사용자 동작이 바뀌는 PR 이라 **prober 테스트 케이스**를 PR 에 같이 올린다 (AGENT.md 개발 규칙 5)
@@ -458,7 +459,7 @@ ops 알림은 보내지 않는다 (결정 14). 연속 실패가 문제가 되면
 | 2 | 끝나지 않은 일정의 삭제·이탈·반 이동 | **결정됨** | 결정 12. 구글 일정도 지운다. PRD 에는 `crew-joined-studies` §1-2 「정책」에 한 줄 더한다 (구현 PR) |
 | 3 | C 일정의 설명·장소·언어 | **결정됨** | 결정 13 |
 | 4 | 반영 지연·주기·ops 알림 | **결정됨**(잠정) | 결정 14 |
-| 5 | 해제 때 Google 토큰 폐기 실패 | **결정됨** | 결정 9. 폐기가 실패하거나 시간을 넘기면 해제 실패로 보고 연동을 유지한다 (#579 PRD 「해제 요청 미반영」) |
+| 5 | 해제 때 Google 토큰 폐기 실패 | **결정됨** | 결정 9. 폐기가 성공하지 않으면 「해제 결과 미확인」으로 두고 연동 유지로 확정하지 않는다. 다시 시도는 사용자가 한다 (#579 PRD 「권한 취소 결과가 불명확한 경우를 해제 실패로 단정하지 않는다」, PR #578 리뷰) |
 | 6 | 권한 취소 뒤 안내 | **결정됨** | 결정 18. `GET` 이 `status = REVOKED` 로 구분해 내리고 화면은 연결 끊김 안내와 「다시 연동하기」를 보인다 (#579 PRD). 반영 지연은 최대 15분 |
 | 7 | 연동 기록 보관 기간 | **결정됨** | 결정 15. 기간을 두지 않는다. 해제 때 이메일을 비우고 나머지는 탈퇴 때까지. 개인정보처리방침에 Google 계정 연동 항목이 들어가는지는 법무·기획 확인 (data-retention 스펙도 처리방침 개정은 범위 밖으로 두었다) |
 | 8 | 행사 버튼 노출 판정 | **결정됨** | 서버 필드 `myRegistration.canAddToCalendar` ([행사 한 건 저장](#행사-한-건-저장-a-새-api-없음)). event-registration 스펙 · PRD 반영 완료 |
