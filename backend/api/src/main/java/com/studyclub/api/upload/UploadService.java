@@ -313,26 +313,26 @@ public class UploadService {
                             + "/"
                             + UUID.randomUUID()
                             + sourceKey.get().substring(sourceKey.get().lastIndexOf('.'));
-            org.springframework.transaction.support.TransactionSynchronizationManager
-                    .registerSynchronization(
-                            new org.springframework.transaction.support
-                                    .TransactionSynchronization() {
-                                @Override
-                                public void afterCompletion(int status) {
-                                    if (status == STATUS_ROLLED_BACK)
-                                        deleteFileQuietly(destination, key);
-                                }
-                            });
-            destination.put(key, bytes, original.getContentType());
+            // PENDING 행은 복제 트랜잭션이 실패해도 정리 배치가 찾을 수 있어야 한다.
             StorageObject copy =
-                    repository.save(
-                            new StorageObject(
-                                    accountId,
-                                    StoragePurpose.STUDY_THUMBNAIL,
-                                    destination.provider(),
-                                    key,
-                                    original.getContentType(),
-                                    bytes.length));
+                    newTransaction.execute(
+                            status ->
+                                    repository.save(
+                                            new StorageObject(
+                                                    accountId,
+                                                    StoragePurpose.STUDY_THUMBNAIL,
+                                                    destination.provider(),
+                                                    key,
+                                                    original.getContentType(),
+                                                    bytes.length)));
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            if (status == STATUS_ROLLED_BACK) deleteQuietly(copy);
+                        }
+                    });
+            destination.put(key, bytes, original.getContentType());
             return publicUrl(attach(copy.getId(), accountId, StoragePurpose.STUDY_THUMBNAIL, now));
         }
         throw new BusinessException(ErrorCode.INVALID_INPUT, "관리 저장소의 썸네일만 복제할 수 있습니다.");

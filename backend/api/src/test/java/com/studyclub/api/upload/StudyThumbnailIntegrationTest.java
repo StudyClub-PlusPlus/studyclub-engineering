@@ -138,10 +138,42 @@ class StudyThumbnailIntegrationTest {
                                         status -> {
                                             studyService.create(copier, request, SEOUL);
                                             assertThat(stored.keySet()).hasSize(2);
+                                            String copyKey =
+                                                    stored.keySet().stream()
+                                                            .filter(
+                                                                    key ->
+                                                                            !sourceKeys.contains(
+                                                                                    key))
+                                                            .findFirst()
+                                                            .orElseThrow();
+                                            org.mockito.Mockito.doThrow(
+                                                            new IllegalStateException(
+                                                                    "storage unavailable"))
+                                                    .doAnswer(
+                                                            invocation -> {
+                                                                stored.remove(copyKey);
+                                                                return null;
+                                                            })
+                                                    .when(storage)
+                                                    .delete(copyKey);
                                             throw new IllegalStateException("force rollback");
                                         }))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(studyRepository.count()).isEqualTo(studyCount);
+        assertThat(stored.keySet()).hasSize(2);
+        String pendingCopyKey =
+                stored.keySet().stream()
+                        .filter(key -> !sourceKeys.contains(key))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(
+                        storageObjectRepository
+                                .findByObjectKey(pendingCopyKey)
+                                .orElseThrow()
+                                .getStatus())
+                .isEqualTo(StorageObjectStatus.PENDING);
+        uploadService.cleanUp(Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(storageObjectRepository.findByObjectKey(pendingCopyKey)).isEmpty();
         assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
 
         Long copyId = studyService.create(copier, request, SEOUL);

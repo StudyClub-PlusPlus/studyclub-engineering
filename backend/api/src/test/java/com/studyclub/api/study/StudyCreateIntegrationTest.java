@@ -53,6 +53,42 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    void preservesLegacyArrayQuestionOrderAndDefinitions() {
+        Map<String, Object> body =
+                new HashMap<>(Map.of("title", "배열 원본", "oneLineSummary", "소개", "category", "DATA"));
+        var source =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        String sourcePath = source.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(sourcePath.substring(sourcePath.lastIndexOf('/') + 1));
+        String questions =
+                """
+                [{"id":"choice","type":"RADIO","label":"선택","required":true,"options":["A","B"]},
+                 {"id":"reason","type":"TEXTAREA","label":"이유","required":false}]
+                """;
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'ENDED', APPLICATION_FORM = ? WHERE ID = ?",
+                questions,
+                sourceId);
+
+        body.put("sourceStudyId", sourceId);
+        body.put("recruitDeadline", Instant.now().plusSeconds(86_400).toString());
+        var copied =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String copyPath = copied.getHeaders().getLocation().getPath();
+        long copyId = Long.parseLong(copyPath.substring(copyPath.lastIndexOf('/') + 1));
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        assertThat(
+                        mapper.readTree(
+                                        studyRepository
+                                                .findById(copyId)
+                                                .orElseThrow()
+                                                .getApplicationForm())
+                                .get("questions"))
+                .isEqualTo(mapper.readTree(questions));
+    }
+
+    @Test
     void copiesOnlyQuestionsAndRequiresDeadlineForCopy() {
         var source =
                 rest.postForEntity(

@@ -265,7 +265,8 @@ public class StudyApplicationFormService {
     public void copyQuestions(Study source, Study destination) {
         String raw = source.getApplicationForm();
         if (raw == null || raw.isBlank()) return;
-        JsonNode questions = jsonNodeOf(raw).get("questions");
+        JsonNode form = jsonNodeOf(raw);
+        JsonNode questions = form.isArray() ? form : form.get("questions");
         if (questions != null && questions.isArray() && !questions.isEmpty()) {
             destination.replaceApplicationForm(
                     objectMapper.writeValueAsString(java.util.Map.of("questions", questions)));
