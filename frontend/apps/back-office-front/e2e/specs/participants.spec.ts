@@ -386,8 +386,8 @@ for (const tab of ['info', 'form'] as const) {
   });
 }
 
-test('원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({ page, context }) => {
-  const detail = { ...study, status: 'ENDED' as const };
+test('운영 종료(CLOSED) 원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'CLOSED' as const, recruitStatus: 'RECRUIT_CLOSED' as const };
   await mockParticipants(context, undefined, detail);
   await page.goto('/studies/20?tab=info');
   const copy = page.getByRole('button', { name: '스터디 복제' });
