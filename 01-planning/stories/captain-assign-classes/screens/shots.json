@@ -65,7 +65,7 @@
     {
       "story": "captain-assign-classes",
       "name": "availability-mobile",
-      "title": "모바일 — 요일 7열이라 칸판은 화면에 맞고, 명단 표는 가로로 민다",
+      "title": "모바일 — 요일 7열이라 표는 화면에 맞고, 명단 표는 가로로 민다",
       "path": "/proto/console/studies/1",
       "viewport": "mobile",
       "click": [

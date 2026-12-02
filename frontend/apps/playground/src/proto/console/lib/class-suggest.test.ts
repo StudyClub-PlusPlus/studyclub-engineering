@@ -82,7 +82,7 @@ test('주말반 기본 시각은 10시', () => {
   );
 });
 
-test('5명이 안 되는 희망 요일 묶음은 가까운 반에 합친다 — 그 크루는 반 시각에 맞지 않는다', () => {
+test('5명이 안 되는 참여 가능 요일 묶음은 가까운 반에 합친다 — 그 크루는 반 시각에 맞지 않는다', () => {
   const r = run([...crew('m', 10, ['mon']), ...crew('s', 2, ['sat'])]);
   assert.equal(r.classes.length, 1);
   assert.deepEqual(sizes(r), [12]);
@@ -103,7 +103,7 @@ test('신청자가 5명 미만이면 반 하나로 편성한다', () => {
   assert.deepEqual(sizes(r), [3]);
 });
 
-test('요일을 고르지 않은 크루는 배정 못 함 — 이유 noDays', () => {
+test('요일을 고르지 않은 크루는 미배정 — 이유 noDays', () => {
   const r = run([...crew('k', 5, ['mon']), { id: 'x', name: 'x', days: [], timeZone: KST }]);
   assert.deepEqual(r.unassigned, [{ id: 'x', reason: 'noDays' }]);
 });
@@ -169,18 +169,30 @@ test('시각이 정해진 기본반은 후보 반이다 — 맞는 크루는 기
   assert.equal(r.unassigned.length, 0);
 });
 
-test('갈 곳 없는 5명 미만 반은 자동이어도 없애지 않는다 — 동시 스터디의 미국 크루 4명', () => {
-  const r = run([...crew('k', 7, ['tue']), ...crew('p', 4, ['tue'], PT)], { zones: [KST, PT] });
+test('자동이면 갈 반이 없는 크루의 5명 미만 반도 합친다 — 동시 스터디의 미국 크루 4명은 한국 반에, 「시간 확인 필요」', () => {
+  const people = [...crew('k', 7, ['tue']), ...crew('p', 4, ['tue'], PT)];
+  const r = run(people, { zones: [KST, PT] });
   assert.deepEqual(
     r.classes.map((c) => [c.days, c.time, c.zone]),
-    [
-      [[1], '20:00', KST],
-      [[1], '20:00', PT],
-    ],
+    [[[1], '20:00', KST]],
   );
-  assert.deepEqual(sizes(r), [7, 4]);
+  assert.deepEqual(sizes(r), [11]);
   assert.equal(r.unassigned.length, 0);
-  assert.equal(r.merged, 0);
+  assert.equal(
+    fitStatus(
+      people.find((c) => c.id === 'p1')!,
+      r.classes[0]!,
+      now,
+    ),
+    'unreachable',
+  );
+  // 캡틴이 반 개수를 2개로 정하면 합치지 않는다
+  const two = run(people, { zones: [KST, PT], count: 2 });
+  assert.deepEqual(
+    two.classes.map((c) => c.zone),
+    [KST, PT],
+  );
+  assert.deepEqual(sizes(two), [7, 4]);
 });
 
 test('미국 스터디 — 서부 · 동부 크루가 모두 되는 평일 시각을 고른다 (PT 19시 = ET 22시)', () => {
@@ -203,7 +215,6 @@ test('반을 못 받은 크루를 먼저 가까운 반에 붙인 뒤 5명 미만
     [['A반', [0], '20:00']],
   );
   assert.deepEqual(sizes(r), [10]);
-  assert.equal(r.merged, 1);
 });
 
 test('다시 돌릴 때 — 반 개수는 기존 반을 포함해 세서, 같은 시각의 반을 겹쳐 만들지 않는다', () => {
@@ -222,27 +233,27 @@ test('다시 돌릴 때 — 반 개수는 기존 반을 포함해 세서, 같은
   assert.equal(r.recommended, 2);
 });
 
-test('반 시각 표시 — 고르지 않은 요일과, 고른 요일이지만 가능 시간 밖을 나눈다', () => {
+test('반 시각 표시 — 가능 요일이 아닌 날 · 가능 요일이지만 가능 시간 밖 · 현지 새벽을 나눈다', () => {
   const kr = crew('k', 1, ['tue'])[0]!;
   assert.equal(fitStatus(kr, { days: [1], time: '20:00', zone: KST }, now), 'fits');
   assert.equal(fitStatus(kr, { days: [2], time: '20:00', zone: KST }, now), 'otherDay');
   assert.equal(fitStatus(kr, { days: [1], time: '10:00', zone: KST }, now), 'outsideHours');
+  // PT 화요일 크루에게 KST 화 20시는 현지 월 새벽 3시
+  const pt = crew('p', 1, ['tue'], PT)[0]!;
+  assert.equal(fitStatus(pt, { days: [1], time: '20:00', zone: KST }, now), 'unreachable');
 });
 
-test('자동일 때 갈 반이 없는 소수 국가 크루에게는 권장 개수를 넘어도 반을 더 만든다 — 동시 스터디 3 + 3명', () => {
-  const r = run([...crew('k', 3, ['tue']), ...crew('p', 3, ['tue'], PT)], { zones: [KST, PT] });
+test('갈 반이 없는 소수 크루에게 반을 더 만들지 않는다 — 동시 스터디 한국 10 + 미국 1명이면 미국 크루도 한국 반에', () => {
+  const people = [...crew('k', 10, ['tue']), ...crew('p', 1, ['tue'], PT)];
+  const r = run(people, { zones: [KST, PT] });
   assert.equal(r.unassigned.length, 0);
-  assert.deepEqual(
-    r.classes.map((c) => [c.time, c.zone]),
-    [
-      ['20:00', KST],
-      ['20:00', PT],
-    ],
-  );
-  assert.equal(r.extra, 1);
+  assert.ok(r.classes.every((c) => c.zone === KST));
+  const us = people.at(-1)!;
+  const home = r.classes.find((c) => c.key === r.placement[us.id])!;
+  assert.equal(fitStatus(us, home, now), 'unreachable');
 });
 
-test('다시 돌릴 때도 — 기존 KST 반에 못 가는 미국 크루 3명에게 반을 더 만든다', () => {
+test('다시 돌릴 때도 반을 더 만들지 않는다 — 기존 KST 반에 못 가는 미국 크루 3명도 그 반에', () => {
   const r = run(crew('p', 3, ['wed'], PT), {
     zones: [KST, PT],
     existing: [{ id: 'g1', title: 'A반', days: [2], time: '20:00', zone: KST, memberCount: 6 }],
@@ -250,9 +261,10 @@ test('다시 돌릴 때도 — 기존 KST 반에 못 가는 미국 크루 3명�
   });
   assert.equal(r.unassigned.length, 0);
   assert.deepEqual(
-    r.classes.map((c) => c.existingId ?? `${c.time} ${c.zone}`),
-    ['g1', '20:00 America/Los_Angeles'],
+    r.classes.map((c) => c.existingId),
+    ['g1'],
   );
+  assert.deepEqual(sizes(r), [9]);
 });
 
 test('미국 스터디의 동부 크루만 있는 반은 동부 현지 20시에 가까운 시각 — PT 17시(= ET 20시)', () => {

@@ -60,7 +60,10 @@ export function CrewTab({
   onOwnerCaptainChange,
   grouping = true,
   recruitment,
+  onGoSchedule,
 }: {
+  /** 일정 탭으로 — 반 편성안을 적용한 뒤 회차를 만들러 간다 */
+  onGoSchedule?: () => void;
   /** 이 스터디의 모집 지역 — 반 편성안의 반 시간대 후보 */
   recruitment?: RecruitmentTimeZones;
   /** 반 · 역할(네비게이터) · 모임 시간 조율을 쓰는가. 클럽 기수는 반 · 네비게이터 · 모임 시각이 없어 명단만 본다 */
@@ -146,6 +149,10 @@ export function CrewTab({
       zone: cls.rule.tz,
       // 기본반 크루는 모두 편성 대상이라 0
       memberCount: cls.id === defaultClass?.id ? 0 : active.filter((c) => assign[c.id] === cls.id).length,
+      navigators:
+        cls.id === defaultClass?.id
+          ? []
+          : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
     }));
   const suggestZones = classZones(
     recruitment ?? { mode: 'unset', zones: [] },
@@ -170,11 +177,32 @@ export function CrewTab({
       const id = resolve(key);
       if (id) onAssign(crewId, id);
     }
-    for (const [key, crewId] of Object.entries(plan.navigators)) {
-      if (resolve(key) && !navigators.includes(crewId)) onToggleNavigator(crewId);
+    for (const [key, crewIds] of Object.entries(plan.navigators)) {
+      if (!resolve(key)) continue;
+      for (const crewId of crewIds) if (!navigators.includes(crewId)) onToggleNavigator(crewId);
     }
     setSuggestOpen(false);
-    toast.success('반 편성안을 적용했습니다. 회차는 일정 탭의 「회차 추가」로 만듭니다.');
+    toast.success(
+      (t) => (
+        <span className='flex items-center gap-3'>
+          <span>반 편성안을 적용했습니다. 회차는 만들지 않았습니다.</span>
+          {onGoSchedule && (
+            <Button
+              type='button'
+              variant='tertiary'
+              size='sm'
+              onClick={() => {
+                toast.dismiss(t.id);
+                onGoSchedule();
+              }}
+            >
+              일정 탭으로
+            </Button>
+          )}
+        </span>
+      ),
+      { duration: 10_000 },
+    );
   }
 
   /** 카드 안 입력 — 입력칸은 줄의 절반, 취소 · 저장은 오른쪽(읽기 상태의 수정 · 삭제 자리). */
@@ -293,11 +321,7 @@ export function CrewTab({
                 data-anno='suggest:1'
                 disabled={suggestTargets.length === 0 || changed > 0}
                 title={
-                  changed > 0
-                    ? '명단에 저장하지 않은 변경이 있습니다. 저장하거나 취소한 뒤 만듭니다'
-                    : suggestTargets.length === 0
-                      ? '기본반에 남은 크루가 없습니다'
-                      : undefined
+                  changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined
                 }
                 onClick={() => setSuggestOpen(true)}
               >
@@ -372,6 +396,7 @@ export function CrewTab({
           open
           onClose={() => setSuggestOpen(false)}
           targets={suggestTargets}
+          targetNavigators={suggestTargets.filter((c) => navigators.includes(c.id)).map((c) => c.id)}
           existing={suggestExisting}
           takenTitles={classes.map((c) => c.title)}
           zones={suggestZones}
@@ -403,7 +428,7 @@ export function CrewTab({
             ]}
           />
         </div>
-        {/* 반이 하나면 반 필터는 거를 것이 없다. 칸판에서 고른 시각은 반 수와 상관없이 보인다 */}
+        {/* 반이 하나면 반 필터는 거를 것이 없다. 참여 가능 시간 표에서 고른 시각은 반 수와 상관없이 보인다 */}
         {(classes.length > 1 || timePick) && (
           <div className='mt-2 flex flex-wrap items-center gap-2'>
             {classes.length > 1 && (

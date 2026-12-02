@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { AVAILABILITY_ASSUMPTION } from '@console/lib/availability';
 import {
   DEFAULT_TIME,
   MIN_CLASS_SIZE,
+  NAVIGATOR_MAX,
   fitStatus,
   localSlot,
   suggestClasses,
@@ -16,8 +18,8 @@ import {
 } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX } from '@console/lib/classes';
 import { zoneSymbol } from '@core/lib/schedule-timezone';
-import { Badge, Button, Input, Modal, Select, TimePicker } from '@studyclub/ui';
-import { WEEKDAY_KEYS, WEEKDAY_LABELS_KO, availableDaysText } from '@studyclub/utils';
+import { Badge, Button, HelpPopover, Input, Modal, Select, TimePicker } from '@studyclub/ui';
+import { NIGHT_END_HOUR, WEEKDAY_KEYS, WEEKDAY_LABELS_KO, availableDaysText } from '@studyclub/utils';
 import { TriangleAlert } from 'lucide-react';
 
 /** 적용할 편성 — 부모가 반을 만들고(새 반), 크루를 옮기고, 네비게이터를 지정한다. 요일은 0 = 월 … 6 = 일 */
@@ -25,17 +27,18 @@ export type SuggestPlan = {
   newClasses: { key: string; title: string; days: number[]; time: string; zone: string }[];
   /** 크루 id → 반 key (새 반 key 또는 `existing-{id}`). 기본반에 남는 크루는 들지 않는다 */
   moves: Record<string, string>;
-  /** 반 key → 네비게이터 크루 id */
-  navigators: Record<string, string>;
+  /** 반 key → 이번에 고른 네비게이터 크루 id. 이미 네비게이터인 크루는 들지 않는다 */
+  navigators: Record<string, string[]>;
 };
 
 const UNASSIGNED = '';
 const DAY_OPTIONS = WEEKDAY_KEYS.map((k, i) => ({ value: String(i), label: WEEKDAY_LABELS_KO[k] }));
-const REASON: Record<UnassignedReason, string> = {
-  noDays: '신청서에 참여 가능 요일이 없습니다',
-  noClass: '현지 7 ~ 24시 안에 열리는 반이 없습니다',
-};
-const FIT_LABEL = { otherDay: '희망 요일과 다름', outsideHours: '가능 시간 밖' } as const;
+const REASON: Record<UnassignedReason, string> = { noDays: '참여 가능 요일 없음', noClass: '배정할 반 없음' };
+const FIT_LABEL = {
+  unreachable: '시간 확인 필요',
+  otherDay: '가능 요일 아님',
+  outsideHours: '가능 시간 밖',
+} as const;
 
 function dayLabel(day: number) {
   return WEEKDAY_LABELS_KO[WEEKDAY_KEYS[day]!];
@@ -48,7 +51,18 @@ export function slotText(cls: Pick<DraftClass, 'days' | 'time' | 'zone'>) {
   return `매주 ${cls.days.map(dayLabel).join(' · ')} ${cls.time} ${zoneSymbol(cls.zone)}`;
 }
 
-type Draft = SuggestResult & { navigators: Record<string, string> };
+/** 주의 표시 — 「가능 요일 아님」 · 「5명 미만」처럼 아이콘과 짧은 문구. 색만으로 알리지 않는다 */
+function Caution({ anno, children }: { anno?: string; children: string }) {
+  return (
+    <span data-anno={anno} className='inline-flex items-center gap-1 type-label-sm text-warning-fg'>
+      <TriangleAlert size={14} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** 편성안 + 반마다 이번에 고른 네비게이터(빈 값 = 고르지 않음) */
+type Draft = SuggestResult & { navigators: Record<string, string[]> };
 
 /**
  * 반 편성안 — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고, 고친 뒤 적용한다 (ST-046).
@@ -58,6 +72,7 @@ export function ClassSuggestDialog({
   open,
   onClose,
   targets,
+  targetNavigators,
   existing,
   takenTitles,
   zones,
@@ -67,6 +82,8 @@ export function ClassSuggestDialog({
   onClose: () => void;
   /** 편성 대상 — 기본반에 남은 크루 */
   targets: SuggestCrew[];
+  /** 편성 대상 중 이미 네비게이터인 크루 id — 옮기면 역할이 따라간다 */
+  targetNavigators: string[];
   /** 시각이 정해진 기존 반. 기본반도 시각이 있으면 든다(`isDefault`) */
   existing: ExistingClass[];
   /** 이 스터디의 반 제목 전체 — 새 반 이름이 겹치지 않게 */
@@ -85,10 +102,8 @@ export function ClassSuggestDialog({
   const [draft, setDraft] = useState<Draft>(() => make('auto'));
   const [step, setStep] = useState<'edit' | 'confirm' | 'applying'>('edit');
   const [touched, setTouched] = useState(false);
-  // 스크린리더에 알릴 말 — 크루를 옮겼을 때 · 경고 수가 바뀌었을 때
+  // 스크린리더에 알릴 말 — 크루를 옮겼을 때
   const [announce, setAnnounce] = useState('');
-  // 크루를 옮기면서 경고 수도 바뀌면 두 안내를 한 문장으로 합친다 — 나중 안내가 앞 안내를 덮지 않게
-  const moveNote = useRef('');
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const applyRef = useRef<HTMLButtonElement>(null);
@@ -96,12 +111,13 @@ export function ClassSuggestDialog({
   const [focusTarget, setFocusTarget] = useState<{ kind: 'invalid' | 'move'; id?: string; n: number } | null>(null);
 
   const byId = new Map(targets.map((c) => [c.id, c]));
-  const membersOf = (key: string) => targets.filter((c) => draft.placement[c.id] === key);
+  const isTargetNav = (id: string) => targetNavigators.includes(id);
+  const membersOf = (key: string, placement = draft.placement) => targets.filter((c) => placement[c.id] === key);
   const sizeOf = (cls: DraftClass) => cls.baseCount + membersOf(cls.key).length;
   const unplaced = targets.filter((c) => !draft.placement[c.id]);
   const reasonOf = (id: string) => {
     const computed = draft.unassigned.find((u) => u.id === id);
-    return computed ? REASON[computed.reason] : '배정 안 함으로 옮겼습니다';
+    return computed ? REASON[computed.reason] : '배정 안 함 선택';
   };
   const newClasses = draft.classes.filter((cls) => !cls.existingId);
   const newIndex = (key: string) => newClasses.findIndex((c) => c.key === key) + 1;
@@ -109,8 +125,23 @@ export function ClassSuggestDialog({
   // 크루가 없는 새 반은 만들지 않는다
   const created = newClasses.filter((cls) => membersOf(cls.key).length > 0);
   const defaultClass = draft.classes.find((cls) => cls.isDefault);
-  const staying = defaultClass ? membersOf(defaultClass.key).length : 0;
   const moved = targets.filter((c) => draft.placement[c.id] && draft.placement[c.id] !== defaultClass?.key).length;
+  // 적용하면 남는 반 수 — 기존 반 · 기본반과 크루가 든 새 반
+  const resultCount = draft.classes.filter((cls) => cls.existingId || membersOf(cls.key).length > 0).length;
+
+  /** 지금 그 반의 네비게이터 닉네임 — 기존 반의 다른 네비게이터와, 이 반에 든 편성 대상 네비게이터(옮기면 역할이 따라간다) */
+  const fixedNavs = (cls: DraftClass, placement = draft.placement) => [
+    ...(existing.find((e) => e.id === cls.existingId)?.navigators ?? []),
+    ...membersOf(cls.key, placement)
+      .filter((m) => isTargetNav(m.id))
+      .map((m) => m.name),
+  ];
+  const picksOf = (key: string) => draft.navigators[key] ?? [];
+  // 반마다 네비게이터는 2명까지 — 기본반의 네비게이터가 옮겨 와 넘친 반. 원래 넘쳐 있던 반은 이번 편성 탓이 아니라 막지 않는다
+  const overNavs = (cls: DraftClass) =>
+    !cls.isDefault &&
+    membersOf(cls.key).some((m) => isTargetNav(m.id)) &&
+    fixedNavs(cls).length + picksOf(cls.key).filter(Boolean).length > NAVIGATOR_MAX;
 
   function regenerate(c: 'auto' | number) {
     setCount(c);
@@ -120,21 +151,33 @@ export function ClassSuggestDialog({
   function patchClass(key: string, patch: Partial<DraftClass>) {
     setDraft((d) => ({ ...d, classes: d.classes.map((cls) => (cls.key === key ? { ...cls, ...patch } : cls)) }));
   }
+  function pickNavigator(key: string, slot: number, crewId: string) {
+    setDraft((d) => {
+      const picks = [...(d.navigators[key] ?? [])];
+      picks[slot] = crewId;
+      return { ...d, navigators: { ...d.navigators, [key]: picks } };
+    });
+  }
   function moveCrew(id: string, key: string) {
     const crew = byId.get(id);
     const target = draft.classes.find((cls) => cls.key === key);
-    setDraft((d) => {
-      const placement = { ...d.placement };
-      if (key === UNASSIGNED) delete placement[id];
-      else placement[id] = key;
-      // 옮긴 크루가 옛 반 네비게이터였으면 푼다
-      const navigators = Object.fromEntries(Object.entries(d.navigators).filter(([, crewId]) => crewId !== id));
-      return { ...d, placement, navigators };
-    });
+    const placement = { ...draft.placement };
+    if (key === UNASSIGNED) delete placement[id];
+    else placement[id] = key;
+    // 옮긴 크루를 고른 네비게이터에서 빼고, 네비게이터가 옮겨 온 반은 남은 자리만큼만 고른 것을 둔다
+    const navigators = Object.fromEntries(
+      Object.entries(draft.navigators).map(([k, picks]) => {
+        const kept = picks.map((p) => (p === id ? '' : p));
+        const cls = draft.classes.find((c) => c.key === k);
+        const room = cls ? Math.max(0, NAVIGATOR_MAX - fixedNavs(cls, placement).length) : kept.length;
+        return [k, kept.slice(0, room)];
+      }),
+    );
+    setDraft((d) => ({ ...d, placement, navigators }));
+    const over = target && isTargetNav(id) && !target.isDefault && fixedNavs(target, placement).length > NAVIGATOR_MAX;
     const note = target
-      ? `${nameOf(target)}에 ${crew?.name ?? ''} 크루를 넣었습니다.`
-      : `${crew?.name ?? ''} 크루를 배정 못 함 목록으로 옮겼습니다.`;
-    moveNote.current = note;
+      ? `${crew?.name ?? ''} 크루를 ${nameOf(target)}에 배정했습니다.${over ? ` 네비게이터는 ${NAVIGATOR_MAX}명까지입니다.` : ''}`
+      : `${crew?.name ?? ''} 크루를 미배정으로 옮겼습니다.`;
     setAnnounce(note);
     // 줄이 다른 반으로 다시 그려져 포커스가 사라진다 — 새 자리의 그 크루 칸으로 돌린다
     setFocusTarget({ kind: 'move', id, n: Date.now() });
@@ -151,36 +194,7 @@ export function ClassSuggestDialog({
     return undefined;
   }
   const invalid = created.some((cls) => titleError(cls) || !cls.time);
-
-  // 경고 — 적용은 그대로 할 수 있다
-  const warnings: string[] = [];
-  const onlyNew = draft.classes.length > 0 && draft.classes.every((cls) => !cls.existingId);
-  if (onlyNew && draft.classes.length === 1 && draft.population < MIN_CLASS_SIZE) {
-    warnings.push(`크루가 ${MIN_CLASS_SIZE}명보다 적어 반 하나로 편성했습니다. 스터디를 열지는 캡틴이 정합니다.`);
-  } else {
-    const small = draft.classes.filter((cls) => sizeOf(cls) > 0 && sizeOf(cls) < MIN_CLASS_SIZE);
-    if (small.length > 0)
-      warnings.push(
-        `${MIN_CLASS_SIZE}명보다 적은 반: ${small.map((cls) => `${nameOf(cls)} ${sizeOf(cls)}명`).join(' · ')}. 몇 명이 빠지면 반을 유지하기 어렵습니다.`,
-      );
-  }
-  if (count !== 'auto' && count > draft.recommended && count > existing.length) {
-    warnings.push(`크루 ${draft.population}명이면 반 ${draft.recommended}개를 권장합니다.`);
-  }
-
-  // 경고 수가 바뀔 때만 알린다 — 목록 전체를 다시 읽히지 않게
-  const warningCount = warnings.length;
-  const lastWarningCount = useRef(warningCount);
-  useEffect(() => {
-    if (warningCount === lastWarningCount.current) return;
-    lastWarningCount.current = warningCount;
-    const count = warningCount > 0 ? `경고 ${warningCount}개` : '경고가 없습니다';
-    setAnnounce(moveNote.current ? `${moveNote.current} ${count}` : count);
-  }, [warningCount]);
-  // 이번 렌더의 이동 안내는 여기서 끝난다
-  useEffect(() => {
-    moveNote.current = '';
-  });
+  const navOverflow = draft.classes.find(overNavs);
 
   // 단계가 바뀌면 포커스를 옮긴다 — 확인 단계는 「돌아가기」(묻는 창은 취소 쪽에 먼저 선다, POL-0008), 돌아오면 「적용」
   const lastStep = useRef(step);
@@ -203,7 +217,7 @@ export function ClassSuggestDialog({
   const countMax = Math.max(draft.recommended, Math.min(10, draft.population));
   const countMin = Math.max(1, existing.length);
   const countOptions = [
-    { value: 'auto', label: `자동 (권장 ${draft.recommended}개)` },
+    { value: 'auto', label: count === 'auto' ? `자동 (${resultCount}개)` : '자동' },
     ...Array.from({ length: Math.max(0, countMax - countMin + 1) }, (_, i) => ({
       value: String(countMin + i),
       label: `${countMin + i}개`,
@@ -213,16 +227,6 @@ export function ClassSuggestDialog({
     ...draft.classes.map((cls) => ({ value: cls.key, label: cls.isDefault ? `${nameOf(cls)} (기본반)` : nameOf(cls) })),
     { value: UNASSIGNED, label: '배정 안 함' },
   ];
-  // 결과 반 수의 까닭 — 일어난 일을 모두 한 문장에
-  const reasons = [
-    draft.extra > 0 && '갈 반이 없는 크루에게 반을 더 만들고',
-    draft.merged > 0 && '5명이 안 되는 반을 합쳐',
-    draft.short > 0 && draft.extra === 0 && '크루가 되는 시각이 모자라',
-  ].filter(Boolean);
-  const resultNote =
-    draft.classes.length > 0 && reasons.length > 0
-      ? `${reasons.join(' ')} 반 ${draft.classes.length}개로 편성했습니다.`
-      : undefined;
 
   function apply() {
     setStep('applying');
@@ -239,7 +243,11 @@ export function ClassSuggestDialog({
           zone: cls.zone,
         })),
         moves: Object.fromEntries(Object.entries(draft.placement).filter(([, key]) => key !== defaultClass?.key)),
-        navigators: draft.navigators,
+        navigators: Object.fromEntries(
+          Object.entries(draft.navigators)
+            .map(([key, picks]) => [key, picks.filter(Boolean)] as const)
+            .filter(([, picks]) => picks.length > 0),
+        ),
       });
     }, 600);
   }
@@ -249,17 +257,15 @@ export function ClassSuggestDialog({
     const status = cls ? fitStatus(c, cls, now) : 'fits';
     return (
       <li key={c.id} data-anno='suggest:3-6' className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'>
-        <span className='min-w-0 type-label-lg'>{c.name}</span>
+        <span className='min-w-0 type-label-lg'>
+          {c.name}
+          {isTargetNav(c.id) && ' (네비게이터)'}
+        </span>
         <span className='type-body-sm text-fg-muted'>
           {local && `현지 ${dayLabel(local.weekday)} ${hhmm(local.hour, local.minute)} ${zoneSymbol(local.zone)} · `}
-          신청서 {availableDaysText(c.days) || '-'}
+          가능 요일 {availableDaysText(c.days) || '-'}
         </span>
-        {status !== 'fits' && (
-          <span data-anno='suggest:3-7' className='inline-flex items-center gap-1 type-label-sm text-warning-fg'>
-            <TriangleAlert size={14} aria-hidden />
-            {FIT_LABEL[status]}
-          </span>
-        )}
+        {status !== 'fits' && <Caution anno='suggest:3-7'>{FIT_LABEL[status]}</Caution>}
         <div data-anno='suggest:3-8' className='ml-auto w-44'>
           <Select
             size='sm'
@@ -279,6 +285,62 @@ export function ClassSuggestDialog({
     );
   };
 
+  /** 네비게이터 — 지금 네비게이터는 「닉네임 (네비게이터)」, 남은 자리만큼 고르는 칸. 자리가 없으면 칸을 막는다 */
+  const navigatorRow = (cls: DraftClass, members: SuggestCrew[]) => {
+    const fixed = fixedNavs(cls);
+    const pickable = members.filter((m) => !isTargetNav(m.id));
+    if (fixed.length === 0 && pickable.length === 0) return null;
+    const room = Math.max(0, NAVIGATOR_MAX - fixed.length);
+    const picks = picksOf(cls.key);
+    const label = `${nameOf(cls)} 네비게이터`;
+    return (
+      <div data-anno='suggest:3-5' className='mt-2 flex flex-col gap-1'>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5'>
+          <span className='type-label-sm text-fg-secondary'>네비게이터</span>
+          {fixed.map((name) => (
+            <span key={name} className='type-body-sm text-fg'>
+              {name} (네비게이터)
+            </span>
+          ))}
+          {pickable.length > 0 &&
+            (room === 0 ? (
+              <div className='w-36'>
+                <Select size='sm' aria-label={label} value='' disabled>
+                  <option value=''>{NAVIGATOR_MAX}명 지정됨</option>
+                </Select>
+              </div>
+            ) : (
+              Array.from({ length: room }, (_, slot) => (
+                <div key={slot} className='w-36'>
+                  <Select
+                    size='sm'
+                    aria-label={room > 1 ? `${label} ${slot + 1}` : label}
+                    value={picks[slot] ?? ''}
+                    onChange={(ev) => pickNavigator(cls.key, slot, ev.target.value)}
+                  >
+                    <option value=''>고르지 않음</option>
+                    {pickable
+                      .filter((m) => !picks.some((p, j) => j !== slot && p === m.id))
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                  </Select>
+                </div>
+              ))
+            ))}
+        </div>
+        {overNavs(cls) && (
+          <p className='inline-flex items-center gap-1 type-body-sm text-danger-fg'>
+            <TriangleAlert size={14} aria-hidden />
+            네비게이터는 {NAVIGATOR_MAX}명까지입니다.
+          </p>
+        )}
+      </div>
+    );
+  };
+
   const footer =
     step === 'edit' ? (
       <div key='edit' data-anno='suggest:5' className='flex w-full flex-wrap items-center gap-2'>
@@ -292,11 +354,17 @@ export function ClassSuggestDialog({
           <Button
             ref={applyRef}
             data-anno='suggest:5-2'
-            disabled={created.length === 0 && moved === 0 && Object.keys(draft.navigators).length === 0}
+            disabled={
+              created.length === 0 && moved === 0 && Object.values(draft.navigators).every((p) => !p.some(Boolean))
+            }
             onClick={() => {
               setTouched(true);
               if (invalid) setFocusTarget({ kind: 'invalid', n: Date.now() });
-              else setStep('confirm');
+              else if (navOverflow) {
+                // 넘친 반의 옮겨 온 네비게이터 칸으로 — 그 크루를 다른 반으로 옮겨 풀게 한다
+                const mover = membersOf(navOverflow.key).find((m) => isTargetNav(m.id));
+                setFocusTarget({ kind: 'move', id: mover?.id, n: Date.now() });
+              } else setStep('confirm');
             }}
           >
             적용
@@ -320,11 +388,7 @@ export function ClassSuggestDialog({
       busy={step === 'applying'}
       onClose={onClose}
       title={step === 'edit' ? '반 편성안' : '반 편성안 적용'}
-      description={
-        step === 'edit'
-          ? `기본반에 남은 크루 ${targets.length}명을 참여 가능 요일로 나눴습니다. 고친 뒤 적용해야 저장됩니다.`
-          : undefined
-      }
+      description={step === 'edit' ? `편성 대상 ${targets.length}명` : undefined}
       size='lg'
       footer={footer}
     >
@@ -334,7 +398,7 @@ export function ClassSuggestDialog({
         </p>
         {step === 'edit' ? (
           <div data-anno='suggest:2' className='flex flex-col gap-4'>
-            <div className='flex flex-wrap items-end gap-x-4 gap-y-2'>
+            <div className='flex flex-wrap items-end gap-x-3 gap-y-2'>
               <div data-anno='suggest:2-1' className='w-44'>
                 <Select
                   size='sm'
@@ -349,32 +413,17 @@ export function ClassSuggestDialog({
                   ))}
                 </Select>
               </div>
-              <p data-anno='suggest:2-2' className='type-body-sm text-fg-secondary'>
-                크루 가능 시간은 평일 저녁(현지 17 ~ 24시) · 주말 낮과 저녁(현지 7 ~ 24시)으로 봅니다. 반 시간대{' '}
-                {zones.map(zoneSymbol).join(' · ')}
-              </p>
+              <span className='tnum pb-2 type-body-sm text-fg-muted'>권장 {draft.recommended}개</span>
+              <span data-anno='suggest:2-2' className='pb-1.5'>
+                <HelpPopover label='편성 기준 설명'>
+                  {AVAILABILITY_ASSUMPTION} 편성안은 크루 현지 새벽(0~{NIGHT_END_HOUR}시)을 제외합니다. 반 시간대는{' '}
+                  {zones.map(zoneSymbol).join(' · ')}입니다. 권장 개수는 기존 반 크루까지 세어 {MIN_CLASS_SIZE}명당
+                  1개입니다.
+                  {existing.length > 0 &&
+                    ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
+                </HelpPopover>
+              </span>
             </div>
-            {(resultNote || existing.length > 0) && (
-              <p className='-mt-2 type-body-sm text-fg-muted'>
-                {[
-                  existing.length > 0 && `반 개수는 시각이 정해진 기본반 · 기존 반 ${existing.length}개를 포함합니다.`,
-                  resultNote,
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              </p>
-            )}
-
-            {warnings.length > 0 && (
-              <ul data-anno='suggest:2-3' className='flex flex-col gap-1 rounded-card bg-warning-bg px-4 py-3'>
-                {warnings.map((w) => (
-                  <li key={w} className='flex items-start gap-2 type-body-sm text-warning-fg'>
-                    <TriangleAlert size={16} aria-hidden className='mt-0.5 shrink-0' />
-                    {w}
-                  </li>
-                ))}
-              </ul>
-            )}
 
             {draft.classes.length === 0 ? (
               <p className='type-body-md text-fg-secondary'>
@@ -386,6 +435,7 @@ export function ClassSuggestDialog({
                   const members = membersOf(cls.key);
                   const isNew = !cls.existingId;
                   const n = newIndex(cls.key);
+                  const size = sizeOf(cls);
                   const titleErr = touched && isNew && members.length > 0 ? titleError(cls) : undefined;
                   const timeErr =
                     touched && isNew && members.length > 0 && !cls.time ? '시각을 입력해 주세요.' : undefined;
@@ -393,7 +443,7 @@ export function ClassSuggestDialog({
                     <li key={cls.key} className='card px-4 py-3'>
                       <div className='flex flex-wrap items-start gap-x-3 gap-y-2'>
                         <span data-anno='suggest:3-1' className='pt-1.5'>
-                          <Badge tone='neutral'>{isNew ? '새 반' : cls.isDefault ? '기본반' : '기존'}</Badge>
+                          <Badge tone='neutral'>{isNew ? '새 반' : cls.isDefault ? '기본반' : '기존 반'}</Badge>
                         </span>
                         {isNew ? (
                           <div data-anno='suggest:3-2' className='w-40'>
@@ -465,45 +515,18 @@ export function ClassSuggestDialog({
                             {slotText(cls)}
                           </span>
                         )}
-                        <span data-anno='suggest:3-4' className='tnum ml-auto pt-1.5 type-body-sm text-fg-secondary'>
-                          {sizeOf(cls)}명{cls.baseCount > 0 && ` (기존 ${cls.baseCount} + 새로 ${members.length})`}
+                        <span
+                          data-anno='suggest:3-4'
+                          className='tnum ml-auto inline-flex flex-wrap items-center gap-x-2 pt-1.5 type-body-sm text-fg-secondary'
+                        >
+                          {size}명{cls.baseCount > 0 && ` (기존 ${cls.baseCount} + 새로 ${members.length})`}
+                          {isNew && members.length === 0 && ' (만들지 않음)'}
+                          {size > 0 && size < MIN_CLASS_SIZE && <Caution>{`${MIN_CLASS_SIZE}명 미만`}</Caution>}
                         </span>
                       </div>
-                      {members.length > 0 ? (
-                        <>
-                          <div data-anno='suggest:3-5' className='mt-2 w-56'>
-                            <Select
-                              size='sm'
-                              label='네비게이터'
-                              aria-label={`${nameOf(cls)} 네비게이터`}
-                              value={draft.navigators[cls.key] ?? ''}
-                              onChange={(ev) =>
-                                setDraft((d) => {
-                                  const navigators = { ...d.navigators };
-                                  if (ev.target.value) navigators[cls.key] = ev.target.value;
-                                  else delete navigators[cls.key];
-                                  return { ...d, navigators };
-                                })
-                              }
-                            >
-                              <option value=''>고르지 않음</option>
-                              {members.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.name}
-                                </option>
-                              ))}
-                            </Select>
-                          </div>
-                          <ul className='mt-1 divide-y divide-border'>{members.map((c) => crewRow(c, cls))}</ul>
-                        </>
-                      ) : (
-                        <p className='mt-2 type-body-sm text-fg-muted'>
-                          {isNew
-                            ? '크루가 없는 반은 만들지 않습니다.'
-                            : cls.isDefault
-                              ? '기본반 시각에 맞는 크루가 없습니다.'
-                              : '이번 편성에서 새로 든 크루가 없습니다.'}
-                        </p>
+                      {navigatorRow(cls, members)}
+                      {members.length > 0 && (
+                        <ul className='mt-1 divide-y divide-border'>{members.map((c) => crewRow(c, cls))}</ul>
                       )}
                     </li>
                   );
@@ -514,13 +537,16 @@ export function ClassSuggestDialog({
             {unplaced.length > 0 && (
               <section data-anno='suggest:4' className='card px-4 py-3'>
                 <h3 className='type-label-lg'>
-                  배정 못 함 <span className='tnum text-fg-muted'>{unplaced.length}</span>
+                  미배정 <span className='tnum'>{unplaced.length}명</span>{' '}
+                  <span className='type-body-sm text-fg-muted'>(기본반에 남음)</span>
                 </h3>
-                <p className='type-body-sm text-fg-muted'>기본반에 그대로 남습니다.</p>
                 <ul className='mt-1 divide-y divide-border'>
                   {unplaced.map((c) => (
                     <li key={c.id} className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2'>
-                      <span className='type-label-lg'>{c.name}</span>
+                      <span className='type-label-lg'>
+                        {c.name}
+                        {isTargetNav(c.id) && ' (네비게이터)'}
+                      </span>
                       <span className='type-body-sm text-fg-muted'>{reasonOf(c.id)}</span>
                       <div className='ml-auto w-44'>
                         <Select
@@ -544,48 +570,29 @@ export function ClassSuggestDialog({
             )}
           </div>
         ) : (
-          <div data-anno='suggest:6' className='flex flex-col gap-3'>
-            <p className='type-body-md'>
-              {[
-                created.length > 0
-                  ? `새 반 ${created.length}개를 만들고 크루 ${moved}명을 옮깁니다.`
-                  : moved > 0
-                    ? `크루 ${moved}명을 옮깁니다.`
-                    : '네비게이터만 지정합니다.',
-                defaultClass && staying > 0 && `기본반 ${defaultClass.title}에 ${staying}명이 남습니다.`,
-                defaultClass &&
-                  staying > 0 &&
-                  unplaced.length > 0 &&
-                  `배정 못 한 ${unplaced.length}명도 기본반에 남습니다.`,
-                defaultClass &&
-                  staying === 0 &&
-                  (unplaced.length > 0
-                    ? `기본반 ${defaultClass.title} 시각에 맞는 크루는 없고, 배정 못 한 ${unplaced.length}명만 기본반에 남습니다.`
-                    : `기본반 ${defaultClass.title}에는 남는 크루가 없습니다. 기본반 회차는 그대로 남습니다.`),
-                !defaultClass && unplaced.length > 0 && `배정 못 한 ${unplaced.length}명은 기본반에 남습니다.`,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </p>
-            <ul className='flex flex-col gap-1'>
-              {draft.classes
-                .filter((cls) => membersOf(cls.key).length > 0)
-                .map((cls) => (
+          <ul data-anno='suggest:6' className='flex flex-col gap-1'>
+            {draft.classes
+              .filter((cls) => membersOf(cls.key).length > 0)
+              .map((cls) => {
+                const navs = [
+                  ...fixedNavs(cls),
+                  ...picksOf(cls.key)
+                    .filter(Boolean)
+                    .map((id) => byId.get(id)?.name ?? ''),
+                ];
+                const n = membersOf(cls.key).length;
+                return (
                   <li key={cls.key} className='type-body-sm text-fg'>
                     {nameOf(cls)} · {slotText(cls)} ·{' '}
-                    {cls.isDefault
-                      ? `남는 크루 ${membersOf(cls.key).length}명`
-                      : cls.existingId
-                        ? `새로 ${membersOf(cls.key).length}명`
-                        : `${membersOf(cls.key).length}명`}
-                    {draft.navigators[cls.key] && ` · 네비게이터 ${byId.get(draft.navigators[cls.key]!)?.name ?? ''}`}
+                    {cls.isDefault ? `남는 크루 ${n}명` : cls.existingId ? `새로 ${n}명` : `${n}명`}
+                    {navs.length > 0 && ` · 네비게이터 ${navs.join(' · ')}`}
                   </li>
-                ))}
-            </ul>
-            <p className='type-body-sm text-fg-muted'>
-              회차는 만들지 않습니다. 적용한 뒤 일정 탭의 「회차 추가」로 만듭니다.
-            </p>
-          </div>
+                );
+              })}
+            {unplaced.length > 0 && (
+              <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
+            )}
+          </ul>
         )}
       </div>
     </Modal>

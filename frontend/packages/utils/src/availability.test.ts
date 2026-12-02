@@ -158,7 +158,7 @@ describe('가능 시간 규칙 (window)', () => {
     expect(all.cells).toEqual(plain.cells);
   });
 
-  it('isAvailableAt 은 칸판과 같은 판정을 한 순간에 대해 한다', () => {
+  it('isAvailableAt 은 참여 가능 시간 표와 같은 판정을 한 순간에 대해 한다', () => {
     const kr = { days: ['sat'], timeZone: 'Asia/Seoul' };
     const pt = { days: ['fri'], timeZone: 'America/Los_Angeles' };
     const rule = { window: WORKDAY_EVENING_WINDOW, excludeNight: true };

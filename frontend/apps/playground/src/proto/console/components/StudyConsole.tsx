@@ -538,6 +538,7 @@ export function StudyConsole({ study }: { study: Study }) {
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
             recruitment={recruitmentTimeZones(recruitStudy ?? study)}
+            onGoSchedule={() => requestTab('schedule')}
             onRemoveClass={removeClass}
             onAssign={(crewId, id) => setAssign((a) => ({ ...a, [crewId]: id }))}
             navigators={navigators}

@@ -2,7 +2,7 @@ import { formattingZone } from './time-zone-rules';
 /**
  * 참여 가능 요일 겹쳐 보기 — 신청자가 고른 요일을 기준 시간대의 「요일 × 시각」 칸으로 옮겨 센다.
  *
- * 신청 폼은 요일만 받는다(`FORM_ANSWER.availableDays`). 고른 요일의 어느 시각에 되는지는 **가능 시간 규칙**
+ * 신청 폼은 요일만 받는다(`FORM_ANSWER.availableDays`). 고른 요일의 어느 시각에 참여할 수 있는지는 **가능 시간 규칙**
  * (`AvailabilityWindow`)이 정한다. 넘기지 않으면 **신청자 현지의 하루 전체**로 본다 — 그래서 PT 의 「월요일」은
  * KST 로 월 16시 ~ 화 16시에 걸친다. 칸마다 그 순간 신청자 현지 요일 · 시각을 다시 계산해 세므로,
  * 서머타임은 기준 주(이번 주)의 실제 날짜로 반영된다.
@@ -30,7 +30,7 @@ export const DEFAULT_AVAILABILITY_ZONE = 'Asia/Seoul';
 /** 현지 시각 `from` 시 이상 `to` 시 미만 (0 ~ 24). */
 export type HourRange = { from: number; to: number };
 
-/** 가능 시간 규칙 — 고른 요일 중 평일(월~금) · 주말(토 · 일)에 각각 몇 시부터 몇 시까지 되는가. 모두 크루 현지 시각. */
+/** 가능 시간 규칙 — 고른 요일 중 평일(월~금) · 주말(토 · 일)에 각각 몇 시부터 몇 시까지 참여할 수 있는가. 모두 크루 현지 시각. */
 export type AvailabilityWindow = { weekday: HourRange; weekend: HourRange };
 
 /** 고른 요일 하루 전체. 규칙을 넘기지 않으면 이 값이다. */
@@ -46,7 +46,7 @@ export type AvailabilityRule = {
   excludeNight: boolean;
 };
 
-/** 현지 요일(0 = 월 … 6 = 일) · 시각에 그 사람이 되는가 — 칸판과 반 편성이 같이 쓰는 판정. */
+/** 현지 요일(0 = 월 … 6 = 일) · 시각에 그 사람이 참여할 수 있는가 — 참여 가능 시간 표와 반 편성이 같이 쓰는 판정. */
 function availableLocal(days: readonly string[], weekday: number, hour: number, rule: AvailabilityRule): boolean {
   if (rule.excludeNight && hour < NIGHT_END_HOUR) return false;
   if (!days.includes(WEEKDAY_KEYS[weekday]!)) return false;
@@ -188,7 +188,7 @@ export function localWeekdayHour(zone: string, at: number): { weekday: number; h
   return { weekday: p.weekday, hour: p.hour, minute: p.minute };
 }
 
-/** 그 순간 이 사람이 되는가 — {@link availabilityOverlap} 칸과 같은 판정. 시간대가 없거나 틀리면 KST. */
+/** 그 순간 이 사람이 참여할 수 있는가 — {@link availabilityOverlap} 칸과 같은 판정. 시간대가 없거나 틀리면 KST. */
 export function isAvailableAt(
   person: Pick<AvailabilityPerson, 'days' | 'timeZone'>,
   at: number,
@@ -258,7 +258,7 @@ export type BestSlot<Id = string | number> = {
 /**
  * 「가장 많이 되는 시간」 — 요일마다 인원이 가장 많은 시각이 이어지는 가장 긴 구간을 하나 뽑고,
  * 인원이 많은 순(같으면 구간이 긴 순 · 이른 요일 순)으로 `limit` 개를 준다. 인원이 0 인 요일은 뺀다.
- * `hours` 에 든 시각만 본다(칸판에 보이는 줄).
+ * `hours` 에 든 시각만 본다(참여 가능 시간 표에 보이는 줄).
  */
 export function bestSlots<Id extends string | number>(
   overlap: AvailabilityOverlap<Id>,

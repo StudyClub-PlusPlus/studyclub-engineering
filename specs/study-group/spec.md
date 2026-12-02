@@ -3,8 +3,9 @@
 > ERD: [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md) · [POL-0006 시간대와 지역](../../01-planning/_registry/policies/POL-0006-timezone.md)
 > 생성일: 2026-10-06
+> 갱신: 2026-12-02 — 반 · 역할 한 번에 바꾸기에 반마다 네비게이터 2명 제한 · 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED` ([captain-suggest-classes PRD](../../01-planning/stories/captain-suggest-classes/PRD.md)). 상태: 스펙작성중
 > 갱신: 2026-12-02 — 참여 명단에 `groups[].daysOfWeek · startTime · timezone` — 반 편성안을 다시 돌릴 때 시각이 정해진 기존 반에 크루를 넣는다 ([captain-suggest-classes PRD](../../01-planning/stories/captain-suggest-classes/PRD.md)). 상태: 스펙작성중
-> 갱신: 2026-11-21 — 참여 명단에 `participants[].availableDays` — 신청자 탭 「참여 가능 시간」 칸판 · 참여 가능 요일 열 ([share 11-21](../../docs/share/2026-11-21-availability-overlap.md)). 상태: 구현완료
+> 갱신: 2026-11-21 — 참여 명단에 `participants[].availableDays` — 신청자 탭 「참여 가능 시간」 표 · 참여 가능 요일 열 ([share 11-21](../../docs/share/2026-11-21-availability-overlap.md)). 상태: 구현완료
 > 갱신: 2026-11-25 — 반 이동 기록(서버 동작 5-5) 구현완료 (V65 마이그레이션). 스터디 삭제가 그 스터디의 기록도 지운다
 > 갱신: 2026-11-19 — 반 이동 때 [STUDY_PARTICIPANT_GROUP_MOVE](../../docs/erd/STUDY_PARTICIPANT_GROUP_MOVE.md) 에 한 줄 남긴다 (서버 동작 5-5). 「시작 뒤 반 이동」 미결을 반별 구간 출석률로 닫았다 ([share 11-19](../../docs/share/2026-11-19-group-move-log.md))
 > 갱신: 2026-11-18 — 반 수정 `PATCH /{groupId}` 에 `moveUpcomingMeetings` — 시간대 · 정규 시각을 바꿀 때 시작 전 회차도 옮길 수 있다 ([회차 스펙 결정 14](../study-meeting/spec.md#결정-사항))
@@ -17,14 +18,14 @@
 > Story PRD:
 > - [캡틴은 개별 스터디의 참석자를 볼 수 있다.](../../01-planning/stories/captain-view-attendees/PRD.md)
 > - [캡틴은 스터디 신청자를 보고 반을 결정할 수 있다.](../../01-planning/stories/captain-assign-classes/PRD.md)
-> - [캡틴은 신청자의 참여 가능 시간으로 AI 가 제안한 반 편성안을 확인하고 적용할 수 있다.](../../01-planning/stories/captain-suggest-classes/PRD.md)
+> - [캡틴은 신청자의 참여 가능 요일로 자동 제안된 반 편성안을 확인하고 적용할 수 있다.](../../01-planning/stories/captain-suggest-classes/PRD.md)
 
 ## 엔드포인트 목록
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
 | GET | /api/admin/studies/{studyId}/participants | 참여 명단 (반 · 담당). `groups[]` 스터디 시간 필드는 스펙작성중 (2026-12-02) | O (ADMIN) | 구현완료 |
-| PATCH | /api/admin/studies/{studyId}/participants | 반 지정 · 이동 + 네비게이터 지정 · 해제를 한 번에 (신청자 탭 「저장」) | O (ADMIN) | 구현완료 |
+| PATCH | /api/admin/studies/{studyId}/participants | 반 지정 · 이동 + 네비게이터 지정 · 해제를 한 번에 (신청자 탭 「저장」 · 반 편성안 적용) | O (ADMIN) | 구현완료 (반마다 네비게이터 2명 제한은 스펙작성중) |
 | PATCH | /api/admin/studies/{studyId}/owner-captain | 담당 캡틴 바꾸기 (신청자 탭 맨 위 「담당 캡틴」 칸) | O (ADMIN) | 구현완료 |
 | POST | /api/admin/studies/{studyId}/groups | 반 만들기 (제목만. 회차 없음) | O (ADMIN) | 구현완료 |
 | PATCH | /api/admin/studies/{studyId}/groups/{groupId} | 반 제목 · 스터디 시간(요일 · 시각 · 시간대) 수정. 회차는 만들지 않고, 고르면 시작 전 회차를 새 시각으로 옮긴다 | O (ADMIN) | 구현완료 |
@@ -113,7 +114,7 @@
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 신청 때 받은 값으로 갱신된다. 없으면 null — 화면 「—」 | ACCOUNT.DISCORD_NICKNAME |
 | participants[].regionGroup | String | Y | `KR` · `NA` · `ETC`. 지금 어느 코드도 채우지 않아 늘 null 이다(profile-edit 「지역은 시간대에서 파생한다」). 화면은 `timeZone` 을 쓴다 | ACCOUNT.REGION_GROUP |
 | participants[].timeZone | String | Y | 프로필 IANA 시간대(`Asia/Seoul` 등). 온보딩 전이면 null. 화면은 약칭(KST · ET · PCT · PT)으로 보이고 이 값으로 거른다 | ACCOUNT.TIME_ZONE |
-| participants[].availableDays | String[] | N | 이 스터디에 낸 신청서의 참여 가능 요일 키(`mon` … `sun`), 월 → 일 순서. 신청서가 없으면 `[]`. 화면은 크루 현지 요일 그대로 보이고, 「참여 가능 시간」 칸판은 `timeZone` 과 함께 기준 시간대로 옮겨 센다 (클라이언트 계산 — [captain-assign-classes PRD §3 계산 규칙](../../01-planning/stories/captain-assign-classes/PRD.md)) | STUDY_APPLICATION.FORM_ANSWER.availableDays — 같은 계정 · 같은 스터디의 신청 행. 여러 개면 ID 가 가장 큰 것 |
+| participants[].availableDays | String[] | N | 이 스터디에 낸 신청서의 참여 가능 요일 키(`mon` … `sun`), 월 → 일 순서. 신청서가 없으면 `[]`. 화면은 크루 현지 요일 그대로 보이고, 「참여 가능 시간」 표는 `timeZone` 과 함께 기준 시간대로 옮겨 센다 (클라이언트 계산 — [captain-assign-classes PRD §3 계산 규칙](../../01-planning/stories/captain-assign-classes/PRD.md)) | STUDY_APPLICATION.FORM_ANSWER.availableDays — 같은 계정 · 같은 스터디의 신청 행. 여러 개면 ID 가 가장 큰 것 |
 | participants[].groupId | Long | N | 반. 신청 직후에는 기본 반 (2026-10-20) | STUDY_PARTICIPANT.STUDY_GROUP_ID |
 | participants[].participantRole | String | N | `LEADER` = 네비게이터 · `MEMBER` | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | participants[].captain | Boolean | N | 이 행이 담당 캡틴이면 true — 「캡틴」 칩. 담당 캡틴은 신청했을 때만 행이 있다 | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
@@ -168,6 +169,9 @@
 2. 활성 행(`ACTIVE` · `PAUSED`)만 바꾼다. 아니면 409 `PARTICIPANT_NOT_ACTIVE`
 3. 한 줄 안에서는 **반을 먼저 바꾸고 역할을 본다** — 「B반으로 옮기며 네비게이터로」를 한 줄로 보낼 수 있다
 4. 바뀐 뒤 반이 없는(`groupId` null) 행을 `LEADER` 로 만들지 않는다 — 400. 네비게이터는 그 반을 맡는 사람이다 (출석 · 일정 권한도 반 단위로 판정한다)
+   - 반마다 네비게이터는 2명까지다 (2026-12-02, 스펙작성중). 바뀐 뒤 한 반의 활성(`ACTIVE` · `PAUSED`) `LEADER` 가 2명을 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED`. 이번 요청으로 `LEADER` 가 새로 들어가는 반(역할을 `LEADER` 로 바꾸거나 `LEADER` 가 옮겨 오는 반)만 센다 — 원래 2명을 넘어 있던 반의 다른 변경은 막지 않는다
+   - 5-1 의 분반 잠금 뒤에 센다. 같은 반에 네비게이터를 동시에 지정하는 두 요청이 둘 다 통과하지 않는다
+   - `errorMessage` 에 넘친 반의 `groupId` 와 그 반 `LEADER` 의 `participantId` 를 적는다
 5. 반 이동 — 신청자는 기본 반에 들어와 있다. 반을 나누면 이 요청으로 옮긴다. 아래는 전체 요청과 **같은 트랜잭션**이다
    1. **잠근다 — 이 요청에 걸린 반(옛 반 · 새 반 모두) id 오름차순으로, 반 행 다음 그 반의 회차 행** (`StudyGroupRepository.findByIdForUpdate` → `StudyMeetingRepository.findByStudyGroupIdForUpdate`)
       - 반 행: 회차 추가·수정·삭제도 반 행을 잠근다([회차 스펙 「잠금」](../study-meeting/spec.md#잠금)). 옮기는 동안 반에 회차가 새로 생기거나 지워지지 않는다
@@ -213,6 +217,7 @@
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
 | 404 | NOT_FOUND | 없는 스터디 · 그 스터디의 명부 행이 아님 · 없는 반 |
 | 409 | PARTICIPANT_NOT_ACTIVE | 하차 · 탈퇴 · 완주한 행 |
+| 409 | NAVIGATOR_LIMIT_EXCEEDED | 바뀐 뒤 네비게이터(`LEADER`)가 2명을 넘는 반이 있음 (스펙작성중) |
 
 `errorMessage` 에는 걸린 `participantId` 를 적는다 — 화면이 그 줄을 짚어 준다.
 
@@ -424,11 +429,12 @@
 - ✅ `ErrorCode` 에 `PARTICIPANT_NOT_ACTIVE(409)` · `GROUP_NOT_EMPTY(409)` 추가
 - ✅ `STUDY` 에 `OWNER_CAPTAIN_ID BIGINT NULL` · 인덱스 `idx_study_owner_captain` 추가, 기존 행은 `CREATED_BY` 값으로 채움 — V58 마이그레이션 (2026-11-16)
 - ✅ `ErrorCode` 에 `OWNER_CAPTAIN_NOT_ADMIN(409)` 추가 · 감사 액션 `OWNER_CAPTAIN` 추가
+- `ErrorCode` 에 `NAVIGATOR_LIMIT_EXCEEDED(409)` 추가 — 스펙작성중 (2026-12-02, R2)
 - ✅ `STUDY_PARTICIPANT_GROUP_MOVE` 표와 인덱스 3개 추가 — V65 마이그레이션 (2026-11-25, → [share 11-19](../../docs/share/2026-11-19-group-move-log.md))
 
 ## 프론트엔드 사용처
 
-- back-office-front 스터디 상세 · `/studies/{id}/applicants` — `features/participants/AvailabilitySection.tsx`: `participants[].availableDays` · `timeZone` 으로 「참여 가능 시간」 칸판을 그리고 칸을 고르면 명단을 거른다. 명단 「참여 가능 요일」 열. 응답에 `availableDays` 가 없으면 빈 배열로 읽는다
+- back-office-front 스터디 상세 · `/studies/{id}/applicants` — `features/participants/AvailabilitySection.tsx`: `participants[].availableDays` · `timeZone` 으로 「참여 가능 시간」 표를 그리고 칸을 고르면 명단을 거른다. 명단 「참여 가능 요일」 열. 응답에 `availableDays` 가 없으면 빈 배열로 읽는다
 - back-office-front 스터디 상세 · `/studies/{id}/applicants` — `features/participants/ParticipantsTab.tsx`: 명단 · 반 생성/제목 수정/삭제 · 개별/일괄 반 · 역할(크루 · 네비게이터) 변경 후 한 번에 저장 — 한 줄에 `groupId` · `participantRole` 중 바뀐 것만 싣는다. 참여 명단 GET · 일괄 PATCH는 위 계약에 연결했으며 BE 구현 후 실제 연동 검증이 필요하다.
 - back-office-front 일정 탭 — 스터디 시간 정하기 · 수정(`GroupTimeDialog`)이 이 PATCH 로 `daysOfWeek` · `startTime` · `timezone` 을 저장한다. 시각이나 시간대가 바뀌고 시작 전 회차(서버 `started` 가 false)가 있으면 「아직 시작 안 한 회차 N개도 새 시각으로 옮길까요?」 를 묻고 「옮기기」면 `moveUpcomingMeetings: true`, 「반 정보만 바꾸기」면 false 를 보낸다. 요일(`weekdays`)은 참여 명단 GET 응답에 없어 브라우저 저장소에도 함께 남긴다 — 해당 GET 이 `daysOfWeek` 를 반환하면 제거 예정
 - 역할 변경 프로토: playground `console/studies/{id}` 신청자 탭

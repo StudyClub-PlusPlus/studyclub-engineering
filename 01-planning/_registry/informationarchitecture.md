@@ -114,7 +114,7 @@
 | IA-027 | 신청 결과 탭 | ST-024 캡틴은 스터디 신청서 결과를 모아볼 수 있다. | [captain-application-results](../stories/captain-application-results/PRD.md) |
 | IA-028 | 신청자 탭 | ST-026 캡틴은 개별 스터디의 참석자를 볼 수 있다. | [captain-view-attendees](../stories/captain-view-attendees/PRD.md) |
 | | | ST-025 캡틴은 스터디 신청자를 보고 반을 결정할 수 있다. | [captain-assign-classes](../stories/captain-assign-classes/PRD.md) |
-| | | ST-046 캡틴은 신청자의 참여 가능 시간으로 AI 가 제안한 반 편성안을 확인하고 적용할 수 있다. — 반 편성안 창 | [captain-suggest-classes](../stories/captain-suggest-classes/PRD.md) |
+| | | ST-046 캡틴은 신청자의 참여 가능 요일로 자동 제안된 반 편성안을 확인하고 적용할 수 있다. — 반 편성안 창 | [captain-suggest-classes](../stories/captain-suggest-classes/PRD.md) |
 | IA-032 | 일정 탭 | ST-025 캡틴은 스터디 신청자를 보고 반을 결정할 수 있다. — 반별 스터디 시간 | [captain-assign-classes](../stories/captain-assign-classes/PRD.md) |
 | | | ST-015 네비게이터는 스터디 회차를 등록할 수 있다. — 회차 표 | [navigator-register-sessions](../stories/navigator-register-sessions/PRD.md) |
 | IA-029 | 출석 탭 | ST-027 캡틴은 스터디별 출석명부를 볼 수 있다. | [captain-view-attendance-roster](../stories/captain-view-attendance-roster/PRD.md) |

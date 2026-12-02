@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from 'react';
 
+import { AVAILABILITY_ASSUMPTION } from '@console/lib/availability';
 import { zoneSymbol } from '@core/lib/schedule-timezone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { Button, FilterChip, HeatGrid, HelpPopover, Switch, type HeatGridCell } from '@studyclub/ui';
@@ -48,7 +49,7 @@ export function AvailabilityBoard({
   /** 「명단에서 보기」가 스크롤해 갈 명단 영역의 id */
   rosterId: string;
 }) {
-  // 기준 시간대 = 백오피스 표시 시간대(지금은 운영자 프로필, 없으면 서울 · 헤더 시간대가 생기면 그것). 칸판에 따로 고르는 칸을 두지 않는다
+  // 기준 시간대 = 백오피스 표시 시간대(지금은 운영자 프로필, 없으면 서울 · 헤더 시간대가 생기면 그것). 표에 따로 고르는 칸을 두지 않는다
   const baseZone = useDisplayTimeZone();
   const [excludeNight, setExcludeNight] = useState(true);
   const [showNightRows, setShowNightRows] = useState(false);
@@ -114,11 +115,10 @@ export function AvailabilityBoard({
           </span>
           <span data-anno='class:3-5'>
             <HelpPopover label='참여 가능 시간 설명'>
-              신청서는 요일만 받습니다. 크루를 직장인으로 보고, 고른 평일은 그 크루 현지 17~24시, 고른 주말은 하루
-              전체로 봅니다. 이 시간을 기준 시간대의 요일 · 시각으로 옮겨 셉니다. 기준은 백오피스 표시 시간대입니다.
-              프로필 시간대가 없는 크루는 한국 시간으로 봅니다. 북미 서머타임은 이번 주 날짜로 계산합니다. 「크루 새벽
-              빼기」는 크루 현지 0~{NIGHT_END_HOUR}시를 세지 않고, 「0~6시 줄 보기」는 기준 시간대의 0~6시 줄을
-              펼칩니다.
+              {AVAILABILITY_ASSUMPTION} 이 시간을 기준 시간대의 요일 · 시각으로 옮겨 셉니다. 기준은 백오피스 표시
+              시간대입니다. 프로필 시간대가 없는 크루는 한국 시간으로 봅니다. 북미 서머타임은 이번 주 날짜로 계산합니다.
+              「크루 새벽 빼기」는 크루 현지 0~{NIGHT_END_HOUR}시를 세지 않고, 「0~6시 줄 보기」는 기준 시간대의 0~6시
+              줄을 펼칩니다.
             </HelpPopover>
           </span>
         </h2>
