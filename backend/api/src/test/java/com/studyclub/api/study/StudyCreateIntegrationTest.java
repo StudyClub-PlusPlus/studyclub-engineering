@@ -152,7 +152,16 @@ class StudyCreateIntegrationTest {
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
-        body.put("recruitDeadline", Instant.now().plusSeconds(86_400).toString());
+        var deadline = java.time.LocalDate.now().plusDays(3);
+        body.put("recruitDeadline", deadline.toString());
+        body.put("startAt", deadline.minusDays(1).toString());
+        var early =
+                rest.postForEntity(
+                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
+        assertThat(early.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(early.getBody()).contains("startAt");
+
+        body.put("startAt", deadline.toString());
         var copied =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);

@@ -4,6 +4,7 @@ import com.studyclub.api.application.StudyApplicationFormService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.time.TimeZoneFormatService;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -123,6 +124,15 @@ public class StudyService {
                         : request.recruitmentTimeZones().toDomain();
         if (source != null && recruitDeadline == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일을 입력하세요.");
+        }
+        if (source != null
+                && startAt != null
+                && TimeZoneFormatService.localDate(startAt, displayTimeZone)
+                        .isBefore(
+                                TimeZoneFormatService.localDate(
+                                        recruitDeadline, displayTimeZone))) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "startAt: 진행 시작일은 모집 마감일보다 빠를 수 없어요.");
         }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
             throw new BusinessException(
