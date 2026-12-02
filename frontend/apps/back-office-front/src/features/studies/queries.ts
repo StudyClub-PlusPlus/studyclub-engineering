@@ -81,18 +81,21 @@ export function useUpdateStudy(studyId: number) {
   const zone = useDisplayTimeZone();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: StudyUpdatePayload) => updateStudy(studyId, payload),
-    onSuccess: async (_, patch) => {
+    mutationFn: ({ patch }: { patch: StudyUpdatePayload; thumbnailUrl: string | null }) => updateStudy(studyId, patch),
+    onSuccess: async (_, { patch, thumbnailUrl }) => {
       const queryKey = [...studyKeys.detail(studyId), zone];
       await queryClient.cancelQueries({ queryKey, exact: true });
-      queryClient.setQueryData<ApiStudyDetail>(queryKey, (detail) =>
-        detail && {
-          ...detail,
-          title: patch.title ?? detail.title,
-          oneLineSummary: patch.oneLineSummary ?? detail.oneLineSummary,
-          description: patch.description ?? detail.description,
-          category: patch.category ?? detail.category,
-        },
+      queryClient.setQueryData<ApiStudyDetail>(
+        queryKey,
+        (detail) =>
+          detail && {
+            ...detail,
+            title: patch.title ?? detail.title,
+            oneLineSummary: patch.oneLineSummary ?? detail.oneLineSummary,
+            description: patch.description ?? detail.description,
+            category: patch.category ?? detail.category,
+            thumbnailUrl: patch.thumbnailFileId === undefined ? detail.thumbnailUrl : thumbnailUrl,
+          },
       );
       await queryClient.invalidateQueries({ queryKey: studyKeys.all });
     },

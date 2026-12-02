@@ -98,20 +98,23 @@ export function StudyInfoTab({
     if (busy || !dirty) return;
     setSaveError(null);
 
-    update.mutate(formToPayload(form, initial), {
-      onSuccess: () => {
-        const query = queryClient.getQueryState([...studyKeys.detail(detail.id), displayTz]);
-        setSubmitted(query?.status === 'error' ? { ...form, thumbnailFileId: null } : null);
-        setSaved(true);
-        // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.
-        router.refresh();
+    update.mutate(
+      { patch: formToPayload(form, initial), thumbnailUrl: form.thumbnailUrl || null },
+      {
+        onSuccess: () => {
+          const query = queryClient.getQueryState([...studyKeys.detail(detail.id), displayTz]);
+          setSubmitted(query?.status === 'error' ? { ...form, thumbnailFileId: null } : null);
+          setSaved(true);
+          // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.
+          router.refresh();
+        },
+        onError: (err) => {
+          const fieldError = serverErrorToField(err.message);
+          if (fieldError) setServerErrors(fieldError);
+          else setSaveError(err.message);
+        },
       },
-      onError: (err) => {
-        const fieldError = serverErrorToField(err.message);
-        if (fieldError) setServerErrors(fieldError);
-        else setSaveError(err.message);
-      },
-    });
+    );
   });
 
   function confirmRemove() {

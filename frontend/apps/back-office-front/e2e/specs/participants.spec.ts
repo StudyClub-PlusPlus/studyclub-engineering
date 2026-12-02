@@ -425,7 +425,10 @@ test('정보 탭 복제 확인 중 재조회되어도 머물기를 선택하면 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('정보 저장 후 복제 창은 재조회 실패 시 저장한 설명을, 재조회 성공 시 최신 설명을 표시한다', async ({ page, context }) => {
+test('정보 저장 후 복제 창은 재조회 실패 시 저장한 설명을, 재조회 성공 시 최신 설명을 표시한다', async ({
+  page,
+  context,
+}) => {
   const detail = { ...study, status: 'ENDED' as const, recruitDeadlineAt: '2030-10-01T14:59:59Z' };
   await mockParticipants(context, undefined, detail);
   let patches = 0;
@@ -469,3 +472,57 @@ test('정보 저장 후 복제 창은 재조회 실패 시 저장한 설명을, 
   await expect(copiedDescription).toHaveValue('서버의 최신 설명');
   expect(patches).toBe(1);
 });
+
+for (const action of ['제거', '교체'] as const) {
+  test(`썸네일 ${action} 저장 후 상세 재조회가 실패해도 복제 창에 반영한다`, async ({ page, context }) => {
+    const oldUrl = '/test-images/old.png';
+    const newUrl = '/test-images/new.png';
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jGZkAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await context.route('**/test-images/*.png', (route) => route.fulfill({ contentType: 'image/png', body: png }));
+    await mockParticipants(context, undefined, {
+      ...study,
+      status: 'ENDED',
+      thumbnailUrl: oldUrl,
+      recruitDeadlineAt: '2030-10-01T14:59:59Z',
+    });
+    let saved = false;
+    await context.route('**/api/admin/studies/20?*', async (route) => {
+      if (route.request().method() === 'PATCH') {
+        expect(route.request().postDataJSON()).toEqual({ thumbnailFileId: action === '제거' ? null : 42 });
+        saved = true;
+        return route.fulfill({ status: 204 });
+      }
+      if (saved && route.request().method() === 'GET') {
+        return route.fulfill({ status: 503, json: { errorMessage: '일시적 조회 실패' } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/studies/20?tab=info');
+    await expect(page.locator(`img[src="${oldUrl}"]`)).toBeVisible();
+    if (action === '제거') {
+      await page.getByRole('button', { name: '제거', exact: true }).click();
+    } else {
+      await context.route('**/api/admin/uploads/images', (route) =>
+        route.fulfill({ json: { fileId: 42, url: newUrl } }),
+      );
+      await page.getByLabel('썸네일 파일').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: png });
+      await expect(page.locator(`img[src="${newUrl}"]`)).toBeVisible();
+    }
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect(page.getByText('저장되었습니다.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: '최신 정보를 불러오지 못했습니다.' })).toBeVisible();
+    await page.getByRole('button', { name: '스터디 복제' }).click();
+    const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+    await expect(dialog.locator(`img[src="${oldUrl}"]`)).toHaveCount(0);
+    if (action === '제거') {
+      await expect(dialog.getByText(/^카테고리\s*기본값$/)).toBeVisible();
+    } else {
+      const preview = dialog.locator(`img[src="${newUrl}"]`);
+      await expect(preview).toBeVisible();
+      await expect.poll(() => preview.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+}
