@@ -439,7 +439,7 @@ private StudyDetailResponse toDetail(Study study) {
 | AC-1 | title·oneLineSummary·category 세 필수 항목을 채우면 등록된다                                                                                      |
 | AC-2 | 등록한 스터디는 공개 API 에 노출되지 않는다 — 등록 직후는 항상 `STATUS=DRAFT`(비공개)다. 운영 콘솔 조회에는 포함된다                              |
 | AC-3 | recruitDeadline 을 지정하면 그날이 지나면 `RECRUIT_CLOSED` 로 판정된다                                                                            |
-| AC-4 | recruitDeadline 을 비우면 등록되지 않는다(400). 상시 모집은 없다                                                                                  |
+| AC-4 | 복제 요청의 recruitDeadline 누락·null은 400. 기존 일반 등록 API는 생략·null을 허용하며, 값이 있으면 미래 시각을 검증한다                                                                                  |
 | AC-5 | category 가 목록 카드 색·아이콘의 기준이다                                                                                                        |
 | AC-6 | `studyProgramId` 없이 등록하면 새 프로그램이 첫 기수와 함께 만들어지고, 종류는 `studyKind`(기본 `STUDY`)로 정해진다. 등록 후 종류는 바뀌지 않는다 |
 | AC-7 | (변경 예정) `studyProgramId` 를 보내면 400 — 클럽의 다음 기수는 [club-cohort](../club-cohort/spec.md) 「다음 달 기수 만들기」로만 만든다 (POL-0012). 지금 구현은 그 프로그램의 새 기수로 붙인다 |
@@ -450,7 +450,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **Method**: POST
 - **Path**: `/api/admin/studies` — `AdminStudyController`. 옛 `POST /api/studies` 는 없앴다
 - **인증**: 필요 — `ACCOUNT.SYSTEM_ROLE=ADMIN` 만 (`assertCaptain`) (지금 단계에서는 **캡틴 = 운영자**. 일반 회원에게 셀프서비스로 캡틴 자격을 여는 건 이후 Story)
-- **설명**: 캡틴(=ADMIN)이 새 스터디(`STUDY_PROGRAM.STUDY_KIND` 는 요청의 `studyKind`, 기본 `STUDY`, `STATUS=DRAFT`)를 등록한다. 프로그램은 따로 등록하지 않는다 — 새 프로그램이면 첫 기수와 함께 만들고, 클럽의 다음 기수는 여기서 만들지 않는다 — [club-cohort](../club-cohort/spec.md) 「다음 기수 초안」이 만든다 (변경 예정, 지금 구현은 `studyProgramId` 로 붙인다). `STUDY_RECRUITMENT` 행 1개와 **기본 반**(`STUDY_GROUP`, 이름 「기본반」) 1개를 항상 함께 생성한다 — 신청자가 들어갈 반이다 (2026-10-20, → [share 10-18](../../docs/share/2026-10-18-roster-on-apply.md)). 등록과 복제 모두 모집 마감일이 필수다. POL-0002의 상시 모집 폐지 정책을 따른다.
+- **설명**: 캡틴(=ADMIN)이 새 스터디(`STUDY_PROGRAM.STUDY_KIND` 는 요청의 `studyKind`, 기본 `STUDY`, `STATUS=DRAFT`)를 등록한다. 프로그램은 따로 등록하지 않는다 — 새 프로그램이면 첫 기수와 함께 만들고, 클럽의 다음 기수는 여기서 만들지 않는다 — [club-cohort](../club-cohort/spec.md) 「다음 기수 초안」이 만든다 (변경 예정, 지금 구현은 `studyProgramId` 로 붙인다). `STUDY_RECRUITMENT` 행 1개와 **기본 반**(`STUDY_GROUP`, 이름 「기본반」) 1개를 항상 함께 생성한다 — 신청자가 들어갈 반이다 (2026-10-20, → [share 10-18](../../docs/share/2026-10-18-roster-on-apply.md)). 등록 화면에서는 POL-0002에 따라 마감일을 필수로 받는다. API는 복제 요청에서 마감일 누락·null을 400으로 처리하고, 기존 일반 등록의 생략·null 허용 동작을 유지한다.
 
 ### Request Body
 
