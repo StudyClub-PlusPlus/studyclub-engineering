@@ -159,7 +159,8 @@ flowchart LR
 |---|---|---|---|
 | 기획 | 행사 신청 흐름 | 플레이그라운드와 화면 설명 | 시안 검토 |
 | FE | core-front 행사 | 과거 행사 콘텐츠·외부 링크 표시 | 자체 신청·상태·취소 연결 |
-| FE | 행사 한 건 캘린더 등록 | 화면 시안 완료 | 행사 상세 응답으로 버튼 노출을 판정하고 Google 일정 작성 링크(`action=TEMPLATE`) 생성 |
+| FE | 행사 한 건 캘린더 등록 | 화면 시안 완료 | 행사 상세 응답의 `myRegistration.canAddToCalendar` 로 버튼을 그리고 Google 일정 작성 링크(`action=TEMPLATE`) 생성 |
+| BE | 행사 상세 `myRegistration.canAddToCalendar` ([event-registration 스펙](../../../specs/event-registration/spec.md)) | 스펙작성중 | 필드 추가 · `ClubEventRegistration.canAddToCalendar(event, now)` · 테스트 |
 | BE | 행사 조회·본인 신청 API ([event-registration 스펙](../../../specs/event-registration/spec.md)) | 구현중. 공통 신청 테이블 PR #516(V62 · 엔티티 · 포트 어댑터 · 탈퇴 단계) 위에 크루 신청 API PR. 활성화 기록은 V63 | 두 PR 리뷰 · 머지, core-front 연결 |
 
 ### 데이터와 처리 규칙
@@ -172,7 +173,7 @@ flowchart LR
 - 신청 마감 시각부터 신청·본인 취소 제한. 모집 마감 전 취소 자리 재모집
 - 신청 질문 변경 후 새 신청은 최신 질문을 사용하고 기존 신청 조회는 신청 당시 질문과 답변 사용
 - 참가 확정자의 온라인 참여 링크 조회. 링크 미입력 시 추후 안내 문구 표시
-- 캘린더 버튼은 `myRegistration.status = CONFIRMED`이고 `displayStatus`가 `ENDED`·`CANCELLED` 이외일 때 표시한다. 종료 판정은 서버의 `effectiveEndsAt`을 따른다. 종료 시각 미정 시 Google에 넣는 1시간은 버튼 노출 기한에 영향을 주지 않는다.
+- 캘린더 버튼은 서버가 내려주는 `myRegistration.canAddToCalendar`가 true일 때만 표시한다. 서버는 `myRegistration.status = CONFIRMED`이고 행사가 취소되지 않았으며 `now < effectiveEndsAt`일 때 true로 준다. 종료 시각 미정 시 Google에 넣는 1시간은 버튼 노출 기한에 영향을 주지 않는다. (→ [share 11-29](../../../docs/share/2026-11-29-calendar-integration-decisions.md))
 - 일정 작성 링크는 행사명·시작 시각·종료 시각·상세 페이지 주소와 본인의 `myRegistration.channel`을 사용한다. 온라인 장소는 `myRegistration.onlineUrl`, 오프라인 장소는 `offline.location`에서 읽는다.
 - 실제 서비스에서 로그인 확인, 본인 신청 조회·취소 권한, 확정자 링크 접근을 서버에서 검증
 - 플레이그라운드는 예시 회원 사용, 실제 신청 저장·메일 발송 미연동

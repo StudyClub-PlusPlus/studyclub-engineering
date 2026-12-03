@@ -2,7 +2,7 @@
 
 > ERD: [CLUB_EVENT](../../docs/erd/CLUB_EVENT.md) · [CLUB_EVENT_CHANNEL](../../docs/erd/CLUB_EVENT_CHANNEL.md) · [CLUB_EVENT_QUESTION](../../docs/erd/CLUB_EVENT_QUESTION.md) (`V59__create_club_event.sql`). [CLUB_EVENT_REGISTRATION](../../docs/erd/CLUB_EVENT_REGISTRATION.md) (`V62__create_club_event_registration.sql`, 공통 신청 PR #516) · [ACCOUNT](../../docs/erd/ACCOUNT.md) 활성화 칸 (`V63__account_activation.sql`)
 > 생성일: 2026-11-18 · 리뷰 반영: 2026-11-20 (PR #508 리뷰 — 본인 취소 대상 고정 · 신청 재시도 키 · 탈퇴 계정 토큰, R1~R6 결정. R4 는 PR #509 PRD 「활성화와 행동 분석」)
-> 상태: 구현중 — 미확정 없음. 구현: `ClubEventController` · `MyClubEventController` · `ClubEventSiteService` (크루 신청 API PR)
+> 상태: 구현중 — 미확정 없음. 2026-11-29: 상세 `myRegistration.canAddToCalendar` 추가 (제안, [calendar](../calendar/spec.md) 스펙 · 구현은 별도). 구현: `ClubEventController` · `MyClubEventController` · `ClubEventSiteService` (크루 신청 API PR)
 >
 > Story PRD:
 > - [크루는 행사에 신청하고 참가 확정 상태를 확인할 수 있다](../../01-planning/stories/crew-apply-event/PRD.md) (ST-038)
@@ -355,6 +355,7 @@
     "createdAt": "2026-11-20T03:12:00Z",
     "canCancel": true,
     "cancelBlockedReason": null,
+    "canAddToCalendar": true,
     "onlineLinkVisible": true,
     "onlineUrl": "https://meet.example.com/abc"
   }
@@ -402,6 +403,7 @@
 | myRegistration.createdAt | String | N | 신청 시각 | CLUB_EVENT_REGISTRATION.CREATED_AT |
 | myRegistration.canCancel | Boolean | N | 본인 취소 버튼을 그릴까 | 계산: `cancelBlockedReason == null` |
 | myRegistration.cancelBlockedReason | String | Y | `NOT_ACTIVE` · `DEADLINE_PASSED` · null | 계산: `ClubEventRegistration.selfCancelBlockedReason(event, now)` |
+| myRegistration.canAddToCalendar | Boolean | N | 「구글 캘린더에 추가」 버튼을 그릴까. `STATUS = CONFIRMED` ∧ 행사 취소 아님 ∧ `now < effectiveEndsAt`. 종료 시각 미정 때 구글에 넣는 1시간은 이 판정에 영향이 없다. 행사 일정 한 건 저장은 서버 저장이 없는 구글 일정 작성 링크라 이 필드가 노출 판정의 전부다 ([calendar](../calendar/spec.md#행사-한-건-저장-a-새-api-없음)) | 계산: `ClubEventRegistration.canAddToCalendar(event, now)` (제안) |
 | myRegistration.onlineLinkVisible | Boolean | N | 참여 링크 자리를 그릴까. `STATUS = CONFIRMED` ∧ `CHANNEL = ONLINE` ∧ 행사 취소 아님. 행사 종료 뒤에도 보인다 (R5 결정). 비로그인 · 탈퇴 계정은 `myRegistration` 자체가 null 이라 링크가 나가지 않는다 | 계산: `ClubEventRegistration.canSeeOnlineLink(event)` (제안) |
 | myRegistration.onlineUrl | String | Y | `onlineLinkVisible = true` 일 때만 값이 있다. 캡틴이 아직 링크를 넣지 않았으면 null — 화면은 「추후 안내」 (§3 데이터 규칙 「링크 미입력 시 추후 안내 문구」) | CLUB_EVENT_CHANNEL.ONLINE_URL |
 
