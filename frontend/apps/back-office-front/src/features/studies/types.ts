@@ -54,6 +54,7 @@ export type ApiStudyProgram = {
 export type StudyCreatePayload = {
   sourceStudyId?: number;
   keepSourceThumbnail?: boolean;
+  expectedSourceThumbnailUrl?: string;
   studyProgramId?: number;
   studyKind?: 'STUDY' | 'CLUB';
   title: string;

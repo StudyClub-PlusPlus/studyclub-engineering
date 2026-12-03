@@ -44,6 +44,7 @@ const studyFields = z.object({
   discordUrl: z.string(),
   driveUrl: z.string(),
   sourceStudyId: z.number().optional(),
+  sourceTitle: z.string().optional(),
   keepSourceThumbnail: z.boolean().optional(),
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
@@ -157,6 +158,7 @@ export function copyStudyForm(detail: ApiStudyDetail): StudyFormValues {
   return {
     ...EMPTY_FORM,
     sourceStudyId: detail.id,
+    sourceTitle: detail.title,
     keepSourceThumbnail: true,
     title: detail.title,
     summary: detail.oneLineSummary ?? '',
@@ -176,6 +178,7 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   if (form.sourceStudyId !== undefined) {
     payload.sourceStudyId = form.sourceStudyId;
     payload.keepSourceThumbnail = form.keepSourceThumbnail ?? true;
+    if (payload.keepSourceThumbnail) payload.expectedSourceThumbnailUrl = form.thumbnailUrl;
   }
   if (form.programMode === 'existing') payload.studyProgramId = Number(form.programId);
   else payload.studyKind = form.kind;

@@ -190,3 +190,22 @@ it('일정에 미저장 입력이 있으면 복제 진입도 이탈 확인을 �
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '일정 임시 입력' })).toHaveValue('저장 전 일정');
 });
+
+it.each(['원본 해제', '등록 모드 전환'])('%s를 확정하면 이전 복제 오류를 지운다', async (action) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) =>
+    init?.method === 'POST'
+      ? Response.json({ errorCode: 'NOT_FOUND', errorMessage: '삭제됨' }, { status: 404 })
+      : Response.json({ items: [], total: 0 }),
+  );
+  renderCopyDialog();
+  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  const notice = '원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.';
+  expect(await screen.findByText(notice)).toBeVisible();
+  if (action === '원본 해제') {
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '지난 스터디 불러오기' }), '');
+  } else {
+    await userEvent.click(screen.getByRole('radio', { name: '기존 클럽의 새 기수' }));
+  }
+  await userEvent.click(screen.getByRole('button', { name: '바꾸기' }));
+  expect(screen.queryByText(notice)).not.toBeInTheDocument();
+});

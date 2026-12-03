@@ -50,7 +50,7 @@ export function StudyCreateDialog({
     handleSubmit: submitForm,
     setServerErrors,
   } = useStudyForm(initial);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | { thumbnailChanged: string } | null>(null);
   const router = useRouter();
   const [sources, setSources] = useState<Awaited<ReturnType<typeof copySources>>['items']>([]);
   const [total, setTotal] = useState(0);
@@ -112,12 +112,12 @@ export function StudyCreateDialog({
   }
 
   async function selectSource(id: string) {
+    setFailure(null);
     if (!id) {
       reset(EMPTY_FORM);
       return;
     }
     setSourceLoading(true);
-    setFailure(null);
     try {
       reset(copyStudyForm(await studyDetail(Number(id))));
     } catch (error) {
@@ -131,14 +131,41 @@ export function StudyCreateDialog({
     }
   }
 
+  async function refreshThumbnail() {
+    if (form.sourceStudyId === undefined) return;
+    setSourceLoading(true);
+    try {
+      const source = await studyDetail(form.sourceStudyId);
+      setForm({ ...form, thumbnailUrl: source.thumbnailUrl ?? '', thumbnailFileId: null, keepSourceThumbnail: true });
+      setFailure(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setFailure('원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.');
+      } else {
+        setFailure({ thumbnailChanged: '원본 썸네일을 불러오지 못했습니다. 다시 시도해 주세요.' });
+      }
+    } finally {
+      setSourceLoading(false);
+    }
+  }
+
   function change(next: StudyFormValues) {
     const switchMode =
       next.programMode !== form.programMode || next.kind !== form.kind || next.programId !== form.programId;
     if (switchMode && form.sourceStudyId !== undefined) {
-      confirmReplace(() =>
-        reset({ ...EMPTY_FORM, programMode: next.programMode, kind: next.kind, programId: next.programId }),
-      );
-    } else setForm(next);
+      confirmReplace(() => {
+        setFailure(null);
+        reset({ ...EMPTY_FORM, programMode: next.programMode, kind: next.kind, programId: next.programId });
+      });
+    } else {
+      if (
+        switchMode ||
+        next.thumbnailUrl !== form.thumbnailUrl ||
+        next.keepSourceThumbnail !== form.keepSourceThumbnail
+      )
+        setFailure(null);
+      setForm(next);
+    }
   }
   const [uploading, setUploading] = useState(false);
   const create = useCreateStudy();
@@ -177,6 +204,10 @@ export function StudyCreateDialog({
       // 서버가 `필드: 사유` 로 주면 그 칸에 붙이고, 아니면 입력값을 그대로 둔 채 위에 알린다
       if (form.sourceStudyId !== undefined && err instanceof ApiError && err.status === 404) {
         setFailure('원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.');
+        return;
+      }
+      if (err instanceof ApiError && err.code === 'STUDY_COPY_THUMBNAIL_CHANGED') {
+        setFailure({ thumbnailChanged: err.message });
         return;
       }
       if (err instanceof ApiError && err.code === 'STUDY_COPY_THUMBNAIL_FAILED') {
@@ -235,7 +266,7 @@ export function StudyCreateDialog({
                 <option value=''>지난 스터디 불러오기 (선택)</option>
                 {form.sourceStudyId !== undefined && !sources.some((item) => item.studyId === form.sourceStudyId) && (
                   <option value={form.sourceStudyId}>
-                    {form.title} · #{form.sourceStudyId}
+                    {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
                   </option>
                 )}
                 {sources.map((item) => (
@@ -252,7 +283,18 @@ export function StudyCreateDialog({
             </>
           )}
           {failure && (
-            <p className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>{failure}</p>
+            <div role='alert' className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>
+              {typeof failure === 'string' ? (
+                failure
+              ) : (
+                <>
+                  <p>{failure.thumbnailChanged}</p>
+                  <Button variant='secondary' disabled={busy} onClick={() => void refreshThumbnail()}>
+                    원본 썸네일 다시 선택
+                  </Button>
+                </>
+              )}
+            </div>
           )}
           {uploading && (
             <p role='status' className='mb-3 type-body-sm text-fg-muted'>

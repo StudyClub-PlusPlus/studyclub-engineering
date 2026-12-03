@@ -386,7 +386,10 @@ for (const tab of ['info', 'form'] as const) {
   });
 }
 
-test('운영 종료(CLOSED) 원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({ page, context }) => {
+test('운영 종료(CLOSED) 원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({
+  page,
+  context,
+}) => {
   const detail = { ...study, status: 'CLOSED' as const, recruitStatus: 'RECRUIT_CLOSED' as const };
   await mockParticipants(context, undefined, detail);
   await page.goto('/studies/20?tab=info');
@@ -526,3 +529,52 @@ for (const action of ['제거', '교체'] as const) {
     }
   });
 }
+
+test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 새 이미지로 다시 등록한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'ENDED' as const, thumbnailUrl: '/first.png' };
+  await mockParticipants(context, undefined, detail);
+  const requests: Record<string, unknown>[] = [];
+  await context.route('**/api/admin/studies?*', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    if (route.request().method() === 'GET') return route.fulfill({ json: { items: [], total: 0 } });
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) {
+      return route.fulfill({
+        status: 409,
+        json: {
+          errorCode: 'STUDY_COPY_THUMBNAIL_CHANGED',
+          errorMessage: '원본 썸네일이 변경되었습니다.',
+        },
+      });
+    }
+    return route.fulfill({
+      status: 201,
+      headers: { Location: '/api/admin/studies/92', 'Access-Control-Expose-Headers': 'Location' },
+    });
+  });
+  await page.goto('/studies/20?tab=info');
+  await page.getByRole('button', { name: '스터디 복제' }).click();
+  const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  await title.fill('새 모집 제목');
+  await expect(dialog.getByRole('combobox', { name: '지난 스터디 불러오기' }).locator('option:checked')).toHaveText(
+    '백엔드 스터디 · #20',
+  );
+  await dialog.locator('#deadline').fill('2030-10-01');
+  detail.thumbnailUrl = '/second.png';
+  const submit = dialog.getByRole('button', { name: '미공개로 등록' });
+  await submit.click();
+  await expect(dialog.getByText('원본 썸네일이 변경되었습니다.')).toBeVisible();
+  await dialog.getByRole('button', { name: '원본 썸네일 다시 선택' }).click();
+  await expect(dialog.locator('img[src="/second.png"]')).toBeVisible();
+  await expect(title).toHaveValue('새 모집 제목');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await submit.click();
+  await expect(page).toHaveURL(/studies\/92/);
+  expect(requests.map((body) => body.expectedSourceThumbnailUrl)).toEqual(['/first.png', '/second.png']);
+  expect(requests[1]).toMatchObject({
+    title: '새 모집 제목',
+    recruitDeadline: '2030-10-01',
+    keepSourceThumbnail: true,
+  });
+});
