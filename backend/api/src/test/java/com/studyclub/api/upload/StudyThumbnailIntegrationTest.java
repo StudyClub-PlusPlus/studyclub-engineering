@@ -133,7 +133,8 @@ class StudyThumbnailIntegrationTest {
                         null,
                         null,
                         sourceId,
-                        true);
+                        true,
+                        null);
 
         org.mockito.Mockito.doAnswer(
                         invocation -> {
@@ -322,7 +323,28 @@ class StudyThumbnailIntegrationTest {
                 null,
                 null,
                 sourceId,
-                true);
+                true,
+                null);
+    }
+
+    @Test
+    void reportsChangedThumbnailWhenOriginalDisappearsDuringRead() {
+        Long captain = admin();
+        Long sourceId = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            jdbc.update(
+                                    "UPDATE STUDY SET THUMBNAIL_URL = NULL WHERE ID = ?", sourceId);
+                            throw new com.studyclub.common.error.BusinessException(
+                                    com.studyclub.common.error.ErrorCode.NOT_FOUND);
+                        })
+                .when(storage)
+                .open(org.mockito.ArgumentMatchers.anyString());
+        assertCopyError(
+                captain,
+                sourceId,
+                com.studyclub.common.error.ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
     }
 
     @Test
@@ -357,7 +379,8 @@ class StudyThumbnailIntegrationTest {
                         null,
                         null,
                         sourceId,
-                        true);
+                        true,
+                        null);
         assertThatThrownBy(() -> studyService.create(captain, request, SEOUL))
                 .isInstanceOfSatisfying(
                         com.studyclub.common.error.BusinessException.class,

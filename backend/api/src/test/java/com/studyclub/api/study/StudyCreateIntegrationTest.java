@@ -165,6 +165,16 @@ class StudyCreateIntegrationTest {
         assertThat(early.getBody()).contains("startAt");
 
         body.put("startAt", deadline.toString());
+        long before = studyRepository.count();
+        body.put("expectedSourceThumbnailUrl", "/previous.png");
+        var changed =
+                rest.postForEntity(
+                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
+        assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(changed.getBody()).contains("STUDY_COPY_THUMBNAIL_CHANGED");
+        assertThat(studyRepository.count()).isEqualTo(before);
+
+        body.put("expectedSourceThumbnailUrl", "");
         var copied =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);

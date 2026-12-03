@@ -152,10 +152,16 @@ public class StudyService {
 
         StorageObject preparedThumbnail = null;
         if (source != null && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
+            String expected = request.expectedSourceThumbnailUrl();
+            if (expected != null
+                    && !expected.equals(java.util.Objects.toString(source.getThumbnailUrl(), ""))) {
+                throw new BusinessException(ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
+            }
             try {
                 preparedThumbnail =
                         uploadService.prepareStudyThumbnail(source.getThumbnailUrl(), accountId);
             } catch (BusinessException e) {
+                verifyUnchangedThumbnail(source, findStudy(request.sourceStudyId()));
                 throw new BusinessException(
                         ErrorCode.STUDY_COPY_THUMBNAIL_FAILED,
                         "원본 썸네일을 복사할 수 없습니다. 썸네일을 교체하거나 제거한 뒤 다시 시도해 주세요.");
@@ -173,13 +179,8 @@ public class StudyService {
                         }
                         Study currentSource = resolveCopySource(request, registrationTime);
                         if (source != null
-                                && !Boolean.FALSE.equals(request.keepSourceThumbnail())
-                                && !java.util.Objects.equals(
-                                        source.getThumbnailUrl(),
-                                        currentSource.getThumbnailUrl())) {
-                            throw new BusinessException(
-                                    ErrorCode.STUDY_COPY_THUMBNAIL_FAILED,
-                                    "원본 썸네일이 변경되었습니다. 원본을 다시 선택해 주세요.");
+                                && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
+                            verifyUnchangedThumbnail(source, currentSource);
                         }
                         return saveRegistration(
                                 accountId,
@@ -195,6 +196,12 @@ public class StudyService {
             if (preparedThumbnail != null)
                 uploadService.discardPendingStudyThumbnail(preparedThumbnail);
             throw e;
+        }
+    }
+
+    private void verifyUnchangedThumbnail(Study previous, Study current) {
+        if (!java.util.Objects.equals(previous.getThumbnailUrl(), current.getThumbnailUrl())) {
+            throw new BusinessException(ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
         }
     }
 

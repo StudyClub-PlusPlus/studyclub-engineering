@@ -43,7 +43,8 @@ public record StudyCreateRequest(
         @Size(max = 2048) String discordChannelUrl,
         @Size(max = 2048) String driveUrl,
         Long sourceStudyId,
-        Boolean keepSourceThumbnail) {
+        Boolean keepSourceThumbnail,
+        String expectedSourceThumbnailUrl) {
     public StudyCreateRequest(
             Long studyProgramId,
             StudyKind studyKind,
@@ -74,6 +75,7 @@ public record StudyCreateRequest(
                 startAt,
                 discordChannelUrl,
                 driveUrl,
+                null,
                 null,
                 null);
     }

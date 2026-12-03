@@ -473,6 +473,7 @@ private StudyDetailResponse toDetail(Study study) {
 
 | 필드              | 타입    | 필수 | 검증                                                                                                                                                                 | 소스                                                                                      |
 | ----------------- | ------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| expectedSourceThumbnailUrl | String | N | 원본 유지 시 백오피스가 미리 본 URL. 이미지가 없으면 빈 문자열을 보낸다. 비교에만 사용하며 생략한 기존 요청은 등록 시점 원본을 사용한다. | 요청 옵션 |
 | keepSourceThumbnail | Boolean | N | 복제에서 기본 true. 원본 파일을 새 키로 복사. false면 thumbnailFileId 또는 기본 이미지 사용. 일반 등록에서 지정하면 400 | 요청 옵션 |
 | sourceStudyId     | Long | N | 생략·null이면 기존 등록. 지정하면 일반 STUDY의 ENDED·CLOSED 원본에서 신청 질문과 기본 썸네일을 가져온다. `studyProgramId`와 함께 보내거나 `studyKind=CLUB`이면 400. 상세 조건은 ST-042 절 참조 | 복제 원본 STUDY.ID |
 | studyProgramId    | Long    | N    | null 이면 title 로 StudyProgram 자동 생성(새 프로그램). 값이 있으면 해당 프로그램이 존재하고 `STUDY_KIND=CLUB` 이어야 함 — 스터디는 기수가 1개다                     | STUDY.PROGRAM_ID (STUDY_PROGRAM 참조)                                                     |
@@ -515,6 +516,8 @@ Location: /api/admin/studies/{id}
 | 400  | INVALID_INPUT | title·oneLineSummary·category 누락, 복제 요청에서 recruitDeadline 누락·null 또는 표시 시간대 기준 시작일이 마감일보다 앞선 날, title 60자 초과, category 가 유효하지 않은 enum 값, recruitDeadline 이 과거, capacity 가 1 미만, studyKind 가 유효하지 않은 값, recruitmentTimeZones 규칙 위반(timezone §3.2), recruitDeadline · startAt 형식 오류, displayTimeZone 무효, `studyProgramId` 와 `studyKind` 를 함께 보냄, `studyProgramId` 가 없는 프로그램이거나 `CLUB` 이 아님. 복제 요청의 원본이 STUDY의 ENDED·CLOSED가 아님, `sourceStudyId`와 `studyProgramId`를 함께 지정하거나 복제에 `studyKind=CLUB` 지정. 실패한 필드 전부를 `필드명: 사유` 형태로 응답 |
 | 401  | UNAUTHORIZED  | 로그인 필요                                                                                                                                                                                                                                                                                                                                                                |
 | 403  | FORBIDDEN     | `SYSTEM_ROLE` 이 `ADMIN` 아님                                                                                                                                                                                                                                                                                                                                              |
+
+원본 유지 시 미리 본 썸네일과 등록 시점의 원본이 다르거나 복사 중 변경되면 409 `STUDY_COPY_THUMBNAIL_CHANGED`를 반환한다. 작성한 내용을 유지한 채 원본 썸네일을 다시 선택할 수 있다. 직접 교체하거나 제거하면 비교를 생략한다.
 
 복제 원본이 존재하지 않으면 404 `NOT_FOUND`를 반환한다. 권한·원본 조회·상태·요청 조합 검증 실패 시 새 데이터를 생성하지 않는다.
 
