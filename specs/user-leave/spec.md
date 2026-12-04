@@ -1,5 +1,7 @@
 # 회원 탈퇴 API Spec
 
+> 웹 알림 추가 기획(2026-12-04) / 구현 대기: [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)에 따라 탈퇴자의 개인 웹 알림·전용 사본은 즉시 삭제하고 개인 예약을 취소한다. 기존 운영용 메일 발송 이력·감사 기록의 비식별화·보관 처리는 유지한다. 웹 수신함 삭제 연결은 후속 개발이며 기존 탈퇴 구현 상태와 구분한다.
+
 > ERD: [ACCOUNT](../../docs/erd/ACCOUNT.md), [ACCOUNT_IDENTITY](../../docs/erd/ACCOUNT_IDENTITY.md), [ACCOUNT_CONSENT](../../docs/erd/ACCOUNT_CONSENT.md), [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md), [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md), [STUDY_REVIEW](../../docs/erd/STUDY_REVIEW.md), [STUDY_PROPOSAL](../../docs/erd/STUDY_PROPOSAL.md), [STUDY_PROPOSAL_INTEREST](../../docs/erd/STUDY_PROPOSAL_INTEREST.md), [STUDY_BOOKMARK](../../docs/erd/STUDY_BOOKMARK.md), [NOTIFICATION](../../docs/erd/NOTIFICATION.md)
 > Story PRD: [회원 탈퇴](../../01-planning/stories/crew-leave/PRD.md)
 > 프로토타입: `frontend/apps/playground/src/app/(proto)/proto/core/[locale]/my/leave` (`/proto/core/ko/my/leave`)
