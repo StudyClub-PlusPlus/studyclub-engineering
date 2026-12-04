@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { FeedbackDialog } from '@core/components/Feedback';
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { getUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { PAGE } from '@core/lib/layout';
+import { notificationFeedbackExamples } from '@core/lib/notifications';
 import { IS_DEV, syncPreview } from '@core/lib/preview';
 import { Badge, Button, Pagination } from '@studyclub/ui';
 import { ChevronLeft, Plus } from 'lucide-react';
@@ -30,6 +32,10 @@ import {
  */
 
 const PAGE_SIZE = 20;
+function feedbacksForCurrentUser(name: string): Feedback[] {
+  return [...notificationFeedbackExamples(getUser()?.id, name), ...listMyFeedbacks(name)]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 const TYPE_TONE: Record<FeedbackType, 'neutral' | 'recruiting' | 'error'> = {
   question: 'neutral',
   idea: 'recruiting',
@@ -88,7 +94,7 @@ export function MyFeedbackList({ locale }: { locale: Locale }) {
   const [writing, setWriting] = useState(write);
 
   useEffect(() => {
-    if (me) setRows(listMyFeedbacks(me));
+    if (me) setRows(feedbacksForCurrentUser(me));
   }, [me]);
 
   const pageCount = Math.max(1, Math.ceil((rows?.length ?? 0) / PAGE_SIZE));
@@ -170,7 +176,7 @@ export function MyFeedbackList({ locale }: { locale: Locale }) {
         open={writing}
         onClose={() => setWriting(false)}
         onSent={() => {
-          if (me) setRows(listMyFeedbacks(me));
+          if (me) setRows(feedbacksForCurrentUser(me));
           setPage(1);
         }}
       />
@@ -185,7 +191,7 @@ export function MyFeedbackDetail({ locale, id }: { locale: Locale; id: string })
 
   useEffect(() => {
     // 본인 것만 — 남의 것이나 없는 id 는 찾을 수 없음
-    if (me) setF(listMyFeedbacks(me).find((x) => x.id === id) ?? null);
+    if (me) setF(feedbacksForCurrentUser(me).find((x) => x.id === id) ?? null);
   }, [me, id]);
 
   return (
@@ -200,6 +206,7 @@ export function MyFeedbackDetail({ locale, id }: { locale: Locale; id: string })
         <p className='mt-16 text-center type-body-sm text-fg-muted'>찾을 수 없는 문의입니다.</p>
       ) : (
         <article data-anno='my-feedback:3' className='card mt-4 max-w-3xl divide-y divide-border overflow-hidden p-0'>
+          <NotificationReadReceipt target={`/my/feedbacks/${id}`} />
           <header className='px-6 py-5'>
             <div className='flex min-w-0 items-center gap-2'>
               <Badge tone={TYPE_TONE[f.type]}>{FEEDBACK_TYPE_LABEL[f.type]}</Badge>
