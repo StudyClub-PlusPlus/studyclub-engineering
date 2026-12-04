@@ -2,6 +2,44 @@
   "engine": "sqlite 3",
   "tables": [
     {
+      "name": "config_setting",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "default": null,
+          "pk": true
+        },
+        {
+          "name": "value",
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        {
+          "name": "default_value",
+          "type": "text",
+          "nullable": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        {
+          "name": "updated_by",
+          "type": "integer",
+          "nullable": true,
+          "default": null
+        }
+      ],
+      "fks": [],
+      "indexes": []
+    },
+    {
       "name": "study_reservation",
       "columns": [
         {
