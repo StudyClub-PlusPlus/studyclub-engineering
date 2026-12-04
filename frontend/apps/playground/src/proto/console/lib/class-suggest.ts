@@ -22,7 +22,7 @@ export const MIN_CLASS_SIZE = 5;
 export const NAVIGATOR_MAX = 2;
 /** 가능 판정에 쓰는 모임 길이 — 캡틴 기준 회당 최대 2시간 */
 export const MEETING_MINUTES = 120;
-/** 기본 시각 — 평일 20시, 주말 10시 (반 시간대 기준). 새 반 시각은 편성이 후보 중에서 고르고, 이 값은 요일을 바꿀 때 쓴다 */
+/** 기본 시각 — 평일 20시, 주말 10시 (반 시간대 기준). 새 반의 반별 스터디 시간은 편성이 후보 중에서 고르고, 이 값은 요일을 바꿀 때 쓴다 */
 export const DEFAULT_TIME = { weekday: '20:00', weekend: '10:00' } as const;
 /** 평일 반 시작 시각 후보 — 기본값 20시에 가까운 순. 참여 가능한 크루 수가 같으면 앞의 시각이 남는다 */
 const WEEKDAY_HOURS = [20, 21, 19, 22, 18, 17];
@@ -103,7 +103,7 @@ function minutesOf(time: string): { hour: number; minute: number } {
   return { hour: Number(h), minute: Number(m) };
 }
 
-/** 반 시각마다 모임 시작 순간 */
+/** 반별 스터디 시간의 요일마다 모임 시작 순간 */
 function startsOf(cls: Pick<DraftClass, 'days' | 'time' | 'zone'>, now: Date): number[] {
   if (!cls.time) return [];
   const { hour, minute } = minutesOf(cls.time);
@@ -124,7 +124,7 @@ export function fitsClass(crew: SuggestCrew, cls: Pick<DraftClass, 'days' | 'tim
 const dayIndex = (key: string) => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(key);
 
 /**
- * 반 시각이 크루에게 어떤가 — 화면 표시.
+ * 반별 스터디 시간이 크루에게 어떤가 — 화면 표시.
  * - `fits`: 가능 시간 안
  * - `unreachable`: 모임이 크루 현지 새벽(0 ~ 7시)에 걸리거나 자정을 넘긴다 — 참여 가능한 반이 없어 가까운 반에 배정한 크루
  * - `otherDay`: 반 첫 모임이 크루 현지로 신청서에 고르지 않은 요일
@@ -143,12 +143,12 @@ export function fitStatus(
   return picked.includes(local.weekday) ? 'outsideHours' : 'otherDay';
 }
 
-/** 반 첫 모임 시각을 크루 현지로 — 「현지 금 17:00」 */
+/** 반 첫 모임 시각을 크루 현지로 — 「현지 금 17:00」. `at` 은 그 순간(시간대 약어를 그 날짜로 고른다) */
 export function localSlot(crew: SuggestCrew, cls: Pick<DraftClass, 'days' | 'time' | 'zone'>, now: Date) {
   const zone = crew.timeZone ?? FALLBACK_ZONE;
   const [start] = startsOf(cls, now);
   if (start === undefined) return null;
-  return { zone, ...localWeekdayHour(zone, start) };
+  return { zone, at: start, ...localWeekdayHour(zone, start) };
 }
 
 /**
@@ -195,7 +195,7 @@ function titleMaker(taken: readonly string[]) {
 /**
  * 편성안을 만든다.
  *
- * 1. 반 시각 후보 — 반 시간대마다 평일(월~금) 17 ~ 22시, 주말(토 · 일) 10시
+ * 1. 반별 스터디 시간 후보 — 반 시간대마다 평일(월~금) 17 ~ 22시, 주말(토 · 일) 10시
  * 2. 반 개수 = 시각이 정해진 기존 반(기본반 포함)을 포함한 전체. 모자란 만큼 새 반을 고른다 —
  *    참여 가능한 반이 아직 없는 크루가 가장 많이 참여할 수 있는 후보부터
  * 3. 참여 가능한 반이 적은 크루부터, 참여 가능한 반 중 인원이 가장 적은 반에 배정한다
@@ -297,7 +297,7 @@ export function suggestClasses(input: {
   const smallest = (keys: string[]) => keys.reduce((a, b) => (size(b) < size(a) ? b : a));
   const fitting = (c: SuggestCrew) => live.filter((cls) => fitsClass(c, cls, now)).map((cls) => cls.key);
   /**
-   * 가까운 반 — 반 시각이 크루 현지 7 ~ 24시 안이고 자정을 넘기지 않는 반 → 그 요일의 가능 시간(평일 17시 이후 · 주말) 안인 반
+   * 가까운 반 — 반별 스터디 시간이 크루 현지 7 ~ 24시 안이고 자정을 넘기지 않는 반 → 그 요일의 가능 시간(평일 17시 이후 · 주말) 안인 반
    * → 고른 요일과 요일 차이가 작은 반 → 인원이 적은 반. 7 ~ 24시 안인 반이 없으면 현지 새벽에 걸리는 반이라도 고른다.
    * `evening` 이면 그 요일의 가능 시간 안인 반만 본다.
    */

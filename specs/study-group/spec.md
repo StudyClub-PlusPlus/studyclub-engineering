@@ -24,11 +24,11 @@
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
-| GET | /api/admin/studies/{studyId}/participants | 참여 명단 (반 · 담당). `groups[]` 스터디 시간 필드는 스펙작성중 (2026-12-02) | O (ADMIN) | 구현완료 |
+| GET | /api/admin/studies/{studyId}/participants | 참여 명단 (반 · 담당). `groups[]` 반별 스터디 시간 필드는 스펙작성중 (2026-12-02) | O (ADMIN) | 구현완료 |
 | PATCH | /api/admin/studies/{studyId}/participants | 반 지정 · 이동 + 네비게이터 지정 · 해제를 한 번에 (신청자 탭 「저장」 · 반 편성안 적용) | O (ADMIN) | 구현완료 (반마다 네비게이터 2명 제한은 스펙작성중) |
 | PATCH | /api/admin/studies/{studyId}/owner-captain | 담당 캡틴 바꾸기 (신청자 탭 맨 위 「담당 캡틴」 칸) | O (ADMIN) | 구현완료 |
 | POST | /api/admin/studies/{studyId}/groups | 반 만들기 (제목만. 회차 없음) | O (ADMIN) | 구현완료 |
-| PATCH | /api/admin/studies/{studyId}/groups/{groupId} | 반 제목 · 스터디 시간(요일 · 시각 · 시간대) 수정. 회차는 만들지 않고, 고르면 시작 전 회차를 새 시각으로 옮긴다 | O (ADMIN) | 구현완료 |
+| PATCH | /api/admin/studies/{studyId}/groups/{groupId} | 반 제목 · 반별 스터디 시간(요일 · 시각 · 시간대) 수정. 회차는 만들지 않고, 고르면 시작 전 회차를 새 시각으로 옮긴다 | O (ADMIN) | 구현완료 |
 | DELETE | /api/admin/studies/{studyId}/groups/{groupId} | 반 삭제 (빈 반만) | O (ADMIN) | 구현완료 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
@@ -288,7 +288,7 @@
 - **Method**: POST
 - **Path**: `/api/admin/studies/{studyId}/groups`
 - **인증**: 필요 — ADMIN
-- **설명**: 제목만 받아 분반을 만든다. **회차는 만들지 않는다** — 스터디 시간은 아래 「반 이름 · 스터디 시간」으로 따로 정하고, 회차는 회차 추가로 만든다 (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)).
+- **설명**: 제목만 받아 분반을 만든다. **회차는 만들지 않는다** — 반별 스터디 시간은 아래 「반 이름 · 반별 스터디 시간」으로 따로 정하고, 회차는 회차 추가로 만든다 (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)).
 
 ### Request Body
 
@@ -323,14 +323,16 @@
 
 ---
 
-## 반 이름 · 스터디 시간
+## 반 이름 · 반별 스터디 시간
+
+> 반별 스터디 시간: 반 하나의 요일 · 시각 · 시간대 (예: 매주 목 20:00 KST). 화면에서는 반 정보 카드 안의 「스터디 시간」이다
 
 ### 기본 정보
 
 - **Method**: PATCH
 - **Path**: `/api/admin/studies/{studyId}/groups/{groupId}`
 - **인증**: 필요 — ADMIN
-- **설명**: 반 제목(신청자 탭 「수정」)이나 스터디 시간(일정 탭 「스터디 시간 정하기 · 수정」)을 바꾼다. 보낸 필드만 바꾼다. **회차는 만들지 않는다** (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)). `moveUpcomingMeetings: true` 면 시작 전 회차를 새 시각으로 옮긴다 (2026-11-18, [회차 스펙 결정 14](../study-meeting/spec.md#결정-사항))
+- **설명**: 반 제목(신청자 탭 「수정」)이나 반별 스터디 시간(일정 탭 「스터디 시간 정하기 · 수정」)을 바꾼다. 보낸 필드만 바꾼다. **회차는 만들지 않는다** (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)). `moveUpcomingMeetings: true` 면 시작 전 회차를 새 시각으로 옮긴다 (2026-11-18, [회차 스펙 결정 14](../study-meeting/spec.md#결정-사항))
 
 ### Request Body
 
@@ -368,7 +370,7 @@
 - `moveUpcomingMeetings: true` 이고 `timezone` · `startTime` 중 하나라도 보냈으면, 반 회차를 `FOR UPDATE` 로 잠근 뒤 **시작 전 회차**(`START_AT IS NULL AND SCHEDULED_AT > now`, 킥오프 포함)의 `SCHEDULED_AT` 을 다시 계산한다
   - 날짜: 옛 시간대의 현지 날짜 그대로
   - 시각: `startTime` 을 보냈으면 그 시각, 시간대만 보냈으면 회차마다의 옛 벽시계 시각
-  - 새 시간대(보내지 않았으면 지금 시간대)로 UTC 를 계산한다. 서머타임으로 같은 시각이 두 번 있으면 앞쪽, 없는 시각이면 그만큼 뒤로 민다 — 반 시각 저장과 같은 `java.time` 기본 규칙
+  - 새 시간대(보내지 않았으면 지금 시간대)로 UTC 를 계산한다. 서머타임으로 같은 시각이 두 번 있으면 앞쪽, 없는 시각이면 그만큼 뒤로 민다 — 반별 스터디 시간 저장과 같은 `java.time` 기본 규칙
   - 시작한 회차는 그대로 둔다. 출석 행은 회차 ID 에 붙어 따라온다
   - 옮긴 결과가 지난 시각이면 400 `INVALID_INPUT`, 다른 회차와 같은 날(새 시간대 현지 날짜)이면 409 `MEETING_DATE_CONFLICT`. 반 이름 · 시각 변경까지 전부 되돌린다
 

@@ -82,7 +82,7 @@ test('주말반 기본 시각은 10시', () => {
   );
 });
 
-test('5명이 안 되는 참여 가능 요일 묶음은 가까운 반에 합친다 — 그 크루는 반 시각에 맞지 않는다', () => {
+test('5명이 안 되는 참여 가능 요일 묶음은 가까운 반에 합친다 — 그 크루는 반별 스터디 시간에 맞지 않는다', () => {
   const r = run([...crew('m', 10, ['mon']), ...crew('s', 2, ['sat'])]);
   assert.equal(r.classes.length, 1);
   assert.deepEqual(sizes(r), [12]);
@@ -151,7 +151,7 @@ test('새 반 임시 이름은 이미 있는 이름을 건너뛴다', () => {
   );
 });
 
-test('반 시각에 맞는지 — PT 화요일 크루는 KST 화 20시 반에 맞지 않는다(현지 새벽 3시)', () => {
+test('반별 스터디 시간에 맞는지 — PT 화요일 크루는 KST 화 20시 반에 맞지 않는다(현지 새벽 3시)', () => {
   const pt = crew('p', 1, ['tue'], PT)[0]!;
   assert.equal(fitsClass(pt, { days: [1], time: '20:00', zone: KST }, now), false);
   assert.equal(fitsClass(pt, { days: [1], time: '20:00', zone: PT }, now), true);
@@ -233,7 +233,7 @@ test('다시 돌릴 때 — 반 개수는 기존 반을 포함해 세서, 같은
   assert.equal(r.recommended, 2);
 });
 
-test('반 시각 표시 — 가능 요일이 아닌 날 · 가능 요일이지만 가능 시간 밖 · 현지 새벽을 나눈다', () => {
+test('반별 스터디 시간 표시 — 가능 요일이 아닌 날 · 가능 요일이지만 가능 시간 밖 · 현지 새벽을 나눈다', () => {
   const kr = crew('k', 1, ['tue'])[0]!;
   assert.equal(fitStatus(kr, { days: [1], time: '20:00', zone: KST }, now), 'fits');
   assert.equal(fitStatus(kr, { days: [2], time: '20:00', zone: KST }, now), 'otherDay');

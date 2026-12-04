@@ -6,9 +6,9 @@
   - 01-planning/stories/captain-assign-classes/PRD.md — 됨 (이 브랜치)
   - playground 신청자 탭 참여 가능 시간 표 · 반 편성안 프로토 — 됨 (이 브랜치)
   - "@studyclub/utils 가능 시간 규칙 — 됨 (이 브랜치, 백오피스는 아직 넘기지 않음)"
-  - specs/study-group/spec.md 참여 명단 반 시간 필드 — 스펙작성중 (이 브랜치)
+  - specs/study-group/spec.md 참여 명단 반별 스터디 시간 필드 — 스펙작성중 (이 브랜치)
   - back-office-front 신청자 탭 참여 가능 시간 표 · 반 편성안 — 안 됨 (R2)
-  - 백엔드 참여 명단 `groups[]` 반 시간 — 안 됨 (R2)
+  - 백엔드 참여 명단 `groups[]` 반별 스터디 시간 — 안 됨 (R2)
 ---
 
 # 참여 가능 요일은 「평일 저녁 · 주말 종일」로 본다: 참여 가능 시간 표와 반 편성안이 같은 가정을 쓴다

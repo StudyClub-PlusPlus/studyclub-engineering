@@ -17,7 +17,7 @@ import {
   type UnassignedReason,
 } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX } from '@console/lib/classes';
-import { zoneSymbol } from '@core/lib/schedule-timezone';
+import { zoneAbbreviation, zoneSymbol } from '@core/lib/schedule-timezone';
 import { Badge, Button, HelpPopover, Input, Modal, Select, TimePicker } from '@studyclub/ui';
 import { NIGHT_END_HOUR, WEEKDAY_KEYS, WEEKDAY_LABELS_KO, availableDaysText } from '@studyclub/utils';
 import { TriangleAlert } from 'lucide-react';
@@ -155,7 +155,8 @@ export function ClassSuggestDialog({
     setDraft((d) => {
       const picks = [...(d.navigators[key] ?? [])];
       picks[slot] = crewId;
-      return { ...d, navigators: { ...d.navigators, [key]: picks } };
+      // 빈 칸은 당긴다 — 앞 칸을 비우면 뒤 칸에서 고른 크루가 앞으로 온다
+      return { ...d, navigators: { ...d.navigators, [key]: picks.filter(Boolean) } };
     });
   }
   function moveCrew(id: string, key: string) {
@@ -167,7 +168,7 @@ export function ClassSuggestDialog({
     // 옮긴 크루를 고른 네비게이터에서 빼고, 네비게이터가 옮겨 온 반은 남은 자리만큼만 고른 것을 둔다
     const navigators = Object.fromEntries(
       Object.entries(draft.navigators).map(([k, picks]) => {
-        const kept = picks.map((p) => (p === id ? '' : p));
+        const kept = picks.filter((p) => p && p !== id);
         const cls = draft.classes.find((c) => c.key === k);
         const room = cls ? Math.max(0, NAVIGATOR_MAX - fixedNavs(cls, placement).length) : kept.length;
         return [k, kept.slice(0, room)];
@@ -262,7 +263,8 @@ export function ClassSuggestDialog({
           {isTargetNav(c.id) && ' (네비게이터)'}
         </span>
         <span className='type-body-sm text-fg-muted'>
-          {local && `현지 ${dayLabel(local.weekday)} ${hhmm(local.hour, local.minute)} ${zoneSymbol(local.zone)} · `}
+          {local &&
+            `현지 ${dayLabel(local.weekday)} ${hhmm(local.hour, local.minute)} ${zoneAbbreviation(local.zone, new Date(local.at))} · `}
           가능 요일 {availableDaysText(c.days) || '-'}
         </span>
         {status !== 'fits' && <Caution anno='suggest:3-7'>{FIT_LABEL[status]}</Caution>}
@@ -285,13 +287,14 @@ export function ClassSuggestDialog({
     );
   };
 
-  /** 네비게이터 — 지금 네비게이터는 「닉네임 (네비게이터)」, 남은 자리만큼 고르는 칸. 자리가 없으면 칸을 막는다 */
+  /** 네비게이터 — 지금 네비게이터는 「닉네임 (네비게이터)」, 고르는 칸은 남은 자리까지 하나씩(앞 칸을 고르면 다음 칸). 자리가 없으면 칸을 막는다 */
   const navigatorRow = (cls: DraftClass, members: SuggestCrew[]) => {
     const fixed = fixedNavs(cls);
     const pickable = members.filter((m) => !isTargetNav(m.id));
     if (fixed.length === 0 && pickable.length === 0) return null;
     const room = Math.max(0, NAVIGATOR_MAX - fixed.length);
     const picks = picksOf(cls.key);
+    const shown = Math.min(room, picks.length + 1);
     const label = `${nameOf(cls)} 네비게이터`;
     return (
       <div data-anno='suggest:3-5' className='mt-2 flex flex-col gap-1'>
@@ -310,7 +313,7 @@ export function ClassSuggestDialog({
                 </Select>
               </div>
             ) : (
-              Array.from({ length: room }, (_, slot) => (
+              Array.from({ length: shown }, (_, slot) => (
                 <div key={slot} className='w-36'>
                   <Select
                     size='sm'
