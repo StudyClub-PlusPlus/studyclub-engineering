@@ -62,9 +62,20 @@ try {
   gone.registrations.forEach((row) => { row.accountDeleted = true; });
   assert.equal(eventMailRecipients(gone, cancelledSample, 'CANCELLED_ACTIVE').length, 0);
 
-  assert.equal(populated.events.length, 8);
+  const notificationEvents = fullSeed.events.filter((event) => event.id.startsWith('preview-event-notification-'));
+  const notificationEventIds = new Set(notificationEvents.map((event) => event.id));
+  const generalEvents = populated.events.filter((event) => !notificationEventIds.has(event.id));
+  assert.equal(generalEvents.length, 8, '기존 행사 운영 예시 8개 유지');
+  assert.equal(populated.events.length, generalEvents.length + notificationEvents.length);
+  for (const event of notificationEvents) {
+    assert.deepEqual(populated.events.find((row) => row.id === event.id), event, '알림 목적지의 행사 상태를 일반 예시로 덮지 않음');
+    assert.deepEqual(populated.registrations.filter((row) => row.eventId === event.id), fullSeed.registrations.filter((row) => row.eventId === event.id), '알림용 본인 신청 결과를 보존');
+    if (event.id === 'preview-event-notification-cancelled-no-mail') {
+      assert.ok(!populated.mails.some((mail) => mail.eventId === event.id && (mail.kind === 'OPERATOR' || mail.id.endsWith('-cancelled'))), '취소만 한 예시에 취소 안내·신청 취소메일을 추가하지 않음');
+    }
+  }
   assert.ok(!fullSeed.events.some((event) => event.id === 'preview-event-draft'));
-  assert.equal(populated.registrations.length, 105);
+  assert.equal(populated.registrations.filter((row) => !notificationEventIds.has(row.eventId)).length, 105);
   const previewMemberRows = populated.registrations.filter(({ memberId }) => memberId === SELF.memberId);
   assert.ok(previewMemberRows.length > 0);
   assert.ok(previewMemberRows.every(({ name, email }) => name === SELF.name && email === SELF.email));
@@ -83,14 +94,19 @@ try {
   assert.deepEqual(upgradedExample.registrations, populated.registrations);
   assert.deepEqual(populateEventExamples(upgradedExample, fullSeed, now), upgradedExample);
   console.log('✓ 마이페이지는 행사별 최신 신청만 표시, 운영진은 재신청 이력 전체 조회');
-  for (const sampleEvent of populated.events) {
+  for (const sampleEvent of generalEvents) {
     const rows = populated.registrations.filter((row) => row.eventId === sampleEvent.id);
     assert.ok(isEventPublic(sampleEvent));
     assert.ok(rows.length >= 8);
     assert.ok(rows.every((row) => row.accountDeleted ? row.email === '' : /^[a-z]+\d+@(gmail\.com|naver\.com|kakao\.com|daum\.net|outlook\.com)$/.test(row.email)));
     assert.ok(rows.every((row) => row.questions.length && Object.keys(row.answers).length));
     const mailRows = populated.mails.filter((mail) => mail.eventId === sampleEvent.id);
-    assert.ok(mailRows.length >= 3);
+    if (sampleEvent.status === 'CANCELLED') {
+      assert.ok(mailRows.some((mail) => mail.audience === 'CANCELLED_ACTIVE'), '전체 취소 예시에 실제 취소 안내메일 포함');
+      assert.ok(!mailRows.some((mail) => mail.kind === 'AUTOMATIC' && mail.id.endsWith('-cancelled')), '전체 행사 취소를 개인 신청 취소로 중복 안내하지 않음');
+    } else {
+      assert.ok(mailRows.length >= 3, `${sampleEvent.id}: 운영 메일 예시 유지`);
+    }
     if (sampleEvent.status !== 'CANCELLED') assert.ok(mailRows.some((mail) => mail.format === 'HTML'));
     assert.ok(mailRows.every((mail) => (mail.deliveries ? mail.deliveries.every((delivery) => !delivery.body.includes('{{')) : !mail.body.includes('{{')) && Date.parse(mail.createdAt) <= now));
     assert.ok(mailRows.every((mail) => mail.recipients.every((email) => fullSeed.registrations.some((row) => row.eventId === sampleEvent.id && row.email === email))));

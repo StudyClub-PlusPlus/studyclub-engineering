@@ -1,4 +1,5 @@
 import type { EventNoticeTemplate, EventPreviewState, EventRegistration, PreviewEvent, PreviewNotificationTemplate } from "@studyclub/types";
+import { createNotificationEventExamples } from './notification-events';
 
 export const EVENT_PREVIEW_MEMBER = { memberId: 'preview-self', name: '수현', email: 'suhyeon74@naver.com' };
 
@@ -246,6 +247,9 @@ export function createEventPreviewState(now = new Date(), noticeBody = EVENT_NOT
     },
   );
   const registrations = createExampleRegistrations(events, now);
+  const notificationExamples = createNotificationEventExamples(base, EVENT_PREVIEW_MEMBER, now);
+  events.push(...notificationExamples.events);
+  registrations.push(...notificationExamples.registrations);
   for (const event of events.filter((item) => item.status === 'CANCELLED')) {
     event.cancellationRecipientIds = registrations.filter((row) => row.eventId === event.id).map((row) => row.id);
   }
