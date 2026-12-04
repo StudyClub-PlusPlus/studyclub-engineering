@@ -313,7 +313,7 @@ export function DayAttendanceBoard({
                 )}
                 <th
                   className={cx(
-                    'sticky z-10 w-24 bg-surface-raised sm:w-32 px-3 py-3 text-left type-label-sm text-fg-muted',
+                    'sticky z-10 w-24 min-w-24 whitespace-nowrap bg-surface-raised px-3 py-3 text-left type-label-sm text-fg-muted sm:w-32 sm:min-w-32',
                     lead ? 'left-10' : 'left-0',
                   )}
                 >
@@ -443,7 +443,7 @@ export function DayAttendanceBoard({
                 {lead && <td className='sticky left-0 z-10 bg-surface-1' />}
                 <td
                   className={cx(
-                    'sticky z-10 bg-surface-1 px-3 py-1.5 type-label-sm text-fg-muted',
+                    'sticky z-10 whitespace-nowrap bg-surface-1 px-3 py-1.5 type-label-sm text-fg-muted',
                     lead ? 'left-10' : 'left-0',
                   )}
                 >
