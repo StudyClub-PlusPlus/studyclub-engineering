@@ -46,13 +46,20 @@ export function NotificationList({ rows, locale, compact = false, onSelect }: { 
             <ChevronRight size={15} className='text-fg-muted' aria-hidden />
           </span>
         </>;
+        const openInNewTab = row.kind === 'management';
         return <li key={row.id} data-notification-id={row.id}>
           {row.notice || row.eventMailId ? <button
             // ui-native: 알림 행 전체가 공지 또는 안내 메일 전문을 여는 버튼이다.
             type='button' className={className} onClick={() => { openNotice(row); onSelect?.(); }}
-          >{content}</button> : <Link href={notificationHref(row, locale)} className={className} onClick={(e) => {
-            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect?.();
-          }}>{content}</Link>}
+          >{content}</button> : <Link
+            href={notificationHref(row, locale)}
+            target={openInNewTab ? '_blank' : undefined}
+            rel={openInNewTab ? 'noopener noreferrer' : undefined}
+            className={className}
+            onClick={(e) => {
+              if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onSelect?.();
+            }}
+          >{content}</Link>}
         </li>;
       })}
     </ul>
