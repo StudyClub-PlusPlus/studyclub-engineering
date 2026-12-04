@@ -1,5 +1,7 @@
 # 스터디 회차(미팅) API Spec
 
+> 웹 알림 후속 기획(2026-12-04): [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) N08은 처음·이후 구분 없이 기존 회차 생성 요청의 저장 성공 건별로 수신자당 1건이다. 반복 일정 일괄 등록을 사용하며 별도 최초 안내 확정 버튼은 추가하지 않는다. 웹 생성 연결·재시도 중복 방지는 후속 개발이며 기존 API 구현 상태와 구분한다.
+
 > 시간대 확장 (2026-11-22): 시간대 확장의 조회·기존 회차 수정·신규 입력 기준은 회차 등록 PRD §8을 따른다. 기존 API의 UTC 전달·반 날짜 검증 계약은 유지한다. [확장 PRD](../../01-planning/stories/timezone-expansion/PRD.md) · [회차 등록 PRD](../../01-planning/stories/navigator-register-sessions/PRD.md#8-시간대).
 
 > ERD: [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
