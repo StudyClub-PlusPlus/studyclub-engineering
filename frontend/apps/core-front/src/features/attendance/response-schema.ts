@@ -12,6 +12,8 @@ export const apiAttendanceSchema = z.object({
     z.object({
       id: z.number(),
       scheduledAt: z.string(),
+      /** 클럽 기수의 그 날 「YYYY-MM-DD」(KST). 스터디 회차에는 없다 (specs/club-cohort 「출석」). */
+      date: z.string().nullish(),
     }),
   ),
   participants: z.array(
@@ -19,6 +21,8 @@ export const apiAttendanceSchema = z.object({
       participantId: z.number(),
       displayName: z.string(),
       discordNickname: z.union([z.string(), z.null()]).optional(),
+      /** 신청 폼 「명단에 보이기」 질문의 답 — 클럽 출석 판의 신청 답 열. */
+      rosterAnswer: z.string().nullish(),
       participantRole: z.string(),
       captain: z.boolean(),
       participantStatus: z.string(),
@@ -32,4 +36,23 @@ export const apiAttendanceSchema = z.object({
       attendanceRate: z.union([z.number(), z.null()]),
     }),
   ),
+});
+
+/** 클럽 날짜 판이 읽는 명부 — 출석 값이 네 가지로 좁혀진다. */
+export const apiClubRosterSchema = apiAttendanceSchema.extend({
+  participants: z.array(
+    apiAttendanceSchema.shape.participants.element.extend({
+      attendances: z.array(
+        z.object({
+          meetingId: z.number(),
+          status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'EXCUSED']).nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** 백오피스 스터디 목록 중 달 넘기기에 쓰는 칸만 — 같은 클럽의 기수 찾기. */
+export const clubCohortsSchema = z.object({
+  items: z.array(z.object({ studyId: z.number(), programId: z.number(), startAt: z.string().nullable() })),
 });

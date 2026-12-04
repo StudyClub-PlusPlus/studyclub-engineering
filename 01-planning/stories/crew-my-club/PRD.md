@@ -125,7 +125,7 @@ flowchart LR
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | core-front 스터디 일정 — 클럽 기수면 탭 「출석 · 공지」, 첫 탭이 출석 판 | 스터디 탭만 | 프로토대로 — 판은 back-office-front 클럽 출석부(ST-043)와 같은 부품 |
+| FE | core-front 스터디 일정 — 클럽 기수면 탭 「출석 · 공지」, 첫 탭이 출석 판 · 내 스터디룸 클럽 카드 | 구현완료 (2026-12-04) — 판은 `@studyclub/ui` `DayAttendanceBoard` | 프로토대로 — 판은 back-office-front 클럽 출석부(ST-043)와 같은 부품 |
 | BE | `GET /api/me/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 크루 조회 — 클럽 기수는 멤버 전원 · `date` · `rosterAnswer` |
 
 ---

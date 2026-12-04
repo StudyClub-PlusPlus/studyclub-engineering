@@ -6,7 +6,7 @@ Feature: 내 스터디 상세 — 일정 및 출석 (navigator-register-sessions
     Given 온보딩을 완료한 회원이 로그인되어 있다
 
   Scenario: 네비게이터의 일정 화면 접근 (회차 편집 및 추가)
-    When /ko/my/joined/11/schedule 페이지에 접속한다
+    When /ko/my/joined/19/schedule 페이지에 접속한다
     Then 스터디 정보 카드와 규칙이 표시된다
     And "일정" 제목 옆 회차 개수와 "회차 추가" 버튼이 표시된다
     And 일정 표에서 예정 회차의 일자, 시각, 제목, 발표자를 수정할 수 있다
@@ -30,7 +30,7 @@ Feature: 내 스터디 상세 — 일정 및 출석 (navigator-register-sessions
     And 표 맨 위 작업 바에서 체크박스로 고른 크루의 출석 상태를 고르면 「적용」 버튼 없이 바로 바뀐다
 
   Scenario: 네비게이터의 출석 화면 접근 (출석 격자 및 일괄 변경)
-    When /ko/my/joined/11/schedule/attendance 페이지에 접속한다
+    When /ko/my/joined/19/schedule/attendance 페이지에 접속한다
     Then 출석 격자에 닉네임, 디스코드 닉네임, 발표 횟수, 출석률 열이 렌더링된다
     And 표 맨 위 작업 바에서 체크박스로 고른 크루의 출석 상태를 고르면 「적용」 버튼 없이 바로 바뀐다
     And 참여 중단으로 고른 줄은 옅은 빨강으로 바뀌고, 작업 바에 "중단 예정 n명"이 표시된다
@@ -78,3 +78,14 @@ Feature: 내 스터디 상세 — 일정 및 출석 (navigator-register-sessions
     When /ko/my/joined/1/schedule/notice 페이지에 접속한다
     Then 받는 사람 고르기 · 공지 쓰기 · 보낸 공지 기록이 보인다
     And 공지 화면은 일정 · 출석 탭과 같은 너비다
+
+  Scenario: 클럽 기수의 스터디 일정 — 크루 (ST-044)
+    Given 시각이 2026-09-16(KST)이다
+    When /ko/my/joined/11/schedule 페이지에 접속한다
+    Then 탭은 「출석」 하나이고 멤버 × 그 달 날짜 판을 보기만 한다
+    And 내 줄이 「나」와 함께 맨 위에 있고, 정보 카드에 캡틴 이름이 있다
+
+  Scenario: 클럽 기수의 스터디 일정 — 캡틴 (ST-043 완료 기준 8)
+    Given 시각이 2026-09-16(KST)이다
+    When /ko/my/joined/14/schedule 페이지에 접속한다
+    Then 탭은 「출석 · 공지」이고 백오피스 출석부와 같은 편집 판이 보인다

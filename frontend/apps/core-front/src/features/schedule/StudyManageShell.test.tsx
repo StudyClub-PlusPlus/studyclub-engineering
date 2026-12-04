@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StudyManageShell, useManage } from './StudyManageShell';
+import { useClubRoster } from '@/features/attendance/queries';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 
 const nav = vi.hoisted(() => ({
@@ -19,9 +20,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
 vi.mock('@/features/auth/auth', () => ({ getUser: () => ({ id: 1 }) }));
+const detail = vi.hoisted(() => ({ kind: 'study' as 'study' | 'club' }));
 vi.mock('@/features/studies/queries', () => ({
-  useStudyDetail: () => ({ data: { ...studies[0], id: '20' }, isPending: false, isError: false }),
+  useStudyDetail: () => ({ data: { ...studies[0], id: '20', kind: detail.kind }, isPending: false, isError: false }),
 }));
+vi.mock('@/features/attendance/queries', () => ({ useClubRoster: vi.fn(() => ({ data: undefined })) }));
 vi.mock('@/features/my-studies/queries', () => ({
   useJoinedStudyMemberships: () => ({ data: { items: [{ studyId: 20, captain: false }] } }),
 }));
@@ -29,9 +32,9 @@ vi.mock('@/features/meeting-retro/queries', () => ({ useRetroStatus: () => ({ da
 vi.mock('@/features/schedule/queries', () => ({ useStudyGroupInfo: vi.fn(), useStudyMeetings: vi.fn() }));
 // 정보 카드는 따로 테스트한다 — 여기서는 어느 반 정보가 들어왔는지만 본다
 vi.mock('@/features/schedule/StudyInfoCard', () => ({
-  StudyInfoCard: (p: { navigatorName: string | null; canEdit: boolean }) => (
+  StudyInfoCard: (p: { navigatorName: string | null; canEdit: boolean; captainName?: string | null }) => (
     <div data-testid='info'>
-      {p.navigatorName} · {p.canEdit ? '편집' : '보기'}
+      {p.captainName !== undefined ? `캡틴 ${p.captainName}` : p.navigatorName} · {p.canEdit ? '편집' : '보기'}
     </div>
   ),
 }));
@@ -91,6 +94,7 @@ function setup() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  detail.kind = 'study';
   nav.pathname = '/ko/my/joined/20/schedule';
   nav.search = '';
   mockGroups();
@@ -171,5 +175,39 @@ describe('StudyManageShell 반 고르기', () => {
     expect(screen.getByText('저장하지 않은 변경이 있습니다')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '저장하지 않고 나가기' }));
     expect(nav.push).toHaveBeenCalledWith('/ko/my/joined/20/schedule?group=11');
+  });
+});
+
+describe('StudyManageShell 클럽 기수', () => {
+  it('탭은 「출석 · 공지」 — 첫 탭(주소 그대로)이 출석이고 일정 · 회고가 없다', () => {
+    detail.kind = 'club';
+    mockGroups([GROUPS[0]]);
+    setup();
+    const tabs = screen
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('href')?.startsWith('/ko/my/joined/20/schedule'));
+    expect(tabs.map((a) => a.textContent)).toEqual(['출석', '공지']);
+    expect(screen.getByRole('link', { name: '출석' })).toHaveAttribute('href', '/ko/my/joined/20/schedule');
+  });
+
+  it('정보 카드의 네비게이터 자리에 명부의 담당 캡틴을 보인다', () => {
+    detail.kind = 'club';
+    vi.mocked(useClubRoster).mockReturnValue({
+      data: {
+        participants: [
+          { displayName: '새벽세시', captain: false },
+          { displayName: '얼리캡틴', captain: true },
+        ],
+      },
+    } as unknown as ReturnType<typeof useClubRoster>);
+    setup();
+    expect(useClubRoster).toHaveBeenCalledWith(20, 10, false);
+    expect(screen.getByTestId('info')).toHaveTextContent('캡틴 얼리캡틴');
+  });
+
+  it('스터디면 명부를 부르지 않고 네비게이터를 보인다', () => {
+    setup();
+    expect(useClubRoster).toHaveBeenCalledWith(20, undefined, false);
+    expect(screen.getByTestId('info')).toHaveTextContent('홍길동 · 편집');
   });
 });

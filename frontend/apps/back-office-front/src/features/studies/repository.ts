@@ -1,5 +1,6 @@
 import {
   apiStudyDetailSchema,
+  clubCohortsSchema,
   emptyResponseSchema,
   studyDiscordLinkSchema,
   studyProgramsSchema,
@@ -9,6 +10,18 @@ import { http, qs } from '@/lib/http';
 import { getDisplayTimeZone } from '@/lib/use-display-timezone';
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+/**
+ * 같은 클럽의 기수들 — 출석 탭의 달 넘기기. 기수 제목은 프로그램 제목 그대로라(specs/club-cohort) 제목으로 좁혀 받고
+ * 프로그램 ID 로 거른다. 기수가 100개를 넘을 일은 없다(한 달에 하나).
+ */
+export async function clubCohorts(programId: number, programTitle: string) {
+  const page = await http(
+    `/api/admin/studies${qs({ studyKind: 'CLUB', keyword: programTitle, limit: 100 })}`,
+    clubCohortsSchema,
+  );
+  return page.items.filter((s) => s.programId === programId);
+}
 
 export function clubPrograms() {
   return http('/api/admin/study-programs?studyKind=CLUB', studyProgramsSchema);

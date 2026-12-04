@@ -1,6 +1,8 @@
+import { seoulDay } from '@studyclub/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  clubCohorts,
   clubPrograms,
   createStudy,
   deleteStudy,
@@ -44,6 +46,19 @@ export function useClubPrograms(enabled: boolean) {
     queryKey: programKeys.clubs(),
     queryFn: () => clubPrograms(),
     select: (page) => page.items,
+    enabled,
+  });
+}
+
+/** 같은 클럽의 기수 — 달(「YYYY-MM」, 오래된 것부터)과 그 달의 스터디 ID. 시작일이 없는 기수는 뺀다. */
+export function useClubCohorts(programId: number, programTitle: string, enabled = true) {
+  return useQuery({
+    queryKey: [...programKeys.all, programId, 'cohorts'] as const,
+    queryFn: () => clubCohorts(programId, programTitle),
+    select: (items) =>
+      items
+        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .sort((a, b) => a.month.localeCompare(b.month)),
     enabled,
   });
 }

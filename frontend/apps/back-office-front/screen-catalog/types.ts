@@ -19,6 +19,8 @@ export interface RenderSpec {
 }
 
 export interface Recipe {
+  /** 고정 시각(ISO). PRD 카탈로그(api)에서만 쓴다 — 없으면 2026-10-31T03:00:00Z. */
+  now?: string;
   /** PRD catalog: explicit local API responses, overriding browser MSW. */
   api?: { path: string; query?: Record<string, string>; method?: string; status?: number; json?: unknown; pending?: boolean }[];
   storage?: StorageSeed[];

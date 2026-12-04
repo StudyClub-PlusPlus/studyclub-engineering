@@ -13,6 +13,7 @@ import { ApplicationFormTab } from '@/features/application-form/ApplicationFormT
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
 import { useStudyAttendanceRate } from '@/features/attendance/api';
 import { AttendanceTab } from '@/features/attendance/AttendanceTab';
+import { ClubAttendanceTab } from '@/features/attendance/ClubAttendanceTab';
 import { RetroTab } from '@/features/meeting-retro/RetroTab';
 import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupChangesDialog';
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
@@ -51,7 +52,11 @@ const LEAVE_COPY: Partial<Record<TabKey, string>> = {
 const categoryLabel = (code: string) => CATEGORY_OPTIONS.find((c) => c.value === code)?.label ?? code;
 
 export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
-  const [{ tab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
+  const [{ tab: urlTab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
+  // 클럽 기수는 날마다 회차가 저절로 있어 일정 탭이 없다 — 출석 탭의 날짜 판이 그 달 전체다 (ST-043)
+  const club = detail.studyKind === 'CLUB';
+  const tabs = club ? TABS.filter((tb) => tb.key !== 'schedule') : TABS;
+  const tab = club && urlTab === 'schedule' ? 'attendance' : urlTab;
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingTab, setPendingTab] = useState<TabKey | null>(null);
   const [savingForm, setSavingForm] = useState(false);
@@ -206,8 +211,9 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
             )}
           </p>
         </div>
-        <div className='flex shrink-0 flex-col items-end gap-2'>
-          <div className='flex items-center gap-2'>
+        {/* 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 — 내용 폭만 차지하면 가운데처럼 보인다 */}
+        <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
+          <div className='flex flex-wrap items-center justify-end gap-2'>
             {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
             {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
             <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
@@ -231,14 +237,14 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
         <Stat
           label='출석률'
           value={attendanceRate == null ? '-' : `${Math.round(attendanceRate * 100)}%`}
-          sub='모든 반 · 지각 포함'
+          sub={club ? '이번 기수 · 지각 0.5일' : '모든 반 · 지각 포함'}
         />
       </div>
 
       <Tabs
         className='mt-6'
         activeKey={tab}
-        items={TABS.map((tb) => ({ key: tb.key, label: tb.label, disabled: savingForm || savingParticipants }))}
+        items={tabs.map((tb) => ({ key: tb.key, label: tb.label, disabled: savingForm || savingParticipants }))}
         onChange={(key) => {
           const next = key as (typeof TABS)[number]['key'];
           if (next === tab) return;
@@ -250,7 +256,8 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
 
       <div className='mt-5'>
         {tab === 'results' && <ApplicationResultsTab studyId={detail.id} onEditForm={() => setTab('form')} />}
-        {tab === 'attendance' && (
+        {tab === 'attendance' && club && <ClubAttendanceTab detail={detail} onDirtyChange={setDirty} />}
+        {tab === 'attendance' && !club && (
           <AttendanceTab
             detail={detail}
             groupId={groupId}
