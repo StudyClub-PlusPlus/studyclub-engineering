@@ -159,7 +159,7 @@ flowchart LR
 |---|---|---|---|
 | 기획 | 행사 신청 흐름 | 플레이그라운드와 화면 설명 | 시안 검토 |
 | FE | core-front 행사 | 과거 행사 콘텐츠·외부 링크 표시 | 자체 신청·상태·취소 연결 |
-| FE | 행사 한 건 캘린더 등록 | 화면 시안 완료 | 행사 상세 응답의 `myRegistration.canAddToCalendar` 로 버튼을 그리고 Google 일정 작성 링크(`action=TEMPLATE`) 생성 |
+| FE | 행사 한 건 캘린더 등록 | core-front 행사 상세에 구현. 응답에 `myRegistration.canAddToCalendar` 가 없으면 false 로 읽어 버튼을 숨긴다 | BE 필드 배포 뒤 스키마의 기본값(`.default(false)`) 정리 |
 | BE | 행사 상세 `myRegistration.canAddToCalendar` ([event-registration 스펙](../../../specs/event-registration/spec.md)) | 스펙작성중 | 필드 추가 · `ClubEventRegistration.canAddToCalendar(event, now)` · 테스트 |
 | BE | 행사 조회·본인 신청 API ([event-registration 스펙](../../../specs/event-registration/spec.md)) | 구현중. 공통 신청 테이블 PR #516(V62 · 엔티티 · 포트 어댑터 · 탈퇴 단계) 위에 크루 신청 API PR. 활성화 기록은 V63 | 두 PR 리뷰 · 머지, core-front 연결 |
 
