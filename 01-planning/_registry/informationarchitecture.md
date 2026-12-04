@@ -26,6 +26,7 @@
 | IA-009 | 내 스터디 | `/my/joined` | IA-007 | ST-009 | 주간 일정 · 정렬 · 역할 필터 |
 | IA-010 | 스터디 일정 — 일정 탭 | `/my/joined/{id}/schedule` | IA-009 | ST-015 · ST-011 | 정보 카드 · 규칙 · 회차 표(선택 · 일괄 삭제) · 발표 신청 |
 | IA-011 | 스터디 일정 — 출석 탭 | `/my/joined/{id}/schedule/attendance` | IA-010 | ST-017 · ST-010 · ST-018 | 고치기 · 참여 중단(캡틴·네비게이터) · 보기(크루). 옛 `/my/joined/{id}/attendance` 는 여기로 보낸다 |
+| IA-045 | 내 알림함 | `/my/notifications` | IA-007 | ST-056 | 헤더 알림에서 진입 |
 | IA-044 | 스터디 일정(클럽) — 출석 판 | `/my/joined/{id}/schedule` | IA-009 | ST-044 | 스터디 일정과 같은 껍데기, 클럽 기수일 때 탭이 「출석 · 공지」. 첫 탭이 멤버 전원의 출석 판(보기만) |
 | IA-038 | 스터디 일정 — 공지 탭 | `/my/joined/{id}/schedule/notice` | IA-010 | ST-016 | 받는 사람 고르기 · 메일·디스코드 보내기 · 보낸 공지 기록(캡틴·네비게이터만 보인다) |
 | IA-012 | 찜한 스터디 | `/my/saved` | IA-007 | — | **고아** — 찜 Story 가 없다 (스펙: `specs/study-bookmark`). 내 스터디에서 버튼은 뺐다 |
@@ -85,6 +86,7 @@
 | IA-036 | 내 문의 | ST-035 크루는 캡틴에게 문의/오류신고를 제출할 수 있다. | [crew-submit-feedback](../stories/crew-submit-feedback/PRD.md) |
 | IA-008 | 회원 탈퇴 | ST-013 크루는 회원에서 탈퇴할 수 있다. | [crew-leave](../stories/crew-leave/PRD.md) |
 | IA-009 | 내 스터디 | ST-009 크루는 참여 중인 스터디를 모아 볼 수 있다. | [crew-joined-studies](../stories/crew-joined-studies/PRD.md) |
+| IA-045 | 내 알림함 · 헤더 알림 | ST-056 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | [crew-read-notifications](../stories/crew-read-notifications/PRD.md) |
 | IA-044 | 스터디 일정(클럽) | ST-044 크루는 클럽 기수의 출석 판을 볼 수 있다. | [crew-my-club](../stories/crew-my-club/PRD.md) |
 | IA-010 | 스터디 일정 — 일정 탭 | ST-015 네비게이터는 스터디 회차를 등록할 수 있다. | [navigator-register-sessions](../stories/navigator-register-sessions/PRD.md) |
 | | | ST-011 크루는 발표자를 신청할 수 있다. | [crew-apply-presenter](../stories/crew-apply-presenter/PRD.md) |
@@ -150,6 +152,7 @@ IA-001 홈 /
 │  │     └─ IA-044 스터디 일정(클럽) — 출석 판               (ST-044)
 │  │        └─ IA-041 회고 작성 …/schedule/retro/write     (ST-039)
 │  ├─ IA-012 찜한 스터디 /my/saved            (고아)
+│  ├─ IA-045 내 알림함 /my/notifications                    (ST-056)
 │  └─ IA-036 내 문의 /my/feedbacks
 ├─ IA-014 이용약관 /terms
 ├─ IA-015 개인정보 처리방침 /privacy
