@@ -94,3 +94,16 @@ export const PastCohort: Story = {
 
 /** 신청 답 질문이 없는 클럽 — 그 열이 없다. */
 export const WithoutExtra: Story = { args: { extraLabel: null } };
+
+/** 멤버 하나 · 짧은 닉네임 · 신청 답 없음 — 날짜 열이 많아도 닉네임 열과 맨 아래 「출석 · 지각」이 꺾이지 않는다. */
+export const SingleShortName: Story = {
+  args: {
+    month: '2026-11',
+    today: '2026-11-23',
+    members: [{ id: '1', name: '밍밍' }],
+    book: { '1': { '2026-11-21': 'present' } },
+    extraLabel: null,
+    current: true,
+    onSubmit: () => {},
+  },
+};
