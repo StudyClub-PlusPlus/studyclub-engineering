@@ -20,7 +20,6 @@ export function NotificationEmpty({ locale, filtered = false }: { locale: Locale
     <div className='flex flex-col items-center gap-3 px-6 py-14 text-center' role='status'>
       <span className='grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-fg-muted'><Bell size={22} aria-hidden /></span>
       <p className='type-label-lg'>{locale === 'ko' ? filtered ? '조건에 맞는 알림이 없어요.' : '아직 도착한 알림이 없어요.' : filtered ? 'No matching notifications.' : 'No notifications yet.'}</p>
-      <p className='type-body-sm text-fg-muted'>{locale === 'ko' ? filtered ? '다른 필터를 선택해 보세요.' : '새 소식이 생기면 이곳에서 알려드릴게요.' : filtered ? 'Try another filter.' : 'New updates will appear here.'}</p>
     </div>
   );
 }
