@@ -49,7 +49,7 @@
 | IA-025 | 정보 탭 | `/studies/{id}` › 정보 | IA-024 | ST-004 · ST-021 · ST-042 | 수정 · 삭제 · 다음 달 기수 만들기(클럽) · 스터디 복제 |
 | IA-026 | 신청 폼 탭 | `/studies/{id}` › 신청 폼 | IA-024 | ST-023 | |
 | IA-027 | 신청 결과 탭 | `/studies/{id}` › 신청 결과 | IA-024 | ST-024 | |
-| IA-028 | 신청자 탭 | `/studies/{id}` › 신청자 | IA-024 | ST-026 · ST-025 | 반 목록(제목) · 참여 크루 명단 · 반 · 역할 · 일괄 변경 |
+| IA-028 | 신청자 탭 | `/studies/{id}` › 신청자 | IA-024 | ST-026 · ST-025 · ST-046 | 반 목록(제목) · 반 편성안 · 참여 크루 명단 · 반 · 역할 · 일괄 변경 |
 | IA-032 | 일정 탭 | `/studies/{id}` › 일정 | IA-024 | ST-025 · ST-015 | 반별 스터디 시간 · 회차 표(사용자 사이트 IA-010 과 같은 표) |
 | IA-029 | 출석 탭 | `/studies/{id}` › 출석 | IA-024 | ST-027 · ST-017 · ST-018 · ST-043 | 반 칩으로 한 반씩 · 일괄 출석 · 참여 중단. 클럽 기수는 날짜 판(멤버 × 1일~말일) |
 | IA-030 | 유저 | `/users` | IA-021 | ST-028 · ST-029 | 회원 목록 · 권한 칸 · 기본 권한 표 |
@@ -115,6 +115,7 @@
 | IA-027 | 신청 결과 탭 | ST-024 캡틴은 스터디 신청서 결과를 모아볼 수 있다. | [captain-application-results](../stories/captain-application-results/PRD.md) |
 | IA-028 | 신청자 탭 | ST-026 캡틴은 개별 스터디의 참석자를 볼 수 있다. | [captain-view-attendees](../stories/captain-view-attendees/PRD.md) |
 | | | ST-025 캡틴은 스터디 신청자를 보고 반을 결정할 수 있다. | [captain-assign-classes](../stories/captain-assign-classes/PRD.md) |
+| | | ST-046 캡틴은 신청자의 참여 가능 요일로 자동 제안된 반 편성안을 확인하고 적용할 수 있다. — 반 편성안 창 | [captain-suggest-classes](../stories/captain-suggest-classes/PRD.md) |
 | IA-032 | 일정 탭 | ST-025 캡틴은 스터디 신청자를 보고 반을 결정할 수 있다. — 반별 스터디 시간 | [captain-assign-classes](../stories/captain-assign-classes/PRD.md) |
 | | | ST-015 네비게이터는 스터디 회차를 등록할 수 있다. — 회차 표 | [navigator-register-sessions](../stories/navigator-register-sessions/PRD.md) |
 | IA-029 | 출석 탭 | ST-027 캡틴은 스터디별 출석명부를 볼 수 있다. | [captain-view-attendance-roster](../stories/captain-view-attendance-roster/PRD.md) |

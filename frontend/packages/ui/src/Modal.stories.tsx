@@ -68,3 +68,40 @@ function NoFooterDemo() {
 export const NoFooter: Story = {
   render: () => <NoFooterDemo />,
 };
+
+/** 처리 중 — 닫기(X)가 잠기고 Esc 로 닫히지 않는다. 결과가 오면 `busy` 를 내린다 */
+function BusyDemo() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>처리 중 모달</Button>
+      <Modal
+        open={open}
+        busy={busy}
+        onClose={() => setOpen(false)}
+        title='반 편성안 적용'
+        footer={
+          <Button
+            loading={busy}
+            onClick={() => {
+              setBusy(true);
+              window.setTimeout(() => {
+                setBusy(false);
+                setOpen(false);
+              }, 1500);
+            }}
+          >
+            {busy ? '적용하는 중…' : '적용'}
+          </Button>
+        }
+      >
+        <p className='type-body-sm text-neutral-700'>적용을 누르면 1.5초 동안 닫기가 잠깁니다.</p>
+      </Modal>
+    </>
+  );
+}
+
+export const Busy: Story = {
+  render: () => <BusyDemo />,
+};
