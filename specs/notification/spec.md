@@ -1,8 +1,6 @@
 # 알림 — 회원가입 웰컴메일 (USER_REGISTERED · EMAIL)
 
-> 웹 보관 추가 합의(2026-12-04) / 구현 대기: [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)의 최근 90일 조회·웹 알림 1년 보관 후 일일 정리·탈퇴 즉시 삭제는 새 회원 웹 수신함과 전용 사본에 적용한다. 이 문서의 운영용 이메일 이력에 1년 일괄 삭제를 적용하지 않는다.
-
-> 웹 수신함 후속 기획(2026-12-03): [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md). 본 문서의 템플릿별 메일 행과 회원 웹 알림은 별도 단위다. 다중 템플릿·실패 재발송으로 웹 알림을 추가하지 않는다. 기존 API 상태는 유지하며 웹 수신함 계약·구현은 아직 없다.
+> 회원 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md)): 이 문서는 운영용 이메일 템플릿·발송 이력 전용이다. 회원 웹 알림(최근 90일 조회·1년 보관 후 일일 삭제·탈퇴 즉시 삭제)은 별도 저장 모델과 스펙(`specs/web-notification`)으로 분리하며, 다중 이메일 템플릿·실패 재발송이 웹 알림 중복을 만들지 않는다.
 
 > ERD: [NOTIFICATION](../../docs/erd/NOTIFICATION.md), [NOTIFICATION_TEMPLATE](../../docs/erd/NOTIFICATION_TEMPLATE.md)
 > 관련: [user-onboarding/spec.md](../user-onboarding/spec.md) (트리거 쪽 계약) · [authz-guards/spec.md](../authz-guards/spec.md) (백오피스 인가) · [user-leave/spec.md](../user-leave/spec.md) (탈퇴 시 알림 비식별화)

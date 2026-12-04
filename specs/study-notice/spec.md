@@ -1,6 +1,6 @@
 # study-notice API Spec
 
-> 웹 알림 연결 후속 기획(2026-12-03): [POL-0013 N01](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md). 공지 정상 접수 후 선택 수신자별 웹 알림 1건을 만든다. 디스코드만 선택해도 적용하며 외부 전송 실패와 분리한다. 회원의 자기 원문 조회는 운영용 발송 이력과 별도 권한이다. 이 연결·회원 원문 API는 아직 미구현이며 아래 기존 계약 상태와 구분한다.
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N01`): 공지 정상 접수 시 외부 채널(메일·디스코드) 선택·전송 실패와 무관하게 선택 수신자별 웹 알림 1건을 생성한다. 원문은 `STUDY_NOTICE`를 본인 수신 권한 검증 후 참조하며, 발신자 탈퇴 시 작성자명은 `탈퇴한 회원`으로 표시한다.
 
 > ERD: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md)
 > 정책: [POL-0010](../../01-planning/_registry/policies/POL-0010-study-notice.md) · [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
