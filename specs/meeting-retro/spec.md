@@ -1,5 +1,7 @@
 # meeting-retro API Spec
 
+> 2026-12-04 확정 기획 / 구현 대기: [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) N14와 회고 PRD에 따라 회고 작성 시작·마감·표시를 예약 시작 +120분으로 통일하고, 알림은 +180분에 작성 가능한 미작성자에게 보낸다. 현재 서버의 END_AT 우선 계산은 변경이 필요하다. 아래 기존 API 구현 상태에 이번 계산 변경·예약 알림이 포함된 것은 아니며, 상세 기술 계약과 코드 수정은 후속 작업이다.
+
 > ERD: 새 테이블 `STUDY_MEETING_RETRO` · `STUDY_MEETING_RETRO_LIKE` (아래 「데이터」) · 참조 [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md)
 > 정책: [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
 > 생성일: 2026-11-21
