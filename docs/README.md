@@ -12,3 +12,4 @@
 | [incidents/](incidents/README.md) | 장애 한 건 한 장 | prod 사고 후 72시간 안 |
 | [flows/](flows/README.md) | 기능 여럿을 가로지르는 흐름 | 흐름을 설명했을 때 |
 | [third-party/](third-party/README.md) | 외부 연동 계약·한계 | 연동을 붙이거나 바꿨을 때 |
+| [design/ai-image-prompt.md](design/ai-image-prompt.md) | 스터디·소개 아이콘을 만든 AI 이미지 프롬프트 | 새 아이콘이 필요할 때 |
