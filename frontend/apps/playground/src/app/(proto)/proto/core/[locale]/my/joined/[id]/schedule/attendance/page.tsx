@@ -4,9 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { AttendanceTab } from '@console/components/AttendanceTab';
-import { clubOfStudy } from '@console/lib/clubs';
 import { ruleFromMeetings } from '@console/lib/schedule';
-import { ClubDemoBar } from '@core/components/MyClub';
 import { useManage } from '@core/components/StudyManageShell';
 import { getMyAttendance, meetingWindow, meetingsOf } from '@core/lib/attendance';
 import { bookFromSchedule, wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
@@ -18,10 +16,8 @@ import { type OtherGroupView } from '@core/lib/study-groups';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { Button } from '@studyclub/ui';
 
-import { CLUB_BOARD_SPEC } from '../club-spec';
 import { ATTENDANCE_SPEC, MANAGE_SPEC } from '../spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
-import { ClubAttendance } from '@/proto/club/ClubAttendance';
 
 /**
  * 출석부 — 백오피스 출석부와 같은 격자. 다른 점은 범위뿐이다: 여기는 **내 분반의 참여자만**.
@@ -36,19 +32,15 @@ import { ClubAttendance } from '@/proto/club/ClubAttendance';
  * 저장을 누르면 확인 창을 거쳐 출석과 참여 중단이 함께 반영된다. 되돌리기는 없다.
  * 하차·제명을 가르지 않는다 — 사유는 묻지도 남기지도 않는다.
  */
-/** 클럽 기수면 클럽 출석부(멤버 × 날짜), 스터디면 회차 출석부 — 같은 탭 · 같은 자리 */
+/** 클럽 기수는 이 탭이 없다 — 첫 탭이 곧 출석 판이다 (`schedule/page.tsx`) */
 export default function StudyManageAttendancePage() {
-  const { study, canEdit, setDirty, otherGroup } = useManage();
-  const club = clubOfStudy(study);
-  if (club)
+  const { otherGroup } = useManage();
+  if (otherGroup)
     return (
       <>
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
-        <ScreenSpecRegistrar spec={CLUB_BOARD_SPEC} />
-        <ClubDemoBar />
-        <div className='mt-4'>
-          <ClubAttendance club={club} canEdit={canEdit} onDirtyChange={setDirty} />
-        </div>
+        <ScreenSpecRegistrar spec={ATTENDANCE_SPEC} />
+        <OtherGroupAttendance view={otherGroup} />
       </>
     );
   if (otherGroup)
@@ -67,7 +59,12 @@ function OtherGroupAttendance({ view }: { view: OtherGroupView }) {
   const { study, locale } = useManage();
   const zone = useDisplayTimeZone();
   const rows = view.crew
-    .map((c) => ({ ...c, left: c.left && { label: '참여 중단', at: c.left.at }, manageable: false, withdrawable: false }))
+    .map((c) => ({
+      ...c,
+      left: c.left && { label: '참여 중단', at: c.left.at },
+      manageable: false,
+      withdrawable: false,
+    }))
     .sort((a, b) => Number(Boolean(a.left)) - Number(Boolean(b.left)));
   const instantOf = (m: ProtoMeeting) =>
     m.scheduledAt ? new Date(m.scheduledAt) : zonedInstant(m.date, m.time ?? view.group.startAt, view.group.timeZone);

@@ -45,7 +45,7 @@ export function PublishSwitch({ detail }: { detail: ApiStudyDetail }) {
         onCheckedChange={(next) => setConfirm({ studyId: detail.id, title: detail.title, next })}
       />
       {reason && (
-        <p id={reasonId} className='type-label-sm text-fg-muted'>
+        <p id={reasonId} className='text-right type-label-sm text-fg-muted'>
           {reason}
         </p>
       )}

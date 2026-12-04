@@ -54,7 +54,7 @@ export function StudyFeedbackButton({ locale }: { locale: Locale }) {
         {locale === 'en' ? label : <span>개선 의견<span className='hidden sm:inline'> 남기기</span></span>}
       </Button>
       {accountId !== null && (
-        <FeedbackDialog open accountId={accountId} initialType='IDEA' onClose={() => setAccountId(null)} />
+        <FeedbackDialog open accountId={accountId} initialType='IDEA' dialogTitle={label} onClose={() => setAccountId(null)} />
       )}
     </>
   );

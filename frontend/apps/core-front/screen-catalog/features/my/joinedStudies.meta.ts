@@ -31,6 +31,37 @@ export const joinedStudiesScreenStates: ScreenStateDef[] = [
     screenshot: { fullPage: true },
   },
   {
+    id: 'my-joined--club',
+    prdScenarios: ['CORE-ST-044-S09'],
+    label: '내 스터디 — 클럽 카드 (회차 대신 날짜)',
+    pageId: 'my-joined',
+    rationale:
+      '클럽 기수 카드가 회차 대신 날짜로 보이는지 — 기간 1일 ~ 말일, 크루 「16일째 · 출석 N일 · 출석률」, 캡틴 「16일째 · 멤버 N · 출석률」 — 와 주간 일정에 클럽이 빠지는지 확인한다.',
+    recipe: {
+      now: '2026-09-16T03:00:00Z',
+      storage: [
+        {
+          key: 'sc_user',
+          value: {
+            id: 1,
+            email: 'crew@test.com',
+            nickname: '테스트크루',
+            picture: null,
+            role: 'MEMBER',
+            onboardingCompletedAt: '2026-08-01T00:00:00Z',
+          },
+        },
+      ],
+      render: { url: '/ko/my/joined' },
+    },
+    viewports: ['desktop', 'mobile'],
+    assertions: {
+      visible: ['h1:has-text("내 스터디")'],
+      text: { main: '16일째' },
+    },
+    screenshot: { fullPage: true },
+  },
+  {
     id: 'my-joined--ended',
     prdScenarios: ['CORE-ST-009-S05'],
     label: '내 스터디 — 참여 종료 탭 (완주 카드 & 종료 카드)',

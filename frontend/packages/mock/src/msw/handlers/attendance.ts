@@ -1,5 +1,6 @@
 import { HttpResponse } from 'msw';
 
+import { clubRoster, isClubStudy, saveClubRoster } from './club-roster';
 import { getStudyMeetingIds, CAPTAIN_STUDY_IDS, NAVIGATOR_STUDY_IDS, withdrawnState, getWithdrawnParticipants } from './meetings';
 import { studies } from '../../data';
 import { getStudyCrew } from '../../data/crew';
@@ -21,6 +22,7 @@ function responseFor({
   const studyId = Number(Array.isArray(params.studyId) ? params.studyId[0] : params.studyId);
   const study = studies.find((item) => item.study_id === studyId);
   if (!study) return undefined;
+  if (isClubStudy(study)) return clubRoster(study, currentUserName(request));
   const crew = getStudyCrew(study);
   const saved = attendanceState.get(studyId);
   const withdrawnSet = getWithdrawnParticipants(studyId);
@@ -215,6 +217,35 @@ function responseFor({
   };
 }
 
+type SaveBody = {
+  updates?: Array<{ meetingId: number; participantId: number; status: string | null }>;
+  withdrawals?: number[];
+  reinstatements?: number[];
+};
+
+/** 출석 저장 — 사용자 사이트(네비게이터)와 백오피스 · 캡틴이 같은 기록을 고친다. */
+function saveAttendance(studyId: number, body: SaveBody) {
+  if (isClubStudy(studies.find((item) => item.study_id === studyId))) {
+    saveClubRoster(studyId, body as Parameters<typeof saveClubRoster>[1]);
+  } else if (body.updates) {
+    const saved = attendanceState.get(studyId) ?? new Map<number, Map<number, string>>();
+    for (const update of body.updates) {
+      const participant = saved.get(update.participantId) ?? new Map<number, string>();
+      if (update.status) participant.set(update.meetingId, update.status);
+      else participant.delete(update.meetingId);
+      saved.set(update.participantId, participant);
+    }
+    attendanceState.set(studyId, saved);
+  }
+  if (body.withdrawals && body.withdrawals.length > 0) {
+    const currentWithdrawn = withdrawnState.get(studyId) ?? new Set<number>();
+    for (const pId of body.withdrawals) {
+      currentWithdrawn.add(pId);
+    }
+    withdrawnState.set(studyId, currentWithdrawn);
+  }
+}
+
 /**
  * TODO(api): GET /api/me/studies/:studyId/attendances
  * TODO(api): POST /api/me/studies/:studyId/attendances — body: { studyGroupId, updates, withdrawals }
@@ -253,26 +284,7 @@ export const attendanceHandlers = mockClient.createHandlerGroup('/api/me/studies
           const studyId = Number(
             Array.isArray(params.studyId) ? params.studyId[0] : params.studyId
           );
-          const body = (await request.json()) as {
-            updates?: Array<{ meetingId: number; participantId: number; status: string }>;
-            withdrawals?: number[];
-          };
-          if (body.updates) {
-            const saved = attendanceState.get(studyId) ?? new Map<number, Map<number, string>>();
-            for (const update of body.updates) {
-              const participant = saved.get(update.participantId) ?? new Map<number, string>();
-              participant.set(update.meetingId, update.status);
-              saved.set(update.participantId, participant);
-            }
-            attendanceState.set(studyId, saved);
-          }
-          if (body.withdrawals && body.withdrawals.length > 0) {
-            const currentWithdrawn = withdrawnState.get(studyId) ?? new Set<number>();
-            for (const pId of body.withdrawals) {
-              currentWithdrawn.add(pId);
-            }
-            withdrawnState.set(studyId, currentWithdrawn);
-          }
+          saveAttendance(studyId, (await request.json()) as SaveBody);
           return null;
         },
       },
@@ -290,6 +302,43 @@ export const attendanceHandlers = mockClient.createHandlerGroup('/api/me/studies
  * 백오피스 스터디 상세 위 요약 카드 (specs/attendance 「스터디 출석률 요약」).
  */
 export const adminAttendanceSummaryHandlers = mockClient.createHandlerGroup('/api/admin/studies', [
+  // 캡틴 출석부 — 백오피스 출석 탭과 사용자 사이트 캡틴 편집 판이 같은 API 를 쓴다
+  {
+    method: 'GET',
+    path: '/:studyId/attendances',
+    presets: [
+      {
+        label: '정상',
+        status: 200,
+        response: (context: MockResolveContext) =>
+          responseFor(context) ??
+          HttpResponse.json(
+            { errorCode: 'NOT_FOUND', errorMessage: '스터디를 찾을 수 없습니다.' },
+            { status: 404 }
+          ),
+      },
+    ],
+  },
+  {
+    method: 'POST',
+    path: '/:studyId/attendances',
+    presets: [
+      {
+        label: '성공',
+        status: 204,
+        response: async ({ request, params }: MockResolveContext) => {
+          const studyId = Number(Array.isArray(params.studyId) ? params.studyId[0] : params.studyId);
+          saveAttendance(studyId, (await request.json()) as SaveBody);
+          return null;
+        },
+      },
+      {
+        label: '참여 중단 취소 불가',
+        status: 409,
+        response: { errorCode: 'CONFLICT', errorMessage: '진행 중인 기수만 참여 중단을 취소할 수 있습니다.' },
+      },
+    ],
+  },
   {
     method: 'GET',
     path: '/:studyId/attendances/summary',

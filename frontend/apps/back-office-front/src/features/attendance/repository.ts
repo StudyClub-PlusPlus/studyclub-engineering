@@ -20,10 +20,11 @@ export type ApiAttendance = {
     totalMeetings: number;
     avgAttendanceRate: number | null;
   };
-  meetings: { id: number; scheduledAt: string }[];
+  meetings: { id: number; scheduledAt: string; date?: string | null }[];
   participants: {
     participantId: number;
     displayName: string;
+    rosterAnswer?: string | null;
     participantRole: string;
     captain: boolean;
     /** ACTIVE · PAUSED · COMPLETED · WITHDRAWN · DELETED. 뒤 둘은 `includeWithdrawn=true` 일 때만 온다. */
@@ -45,6 +46,8 @@ export type AttendanceSavePayload = {
   updates: AttendanceUpdate[];
   /** 참여를 중단할 명부 행 ID. 둘 다 비면 400. */
   withdrawals: number[];
+  /** 참여 중단을 취소할 명부 행 ID — 진행 중인 클럽 기수만 (specs/club-cohort 「출석」). */
+  reinstatements?: number[];
 };
 
 const BASE = (studyId: number) => `/api/admin/studies/${studyId}/attendances`;

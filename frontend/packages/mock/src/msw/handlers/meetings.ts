@@ -28,13 +28,14 @@ function rulesFor(studyId: number): string {
   if (rulesState.has(studyId)) return rulesState.get(studyId)!;
   return LONG_RULES_IDS.has(studyId) ? RULES_LONG : RULES_SHORT;
 }
-export const CAPTAIN_STUDY_IDS = new Set([1, 9, 20]);
+export const CAPTAIN_STUDY_IDS = new Set([1, 9, 14, 20]);
 /**
  * 캡틴 스터디 중 내가 반 명부에 없는 곳 — 회차 응답의 me.participantId 가 null 이고 명부에 내가 없다.
  * 나머지 캡틴 스터디(1 · 9)는 명부에 있다(스터디를 만들 때 들어간다). 회고는 명부에 있으면 쓰고, 없으면 쓰지 않는다.
  */
 export const OFF_ROSTER_CAPTAIN_STUDY_IDS = new Set([20]);
-export const NAVIGATOR_STUDY_IDS = new Set([11]);
+// 11 · 14 는 클럽 기수(얼리버드 · WeeklyX 9월)다 — 클럽에는 네비게이터가 없어 네비게이터 예시는 스터디(19)로 둔다
+export const NAVIGATOR_STUDY_IDS = new Set([19]);
 export const withdrawnState = new Map<number, Set<number>>();
 export function getWithdrawnParticipants(studyId: number): Set<number> {
   return withdrawnState.get(studyId) ?? new Set<number>();
@@ -246,7 +247,7 @@ function responseFor({
       scheduledAt: scheduledAt(meeting.date, study),
       title: meeting.no === 0 ? "킥오프" : "",
       presenter1:
-        study.study_id === 11 && meeting.no === 4
+        study.study_id === 19 && meeting.no === 4
           ? { participantId: 2, name: "건우", active: true }
           : null,
       presenter2: null,

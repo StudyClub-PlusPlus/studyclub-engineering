@@ -48,7 +48,7 @@ export function AvailabilitySection({
   /** 「명단에서 보기」가 스크롤해 갈 명단 영역의 id */
   rosterId: string;
 }) {
-  // 기준 시간대 = 백오피스 표시 시간대(지금은 운영자 프로필, 없으면 서울 · 헤더 시간대가 생기면 그것). 칸판에 따로 고르는 칸을 두지 않는다
+  // 기준 시간대 = 백오피스 표시 시간대(지금은 운영자 프로필, 없으면 서울 · 헤더 시간대가 생기면 그것). 표에 따로 고르는 칸을 두지 않는다
   const baseZone = useDisplayTimeZone();
   const [excludeNight, setExcludeNight] = useState(true);
   const [showNightRows, setShowNightRows] = useState(false);

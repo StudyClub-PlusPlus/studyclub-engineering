@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { calendarEvent, googleEventUrl } from '@core/lib/calendar';
 import {
   addDaysYmd,
   DOW_LABEL,
@@ -37,10 +38,11 @@ import { studySource, type ScheduleSource } from '@core/lib/schedule-source';
 import { scheduleZoneTitle } from '@core/lib/schedule-timezone';
 import { localDateTime, relativeTimeChanges } from '@core/lib/time-zone-preview';
 import { useDisplayTimeZone, useIsConsoleTimeZone, useTimeZoneChangeLock } from '@core/lib/use-display-timezone';
-import type { Study } from '@studyclub/types';
+import type { Locale, Study } from '@studyclub/types';
 import {
   TimeZoneField,
   Button,
+  ButtonLink,
   Checkbox,
   Input,
   Modal,
@@ -52,7 +54,7 @@ import {
   TimePicker,
   DatePicker,
 } from '@studyclub/ui';
-import { Plus, X } from 'lucide-react';
+import { CalendarPlus, Plus, X } from 'lucide-react';
 
 /**
  * 스터디 일정 — 구글 시트 출석부의 일정표를 옮긴 화면. 참가자 누구나 본다.
@@ -75,6 +77,7 @@ export function ScheduleManager({
   source,
   startAdding = false,
   compact = false,
+  calendarLocale,
   onStartedAdding,
 }: {
   study: Study;
@@ -87,6 +90,8 @@ export function ScheduleManager({
   onStartedAdding?: () => void;
   /** 제목 · 발표자 열을 좁힌다 — 백오피스는 옆에 메뉴가 있어 본문이 좁다. 가로 스크롤 없이 들어가게. */
   compact?: boolean;
+  /** 참가자의 내 스터디 일정 화면에서만 한 회차를 캘린더에 추가한다. */
+  calendarLocale?: Locale;
 }) {
   const src = source ?? studySource(study, group.timeZone);
   const [adding, setAdding] = useState(canEdit && startAdding);
@@ -123,6 +128,7 @@ export function ScheduleManager({
   const onRoster = people.some((p) => p.id === ME_ID);
   const nameOf = (id?: string) => people.find((p) => p.id === id)?.name;
   const started = (m: ProtoMeeting) => src.startOf(m).getTime() <= now;
+  const nextMeeting = calendarLocale && meetings.find((meeting) => !started(meeting));
   const upcomingCount = regular.filter((m) => !started(m)).length;
 
   const saved = (m: ProtoMeeting): RowDraft => ({
@@ -299,6 +305,21 @@ export function ScheduleManager({
           </span>
         </h2>
         <div className='flex max-w-full flex-wrap items-center gap-2'>
+          {calendarLocale && nextMeeting && (
+            <ButtonLink
+              data-anno='schedule:8-1'
+              external
+              variant='secondary'
+              size='sm'
+              leadingIcon={<CalendarPlus size={15} />}
+              href={googleEventUrl(
+                calendarEvent(study, nextMeeting, src.startOf(nextMeeting), calendarLocale),
+                study.discord_url,
+              )}
+            >
+              {calendarLocale === 'en' ? 'Add next session to Google Calendar' : '다음 회차 Google 캘린더에 추가'}
+            </ButtonLink>
+          )}
           {canEdit && !consoleTimeZone ? (
             <div data-anno='schedule:8' className='flex items-center'>
               <div className='w-48 max-w-full'>

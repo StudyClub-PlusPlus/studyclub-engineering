@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { availabilityOverlap, bestSlots, availableDaysText } from './availability';
+import {
+  ALL_DAY_WINDOW,
+  WORKDAY_EVENING_WINDOW,
+  availabilityOverlap,
+  availableDaysText,
+  bestSlots,
+  isAvailableAt,
+  localWeekdayHour,
+  weekSlotInstant,
+} from './availability';
 
 // 2026-11-18(수) 정오 KST — 기준 주는 11-16(월) ~ 11-22(일). 북미는 서머타임이 끝난 뒤(PST = UTC-8)
 const NOV = new Date('2026-11-18T03:00:00Z');
@@ -107,6 +116,69 @@ describe('availabilityOverlap', () => {
     // KST 월 14시 = ET 월 0시 → 셋 다 월요일
     expect(at(r, 0, 14).ids.sort()).toEqual([1, 2, 3]);
     expect(r.max).toBe(3);
+  });
+});
+
+describe('가능 시간 규칙 (window)', () => {
+  it('직장인 가정이면 고른 평일은 현지 17 ~ 24시만, 고른 주말은 하루 전체를 센다', () => {
+    const r = availabilityOverlap([{ id: 1, days: ['mon', 'sat'], timeZone: 'Asia/Seoul' }], {
+      baseZone: 'Asia/Seoul',
+      excludeNight: false,
+      window: WORKDAY_EVENING_WINDOW,
+      now: NOV,
+    });
+    expect(at(r, 0, 16).ids).toEqual([]);
+    expect(at(r, 0, 17).ids).toEqual([1]);
+    expect(at(r, 0, 23).ids).toEqual([1]);
+    expect(r.cells[5]!.every((c) => c.ids.length === 1)).toBe(true);
+  });
+
+  it('규칙은 크루 현지 시각에 걸린다 — PT 의 금요일 저녁은 KST 토 10 ~ 16시다 (PST)', () => {
+    const r = availabilityOverlap([{ id: 'a', days: ['fri'], timeZone: 'America/Los_Angeles' }], {
+      baseZone: 'Asia/Seoul',
+      excludeNight: true,
+      window: WORKDAY_EVENING_WINDOW,
+      now: NOV,
+    });
+    expect(at(r, 5, 9).ids).toEqual([]);
+    expect(at(r, 5, 10).ids).toEqual(['a']);
+    expect(at(r, 5, 16).ids).toEqual(['a']);
+    expect(at(r, 5, 17).ids).toEqual([]);
+  });
+
+  it('규칙을 넘기지 않으면 하루 전체다 — 넘긴 결과와 ALL_DAY_WINDOW 결과가 같다', () => {
+    const people = [{ id: 1, days: ['tue'], timeZone: 'America/New_York' }];
+    const plain = availabilityOverlap(people, { baseZone: 'Asia/Seoul', excludeNight: true, now: NOV });
+    const all = availabilityOverlap(people, {
+      baseZone: 'Asia/Seoul',
+      excludeNight: true,
+      window: ALL_DAY_WINDOW,
+      now: NOV,
+    });
+    expect(all.cells).toEqual(plain.cells);
+  });
+
+  it('isAvailableAt 은 참여 가능 시간 표와 같은 판정을 한 순간에 대해 한다', () => {
+    const kr = { days: ['sat'], timeZone: 'Asia/Seoul' };
+    const pt = { days: ['fri'], timeZone: 'America/Los_Angeles' };
+    const rule = { window: WORKDAY_EVENING_WINDOW, excludeNight: true };
+    // KST 토 10:00 = PST 금 17:00
+    const sat10 = weekSlotInstant('Asia/Seoul', 5, 10, 0, NOV);
+    expect(isAvailableAt(kr, sat10, rule)).toBe(true);
+    expect(isAvailableAt(pt, sat10, rule)).toBe(true);
+    expect(localWeekdayHour('America/Los_Angeles', sat10)).toEqual({ weekday: 4, hour: 17, minute: 0 });
+    // KST 화 20:00 = PST 화 03:00 — 새벽이고 금요일도 아니다
+    expect(isAvailableAt(pt, weekSlotInstant('Asia/Seoul', 1, 20, 0, NOV), rule)).toBe(false);
+  });
+
+  it('weekSlotInstant 는 그 주 날짜의 서머타임으로 계산한다', () => {
+    // PT 화 20:00 — 11월은 PST(UTC-8) → 수 04:00Z, 7월은 PDT(UTC-7) → 수 03:00Z
+    expect(new Date(weekSlotInstant('America/Los_Angeles', 1, 20, 0, NOV)).toISOString()).toBe(
+      '2026-11-18T04:00:00.000Z',
+    );
+    expect(new Date(weekSlotInstant('America/Los_Angeles', 1, 20, 0, JUL)).toISOString()).toBe(
+      '2026-07-15T03:00:00.000Z',
+    );
   });
 });
 

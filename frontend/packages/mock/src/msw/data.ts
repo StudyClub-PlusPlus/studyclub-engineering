@@ -132,7 +132,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
   return studyTimes(
     {
       id: s.study_id,
-      programId: s.study_id,
+      programId: Number(s.program?.id ?? s.study_id),
       title: s.title.ko,
       oneLineSummary: s.summary.ko,
       description: s.description?.ko ?? null,

@@ -1,30 +1,19 @@
-import {
-  daysIn,
-  isoDay,
-  monthOf,
-  prevMonth,
-  type ClubBook,
-  type ClubConfig,
-  type ClubMember,
-  type Month,
-  type PastCohort,
-} from '@console/lib/clubs';
+import { isoDay, monthOf, type ClubBook, type ClubConfig, type ClubMember } from '@console/lib/clubs';
 import type { AttendanceStatus } from '@studyclub/types';
 
 /**
- * 클럽 운영 프로토의 가짜 데이터 — 화면 규칙과 섞지 않는다.
- * TODO(api): 이 파일 전체가 서버 응답으로 바뀐다.
- *   명단 · 출석: GET /api/admin/studies/{studyId}/attendances · 지난 기수: GET /api/admin/clubs/{programId}/cohorts
+ * 클럽 기수 프로토의 가짜 데이터 — 화면 규칙과 섞지 않는다.
+ * TODO(api): 이 파일 전체가 서버 응답으로 바뀐다 — GET /api/admin/studies/{studyId}/attendances
  */
 
-/** 프로토의 「오늘」 두 가지 — 다음 기수 초안이 만들어지기 전과 뒤. */
-export type DemoDay = 'before' | 'after' | 'published';
-/** 검토용 「오늘」 — 초안 전(10일) · 초안 뒤 공개 전(16일) · 자동 공개 뒤(21일) */
-export const DEMO_TODAY: Record<DemoDay, string> = {
-  before: '2026-12-10',
-  after: '2026-12-16',
-  published: '2026-12-21',
-};
+/** 프로토의 「오늘」 — 이번 기수(2026년 12월)의 중간 */
+export const CLUB_TODAY = '2026-12-16';
+
+/** 이 클럽의 기수(달) — 오래된 것부터. 캡틴은 모두 본다. TODO(api): 같은 프로그램의 STUDY.COHORT_MONTH 목록 */
+export const CLUB_MONTHS = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+
+/** 프로토의 「나」(크루)가 참여한 달 — 크루는 이 달만 본다. TODO(api): 내 STUDY_PARTICIPANT 가 있는 기수 */
+export const MY_CLUB_MONTHS = ['2026-09', '2026-10', '2026-12'];
 
 const NAMES = [
   '새벽세시',
@@ -58,9 +47,11 @@ const WAKE = [
 
 const X_HOURS = ['10시간', '7시간', '15시간', '20시간', '10시간', '12시간', '7시간', '15시간', '10시간', '8시간'];
 
-/** 이번 기수 명단. 클럽마다 사람 수와 중단한 사람이 조금씩 다르다. */
-export function seedMembers(club: ClubConfig): ClubMember[] {
-  const size = club.key === 'earlybird' ? 12 : club.key === 'weeklyx' ? 10 : 9;
+/** 그 달 기수 명단. 클럽마다 사람 수가 다르고, 지난 달일수록 조금 적다. 참여 중단은 이번 달에만 둔다. */
+export function seedMembers(club: ClubConfig, month = CLUB_TODAY.slice(0, 7)): ClubMember[] {
+  const ago = CLUB_MONTHS.length - 1 - CLUB_MONTHS.indexOf(month);
+  const current = ago === 0;
+  const size = (club.key === 'earlybird' ? 12 : club.key === 'weeklyx' ? 10 : 9) - (ago % 3);
   return NAMES.slice(0, size).map((name, i) => ({
     id: `${club.key}-${i + 1}`,
     name,
@@ -72,25 +63,24 @@ export function seedMembers(club: ClubConfig): ClubMember[] {
         : club.key === 'weeklyx'
           ? X_HOURS[i]
           : `lc_${['dawn', 'bear', 'step', 'turtle', 'walker', 'owl', 'data', 'book', 'cup'][i] ?? i}`,
-    leftOn: i === 7 ? '2026-12-08' : undefined,
-    joined: i < size - 3 ? 'carried' : 'applied',
+    leftOn: current && i === 7 ? '2026-12-08' : undefined,
   }));
 }
 
 /**
- * 이번 달 출석 — 캡틴이 시트와 함께 쓰므로 빈 날이 섞여 있다.
- * 1일부터 「오늘 − 3일」까지만 채운다 (시트에서 옮기는 데 며칠 걸린다).
+ * 그 달 출석. 이번 달은 1일부터 「오늘 − 3일」까지만 채운다 (입력이 며칠 밀린다). 지난 달은 말일까지 다 있다.
  */
-export function seedBook(club: ClubConfig, members: ClubMember[], today: string, full = false): ClubBook {
+export function seedBook(members: ClubMember[], today: string, full = false): ClubBook {
   const m = monthOf(today);
-  const last = full ? daysIn(m) : Number(today.slice(8, 10)) - 3;
+  const last = Number(today.slice(8, 10)) - (full ? 0 : 3);
+  const shift = m.month;
   const book: ClubBook = {};
   members.forEach((mem, i) => {
     const row: Record<string, AttendanceStatus> = {};
     for (let d = 1; d <= last; d++) {
       const day = isoDay(m, d);
       if (mem.leftOn && day > mem.leftOn) break;
-      const r = (i * 7 + d * 13) % 17;
+      const r = (i * 7 + d * 13 + shift * 5) % 17;
       let s: AttendanceStatus = r < 11 ? 'present' : r < 14 ? 'absent' : 'excused';
       if (r === 3) s = 'late';
       if (mem.leftOn && r > 6) s = 'absent';
@@ -99,32 +89,4 @@ export function seedBook(club: ClubConfig, members: ClubMember[], today: string,
     book[mem.id] = row;
   });
   return book;
-}
-
-/** 지난 기수 6개 — 최신 순. 프로토 가정 숫자 */
-export function pastCohorts(club: ClubConfig, current: Month): PastCohort[] {
-  const base = club.key === 'earlybird' ? 14 : club.key === 'weeklyx' ? 11 : 10;
-  const out: PastCohort[] = [];
-  let m = prevMonth(current);
-  for (let i = 0; i < 6; i++) {
-    const members = base - (i % 3);
-    const withdrawn = 1 + ((i + club.key.length) % 3);
-    const completed = members - withdrawn;
-    out.push({
-      month: m,
-      members,
-      completed,
-      withdrawn,
-      carried: completed - (i % 2),
-      rate: 70 + ((i * 7 + base) % 15),
-    });
-    m = prevMonth(m);
-  }
-  return out;
-}
-
-/** 끝난 기수의 명단 · 출석 — 그 달 전체가 채워져 있다 */
-export function seedPast(club: ClubConfig, m: Month): { members: ClubMember[]; book: ClubBook } {
-  const members = seedMembers(club).map((mem) => (mem.leftOn ? { ...mem, leftOn: isoDay(m, 8) } : mem));
-  return { members, book: seedBook(club, members, isoDay(m, daysIn(m)), true) };
 }
