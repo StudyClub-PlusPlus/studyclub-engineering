@@ -207,7 +207,11 @@ def lockout_warning(ctx: commands.Context, settings: Settings, name: str) -> str
             if settings.command_channel_id is not None
             else None
         )
-        lost = channel is None or not channel.permissions_for(ctx.author).view_channel
+        if channel is None:
+            lost = True
+        else:
+            permissions = channel.permissions_for(ctx.author)
+            lost = not permissions.view_channel or not permissions.send_messages
     else:
         return None
     if not lost:
