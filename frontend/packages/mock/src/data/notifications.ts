@@ -146,7 +146,7 @@ export function createNotificationExamples(now = Date.now()): PreviewNotificatio
     { key: 'event-unavailable', example: { kind: 'event', context: { ko: '지난 커뮤니티 모임', en: 'Previous community gathering' }, message: { ko: '행사 안내가 도착했어요.', en: 'Event information is available.' }, target: '/events/preview-event-removed' } },
     { key: 'study-unavailable', example: { kind: 'participation', context: { ko: '지난 스터디', en: 'Previous study' }, message: { ko: '스터디 참여 정보가 변경되었어요.', en: 'Your study participation information changed.' }, target: '/my/joined/999999/schedule' } },
     { key: 'initial-schedule', example: schedule('ai-paper-study', { ko: '새 회차 8개가 등록되었어요. 1~8회차 일정을 확인해 주세요.', en: 'Eight new sessions were added. Check the schedule for sessions 1–8.' }) },
-    { key: 'attendance-corrected', example: activity('claude-code-source-study', { ko: '3회차 출결 기록이 결석에서 출석으로 변경되었어요.', en: 'Your attendance record for session 3 was changed from absent to present.' }, studyPath('claude-code-source-study', '/attendance')) },
+    { key: 'attendance-corrected', example: activity('claude-code-source-study', { ko: '5회차 출결 기록이 출석으로 변경되었어요.', en: 'Your attendance record for session 5 was changed to present.' }, studyPath('claude-code-source-study', '/attendance')) },
     { key: 'event-details-changed', example: event('preview-event-notification-confirmed-online', { ko: '행사 일시·온라인 참여 링크가 변경되었어요. 변경된 안내를 확인해 주세요.', en: 'The event time and online joining link changed. Check the updated details.' }) },
     { key: 'event-cancelled-no-mail', example: { ...event('preview-event-notification-cancelled-no-mail', { ko: '행사가 취소되었어요. 취소 안내를 확인해 주세요.', en: 'The event was cancelled. Check the cancellation details.' }), eventCancellation: true } },
   ];

@@ -180,6 +180,11 @@ try {
   values.set(notificationKey(0), JSON.stringify(previousAttendanceRows));
   assert.deepEqual(loadNotifications(0), rows, 'All stored attendance examples migrate without changing IDs, timestamps, read states or other notifications');
   assert.deepEqual(loadNotifications(0), rows, 'Attendance copy migration is idempotent');
+  const diffAttendanceRows = rows.map((row) => row.id === 'notification-scenario-attendance-corrected'
+    ? { ...row, message: { ko: '3회차 출결 기록이 결석에서 출석으로 변경되었어요.', en: 'Your attendance record for session 3 was changed from absent to present.' } }
+    : row);
+  values.set(notificationKey(0), JSON.stringify(diffAttendanceRows));
+  assert.deepEqual(loadNotifications(0), rows, 'Previous before/after attendance copy migrates to unified single-sentence copy');
   values.set(notificationKey(42), JSON.stringify(previousAttendanceRows));
   assert.deepEqual(loadNotifications(42), previousAttendanceRows, 'Real account notification content is not rewritten by preview migrations');
   const attendanceIds = ['late', 'absent', 'excused'].map((status) => `notification-scenario-attendance-${status}`);

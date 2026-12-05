@@ -1,6 +1,6 @@
 # meeting-retro API Spec
 
-> 웹 알림 선행 변경 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 회고 작성 시작·마감·표시를 예약 시작 + 120분 기준으로 통일(기존 `END_AT` 우선 경로 제거)한 뒤, 예약 시작 + 180분에 작성 가능한 미작성자에게 `N14`를 1회 발송한다.
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 기존 회고 작성 시작·마감·`END_AT` 처리 규칙을 유지하며, 현재 작성 가능한 미작성자에게 `N14`를 1회 발송한다. 알림 시점·재확인·예약 설계는 `specs/web-notification/spec.md`에서 다룬다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
 
 > ERD: 새 테이블 `STUDY_MEETING_RETRO` · `STUDY_MEETING_RETRO_LIKE` (아래 「데이터」) · 참조 [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md)
 > 정책: [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)

@@ -1,6 +1,6 @@
 # 디스코드 일괄 출석 체크 Spec
 
-> 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 디스코드 자동 출석은 웹 알림을 생성하지 않는다. 기존 출석 저장은 유지하며, N13은 담당자의 사용자 사이트·백오피스 수동 변경에만 연결한다. 실제 `END_AT` 갱신은 일정 변경(`N09`)이나 회고 예약(`N14`) 기준이 아니다. [결정](../../docs/share/2026-12-04-attendance-change-notifications.md).
+> 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 디스코드 자동 출석은 웹 알림을 생성하지 않는다. 기존 출석 저장은 유지하며, N13은 담당자의 사용자 사이트·백오피스 수동 변경에만 연결한다. 실제 `END_AT` 갱신은 일정 변경(`N09`) 기준이 아니며, 회고 알림(`N14`)은 기존 회고 작성 가능 규칙을 그대로 따른다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
 
 > ERD: [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 관련 스펙: [attendance/spec.md](../attendance/spec.md) — 화면에서 찍는 출석 (같은 테이블, 다른 진입점)
