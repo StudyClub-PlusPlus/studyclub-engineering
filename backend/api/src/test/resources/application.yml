@@ -59,6 +59,11 @@ event:
   end-settlement:
     enabled: false
 
+# 완주 전환도 같은 이유로 끈다. 테스트는 StudyParticipantCompletionService 를 직접 부른다.
+study:
+  participant-completion:
+    enabled: false
+
 cleanup:
   enabled: false
 

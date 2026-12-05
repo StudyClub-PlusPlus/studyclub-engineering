@@ -31,6 +31,26 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
                     + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE")
     List<StudyParticipant> findActiveInOngoingStudies(@Param("asOf") Instant asOf);
 
+    /** 완주 전환 후보 — 끝난 스터디({@code Study#isEnded}) 중 완주로 넘어갈 행이 남은 스터디 ID, 오름차순. */
+    @Query(
+            "SELECT DISTINCT s.id FROM StudyParticipant p, Study s"
+                    + " WHERE p.studyId = s.id"
+                    + " AND p.status IN :statuses"
+                    + " AND "
+                    + StudyLifecycleQuery.ENDED_JPQL
+                    + " ORDER BY s.id")
+    List<Long> findEndedStudyIdsWithStatusIn(
+            @Param("asOf") Instant asOf, @Param("statuses") Collection<ParticipantStatus> statuses);
+
+    /** 완주 전환 — 스터디 행을 잠근 뒤 바꿀 행을 잠그고 최신 값으로 읽는다. 같은 때 커밋된 참여 중단 · 회원 탈퇴를 덮어쓰지 않는다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "SELECT p FROM StudyParticipant p"
+                    + " WHERE p.studyId = :studyId AND p.status IN :statuses ORDER BY p.id")
+    List<StudyParticipant> findByStudyIdAndStatusInForUpdate(
+            @Param("studyId") Long studyId,
+            @Param("statuses") Collection<ParticipantStatus> statuses);
+
     void deleteByStudyId(Long studyId);
 
     /** 내 스터디 목록(MyStudyQueryService)과 회원 탈퇴 익명화(AccountDeletionService) 공용 조회. */
@@ -129,6 +149,22 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
                     + "AND participant.participantRole IN :roles "
                     + "GROUP BY participant.studyId")
     List<Object[]> countCapacityHoldersByStudyIds(
+            @Param("studyIds") Collection<Long> studyIds,
+            @Param("roles") Collection<ParticipantRole> roles);
+
+    /**
+     * 목록에 보이는 인원 — 정원 역할 중 참여 중(ACTIVE)과 완주(COMPLETED). 끝난 스터디의 크루는 완주로 넘어가므로 ACTIVE 만 세면 0명이 된다.
+     * 모집 판정에는 쓰지 않는다 — 정원은 {@link #countCapacityHoldersByStudyIds} (결정 D4-A).
+     */
+    @Query(
+            "SELECT participant.studyId, COUNT(participant) FROM StudyParticipant participant "
+                    + "WHERE participant.studyId IN :studyIds "
+                    + "AND participant.status IN ("
+                    + "com.studyclub.domain.participant.ParticipantStatus.ACTIVE, "
+                    + "com.studyclub.domain.participant.ParticipantStatus.COMPLETED) "
+                    + "AND participant.participantRole IN :roles "
+                    + "GROUP BY participant.studyId")
+    List<Object[]> countCrewByStudyIds(
             @Param("studyIds") Collection<Long> studyIds,
             @Param("roles") Collection<ParticipantRole> roles);
 

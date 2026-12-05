@@ -186,7 +186,7 @@ public class StudyMeetingService {
         List<String> navigatorNames =
                 roster.stream()
                         .filter(p -> p.getParticipantRole() == ParticipantRole.LEADER)
-                        .filter(p -> StudyCaptainGuard.ROSTER_STATUSES.contains(p.getStatus()))
+                        .filter(p -> StudyCaptainGuard.NAVIGATOR_STATUSES.contains(p.getStatus()))
                         .map(p -> nameByAccount.get(p.getAccountId()))
                         .filter(Objects::nonNull)
                         .toList();
@@ -194,7 +194,7 @@ public class StudyMeetingService {
         Long myParticipantId =
                 roster.stream()
                         .filter(p -> p.getAccountId().equals(accountId))
-                        .filter(p -> StudyCaptainGuard.ROSTER_STATUSES.contains(p.getStatus()))
+                        .filter(p -> StudyCaptainGuard.VIEWER_STATUSES.contains(p.getStatus()))
                         .map(StudyParticipant::getId)
                         .findFirst()
                         .orElse(null);
@@ -506,7 +506,7 @@ public class StudyMeetingService {
         return new StudyMeetingListResponse.PresenterView(
                 participantId,
                 nameByAccount.get(participant.getAccountId()),
-                StudyCaptainGuard.ROSTER_STATUSES.contains(participant.getStatus()));
+                StudyCaptainGuard.VIEWER_STATUSES.contains(participant.getStatus()));
     }
 
     private Map<Long, String> nicknames(List<StudyParticipant> roster) {
@@ -537,13 +537,13 @@ public class StudyMeetingService {
     }
 
     // 분반을 안 주면 이 스터디의 내 명부 행이 속한 분반 — 명부에 없는 캡틴은 분반을 골라 와야 한다.
-    // WITHDRAWN/COMPLETED 행을 건너뛰어 재합류(다른 반) 크루가 구 반 ID 를 받지 않도록 한다.
-    // 활성 네비게이터는 항상 ACTIVE/PAUSED 행이 있으므로 orElseThrow 에 도달하지 않는다.
+    // WITHDRAWN 행을 건너뛰어 재합류(다른 반) 크루가 구 반 ID 를 받지 않도록 한다. 완주(COMPLETED)는 끝난 스터디의 내 반이다.
+    // 네비게이터는 항상 NAVIGATOR_STATUSES 행이 있으므로 orElseThrow 에 도달하지 않는다.
     private Long myGroupId(Long accountId, Long studyId) {
         account(accountId);
         return studyParticipantRepository
                 .findFirstByStudyIdAndAccountIdAndStatusIn(
-                        studyId, accountId, StudyCaptainGuard.ROSTER_STATUSES)
+                        studyId, accountId, StudyCaptainGuard.VIEWER_STATUSES)
                 .map(StudyParticipant::getStudyGroupId)
                 .orElseThrow(
                         () ->

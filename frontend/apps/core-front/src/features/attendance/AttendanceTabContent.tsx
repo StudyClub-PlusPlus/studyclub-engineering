@@ -143,6 +143,8 @@ type Person = {
   leftAt: string | null;
   manageable: boolean;
   withdrawable: boolean;
+  /** 끝난 스터디의 완주 행 — 출석은 고치지만 참여 중단은 서버가 409 로 막는다. */
+  completed: boolean;
   /** 서버가 계산한 출석률 (0–1 소수). 편집 중이 아닐 때 이 값을 그대로 보여 준다. */
   attendanceRate: number | null;
 };
@@ -216,8 +218,9 @@ export function AttendanceTabContent({
             ? ('navigator' as const)
             : undefined,
         leftAt: p.leftAt,
-        manageable: p.participantStatus === 'ACTIVE',
+        manageable: p.participantStatus === 'ACTIVE' || p.participantStatus === 'COMPLETED',
         withdrawable: !me && !p.captain && p.participantRole?.toLowerCase() !== 'leader',
+        completed: p.participantStatus === 'COMPLETED',
         attendanceRate: p.attendanceRate,
       };
     })
@@ -277,6 +280,7 @@ export function AttendanceTabContent({
   const selected = selectable.filter((id) => picked.has(id));
   const allPicked = selectable.length > 0 && selected.length === selectable.length;
   const blockedNames = people.filter((p) => selected.includes(p.id) && !p.withdrawable).map((p) => p.name);
+  const endedPicked = people.some((p) => selected.includes(p.id) && p.completed);
 
   const withdrawIds = people.filter((p) => !p.leftAt && toWithdraw.has(p.id)).map((p) => p.id);
   const withdrawNames = people.filter((p) => withdrawIds.includes(p.id)).map((p) => p.name);
@@ -488,7 +492,7 @@ export function AttendanceTabContent({
                   <Button
                     size='sm'
                     variant='danger'
-                    disabled={saving || selected.length === 0 || blockedNames.length > 0}
+                    disabled={saving || selected.length === 0 || blockedNames.length > 0 || endedPicked}
                     onClick={markWithdraw}
                   >
                     참여 중단
@@ -497,10 +501,16 @@ export function AttendanceTabContent({
                     // 몇 명이 중단 예정인지는 여기 한 번만 — 줄마다 칩을 붙이지 않는다 (10-18 D8)
                     <span className='tnum type-label-sm text-error-700'>중단 예정 {withdrawIds.length}명</span>
                   )}
-                  {blockedNames.length > 0 && (
+                  {endedPicked ? (
                     <span className='w-full type-label-sm text-fg-muted sm:w-auto'>
-                      네비게이터는 참여 중단할 수 없습니다. 캡틴에게 문의하세요.
+                      끝난 스터디에서는 참여 중단할 수 없습니다.
                     </span>
+                  ) : (
+                    blockedNames.length > 0 && (
+                      <span className='w-full type-label-sm text-fg-muted sm:w-auto'>
+                        네비게이터는 참여 중단할 수 없습니다. 캡틴에게 문의하세요.
+                      </span>
+                    )
                   )}
                 </>
               }
