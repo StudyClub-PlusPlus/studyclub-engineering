@@ -348,14 +348,14 @@ private StudyDetailResponse toDetail(Study study) {
 | studyKind | String | N | STUDY / CLUB. 프로그램의 종류 | STUDY_PROGRAM.STUDY_KIND (PROGRAM_ID 로 조인) |
 | thumbnailUrl | String | Y | 썸네일 | STUDY.THUMBNAIL_URL |
 | status | String | N | 라이프사이클 (enum). DRAFT / OPEN / ONGOING / ENDED / CLOSED — [전이 규칙](../../docs/erd/STUDY.md#상태--status-운영진행-라이프사이클) | STUDY.STATUS |
-| recruitStatus | String | Y | 모집 상태 (enum). `status != OPEN` 이면 null | 계산: STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT 경과 또는 RECRUITMENT_CAPACITY 도달 (id 최대인 회차 기준) → [상세](../study-recruit-status/spec.md#판정-규칙) |
+| recruitStatus | String | Y | 모집 상태 (enum). `status != OPEN` 이면 null | 계산: 스터디 종료(`END_AT` 경과), STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT 경과 또는 RECRUITMENT_CAPACITY 도달 (id 최대인 회차 기준) → [상세](../study-recruit-status/spec.md#판정-규칙) |
 | curriculum | String | Y | 커리큘럼 JSON | STUDY.CURRICULUM |
 | capacity | Integer | Y | 모집 정원. null = 제한 없음 | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY — id 최대인 회차 1건 |
 | recruitDeadline | String | N | 모집 마감 (ISO 8601 UTC). 상시 모집은 없다 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT — id 최대인 회차 1건 |
 | schedule | String | Y | 진행 일정 (자유 텍스트) | STUDY.SCHEDULE |
 | recruitmentTimeZones | Object | N | `{ mode, zones }` — 최신 모집 회차 값 그대로, 없으면 `unset`. 추정하지 않는다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
 | recruitmentTimeZoneLabel | String | N | `미정` · `모든 시간대에서 모집` · 짧은 이름을 ` / ` 로 (timezone §3.2) | 계산 |
-| canApply | Boolean | N | 지금 신청할 수 있는가 = `recruitStatus == RECRUITING`. 조회 시간대와 무관 | `Study.canApply` |
+| canApply | Boolean | N | 지금 신청할 수 있는가 = `recruitStatus == RECRUITING`. 끝난 스터디(`Study.isEnded`)는 `recruitStatus` 가 `RECRUIT_CLOSED` 라 모집 회차가 열려 있어도 false (2026-12-05) ([study-recruit-status](../study-recruit-status/spec.md)). 조회 시간대와 무관 | `Study.canApply` |
 | displayTimeZone | String | N | `*Formatted` 를 만든 시간대 | timezone §3.4 |
 | recruitDeadlineFormatted · startAtFormatted | Object | Y | `FormattedInstant` (마감은 `dDay` 포함). 원본 UTC 가 null 이면 null | timezone §3.3 |
 | startAt | String | Y | 진행 시작 일시 (ISO 8601 UTC). `recruitDeadline`·`schedule` 과는 다른 값 | STUDY.START_AT |

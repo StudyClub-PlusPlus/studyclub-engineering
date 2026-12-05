@@ -175,6 +175,10 @@ public class Study extends BaseEntity {
         if (status != StudyStatus.OPEN) {
             return null;
         }
+        // 끝난 스터디는 모집이 닫혀 있다. 완주 전환이 ACTIVE 를 COMPLETED 로 바꾸면 정원을 차지하는 인원이 줄어 다시 열린 것처럼 보이기 때문이다
+        if (isEnded(asOf)) {
+            return RecruitStatus.RECRUIT_CLOSED;
+        }
         boolean deadlinePassed = recruitDeadlineAt != null && !asOf.isBefore(recruitDeadlineAt);
         boolean capacityReached = recruitmentCapacity != null && crewCount >= recruitmentCapacity;
         return (deadlinePassed || capacityReached)
@@ -183,7 +187,8 @@ public class Study extends BaseEntity {
     }
 
     /**
-     * 지금 신청할 수 있는가 — 마감 UTC 순간 · 정원 · 공개 상태만 본다. 조회자 시간대는 보지 않아 서울 · LA · 토론토에서 같은 값이다 (PRD §6).
+     * 지금 신청할 수 있는가 — 종료 · 마감 UTC 순간 · 정원 · 공개 상태만 본다. 조회자 시간대는 보지 않아 서울 · LA · 토론토에서 같은 값이다 (PRD
+     * §6).
      */
     public boolean canApply(
             long crewCount, Instant recruitDeadlineAt, Integer recruitmentCapacity, Instant asOf) {

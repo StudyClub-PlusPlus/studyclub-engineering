@@ -49,7 +49,7 @@
 | 네비게이터 | 스터디 역할 | `STUDY_PARTICIPANT.PARTICIPANT_ROLE = LEADER` | 그 스터디의 크루 명단에서 — **이 스펙 범위 밖** |
 
 - **네비게이터는 계정 값이 아니다.** 한 사람이 여러 스터디를 맡을 수 있고 맡은 스터디마다 명부 행이 따로 선다. 그래서 `PATCH …/system-role` 은 `ADMIN`·`MEMBER` 둘만 받는다.
-- 「담당 스터디가 있다」 = 명부 행 중 `PARTICIPANT_ROLE = LEADER` 이고 `STATUS ∈ {ACTIVE, PAUSED}` 인 것이 하나라도 있다. 부반장(`CO_LEADER`)은 2026-10-09 에 없앴다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) — [`StudyCaptainGuard`](../../backend/api/src/main/java/com/studyclub/api/study/StudyCaptainGuard.java) 와 같은 기준.
+- 「담당 스터디가 있다」 = 명부 행 중 `PARTICIPANT_ROLE = LEADER` 이고 `STATUS ∈ {ACTIVE, PAUSED}` 인 것이 하나라도 있다. 부반장(`CO_LEADER`)은 2026-10-09 에 없앴다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) — 역할은 [`StudyCaptainGuard`](../../backend/api/src/main/java/com/studyclub/api/study/StudyCaptainGuard.java) 와 같은 기준. 상태는 다르다: 가드는 끝난 스터디의 완주(`COMPLETED`) 네비게이터에게도 일정 · 출석 고치기를 남기지만(`NAVIGATOR_STATUSES`, 2026-12-05), 여기서는 지난 일이라 세지 않는다.
 - 「참여 중인 스터디」 = 명부 행 중 `STATUS ∈ {ACTIVE, PAUSED}` 인 것의 `STUDY_ID` 개수(중복 제거). 하차(`WITHDRAWN`)·완주(`COMPLETED`)는 지난 일이라 세지 않는다.
   - `PARTICIPANT_ROLE` 은 가리지 않는다. 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID`)은 **신청했을 때만** `MEMBER` 로 명부에 있고 그 행도 센다 (POL-0001, 2026-10-14). 담당 캡틴 행은 `LEADER` 가 아니므로 「담당 스터디(네비게이터)」에는 잡히지 않는다.
   - 신청하지 않은 담당 캡틴은 명부 행이 없어 세지 않는다 — 운영만 하는 스터디는 참여가 아니다.

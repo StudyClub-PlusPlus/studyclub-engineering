@@ -247,6 +247,18 @@ describe('참여자 반 편성', () => {
     expect(screen.queryByText('승인')).not.toBeInTheDocument();
   });
 
+  it('끝난 스터디의 완주 크루를 반 인원으로 세고, 반 · 역할은 고치지 못하게 잠근다', async () => {
+    const response = structuredClone(data);
+    for (const p of response.participants) p.status = 'COMPLETED';
+    mount(response);
+
+    expect(await screen.findByText('참여 크루 2명')).toBeVisible();
+    const defaultGroup = screen.getByRole('button', { name: '기본반 수정' }).closest('.card') as HTMLElement;
+    expect(within(defaultGroup).getByText('2명')).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: '한국크루 선택' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: '북미캡틴 선택' })).toBeDisabled();
+  });
+
   it('변경을 모아 변경한 행만 한 요청으로 저장한다', async () => {
     const fetch = mount(data, async (_, init) => {
       const { changes } = JSON.parse(init.body as string);
