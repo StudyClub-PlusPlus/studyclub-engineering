@@ -18,7 +18,7 @@ import tools.jackson.databind.ObjectMapper;
  * 어긋난다.
  */
 @Component
-class ApplicationFormQuestionReader {
+public class ApplicationFormQuestionReader {
 
     private static final Logger log = LoggerFactory.getLogger(ApplicationFormQuestionReader.class);
 
@@ -28,7 +28,7 @@ class ApplicationFormQuestionReader {
         this.objectMapper = objectMapper;
     }
 
-    List<ApplicationFormQuestion> questionsOf(Study study) {
+    public List<ApplicationFormQuestion> questionsOf(Study study) {
         String raw = study.getApplicationForm();
         // 폼을 저장한 적 없는 스터디(옛 데이터 · 상시 모집 클럽)는 추가 질문이 없는 것이다 — 신청 폼 조회도 빈 질문으로 보여 준다 (ZAPP 스터디클럽
         // #113)

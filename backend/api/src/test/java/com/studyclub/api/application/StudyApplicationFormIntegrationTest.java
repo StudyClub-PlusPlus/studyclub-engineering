@@ -214,7 +214,9 @@ class StudyApplicationFormIntegrationTest {
                                 "options",
                                 List.of("논문", "실습"),
                                 "allowOther",
-                                true));
+                                true,
+                                "showInRoster",
+                                false));
     }
 
     @Test

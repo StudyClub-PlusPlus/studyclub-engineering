@@ -1,26 +1,37 @@
 package com.studyclub.api.attendance;
 
+import com.studyclub.api.application.ApplicationFormQuestionReader;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
+import com.studyclub.domain.application.ApplicationFormQuestion;
+import com.studyclub.domain.application.StudyApplication;
+import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.attendance.StudyAttendance;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AttendanceService {
@@ -36,6 +47,10 @@ public class AttendanceService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
+    private final StudyProgramRepository studyProgramRepository;
+    private final StudyApplicationRepository studyApplicationRepository;
+    private final ApplicationFormQuestionReader formQuestionReader;
+    private final ObjectMapper objectMapper;
 
     public AttendanceService(
             StudyRepository studyRepository,
@@ -43,13 +58,21 @@ public class AttendanceService {
             StudyParticipantRepository studyParticipantRepository,
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
-            AccountRepository accountRepository) {
+            AccountRepository accountRepository,
+            StudyProgramRepository studyProgramRepository,
+            StudyApplicationRepository studyApplicationRepository,
+            ApplicationFormQuestionReader formQuestionReader,
+            ObjectMapper objectMapper) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyParticipantRepository = studyParticipantRepository;
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.accountRepository = accountRepository;
+        this.studyProgramRepository = studyProgramRepository;
+        this.studyApplicationRepository = studyApplicationRepository;
+        this.formQuestionReader = formQuestionReader;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -121,6 +144,15 @@ public class AttendanceService {
                         .filter(a -> a.getDiscordNickname() != null)
                         .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
 
+        // 클럽 기수 여부 — rosterAnswer · 회차 date 를 붙이기 위해 판정
+        boolean isClub =
+                study.getProgramId() != null
+                        && studyProgramRepository
+                                .findById(study.getProgramId())
+                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
+                                .orElse(false);
+        Map<Long, String> rosterAnswers = isClub ? rosterAnswersOf(study, accountIds) : Map.of();
+
         Instant now = Instant.now();
         double totalNumerator = 0;
         long totalDenominator = 0;
@@ -160,7 +192,8 @@ public class AttendanceService {
                             p.getStatus().name(),
                             p.getLeftAt(),
                             participantAttendancePerMeeting,
-                            AttendanceRateCalculator.rate(numeratorDenominatorPair)));
+                            AttendanceRateCalculator.rate(numeratorDenominatorPair),
+                            rosterAnswers.get(p.getAccountId())));
         }
 
         Double avgRate = totalDenominator == 0 ? null : totalNumerator / totalDenominator;
@@ -170,7 +203,16 @@ public class AttendanceService {
                         .map(
                                 m ->
                                         new AttendanceResponse.MeetingSummary(
-                                                m.getId(), m.getScheduledAt()))
+                                                m.getId(),
+                                                m.getScheduledAt(),
+                                                isClub
+                                                        ? m.getScheduledAt()
+                                                                .atZone(
+                                                                        ZoneId.of(
+                                                                                group
+                                                                                        .getTimezone()))
+                                                                .toLocalDate()
+                                                        : null))
                         .toList();
 
         return new AttendanceResponse(
@@ -182,6 +224,59 @@ public class AttendanceService {
                         avgRate),
                 meetingSummaries,
                 participantAttendances);
+    }
+
+    /**
+     * 클럽 기수 전용 — 계정 ID 별 rosterAnswer(명단에 보이기 질문의 답). showInRoster 질문이 없거나 답이 없으면 해당 계정은 맵에 없다.
+     *
+     * <p>같은 studyId 에 신청이 여럿이면 ID 가 큰(나중) 행의 답을 쓴다 — 이어서 참여로 복사된 최신 답이 앞에 온다.
+     */
+    private Map<Long, String> rosterAnswersOf(Study study, Set<Long> accountIds) {
+        String rosterQuestionId =
+                formQuestionReader.questionsOf(study).stream()
+                        .filter(q -> Boolean.TRUE.equals(q.showInRoster()))
+                        .map(ApplicationFormQuestion::id)
+                        .findFirst()
+                        .orElse(null);
+        if (rosterQuestionId == null || accountIds.isEmpty()) {
+            return Map.of();
+        }
+        List<StudyApplication> applications =
+                studyApplicationRepository.findByStudyIdAndAccountIdInOrderByIdDesc(
+                        study.getId(), accountIds);
+        Map<Long, String> result = new HashMap<>();
+        for (StudyApplication app : applications) {
+            if (result.containsKey(app.getAccountId())) {
+                continue; // ID 가 큰(나중) 행을 이미 저장했다
+            }
+            String answer = extractAnswer(app.getFormAnswer(), rosterQuestionId);
+            if (answer != null) {
+                result.put(app.getAccountId(), answer);
+            }
+        }
+        return result;
+    }
+
+    private String extractAnswer(String formAnswerJson, String questionId) {
+        if (formAnswerJson == null) {
+            return null;
+        }
+        try {
+            JsonNode answers = objectMapper.readTree(formAnswerJson).path("answers");
+            JsonNode value = answers.path(questionId);
+            if (value.isMissingNode() || value.isNull()) {
+                return null;
+            }
+            if (value.isArray()) {
+                List<String> items = new ArrayList<>();
+                value.forEach(e -> items.add(e.asText()));
+                return String.join(", ", items);
+            }
+            return value.asText();
+        } catch (JacksonException e) {
+            log.warn("rosterAnswer 추출 실패 — questionId={}", questionId, e);
+            return null;
+        }
     }
 
     /**
