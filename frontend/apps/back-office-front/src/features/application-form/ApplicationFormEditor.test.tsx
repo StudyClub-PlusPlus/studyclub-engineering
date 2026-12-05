@@ -113,3 +113,44 @@ it('저장된 단답 질문을 객관식으로 바꿔 저장하면 새 질문 id
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
   expect(onSave.mock.calls[1][0].questions[0].id).toBe(first.id);
 });
+
+function renderRosterEditor(club: boolean, onSave = vi.fn().mockResolvedValue(undefined)) {
+  render(
+    <ApplicationFormEditor
+      initialValues={{
+        title: '제목',
+        description: '',
+        questions: [
+          { id: 'a', label: '목표 시간', type: 'text', required: true, showInRoster: true },
+          { id: 'b', label: '목표 활동', type: 'text', required: true },
+        ],
+      }}
+      title='제목'
+      summary=''
+      readOnly={false}
+      saving={false}
+      saved={false}
+      club={club}
+      onSave={onSave}
+    />,
+  );
+  return onSave;
+}
+
+it('클럽 기수는 출석부에 보이기를 한 질문만 켠다 — 다른 질문을 켜면 앞의 것이 꺼진다', async () => {
+  const onSave = renderRosterEditor(true);
+  expect(screen.getByText('출석부에 보임 — 같은 기수 멤버도 봅니다')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: '질문 2 수정' }));
+  await userEvent.click(screen.getByRole('switch', { name: '출석부에 보이기' }));
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  const [first, second] = onSave.mock.calls[0][0].questions;
+  expect(first.showInRoster).toBe(false);
+  expect(second.showInRoster).toBe(true);
+});
+
+it('클럽이 아니면 출석부에 보이기 스위치를 두지 않는다', async () => {
+  renderRosterEditor(false);
+  await userEvent.click(screen.getByRole('button', { name: '질문 2 수정' }));
+  expect(screen.queryByRole('switch', { name: '출석부에 보이기' })).toBeNull();
+});

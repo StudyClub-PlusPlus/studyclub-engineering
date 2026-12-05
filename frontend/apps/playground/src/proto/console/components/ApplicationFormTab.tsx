@@ -21,7 +21,7 @@ import { getUser } from '@core/lib/auth';
 import { DISCORD_NICKNAME_EXAMPLE, getDiscordNickname, getDisplayName } from '@core/lib/me';
 import { PREVIEW_USER } from '@core/lib/preview';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 /**
@@ -59,8 +59,11 @@ function reassignIdsOnAnswerShapeChange(saved: ApplicationQuestion[], next: Appl
   });
 }
 
-function extrasOf(study: Study): ApplicationQuestion[] {
-  return (study.applicationForm ?? []).filter((q) => q.id !== DISCORD_QUESTION.id);
+/** 프로토의 클럽 mock 폼에는 스위치 값이 없다 — 클럽 설정의 「명단 질문」과 제목이 같은 질문을 켜 둔 채로 연다 */
+function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
+  return (study.applicationForm ?? [])
+    .filter((q) => q.id !== DISCORD_QUESTION.id)
+    .map((q) => (rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label === rosterLabel } : q));
 }
 
 function readApplicantAccount() {
@@ -72,8 +75,17 @@ function readApplicantAccount() {
   };
 }
 
-export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (patch: Partial<Study>) => void }) {
-  const [questions, setQuestions] = useState<ApplicationQuestion[]>(() => extrasOf(study));
+export function ApplicationFormTab({
+  study,
+  club,
+  onSave,
+}: {
+  study: Study;
+  /** 클럽 기수면 질문마다 「출석부에 보이기」 스위치. 값은 클럽 설정의 명단 질문 제목 */
+  club?: { rosterLabel?: string };
+  onSave?: (patch: Partial<Study>) => void;
+}) {
+  const [questions, setQuestions] = useState<ApplicationQuestion[]>(() => extrasOf(study, club?.rosterLabel));
   const [formTitle, setFormTitle] = useState(() => study.applicationFormTitle ?? tx(study.title));
   const [formDescription, setFormDescription] = useState(
     () => study.applicationFormDescription ?? tx(study.summary) ?? '',
@@ -90,7 +102,7 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
     discordNickname: undefined as string | undefined,
   }));
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
-  const savedQuestions = useRef(extrasOf(study));
+  const savedQuestions = useRef(extrasOf(study, club?.rosterLabel));
 
   useEffect(() => {
     const live = readApplicantAccount();
@@ -114,6 +126,12 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
 
   function update(id: string, patch: Partial<ApplicationQuestion>) {
     setQuestions((qs) => qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+    setSaved(false);
+  }
+
+  /** 「출석부에 보이기」는 한 질문만 — 켜면 다른 질문은 끈다 */
+  function setRoster(id: string, on: boolean) {
+    setQuestions((qs) => qs.map((q) => ({ ...q, showInRoster: q.id === id ? on : on ? false : q.showInRoster })));
     setSaved(false);
   }
 
@@ -306,11 +324,21 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
                 )}
 
                 <div className='flex items-center justify-between border-t border-border pt-3'>
-                  <Checkbox
-                    label='필수 응답'
-                    checked={q.required}
-                    onChange={(ev) => update(q.id, { required: ev.target.checked })}
-                  />
+                  <div className='flex flex-wrap items-center gap-4'>
+                    <Checkbox
+                      label='필수 응답'
+                      checked={q.required}
+                      onChange={(ev) => update(q.id, { required: ev.target.checked })}
+                    />
+                    {club && (
+                      <Switch
+                        data-anno='form:3-3'
+                        label='출석부에 보이기'
+                        checked={Boolean(q.showInRoster)}
+                        onCheckedChange={(on) => setRoster(q.id, on)}
+                      />
+                    )}
+                  </div>
                   <Button
                     type='button'
                     variant='danger'
@@ -324,6 +352,11 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
                     삭제
                   </Button>
                 </div>
+                {club && q.showInRoster && (
+                  <p className='type-label-sm text-fg-muted'>
+                    이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.
+                  </p>
+                )}
               </div>
             ) : (
               <div className='flex items-start gap-2'>
@@ -332,6 +365,11 @@ export function ApplicationFormTab({ study, onSave }: { study: Study; onSave?: (
                 </span>
                 <div className='pointer-events-none min-w-0 flex-1'>
                   <QuestionFillView q={q} disabled />
+                  {club && q.showInRoster && (
+                    <p data-anno='form:3-4' className='mt-2 type-label-sm text-fg-muted'>
+                      출석부에 보임 — 같은 기수 멤버도 봅니다
+                    </p>
+                  )}
                 </div>
                 <IconButton
                   variant='tertiary'

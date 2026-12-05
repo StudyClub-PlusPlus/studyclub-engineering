@@ -1413,7 +1413,29 @@ export const FORM_SPEC: ScreenSpec = {
         '저장된 질문을 단답·장문과 선택형(객관식·체크박스·드롭다운) 사이로 바꾸면 저장할 때 새 질문으로 저장한다 — 옛 답이 새 유형의 결과 집계와 섞이지 않게',
         '선택형끼리 바꾸면 같은 질문으로 둔다',
       ],
-      data: ['ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description'],
+      data: ['ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description/showInRoster'],
+    },
+    {
+      n: '3-3',
+      title: '출석부에 보이기',
+      display: [
+        '편집 중인 질문 카드 아래 줄, 「필수 응답」 옆 스위치',
+        '켜면 「이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.」',
+      ],
+      behavior: ['켜면 다른 질문의 스위치는 꺼진다'],
+      policy: [
+        '클럽 기수에만 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다',
+        '폼에 하나만 켤 수 있다. 둘 이상이면 저장이 400 이다',
+        '켠 질문의 답은 출석부(운영 콘솔 · 사용자 사이트) 닉네임 옆 열에 보이고, 열 이름은 질문 제목이다',
+      ],
+      data: ['questions[].showInRoster (STUDY.APPLICATION_FORM JSON) — 출석 API 응답 participants[].rosterAnswer'],
+      when: '클럽 기수일 때',
+    },
+    {
+      n: '3-4',
+      title: '출석부 표시',
+      display: ['접힌 카드 아래 「출석부에 보임 — 같은 기수 멤버도 봅니다」'],
+      when: '클럽 기수이고 스위치를 켠 질문일 때',
     },
     {
       n: '4',

@@ -25,6 +25,7 @@ export const applicationFormSchema = z.object({
           placeholder: shortText.optional(),
           options: z.array(shortText).optional(),
           allowOther: z.boolean().optional(),
+          showInRoster: z.boolean().optional(),
         })
         .superRefine((question, ctx) => {
           if (
@@ -42,6 +43,9 @@ export const applicationFormSchema = z.object({
           ctx.addIssue({ code: 'custom', path: [index, 'id'], message: '질문 ID가 중복되었습니다.' });
         ids.add(question.id);
       });
+      // 서버와 같은 규칙 — 「출석부에 보이기」는 한 질문만 (StudyApplicationFormService)
+      if (questions.filter((question) => question.showInRoster).length > 1)
+        ctx.addIssue({ code: 'custom', message: '출석부에 보이기는 질문 하나만 켤 수 있습니다.' });
     }),
 });
 
@@ -61,6 +65,7 @@ export function toFormValues(
       placeholder: question.placeholder ?? undefined,
       options: question.options ?? undefined,
       allowOther: question.allowOther ?? undefined,
+      showInRoster: question.showInRoster ?? undefined,
     })),
   };
 }
@@ -78,6 +83,7 @@ export function toPayload(values: ApplicationFormValues) {
       placeholder: needsOptions(question.type) ? undefined : question.placeholder,
       options: needsOptions(question.type) ? question.options : undefined,
       allowOther: allowsOther(question.type) ? question.allowOther : undefined,
+      showInRoster: question.showInRoster ? true : undefined,
     })),
   };
 }

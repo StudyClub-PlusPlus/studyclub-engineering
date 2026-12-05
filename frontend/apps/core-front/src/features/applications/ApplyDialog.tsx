@@ -135,7 +135,6 @@ export function ApplyDialog({
   onRequireDiscord?: () => void;
   onWithdrawn?: () => void;
 }) {
-
   const {
     data: formData,
     isLoading,
@@ -702,6 +701,17 @@ export function ApplyDialog({
                         }
                       }}
                     />
+                    {q.showInRoster && (
+                      <p className='mt-2 type-label-sm text-fg-muted'>
+                        {t(
+                          {
+                            ko: '이 답은 출석부에서 같은 기수 멤버에게 보여요.',
+                            en: 'Members of this cohort will see this answer on the attendance board.',
+                          },
+                          locale,
+                        )}
+                      </p>
+                    )}
                     <FieldHint field={q.id} />
                   </section>
                 ))}

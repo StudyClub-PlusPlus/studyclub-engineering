@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
@@ -48,6 +48,7 @@ export function ApplicationFormEditor({
   saving,
   saved,
   message,
+  club = false,
   onSave,
 }: {
   initialValues: ApplicationFormValues;
@@ -57,6 +58,8 @@ export function ApplicationFormEditor({
   saving: boolean;
   saved: boolean;
   message?: string;
+  /** 클럽 기수면 질문마다 「출석부에 보이기」 스위치를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
+  club?: boolean;
   onSave: (values: ApplicationFormValues) => Promise<void>;
 }) {
   const {
@@ -92,6 +95,18 @@ export function ApplicationFormEditor({
   function update(index: number, patch: Partial<ApplicationQuestion>) {
     const question = values.questions[index];
     setValue(`questions.${index}`, { ...question, ...patch }, { shouldDirty: true });
+  }
+
+  /** 「출석부에 보이기」는 한 질문만 — 켜면 다른 질문은 끈다 (서버 규칙과 같다) */
+  function setRoster(index: number, on: boolean) {
+    setValue(
+      'questions',
+      values.questions.map((question, i) => ({
+        ...question,
+        showInRoster: i === index ? on : on ? false : question.showInRoster,
+      })),
+      { shouldDirty: true },
+    );
   }
 
   function reorder(from: number, to: number) {
@@ -284,11 +299,20 @@ export function ApplicationFormEditor({
                     </p>
                   )}
                   <div className='flex items-center justify-between border-t border-border pt-3'>
-                    <Checkbox
-                      label='필수 응답'
-                      checked={question.required}
-                      onChange={(event) => update(index, { required: event.target.checked })}
-                    />
+                    <div className='flex flex-wrap items-center gap-4'>
+                      <Checkbox
+                        label='필수 응답'
+                        checked={question.required}
+                        onChange={(event) => update(index, { required: event.target.checked })}
+                      />
+                      {club && (
+                        <Switch
+                          label='출석부에 보이기'
+                          checked={Boolean(question.showInRoster)}
+                          onCheckedChange={(on) => setRoster(index, on)}
+                        />
+                      )}
+                    </div>
                     <Button
                       type='button'
                       size='sm'
@@ -303,12 +327,20 @@ export function ApplicationFormEditor({
                       삭제
                     </Button>
                   </div>
+                  {club && question.showInRoster && (
+                    <p className='type-label-sm text-fg-muted'>
+                      이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className='flex items-start gap-2'>
                   {!readOnly && <GripVertical size={15} className='mt-1 shrink-0 text-fg-muted' aria-hidden />}
                   <div className='pointer-events-none min-w-0 flex-1'>
                     <QuestionFillView q={question} disabled />
+                    {club && question.showInRoster && (
+                      <p className='mt-2 type-label-sm text-fg-muted'>출석부에 보임 — 같은 기수 멤버도 봅니다</p>
+                    )}
                   </div>
                   {!readOnly && (
                     <div className='flex shrink-0 flex-col gap-1'>

@@ -167,6 +167,8 @@ export type ApiApplicationFormQuestion = {
   description?: string;
   options?: string[];
   allowOther?: boolean;
+  /** 클럽 기수 — 이 답을 출석부에서 같은 기수 멤버가 본다 */
+  showInRoster?: boolean;
 };
 
 export type ApiStudyApplicationForm = {
