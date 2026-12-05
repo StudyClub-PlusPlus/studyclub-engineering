@@ -476,4 +476,4 @@ PRD 원문 그대로 — 구현 완료 판정 기준이다.
 
 ## 탈퇴에 따른 권한 말소 감사 기록 (2026-10-31)
 
-기존 `ACCOUNT_LEAVE_REASON`은 계정 ID 없는 탈퇴 사유 집계로 유지한다. 별도로 `ADMIN_AUDIT_LOG`에 본인을 행위자·대상으로 캡틴 권한 말소 `ACCOUNT_ROLE_REVOKE`를 남긴다. ACTIVE/PAUSED/COMPLETED 네비게이터 참여는 행마다 `PARTICIPANT_REVOKE`를 남긴다. 완주한(COMPLETED) 네비게이터도 끝난 스터디의 출석 · 일정을 고칠 수 있어 권한이 남아 있기 때문이다(2026-12-05, [study-participant 「완주」](../study-participant/spec.md#완주-active--completed)). 이미 중단된 참여는 중복 기록하지 않는다. IP·이전 역할·참여 ID·`REASON=ACCOUNT_DELETION`을 담고 생성일부터 3년 보관한다. 저장 실패 시 탈퇴 DB 변경도 롤백한다. [공통 정리 스펙](../data-retention/spec.md).
+기존 `ACCOUNT_LEAVE_REASON`은 계정 ID 없는 탈퇴 사유 집계로 유지한다. 별도로 `ADMIN_AUDIT_LOG`에 본인을 행위자·대상으로 캡틴 권한 말소 `ACCOUNT_ROLE_REVOKE`를 남긴다. ACTIVE/PAUSED/COMPLETED 네비게이터 참여는 행마다 `PARTICIPANT_REVOKE`를 남긴다. 완료한(COMPLETED) 네비게이터도 끝난 스터디의 출석 · 일정을 고칠 수 있어 권한이 남아 있기 때문이다(2026-12-05, [study-participant 「완료」](../study-participant/spec.md#완료-completed)). 이미 중단된 참여는 중복 기록하지 않는다. IP·이전 역할·참여 ID·`REASON=ACCOUNT_DELETION`을 담고 생성일부터 3년 보관한다. 저장 실패 시 탈퇴 DB 변경도 롤백한다. [공통 정리 스펙](../data-retention/spec.md).

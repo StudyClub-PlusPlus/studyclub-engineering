@@ -1,8 +1,8 @@
-# 참여 중단 (출석부) · 완주 API Spec
+# 참여 중단 (출석부) · 완료 API Spec
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md)
-> 갱신: 2026-12-05 — [완주](#완주-active--completed): 끝난 스터디의 `ACTIVE` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완주자 읽기 경로 (ZAPP #193)
+> 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로. 완주는 저장하지 않고 계산한다 (ZAPP #193, 기획 결정은 PR #591 코멘트)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-10-07
 > 상태: 구현완료 (2026-10-20)
@@ -89,7 +89,7 @@
 - **판정 순서 · 잠금 · 감사 로그 · 이벤트**: 아래 그대로 (`ParticipantWithdrawalService.prepareForBackOffice`)
 - **디스코드**: 스터디 role 은 `study_participant.withdrawn` 구독자(DSC-09)가 뗀다. 중단된 사람이 네비게이터(`participantRole = LEADER`)면 같은 구독자가 navigator role 도 맞춘다 — 다른 진행 중 스터디에서 LEADER 면 유지, 아니면 회수 (DSC-09)
 - 네비게이터를 중단하면 그 분반에 네비게이터가 없을 수 있다. 서버는 막지 않는다 — 새 네비게이터는 신청자 탭에서 캡틴이 정한다
-- **중단된 네비게이터의 권한**: 행은 `WITHDRAWN` · `LEADER` 로 남는다 — 역할을 `MEMBER` 로 내리지 않는다(이벤트가 중단 직전 역할을 실어야 DSC-09 가 네비게이터 role 을 뗀다). 대신 네비게이터 권한은 **살아 있거나 완주한 명부 행(`ACTIVE` · `PAUSED` · `COMPLETED`)의 `LEADER`** 에만 준다 — 사이트 출석 저장 · 출석부 · 회차 추가 · 수정 · 삭제 · 비공개 상세 모두 403 / 404 (`StudyCaptainGuard`, 2026-10-24 #325 리뷰)
+- **중단된 네비게이터의 권한**: 행은 `WITHDRAWN` · `LEADER` 로 남는다 — 역할을 `MEMBER` 로 내리지 않는다(이벤트가 중단 직전 역할을 실어야 DSC-09 가 네비게이터 role 을 뗀다). 대신 네비게이터 권한은 **살아 있거나 완료한 명부 행(`ACTIVE` · `PAUSED` · `COMPLETED`)의 `LEADER`** 에만 준다 — 사이트 출석 저장 · 출석부 · 회차 추가 · 수정 · 삭제 · 비공개 상세 모두 403 / 404 (`StudyCaptainGuard`, 2026-10-24 #325 리뷰)
 
 ### 판정 순서
 
@@ -163,96 +163,131 @@
 - `frontend/apps/core-front/src/features/attendance/repository.ts` · `features/attendance/AttendanceTabContent.tsx` — 사용자 사이트 출석 탭 저장
 - `frontend/apps/back-office-front/src/features/attendance/` — 백오피스 출석 탭 저장 (담당 캡틴이 아니면 서버 403 을 그대로 보여 준다). 네비게이터는 화면에서 참여 중단을 잠근다 — 신청자 탭에서 권한을 회수한 뒤 중단한다 (2026-10-24, [출석부 PRD](../../01-planning/stories/captain-view-attendance-roster/PRD.md) 개발 범위)
 
-## 완주 (ACTIVE → COMPLETED)
+## 완료 (COMPLETED)
 
-> 2026-12-05 — ZAPP #193. 이벤트 계약은 ST-056 웹 알림 스펙(PR #589 의 N06)이 정했다
+> 2026-12-05 — ZAPP #193. 기획 결정은 세은님의 [PR #591 코멘트](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/591)(2026-12-05)를 따른다. 이벤트 계약은 ST-056 웹 알림 스펙(PR #589 의 N06)이 정했다
 
-스터디가 끝나면 명부의 `ACTIVE` 행을 `COMPLETED` 로 바꾼다. 「끝났다」는 `Study.isEnded` 와 같다: `STUDY.STATUS ∈ {ENDED, CLOSED}` 이거나 `END_AT` 이 지났다. `DRAFT` 는 `END_AT` 이 지나도 끝나지 않는다. 쿼리 쪽 판정은 `StudyLifecycleQuery.ENDED_JPQL` 이고, 한쪽만 고치면 후보와 전환이 어긋난다.
+스터디가 **종료(`ENDED`)될 때** 명부의 `ACTIVE` · `PAUSED` 행을 한 번에 `COMPLETED`(완료)로 바꾼다. 종료는 자동이다. 종료일(`END_AT`)이 지나면 스케줄러가 스터디의 `STATUS` 를 `ENDED` 로 저장하고, 같은 트랜잭션에서 명부를 바꾼다. 운영 종료(`CLOSED`, 백오피스의 수동 버튼)는 완료와 관계없어 그 명부를 그대로 둔다. 작성 중(`DRAFT`)은 종료일이 지나도 종료되지 않는다.
 
-새 엔드포인트는 없다. 스케줄러가 돌리고, 앞으로 생길 「종료 처리」 버튼도 같은 서비스를 부른다.
+명부를 바꾸는 계기와 「끝났다」는 판정은 다르다. `Study.isEnded` · `StudyLifecycleQuery.ENDED_JPQL` 은 `ENDED` · `CLOSED` 이거나 `END_AT` 이 지난 스터디를 끝났다고 보고, 모집 마감 · 신청 거절 · 참여 중단 거절 · 공지 차단에 그대로 쓴다. 종료일이 지나고 스케줄러가 `ENDED` 를 저장하기 전 1분도 끝난 것으로 읽기 위해서다.
+
+새 엔드포인트는 없다.
+
+### 완료와 완주
+
+- **완료(`COMPLETED`)**: 스터디가 종료될 때까지 참여를 중단하지 않고 남은 사람이다. 참여 상태로 저장한다
+- **완주**: 완료한 사람 가운데 아래 조건을 채운 사람이다. 저장하지 않고 백엔드가 계산해 응답에 담는다. 프론트는 받은 값을 보여 주기만 한다
+  - 일반 스터디: 결석(`ABSENT`)이 0번이다. 지각(`LATE`) · 휴가(`EXCUSED`)는 결석으로 보지 않는다
+  - 클럽: 조건 없이 완료한 사람 전원이다 (제명되지 않은 사람은 모두 완주)
+- 둘을 나누는 이유: 상태가 완주 하나뿐이면 결석이 있는 참여자를 넘길 상태가 없다
+- 완주를 계산으로 두는 이유: 완료한 네비게이터가 끝난 뒤에도 출석을 고칠 수 있어서, 저장해 두면 출석을 고친 뒤 값이 틀어진다
+- 운영 규칙: 회차를 만들 때 출석 행이 `ABSENT` 로 미리 생기므로 체크하지 않은 회차는 결석으로 남는다. 그래서 「미팅이 끝나면 캡틴이 출석을 모두 체크한다」를 운영 규칙으로 둔다. 데이터 구조는 바꾸지 않는다
+
+완주 계산은 아직 없다(아래 「미확정」). 그때까지 내 스터디룸의 「완주」 배지와 신청자 이력의 지난 완주 횟수(`findHistoriesByAccountIds`)는 `COMPLETED` 를 그대로 센다.
 
 ### 상태별 결과
 
 | 전환 전 | 결과 | 이벤트 |
 |---|---|---|
-| `ACTIVE` | `COMPLETED`. `LEFT_AT` 은 비워 둔다(출석률 분모를 끊지 않는다). 역할(`PARTICIPANT_ROLE`)은 그대로 | 1건 |
-| `PAUSED` | 그대로 (아래 「기본값」) | 없음 |
+| `ACTIVE` · `PAUSED` | `COMPLETED`. `LEFT_AT` 은 비워 둔다(출석률 분모를 끊지 않는다). 역할(`PARTICIPANT_ROLE`)은 그대로 | 1건 |
 | `WITHDRAWN` · `DELETED` · `COMPLETED` | 그대로 | 없음 |
+
+`PAUSED` 는 없앨 예정이다(#591 머지 뒤 별도 PR). 그전까지는 `ACTIVE` 와 같이 넘긴다.
 
 상태는 엔티티 메서드 `StudyParticipant.complete()` 로만 바꾼다. 일괄 `UPDATE` 를 쓰지 않는다: 행마다 이벤트를 내야 하기 때문이다. 메서드는 바꿨으면 true 를 돌려주고, 서비스는 true 인 행에만 이벤트를 낸다. 그래서 두 번 돌려도 이벤트가 늘지 않는다.
 
 ### 전환 서비스 — `StudyParticipantCompletionService.complete(studyId, now)`
 
-1. 부른 쪽의 트랜잭션에 합류한다(`REQUIRED`). 스케줄러는 트랜잭션 없이 부르므로 스터디마다 따로 커밋되고, 실패한 스터디만 롤백된다. 앞으로 생길 「종료 처리」 버튼이 스터디를 잠그거나 바꾼 트랜잭션 안에서 불러도, 같은 트랜잭션이라 자기 잠금을 기다리지 않는다
-2. 스터디 행을 잠그고(`FOR UPDATE`) `isEnded(now)` 를 다시 본다. 없는 스터디 · 후보를 고른 뒤 종료일이 늦춰진 스터디는 0건
-3. 그 스터디의 `ACTIVE` 명부 행을 ID 순으로 잠그고 읽는다
+1. 부른 쪽의 트랜잭션에 합류한다(`REQUIRED`). 스케줄러는 트랜잭션 없이 부르므로 스터디마다 따로 커밋되고, 실패한 스터디는 `ENDED` 저장까지 함께 롤백된다. 다른 서비스가 스터디를 잠그거나 바꾼 트랜잭션 안에서 불러도, 같은 트랜잭션이라 자기 잠금을 기다리지 않는다
+2. 스터디 행을 잠그고(`FOR UPDATE`) 다시 판정한다. `OPEN` · `ONGOING` 인데 `END_AT` 이 지났으면 `ENDED` 로 저장한다(`Study.endIfDue`). 그 뒤에도 `ENDED` 가 아니면 0건이다: 없는 스터디 · 후보를 고른 뒤 종료일이 늦춰진 스터디 · `CLOSED` · `DRAFT`
+3. 그 스터디의 `ACTIVE` · `PAUSED` 명부 행을 ID 순으로 잠그고 읽는다
 4. 행마다 `complete()` 를 부르고, 바뀐 행마다 `study_participant.completed` 를 같은 트랜잭션에서 발행한다 (행위자 없음, [domain-events](../domain-events/spec.md))
-5. 바꾼 행 수를 돌려준다
+5. 바꾼 행 수를 돌려준다. 명부가 비어 있어도 `ENDED` 저장은 남는다
 
 잠금 순서는 스터디 → 명부 행이다. 참여 중단은 분반 → 명부 행 순서로 잠그고 스터디 행은 잠그지 않는다. 회원 탈퇴는 자기가 담당한 스터디 행(`OWNER_CAPTAIN_ID` 비우기) → 분반 → 명부 행 순서라 방향이 같다. 그래서 서로 기다리는 순환이 생기지 않는다.
 
 ### 스케줄러 — `StudyParticipantCompletionScheduler`
 
 - 1분 간격으로 돈다 (`fixedDelay`, `study.participant-completion.fixed-delay-ms`, 기본 60000)
-- 후보는 끝난 스터디 가운데 `ACTIVE` 행이 남은 것이다 (`StudyParticipantRepository.findEndedStudyIdsWithStatusIn`)
+- 후보는 두 가지다 (`StudyParticipantRepository.findStudyIdsToComplete`). 하나는 `OPEN` · `ONGOING` 인데 `END_AT` 이 지난 스터디이고, 다른 하나는 `ENDED` 인데 `ACTIVE` · `PAUSED` 행이 남은 스터디다(손으로 `ENDED` 를 넣었거나 종료 뒤에 명부에 더한 행). `CLOSED` · `DRAFT` 는 후보가 아니다
 - 후보마다 전환 서비스를 부른다. 실패하면 `log.error` 를 남기고 다음 스터디로 넘어간다
 - 실패를 운영 알림([ops-alerts](../ops-alerts/spec.md) `ERROR`)으로 보내지 않는다. 행사 종료 자동 전환(`ClubEventEndSettlementScheduler`)과 같은 방식이다. 실패한 스터디는 1분마다 다시 후보가 되므로, 알림으로 보내려면 같은 실패를 묶는 장치가 먼저 필요하다
 - `study.participant-completion.enabled=false`(환경 변수 `STUDY_PARTICIPANT_COMPLETION_ENABLED`)로 끈다. 테스트 설정은 꺼 두고 서비스를 직접 부른다
-- 클럽 기수는 `END_AT`(다음 달 1일 0시 KST)이 지나면 1분 안에 넘어간다 ([club-cohort](../club-cohort/spec.md))
+- 클럽 기수는 `END_AT`(다음 달 1일 0시 KST)이 지나면 1분 안에 종료되고 명부가 넘어간다 ([club-cohort](../club-cohort/spec.md))
+
+### 스터디를 `ENDED` 로 저장하면 바뀌는 것
+
+지금까지 `STATUS` 를 `ENDED` 로 쓰는 코드가 없어서, 종료일이 지난 스터디도 `OPEN` 으로 남아 날짜로만 끝난 것으로 읽혔다. 저장이 생기면서 저장된 상태값을 읽는 곳이 아래처럼 바뀐다.
+
+| 곳 | `OPEN` 으로 남았을 때 | `ENDED` 로 저장된 뒤 |
+|---|---|---|
+| 목록 · 상세 `status` | `OPEN` (상세 화면은 모집 중으로 표시) | `ENDED` (사이트는 「종료」) |
+| 목록 · 상세 `recruitStatus` | `RECRUIT_CLOSED` | `null` — `OPEN` 일 때만 값을 준다. 사이트는 `RECRUITING` 이 아니면 마감으로 보인다. `canApply` 는 둘 다 false |
+| 신청 제출 | `409` `모집이 마감되었습니다.` | `404` — `STATUS = OPEN` 검사에서 먼저 막힌다 ([study-application](../study-application/spec.md) 신청 제출 1) |
+| 진행 중 담당 스터디(`StudyStatus.ENDED_STATUSES`) | 진행 중으로 센다 — 캡틴 권한 해제가 `OWNS_STUDY` 로 막힌다 | 끝난 스터디로 센다 — 해제할 때 담당 칸을 비운다 ([admin-users](../admin-users/spec.md)) |
 
 ### 이미 끝난 스터디 — `V75`
 
-배포할 때 Flyway `V75__complete_participants_of_ended_studies.sql` 이 이미 끝난 스터디의 `ACTIVE` 행을 한 번에 `COMPLETED` 로 바꾼다. 판정은 위와 같다(`END_AT` 은 UTC 로 저장돼 `UTC_TIMESTAMP(6)` 과 비교한다). **이벤트는 내지 않는다**: 지난 완주에 알림(N06)을 보내지 않기 위해서다. stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다. 2026-12-05 에 조회한 stage 의 대상 행은 0건이었다.
+배포할 때 Flyway `V75__complete_participants_of_ended_studies.sql` 이 이미 끝난 스터디의 `ACTIVE` · `PAUSED` 행을 한 번에 `COMPLETED` 로 바꾼다. 대상 스터디는 스케줄러 후보와 같다: `ENDED` 이거나, `OPEN` · `ONGOING` 인데 `END_AT` 이 지났다(`END_AT` 은 UTC 로 저장돼 `UTC_TIMESTAMP(6)` 과 비교한다). `CLOSED` 는 빠진다. **이벤트는 내지 않는다**: 지난 완료에 알림(N06)을 보내지 않기 위해서다. 그 스터디들의 `STATUS` 는 배포 뒤 스케줄러가 `ENDED` 로 저장하고, 바꿀 행이 남지 않아 이벤트도 내지 않는다.
 
-### 완주한 사람이 보는 것
+stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다. 2026-12-06 에 조회한 stage 에는 대상 행이 없었다. 종료일이 지난 `OPEN` 스터디 3개는 명부가 비어 있어, 배포하면 스케줄러가 `ENDED` 로만 저장한다.
 
-| 화면 · API | 완주자 | 기준 |
+### 완료한 사람이 보는 것
+
+| 화면 · API | 완료자 | 기준 |
 |---|---|---|
 | 스터디 일정 · 회차 상세 · 비공개 링크 · 회고 상태 | 본다. 끝난 뒤에도 내 반의 기록이다 | `StudyCaptainGuard.VIEWER_STATUSES` |
-| 네비게이터 권한 (일정 · 출석 고치기) | 완주한 네비게이터도 고친다. 출석 탭의 일괄 변경도 완주 행을 고를 수 있고, 참여 중단만 막는다(`409 STUDY_ENDED`) | `StudyCaptainGuard.NAVIGATOR_STATUSES` · core-front `AttendanceTabContent` |
+| 네비게이터 권한 (일정 · 출석 고치기) | 완료한 네비게이터도 고친다(기획 결정: 일단 허용). 출석 탭의 일괄 변경도 완료 행을 고를 수 있고, 참여 중단만 막는다(`409 STUDY_ENDED`) | `StudyCaptainGuard.NAVIGATOR_STATUSES` · core-front `AttendanceTabContent` |
 | 출석부 기본 명단 | 든다 (`ACTIVE` · `COMPLETED`, [attendance](../attendance/spec.md)) | `AttendanceService` |
 | 백오피스 참여 명단 · `participantCount` | 든다 ([study-group](../study-group/spec.md)) | `AdminStudyParticipantQueryService` |
 | 목록 인원(`currentApplicants`) · 백오피스 인원 정렬 | 센다 ([study-recruit-status](../study-recruit-status/spec.md)) | `countCrewByStudyIds` · `CREW_COUNT` |
 | 모집 판정 · 신청 정원 | 세지 않는다 (결정 D4-A) | `countCapacityHoldersByStudyIds` · 신청은 `countByStudyIdAndStatusAndParticipantRoleIn(ACTIVE)` |
 | 공지 받는 사람 · 발표자 후보 · 발표 신청 · 새 회차 출석 행 | 들지 않는다. 진행 중인 반의 명부다(발표 신청은 `403`) | `StudyCaptainGuard.ROSTER_STATUSES` |
-| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 가고 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다. 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
-| 회원 탈퇴 운영 알림의 스터디 목록 | 든다. 완주해도 디스코드 role 이 남아 있기 때문이다 | `AccountDeletionService` ([ops-alerts](../ops-alerts/spec.md)) |
+| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 간다. 지금은 완료한 사람 모두에게 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다 — 완료와 완주를 나눠 보이는 일은 따로 한다(아래 「미확정」). 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
+| 회원 탈퇴 운영 알림의 스터디 목록 | 든다. 완료해도 디스코드 스터디 role 이 남기 때문이다(캡틴이 직접 회수한다) | `AccountDeletionService` ([ops-alerts](../ops-alerts/spec.md)) |
 
-끝난 스터디는 신청을 받지 않는다(`409` `모집이 마감되었습니다.`, 목록 · 상세 `canApply = false`). 완주로 `ACTIVE` 가 줄면 정원이 다시 비고, 신청서 없는 완주 행이 신청으로 되살아나기 때문이다 ([study-application](../study-application/spec.md) 신청 제출 1).
+끝난 스터디는 신청을 받지 않는다(목록 · 상세 `canApply = false`, 신청 제출은 위 표처럼 `409` 또는 `404`). 완료로 `ACTIVE` 가 줄면 정원이 다시 비고, 신청서 없는 완료 행이 신청으로 되살아나기 때문이다 ([study-application](../study-application/spec.md) 신청 제출 1).
 
-### 기본값 (기획 미정)
+### 기획 결정 (2026-12-05)
 
-기획이 다르게 정하면 아래 상수 한두 개만 바꾼다.
-
-| 질문 | 지금 | 바꾸는 곳 |
+| 질문 | 결정 | 코드 |
 |---|---|---|
-| 운영 종료(`CLOSED`)도 완주인가 | 그렇다 | `Study.isEnded` · `StudyLifecycleQuery.ENDED_JPQL` |
-| 쉬는 중(`PAUSED`)도 완주로 넘기나 | 넘기지 않는다. 지금은 `PAUSED` 로 바꾸는 경로가 없다 | `StudyParticipant.COMPLETABLE_STATUSES` |
-| 디스코드 스터디 role 을 회수하나 | 회수하지 않는다. 완주 이벤트를 듣는 구독자가 없다 | 구독자 추가 |
-| 완주한 네비게이터가 출석을 고치나 | 고친다 | `StudyCaptainGuard.NAVIGATOR_STATUSES` |
+| 일반 스터디는 어떻게 끝나나 | 종료(`ENDED`)는 자동이다 — 백오피스에서 넣은 종료일이 지나면 끝난다. 운영 종료(`CLOSED`)는 수동이다 — 백오피스의 「운영 종료」 버튼으로 끝낸다. 종료일 입력 칸과 버튼은 아직 없다 | `Study.endIfDue` |
+| 운영 종료(`CLOSED`)도 완료인가 | 아니다. 참여 상태는 스터디가 `ENDED` 로 바뀔 때만 완료로 바뀐다 | `findStudyIdsToComplete` · 전환 서비스 2 |
+| 쉬는 중(`PAUSED`)도 넘기나 | 넘긴다. `PAUSED` 는 없앨 예정이다 | `StudyParticipant.COMPLETABLE_STATUSES` |
+| 디스코드 스터디 role 을 회수하나 | 회수하지 않는다. 캡틴이 직접 회수하는 지금 방식을 유지한다 | — |
+| 완료한 네비게이터가 출석을 고치나 | 일단 허용한다 | `StudyCaptainGuard.NAVIGATOR_STATUSES` |
 
-일반 스터디의 종료 계기(종료일 입력 · 종료 버튼)는 정하지 않았다. 지금은 `isEnded` 가 참인 스터디만 넘어간다.
+[POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 의 「`START_AT` / `END_AT` 은 상태를 바꾸지 않는다」 · 「`END_AT` 경과로 자동 종료하지 않는다」(5번)와 어긋난다. 정책 문서는 기획이 고친다.
 
 ### 테스트
 
-- 단위 `StudyParticipantTest`: `ACTIVE` 만 `COMPLETED` 로 바뀌고 `LEFT_AT` 은 비어 있다. `PAUSED` · `WITHDRAWN` · `DELETED` · `COMPLETED` 는 그대로이고 false
-- 통합 `StudyParticipantCompletionIntegrationTest`: 끝난 스터디의 `ACTIVE` 만 바뀌고 행마다 이벤트 1건(행위자 없음) · 나머지 상태 0건 · 두 번째 실행 0건 · `CLOSED` · `ENDED` 도 넘어감 · 끝나지 않은 스터디 · `DRAFT` · 없는 스터디 0건 · 잠근 뒤 다시 판정
+- 단위 `StudyParticipantTest`: `ACTIVE` · `PAUSED` 만 `COMPLETED` 로 바뀌고 `LEFT_AT` 은 비어 있다. `WITHDRAWN` · `DELETED` · `COMPLETED` 는 그대로이고 false
+- 단위 `StudyTest.endIfDue`: 종료일이 지난 `OPEN` · `ONGOING` 만 `ENDED` 가 된다. 종료일 전 · 종료일 없음 · `DRAFT` · `CLOSED` · 이미 `ENDED` 는 그대로
+- 통합 `StudyParticipantCompletionIntegrationTest`: 종료일이 지난 스터디가 `ENDED` 로 저장되고 `ACTIVE` · `PAUSED` 만 바뀌며 행마다 이벤트 1건(행위자 없음) · 나머지 상태 0건 · 두 번째 실행 0건 · `ENDED` 는 종료일 없이도 넘어감 · `CLOSED` 는 종료일이 지나도 후보가 아니고 그대로 · 명부가 빈 스터디도 `ENDED` 로 저장 · 끝나지 않은 스터디 · `DRAFT` · 없는 스터디 0건 · 잠근 뒤 다시 판정
 - `StudyParticipantCompletionSchedulerTest`: 한 스터디가 실패해도 다음 후보를 처리한다
-- 통합 `CompletedParticipantReadPathIntegrationTest`: 완주한 크루가 일정 · 출석부 · 회고 상태를 본다(200) · 완주한 네비게이터가 일정을 고치고 출석을 저장한다 · 참여를 중단한 사람은 끝난 스터디의 일정도 여전히 403 · 완주자는 발표자 후보에 없고 발표 신청은 403 · 완주한 네비게이터의 참여 중단은 409 · 백오피스 명단과 인원 · 목록 인원과 인원 정렬 · 모집 판정은 `ACTIVE` 만
+- 통합 `CompletedParticipantReadPathIntegrationTest`: 완료한 크루가 일정 · 출석부 · 회고 상태를 본다(200) · 완료한 네비게이터가 일정을 고치고 출석을 저장한다 · 참여를 중단한 사람은 끝난 스터디의 일정도 여전히 403 · 완료자는 발표자 후보에 없고 발표 신청은 403 · 완료한 네비게이터의 참여 중단은 409 · 백오피스 명단과 인원 · 목록 인원과 인원 정렬 · 모집 판정은 `ACTIVE` 만
 - `StudyApplicationSubmissionIntegrationTest.rejectsEndedStudy` · `StudyTest.canApply_endedStudy`: 끝난 스터디는 신청할 수 없다
 - `AdminStudyQueryIntegrationTest.recruitmentMatchesDomain`: 백오피스 `RECRUITING` 필터가 `END_AT` 이 지난 `OPEN` 을 엔티티 판정처럼 모집 마감으로 본다
-- `AccountDeletionIntegrationTest`: 완주 행도 탈퇴 운영 알림의 스터디 목록에 든다
-- 프런트: core-front `AttendanceTabContent.test.tsx`(완주 행 일괄 변경 · 참여 중단 잠금) · 백오피스 `ParticipantsTab.test.tsx`(반 카드 인원 · 완주 행 잠금)
+- `AccountDeletionIntegrationTest`: 완료 행도 탈퇴 운영 알림의 스터디 목록에 든다
+- 프런트: core-front `AttendanceTabContent.test.tsx`(완료 행 일괄 변경 · 참여 중단 잠금) · 백오피스 `ParticipantsTab.test.tsx`(반 카드 인원 · 완료 행 잠금)
 
 ## 퍼널·계측
 
-해당 없음 — 참여 중단 · 완주에 분석 이벤트가 없다. 완주의 `study_participant.completed` 는 서버 안의 도메인 이벤트이고 Amplitude · GA4 로 보내지 않는다. 크루가 신청을 취소하는 `My Application Cancelled` 와는 다른 흐름이다.
+해당 없음 — 참여 중단 · 완료에 분석 이벤트가 없다. 완료의 `study_participant.completed` 는 서버 안의 도메인 이벤트이고 Amplitude · GA4 로 보내지 않는다. 크루가 신청을 취소하는 `My Application Cancelled` 와는 다른 흐름이다.
 
 ## 미확정
 
-- [NEEDS CLARIFICATION] 일반 스터디의 종료 계기(종료일 입력 · 「종료 처리」 버튼). 지금은 `isEnded` 가 참인 스터디만 완주로 넘어간다. 완주의 다른 기본값은 [위 표](#기본값-기획-미정)
-- 종료일을 늦추는 경로는 지금 없다(`END_AT` 을 쓰는 코드가 없다). 생기면 완주 행을 `ACTIVE` 로 되돌릴지 정해야 한다. 되돌리지 않으면 보이는 인원과 정원 인원이 갈리고, 끝나지 않은 스터디가 되어 모집이 다시 열린다 ([study-recruit-status](../study-recruit-status/spec.md))
-- 알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완주한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다
+- 이 PR 밖에서 할 일 — 세은님이 ZAPP 이슈로 만들어 #193 에 잇는다 (2026-12-05)
+  - 완주 계산을 백엔드에 넣고 응답에 담기. 대상은 내 스터디 배지와 신청자의 지난 완주 횟수(`findHistoriesByAccountIds` 는 지금 `COMPLETED` 를 그대로 센다)
+  - 내 스터디 화면에 완료와 완주를 나눠 표시하기. crew-joined-studies PRD 도 같이 고친다
+  - 백오피스에 스터디 종료일 입력 칸과 「운영 종료」 버튼 추가
+  - 미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다
+  - 끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다
+  - 종료일 늦추기는 진행 중인 스터디에서만 허용. 그래서 완료 행을 `ACTIVE` 로 되돌릴 일은 생기지 않는다. 지금은 `END_AT` 을 쓰는 코드가 없고, `ENDED` 로 저장된 스터디는 종료일을 늦춰도 `ENDED` 로 남는다
+  - `PAUSED` 제거 (스펙 · ERD · 코드)
+- [NEEDS CLARIFICATION] N06 완주 알림의 대상 — 완주한 사람에게만 보낼지, 완료한 사람 모두에게 문구를 나눠 보낼지
+- 알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다
 
 - [NEEDS CLARIFICATION] 중단당한 사람에게 알림(메일 · 디스코드 DM)을 보낼지. 지금은 보내지 않는다 — 네비게이터가 디스코드에서 말한다
 - 디스코드 채널 권한 회수 — `study_participant.withdrawn` 이벤트를 디스코드 쪽 구독자가 받아 스터디 role 을 뗀다 (DSC-09). 중단된 사람이 네비게이터면 navigator role 도 맞춘다. 링크(`discordChannelUrl`)는 `WITHDRAWN` 이면 감춘다 ([my-studies](../my-studies/spec.md) `relation = WITHDRAWN`)

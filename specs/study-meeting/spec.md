@@ -85,10 +85,10 @@ PRD 「4. 미확정」 을 아래로 닫는다. 1~6 · 9~12 는 기획(세은님
 **고치기**(추가 · 수정 · 삭제 · 규칙 저장):
 
 1. 그 스터디의 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID = 나`) → 통과. **다른 ADMIN 은 통과하지 않는다** — 참여했으면 아래 크루 판정을 따른다
-2. `STUDY_PARTICIPANT` 에 `(STUDY_GROUP_ID = 대상 분반, ACCOUNT_ID = 나, PARTICIPANT_ROLE = LEADER, STATUS IN (ACTIVE, PAUSED, COMPLETED))` 행이 있으면 통과 — 참여 중단(`WITHDRAWN`)한 네비게이터는 빠지고, 완주한 네비게이터는 끝난 스터디에서도 고친다 (`StudyCaptainGuard.NAVIGATOR_STATUSES`, 2026-12-05)
+2. `STUDY_PARTICIPANT` 에 `(STUDY_GROUP_ID = 대상 분반, ACCOUNT_ID = 나, PARTICIPANT_ROLE = LEADER, STATUS IN (ACTIVE, PAUSED, COMPLETED))` 행이 있으면 통과 — 참여 중단(`WITHDRAWN`)한 네비게이터는 빠지고, 완료한 네비게이터는 끝난 스터디에서도 고친다 (`StudyCaptainGuard.NAVIGATOR_STATUSES`, 2026-12-05)
 3. 그 밖 → 403
 
-**보기**(목록 GET): 위 1·2 이거나, **그 스터디**에 내 명부 행(`STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 끝난 스터디의 완주자도 본다, 2026-12-05)이 있으면 통과 — 크루 · 네비게이터도 같은 스터디의 다른 반 일정을 캡틴처럼 본다. 보기만 하고 `canEdit` 은 위 1·2 그대로다 (2026-11-29). 그 밖 → 403
+**보기**(목록 GET): 위 1·2 이거나, **그 스터디**에 내 명부 행(`STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 끝난 스터디의 완료자도 본다, 2026-12-05)이 있으면 통과 — 크루 · 네비게이터도 같은 스터디의 다른 반 일정을 캡틴처럼 본다. 보기만 하고 `canEdit` 은 위 1·2 그대로다 (2026-11-29). 그 밖 → 403
 
 **발표 신청·취소**: 그 분반에 내 활성 명부 행이 있어야 한다. **캡틴 우회 없음** — 발표자 칸에 넣을 명부 행이 없으면 신청할 수 없다. 명부에 없는 (만든) 캡틴은 회차 수정(PUT)으로 지정한다.
 
@@ -208,7 +208,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | meetings[].id | Long | N | | STUDY_MEETING.ID |
 | meetings[].type | String | N | `KICKOFF` · `REGULAR` | STUDY_MEETING.MEETING_TYPE |
 | meetings[].number | Int | N | 회차 번호. 킥오프는 0 | 계산: 정규 회차를 `SCHEDULED_AT` 오름차순으로 센 순번 (1부터) |
-| meetings[].presenter1 · presenter2 | Object | Y | `{ participantId, name, active }`. 비었으면 null. 킥오프는 늘 null. `active=false` 면 참여를 중단한 사람 — 화면은 「이름 (참여 종료)」. 완주(`COMPLETED`)한 사람은 `true`. `name` 은 null 가능 — 반 이동 등으로 현 명부에 없을 때; 화면은 「(알 수 없음)」 | STUDY_MEETING.PRESENTER1·2_PARTICIPANT_ID → STUDY_PARTICIPANT |
+| meetings[].presenter1 · presenter2 | Object | Y | `{ participantId, name, active }`. 비었으면 null. 킥오프는 늘 null. `active=false` 면 참여를 중단한 사람 — 화면은 「이름 (참여 종료)」. 완료(`COMPLETED`)한 사람은 `true`. `name` 은 null 가능 — 반 이동 등으로 현 명부에 없을 때; 화면은 「(알 수 없음)」 | STUDY_MEETING.PRESENTER1·2_PARTICIPANT_ID → STUDY_PARTICIPANT |
 | study.id · study.title | Long · String | N | 지면 머리의 스터디 이름 | STUDY.ID · STUDY.TITLE |
 | meetings[].scheduledAt | String | N | UTC ISO 8601 | STUDY_MEETING.SCHEDULED_AT |
 | meetings[].title | String | Y | 없으면 null — 화면은 「—」 | STUDY_MEETING.TITLE |
