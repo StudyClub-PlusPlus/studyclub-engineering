@@ -80,8 +80,13 @@ function withRecipientExamples(rows: PreviewNotification[], accountId: number) {
   let changed = activeRows.length !== rows.length;
   const additionalExamples: PreviewNotification[] = [];
   const next = activeRows.map((row) => {
+    if (row.id === 'notification-example-2' && row.target === '/events/preview-event-community') {
+      const example = examples.get(row.id)!;
+      changed = true;
+      return { ...example, createdAt: row.createdAt, readAt: row.readAt };
+    }
     const id = row.id === 'notification-scenario-presenter-updated' ? 'notification-scenario-presenter-assigned' : row.id;
-    if (!['notification-scenario-presenter-assigned', 'notification-scenario-presenter-removed', 'notification-scenario-event-link-updated', 'notification-scenario-attendance-updated', 'notification-scenario-retro-open', 'notification-scenario-initial-schedule', 'notification-scenario-session-added', 'notification-scenario-session-cancelled', 'notification-example-5', 'notification-example-18'].includes(id)) return row;
+    if (!['notification-scenario-presenter-assigned', 'notification-scenario-presenter-removed', 'notification-scenario-event-link-updated', 'notification-scenario-attendance-updated', 'notification-scenario-attendance-late', 'notification-scenario-attendance-absent', 'notification-scenario-attendance-excused', 'notification-scenario-attendance-corrected', 'notification-scenario-retro-open', 'notification-scenario-initial-schedule', 'notification-scenario-session-added', 'notification-scenario-session-cancelled', 'notification-example-5', 'notification-example-18'].includes(id)) return row;
     const example = examples.get(id)!;
     const legacyRetroTarget = id === 'notification-scenario-retro-open' && row.target === example.target.split('?')[0];
     if (row.kind !== example.kind || (row.target !== example.target && !legacyRetroTarget)) return row;
