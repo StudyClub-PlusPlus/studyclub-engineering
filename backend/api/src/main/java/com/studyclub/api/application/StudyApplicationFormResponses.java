@@ -37,5 +37,6 @@ public final class StudyApplicationFormResponses {
             @Schema(description = "TEXT/TEXTAREA 전용 자리 표시 문구") String placeholder,
             @Schema(description = "질문 설명 마크다운 원문") String description,
             @Schema(description = "RADIO/CHECKBOX/SELECT 전용 선택지") List<String> options,
-            @Schema(description = "RADIO/CHECKBOX 전용 기타 직접 입력 허용 여부") Boolean allowOther) {}
+            @Schema(description = "RADIO/CHECKBOX 전용 기타 직접 입력 허용 여부") Boolean allowOther,
+            @Schema(description = "클럽 출석부 명단에 이 질문의 답을 보여줄지 — 클럽 기수 전용") Boolean showInRoster) {}
 }

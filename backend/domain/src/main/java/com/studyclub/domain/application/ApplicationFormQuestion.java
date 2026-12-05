@@ -10,7 +10,9 @@ public record ApplicationFormQuestion(
         String placeholder,
         String description,
         List<String> options,
-        Boolean allowOther) {
+        Boolean allowOther,
+        /** 클럽 출석부 명단에 답을 보여줄지 — 클럽 기수 전용. null 은 false 로 취급한다. */
+        Boolean showInRoster) {
 
     public ApplicationFormQuestion {
         options = options != null ? List.copyOf(options) : List.of();

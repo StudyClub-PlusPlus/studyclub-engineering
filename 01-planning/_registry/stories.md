@@ -72,7 +72,7 @@
 | ST-038 | 크루는 행사에 신청하고 참가 확정 상태를 확인할 수 있다. | 크루 | [PRD](../stories/crew-apply-event/PRD.md) | 행사 목록·신청 시안 | [event-registration](../../specs/event-registration/spec.md) | | 플레이그라운드 검토 단계. 스펙은 사이트 목록·상세·신청·본인 취소·내 행사(스펙작성중, PR #508 리뷰 반영) |
 | ST-039 | 크루는 미팅이 끝나면 회고를 남기고 같은 반 회고에 공감할 수 있다. | 크루 | [PRD](../stories/crew-write-meeting-retro/PRD.md) | 스터디 일정 › 회고 시안 | [meeting-retro](../../specs/meeting-retro/spec.md) | | ZAPP 기획 「스터디 미팅 회고」. 소감(S-03) · 👍(F-06)는 기획 항목에 반영(11-21 승인). 보기 전환(S-04) 삭제와 F-01~F-04 수정은 승인 대기(#123). core-front 화면 · API 연결(#120 · #125) |
 | ST-040 | 네비게이터는 반의 회차별 회고 작성 현황을 볼 수 있다. | 네비게이터 | [PRD](../stories/navigator-view-meeting-retros/PRD.md) | 스터디 일정 › 회고 시안 | [meeting-retro](../../specs/meeting-retro/spec.md) | | 담당 캡틴도 같은 화면 (회고는 쓰지 않음) |
-| ST-041 | 캡틴은 백오피스에서 스터디 미팅 회고를 모아 볼 수 있다. | 캡틴 | [PRD](../stories/captain-collect-meeting-retros/PRD.md) | 콘솔 › 회고 시안 | [meeting-retro](../../specs/meeting-retro/spec.md) | | 열람 전용 |
+| ST-041 | 캡틴은 백오피스에서 스터디 미팅 회고를 모아 볼 수 있다. | 캡틴 | [PRD](../stories/captain-collect-meeting-retros/PRD.md) | 콘솔 › 회고 시안 | [meeting-retro](../../specs/meeting-retro/spec.md) | | 열람 전용. 보류(12-01) — 필요한지 정하기 전이라 프로토에만, 백오피스 앱 · API 개발 안 함 |
 | ST-042 | 캡틴은 종료된 스터디를 복제해 새 스터디를 등록할 수 있다. | 캡틴 | [PRD](../stories/captain-reuse-ended-study/PRD.md) | 콘솔 › 스터디 등록·상세 | [study](../../specs/study/spec.md) | | ENDED · CLOSED |
 | ST-043 | 캡틴은 클럽 기수의 월간 출석부를 입력할 수 있다. | 캡틴 | [PRD](../stories/captain-club-monthly-attendance/PRD.md) | [콘솔 › 스터디 상세(클럽) › 출석](https://playground.studyclub.life/proto/console/studies/11?tab=attendance) | [club-cohort](../../specs/club-cohort/spec.md) · [attendance](../../specs/attendance/spec.md) | | 구글 시트와 같은 날짜 판 — 캡틴 입력 |
 | ST-044 | 크루는 클럽 기수의 출석 판을 볼 수 있다. | 크루 | [PRD](../stories/crew-my-club/PRD.md) | [사용자 사이트 › 스터디 일정(클럽)](https://playground.studyclub.life/proto/core/ko/my/joined/11/schedule) | [club-cohort](../../specs/club-cohort/spec.md) | | 캡틴 출석부와 같은 판 · 보기만. 탭은 출석 · 공지 |
@@ -87,4 +87,4 @@
 | ST-053 | 크루는 끝난 스터디에 전체 후기를 남기고 다른 크루의 후기를 볼 수 있다. | 크루 |  |  | | | R1 · ZAPP #106. 번호만 먼저 받았다 |
 | ST-054 | 크루는 관심 있는 스터디를 찜하고 모아 볼 수 있다. | 크루 |  |  | [study-bookmark](../../specs/study-bookmark/spec.md) | | R1 · ZAPP #105. 번호만 먼저 받았다. 화면은 IA-012 찜한 스터디 |
 | ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |
-| ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(35개 예시) 반영, 실제 앱·서버 API 구현 대기 |
+| ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(35개 예시) 반영, N13은 담당자 수동 출결 변경만 안내. 실제 앱·서버 API 구현 대기 |

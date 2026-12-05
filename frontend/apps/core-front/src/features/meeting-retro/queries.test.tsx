@@ -21,15 +21,14 @@ const list: ApiRetroList = {
   deadline: '2026-12-01T11:00:00Z',
   open: true,
   targets: null,
+  written: [],
   missing: [],
   retros: [
     {
       retroId: 1,
-      author: { participantId: 11, displayName: '민호', role: 'MEMBER' },
       good: '좋았어요',
       improve: '늦었어요',
       feeling: '',
-      writtenAt: '2026-11-24T13:00:00Z',
       likes: { GOOD: 2, IMPROVE: 0, FEELING: 0 },
     },
   ],

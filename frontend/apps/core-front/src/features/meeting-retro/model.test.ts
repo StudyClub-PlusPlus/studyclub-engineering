@@ -88,24 +88,21 @@ const list: ApiRetroList = {
   deadline: '2026-12-01T11:00:00Z',
   open: true,
   targets: null,
+  written: [],
   missing: [],
   retros: [
     {
       retroId: 1,
-      author: { participantId: 11, displayName: '민호', role: 'MEMBER' },
       good: '좋았어요',
       improve: '늦었어요',
       feeling: '',
-      writtenAt: '2026-11-24T13:00:00Z',
       likes: { GOOD: 1, IMPROVE: 2, FEELING: 0 },
     },
     {
       retroId: 2,
-      author: { participantId: 12, displayName: '하늘', role: 'MEMBER' },
       good: '예제가 좋았어요',
       improve: '자료 공유',
       feeling: '뿌듯해요',
-      writtenAt: '2026-11-24T14:00:00Z',
       likes: { GOOD: 3, IMPROVE: 2, FEELING: 0 },
     },
   ],
@@ -117,27 +114,35 @@ describe('sectionEntries', () => {
   const [good, improve, feeling] = RETRO_SECTIONS;
 
   it('👍 많은 순, 같으면 쓴 순서', () => {
-    expect(sectionEntries(list, viewer, good, ME).map((e) => e.retroId)).toEqual([2, 1]);
-    expect(sectionEntries(list, viewer, improve, ME).map((e) => e.retroId)).toEqual([1, 2]);
+    expect(sectionEntries(list, viewer, good).map((e) => e.retroId)).toEqual([2, 1]);
+    expect(sectionEntries(list, viewer, improve).map((e) => e.retroId)).toEqual([1, 2]);
   });
 
-  it('👍 상태 응답이 없어도 내 답은 내 participantId 로 알아본다', () => {
-    expect(sectionEntries(list, undefined, good, ME).find((e) => e.retroId === 2)?.me).toBe(true);
+  it('뷰어 응답이 없으면 내 답인지 몰라 👍 를 열지 않는다', () => {
+    const entries = sectionEntries(list, undefined, good);
+    expect(entries.every((e) => !e.me && !e.canLike)).toBe(true);
+  });
+
+  it('익명 — 답에 작성자 이름이 없고, 내 답만 뷰어 응답의 retroId 로 알아본다', () => {
+    const entries = sectionEntries(list, viewer, good);
+    expect(entries.every((e) => !('authorName' in e))).toBe(true);
+    expect(entries.find((e) => e.retroId === 2)).toMatchObject({ me: true, canLike: false });
+    expect(entries.find((e) => e.retroId === 1)).toMatchObject({ me: false, canLike: true });
   });
 
   it('비운 소감은 빼고, 내 답과 내가 누른 👍 를 표시한다', () => {
-    expect(sectionEntries(list, viewer, feeling, ME).map((e) => e.retroId)).toEqual([2]);
-    const entries = sectionEntries(list, viewer, good, ME);
+    expect(sectionEntries(list, viewer, feeling).map((e) => e.retroId)).toEqual([2]);
+    const entries = sectionEntries(list, viewer, good);
     expect(entries.find((e) => e.retroId === 2)?.me).toBe(true);
     expect(entries.find((e) => e.retroId === 1)?.liked).toBe(true);
   });
 });
 
 describe('myAnswers', () => {
-  it('내 participantId 로 쓴 내용을 찾는다', () => {
-    expect(myAnswers(list, ME)).toEqual({ good: '예제가 좋았어요', improve: '자료 공유', feeling: '뿌듯해요' });
-    expect(myAnswers(list, 99)).toBeNull();
-    expect(myAnswers(list, null)).toBeNull();
+  it('뷰어 응답의 retroId 로 쓴 내용을 찾는다', () => {
+    expect(myAnswers(list, viewer)).toEqual({ good: '예제가 좋았어요', improve: '자료 공유', feeling: '뿌듯해요' });
+    expect(myAnswers(list, { ...viewer, retroId: null })).toBeNull();
+    expect(myAnswers(list, undefined)).toBeNull();
   });
 });
 
@@ -184,7 +189,15 @@ describe('writingStatus', () => {
   });
 
   it('네비게이터 · 캡틴은 쓴 사람이 앞, 안 쓴 사람이 뒤', () => {
-    const lead = { ...list, targets: 3, missing: [{ participantId: 13, displayName: '소율' }] };
+    const lead = {
+      ...list,
+      targets: 3,
+      written: [
+        { participantId: 11, displayName: '민호' },
+        { participantId: 12, displayName: '하늘' },
+      ],
+      missing: [{ participantId: 13, displayName: '소율' }],
+    };
     const status = writingStatus(lead, ME);
     expect(status?.targets).toBe(3);
     expect(status?.written).toBe(2);

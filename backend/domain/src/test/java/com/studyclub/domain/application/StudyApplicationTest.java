@@ -10,10 +10,16 @@ class StudyApplicationTest {
 
     private static final ApplicationQuestionSnapshot REASON =
             new ApplicationQuestionSnapshot(
-                    "reason", "지원 사유", ApplicationFormQuestionType.TEXT, true, List.of(), false);
+                    "reason",
+                    "지원 사유",
+                    ApplicationFormQuestionType.TEXT,
+                    true,
+                    List.of(),
+                    false,
+                    false);
     private static final ApplicationQuestionSnapshot GOAL =
             new ApplicationQuestionSnapshot(
-                    "goal", "목표", ApplicationFormQuestionType.TEXT, false, List.of(), false);
+                    "goal", "목표", ApplicationFormQuestionType.TEXT, false, List.of(), false, false);
 
     @Test
     @DisplayName("사본이 없던 신청에는 저장 전 폼의 질문을 사본으로 채운다")
@@ -48,6 +54,7 @@ class StudyApplicationTest {
                         "내 답변",
                         "설명",
                         null,
+                        null,
                         null);
 
         assertThat(ApplicationQuestionSnapshot.from(question))
@@ -58,6 +65,7 @@ class StudyApplicationTest {
                                 ApplicationFormQuestionType.TEXT,
                                 false,
                                 List.of(),
+                                false,
                                 false));
     }
 }

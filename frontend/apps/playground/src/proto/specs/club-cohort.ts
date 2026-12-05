@@ -214,7 +214,7 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
       title: '참여 중단 취소 확인',
       when: '「참여 중단 취소」를 눌렀을 때',
       display: ['그 사람 · 다시 입력할 수 있다는 것'],
-      data: ['같은 API 의 `reinstatements[]` (새로) — 진행 중인 기수만'],
+      data: ['같은 API 의 `undoWithdrawals[]` (새로) — 진행 중인 기수만'],
     },
   ],
 };

@@ -77,6 +77,22 @@
       "title": "스터디 조회 불가",
       "scenario": "study-unavailable",
       "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "event-mail-own-recipient",
+      "title": "본인 행사 안내 원문",
+      "scenario": "event-mail-own-recipient",
+      "viewport": "desktop",
+      "capturedWith": "2026-12-05 connected Chrome; headless Chrome unavailable"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "event-mail-own-missing",
+      "title": "본인 원문 조회 불가·미읽음 유지",
+      "scenario": "event-mail-own-missing",
+      "viewport": "desktop",
+      "capturedWith": "2026-12-05 connected Chrome; headless Chrome unavailable"
     }
   ],
   "capturedWith": "2026-12-04 connected browser; headless launch unavailable in this workspace",
