@@ -24,6 +24,7 @@ import { type ScheduleRule } from '@console/lib/schedule';
 import { seedClasses } from '@console/lib/seed-classes';
 import { studyAuthor } from '@console/lib/users';
 import { RetroBoard } from '@core/components/MeetingRetro';
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { StudyInfoCard } from '@core/components/StudyInfoCard';
 import { discordUrl, driveUrl } from '@core/lib/joined';
@@ -410,6 +411,7 @@ export function StudyConsole({ study }: { study: Study }) {
 
   return (
     <div>
+      {tab === 'crew' && <NotificationReadReceipt target={`/console/studies/${study.study_id}?tab=crew`} />}
       <Link
         href={listHref}
         className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'

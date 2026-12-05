@@ -1,16 +1,21 @@
 package com.studyclub.api.attendance;
 
 import com.studyclub.api.participant.ParticipantWithdrawalService;
+import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.attendance.AttendanceStatus;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
+import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +37,8 @@ public class AttendanceUpsertService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final ParticipantWithdrawalService participantWithdrawalService;
+    private final StudyProgramRepository studyProgramRepository;
+    private final StudyCaptainGuard studyCaptainGuard;
 
     public AttendanceUpsertService(
             StudyRepository studyRepository,
@@ -39,13 +46,17 @@ public class AttendanceUpsertService {
             StudyParticipantRepository studyParticipantRepository,
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
-            ParticipantWithdrawalService participantWithdrawalService) {
+            ParticipantWithdrawalService participantWithdrawalService,
+            StudyProgramRepository studyProgramRepository,
+            StudyCaptainGuard studyCaptainGuard) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyParticipantRepository = studyParticipantRepository;
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.participantWithdrawalService = participantWithdrawalService;
+        this.studyProgramRepository = studyProgramRepository;
+        this.studyCaptainGuard = studyCaptainGuard;
     }
 
     /**
@@ -54,33 +65,54 @@ public class AttendanceUpsertService {
      */
     @Transactional
     public void saveFromSite(Long actorAccountId, Long studyId, AttendanceUpsertRequest request) {
-        if (!request.hasWithdrawals()) {
+        if (!request.hasWithdrawals() && !request.hasUndoWithdrawals()) {
             upsert(studyId, request.studyGroupId(), request);
             return;
         }
-        saveWithWithdrawals(
-                studyId,
-                request,
-                participantWithdrawalService.prepare(
-                        actorAccountId, studyId, request.studyGroupId(), request.withdrawals()));
+        if (request.hasWithdrawals()) {
+            saveWithWithdrawals(
+                    studyId,
+                    request,
+                    participantWithdrawalService.prepare(
+                            actorAccountId,
+                            studyId,
+                            request.studyGroupId(),
+                            request.withdrawals()));
+        } else if (!request.updates().isEmpty()) {
+            writeUpdates(studyId, request.studyGroupId(), request.updates());
+        }
+        if (request.hasUndoWithdrawals()) {
+            applyUndoWithdrawals(actorAccountId, studyId, request.undoWithdrawals());
+        }
     }
 
     /**
-     * 백오피스 출석부 저장 — 사용자 사이트와 같은 한 트랜잭션이다. 출석만이면 {@code @RequireAdmin} 을 통과한 캡틴 누구나, 중단이 있으면 담당 캡틴만
-     * · 대상에 네비게이터도 (2026-10-23 기획 결정, specs/study-participant/spec.md).
+     * 백오피스 출석부 저장 — 사용자 사이트와 같은 한 트랜잭션이다. 출석만이면 {@code @RequireAdmin} 을 통과한 캡틴 누구나, 중단·중단취소가 있으면 담당
+     * 캡틴만 · 대상에 네비게이터도 (2026-10-23 기획 결정, specs/study-participant/spec.md).
      */
     @Transactional
     public void saveFromBackOffice(
             Long actorAccountId, Long studyId, AttendanceUpsertRequest request) {
-        if (!request.hasWithdrawals()) {
+        if (!request.hasWithdrawals() && !request.hasUndoWithdrawals()) {
             upsert(studyId, request.studyGroupId(), request);
             return;
         }
-        saveWithWithdrawals(
-                studyId,
-                request,
-                participantWithdrawalService.prepareForBackOffice(
-                        actorAccountId, studyId, request.studyGroupId(), request.withdrawals()));
+        // withdrawals 또는 undoWithdrawals 가 있는 경우
+        if (request.hasWithdrawals()) {
+            saveWithWithdrawals(
+                    studyId,
+                    request,
+                    participantWithdrawalService.prepareForBackOffice(
+                            actorAccountId,
+                            studyId,
+                            request.studyGroupId(),
+                            request.withdrawals()));
+        } else if (!request.updates().isEmpty()) {
+            writeUpdates(studyId, request.studyGroupId(), request.updates());
+        }
+        if (request.hasUndoWithdrawals()) {
+            applyUndoWithdrawals(actorAccountId, studyId, request.undoWithdrawals());
+        }
     }
 
     private void saveWithWithdrawals(
@@ -107,7 +139,7 @@ public class AttendanceUpsertService {
         // null-status 항목은 출석 행 삭제로 처리되므로 비어 있는 것이 아님 — isEmpty()로 충분
         if (request.updates().isEmpty()) {
             throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "updates 와 withdrawals 가 모두 비었습니다.");
+                    ErrorCode.INVALID_INPUT, "updates · withdrawals · undoWithdrawals 가 모두 비었습니다.");
         }
         writeUpdates(studyId, studyGroupId, request.updates());
     }
@@ -150,6 +182,55 @@ public class AttendanceUpsertService {
     // ValidRequestContext 의 statuses 는 items 와 1:1 대응. null = 삭제(미체크 되돌리기)
     private record ValidRequestContext(
             List<AttendanceStatus> statuses, Set<Long> meetingIds, Set<Long> participantIds) {}
+
+    /**
+     * 클럽 기수 전용 참여 중단 취소 — {@code WITHDRAWN → ACTIVE}, {@code LEFT_AT} 비움.
+     *
+     * <ul>
+     *   <li>클럽 기수가 아니면 400
+     *   <li>끝난 기수면 409
+     *   <li>대상이 {@code WITHDRAWN} 이 아니면 400
+     *   <li>권한: 담당 캡틴만 (specs/club-cohort/spec.md)
+     * </ul>
+     */
+    private void applyUndoWithdrawals(
+            Long actorAccountId, Long studyId, List<Long> participantIds) {
+        Study study =
+                studyRepository
+                        .findById(studyId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+
+        boolean isClub =
+                study.getProgramId() != null
+                        && studyProgramRepository
+                                .findById(study.getProgramId())
+                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
+                                .orElse(false);
+        if (!isClub) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "undoWithdrawals 는 클럽 기수 전용입니다.");
+        }
+        studyCaptainGuard.assertOwnerCaptain(
+                actorAccountId, study.getOwnerCaptainId(), "담당 캡틴만 참여 중단을 취소할 수 있습니다.");
+        if (study.isEnded()) {
+            throw new BusinessException(ErrorCode.CONFLICT, "끝난 기수의 참여 중단은 취소할 수 없습니다.");
+        }
+
+        Set<Long> ids = new HashSet<>(participantIds);
+        List<StudyParticipant> participants =
+                studyParticipantRepository.findByIdInAndStudyId(ids, studyId);
+        if (participants.size() != ids.size()) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "participantId 가 이 스터디에 속하지 않습니다.");
+        }
+        for (StudyParticipant p : participants) {
+            if (p.getStatus() != ParticipantStatus.WITHDRAWN) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT,
+                        "WITHDRAWN 상태가 아닌 참여자는 되살릴 수 없습니다. participantId=" + p.getId());
+            }
+        }
+        participants.forEach(StudyParticipant::undoWithdrawal);
+    }
 
     private void validateStudyExists(Long studyId) {
         studyRepository

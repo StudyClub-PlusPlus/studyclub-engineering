@@ -1,5 +1,7 @@
 # 스터디 회차(미팅) API Spec
 
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N08`~`N12`): 회차 추가(`N08`)·일시 변경(`N09`, 반 시간 일괄 이동 포함)·삭제(`N10`, 일괄 삭제 포함)는 모두 저장 요청 1건당 수신자별 1건으로 묶어 발송하며, 킥오프는 `킥오프`로 표기한다. 발표자 지정·해제(`N11`·`N12`)는 운영자의 회차 수정으로 다른 멤버를 바꾼 경우만 발송하고 본인 발표 신청·취소는 제외한다.
+
 > 시간대 확장 (2026-11-22): 시간대 확장의 조회·기존 회차 수정·신규 입력 기준은 회차 등록 PRD §8을 따른다. 기존 API의 UTC 전달·반 날짜 검증 계약은 유지한다. [확장 PRD](../../01-planning/stories/timezone-expansion/PRD.md) · [회차 등록 PRD](../../01-planning/stories/navigator-register-sessions/PRD.md#8-시간대).
 
 > ERD: [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)

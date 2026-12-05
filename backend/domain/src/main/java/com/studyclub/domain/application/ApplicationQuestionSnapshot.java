@@ -14,7 +14,9 @@ public record ApplicationQuestionSnapshot(
         ApplicationFormQuestionType type,
         boolean required,
         List<String> options,
-        boolean allowOther) {
+        boolean allowOther,
+        /** 클럽 출석부 명단에 답을 보여줄지 — 클럽 기수 전용. */
+        boolean showInRoster) {
 
     public ApplicationQuestionSnapshot {
         options = options != null ? List.copyOf(options) : List.of();
@@ -27,7 +29,8 @@ public record ApplicationQuestionSnapshot(
                 question.type(),
                 Boolean.TRUE.equals(question.required()),
                 question.options(),
-                Boolean.TRUE.equals(question.allowOther()));
+                Boolean.TRUE.equals(question.allowOther()),
+                Boolean.TRUE.equals(question.showInRoster()));
     }
 
     /** 폼의 질문 전체를 화면 순서대로 사본으로. 질문이 없으면 빈 목록. */

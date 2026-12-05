@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
 import { getUser } from '@core/lib/auth';
 import { googleEventUrl } from '@core/lib/calendar';
 import { PAGE, DETAIL_GRID, DETAIL_ASIDE } from '@core/lib/layout';
@@ -75,14 +77,7 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
     );
   const event = state.events.find((item) => item.id === id);
   if (!event || !isEventPublic(event))
-    return (
-      <div className={`${PAGE} space-y-4 py-12`}>
-        <p>행사를 찾을 수 없습니다.</p>
-        <Link className='text-brand underline' href={`/proto/core/${locale}/events`}>
-          행사 목록으로
-        </Link>
-      </div>
-    );
+    return <NotificationUnavailable kind='event' locale={locale} />;
   const registration = latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id);
   const status = eventStatus(state, event, now);
   const confirmed = registration?.status === 'CONFIRMED' && event.status !== 'CANCELLED';
@@ -126,6 +121,7 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   };
   return (
     <div className={`${PAGE} py-8 sm:py-10`}>
+      <NotificationReadReceipt target={`/events/${id}`} />
       {SPECS.map((spec) => (
         <ScreenSpecRegistrar key={spec.scope} spec={spec} />
       ))}

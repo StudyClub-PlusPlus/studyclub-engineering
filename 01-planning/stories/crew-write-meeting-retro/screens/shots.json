@@ -10,8 +10,8 @@
     {
       "story": "crew-write-meeting-retro",
       "name": "retro-tab",
-      "title": "회고 탭 — 문항별 · 👍 많은 순 · 마감 시각 · 「회고 작성」 (크루, 아직 안 쓴 회차)",
-      "path": "/proto/core/ko/my/joined/18/schedule/retro?meeting=claude-code-source-study-s7",
+      "title": "회고 탭 — 문항별 · 👍 많은 순 · 이름 없이 답만(익명) · 마감 시각 · 「회고 작성」 (크루, 가장 최근에 끝난 안 쓴 회차)",
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
     {
@@ -25,15 +25,19 @@
       "story": "crew-write-meeting-retro",
       "name": "write",
       "title": "회고 작성 — 날짜 · 마감 · 미팅 종료는 내 프로필 시간대 (약칭)",
-      "path": "/proto/core/ko/my/joined/18/schedule/retro/write?meeting=claude-code-source-study-s7",
-      "fullPage": true
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
+      "fullPage": true,
+      "click": [
+        "회고 작성"
+      ]
     },
     {
       "story": "crew-write-meeting-retro",
       "name": "write-invalid",
       "title": "회고 작성 — 필수 칸 오류",
-      "path": "/proto/core/ko/my/joined/18/schedule/retro/write?meeting=claude-code-source-study-s7",
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "click": [
+        "회고 작성",
         "회고 제출"
       ],
       "fullPage": true
@@ -42,21 +46,31 @@
       "story": "crew-write-meeting-retro",
       "name": "retro-mobile",
       "title": "회고 탭 — 모바일",
-      "path": "/proto/core/ko/my/joined/18/schedule/retro?meeting=claude-code-source-study-s7",
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "viewport": "mobile",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
     {
       "story": "navigator-view-meeting-retros",
       "name": "retro-navigator",
-      "title": "회고 탭 — 네비게이터 (작성 현황 · 「n명 중 m명 작성」)",
+      "title": "회고 탭 — 네비게이터 (작성 현황 서랍은 처음엔 닫힘 · 답은 익명 · 「n명 중 m명 작성」)",
       "path": "/proto/core/ko/my/joined/20/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
     {
       "story": "navigator-view-meeting-retros",
+      "name": "retro-navigator-status-open",
+      "title": "회고 탭 — 네비게이터 작성 현황 서랍을 연 상태 (누가 썼는지만 · 명부 순서)",
+      "path": "/proto/core/ko/my/joined/20/schedule/retro",
+      "click": [
+        "작성 현황"
+      ],
+      "scrollTo": "[data-anno~=\"retro:2-1\"]"
+    },
+    {
+      "story": "navigator-view-meeting-retros",
       "name": "retro-captain",
-      "title": "회고 탭 — 명부에 있는 캡틴 (작성 현황 · 「회고 작성」)",
+      "title": "회고 탭 — 명부에 있는 캡틴 (작성 현황 서랍 · 「회고 작성」)",
       "path": "/proto/core/ko/my/joined/1/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
@@ -75,19 +89,19 @@
     {
       "story": "navigator-view-meeting-retros",
       "name": "console-study-retro-tab",
-      "title": "콘솔 스터디 상세 — 회고 탭 (반 칩 · 캡틴으로 본 회고 탭)",
+      "title": "콘솔 스터디 상세 — 회고 탭 (반 칩 · 캡틴으로 본 회고 탭 · 작성 현황 서랍)",
       "path": "/proto/console/studies/20?tab=retro"
     },
     {
       "story": "captain-collect-meeting-retros",
       "name": "console-retros",
-      "title": "콘솔 회고 모아보기 — 문항별(기본 개선할 점 · 최신순)",
+      "title": "콘솔 회고 모아보기 — 문항별(기본 개선할 점 · 최신순) · 참여자 이름 없음(익명)",
       "path": "/proto/console/retros"
     },
     {
       "story": "captain-collect-meeting-retros",
       "name": "console-retros-table",
-      "title": "콘솔 회고 모아보기 — 표 (문항 열 칩 · 최신순 · 공감순, 세 문항이 한 줄에)",
+      "title": "콘솔 회고 모아보기 — 표 (참여자 열 없음 · 문항 열 칩 · 최신순 · 공감순)",
       "path": "/proto/console/retros",
       "click": [
         "표"

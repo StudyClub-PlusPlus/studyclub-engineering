@@ -1,5 +1,7 @@
 # 디스코드 일괄 출석 체크 Spec
 
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 실제 디스코드 출석 저장만 연결한다. 기본 `ABSENT`나 시각 경과를 결석 확정으로 취급하지 않으며, 실제 `END_AT` 갱신은 일정 변경(`N09`)이나 회고 예약(`N14`) 기준이 아니다.
+
 > ERD: [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 관련 스펙: [attendance/spec.md](../attendance/spec.md) — 화면에서 찍는 출석 (같은 테이블, 다른 진입점)
 > 봇 계약: [discord-development-guide/api/summary.md](../../docs/discord-development-guide/api/summary.md)
