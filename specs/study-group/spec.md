@@ -56,7 +56,7 @@
 
 | 이름 | 타입 | 필수 | 기본 | 설명 |
 |------|------|------|------|------|
-| includeLeft | Boolean | N | false | 기본은 `ACTIVE` · `PAUSED` · `COMPLETED`(완주, 2026-12-05). true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
+| includeLeft | Boolean | N | false | 기본은 `ACTIVE` · `PAUSED` · `COMPLETED`(완료, 2026-12-05). true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
 
 ### Response — 200
 
@@ -99,7 +99,7 @@
 
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
-| participantCount | Int | N | `ACTIVE` · `PAUSED` · `COMPLETED` 행 수 — 끝난 스터디는 완주자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
+| participantCount | Int | N | `ACTIVE` · `PAUSED` · `COMPLETED` 행 수 — 끝난 스터디는 완료자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |

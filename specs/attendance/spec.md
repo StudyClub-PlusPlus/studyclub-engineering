@@ -67,7 +67,7 @@ STUDY_ATTENDANCE {
 
 - **Method**: GET
 - **Path**: `/api/me/studies/{studyId}/attendances` (크루·네비게이터·캡틴) / `/api/admin/studies/{studyId}/attendances` (캡틴 전용)
-- **인증**: 필요 (Bearer) — `/api/me`: 그 스터디의 참여자(`ACTIVE` · `PAUSED` · `COMPLETED` — 끝난 스터디의 완주자도 본다, 2026-12-05. 크루 · 다른 반 네비게이터 포함, 조회만 — 2026-11-29 부터 같은 스터디의 다른 반도 본다) · 그 분반 네비게이터 · 캡틴. 이 스터디 명부에 없으면 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
+- **인증**: 필요 (Bearer) — `/api/me`: 그 스터디의 참여자(`ACTIVE` · `PAUSED` · `COMPLETED` — 끝난 스터디의 완료자도 본다, 2026-12-05. 크루 · 다른 반 네비게이터 포함, 조회만 — 2026-11-29 부터 같은 스터디의 다른 반도 본다) · 그 분반 네비게이터 · 캡틴. 이 스터디 명부에 없으면 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
 - **설명**: 지정한 그룹의 명부(모든 회차 × 해당 그룹 참가자)를 기본으로 반환. `meetingId` 쿼리 파라미터로 특정 회차 하나만 필터링 가능 — 응답 구조는 동일, 내용만 좁아짐
 
 ### Path Parameters
@@ -82,7 +82,7 @@ STUDY_ATTENDANCE {
 |------|------|------|------|
 | studyGroupId | Long | **Y** | 조회할 그룹 ID. 존재하지 않으면 404. studyId 소속이 아니면 400 |
 | meetingId | Long | N | 특정 회차 하나만 필터링. 해당 그룹 소속이 아니거나 존재하지 않으면 404 |
-| includeWithdrawn | Boolean | N | `false`(기본값)이면 ACTIVE · COMPLETED(완주) 참여자. `true`이면 WITHDRAWN·DELETED 포함 전체 |
+| includeWithdrawn | Boolean | N | `false`(기본값)이면 ACTIVE · COMPLETED(완료) 참여자. `true`이면 WITHDRAWN·DELETED 포함 전체 |
 
 ### Request Body
 
@@ -101,7 +101,7 @@ STUDY_ATTENDANCE {
 
 3. STUDY_PARTICIPANT         WHERE study_group_id = studyGroupId
                              includeWithdrawn=false → STATUS IN ('ACTIVE', 'COMPLETED') (PAUSED·WITHDRAWN·DELETED 제외)
-                               - 완주(COMPLETED)는 끝난 스터디의 출석부가 비지 않게 넣는다 (2026-12-05, study-participant 「완주」)
+                               - 완료(COMPLETED)는 끝난 스터디의 출석부가 비지 않게 넣는다 (2026-12-05, study-participant 「완료」)
                              includeWithdrawn=true  → 전체 (모든 상태 포함)
                              → 해당 그룹 참가자 목록. joined_at / status 포함
                              participantCount 는 필터 무관하게 항상 전체 수(모든 상태)
@@ -413,7 +413,7 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 
 - **Method**: POST
 - **Path**: `/api/me/studies/{studyId}/attendances`
-- **인증**: 필요 — 그 분반의 네비게이터(`PARTICIPANT_ROLE=LEADER`, `STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 완주한 네비게이터도 끝난 스터디의 출석을 고친다, 2026-12-05). 다른 분반 LEADER 또는 분반 MEMBER는 403.
+- **인증**: 필요 — 그 분반의 네비게이터(`PARTICIPANT_ROLE=LEADER`, `STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 완료한 네비게이터도 끝난 스터디의 출석을 고친다, 2026-12-05). 다른 분반 LEADER 또는 분반 MEMBER는 403.
 - **설명**: 네비게이터가 자신이 맡은 분반의 출석을 수정. 요청 구조는 `/api/admin/…` POST와 동일. 인증은 어노테이션 가드 대신 코드에서 `assertCaptainOrNavigatorOfGroup` 으로 검사한다 (`studyGroupId`가 request body에 있어 인터셉터가 읽지 못하기 때문).
 
 ### Path Parameters

@@ -53,7 +53,7 @@
 | `DRAFT` | 작성 중 / 모집 전. 비공개 | 전부 가능 |
 | `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 기본 정보 일부 잠김 (기간) |
 | `ONGOING` | (미팅) 진행 중 | 기본 정보 일부 잠김 (기간) |
-| `ENDED` | (미팅) 종료 | 읽기 전용 |
+| `ENDED` | 종료 — 종료일(`END_AT`)이 지나면 시스템이 저장한다 (2026-12-05) | 읽기 전용 |
 | `CLOSED` | 채널 삭제 완료 — 운영 종료 | 읽기 전용 |
 
 **단계 이름에 「공개」를 쓰지 않는다.** `DRAFT` 를 벗어난 네 단계(`OPEN`·`ONGOING`·`ENDED`·`CLOSED`) 는
@@ -68,7 +68,8 @@ stateDiagram-v2
   DRAFT --> OPEN : 캡틴이 모집 시작
   OPEN --> DRAFT : 공개 취소
   OPEN --> ONGOING : 네비게이터가 첫 미팅 등록
-  ONGOING --> ENDED : 네비게이터 종료 처리 / 마지막 미팅으로부터 N주 경과
+  OPEN --> ENDED : 종료일 경과 (시스템)
+  ONGOING --> ENDED : 종료일 경과 (시스템)
   ENDED --> CLOSED : 캡틴이 채널 삭제 후 운영 종료
   CLOSED --> [*]
 ```
@@ -78,10 +79,10 @@ stateDiagram-v2
 | 생성 → `DRAFT` | 캡틴 | |
 | `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작 | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
 | `OPEN` → `ONGOING` | 네비게이터가 첫 미팅([STUDY_MEETING](./STUDY_MEETING.md))을 등록 — **지금은 일으키지 않는다** (아래 메모) | |
-| `ONGOING` → `ENDED` | 네비게이터가 종료 처리, 또는 마지막 미팅으로부터 N주 경과 (시스템) | |
-| `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 운영을 종료 | |
+| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다 | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
+| `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 운영을 종료 (백오피스 「운영 종료」 버튼 — 아직 없음) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다 |
 
-`START_AT` / `END_AT`(진행 일정)은 화면에 보이는 값일 뿐 **상태를 바꾸지 않는다** — 상태는 위 전이로만 바뀐다.
+`START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 의 「`END_AT` 은 상태를 바꾸지 않는다」와 어긋나며, 정책 문서는 기획이 고친다.
 
 > **메모 (2026-10-02) — `OPEN → ONGOING` 은 아직 아무도 일으키지 않는다.** 회차 등록 API([study-meeting 스펙](../../specs/study-meeting/spec.md#결정-사항) 결정 5)는
 > 첫 회차를 등록해도 `STATUS` 를 바꾸지 않기로 했다. `Study.recruitStatus()` 가 `STATUS = OPEN` 일 때만 값을 주고 그 밖엔 null 이라,
