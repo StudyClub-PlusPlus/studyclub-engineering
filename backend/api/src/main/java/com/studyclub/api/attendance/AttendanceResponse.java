@@ -19,7 +19,7 @@ public record AttendanceResponse(
     public record MeetingSummary(
             long id,
             Instant scheduledAt,
-            /** 클럽 기수 전용 — KST 날짜. 일반 스터디는 null. */
+            /** 클럽 기수 전용 — 분반 타임존 기준 날짜. 일반 스터디는 null. */
             LocalDate date) {}
 
     public record ParticipantAttendance(

@@ -18,7 +18,6 @@ import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -31,8 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AttendanceUpsertService {
-
-    private static final ZoneId ZONE_KST = ZoneId.of("Asia/Seoul");
 
     private final StudyRepository studyRepository;
     private final StudyGroupRepository studyGroupRepository;
@@ -68,15 +65,25 @@ public class AttendanceUpsertService {
      */
     @Transactional
     public void saveFromSite(Long actorAccountId, Long studyId, AttendanceUpsertRequest request) {
-        if (!request.hasWithdrawals()) {
+        if (!request.hasWithdrawals() && !request.hasUndoWithdrawals()) {
             upsert(studyId, request.studyGroupId(), request);
             return;
         }
-        saveWithWithdrawals(
-                studyId,
-                request,
-                participantWithdrawalService.prepare(
-                        actorAccountId, studyId, request.studyGroupId(), request.withdrawals()));
+        if (request.hasWithdrawals()) {
+            saveWithWithdrawals(
+                    studyId,
+                    request,
+                    participantWithdrawalService.prepare(
+                            actorAccountId,
+                            studyId,
+                            request.studyGroupId(),
+                            request.withdrawals()));
+        } else if (!request.updates().isEmpty()) {
+            writeUpdates(studyId, request.studyGroupId(), request.updates());
+        }
+        if (request.hasUndoWithdrawals()) {
+            applyUndoWithdrawals(actorAccountId, studyId, request.undoWithdrawals());
+        }
     }
 
     /**
