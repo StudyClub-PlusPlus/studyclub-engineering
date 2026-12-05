@@ -14,8 +14,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * {@link RequireGroupRoster} 이 붙은 핸들러 앞에서 그 분반의 활성 참여자·네비게이터·캡틴 여부를 확인한다
- * (specs/authz-guards/spec.md).
+ * {@link RequireGroupRoster} 이 붙은 핸들러 앞에서 그 분반의 참여자·네비게이터·캡틴 여부를 확인한다 (specs/authz-guards/spec.md).
  */
 @Component
 public class GroupRosterGuardInterceptor implements HandlerInterceptor {

@@ -623,6 +623,35 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 끝난 스터디(END_AT 경과)는 모집이 열려 있어도 409 이고, 신청서 없는 완료 행을 되살리지 않는다")
+    void rejectsEndedStudy() {
+        jdbcTemplate.update(
+                "UPDATE STUDY_RECRUITMENT SET RECRUIT_DEADLINE_AT = NULL WHERE ID = ?",
+                RECRUITMENT_ID);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET END_AT = ? WHERE ID = ?",
+                Timestamp.from(Instant.now().minusSeconds(60)),
+                STUDY_ID);
+        insertParticipant(LINKED_ACCOUNT_ID, "COMPLETED", "LEADER");
+
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorMessage", "모집이 마감되었습니다.");
+        assertThat(applicationCount()).isZero();
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                "SELECT STATUS FROM STUDY_PARTICIPANT WHERE STUDY_ID = ?",
+                                String.class,
+                                STUDY_ID))
+                .containsExactly("COMPLETED");
+    }
+
+    @Test
     @DisplayName("실패 - 모든 비공개 상태는 404로 응답하고 신청을 저장하지 않는다")
     void rejectsNonOpenStudies() {
         for (String status : List.of("DRAFT", "ONGOING", "ENDED", "CLOSED")) {

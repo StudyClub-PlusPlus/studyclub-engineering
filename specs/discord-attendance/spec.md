@@ -189,7 +189,7 @@ CREATE TABLE STUDY_DISCORD_LINK (
 아니면 403. 반 단위가 아니라 스터디 단위인 건 공부방을 같이 쓰기 때문이고, 화면 경로
 (`AttendanceUpsertService.validateCallerIsCaptain`)가 이미 스터디 단위로 보고 있어 기준이 같다.
 
-하차·완주는 행을 지우지 않고 `STATUS` 만 바꿔서 `PARTICIPANT_ROLE` 이 `LEADER` 로 남기 때문에,
+하차·완료는 행을 지우지 않고 `STATUS` 만 바꿔서 `PARTICIPANT_ROLE` 이 `LEADER` 로 남기 때문에,
 역할만 보면 지난 기수 반장이 계속 출석을 찍을 수 있다. 그래서 상태를 같이 본다. 봇의 captain · navigator 역할은
 길드 전체에 하나뿐이라 "그 스터디의 반장인지" 를 구분하지 못한다 — 봇 계약 § 역할이 스터디 단위 권한은
 백엔드가 확인한다고 못 박은 그대로다.

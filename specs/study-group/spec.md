@@ -56,7 +56,7 @@
 
 | 이름 | 타입 | 필수 | 기본 | 설명 |
 |------|------|------|------|------|
-| includeLeft | Boolean | N | false | true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
+| includeLeft | Boolean | N | false | 기본은 `ACTIVE` · `PAUSED` · `COMPLETED`(완료, 2026-12-05). true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
 
 ### Response — 200
 
@@ -99,7 +99,7 @@
 
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
-| participantCount | Int | N | `ACTIVE` · `PAUSED` 행 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
+| participantCount | Int | N | `ACTIVE` · `PAUSED` · `COMPLETED` 행 수 — 끝난 스터디는 완료자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |
@@ -118,7 +118,7 @@
 | participants[].groupId | Long | N | 반. 신청 직후에는 기본 반 (2026-10-20) | STUDY_PARTICIPANT.STUDY_GROUP_ID |
 | participants[].participantRole | String | N | `LEADER` = 네비게이터 · `MEMBER` | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | participants[].captain | Boolean | N | 이 행이 담당 캡틴이면 true — 「캡틴」 칩. 담당 캡틴은 신청했을 때만 행이 있다 | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
-| participants[].status | String | N | `ACTIVE` · `PAUSED` · `WITHDRAWN` | STUDY_PARTICIPANT.STATUS |
+| participants[].status | String | N | `ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN`(`includeLeft=true` 일 때만). `COMPLETED` 행은 반 · 역할을 바꾸지 못한다(아래 409 `PARTICIPANT_NOT_ACTIVE`) | STUDY_PARTICIPANT.STATUS |
 
 정렬: 네비게이터 → 반 이름 → 닉네임.
 
@@ -216,7 +216,7 @@
 | 400 | INVALID_INPUT | `changes` 비었음 · 같은 행 두 번 · 한 줄에 바꿀 값 없음 · 역할 값 목록 밖 · 다른 스터디의 반 · 반 없는 행을 `LEADER` 로 |
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
 | 404 | NOT_FOUND | 없는 스터디 · 그 스터디의 명부 행이 아님 · 없는 반 |
-| 409 | PARTICIPANT_NOT_ACTIVE | 하차 · 탈퇴 · 완주한 행 |
+| 409 | PARTICIPANT_NOT_ACTIVE | 하차 · 탈퇴 · 완료한 행 |
 | 409 | NAVIGATOR_LIMIT_EXCEEDED | 바뀐 뒤 네비게이터(`LEADER`)가 2명을 넘는 반이 있음 (스펙작성중) |
 
 `errorMessage` 에는 걸린 `participantId` 를 적는다 — 화면이 그 줄을 짚어 준다.
