@@ -8,6 +8,9 @@ import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.application.ApplicationFormQuestionType;
+import com.studyclub.domain.application.ApplicationQuestionSnapshot;
+import com.studyclub.domain.application.ApplicationQuestionVersion;
+import com.studyclub.domain.application.StudyApplication;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
@@ -41,18 +44,21 @@ public class StudyApplicationFormService {
     private final StudyApplicationRepository studyApplicationRepository;
     private final StudyCaptainGuard studyCaptainGuard;
     private final ObjectMapper objectMapper;
+    private final ApplicationFormQuestionReader formQuestionReader;
 
     public StudyApplicationFormService(
             StudyRepository studyRepository,
             StudyRecruitmentRepository studyRecruitmentRepository,
             StudyApplicationRepository studyApplicationRepository,
             StudyCaptainGuard studyCaptainGuard,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ApplicationFormQuestionReader formQuestionReader) {
         this.studyRepository = studyRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.studyCaptainGuard = studyCaptainGuard;
         this.objectMapper = objectMapper;
+        this.formQuestionReader = formQuestionReader;
     }
 
     /** 백오피스 조회 — 권한은 {@code @RequireAdmin}. 본문은 사용자 사이트 조회와 같다. */
@@ -81,9 +87,10 @@ public class StudyApplicationFormService {
     @Transactional
     public StudyApplicationFormResponse replaceFormFromBackOffice(
             Long studyId, Long accountId, StudyApplicationFormRequest request) {
+        // 신청 제출이 같은 행을 잠근다 — 제출이 읽은 폼 · 질문 버전이 그 신청이 커밋될 때까지 바뀌지 않는다
         Study study =
                 studyRepository
-                        .findById(studyId)
+                        .findByIdForUpdate(studyId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         studyCaptainGuard.assertOwnerCaptain(
                 accountId, study.getOwnerCaptainId(), "담당 캡틴만 신청 폼을 수정할 수 있습니다.");
@@ -92,19 +99,27 @@ public class StudyApplicationFormService {
 
     /** 저장 자체는 어느 화면에서 왔든 같다 — 권한만 위에서 갈린다. */
     private StudyApplicationFormResponse replace(Study study, StudyApplicationFormRequest request) {
-        String lockReason = lockReasonOf(study.getId());
-        if (lockReason != null) {
-            throw new BusinessException(ErrorCode.CONFLICT, lockReason);
-        }
-
         NormalizedApplicationForm form = normalize(request);
+        fillMissingQuestionsSnapshots(study);
         try {
             study.replaceApplicationForm(objectMapper.writeValueAsString(form));
         } catch (JacksonException e) {
             log.error("신청 폼 직렬화 실패 — studyId={}", study.getId(), e);
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
-        return toResponse(study, null);
+        return toResponse(study);
+    }
+
+    /** 폼을 바꾸기 전에, 사본을 두기 전에 낸 신청에 지금(저장 전) 질문을 사본으로 남긴다. */
+    private void fillMissingQuestionsSnapshots(Study study) {
+        List<StudyApplication> applications =
+                studyApplicationRepository.findWithoutQuestionsSnapshotByStudyId(study.getId());
+        if (applications.isEmpty()) {
+            return;
+        }
+        List<ApplicationQuestionSnapshot> questions =
+                ApplicationQuestionSnapshot.snapshotOf(formQuestionReader.questionsOf(study));
+        applications.forEach(application -> application.fillMissingQuestionsSnapshot(questions));
     }
 
     /** 형식·길이는 요청 DTO 의 Bean Validation 이 막는다. 여기서는 <b>규칙</b>만 본다 — 공백 정리, 플랫폼 문항, id 중복, 타입별 조합. */
@@ -119,7 +134,15 @@ public class StudyApplicationFormService {
     private List<NormalizedApplicationQuestion> normalizeQuestions(
             List<ApplicationFormQuestionRequest> questions) {
         Set<String> ids = new HashSet<>();
-        return questions.stream().map(question -> normalizeQuestion(question, ids)).toList();
+        List<NormalizedApplicationQuestion> normalized =
+                questions.stream().map(question -> normalizeQuestion(question, ids)).toList();
+        long rosterCount =
+                normalized.stream().filter(q -> Boolean.TRUE.equals(q.showInRoster())).count();
+        if (rosterCount > 1) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "명단에 보이기(showInRoster)는 질문 하나만 설정할 수 있습니다.");
+        }
+        return normalized;
     }
 
     private NormalizedApplicationQuestion normalizeQuestion(
@@ -147,7 +170,15 @@ public class StudyApplicationFormService {
         List<String> options = normalizeOptions(type, question.options());
         Boolean allowOther = normalizeAllowOther(type, question.allowOther());
         return new NormalizedApplicationQuestion(
-                id, label, type.name(), required, placeholder, description, options, allowOther);
+                id,
+                label,
+                type.name(),
+                required,
+                placeholder,
+                description,
+                options,
+                allowOther,
+                question.showInRoster());
     }
 
     private ApplicationFormQuestionType questionTypeOf(String raw) {
@@ -224,10 +255,6 @@ public class StudyApplicationFormService {
     }
 
     private StudyApplicationFormResponse toResponse(Study study) {
-        return toResponse(study, lockReasonOf(study.getId()));
-    }
-
-    private StudyApplicationFormResponse toResponse(Study study, String lockReason) {
         StoredApplicationForm form = storedFormOf(study.getApplicationForm());
         return new StudyApplicationFormResponse(
                 study.getId(),
@@ -239,19 +266,9 @@ public class StudyApplicationFormService {
                 study.getOneLineSummary(),
                 study.getDescription(),
                 form.questions(),
-                lockReason != null,
-                lockReason);
-    }
-
-    private String lockReasonOf(Long studyId) {
-        if (studyApplicationRepository.existsByStudyId(studyId)) {
-            return "이미 들어온 신청서가 있어 신청 폼을 수정할 수 없습니다.";
-        }
-        if (studyRecruitmentRepository.existsByStudyIdAndStartAtLessThanEqual(
-                studyId, Instant.now())) {
-            return "모집이 시작되어 신청 폼을 수정할 수 없습니다.";
-        }
-        return null;
+                ApplicationQuestionVersion.of(
+                        ApplicationQuestionSnapshot.snapshotOf(
+                                formQuestionReader.questionsOf(study))));
     }
 
     private Instant recruitDeadlineOf(Long studyId) {
@@ -327,7 +344,8 @@ public class StudyApplicationFormService {
             String placeholder,
             String description,
             List<String> options,
-            Boolean allowOther) {}
+            Boolean allowOther,
+            Boolean showInRoster) {}
 
     private record StoredApplicationForm(
             String title, String description, List<ApplicationFormQuestionResponse> questions) {}

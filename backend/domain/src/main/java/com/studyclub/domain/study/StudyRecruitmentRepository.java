@@ -1,7 +1,6 @@
 package com.studyclub.domain.study;
 
 import jakarta.persistence.LockModeType;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -55,8 +54,6 @@ public interface StudyRecruitmentRepository extends JpaRepository<StudyRecruitme
     Optional<StudyRecruitment> findByIdForUpdate(@Param("id") Long id);
 
     Optional<StudyRecruitment> findFirstByStudyIdOrderByStartAtDescIdDesc(Long studyId);
-
-    boolean existsByStudyIdAndStartAtLessThanEqual(Long studyId, Instant now);
 
     List<StudyRecruitment> findByStudyId(Long studyId);
 

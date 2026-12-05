@@ -20,6 +20,8 @@
  *         "viewport": "desktop",                     // desktop(1280×900) · mobile(390×844)
  *         "fullPage": false,                         // 기본 false — 첫 화면만
  *         "click": ["문항별"],                        // 찍기 전에 누를 버튼·링크·서랍 머리의 글자 (순서대로)
+ *         "select": { "반 개수": "4" },                // click 다음에 고를 셀렉트 — 라벨(aria-label) → option value
+ *         "clickAfter": ["저장"],                     // select 다음에 누를 버튼·링크의 글자 (순서대로)
  *         "scrollTo": "[data-anno=\"retros:3\"]",     // 찍기 전에 이 요소를 화면 가운데로
  *         "scrollLeft": { "selector": "...", "px": 600 }, // 가로 스크롤 상자를 민다
  *         "hover": "월 21시 KST · 9명",               // 찍기 직전에 마우스를 올릴 버튼의 글자 (말풍선 · 툴팁)
@@ -144,27 +146,42 @@ async function capture(browser, shot) {
   await page.addStyleTag({ content: HIDE_DEV_UI });
   await page.waitForTimeout(1_500);
 
-  for (const text of shot.click ?? []) {
-    const target = page
-      .getByRole('button', { name: text, exact: true })
-      .or(page.getByRole('link', { name: text, exact: true }))
-      .or(page.getByRole('radio', { name: text, exact: true }))
-      .or(page.getByRole('tab', { name: text, exact: true }))
-      // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
-      .or(page.locator('summary').filter({ hasText: text }));
-    await target.first().click({ timeout: 15_000 });
-    await page.waitForLoadState('networkidle');
+  const clickAll = async (texts) => {
+    for (const text of texts ?? []) {
+      const target = page
+        .getByRole('button', { name: text, exact: true })
+        .or(page.getByRole('link', { name: text, exact: true }))
+        .or(page.getByRole('radio', { name: text, exact: true }))
+        .or(page.getByRole('tab', { name: text, exact: true }))
+        // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
+        .or(page.locator('summary').filter({ hasText: text }));
+      await target.first().click({ timeout: 15_000 });
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(800);
+    }
+  };
+  await clickAll(shot.click);
+  for (const [label, value] of Object.entries(shot.select ?? {})) {
+    await page.getByLabel(label, { exact: true }).first().selectOption(value, { timeout: 15_000 });
     await page.waitForTimeout(800);
   }
+  await clickAll(shot.clickAfter);
   if (shot.scrollTo) {
     // 요소를 화면 맨 위(붙는 헤더 아래)로 올린다 — 이미 보이는 요소여도 그 아래 내용이 보이게.
+    // 모달 본문처럼 세로로 스크롤되는 상자 안에 있으면 그 상자를 스크롤한다.
     await page
       .locator(shot.scrollTo)
       .first()
-      .evaluate(
-        (el, offset) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - offset),
-        STICKY_OFFSET,
-      );
+      .evaluate((el, offset) => {
+        for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+          const { overflowY } = getComputedStyle(box);
+          if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) {
+            box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+            return;
+          }
+        }
+        window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - offset);
+      }, STICKY_OFFSET);
   }
   if (shot.scrollLeft) {
     await page

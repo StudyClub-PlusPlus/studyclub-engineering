@@ -11,7 +11,7 @@
     {
       "table": "STUDY",
       "op": "lock",
-      "note": "담당 캡틴 변경·탈퇴와 메일 예약 직렬화. 신청 계정 → 스터디 → 모집 회차 순서"
+      "note": "담당 캡틴 변경·탈퇴·신청 폼 저장과 메일 예약 직렬화. 신청 계정 → 스터디 → 모집 회차 순서. 잠금 뒤 신청 폼 질문 버전 비교 (다르면 409 APPLICATION_FORM_CHANGED)"
     },
     {
       "table": "STUDY_RECRUITMENT",
@@ -21,7 +21,7 @@
     {
       "table": "STUDY_APPLICATION",
       "op": "insert",
-      "note": "신청서 저장 (FORM_ANSWER)"
+      "note": "신청서 저장 (FORM_ANSWER · 신청 당시 질문 사본 QUESTIONS_SNAPSHOT)"
     },
     {
       "table": "STUDY_GROUP",

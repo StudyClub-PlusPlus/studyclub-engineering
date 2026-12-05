@@ -2,6 +2,7 @@
 
 import { Button, Segmented } from '@studyclub/ui';
 
+import { resultColumns } from '@/features/application-results/answers';
 import { useApplicationResults } from '@/features/application-results/queries';
 import { QuestionSummary } from '@/features/application-results/QuestionSummary';
 import { RespondentsTable } from '@/features/application-results/RespondentsTable';
@@ -78,12 +79,13 @@ export function ApplicationResultsTab({ studyId, onEditForm }: { studyId: number
       </Button>
     </div>
   );
-  if (data.questions.length === 0)
+  const columns = resultColumns(data);
+  if (columns.length === 0)
     return (
       <div className='rounded-card border border-dashed border-border px-4 py-6 text-center type-body-sm text-fg-muted'>
         {refreshError}
         <p>이 스터디는 신청 폼에 추가 질문이 없습니다.</p>
-        {/* 고칠 수 있는지는 서버가 저장 때 판정한다(403·409 면 폼이 읽기 전용이 된다). 상태로 다시 판정하지 않는다. */}
+        {/* 고칠 수 있는지는 서버가 저장 때 판정한다(403 이면 폼이 읽기 전용이 된다). 상태로 다시 판정하지 않는다. */}
         <Button variant='secondary' className='mt-3' onClick={onEditForm}>
           신청 폼에서 질문 추가
         </Button>
@@ -109,7 +111,7 @@ export function ApplicationResultsTab({ studyId, onEditForm }: { studyId: number
         </p>
       ) : filters.resultsView === 'summary' ? (
         <div className='space-y-4'>
-          {data.questions.map((question, index) => (
+          {columns.map((question, index) => (
             <QuestionSummary key={question.id} question={question} index={index} applications={data.applications} />
           ))}
         </div>

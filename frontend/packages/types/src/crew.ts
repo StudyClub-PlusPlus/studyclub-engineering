@@ -1,4 +1,5 @@
 import type { MemberRegion } from './community';
+import type { ApplicationQuestion } from './study';
 
 /** 출석 상태. 값이 없으면 미체크. */
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";
@@ -18,6 +19,8 @@ export type Crew = {
   motivation?: string;
   /** 신청 폼 추가 질문(`Study.applicationForm`)에 대한 답변. questionId → 답. 체크박스는 배열. */
   answers?: Record<string, string | string[]>;
+  /** 신청 당시 질문 사본. 없으면 지금 신청 폼(`Study.applicationForm`)으로 답한 신청이다. */
+  appliedQuestions?: ApplicationQuestion[];
   /**
    * 신청 시 받은 디스코드 서버 별명. 모든 신청서에 항상 있는 기본 질문의 답이라, 신청
    * 결과 화면에서는 계정 실명 대신 이걸로 응답자를 가리킨다 (`ApplicationFormTab` 참고).

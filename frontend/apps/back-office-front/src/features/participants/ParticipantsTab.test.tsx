@@ -30,7 +30,7 @@ const memoryUrl = vi.hoisted(() => {
     push: vi.fn(),
   };
 });
-// 칸판의 기준 시간대 = 백오피스 표시 시간대. 테스트에서 바꿔 본다
+// 참여 가능 시간 표의 기준 시간대 = 백오피스 표시 시간대. 테스트에서 바꿔 본다
 const displayZone = vi.hoisted(() => ({ value: 'Asia/Seoul' }));
 vi.mock('@/lib/use-display-timezone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-display-timezone')>()),
@@ -618,7 +618,7 @@ describe('참여 가능 시간', () => {
     expect(mon).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('기준 시간대는 백오피스 표시 시간대를 따르고, 칸판에 따로 고르는 칸은 없다', async () => {
+  it('기준 시간대는 백오피스 표시 시간대를 따르고, 참여 가능 시간 표에 따로 고르는 칸은 없다', async () => {
     displayZone.value = 'America/Vancouver';
     await mountOpen(withDays);
     expect(screen.getByRole('grid', { name: '참여 가능 인원 · 시각 × 요일 (PCT)' })).toBeVisible();

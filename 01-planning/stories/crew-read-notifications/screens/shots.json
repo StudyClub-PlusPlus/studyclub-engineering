@@ -1,0 +1,84 @@
+{
+  "runner": "node frontend/apps/playground/scripts/check-notification-ui.mjs",
+  "shots": [
+    {
+      "story": "crew-read-notifications",
+      "name": "inbox",
+      "title": "알림함과 모두 읽음",
+      "scenario": "inbox",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "inbox-continued",
+      "title": "20개씩 이어보기와 상세 복귀",
+      "scenario": "inbox-continued",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "captain-filter",
+      "title": "캡틴 전용 스터디 운영",
+      "scenario": "captain-filter",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "study-filter",
+      "title": "스터디 통합 필터",
+      "scenario": "study-filter",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "bulk-error",
+      "title": "모두 읽음 실패·재시도",
+      "scenario": "bulk-error",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "all-read",
+      "title": "모두 읽음 성공",
+      "scenario": "all-read",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "cancellation-before-mail",
+      "title": "주말 공원 산책: 취소만 한 행사",
+      "scenario": "cancellation-before-mail",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "cancellation-mail",
+      "title": "베이 지역 피크닉: 취소메일 전문",
+      "scenario": "cancellation-mail",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "mobile",
+      "title": "모바일 알림함",
+      "scenario": "mobile",
+      "viewport": "mobile"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "event-unavailable",
+      "title": "행사 조회 불가",
+      "scenario": "event-unavailable",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
+      "name": "study-unavailable",
+      "title": "스터디 조회 불가",
+      "scenario": "study-unavailable",
+      "viewport": "desktop"
+    }
+  ],
+  "capturedWith": "2026-12-04 connected browser; headless launch unavailable in this workspace",
+  "captureFormat": "jpg"
+}

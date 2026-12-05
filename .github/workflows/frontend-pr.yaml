@@ -69,10 +69,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Vitest (core-front · back-office-front · utils)
         run: npx turbo run test
-      - name: Playground rule checks (timezones · user dormancy · events)
+      - name: Playground rule checks (timezones · user dormancy · class suggest · notifications · events)
         run: |
           pnpm --filter playground run test:timezones
           pnpm --filter playground run test:user-dormancy
+          pnpm --filter playground run test:class-suggest
+          pnpm --filter playground run test:notifications
           pnpm --filter playground run test:events
 
   # playground 는 beta 에서 다른 게이트 없이 바로 배포된다 — 빌드가 깨지면 프로토 사이트가 내려간다.

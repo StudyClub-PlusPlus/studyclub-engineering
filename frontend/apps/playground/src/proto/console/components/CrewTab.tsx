@@ -4,15 +4,17 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/components/AvailabilityBoard';
+import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
 import { DiscordCell } from '@console/components/DiscordCell';
 import { TableCard } from '@console/components/ui';
 import { dummyDays } from '@console/lib/availability';
-import { CLASS_TITLE_MAX, classLabel, type StudyClass } from '@console/lib/classes';
+import { classZones, toMonFirst, toSunFirst, type ExistingClass, type SuggestCrew } from '@console/lib/class-suggest';
+import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { EMPTY_RULE } from '@console/lib/schedule';
 import { captainOptions } from '@console/lib/users';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
-import { type Crew } from '@studyclub/types';
+import { type Crew, type RecruitmentTimeZones } from '@studyclub/types';
 import {
   Badge,
   Button,
@@ -57,7 +59,13 @@ export function CrewTab({
   ownerCaptainId,
   onOwnerCaptainChange,
   grouping = true,
+  recruitment,
+  onGoSchedule,
 }: {
+  /** 일정 탭으로 — 반 편성안을 적용한 뒤 회차를 만들러 간다 */
+  onGoSchedule?: () => void;
+  /** 이 스터디의 모집 지역 — 반 편성안의 반 시간대 후보 */
+  recruitment?: RecruitmentTimeZones;
   /** 반 · 역할(네비게이터) · 모임 시간 조율을 쓰는가. 클럽 기수는 반 · 네비게이터 · 모임 시각이 없어 명단만 본다 */
   grouping?: boolean;
   /** 담당 캡틴 계정 id — 스터디당 한 명. */
@@ -122,6 +130,80 @@ export function CrewTab({
     setRenaming(null);
   }
   const adding = renaming?.id === NEW_CLASS;
+
+  // 반 편성안 (ST-046) — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고 적용한다
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const defaultClass = classes[0];
+  const suggestTargets: SuggestCrew[] = active
+    .filter((c) => defaultClass && assign[c.id] === defaultClass.id)
+    .map((c) => ({ id: c.id, name: c.name, days: dummyDays(c), timeZone: crewTimeZone(c) }));
+  // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
+  const suggestExisting: ExistingClass[] = classes
+    .filter((cls) => hasSchedule(cls) && cls.rule.time)
+    .map((cls) => ({
+      id: cls.id,
+      title: classLabel(cls),
+      isDefault: cls.id === defaultClass?.id,
+      days: cls.rule.weekdays.map(toMonFirst),
+      time: cls.rule.time,
+      zone: cls.rule.tz,
+      // 기본반 크루는 모두 편성 대상이라 0
+      memberCount: cls.id === defaultClass?.id ? 0 : active.filter((c) => assign[c.id] === cls.id).length,
+      navigators:
+        cls.id === defaultClass?.id
+          ? []
+          : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
+    }));
+  const suggestZones = classZones(
+    recruitment ?? { mode: 'unset', zones: [] },
+    suggestTargets.map((c) => c.timeZone),
+  );
+  function applySuggest(plan: SuggestPlan) {
+    // 새 반은 제목 · 스터디 시간과 함께 만든다. 기존 반 key 는 `existing-{id}`
+    const ids: Record<string, string> = {};
+    const stamp = Date.now();
+    plan.newClasses.forEach((nc, i) => {
+      const id = `c${stamp}-${i}`;
+      ids[nc.key] = id;
+      onSaveClass({
+        id,
+        title: nc.title,
+        rule: { ...EMPTY_RULE, weekdays: nc.days.map(toSunFirst), time: nc.time, tz: nc.zone },
+      });
+    });
+    const resolve = (key: string) =>
+      ids[key] ?? (key.startsWith('existing-') ? key.slice('existing-'.length) : undefined);
+    for (const [crewId, key] of Object.entries(plan.moves)) {
+      const id = resolve(key);
+      if (id) onAssign(crewId, id);
+    }
+    for (const [key, crewIds] of Object.entries(plan.navigators)) {
+      if (!resolve(key)) continue;
+      for (const crewId of crewIds) if (!navigators.includes(crewId)) onToggleNavigator(crewId);
+    }
+    setSuggestOpen(false);
+    toast.success(
+      (t) => (
+        <span className='flex items-center gap-3'>
+          <span>반 편성안을 적용했습니다. 회차는 만들지 않았습니다.</span>
+          {onGoSchedule && (
+            <Button
+              type='button'
+              variant='tertiary'
+              size='sm'
+              onClick={() => {
+                toast.dismiss(t.id);
+                onGoSchedule();
+              }}
+            >
+              일정 탭으로
+            </Button>
+          )}
+        </span>
+      ),
+      { duration: 10_000 },
+    );
+  }
 
   /** 카드 안 입력 — 입력칸은 줄의 절반, 취소 · 저장은 오른쪽(읽기 상태의 수정 · 삭제 자리). */
   function editor(cls: StudyClass | undefined) {
@@ -232,7 +314,19 @@ export function CrewTab({
         <section data-anno='class:1'>
           <h2 className='flex items-baseline gap-2 type-title-lg'>
             반<span className='tnum type-label-lg text-fg-muted'>{classes.length}</span>
-            <span className='ml-auto'>
+            <span className='ml-auto flex gap-2'>
+              <Button
+                size='sm'
+                variant='secondary'
+                data-anno='suggest:1'
+                disabled={suggestTargets.length === 0 || changed > 0}
+                title={
+                  changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined
+                }
+                onClick={() => setSuggestOpen(true)}
+              >
+                반 편성안 만들기
+              </Button>
               <Button
                 size='sm'
                 variant='secondary'
@@ -297,6 +391,18 @@ export function CrewTab({
           </ul>
         </section>
       )}
+      {grouping && suggestOpen && (
+        <ClassSuggestDialog
+          open
+          onClose={() => setSuggestOpen(false)}
+          targets={suggestTargets}
+          targetNavigators={suggestTargets.filter((c) => navigators.includes(c.id)).map((c) => c.id)}
+          existing={suggestExisting}
+          takenTitles={classes.map((c) => c.title)}
+          zones={suggestZones}
+          onApply={applySuggest}
+        />
+      )}
       {grouping && active.length > 0 && (
         <AvailabilityBoard people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
@@ -322,7 +428,7 @@ export function CrewTab({
             ]}
           />
         </div>
-        {/* 반이 하나면 반 필터는 거를 것이 없다. 칸판에서 고른 시각은 반 수와 상관없이 보인다 */}
+        {/* 반이 하나면 반 필터는 거를 것이 없다. 참여 가능 시간 표에서 고른 시각은 반 수와 상관없이 보인다 */}
         {(classes.length > 1 || timePick) && (
           <div className='mt-2 flex flex-wrap items-center gap-2'>
             {classes.length > 1 && (

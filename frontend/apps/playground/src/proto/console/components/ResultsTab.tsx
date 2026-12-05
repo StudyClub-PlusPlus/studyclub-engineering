@@ -8,7 +8,7 @@ import { dummyDays } from '@console/lib/availability';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { TYPE_LABEL } from '@core/components/ApplicationFormUi';
 import type { ApplicationQuestion, Crew, Study } from '@studyclub/types';
-import { Button, Segmented } from '@studyclub/ui';
+import { Badge, Button, Segmented } from '@studyclub/ui';
 import { ArrowRight } from 'lucide-react';
 
 import { kindRules } from '@/proto/lib/study-kind';
@@ -37,6 +37,34 @@ function isChoice(q: ApplicationQuestion) {
 function answerText(value: string | string[] | undefined): string {
   if (value === undefined) return '—';
   return Array.isArray(value) ? value.join(', ') : value;
+}
+
+/* ── 폼을 고치기 전·후의 신청 ─────────────────────────────────────────────
+ * 신청마다 그때 받은 질문 사본(`Crew.appliedQuestions`, 없으면 지금 폼)으로 답을 읽는다. 지금 폼으로 옛 답을 다시 해석하지 않는다.
+ * TODO(api): 신청 목록 응답의 applications[].questions
+ */
+type ResultColumn = ApplicationQuestion & { removed: boolean };
+
+function appliedQuestion(c: Crew, id: string, form: ApplicationQuestion[]) {
+  return (c.appliedQuestions ?? form).find((q) => q.id === id);
+}
+
+/** 지금 질문 뒤에 신청 사본에만 남은 질문을 「삭제된 질문」으로 붙인다. 제목은 그 질문을 받은 가장 나중 신청의 사본에서 읽는다. */
+function resultColumns(form: ApplicationQuestion[], respondents: Crew[]): ResultColumn[] {
+  const current = new Set(form.map((q) => q.id));
+  const removed = new Map<string, ApplicationQuestion>();
+  for (const c of [...respondents].reverse()) {
+    for (const q of c.appliedQuestions ?? []) if (!current.has(q.id) && !removed.has(q.id)) removed.set(q.id, q);
+  }
+  return [...form.map((q) => ({ ...q, removed: false })), ...[...removed.values()].map((q) => ({ ...q, removed: true }))];
+}
+
+/** 그 신청이 이 질문을 받지 않았으면 칸 글. 신청 목록 순서가 낸 순서다. */
+function notAskedLabel(column: ResultColumn, index: number, respondents: Crew[], form: ApplicationQuestion[]) {
+  if (appliedQuestion(respondents[index], column.id, form)) return null;
+  if (!column.removed) return '질문 추가 전';
+  const lastAsked = Math.max(...respondents.map((c, i) => (appliedQuestion(c, column.id, form) ? i : -1)));
+  return index > lastAsked ? '질문 삭제 후' : '질문 추가 전';
 }
 
 /* ── 참여 가능한 요일 (기본 문항) — 프로토 더미 ─────────────────────────────
@@ -123,8 +151,9 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
   const { asksDays } = kindRules(study);
   const questions = study.applicationForm ?? [];
   const respondents = crew.filter((c) => c.answers);
+  const columns = resultColumns(questions, respondents);
 
-  if (questions.length === 0) {
+  if (columns.length === 0) {
     return (
       <div className='flex flex-col gap-4'>
         {asksDays && crew.length > 0 && <AvailableDaysSummary crew={crew} onGoCrew={onGoCrew} />}
@@ -156,8 +185,8 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
       ) : view === 'summary' ? (
         <div data-anno='results:3' className='flex flex-col gap-4'>
           {asksDays && <AvailableDaysSummary crew={respondents} onGoCrew={onGoCrew} />}
-          {questions.map((q, qi) => (
-            <QuestionSummary key={q.id} q={q} index={qi} respondents={respondents} />
+          {columns.map((q, qi) => (
+            <QuestionSummary key={q.id} q={q} index={qi} respondents={respondents} form={questions} />
           ))}
         </div>
       ) : (
@@ -169,15 +198,16 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
                 <th>이메일</th>
                 <th className='whitespace-nowrap'>시간대</th>
                 {asksDays && <th className='whitespace-nowrap'>참여 가능한 요일</th>}
-                {questions.map((q) => (
+                {columns.map((q) => (
                   <th key={q.id} className='min-w-[10rem]'>
                     {q.label || '(제목 없음)'}
+                    {q.removed && <span className='ml-1 font-normal text-fg-muted'>(삭제된 질문)</span>}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {respondents.map((c) => (
+              {respondents.map((c, ci) => (
                 <tr key={c.id}>
                   <td className='whitespace-nowrap font-semibold'>{c.discordNickname}</td>
                   <td className='whitespace-nowrap text-fg-secondary'>{c.email}</td>
@@ -185,11 +215,14 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
                     {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
                   </td>
                   {asksDays && <td className='whitespace-nowrap text-fg-secondary'>{daysText(dummyDays(c))}</td>}
-                  {questions.map((q) => (
-                    <td key={q.id} className='text-fg-secondary'>
-                      {answerText(c.answers?.[q.id])}
-                    </td>
-                  ))}
+                  {columns.map((q) => {
+                    const notAsked = notAskedLabel(q, ci, respondents, questions);
+                    return (
+                      <td key={q.id} className={notAsked ? 'text-fg-muted' : 'text-fg-secondary'}>
+                        {notAsked ?? answerText(c.answers?.[q.id])}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -200,37 +233,47 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
   );
 }
 
-function QuestionSummary({ q, index, respondents }: { q: ApplicationQuestion; index: number; respondents: Crew[] }) {
-  const answered = respondents.filter((c) => c.answers?.[q.id] !== undefined);
+function QuestionSummary({
+  q,
+  index,
+  respondents,
+  form,
+}: {
+  q: ResultColumn;
+  index: number;
+  respondents: Crew[];
+  form: ApplicationQuestion[];
+}) {
+  const asked = respondents.filter((c) => appliedQuestion(c, q.id, form));
+  const answered = asked.filter((c) => c.answers?.[q.id] !== undefined);
   return (
     <Card
       title={`${index + 1}. ${q.label || '(제목 없음)'}`}
       action={
-        <span className='whitespace-nowrap type-label-sm text-fg-muted'>
-          {TYPE_LABEL[q.type]} · {answered.length}명 응답
+        <span className='inline-flex items-center gap-2 whitespace-nowrap type-label-sm text-fg-muted'>
+          {q.removed && <Badge tone='neutral'>삭제된 질문</Badge>}
+          {TYPE_LABEL[q.type]} · {asked.length < respondents.length ? `이 질문을 받은 ${asked.length}명 중 ` : ''}
+          {answered.length}명 응답
         </span>
       }
     >
-      {isChoice(q) ? <ChoiceTally q={q} respondents={answered} /> : <TextAnswerList q={q} respondents={answered} />}
+      {isChoice(q) ? (
+        <ChoiceTally q={q} respondents={answered} form={form} />
+      ) : (
+        <TextAnswerList q={q} respondents={answered} />
+      )}
     </Card>
   );
 }
 
-/**
- * 객관식·체크박스·드롭다운 — 옵션별 응답 수를 가로 막대로.
- * 질문별 보기에서는 몇 명인지만 보여 주고, 누가 답했는지는 응답자별 표에서 본다.
- */
-function ChoiceTally({ q, respondents }: { q: ApplicationQuestion; respondents: Crew[] }) {
-  const options = q.options ?? [];
-  const tallies = options.map((option) => ({
-    option,
-    count: respondents.filter((c) => {
-      const v = c.answers?.[q.id];
-      return Array.isArray(v) ? v.includes(option) : v === option;
-    }).length,
-  }));
-  const max = Math.max(1, ...tallies.map((t) => t.count));
+/** 이 신청이 고를 수 있던 선택지 중 고른 것 — 그때 없던 선택지는 세지 않는다. */
+function chose(c: Crew, q: ApplicationQuestion, option: string, form: ApplicationQuestion[]) {
+  if (!appliedQuestion(c, q.id, form)?.options?.includes(option)) return false;
+  const v = c.answers?.[q.id];
+  return Array.isArray(v) ? v.includes(option) : v === option;
+}
 
+function TallyRows({ tallies, max, muted }: { tallies: { option: string; count: number }[]; max: number; muted?: boolean }) {
   return (
     <ul className='flex flex-col gap-1'>
       {tallies.map(({ option, count }) => (
@@ -239,12 +282,45 @@ function ChoiceTally({ q, respondents }: { q: ApplicationQuestion; respondents: 
             {option}
           </span>
           <span className='h-2.5 min-w-0 flex-1 overflow-hidden rounded-pill bg-surface-2'>
-            <span className='block h-full rounded-pill bg-brand' style={{ width: `${(count / max) * 100}%` }} />
+            <span
+              className={`block h-full rounded-pill ${muted ? 'bg-fg-muted' : 'bg-brand'}`}
+              style={{ width: `${(count / max) * 100}%` }}
+            />
           </span>
           <span className='tnum w-10 shrink-0 text-right type-label-lg text-fg'>{count}명</span>
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * 객관식·체크박스·드롭다운 — 옵션별 응답 수를 가로 막대로. 신청 당시 선택지였는데 지금 카드에 없는 답은 「삭제된 선택지」로 따로 센다.
+ * 질문별 보기에서는 몇 명인지만 보여 주고, 누가 답했는지는 응답자별 표에서 본다.
+ */
+function ChoiceTally({ q, respondents, form }: { q: ApplicationQuestion; respondents: Crew[]; form: ApplicationQuestion[] }) {
+  const options = q.options ?? [];
+  const count = (option: string) => respondents.filter((c) => chose(c, q, option, form)).length;
+  const tallies = options.map((option) => ({ option, count: count(option) }));
+  const removedOptions = [
+    ...new Set(
+      respondents.flatMap((c) => (appliedQuestion(c, q.id, form)?.options ?? []).filter((o) => !options.includes(o))),
+    ),
+  ]
+    .map((option) => ({ option, count: count(option) }))
+    .filter(({ count: n }) => n > 0);
+  const max = Math.max(1, ...tallies.map((t) => t.count), ...removedOptions.map((t) => t.count));
+
+  return (
+    <div className='flex flex-col gap-3'>
+      <TallyRows tallies={tallies} max={max} />
+      {removedOptions.length > 0 && (
+        <div>
+          <p className='mb-1 px-1 type-label-lg'>삭제된 선택지</p>
+          <TallyRows tallies={removedOptions} max={max} muted />
+        </div>
+      )}
+    </div>
   );
 }
 

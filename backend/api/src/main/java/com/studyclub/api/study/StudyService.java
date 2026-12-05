@@ -163,7 +163,7 @@ public class StudyService {
                                 .studyId(study.getId())
                                 .title(DEFAULT_RECRUITMENT_TITLE)
                                 .description("")
-                                // 모집 시작 시각은 비워 둔다 — 공개(= 모집 시작)할 때 채운다. 채워 두면 신청 폼이 잠긴다
+                                // 모집 시작 시각은 비워 둔다 — 공개(= 모집 시작)할 때 채운다
                                 .recruitDeadlineAt(recruitDeadline)
                                 .build());
         if (request.capacity() != null) recruitment.updateCapacity(request.capacity());
@@ -443,7 +443,7 @@ public class StudyService {
         studyCaptainGuard.assertCaptain(accountId, "스터디 공개 취소 권한이 없습니다.");
         Study study = findStudy(studyId);
         study.unpublish(Instant.now());
-        // 모집 시작 전으로 되돌린다 — 신청서가 없으면 신청 폼을 다시 고칠 수 있다
+        // 모집 시작 전으로 되돌린다
         studyRecruitmentRepository
                 .findFirstByStudyIdOrderByIdDesc(studyId)
                 .ifPresent(recruitment -> recruitment.updateStartAt(null));

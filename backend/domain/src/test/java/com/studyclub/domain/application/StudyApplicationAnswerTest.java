@@ -24,7 +24,8 @@ class StudyApplicationAnswerTest {
                                 null,
                                 null,
                                 List.of(),
-                                false),
+                                false,
+                                null),
                         new ApplicationFormQuestion(
                                 "first",
                                 "하나",
@@ -33,7 +34,8 @@ class StudyApplicationAnswerTest {
                                 null,
                                 null,
                                 List.of(),
-                                false));
+                                false,
+                                null));
         StudyApplicationAnswer answer =
                 StudyApplicationAnswer.create(
                         "별명",
@@ -190,7 +192,8 @@ class StudyApplicationAnswerTest {
                 null,
                 null,
                 options,
-                allowOther);
+                allowOther,
+                null);
     }
 
     @Test

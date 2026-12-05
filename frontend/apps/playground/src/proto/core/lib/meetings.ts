@@ -2,6 +2,7 @@
 
 import { scheduleZoneTitle, zoneAbbreviation, zoneSymbol } from '@core/lib/schedule-timezone';
 import { formattingZone } from '@core/lib/time-zone-rules';
+import { previewStudyGroupName, previewStudyGroupNames } from '@studyclub/mock';
 import type { Study, StudyMeeting } from '@studyclub/types';
 
 /**
@@ -62,22 +63,29 @@ export type ScheduleAccess = { role: ScheduleRole; group: NavigatorGroup; canEdi
  * 프로토 가정 — 로그인 회원은
  * - DDIA 2판 수요일반의 네비게이터
  * - AI 논문 스터디의 담당 캡틴 (그 스터디를 생성한 캡틴)
+ * - 얼리버드(클럽)의 캡틴 — 클럽에는 네비게이터가 없고 캡틴이 운영한다
  * TODO(api): GET /api/me/participations — 네비게이터 = STUDY_PARTICIPANT.PARTICIPANT_ROLE = LEADER,
  *            담당 캡틴 = ACCOUNT.SYSTEM_ROLE = ADMIN 이면서 그 스터디를 생성한 캡틴 (생성 시 명부에 들어간다)
  */
 const MANAGE_OF: Record<string, ManageAccess> = {
   'ddia-2nd': {
     role: 'navigator',
-    group: { id: 'ddia-2nd-wed', name: '수요일반', timeZone: 'Asia/Seoul', startAt: '20:30' },
+    group: { id: 'ddia-2nd-wed', name: previewStudyGroupNames['ddia-2nd'].ko, timeZone: 'Asia/Seoul', startAt: '20:30' },
   },
   'ai-paper-study': {
     role: 'captain',
-    group: { id: 'ai-paper-study-thu', name: '목요일반', timeZone: 'Asia/Seoul', startAt: '20:00' },
+    group: { id: 'ai-paper-study-thu', name: previewStudyGroupNames['ai-paper-study'].ko, timeZone: 'Asia/Seoul', startAt: '20:00' },
+  },
+  // 클럽은 기본 반 하나 · 모임 시각이 없다 — 반 이름 · 시각은 화면에 나오지 않는다
+  'early-bird': {
+    role: 'captain',
+    group: { id: 'early-bird-main', name: '기본 반', timeZone: 'Asia/Seoul', startAt: '00:00' },
   },
 };
 
 export function manageAccessOf(studyId: string): ManageAccess | undefined {
-  return MANAGE_OF[studyId];
+  // 클럽 기수(`early-bird-g3` …)는 클럽 단위로 본다 — 캡틴은 그 클럽의 모든 기수를 운영한다
+  return MANAGE_OF[studyId] ?? MANAGE_OF[studyId.replace(/-g\d+$/, '')];
 }
 
 /** 일정 문구에 시간대가 없는 mock 스터디는 KST 로 본다. */
@@ -91,12 +99,12 @@ const DEFAULT_ZONE = 'Asia/Seoul';
 export function scheduleAccessOf(study: Study): ScheduleAccess {
   const managed = manageAccessOf(study.id);
   if (managed) return { ...managed, canEdit: true };
-  // 프로토 가정 — 크루로 들어온 스터디는 분반 정보가 없어 KST · 일정 문구의 시각으로 둔다. 서버는 내 분반을 준다.
+  // 프로토 가정 — 예시 분반명과 KST · 일정 문구의 시각을 쓴다. 서버는 내 분반을 준다.
   const clock = (study.schedule?.ko ?? '').match(/(\d{1,2}):(\d{2})/);
   const startAt = clock ? `${clock[1].padStart(2, '0')}:${clock[2]}` : '20:00';
   return {
     role: 'crew',
-    group: { id: `${study.id}-main`, name: '참여 분반', timeZone: DEFAULT_ZONE, startAt },
+    group: { id: `${study.id}-main`, name: previewStudyGroupName(study.id)?.ko ?? '참여 분반', timeZone: DEFAULT_ZONE, startAt },
     canEdit: false,
   };
 }

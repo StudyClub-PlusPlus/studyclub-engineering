@@ -9,11 +9,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -29,6 +32,8 @@ import org.hibernate.type.SqlTypes;
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
+// 바뀐 칸만 UPDATE 한다 — 폼 저장의 사본 채우기와 회원 탈퇴의 별명 비식별화가 같은 행을 따로 고치면서 서로의 값을 옛 값으로 되돌리지 않게
+@DynamicUpdate
 public class StudyApplication extends BaseEntity {
 
     @Id
@@ -44,6 +49,20 @@ public class StudyApplication extends BaseEntity {
     @Column(name = "FORM_ANSWER", nullable = false, columnDefinition = "json")
     @JdbcTypeCode(SqlTypes.JSON)
     private String formAnswer;
+
+    /** 신청 당시 질문 사본. NULL 이면 사본을 두기 전에 낸 신청이다 — 그 기수 폼은 그 뒤로 저장된 적이 없다. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "QUESTIONS_SNAPSHOT")
+    private List<ApplicationQuestionSnapshot> questionsSnapshot;
+
+    /**
+     * 사본을 두기 전에 낸 신청에 저장 전 폼의 질문을 채운다. 그때까지 폼은 신청이 들어오면 잠겼으므로 이 신청은 그 질문으로 답했다. 사본이 이미 있으면 그대로 둔다.
+     */
+    public void fillMissingQuestionsSnapshot(List<ApplicationQuestionSnapshot> formQuestions) {
+        if (questionsSnapshot == null) {
+            questionsSnapshot = new ArrayList<>(formQuestions);
+        }
+    }
 
     /**
      * 회원 탈퇴 — {@code FORM_ANSWER.discordNickname} 비식별화. 이 필드는 {@code ACCOUNT.DISCORD_NICKNAME} 의 제출

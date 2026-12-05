@@ -1,5 +1,7 @@
 # 행사 메일 API Spec: 안내 메일 · 취소 안내 메일 · 메일 이력 · 행사 알림 템플릿
 
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N19`·`N21`): 일반 안내 메일 정상 접수 시 선택 수신자에게 `N19`를 생성하며(실패 메일 전송·재발송과 분리), 취소 안내 메일은 최초 정상 접수 시 본인 수신자의 기존 `N21`에 원문만 연결한다(알림 ID·생성 시각·읽음 유지, 최초 원문 고정, 별도 `N19` 미생성). 원문은 기존 `EVENT_MAIL`을 본인 수신 검증 후 참조한다.
+
 > ERD: 새 테이블 `EVENT_MAIL` · `EVENT_MAIL_RECIPIENT` 는 아래 「데이터 모델」이 정의하고, ERD 문서는 구현 PR 이 만든다. 기존: [NOTIFICATION](../../docs/erd/NOTIFICATION.md), [NOTIFICATION_TEMPLATE](../../docs/erd/NOTIFICATION_TEMPLATE.md), [ACCOUNT](../../docs/erd/ACCOUNT.md). 행사·신청은 [CLUB_EVENT](../../docs/erd/CLUB_EVENT.md) (V59) · [CLUB_EVENT_REGISTRATION](../../docs/erd/CLUB_EVENT_REGISTRATION.md) (V62, 공통 신청 PR #516) · [event-participant 「데이터 모델」](../event-participant/spec.md#데이터-모델-club_event_registration)
 > 생성일: 2026-11-18 · 리뷰 반영: 2026-11-19 (PR #479 리뷰 M1~M7 · 재발송 상태 검증 · 탈퇴·메일 예약 동시성) · 확정: 2026-11-25 (PR #516 · #517 병합 뒤 `beta` 코드와 대조)
 > 상태: 구현중 (BE 구현 PR, event-participant 와 한 PR. FE PR #528 연결 · stage M7 측정 뒤 구현완료) — 구현 계획 [plan](./plan.md) · [tasks](./tasks.md). [event tasks](../event/tasks.md) 의 T020(확정 안내 메일 구독자)도 이 스펙의 구현 PR 이 맡는다
