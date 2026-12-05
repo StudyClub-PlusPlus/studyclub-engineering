@@ -406,6 +406,7 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
    **참여 중단된 사람은 같은 기수에 다시 신청할 수 없다** (2026-11-18). 명부 행이 `WITHDRAWN` 이면 신청서가 남아 있든 지워졌든 `409 STUDY_WITHDRAWN` 이다. 기존 신청 확인보다 먼저 본다. 다시 들이는 길은 [study-participant 미확정](../study-participant/spec.md#미확정)의 백오피스 복구다.
    기존 기수 신청 여부는 모집 기간과 답변 검사보다 먼저 확인한다. 저장 후 마감된 요청의 재시도도 `409` 이미 신청으로 응답하며 새 행을 만들지 않는다.
    이 기수 명부에 `ACTIVE`·`PAUSED`로 있으면 신청할 수 없다. 기존 신청 확인 다음, 모집 기간 검사 전에 확인한다.
+   **끝난 스터디(`Study.isEnded` — `END_AT` 경과)는 받지 않는다** (2026-12-05). `STATUS = OPEN` 검사 다음, 열린 모집 회차 검사 전에 `409 CONFLICT` `모집이 마감되었습니다.` 완주 전환으로 `ACTIVE` 가 `COMPLETED` 로 바뀌면 정원이 다시 비고, 신청서 없는 완주 행이 5단계에서 되살아나기 때문이다 ([study-participant 「완주」](../study-participant/spec.md#완주-active--completed)).
    DB의 `UNIQUE(RECRUITMENT_ID, ACCOUNT_ID)`는 회차 안의 중복만 막는다. 기수 전체 중복을 막기 위해 계정 행을 잠근 상태에서 기존 신청 확인과 저장을 같은 트랜잭션으로 처리한다. **신청이 명부를 늘리므로** 정원 검사와 명부 insert 사이에 다른 신청이 끼지 않게 모집 회차 행도 잠근다 (마지막 한 자리에 두 명이 동시에 들어오지 않게). 이 트랜잭션은 `READ COMMITTED` 로 연다 — MySQL 기본(`REPEATABLE READ`)이면 회차 잠금 전 첫 일반 조회에서 스냅샷이 고정돼, 잠금을 얻은 뒤의 정원 COUNT 가 먼저 커밋된 신청을 못 본다 (2026-11-18, bug-49).
 2. `questionVersion` 을 보냈고 지금 폼으로 다시 계산한 값과 다르면 `409 APPLICATION_FORM_CHANGED` (2026-12-01). 1의 상태 검사를 모두 지난 뒤에 본다. 그래서 이미 신청한 사람의 재시도는 폼이 바뀌었어도 `409` 이미 신청을 받는다
 3. 유효값 표 검사. 한 필드라도 실패하면 저장하지 않는다. 공통 오류 응답의 `errorMessage`로 사유를 전달한다.
@@ -437,7 +438,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 | 404 | NOT_FOUND | studyId 없음 또는 공개 상태가 아님(`STATUS != OPEN` 또는 숨김) |
 | 409 | STUDY_WITHDRAWN | 이 기수 명부에서 참여 중단됨. 화면은 버튼을 `참여 중단됨` 으로 바꾼다 |
 | 409 | APPLICATION_FORM_CHANGED | 보낸 `questionVersion` 이 지금 폼과 다름. 화면은 폼을 다시 읽어 최신 질문을 보여 주고 바뀌지 않은 질문의 답만 남긴다. 문구 `신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.` |
-| 409 | CONFLICT | 이미 이 기수에 신청함 · 이미 참여 중 · 모집 마감 · 정원 초과. `errorMessage` 로 구분 |
+| 409 | CONFLICT | 이미 이 기수에 신청함 · 이미 참여 중 · 모집 마감(끝난 스터디 포함) · 정원 초과. `errorMessage` 로 구분 |
 
 `errorMessage` (409):
 
