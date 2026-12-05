@@ -75,13 +75,13 @@ public class MeetingRetroService {
     @Transactional(readOnly = true)
     public MeetingRetroResponses.RetroStatus retroStatus(
             Long accountId, Long studyId, Long studyGroupId) {
-        // studyGroupId 없으면 내 반 감지
+        // studyGroupId 없으면 내 반 감지 — 마지막 회차의 회고 기간은 스터디가 끝난 뒤까지 이어져 완주한 반도 찾는다
         Long groupId = studyGroupId;
         if (groupId == null) {
             groupId =
                     participantRepository
                             .findFirstByStudyIdAndAccountIdAndStatusIn(
-                                    studyId, accountId, StudyCaptainGuard.ROSTER_STATUSES)
+                                    studyId, accountId, StudyCaptainGuard.VIEWER_STATUSES)
                             .map(StudyParticipant::getStudyGroupId)
                             .orElseThrow(
                                     () ->
@@ -483,7 +483,7 @@ public class MeetingRetroService {
                         groupId,
                         accountId,
                         List.of(ParticipantRole.LEADER),
-                        StudyCaptainGuard.ROSTER_STATUSES);
+                        StudyCaptainGuard.NAVIGATOR_STATUSES);
     }
 
     /** retroIds 에 달린 공감 전체를 한 번에 조회해 retroId → section → 수 로 집계한다. */

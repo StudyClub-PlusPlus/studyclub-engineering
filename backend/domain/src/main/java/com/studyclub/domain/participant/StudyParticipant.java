@@ -15,6 +15,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -40,6 +41,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StudyParticipant extends BaseEntity {
+
+    /** 스터디가 끝날 때 완주로 넘어가는 상태. 쉬는 중(PAUSED)은 기획이 정하기 전까지 그대로 둔다 (지금은 PAUSED 로 바꾸는 경로가 없다). */
+    public static final Set<ParticipantStatus> COMPLETABLE_STATUSES =
+            Set.of(ParticipantStatus.ACTIVE);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -144,6 +149,21 @@ public class StudyParticipant extends BaseEntity {
             throw new BusinessException(ErrorCode.PARTICIPANT_NOT_ACTIVE);
         }
         markWithdrawn(now);
+        return true;
+    }
+
+    /**
+     * 완주 — 끝난 스터디의 명부 행을 {@code COMPLETED} 로 바꾼다 (specs/study-participant/spec.md 「완주」). 스터디가 끝났는지는
+     * 부르는 서비스가 스터디 행을 잠그고 확인한다. {@link #COMPLETABLE_STATUSES} 밖의 행은 그대로 둔다 — 중단 · 탈퇴한 사람은 완주가 아니고,
+     * 이미 완주한 행을 다시 바꾸면 완주 이벤트가 두 번 난다. {@code leftAt} 은 비워 둔다 — 출석률 분모를 스터디 끝까지 그대로 센다.
+     *
+     * @return 이번에 바뀌었으면 true
+     */
+    public boolean complete() {
+        if (!COMPLETABLE_STATUSES.contains(status)) {
+            return false;
+        }
+        this.status = ParticipantStatus.COMPLETED;
         return true;
     }
 

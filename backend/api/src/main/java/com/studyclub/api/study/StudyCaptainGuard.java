@@ -29,16 +29,26 @@ public class StudyCaptainGuard {
 
     private static final List<ParticipantRole> NAVIGATOR_ROLES = List.of(ParticipantRole.LEADER);
 
-    // 참여 중단(WITHDRAWN)만 뺀다 — 완주자도 지난 자료는 본다
-    private static final List<ParticipantStatus> LINK_VIEWER_STATUSES =
+    /**
+     * 분반의 활성 명부 — 쉬는 중(PAUSED)도 그 분반 사람이다. 공지 받는 사람 · 발표자 후보 · 새 회차의 출석 행처럼 앞으로의 일에 끼는 사람을 고를 때 쓴다.
+     * 완주(COMPLETED)는 끝난 스터디에만 있어 넣지 않는다.
+     */
+    public static final List<ParticipantStatus> ROSTER_STATUSES =
+            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+
+    /** 그 스터디를 보는 참여자 — 참여 중단 · 탈퇴만 뺀다. 완주한 사람도 끝난 스터디의 일정 · 출석부 · 회고 · 자료 링크를 계속 본다. */
+    public static final List<ParticipantStatus> VIEWER_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,
                     ParticipantStatus.PAUSED,
                     ParticipantStatus.COMPLETED);
 
-    /** 분반의 활성 명부 — 쉬는 중(PAUSED)도 그 분반 사람이다. */
-    public static final List<ParticipantStatus> ROSTER_STATUSES =
-            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    /** 네비게이터 권한을 주는 명부 행 — 완주한 네비게이터도 끝난 스터디의 출석 · 일정을 고친다. */
+    public static final List<ParticipantStatus> NAVIGATOR_STATUSES =
+            List.of(
+                    ParticipantStatus.ACTIVE,
+                    ParticipantStatus.PAUSED,
+                    ParticipantStatus.COMPLETED);
 
     private final AccountRepository accountRepository;
     private final StudyParticipantRepository studyParticipantRepository;
@@ -65,7 +75,7 @@ public class StudyCaptainGuard {
         if (account(accountId).getSystemRole() == SystemRole.ADMIN) {
             return;
         }
-        if (!isActiveNavigatorOfStudy(accountId, studyId)) {
+        if (!isNavigatorOfStudy(accountId, studyId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
@@ -87,15 +97,16 @@ public class StudyCaptainGuard {
         if (account(accountId).getSystemRole() == SystemRole.ADMIN) {
             return;
         }
-        if (!isActiveNavigatorOfGroup(accountId, studyGroupId)) {
+        if (!isNavigatorOfGroup(accountId, studyGroupId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
 
     /**
-     * 출석부에서 참여 중단 — <b>담당 캡틴</b>({@code STUDY.OWNER_CAPTAIN_ID}, NULL 이면 캡틴 누구나)이거나 <b>그 분반의 살아 있는
-     * 네비게이터</b>. 크루로 참여한 다른 캡틴은 막는다 — 출석 쓰기 가드({@link #assertCaptainOrNavigatorOfGroup})는 ADMIN 이면
-     * 누구나 통과시키므로 쓰지 않는다 (specs/study-participant/spec.md 권한).
+     * 출석부에서 참여 중단 — <b>담당 캡틴</b>({@code STUDY.OWNER_CAPTAIN_ID}, NULL 이면 캡틴 누구나)이거나 <b>그 분반의
+     * 네비게이터</b>({@link #NAVIGATOR_STATUSES}). 크루로 참여한 다른 캡틴은 막는다 — 출석 쓰기 가드({@link
+     * #assertCaptainOrNavigatorOfGroup})는 ADMIN 이면 누구나 통과시키므로 쓰지 않는다
+     * (specs/study-participant/spec.md 권한).
      *
      * @return 담당 캡틴이면 true, 네비게이터면 false — 네비게이터는 같은 분반의 행만 중단할 수 있다
      */
@@ -108,7 +119,7 @@ public class StudyCaptainGuard {
                 studyParticipantRepository
                         .findByStudyGroupIdAndAccountId(studyGroupId, accountId)
                         .filter(p -> p.getParticipantRole() == ParticipantRole.LEADER)
-                        .filter(p -> ROSTER_STATUSES.contains(p.getStatus()))
+                        .filter(p -> NAVIGATOR_STATUSES.contains(p.getStatus()))
                         .isPresent();
         if (!navigator) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
@@ -139,8 +150,7 @@ public class StudyCaptainGuard {
      */
     public boolean canEditGroup(Long accountId, Long ownerCaptainId, Long studyGroupId) {
         account(accountId);
-        return accountId.equals(ownerCaptainId)
-                || isActiveNavigatorOfGroup(accountId, studyGroupId);
+        return accountId.equals(ownerCaptainId) || isNavigatorOfGroup(accountId, studyGroupId);
     }
 
     public void assertCanEditGroup(
@@ -151,9 +161,9 @@ public class StudyCaptainGuard {
     }
 
     /**
-     * 「스터디 일정」 보기 — 고칠 수 있는 사람이거나 <b>그 스터디</b>의 활성 참여자(ACTIVE·PAUSED). 크루 · 네비게이터도 캡틴처럼 같은 스터디의 다른
-     * 반을 본다 — 보기만 하고 고치기는 {@link #canEditGroup} 그대로다. 참여를 중단한 사람은 들어오지 못한다. 분반이 이 스터디 소속인지는 부르는 쪽이
-     * 먼저 확인한다.
+     * 「스터디 일정」 보기 — 고칠 수 있는 사람이거나 <b>그 스터디</b>의 참여자({@link #VIEWER_STATUSES}). 크루 · 네비게이터도 캡틴처럼 같은
+     * 스터디의 다른 반을 본다 — 보기만 하고 고치기는 {@link #canEditGroup} 그대로다. 참여를 중단한 사람은 들어오지 못한다. 분반이 이 스터디 소속인지는
+     * 부르는 쪽이 먼저 확인한다.
      *
      * @return 고칠 수 있으면 true
      */
@@ -162,15 +172,16 @@ public class StudyCaptainGuard {
         if (canEditGroup(accountId, ownerCaptainId, studyGroupId)) {
             return true;
         }
-        if (!isActiveMemberOfStudy(accountId, studyId)) {
+        if (!isViewerOfStudy(accountId, studyId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
         return false;
     }
 
     /**
-     * 분반 출석부 보기 — 위 {@link #assertCaptainOrNavigatorOfGroup} 에 더해 <b>그 분반의 활성 참여자</b>도 본다. 크루는 내 분반
-     * 전원의 출석을 보기만 한다 (specs/study-meeting/spec.md 구현 메모). 다른 분반은 403.
+     * 분반 출석부 보기 — 위 {@link #assertCaptainOrNavigatorOfGroup} 에 더해 <b>그 분반의 참여자</b>({@link
+     * #VIEWER_STATUSES})도 본다. 크루는 내 분반 전원의 출석을 보기만 한다 (specs/study-meeting/spec.md 구현 메모). 다른 분반은
+     * 403.
      */
     public void assertCaptainNavigatorOrMemberOfGroup(
             Long accountId, Long studyId, Long studyGroupId, String message) {
@@ -178,7 +189,7 @@ public class StudyCaptainGuard {
                 accountId != null
                         && studyParticipantRepository
                                 .findByStudyGroupIdAndAccountId(studyGroupId, accountId)
-                                .filter(p -> ROSTER_STATUSES.contains(p.getStatus()))
+                                .filter(p -> VIEWER_STATUSES.contains(p.getStatus()))
                                 .filter(p -> studyId.equals(p.getStudyId()))
                                 .isPresent();
         if (member) {
@@ -188,8 +199,8 @@ public class StudyCaptainGuard {
     }
 
     /**
-     * 출석부 보기 — 캡틴 · 그 분반 네비게이터에 더해 <b>그 스터디</b>의 활성 참여자도 본다. 크루 · 네비게이터는 같은 스터디의 다른 반 출석도 보기만 한다.
-     * 다른 스터디의 분반이면 400.
+     * 출석부 보기 — 캡틴 · 그 분반 네비게이터에 더해 <b>그 스터디</b>의 참여자({@link #VIEWER_STATUSES})도 본다. 크루 · 네비게이터는 같은
+     * 스터디의 다른 반 출석도 보기만 한다. 다른 스터디의 분반이면 400.
      */
     public void assertCaptainNavigatorOrMemberOfStudy(
             Long accountId, Long studyId, Long studyGroupId, String message) {
@@ -198,7 +209,7 @@ public class StudyCaptainGuard {
                         .findById(studyGroupId)
                         .filter(group -> studyId.equals(group.getStudyId()))
                         .isPresent()
-                && isActiveMemberOfStudy(accountId, studyId)) {
+                && isViewerOfStudy(accountId, studyId)) {
             return;
         }
         assertCaptainOrNavigatorOfGroup(accountId, studyId, studyGroupId, message);
@@ -214,30 +225,30 @@ public class StudyCaptainGuard {
                 .map(
                         account ->
                                 account.getSystemRole() == SystemRole.ADMIN
-                                        || isActiveNavigatorOfStudy(accountId, studyId))
+                                        || isNavigatorOfStudy(accountId, studyId))
                 .orElse(false);
     }
 
     /*
-     * 네비게이터 권한은 살아 있는 명부 행(ACTIVE · PAUSED)의 LEADER 에만 준다. 백오피스에서 담당 캡틴이 네비게이터를 중단시키면 그 행은
+     * 네비게이터 권한은 NAVIGATOR_STATUSES 인 명부 행의 LEADER 에만 준다. 백오피스에서 담당 캡틴이 네비게이터를 중단시키면 그 행은
      * WITHDRAWN · LEADER 로 남는다 — 역할을 MEMBER 로 내리지 않는 것은 중단 직전 역할을 withdrawn 이벤트가 실어야 하기 때문이다 (DSC-06
      * 네비게이터 role 회수). 그래서 역할만 보지 않고 상태도 본다.
      */
-    private boolean isActiveNavigatorOfStudy(Long accountId, Long studyId) {
+    private boolean isNavigatorOfStudy(Long accountId, Long studyId) {
         return studyParticipantRepository
                 .existsByStudyIdAndAccountIdAndParticipantRoleInAndStatusIn(
-                        studyId, accountId, NAVIGATOR_ROLES, ROSTER_STATUSES);
+                        studyId, accountId, NAVIGATOR_ROLES, NAVIGATOR_STATUSES);
     }
 
-    private boolean isActiveMemberOfStudy(Long accountId, Long studyId) {
+    private boolean isViewerOfStudy(Long accountId, Long studyId) {
         return studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                studyId, accountId, ROSTER_STATUSES);
+                studyId, accountId, VIEWER_STATUSES);
     }
 
-    private boolean isActiveNavigatorOfGroup(Long accountId, Long studyGroupId) {
+    private boolean isNavigatorOfGroup(Long accountId, Long studyGroupId) {
         return studyParticipantRepository
                 .existsByStudyGroupIdAndAccountIdAndParticipantRoleInAndStatusIn(
-                        studyGroupId, accountId, NAVIGATOR_ROLES, ROSTER_STATUSES);
+                        studyGroupId, accountId, NAVIGATOR_ROLES, NAVIGATOR_STATUSES);
     }
 
     /**
@@ -250,7 +261,7 @@ public class StudyCaptainGuard {
             return false;
         }
         return studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                        studyId, accountId, LINK_VIEWER_STATUSES)
+                        studyId, accountId, VIEWER_STATUSES)
                 || accountRepository
                         .findById(accountId)
                         .map(account -> account.getSystemRole() == SystemRole.ADMIN)

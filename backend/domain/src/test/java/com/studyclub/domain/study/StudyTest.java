@@ -269,6 +269,24 @@ class StudyTest {
     }
 
     @Test
+    @DisplayName("신청 가능: 끝난 스터디(END_AT 경과)는 마감 · 정원이 비어 있어도 불가 — 완주 전환으로 ACTIVE 가 줄어도 다시 열리지 않는다")
+    void canApply_endedStudy() {
+        Instant now = Instant.parse("2026-09-01T00:00:00Z");
+
+        assertThat(
+                        phased(StudyStatus.OPEN, now.minusSeconds(86400 * 30), now.minusSeconds(1))
+                                .canApply(0, null, null, now))
+                .isFalse();
+        assertThat(
+                        phased(
+                                        StudyStatus.OPEN,
+                                        now.plusSeconds(86400),
+                                        now.plusSeconds(86400 * 30))
+                                .canApply(0, null, null, now))
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("주소: 빈 문자열·공백은 null 로 저장하고, 앞뒤 공백은 자른다")
     void changeLinks_blankBecomesNull() {
         var study = getStudy(StudyStatus.OPEN);
