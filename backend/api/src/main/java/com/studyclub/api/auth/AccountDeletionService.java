@@ -2,6 +2,8 @@ package com.studyclub.api.auth;
 
 import com.studyclub.api.analytics.AnalyticsPrivacyService;
 import com.studyclub.api.audit.AdminAuditRecorder;
+import com.studyclub.api.calendar.GoogleCalendarOAuthClient;
+import com.studyclub.api.calendar.TokenCipher;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
@@ -21,6 +23,8 @@ import com.studyclub.domain.application.StudyApplication;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.audit.AdminAuditLog;
 import com.studyclub.domain.bookmark.StudyBookmarkRepository;
+import com.studyclub.domain.calendar.CalendarConnectionRepository;
+import com.studyclub.domain.calendar.CalendarEventLinkRepository;
 import com.studyclub.domain.event.ClubEventRepository;
 import com.studyclub.domain.event.registration.ClubEventRegistrationRepository;
 import com.studyclub.domain.feedback.FeedbackImageRepository;
@@ -105,6 +109,10 @@ public class AccountDeletionService {
     private final AnalyticsPrivacyService analyticsPrivacy;
     private final ClubEventRepository clubEventRepository;
     private final ClubEventRegistrationRepository clubEventRegistrationRepository;
+    private final CalendarConnectionRepository calendarConnectionRepository;
+    private final CalendarEventLinkRepository calendarEventLinkRepository;
+    private final TokenCipher tokenCipher;
+    private final GoogleCalendarOAuthClient googleCalendarOAuthClient;
 
     @Transactional
     public void deleteAccount(Long accountId, LeaveReason reason) {
@@ -130,6 +138,8 @@ public class AccountDeletionService {
         // 취소한다. 외부 호출 동안 CLUB_EVENT 행 잠금을 잡고 있으면 같은 행사의 다른 회원 신청이 기다린다. 계정 잠금이 이미 앞에 있어
         // 잠금 순서(계정 → 행사)는 그대로다 (specs/event-registration/spec.md 「탈퇴할 때」, P3, PR #516 리뷰).
         cancelEventRegistrations(accountId);
+
+        deleteCalendarConnection(accountId);
 
         // 로그인 수단 파기 — 이 삭제가 빠지면 재가입 시 UNIQUE(ISSUER, PROVIDER_ACCOUNT_ID) 에 걸린다.
         accountIdentityRepository.deleteByAccountId(accountId);
@@ -327,5 +337,23 @@ public class AccountDeletionService {
                 notification.cancel();
             }
         }
+    }
+
+    private void deleteCalendarConnection(Long accountId) {
+        calendarConnectionRepository
+                .findByAccountId(accountId)
+                .ifPresent(
+                        connection -> {
+                            String refresh =
+                                    tokenCipher.isConfigured()
+                                            ? tokenCipher.decrypt(connection.getRefreshTokenEnc())
+                                            : null;
+                            calendarEventLinkRepository.deleteByCalendarConnectionId(
+                                    connection.getId());
+                            calendarConnectionRepository.delete(connection);
+                            if (refresh != null) {
+                                googleCalendarOAuthClient.revokeWithinTimeout(refresh);
+                            }
+                        });
     }
 }

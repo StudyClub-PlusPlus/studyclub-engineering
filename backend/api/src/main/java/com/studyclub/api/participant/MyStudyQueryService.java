@@ -160,7 +160,8 @@ public class MyStudyQueryService {
     }
 
     // PAUSED 의 탭은 미정이라 확정 전까지 ACTIVE 와 같이 날짜로 나눈다 (spec 미확정)
-    static MyStudyRelation relation(ParticipantStatus status, Instant studyStartAt, Instant now) {
+    public static MyStudyRelation relation(
+            ParticipantStatus status, Instant studyStartAt, Instant now) {
         return switch (status) {
             case COMPLETED -> MyStudyRelation.COMPLETED;
             // 이 쿼리는 호출자 본인(accountId=me)의 명부만 보므로 DELETED(회원 탈퇴)는 실제로는 나올 수
