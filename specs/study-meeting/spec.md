@@ -83,10 +83,10 @@ PRD 「4. 미확정」 을 아래로 닫는다. 1~6 · 9~12 는 기획(세은님
 **고치기**(추가 · 수정 · 삭제 · 규칙 저장):
 
 1. 그 스터디의 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID = 나`) → 통과. **다른 ADMIN 은 통과하지 않는다** — 참여했으면 아래 크루 판정을 따른다
-2. `STUDY_PARTICIPANT` 에 `(STUDY_GROUP_ID = 대상 분반, ACCOUNT_ID = 나, PARTICIPANT_ROLE = LEADER)` 행이 있으면 통과
+2. `STUDY_PARTICIPANT` 에 `(STUDY_GROUP_ID = 대상 분반, ACCOUNT_ID = 나, PARTICIPANT_ROLE = LEADER, STATUS IN (ACTIVE, PAUSED, COMPLETED))` 행이 있으면 통과 — 참여 중단(`WITHDRAWN`)한 네비게이터는 빠지고, 완주한 네비게이터는 끝난 스터디에서도 고친다 (`StudyCaptainGuard.NAVIGATOR_STATUSES`, 2026-12-05)
 3. 그 밖 → 403
 
-**보기**(목록 GET): 위 1·2 이거나, **그 스터디**에 내 활성 명부 행(`STATUS IN (ACTIVE, PAUSED)`)이 있으면 통과 — 크루 · 네비게이터도 같은 스터디의 다른 반 일정을 캡틴처럼 본다. 보기만 하고 `canEdit` 은 위 1·2 그대로다 (2026-11-29). 그 밖 → 403
+**보기**(목록 GET): 위 1·2 이거나, **그 스터디**에 내 명부 행(`STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 끝난 스터디의 완주자도 본다, 2026-12-05)이 있으면 통과 — 크루 · 네비게이터도 같은 스터디의 다른 반 일정을 캡틴처럼 본다. 보기만 하고 `canEdit` 은 위 1·2 그대로다 (2026-11-29). 그 밖 → 403
 
 **발표 신청·취소**: 그 분반에 내 활성 명부 행이 있어야 한다. **캡틴 우회 없음** — 발표자 칸에 넣을 명부 행이 없으면 신청할 수 없다. 명부에 없는 (만든) 캡틴은 회차 수정(PUT)으로 지정한다.
 
@@ -139,7 +139,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 
 | 이름 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| studyGroupId | Long | N | 분반 ID. 없으면 이 스터디에서 내 활성 명부 행(`STUDY_PARTICIPANT STATUS IN (ACTIVE, PAUSED)`, 역할 무관)이 속한 분반 — 한 기수 안 활성 소속은 하나. 반 이동 후 이전 WITHDRAWN 행은 무시된다. 명부에 없는 캡틴은 필수 → 없으면 400. 정한 분반에 대해 권한 판정은 그대로 한다 |
+| studyGroupId | Long | N | 분반 ID. 없으면 이 스터디에서 내 명부 행(`STUDY_PARTICIPANT STATUS IN (ACTIVE, PAUSED, COMPLETED)`, 역할 무관)이 속한 분반 — 한 기수 안 활성 소속은 하나. 반 이동 후 이전 WITHDRAWN 행은 무시된다. 명부에 없는 캡틴은 필수 → 없으면 400. 정한 분반에 대해 권한 판정은 그대로 한다 |
 
 ### Request Body
 
@@ -194,19 +194,19 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | studyGroup.timezone | String | N | IANA. 화면 시각 기준. 비어 있으면 `Asia/Seoul` | STUDY_GROUP.TIMEZONE |
 | studyGroup.startTime | String | Y | 분반 정규 시작 시각, 분반 시간대의 현지 `HH:mm`. 추가 창 시작 시각 기본값(PRD 7-2). `START_AT` 이 비어 있으면 null | 계산: `STUDY_GROUP.START_AT` 을 분반 시간대로 바꾼 시각 |
 | meetings | Array | N | `scheduledAt` 오름차순. 없으면 `[]` | STUDY_MEETING (`STUDY_GROUP_ID` = 분반) |
-| studyGroup.navigatorName | String | Y | 시트 머리의 「네비게이터」. 2명 이상이면 `", "` 로 이음. 없으면 null | STUDY_PARTICIPANT(LEADER, 활성) → ACCOUNT 닉네임, 가입 순 |
+| studyGroup.navigatorName | String | Y | 시트 머리의 「네비게이터」. 2명 이상이면 `", "` 로 이음. 없으면 null | STUDY_PARTICIPANT(LEADER, `ACTIVE` · `PAUSED` · `COMPLETED`) → ACCOUNT 닉네임, 가입 순 |
 | studyGroup.daysOfWeek | String[] | Y | 반 정기 요일. `mon`…`sun` 소문자. 미정이면 null | STUDY_GROUP.DAYS_OF_WEEK |
 | studyGroup.rules | String | Y | 스터디 규칙. 없으면 null | STUDY_GROUP.RULES |
 | study.discordChannelUrl | String | Y | 정보 카드 「디스코드」 버튼. 완주한 참여자는 클럽 로비 초대. 없으면 null — 버튼을 두지 않는다 | STUDY.DISCORD_CHANNEL_URL |
 | study.driveUrl | String | Y | 정보 카드 「자료실」 버튼. 없으면 null | STUDY.DRIVE_URL |
-| me.participantId | Long | Y | 내 명부 행. 명부에 없는 캡틴은 null | STUDY_PARTICIPANT.ID |
+| me.participantId | Long | Y | 내 명부 행(`ACTIVE` · `PAUSED` · `COMPLETED`). 명부에 없는 캡틴은 null | STUDY_PARTICIPANT.ID |
 | me.canEdit | Boolean | N | true 면 네비게이터·캡틴 — 화면이 표를 고칠 수 있게 연다 | 계산: 위 「권한 판정」 고치기 |
 | groups | Array | N | 반 고르기 — 이 스터디의 반 전부 `{ id, name }`, ID 순. 화면은 반이 둘 이상이면 일정 · 출석 탭 위에 반 고르기를 둔다 (내 반이 기본) | STUDY_GROUP (`STUDY_ID` = 이 스터디) |
 | participants | Array | N | 발표자 드롭다운 후보. 그 분반 활성 참여자, 이름순. `name` 은 디스코드 닉네임이 없는 계정에서 null — 화면은 「(알 수 없음)」 | STUDY_PARTICIPANT `STATUS IN (ACTIVE, PAUSED)` |
 | meetings[].id | Long | N | | STUDY_MEETING.ID |
 | meetings[].type | String | N | `KICKOFF` · `REGULAR` | STUDY_MEETING.MEETING_TYPE |
 | meetings[].number | Int | N | 회차 번호. 킥오프는 0 | 계산: 정규 회차를 `SCHEDULED_AT` 오름차순으로 센 순번 (1부터) |
-| meetings[].presenter1 · presenter2 | Object | Y | `{ participantId, name, active }`. 비었으면 null. 킥오프는 늘 null. `active=false` 면 참여를 중단한 사람 — 화면은 「이름 (참여 종료)」. `name` 은 null 가능 — 반 이동 등으로 현 명부에 없을 때; 화면은 「(알 수 없음)」 | STUDY_MEETING.PRESENTER1·2_PARTICIPANT_ID → STUDY_PARTICIPANT |
+| meetings[].presenter1 · presenter2 | Object | Y | `{ participantId, name, active }`. 비었으면 null. 킥오프는 늘 null. `active=false` 면 참여를 중단한 사람 — 화면은 「이름 (참여 종료)」. 완주(`COMPLETED`)한 사람은 `true`. `name` 은 null 가능 — 반 이동 등으로 현 명부에 없을 때; 화면은 「(알 수 없음)」 | STUDY_MEETING.PRESENTER1·2_PARTICIPANT_ID → STUDY_PARTICIPANT |
 | study.id · study.title | Long · String | N | 지면 머리의 스터디 이름 | STUDY.ID · STUDY.TITLE |
 | meetings[].scheduledAt | String | N | UTC ISO 8601 | STUDY_MEETING.SCHEDULED_AT |
 | meetings[].title | String | Y | 없으면 null — 화면은 「—」 | STUDY_MEETING.TITLE |
@@ -219,7 +219,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | 401 | UNAUTHORIZED | 토큰 없음 |
 | 400 | INVALID_INPUT | `studyGroupId` 가 없는데 이 스터디 명부에 내가 없음 (캡틴 등) |
 | 400 | INVALID_INPUT | `studyGroupId` 가 이 스터디 소속이 아님 |
-| 403 | FORBIDDEN | 그 스터디 활성 참여자도 담당 캡틴도 아님 |
+| 403 | FORBIDDEN | 그 스터디 참여자(`ACTIVE` · `PAUSED` · `COMPLETED`)도 담당 캡틴도 아님 |
 | 404 | NOT_FOUND | 없는 `studyId` · 없는 `studyGroupId` |
 
 ### 프론트엔드 사용처

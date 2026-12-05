@@ -43,6 +43,9 @@
 - 클럽 기수는 네비게이터 첫 미팅 등록 · 종료 처리를 기다리지 않는다
 - `COHORT_MONTH` 1일 0시: `OPEN → ONGOING`
 - 다음 달 1일 0시: `ONGOING → ENDED` · 참여자 `ACTIVE → COMPLETED`
+  - 참여자 전환은 **스터디와 같은 공통 전환**이 맡는다 ([study-participant 「완주」](../study-participant/spec.md#완주-active--completed), 2026-12-05). `END_AT` 이 지나면 1분 안에 명부의 `ACTIVE` 행을 `COMPLETED` 로 바꾸고 행마다 `study_participant.completed` 를 낸다. 클럽 전용 배치를 따로 두지 않는다
+  - 그래서 클럽 기수의 **`END_AT` 은 다음 달 1일 0시(KST)** 여야 한다. 말일 0시로 두면 마지막 날 하루 일찍 완주로 넘어간다
+  - 기수 상태(`OPEN → ONGOING → ENDED`) 배치는 아직 없다 (ST-021). 참여자 전환은 저장된 상태가 아니라 `END_AT` 경과로 판정하므로 그 배치를 기다리지 않는다
 - 클럽 기수에는 `CLOSED` 전이가 없다 — 디스코드 채널을 다음 기수가 이어 쓴다
 
 ---
@@ -62,16 +65,16 @@
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이번 기수 `ACTIVE` 참여자 수 이상 |
+| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이어서 참여할 사람 수(이번 기수 `ACTIVE` · `COMPLETED`) 이상 |
 
-이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` 참여자 전원이다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다.
+이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` · `COMPLETED` 참여자 전원이다. 이번 기수가 끝나면(`END_AT` 경과) `ACTIVE` 가 1분 안에 `COMPLETED` 로 넘어간다. 버튼은 진행 중인 기수에만 열리지만([PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md)), 대화상자를 연 채 `END_AT` 이 지나거나 API 를 바로 부르면 끝난 기수에서 만들어진다. 둘을 함께 세야 이때도 같은 사람이 넘어간다 (2026-12-05). 참여 중단(`WITHDRAWN`) · 탈퇴(`DELETED`) · 쉬는 중(`PAUSED`)은 넘어가지 않는다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다. 끝난 기수에서는 참여 중단이 `409 STUDY_ENDED` 이므로, 끝난 뒤에 만들었으면 다음 기수에서 중단한다.
 
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 말일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
-4. 이번 기수의 `ACTIVE` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
+4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
 
