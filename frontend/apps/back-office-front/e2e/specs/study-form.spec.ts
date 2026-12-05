@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 
 test('진행 시작일이 모집 마감일보다 빠르면 등록을 막는다', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-11-01T12:00:00'));
   await context.route('**/api/admin/study-programs?*', (route) => route.fulfill({ json: { items: [] } }));
   let createRequests = 0;
   page.on('request', (request) => {
@@ -28,7 +29,7 @@ test('진행 시작일이 모집 마감일보다 빠르면 등록을 막는다',
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
   await startAt.fill('2026-11-09');
-  await page.getByRole('button', { name: '등록', exact: true }).click();
+  await page.getByRole('button', { name: '미공개로 등록', exact: true }).click();
 
   await expect(page.getByText('진행 시작일은 모집 마감일보다 빠를 수 없어요.')).toBeVisible();
   await expect(startAt).toHaveAttribute('aria-invalid', 'true');

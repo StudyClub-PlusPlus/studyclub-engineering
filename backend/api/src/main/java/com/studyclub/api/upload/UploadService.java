@@ -284,6 +284,83 @@ public class UploadService {
         }
     }
 
+    public StorageObject prepareStudyThumbnail(String url, Long accountId) {
+        if (url == null || url.isBlank()) return null;
+        for (ObjectStorage sourceStorage : storages) {
+            Optional<String> sourceKey = sourceStorage.keyFromUrl(url);
+            if (sourceKey.isEmpty()) continue;
+            StorageObject original =
+                    repository
+                            .findByObjectKey(sourceKey.get())
+                            .filter(
+                                    object ->
+                                            object.getPurpose() == StoragePurpose.STUDY_THUMBNAIL
+                                                    && object.getStatus()
+                                                            == StorageObjectStatus.ATTACHED)
+                            .orElseThrow(
+                                    () ->
+                                            new BusinessException(
+                                                    ErrorCode.NOT_FOUND, "원본 썸네일을 찾을 수 없습니다."));
+            byte[] bytes;
+            try (var stream = sourceStorage.open(sourceKey.get())) {
+                bytes = stream.readAllBytes();
+            } catch (java.io.IOException e) {
+                throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR, "원본 썸네일을 읽을 수 없습니다.");
+            }
+            ObjectStorage destination = activeStorage();
+            String key =
+                    StoragePurpose.STUDY_THUMBNAIL.folder()
+                            + "/"
+                            + UUID.randomUUID()
+                            + sourceKey.get().substring(sourceKey.get().lastIndexOf('.'));
+            // PENDING 행은 복제 트랜잭션이 실패해도 정리 배치가 찾을 수 있어야 한다.
+            StorageObject copy =
+                    newTransaction.execute(
+                            status ->
+                                    repository.save(
+                                            new StorageObject(
+                                                    accountId,
+                                                    StoragePurpose.STUDY_THUMBNAIL,
+                                                    destination.provider(),
+                                                    key,
+                                                    original.getContentType(),
+                                                    bytes.length)));
+            try {
+                destination.put(key, bytes, original.getContentType());
+            } catch (RuntimeException e) {
+                discardPendingStudyThumbnail(copy);
+                throw e;
+            }
+            return copy;
+        }
+        throw new BusinessException(ErrorCode.INVALID_INPUT, "관리 저장소의 썸네일만 복제할 수 있습니다.");
+    }
+
+    public void discardPendingStudyThumbnail(StorageObject prepared) {
+        try {
+            StorageObject pending =
+                    newTransaction.execute(
+                            status ->
+                                    repository
+                                            .findByObjectKey(prepared.getObjectKey())
+                                            .orElseGet(
+                                                    () ->
+                                                            repository.save(
+                                                                    new StorageObject(
+                                                                            prepared.getAccountId(),
+                                                                            prepared.getPurpose(),
+                                                                            prepared.getProvider(),
+                                                                            prepared.getObjectKey(),
+                                                                            prepared
+                                                                                    .getContentType(),
+                                                                            prepared.getSize()))));
+            if (pending != null && pending.getStatus() != StorageObjectStatus.ATTACHED)
+                deleteQuietly(pending);
+        } catch (RuntimeException e) {
+            log.warn("복제 썸네일 정리 실패 key={}", prepared.getObjectKey(), e);
+        }
+    }
+
     private void deleteFileQuietly(ObjectStorage storage, String key) {
         try {
             storage.delete(key);

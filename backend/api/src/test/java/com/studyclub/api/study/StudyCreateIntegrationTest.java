@@ -18,6 +18,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -50,6 +52,142 @@ class StudyCreateIntegrationTest {
         rest.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
         Timestamp now = Timestamp.from(Instant.now());
         insertAccountIfAbsent(ADMIN_ID, "admin-create-study@example.test", SystemRole.ADMIN, now);
+    }
+
+    @Test
+    void rejectsUnreadableStoredQuestionsWithoutLeavingNewStudy() {
+        var body =
+                new HashMap<String, Object>(
+                        Map.of("title", "원본", "oneLineSummary", "소개", "category", "DATA"));
+        var created =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        var path = created.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'ENDED', APPLICATION_FORM = ? WHERE ID = ?",
+                "[null]",
+                sourceId);
+        long studies = studyRepository.count();
+        long programs = studyProgramRepository.count();
+        body.put("sourceStudyId", sourceId);
+        body.put("recruitDeadline", Instant.now().plusSeconds(86400).toString());
+        var copy =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copy.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(studyRepository.count()).isEqualTo(studies);
+        assertThat(studyProgramRepository.count()).isEqualTo(programs);
+    }
+
+    @Test
+    void preservesLegacyArrayQuestionOrderAndDefinitions() {
+        Map<String, Object> body =
+                new HashMap<>(Map.of("title", "배열 원본", "oneLineSummary", "소개", "category", "DATA"));
+        var source =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        String sourcePath = source.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(sourcePath.substring(sourcePath.lastIndexOf('/') + 1));
+        String questions =
+                """
+                [{"id":"choice","type":"RADIO","label":"선택","required":true,"options":["A","B"]},
+                 {"id":"reason","type":"TEXTAREA","label":"이유","required":false}]
+                """;
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'ENDED', APPLICATION_FORM = ? WHERE ID = ?",
+                questions,
+                sourceId);
+
+        body.put("sourceStudyId", sourceId);
+        body.put("recruitDeadline", Instant.now().plusSeconds(86_400).toString());
+        var copied =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String copyPath = copied.getHeaders().getLocation().getPath();
+        long copyId = Long.parseLong(copyPath.substring(copyPath.lastIndexOf('/') + 1));
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        assertThat(
+                        mapper.readTree(
+                                        studyRepository
+                                                .findById(copyId)
+                                                .orElseThrow()
+                                                .getApplicationForm())
+                                .get("questions"))
+                .isEqualTo(mapper.readTree(questions));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ENDED", "CLOSED"})
+    void copiesOnlyQuestionsAndRequiresDeadlineForCopy(String sourceStatus) {
+        var source =
+                rest.postForEntity(
+                        "/api/admin/studies",
+                        authenticated(
+                                ADMIN_ID,
+                                Map.of(
+                                        "title",
+                                        "종료 원본",
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA")),
+                        Void.class);
+        var path = source.getHeaders().getLocation().getPath();
+        long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = ?, APPLICATION_FORM = ? WHERE ID = ?",
+                sourceStatus,
+                """
+                {"title":"원본 폼","description":"원본 설명","questions":[{"id":"reason","label":"지원 동기","type":"TEXTAREA","required":true}]}
+                """,
+                sourceId);
+
+        Map<String, Object> body =
+                new HashMap<>(
+                        Map.of(
+                                "title",
+                                "종료 원본",
+                                "oneLineSummary",
+                                "새 소개",
+                                "category",
+                                "DATA",
+                                "sourceStudyId",
+                                sourceId));
+        var missing =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        var deadline = java.time.LocalDate.now().plusDays(3);
+        body.put("recruitDeadline", deadline.toString());
+        body.put("startAt", deadline.minusDays(1).toString());
+        var early =
+                rest.postForEntity(
+                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
+        assertThat(early.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(early.getBody()).contains("startAt");
+
+        body.put("startAt", deadline.toString());
+        long before = studyRepository.count();
+        body.put("expectedSourceThumbnailUrl", "/previous.png");
+        var changed =
+                rest.postForEntity(
+                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
+        assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(changed.getBody()).contains("STUDY_COPY_THUMBNAIL_CHANGED");
+        assertThat(studyRepository.count()).isEqualTo(before);
+
+        body.put("expectedSourceThumbnailUrl", "");
+        var copied =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        var copyPath = copied.getHeaders().getLocation().getPath();
+        var copy =
+                studyRepository
+                        .findById(Long.parseLong(copyPath.substring(copyPath.lastIndexOf('/') + 1)))
+                        .orElseThrow();
+        var original = studyRepository.findById(sourceId).orElseThrow();
+        assertThat(copy.getProgramId()).isNotEqualTo(original.getProgramId());
+        assertThat(copy.getStatus().name()).isEqualTo("DRAFT");
+        assertThat(copy.getApplicationForm()).contains("지원 동기").doesNotContain("원본 폼", "원본 설명");
+        assertThat(original.getApplicationForm()).contains("원본 폼");
     }
 
     @Test
