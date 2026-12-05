@@ -1,4 +1,4 @@
--- V75 — 구글 캘린더 연동 (specs/calendar/spec.md · docs/erd/CALENDAR_CONNECTION.md)
+-- V76 — 구글 캘린더 연동 (specs/calendar/spec.md · docs/erd/CALENDAR_CONNECTION.md)
 -- 계정당 연동 한 건. ACCOUNT 는 다른 애그리거트라 FK 없음. 시각은 UTC.
 CREATE TABLE CALENDAR_CONNECTION (
     ID                       BIGINT        NOT NULL AUTO_INCREMENT,
