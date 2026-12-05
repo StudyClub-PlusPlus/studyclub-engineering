@@ -22,7 +22,7 @@ import {
   type RetroErrors,
   type RetroMeeting,
 } from '@/features/meeting-retro/model';
-import { useMeetingRetros, useRetroStatus, useSaveMyRetro } from '@/features/meeting-retro/queries';
+import { useMeetingRetros, useRetroStatus, useRetroViewer, useSaveMyRetro } from '@/features/meeting-retro/queries';
 import type { RetroAnswers } from '@/features/meeting-retro/types';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { useStudyMeetings } from '@/features/schedule/queries';
@@ -44,8 +44,10 @@ export function RetroWriteForm({ meetingId }: { meetingId?: number }) {
   const writer = (meetingsQuery.data?.me.participantId ?? null) !== null;
   const fetchMine = writer && current?.mine === true;
   const listQuery = useMeetingRetros(studyId, fetchMine ? current.meetingId : undefined);
+  // 회고는 익명이라 목록에 작성자가 없다 — 내 회고는 뷰어 응답의 retroId 로 찾는다
+  const viewerQuery = useRetroViewer(studyId, fetchMine ? current.meetingId : undefined);
   const listHref = retroHref(locale, study.id, meetingId);
-  const initial = fetchMine ? myAnswers(listQuery.data, meetingsQuery.data?.me.participantId ?? null) : null;
+  const initial = fetchMine ? myAnswers(listQuery.data, viewerQuery.data) : null;
   // 명부에 없는 캡틴은 작성 버튼이 없다. 공유된 작성 주소로 들어오면 안내 화면 없이 그 회차의 회고 탭으로 돌려보낸다
   const offRoster = meetingsQuery.isSuccess && !writer;
 
@@ -54,7 +56,7 @@ export function RetroWriteForm({ meetingId }: { meetingId?: number }) {
   }, [offRoster, router, listHref]);
 
   if (offRoster) return null;
-  if (statusQuery.isPending || meetingsQuery.isPending || (fetchMine && listQuery.isPending)) {
+  if (statusQuery.isPending || meetingsQuery.isPending || (fetchMine && (listQuery.isPending || viewerQuery.isPending))) {
     return <p className='py-16 text-center type-body-sm text-fg-muted'>불러오는 중…</p>;
   }
 
