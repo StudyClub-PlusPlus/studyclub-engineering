@@ -1,0 +1,1044 @@
+# 회원 웹 알림 API Spec
+
+> ERD: 신규 [WEB_NOTIFICATION](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH_RECIPIENT](#데이터-모델) · [WEB_NOTIFICATION_READ_ALL](#데이터-모델) (구현 PR 에서 `docs/erd/` 에 추가). 참조: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [STUDY_NOTICE_RECIPIENT](../../docs/erd/STUDY_NOTICE_RECIPIENT.md) · [EVENT_MAIL](../../docs/erd/EVENT_MAIL.md) · [EVENT_MAIL_RECIPIENT](../../docs/erd/EVENT_MAIL_RECIPIENT.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> 생성일: 2026-12-05
+> 상태: 스펙작성중
+>
+> Story PRD:
+> - [크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. (ST-056)](../../01-planning/stories/crew-read-notifications/PRD.md)
+>
+> 정책 정본: [POL-0013 회원 웹 알림](../../01-planning/_registry/policies/POL-0013-web-notification.md) · 인수 기준: [acceptance.md (A01~A48)](../../01-planning/stories/crew-read-notifications/acceptance.md) · 결정 요약: [share 12-03](../../docs/share/2026-12-03-web-notification-policy.md) · 미확정 요약: [share 12-05](../../docs/share/2026-12-05-web-notification-spec-decisions.md)
+> 기준 프로토타입: playground `/proto/core/{locale}/my/notifications` (`frontend/apps/playground/src/proto/core/components/Notification*.tsx` · `proto/core/lib/notifications.ts` · `frontend/packages/mock/src/data/notifications.ts`)
+> 기획 PR: #587
+
+회원이 자기 알림함에서 스터디·행사·문의·계정·운영 소식을 확인하고, 원문 팝업이나 관련 화면으로 이동한다.
+기존 [notification](../notification/spec.md) 은 **이메일 템플릿·발송 이력(아웃박스) 전용**이고, 이 스펙은 그와 분리된 **웹 수신함** 저장 모델과 API 를 정한다. 이메일·디스코드 발송 종류나 횟수는 늘리지 않는다.
+
+이 문서는 백엔드 1명 · 프론트엔드 1명이 **이 문서만 보고** 병렬 구현할 수 있도록 응답 shape · 유형별 사실 스냅샷(`payload`) · 클릭 동작 · 에러 코드 · 인증 경계를 정본으로 고정한다. 정책 문장(무엇을 언제 누구에게)은 POL-0013 이 정본이고, 여기서는 그 문장을 기술 계약(필드 · 키 · 쿼리 조건)으로 옮긴다.
+
+## 목차
+
+- [엔드포인트 목록](#엔드포인트-목록)
+- [공통 규칙](#공통-규칙)
+- [내 알림 목록](#내-알림-목록)
+- [미읽음 개수](#미읽음-개수)
+- [알림 원문 조회](#알림-원문-조회)
+- [개별 읽음](#개별-읽음)
+- [모두 읽음](#모두-읽음)
+- [알림 유형 · 카테고리 · 사실 스냅샷 · 클릭 동작](#알림-유형--카테고리--사실-스냅샷--클릭-동작)
+- [문구 렌더링 (ko/en)](#문구-렌더링-koen)
+- [생성 규칙](#생성-규칙)
+- [유형별 발생 지점 · 수신 대상 · 발생 건 식별자](#유형별-발생-지점--수신-대상--발생-건-식별자)
+- [보관 · 탈퇴 · 출시](#보관--탈퇴--출시)
+- [데이터 모델](#데이터-모델)
+- [보안 · 개인정보](#보안--개인정보)
+- [퍼널·계측](#퍼널계측)
+- [테스트 기준 (A01~A48 대응)](#테스트-기준-a01a48-대응)
+- [결정 사항](#결정-사항)
+- [미확정](#미확정)
+
+## 엔드포인트 목록
+
+| Method | Path | 설명 | 인증 | 상태 |
+|--------|------|------|------|------|
+| GET | /api/me/notifications | 내 알림 목록: 커서 20건 · 읽음/종류 필터 · `snapshotAt` 고정 · `totalCount` · `unreadCount` · 판정 필드 | O (`@RequireOnboarding`) | 스펙작성중 |
+| GET | /api/me/notifications/unread-count | 헤더 배지·탭 복귀용 미읽음 수와 판정 필드 | O (`@RequireOnboarding`) | 스펙작성중 |
+| GET | /api/me/notifications/{notificationId}/content | 공지(`N01`)·행사 안내/취소 메일(`N19`·`N21`) 원문 | O (`@RequireOnboarding`) | 스펙작성중 |
+| PUT | /api/me/notifications/{notificationId}/read | 개별 읽음 (멱등, 최초 `readAt` 유지). `back-office-front` 의 `N24` 읽음도 이 경로 | O (`@RequireOnboarding`) | 스펙작성중 |
+| POST | /api/me/notifications/read-all | 모두 읽음: 실행 시점 고정 범위 · `Idempotency-Key` 재시도 멱등 | O (`@RequireOnboarding`) | 스펙작성중 |
+
+상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
+
+백오피스용 `/api/admin` 경로는 두지 않는다. 다섯 API 모두 **본인 수신함**만 다루는 사이트용 엔드포인트이고, 운영 콘솔(`back-office-front`)은 `N24` 읽음 한 가지를 위해 같은 `PUT …/read` 를 부른다 ([인증 경계](#n24-백오피스-읽음-호출-경계)). 알림을 만드는 API 는 없다. 생성은 서버 내부(도메인 이벤트 구독자 · 예약 처리기)만 한다.
+
+---
+
+## 공통 규칙
+
+- **성공 응답 래퍼 없음**, 에러는 `{ "errorCode", "errorMessage" }`. 시각은 UTC ISO 8601(`2026-12-05T10:00:00Z`), enum 은 대문자 문자열
+- **본인만**: 모든 요청은 JWT principal 의 `accountId` 의 알림만 다룬다. 요청에 계정 ID 를 받지 않는다. 남의 알림 ID 는 존재하지 않는 것과 같은 404 로 응답한다(존재 여부를 흘리지 않는다)
+- **기준 시각 `deliverAt`**: 알림의 정렬·90일 노출·1년 보관의 기준은 `WEB_NOTIFICATION.DELIVER_AT`(원래 발생 시각, `N14` 는 예약 시각)이다. 지연 생성·재처리로 늦게 만들어진 행도 `DELIVER_AT` 은 원래 값이라 노출 기간이 늘지 않는다. 응답의 `createdAt` 이 이 값이다
+- **노출 창(visible window)**: `deliverAt > 기준시각 − 90일` 이고 `deliverAt ≤ 기준시각` 이고 `expiresAt > 기준시각`. 정확히 90일이 되는 순간부터 제외한다(`>` 비교, A46). 기준시각은 목록이면 `snapshotAt`, 그 밖은 서버 `Instant.now()`
+- **역할 범위(role scope)**: 현재 `ACCOUNT.SYSTEM_ROLE = ADMIN` 이면 모든 카테고리, 아니면 `MANAGEMENT` 를 제외한다. 요청마다 DB 에서 다시 본다(JWT 에 역할이 없다, `AdminGuardInterceptor` 와 같은 방식). 판정 메서드는 하나: `NotificationVisibility.of(account, now)` → `categories()` · `includesManagement()`. 목록·개수·원문·읽음·모두 읽음이 모두 같은 메서드를 쓴다
+- **조회 가능(visible)** = 본인 소유 + 노출 창 안 + 역할 범위 안. 아래 문서에서 「조회 가능한 알림」은 이 뜻이다
+- **401**: 토큰 없음·만료 → `401 UNAUTHORIZED`(시큐리티 필터). **403 `ONBOARDING_REQUIRED`**: 온보딩 미완료(`OnboardingGuardInterceptor`, ADMIN 예외 없음)
+
+### 에러 코드 (이 스펙이 추가)
+
+`ErrorCode` 정책(프론트가 분기할 때만 새 코드)에 따라 아래만 추가하고 나머지는 기존 코드를 쓴다.
+
+| errorCode | HTTP | 프론트 분기 |
+|---|---|---|
+| `NOTIFICATION_NOT_FOUND` | 404 | 알림 없음·남의 알림·90일 경과·1년 만료·역할 범위 밖(이전 캡틴의 `N24`). 원문 팝업은 「안내 메일을 불러올 수 없어요」, 읽음은 조용히 무시(미읽음 유지) |
+| `NOTIFICATION_CONTENT_UNAVAILABLE` | 404 | 원문을 줄 수 없음: 원본(`STUDY_NOTICE`·`EVENT_MAIL`·수신자 메일 행) 삭제, 수신 기록 없음, `N21` 원문 미연결. 팝업에 오류 + `행사 상세 보기`(행사) / `내 스터디 보러 가기`(공지). 읽음 유지 |
+| `NOTIFICATION_CATEGORY_NOT_ALLOWED` | 403 | `category=MANAGEMENT` 인데 현재 캡틴이 아님. 프론트는 종류 필터를 `전체 종류` 로 되돌리고 운영 필터를 숨긴 뒤 다시 조회 |
+| `NOTIFICATION_SNAPSHOT_EXPIRED` | 400 | 이어보기의 `snapshotAt` 이 1시간보다 오래됐거나 미래. 프론트는 첫 20건부터 다시 조회 |
+| `NOTIFICATION_READ_ALL_SCOPE_CHANGED` | 409 | 같은 `Idempotency-Key` 재시도인데 첫 시도 뒤 역할 범위가 바뀜. 프론트는 키를 버리고 개수·필터를 갱신(버튼은 새 범위로 다시 활성) |
+
+`INVALID_INPUT`(400): 쿼리·헤더 형식 오류. `FORBIDDEN` 은 쓰지 않는다(본인 리소스라 403 은 위 두 경우뿐).
+
+---
+
+## 내 알림 목록
+
+### 기본 정보
+
+- **Method**: GET
+- **Path**: `/api/me/notifications`
+- **인증**: 필요 (`@RequireOnboarding`)
+- **설명**: 조회 가능한 내 알림을 `deliverAt DESC, id DESC` 로 20건씩 커서 조회한다. 첫 요청이 `snapshotAt` 을 정하고, 같은 이어보기는 그 값을 넘겨 90일 경계와 신규 유입을 고정한다. 헤더 최근 알림 패널(첫 20건)과 내 알림함이 같은 API 를 쓴다
+
+### Query Parameters
+
+| 이름 | 타입 | 필수 | 기본 | 설명 |
+|------|------|------|------|------|
+| unreadOnly | Boolean | N | `false` | `true` 면 `readAt IS NULL` 만 |
+| category | String | N | 없음(전체 종류) | `STUDY` · `EVENT` · `FEEDBACK` · `ACCOUNT` · `MANAGEMENT`. 그 밖의 값은 400 `INVALID_INPUT`. `MANAGEMENT` 를 비캡틴이 보내면 403 `NOTIFICATION_CATEGORY_NOT_ALLOWED` |
+| cursor | String | N | 없음(첫 페이지) | 직전 응답의 `nextCursor`. 불투명 문자열(서버가 `deliverAt`·`id` 를 base64url 로 인코딩). 형식 오류는 400 `INVALID_INPUT` |
+| snapshotAt | String (ISO 8601) | `cursor` 가 있으면 Y | 없음 | 첫 응답의 `snapshotAt`. `cursor` 없이 오면 무시하고 새로 정한다. `now − 1시간` 보다 이르거나 `now` 보다 늦으면 400 `NOTIFICATION_SNAPSHOT_EXPIRED`. `cursor` 가 있는데 없으면 400 `INVALID_INPUT` |
+| limit | Integer | N | 20 | 1~20. 밖이면 400 `INVALID_INPUT` |
+
+**필터를 바꾸면** 프론트는 `cursor`·`snapshotAt` 없이 첫 페이지를 다시 부른다(서버는 필터와 커서의 짝을 검사하지 않는다. 커서는 정렬 위치일 뿐이다).
+
+### 쿼리 조건 (서버)
+
+```
+ACCOUNT_ID = :me
+AND DELIVER_AT <= :snapshotAt AND DELIVER_AT > :snapshotAt - 90일 AND EXPIRES_AT > :snapshotAt
+AND CATEGORY IN (:역할 범위 ∩ :category)
+AND (:unreadOnly = false OR READ_AT IS NULL)
+AND (:cursor 없음 OR (DELIVER_AT, ID) < (:cursorDeliverAt, :cursorId))
+ORDER BY DELIVER_AT DESC, ID DESC
+LIMIT :limit + 1        -- 1건 더 읽어 hasNext 판정
+```
+
+`readAt` 은 커서와 무관하게 **현재 값**을 싣는다(다른 기기에서 읽었으면 반영, A43). `unreadOnly=true` 이어보기 중 이미 읽힌 행은 다음 페이지에서 빠질 수 있다. 커서가 정렬 위치라 중복·누락은 생기지 않는다.
+
+### Response — 200
+
+```json
+{
+  "items": [
+    {
+      "id": 9001,
+      "type": "MEETINGS_RESCHEDULED",
+      "category": "STUDY",
+      "createdAt": "2026-12-05T09:30:00Z",
+      "readAt": null,
+      "subject": {
+        "kind": "STUDY",
+        "studyId": 42,
+        "studyKind": "STUDY",
+        "studyTitle": "파이썬 판다스 머신러닝 코딩",
+        "studyGroupId": 7,
+        "groupName": "목요일반",
+        "eventId": null,
+        "eventTitle": null,
+        "feedbackId": null,
+        "feedbackTitle": null
+      },
+      "payload": {
+        "count": 1,
+        "meetings": [{ "meetingId": 311, "meetingKind": "REGULAR", "meetingNumber": 3 }]
+      },
+      "action": {
+        "type": "NAVIGATE",
+        "destination": "STUDY_SCHEDULE",
+        "target": { "studyId": 42, "studyGroupId": 7, "meetingId": null, "eventId": null, "feedbackId": null }
+      }
+    }
+  ],
+  "totalCount": 63,
+  "unreadCount": 12,
+  "hasNext": true,
+  "nextCursor": "MjAyNi0xMi0wNVQwOTozMDowMFp8OTAwMQ",
+  "snapshotAt": "2026-12-05T10:00:00Z",
+  "availableCategories": ["STUDY", "EVENT", "FEEDBACK", "ACCOUNT"],
+  "canMarkAllRead": true
+}
+```
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| items | Object[] | N | 알림 행. 0건이면 `[]` | WEB_NOTIFICATION |
+| items[].id | Long | N | 알림 ID | WEB_NOTIFICATION.ID |
+| items[].type | String | N | 내부 유형 enum ([유형 표](#유형-표)) | WEB_NOTIFICATION.TYPE |
+| items[].category | String | N | `STUDY` · `EVENT` · `FEEDBACK` · `ACCOUNT` · `MANAGEMENT` | WEB_NOTIFICATION.CATEGORY |
+| items[].createdAt | String | N | 생성 기준 시각(원래 발생 시각). 정렬·표시 기준 | WEB_NOTIFICATION.DELIVER_AT |
+| items[].readAt | String | Y | 최초 읽음 시각. 안 읽었으면 null | WEB_NOTIFICATION.READ_AT |
+| items[].subject | Object | N | 대상 줄(생성 당시 이름 스냅샷 + 대상 ID). [대상 블록](#대상-블록-subject) | WEB_NOTIFICATION.PAYLOAD.subject |
+| items[].payload | Object | N | 유형별 사실 스냅샷. 유형마다 키가 다르다 ([유형별 payload](#유형별-payload)). 키가 없는 유형은 `{}` | WEB_NOTIFICATION.PAYLOAD (subject 제외) |
+| items[].action | Object | N | 클릭 동작 판정 ([클릭 동작](#클릭-동작-action)) | 계산: `WebNotification.action()` |
+| totalCount | Long | N | **현재 필터**(`unreadOnly`·`category`)와 `snapshotAt` 기준 조회 가능 전체 건수. 「N개의 알림」. 커서와 무관(같은 세션에서 값이 고정) | 계산: 위 쿼리 조건(커서 제외) COUNT |
+| unreadCount | Long | N | 필터와 무관, **지금(now)** 기준 조회 가능한 전체 미읽음 수. 실제 숫자 그대로(99+ 가공은 헤더 배지에서 프론트가 표시 형식으로만) | 계산: `NotificationVisibility` + `READ_AT IS NULL` COUNT |
+| hasNext | Boolean | N | 다음 페이지가 있는가 | 계산: `limit + 1` 건 조회 |
+| nextCursor | String | Y | 다음 페이지 커서. `hasNext=false` 면 null | 계산: 마지막 행의 (`DELIVER_AT`, `ID`) |
+| snapshotAt | String | N | 이 이어보기 세션의 기준 시각. 다음 요청에 그대로 넘긴다 | 계산: 첫 요청의 `Instant.now()` 또는 받은 값 |
+| availableCategories | String[] | N | 이 사용자에게 보일 종류 필터(순서 고정: `STUDY`·`EVENT`·`FEEDBACK`·`ACCOUNT`·`MANAGEMENT`). 비캡틴은 `MANAGEMENT` 없음 | 계산: `NotificationVisibility.categories()` |
+| canMarkAllRead | Boolean | N | 모두 읽음 버튼 활성 여부 = `unreadCount > 0` | 계산: `NotificationVisibility` 미읽음 존재 |
+
+> **판정 필드**: `action` · `availableCategories` · `canMarkAllRead` · `unreadCount` 는 서버 판정이다. 프론트는 역할(`role`)·`type` 으로 필터 노출이나 클릭 목적지를 다시 계산하지 않는다 ([판정은 서버가 내려준다](../../docs/backend-development-guide/api/endpoint-convention.md#판정은-서버가-내려준다)). 「처리 중이면 비활성」은 화면 상태라 프론트가 더한다.
+
+> **페이지네이션 응답 모양**: 컨벤션의 `items/total/offset/limit` 대신 커서형 `items/totalCount/hasNext/nextCursor/snapshotAt` 을 쓴다 ([결정 2](#결정-사항)).
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|------|-----------|------|
+| 400 | INVALID_INPUT | `category`·`cursor`·`limit` 형식 오류, `cursor` 가 있는데 `snapshotAt` 없음 |
+| 400 | NOTIFICATION_SNAPSHOT_EXPIRED | `snapshotAt` 이 `now − 1시간` 보다 이르거나 미래 |
+| 401 | UNAUTHORIZED | 로그인 아님 |
+| 403 | ONBOARDING_REQUIRED | 온보딩 미완료 |
+| 403 | NOTIFICATION_CATEGORY_NOT_ALLOWED | `category=MANAGEMENT` 이고 현재 캡틴 아님 |
+
+### 프론트엔드 사용처
+
+- `frontend/apps/core-front/src/features/notifications/repository.ts` → `getNotifications({ unreadOnly, category, cursor, snapshotAt })` (신규)
+- `frontend/apps/core-front/src/features/notifications/queries.ts` → `useNotificationsInfinite` (React Query `useInfiniteQuery`, `pageParam = { cursor, snapshotAt }`)
+- `frontend/apps/core-front/src/components/SiteHeader.tsx` 의 알림 버튼 → 최근 알림 패널(`limit=20`, 이어보기 없음)
+- `frontend/apps/core-front/src/app/[locale]/my/notifications/page.tsx` (신규) — 내 알림함
+- 기준 프로토: playground `NotificationInbox.tsx` · `NotificationList.tsx` · `NotificationBell.tsx`
+
+### 미확정
+
+- 없음 (1시간 `snapshotAt` 유효 기간은 [결정 3](#결정-사항))
+
+---
+
+## 미읽음 개수
+
+### 기본 정보
+
+- **Method**: GET
+- **Path**: `/api/me/notifications/unread-count`
+- **인증**: 필요 (`@RequireOnboarding`)
+- **설명**: 헤더 배지 · 사이트 복귀 · 브라우저 탭 재활성화 때 쓰는 가벼운 갱신. 목록 행을 읽지 않는다
+
+### Query Parameters
+
+없음
+
+### Response — 200
+
+```json
+{
+  "unreadCount": 128,
+  "canMarkAllRead": true,
+  "availableCategories": ["STUDY", "EVENT", "FEEDBACK", "ACCOUNT", "MANAGEMENT"]
+}
+```
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| unreadCount | Long | N | 지금 기준 조회 가능한 전체 미읽음 수(실제 숫자). 목록 응답의 `unreadCount` 와 같은 메서드·같은 쿼리 | 계산: `NotificationVisibility` + `READ_AT IS NULL` COUNT |
+| canMarkAllRead | Boolean | N | `unreadCount > 0` | 계산: 같음 |
+| availableCategories | String[] | N | 목록 응답과 같음. 프론트는 이 값으로 캡틴 권한 해제를 감지해 운영 필터를 숨기고 선택 필터를 `전체 종류` 로 되돌린다 | 계산: `NotificationVisibility.categories()` |
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|------|-----------|------|
+| 401 | UNAUTHORIZED | 로그인 아님 |
+| 403 | ONBOARDING_REQUIRED | 온보딩 미완료. 프론트는 알림 버튼을 그리지 않는다(PRD §2-1 「온보딩을 마친 회원에게만 표시」) |
+
+### 프론트엔드 사용처
+
+- `frontend/apps/core-front/src/features/notifications/queries.ts` → `useUnreadNotificationCount` (헤더, `refetchOnWindowFocus`, 사이트 복귀 시 무효화)
+- 헤더 배지: 0 이면 숨김, 100 이상이면 `99+`(표시 형식). 패널·알림함의 `안 읽음 N` 은 실제 숫자
+
+### 미확정
+
+- 없음
+
+---
+
+## 알림 원문 조회
+
+### 기본 정보
+
+- **Method**: GET
+- **Path**: `/api/me/notifications/{notificationId}/content`
+- **인증**: 필요 (`@RequireOnboarding`)
+- **설명**: 원문 팝업 대상(`action.type` 이 `POPUP_NOTICE` · `POPUP_EVENT_MAIL`)의 발송 당시 원문을 준다. 본인 소유 + 조회 가능 + **원본 수신 기록에 본인이 있음**을 모두 확인한다. GET 은 읽음을 바꾸지 않는다(프론트가 본문 표시 뒤 `PUT …/read` 를 따로 부른다)
+
+### Path Parameters
+
+| 이름 | 타입 | 설명 |
+|------|------|------|
+| notificationId | Long | 알림 ID |
+
+### 원문 소스와 검증
+
+| 유형 | 원본 | 본인 수신 검증 | 본문 |
+|---|---|---|---|
+| `STUDY_NOTICE`(N01) | `STUDY_NOTICE` (ID = `WEB_NOTIFICATION.CONTENT_ID`) | `STUDY_NOTICE_RECIPIENT` 에 (`NOTICE_ID`, `ACCOUNT_ID = me`) 행 존재 | `STUDY_NOTICE.TITLE` · `BODY`(일반 텍스트) · `CREATED_AT`(보낸 시각). 작성자 = `SENDER_ACCOUNT_ID` 의 현재 `ACCOUNT.NICKNAME`, 계정이 없으면 `탈퇴한 회원`(`StudyNoticeService.WITHDRAWN_SENDER` 와 같은 상수). 메일·디스코드 선택이나 전송 결과와 무관 |
+| `EVENT_ANNOUNCEMENT`(N19) · 원문 연결된 `EVENT_CANCELLED`(N21) | `EVENT_MAIL` (ID = `CONTENT_ID`) | `EVENT_MAIL_RECIPIENT` 에 (`EVENT_MAIL_ID`, `ACCOUNT_ID = me`) 행 존재. N21 은 추가로 `EVENT_MAIL.TYPE = CANCELLATION` · `CLUB_EVENT_ID` 가 알림의 행사와 같음 | **본인 메일 행** `NOTIFICATION`(`REFERENCE_ID = EVENT_MAIL.ID`, 본인 `RECIPIENT_USER_ID`, 행사 조건)의 템플릿 스냅샷(`SUBJECT_TEMPLATE`·`BODY_TEMPLATE`)에 그 행의 `PAYLOAD` 를 `NotificationTemplateRenderer` 로 치환한 결과 = 실제로 받은 메일. 형식은 `EVENT_MAIL.FORMAT`. 보낸 시각 `EVENT_MAIL.CREATED_AT`. 이메일 전송 실패(`FAILED`)여도 접수된 행이 있으면 준다(A27·A32). 결정 9 · [미확정 6](#미확정) |
+
+공통 본문(`EVENT_MAIL.BODY`)은 쓰지 않는다. 온라인·오프라인 참여 안내가 모두 들어 있어 본인이 받지 않은 온라인 링크·주소가 노출될 수 있다.
+
+### Response — 200
+
+```json
+{
+  "notificationId": 9002,
+  "contentType": "STUDY_NOTICE",
+  "sourceId": 77,
+  "title": "이번 주 논문과 질문 준비 안내",
+  "body": "목요일반 여러분, 이번 주에는 …\nhttps://arxiv.org/abs/1706.03762",
+  "contentFormat": "TEXT",
+  "senderName": "탈퇴한 회원",
+  "senderWithdrawn": true,
+  "sentAt": "2026-12-05T08:00:00Z",
+  "subject": {
+    "kind": "STUDY", "studyId": 42, "studyKind": "STUDY", "studyTitle": "AI 논문 읽기",
+    "studyGroupId": 7, "groupName": "목요일반",
+    "eventId": null, "eventTitle": null, "feedbackId": null, "feedbackTitle": null
+  },
+  "detailAction": {
+    "type": "NAVIGATE",
+    "destination": "STUDY_SCHEDULE",
+    "target": { "studyId": 42, "studyGroupId": 7, "meetingId": null, "eventId": null, "feedbackId": null }
+  }
+}
+```
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| notificationId | Long | N | | WEB_NOTIFICATION.ID |
+| contentType | String | N | `STUDY_NOTICE` · `EVENT_MAIL` | 계산: 유형 |
+| sourceId | Long | N | 원본 ID (공지 ID 또는 행사 메일 ID) | WEB_NOTIFICATION.CONTENT_ID |
+| title | String | N | 공지 제목 또는 본인 메일 제목 | STUDY_NOTICE.TITLE / 계산: 본인 NOTIFICATION 제목 렌더링 |
+| body | String | N | 원문 본문. TEXT 는 그대로(이스케이프 전 원문), HTML 은 HTML 문서 문자열 | STUDY_NOTICE.BODY / 계산: 본인 NOTIFICATION 본문 렌더링 |
+| contentFormat | String | N | `TEXT` · `HTML`. 공지는 항상 `TEXT` | 계산: 공지는 `TEXT` / EVENT_MAIL.FORMAT |
+| senderName | String | N | 공지: 작성자 현재 닉네임 또는 `탈퇴한 회원`. 행사 메일: 고정 `StudyClub` 운영진 표시용 값 `STUDYCLUB_TEAM`(프론트가 「스터디클럽 운영진 / StudyClub team」으로 번역) | 계산: ACCOUNT.NICKNAME(SENDER_ACCOUNT_ID) |
+| senderWithdrawn | Boolean | N | 공지 작성자 계정이 없음. 행사 메일은 false | 계산 |
+| sentAt | String | N | 접수(보낸) 시각 | STUDY_NOTICE.CREATED_AT / EVENT_MAIL.CREATED_AT |
+| subject | Object | N | 알림의 대상 블록 그대로(생성 당시 스냅샷) | WEB_NOTIFICATION.PAYLOAD.subject |
+| detailAction | Object | N | 팝업 안 「내 스터디 보러 가기」(`STUDY_SCHEDULE`) · 「행사 상세 보기」(`EVENT_DETAIL`) 목적지. 모양은 `action` 과 같고 `type` 은 항상 `NAVIGATE` | 계산 |
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|------|-----------|------|
+| 400 | INVALID_INPUT | 원문이 생길 수 없는 유형(`STUDY_NOTICE` · `EVENT_ANNOUNCEMENT` · `EVENT_CANCELLED` 이외). `EVENT_CANCELLED` 미연결은 400 이 아니라 아래 404 `NOTIFICATION_CONTENT_UNAVAILABLE` |
+| 401 | UNAUTHORIZED | 로그인 아님 |
+| 403 | ONBOARDING_REQUIRED | 온보딩 미완료 |
+| 404 | NOTIFICATION_NOT_FOUND | 알림 없음 · 남의 알림 · 90일 경과 · 1년 만료 · 역할 범위 밖 |
+| 404 | NOTIFICATION_CONTENT_UNAVAILABLE | 원본 행 없음(스터디 삭제로 공지 연쇄 삭제 등) · 본인 수신 행 없음 · 본인 메일 행 없음 · `N21` 미연결 |
+
+### 프론트엔드 사용처
+
+- `features/notifications/repository.ts` → `getNotificationContent(id)`; 원문 팝업 `features/notifications/components/NotificationContentModal.tsx` (신규, `@studyclub/ui` `Modal`)
+- **TEXT**: React 텍스트 노드로 그린다(자동 이스케이프). 줄바꿈 보존(`whitespace-pre-wrap`), `https?://` 만 `<a target="_blank" rel="noreferrer">` 로 링크화. 공지는 프로토의 「스터디 공지 메일 양식」 모양을 core-front 컴포넌트로 옮겨 그린다(서버는 템플릿을 주지 않는다, [결정 10](#결정-사항))
+- **HTML**: `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={'<base target="_blank">' + body}>`. `allow-scripts` · `allow-same-origin` 을 주지 않는다
+- 읽음: TEXT 는 본문 렌더 직후, HTML 은 iframe `onLoad` 뒤 `PUT …/read`. 404 두 코드면 오류 문구 + 상세 버튼만, 읽음 호출 안 함
+
+### 미확정
+
+- [NEEDS CLARIFICATION] 미확정 6 — 행사 메일 원문을 본인 메일 행(`NOTIFICATION`)에서 렌더링하는 안의 보관 기간 의존
+
+---
+
+## 개별 읽음
+
+### 기본 정보
+
+- **Method**: PUT
+- **Path**: `/api/me/notifications/{notificationId}/read`
+- **인증**: 필요 (`@RequireOnboarding`)
+- **설명**: 원문·목적지 화면이 정상 표시된 뒤 프론트가 부른다. 멱등: 이미 읽었으면 바꾸지 않고 기존 `readAt` 을 그대로 돌려준다(최초 `readAt` 유지). 안 읽음으로 되돌리는 API 는 없다
+
+### Path Parameters
+
+| 이름 | 타입 | 설명 |
+|------|------|------|
+| notificationId | Long | 알림 ID |
+
+### Request Body
+
+없음
+
+### 처리
+
+```
+UPDATE WEB_NOTIFICATION SET READ_AT = :now
+ WHERE ID = :id AND ACCOUNT_ID = :me AND READ_AT IS NULL
+   AND <조회 가능 조건(now)>
+```
+
+갱신 0행이면 같은 조건에서 `READ_AT IS NULL` 만 뺀 행을 읽어, 있으면 그 `readAt` 으로 200, 없으면 404. 조건부 UPDATE 라 동시 요청도 최초 값 하나만 남는다.
+
+### Response — 200
+
+```json
+{ "notificationId": 9001, "readAt": "2026-12-05T10:03:12Z", "unreadCount": 11 }
+```
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| notificationId | Long | N | | WEB_NOTIFICATION.ID |
+| readAt | String | N | 최초 읽음 시각 (재요청이면 기존 값) | WEB_NOTIFICATION.READ_AT |
+| unreadCount | Long | N | 처리 뒤 지금 기준 전체 미읽음 수 | 계산: `NotificationVisibility` 미읽음 COUNT |
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|------|-----------|------|
+| 401 | UNAUTHORIZED | 로그인 아님 (백오피스 쿠키 만료 포함) |
+| 403 | ONBOARDING_REQUIRED | 온보딩 미완료 |
+| 404 | NOTIFICATION_NOT_FOUND | 알림 없음 · 남의 알림(백오피스 로그인 계정이 알림 수신 계정과 다른 경우 포함) · 90일 경과 · 1년 만료 · 역할 범위 밖 |
+
+### N24 백오피스 읽음 호출 경계
+
+코드에서 확인한 사실과 계약:
+
+| 항목 | 확인한 사실 (코드) | 계약 |
+|---|---|---|
+| 필터 체인 | `SecurityConfig` 에 `/api/admin/**` 전용 체인이 없다. 기본 체인 하나가 `JwtAuthFilter` 로 인증한다 (`SecurityConfig.java:86-153`) | 새 체인·`permitAll` 없음 |
+| 어떤 쿠키를 읽나 | 경로가 아니라 **요청 `Origin`** 으로 고른다. `auth.back-office-origins`(`BACK_OFFICE_ORIGINS`) 에 든 Origin 이면 `bo_access_token`, 그 밖이면 `sc_access_token`. `Authorization: Bearer` 가 있으면 그것이 우선 (`JwtAuthFilter.java:81-112`) | 백오피스 화면은 브라우저에서 `NEXT_PUBLIC_API_BASE_URL` 로 직접 `credentials: 'include'` 호출(`back-office-front/src/lib/http.ts`). 따라서 `bo_access_token` 이 쓰인다 |
+| 계정 동일성 | JWT 는 `sub`(계정 ID) 만 담고 플랫폼·역할 클레임이 없다. principal 은 `Long accountId` (`JwtService.java:67-78`). 운영자는 같은 `ACCOUNT` 행의 `SYSTEM_ROLE = ADMIN` | `bo_` 토큰으로도 `/api/me/notifications/{id}/read` 가 같은 계정의 알림으로 처리된다. 백오피스에 다른 구글 계정으로 로그인했으면 404 → 미읽음 유지(정상) |
+| 온보딩 | `@RequireOnboarding` 는 ADMIN 예외가 없다 (`OnboardingGuardInterceptor.java:50-51`). 백오피스 로그인은 온보딩을 검사하지 않는다 (`AccountRegistrar.findAdmin`) | 읽음 API 도 `@RequireOnboarding` 를 건다. `N24` 는 core-front 알림함(온보딩 완료 필요)에서만 클릭되므로 정상 경로에서 403 은 나지 않는다. 403 이면 미읽음 유지. [미확정 1](#미확정) |
+| CORS | `allowCredentials(true)`, 메서드에 `PUT` 포함, Origin 목록은 `cors.allowed-origins` env (`SecurityConfig.java:155-165`). 운영·stage 값은 레포에 없다 | 백오피스는 이미 같은 API 서버를 직접 부르고 있어 Origin 이 등록돼 있다고 보지만 **확인 필요** ([미확정 1](#미확정)) |
+
+**back-office-front 흐름** (A40):
+
+1. core-front 가 `N24` 클릭 시 새 탭으로 `{BACK_OFFICE_BASE_URL}/studies/{studyId}?tab=crew&notification={notificationId}` 를 연다. 이 경로는 기존 담당 캡틴 새 신청 메일 링크(`StudyApplicationLink`)와 같은 신청자 탭이다. 백오피스 주소는 core-front 의 공개 환경 값 `NEXT_PUBLIC_BACK_OFFICE_BASE_URL`(신규)로 조립한다
+2. 미로그인이면 기존 미들웨어가 `/api/auth/refresh?next=…` → `/login?next=…` 로 보내고, `safeNext` 가 `notification` 쿼리를 포함한 경로를 보존한다. 로그인 성공 뒤 같은 URL 로 돌아온다. 로그인을 중단하면 아무 호출도 없다(미읽음 유지)
+3. `StudyConsole` 이 `tab=crew` 의 신청자 목록(`ParticipantsTab`)을 **정상 로드한 뒤**(목록 쿼리 성공) `notification` 이 양의 정수면 `PUT /api/me/notifications/{id}/read` 를 **한 번** 부른다. 결과와 무관하게 `notification` 쿼리를 `router.replace` 로 지운다(새로고침 재호출 방지)
+4. 신청자 탭이 403·404·로딩 실패면 읽음을 부르지 않는다. 읽음 호출의 401·403·404·네트워크 오류는 화면에 표시하지 않는다(운영 화면을 막지 않는다)
+
+### 프론트엔드 사용처
+
+- core-front: `features/notifications/repository.ts` → `markNotificationRead(id)`; 원문 팝업 표시 뒤, 일반 목적지 화면 정상 로드 뒤(목적지 페이지가 `?notification={id}` 를 받아 데이터 로드 성공 시 호출하고 쿼리를 지움 — 프로토 `notificationHref` 와 같은 방식)
+- back-office-front: `src/features/studies/StudyConsole.tsx`(또는 `ParticipantsTab`) + `src/features/notifications/repository.ts` (신규, `markNotificationRead`)
+- 목적지 조회 불가(PRD §2-7 안내 카드)면 호출하지 않는다
+
+### 미확정
+
+- [NEEDS CLARIFICATION] 미확정 1 — 운영 `cors.allowed-origins` · `BACK_OFFICE_ORIGINS` 값에 백오피스 Origin 이 있는지(인프라), 온보딩 미완료 캡틴의 `N24` 처리
+
+---
+
+## 모두 읽음
+
+### 기본 정보
+
+- **Method**: POST
+- **Path**: `/api/me/notifications/read-all`
+- **인증**: 필요 (`@RequireOnboarding`)
+- **설명**: 선택 필터·불러온 개수와 무관하게 **첫 시도 순간(`asOf`)** 의 조회 가능한 미읽음 전체를 읽음으로 바꾼다. 같은 `Idempotency-Key` 재시도는 첫 시도의 `asOf` 범위만 다시 적용한다. 이후 도착한 알림, 90일 경과 알림은 건드리지 않고 아무것도 지우지 않는다
+
+### Request Headers
+
+| 이름 | 필수 | 설명 |
+|------|------|------|
+| Idempotency-Key | Y | 화면이 **모두 읽음 클릭마다 새로 만드는 UUID v4**. 실패 뒤 「다시 시도」는 같은 키. 성공했거나 계정·역할이 바뀌면 키를 버린다. 없거나 UUID 형식이 아니면 400 `INVALID_INPUT` ([event-registration](../event-registration/spec.md) 의 키 규칙과 같다) |
+
+### Request Body
+
+없음
+
+### 처리 (한 트랜잭션)
+
+1. `WEB_NOTIFICATION_READ_ALL` 에서 (`ACCOUNT_ID = me`, `IDEMPOTENCY_KEY`) 행을 찾는다
+   - 없으면: `asOf = now`, `INCLUDES_MANAGEMENT = 현재 역할 범위` 로 행을 만든다. 동시에 같은 키 두 요청이 오면 유일 제약 위반 쪽은 다시 읽어 2단계로 간다
+   - 있으면: 저장된 `INCLUDES_MANAGEMENT` 가 현재 역할 범위와 다르면 **아무것도 바꾸지 않고** 409 `NOTIFICATION_READ_ALL_SCOPE_CHANGED`(캡틴 권한 해제·부여 뒤 재시도. PRD §3-2 「계정·역할 변경 시 진행 중이거나 실패한 처리를 취소하고 새 권한 범위를 적용」)
+2. ```
+   UPDATE WEB_NOTIFICATION SET READ_AT = :asOf
+    WHERE ACCOUNT_ID = :me AND READ_AT IS NULL
+      AND DELIVER_AT <= :asOf AND DELIVER_AT > :asOf - 90일 AND EXPIRES_AT > :now
+      AND CATEGORY IN (:저장된 범위의 카테고리)
+   ```
+   `READ_AT = asOf` 라 재시도로 읽음 시각이 바뀌지 않는다. 이미 읽은 행은 조건에서 빠진다. 대상 삭제·접근 불가로 열 수 없는 알림도 조회 가능 조건만 맞으면 포함한다(POL-0013 §6)
+3. 응답에 처리 건수(이번 요청에서 바뀐 행 수)와 처리 뒤 `unreadCount`
+
+### Response — 200
+
+```json
+{ "asOf": "2026-12-05T10:05:00Z", "updatedCount": 12, "unreadCount": 0 }
+```
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| asOf | String | N | 고정 범위의 기준 시각(첫 시도 순간) | WEB_NOTIFICATION_READ_ALL.AS_OF |
+| updatedCount | Integer | N | 이번 요청이 읽음으로 바꾼 수. 재시도면 0일 수 있다 | 계산: UPDATE 행 수 |
+| unreadCount | Long | N | 처리 뒤 지금 기준 전체 미읽음 수. `asOf` 뒤 도착분이 있으면 0 이 아니다 | 계산: `NotificationVisibility` |
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|------|-----------|------|
+| 400 | INVALID_INPUT | `Idempotency-Key` 없음·형식 오류 |
+| 401 | UNAUTHORIZED | 로그인 아님 |
+| 403 | ONBOARDING_REQUIRED | 온보딩 미완료 |
+| 409 | NOTIFICATION_READ_ALL_SCOPE_CHANGED | 같은 키 재시도인데 역할 범위가 바뀜 |
+
+미읽음이 0건인데 불러도 200(`updatedCount: 0`)이다. 버튼 비활성은 `canMarkAllRead` 로 화면이 막는다.
+
+### 프론트엔드 사용처
+
+- `features/notifications/repository.ts` → `markAllNotificationsRead(idempotencyKey)`; 내 알림함 필터 아래 오른쪽 「모두 읽음」(`@studyclub/ui` `Button` 텍스트 변형 + 이중 체크 아이콘)
+- 성공: 목록·개수 쿼리 무효화. 실패(네트워크·5xx): 기존 읽음 상태 유지, 「읽음 상태를 저장하지 못했어요. 다시 시도해 주세요.」 + 같은 키로 재시도. 409: 키 폐기 후 `unread-count` 재조회
+- 계정 전환(로그아웃·다른 계정 로그인)·`availableCategories` 변화 감지 시 진행 중·실패 상태와 키를 버린다
+
+### 미확정
+
+- 없음
+
+---
+
+## 알림 유형 · 카테고리 · 사실 스냅샷 · 클릭 동작
+
+### 카테고리
+
+| category | 화면 필터 (ko / en) | 포함 유형 | 노출 |
+|---|---|---|---|
+| `STUDY` | 스터디 / Studies | N01~N06 · N08~N14 (공지·활동·일정·클럽 통합) | 모두 |
+| `EVENT` | 행사 / Events | N15~N21 | 모두 |
+| `FEEDBACK` | 문의 / Support | N22 | 모두 |
+| `ACCOUNT` | 계정 / Account | N23 | 모두 |
+| `MANAGEMENT` | 스터디 운영 / Study management | N24 | 현재 `SYSTEM_ROLE = ADMIN` 만 (목록·개수·헤더·모두 읽음·원문·읽음 모두) |
+
+카테고리는 유형에서 정해진다(`WebNotificationType.category()`). 생성 때 `WEB_NOTIFICATION.CATEGORY` 에 복사해 필터 인덱스로 쓴다.
+
+### 유형 표
+
+`N07` 은 결번(`N08` 에 통합)이라 enum 이 없다. `N03` 은 enum 만 예약하고 생성 경로가 없다(현행 신청은 기본반 편입까지 `N02` 하나, POL-0013 §3-1).
+
+| ID | type | category | action.type | destination | 단계 |
+|---|---|---|---|---|---|
+| N01 | `STUDY_NOTICE` | STUDY | `POPUP_NOTICE` | (팝업, 상세 `STUDY_SCHEDULE`) | 1차 |
+| N02 | `STUDY_JOINED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N03 | `STUDY_GROUP_ASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 예약(미생성) |
+| N04 | `STUDY_GROUP_CHANGED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N05 | `NAVIGATOR_ASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N06 | `STUDY_COMPLETED` | STUDY | `NAVIGATE` | `MY_STUDY_HISTORY` | 2차 |
+| N08 | `MEETINGS_ADDED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N09 | `MEETINGS_RESCHEDULED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N10 | `MEETINGS_CANCELLED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N11 | `PRESENTER_ASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N12 | `PRESENTER_UNASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
+| N13 | `ATTENDANCE_RECORDED` | STUDY | `NAVIGATE` | `STUDY_ATTENDANCE` | 2차 |
+| N14 | `RETRO_OPENED` | STUDY | `NAVIGATE` | `STUDY_RETRO` | 2차 |
+| N15 | `EVENT_REGISTRATION_PENDING` | EVENT | `NAVIGATE` | `EVENT_DETAIL` | 1차 |
+| N16 | `EVENT_REGISTRATION_CONFIRMED` | EVENT | `NAVIGATE` | `EVENT_DETAIL` | 1차 |
+| N17 | `EVENT_REGISTRATION_DECLINED` | EVENT | `NAVIGATE` | `EVENT_DETAIL` | 1차 |
+| N18 | `EVENT_REGISTRATION_CANCELLED` | EVENT | `NAVIGATE` | `EVENT_DETAIL` | 1차 |
+| N19 | `EVENT_ANNOUNCEMENT` | EVENT | `POPUP_EVENT_MAIL` | (팝업, 상세 `EVENT_DETAIL`) | 1차 |
+| N20 | `EVENT_DETAILS_CHANGED` | EVENT | `NAVIGATE` | `EVENT_DETAIL` | 1차 |
+| N21 | `EVENT_CANCELLED` | EVENT | 원문 연결 전 `NAVIGATE`, 연결 후 `POPUP_EVENT_MAIL` | `EVENT_DETAIL` | 1차 |
+| N22 | `FEEDBACK_REPLIED` | FEEDBACK | `NAVIGATE` | `FEEDBACK_DETAIL` | 1차 |
+| N23 | `WELCOME` | ACCOUNT | `NAVIGATE` | `MY_PAGE` | 1차 |
+| N24 | `STUDY_APPLICATION_RECEIVED` | MANAGEMENT | `ADMIN_TAB` | `ADMIN_STUDY_APPLICANTS` | 1차 |
+
+### 대상 블록 (`subject`)
+
+모든 알림이 같은 모양이다. 생성 당시 이름을 고정 저장한다(A44). 해당 없는 칸은 null.
+
+| 필드 | 타입 | NULL | 설명 |
+|---|---|---|---|
+| kind | String | N | `STUDY` · `EVENT` · `FEEDBACK` · `SERVICE`(N23, 대상 줄 「스터디클럽 / StudyClub」) |
+| studyId | Long | Y | `STUDY.ID` (STUDY · N24) |
+| studyKind | String | Y | `STUDY` · `CLUB` (스터디인지 클럽인지. 클럽은 분반명 미표시·N06 문구 분기) |
+| studyTitle | String | Y | 생성 당시 스터디명 |
+| studyGroupId | Long | Y | `STUDY_GROUP.ID`. 반이 없는 알림(N24 · 클럽)은 null |
+| groupName | String | Y | 생성 당시 실제 분반명. 클럽·반 없음은 null |
+| eventId | Long | Y | `CLUB_EVENT.ID` |
+| eventTitle | String | Y | 생성 당시 행사명 |
+| feedbackId | Long | Y | `FEEDBACK.ID` |
+| feedbackTitle | String | Y | 생성 당시 문의 제목 |
+
+### 유형별 `payload`
+
+`payload` 는 `subject` 를 뺀 유형별 사실이다. 모든 키는 NOT NULL 이 기본이고 nullable 은 표에 적는다. **온라인 참여 링크 원문·주소·이메일·전화번호·닉네임은 어떤 payload 에도 넣지 않는다.**
+
+공통 조각 `MeetingRef` = `{ "meetingId": Long, "meetingKind": "KICKOFF" | "REGULAR", "meetingNumber": Integer }`. `meetingNumber` 는 생성 당시 표시 번호(`MeetingSchedule.numbersOf`, 킥오프 = 0, 정규 1..n)를 고정한 값이다. 이후 앞 회차 삭제로 번호가 바뀌어도 과거 알림은 그대로다.
+
+| type | payload 키 | 예시 |
+|---|---|---|
+| `STUDY_NOTICE` | `noticeId`(Long) | `{ "noticeId": 77 }` |
+| `STUDY_JOINED` | `applicationId`(Long) | `{ "applicationId": 501 }` |
+| `STUDY_GROUP_ASSIGNED` | 없음 (`subject.groupName` 이 배정 분반) | `{}` |
+| `STUDY_GROUP_CHANGED` | `previousGroupName`(String, Y — 표시하지 않지만 사실 기록) | `{ "previousGroupName": "기본반" }` |
+| `NAVIGATOR_ASSIGNED` | 없음 (`subject.groupName`) | `{}` |
+| `STUDY_COMPLETED` | `cohortName`(String, Y — 클럽 기수명, 스터디는 null) | `{ "cohortName": "2026년 12월" }` |
+| `MEETINGS_ADDED` · `MEETINGS_RESCHEDULED` · `MEETINGS_CANCELLED` | `count`(Integer ≥ 1), `meetings`(MeetingRef[], 회차 순) | `{ "count": 3, "meetings": [ … ] }` |
+| `PRESENTER_ASSIGNED` · `PRESENTER_UNASSIGNED` | `meeting`(MeetingRef) | `{ "meeting": { "meetingId": 311, "meetingKind": "REGULAR", "meetingNumber": 3 } }` |
+| `ATTENDANCE_RECORDED` | `meeting`(MeetingRef), `status`(`PRESENT`·`LATE`·`ABSENT`·`EXCUSED`), `previousStatus`(같은 enum, Y — null 이면 최초 처리, 값이 있으면 정정) | `{ "meeting": {…}, "status": "PRESENT", "previousStatus": "ABSENT" }` |
+| `RETRO_OPENED` | `meeting`(MeetingRef, 항상 REGULAR) | `{ "meeting": {…} }` |
+| `EVENT_REGISTRATION_PENDING` | `registrationId` | `{ "registrationId": 88 }` |
+| `EVENT_REGISTRATION_CONFIRMED` | `registrationId`, `channel`(`ONLINE`·`OFFLINE`) | `{ "registrationId": 88, "channel": "ONLINE" }` |
+| `EVENT_REGISTRATION_DECLINED` | `registrationId`, `cause`(`ADMIN`·`EVENT_ENDED`) | |
+| `EVENT_REGISTRATION_CANCELLED` | `registrationId`, `cause`(`SELF`·`ADMIN`) | |
+| `EVENT_ANNOUNCEMENT` | `eventMailId` | `{ "eventMailId": 31 }` |
+| `EVENT_DETAILS_CHANGED` | `changedFields`(String[], 순서 고정 `TIME` → `VENUE` → `ONLINE_URL`, 1개 이상, 그 수신자가 받을 항목만) | `{ "changedFields": ["TIME", "ONLINE_URL"] }` |
+| `EVENT_CANCELLED` | 없음. 원문 연결 여부는 `action.type` 과 아래 판정으로 | `{}` |
+| `FEEDBACK_REPLIED` | `feedbackType`(`QUESTION`·`IDEA`·`BUG`) | `{ "feedbackType": "BUG" }` |
+| `WELCOME` | 없음 | `{}` |
+| `STUDY_APPLICATION_RECEIVED` | `applicationId` | `{ "applicationId": 502 }` |
+
+`EVENT_CANCELLED` 의 취소메일 연결 전·후 판정: `WEB_NOTIFICATION.CONTENT_ID` 가 null 이면 연결 전(`action.type = NAVIGATE`, `destination = EVENT_DETAIL`), 값이 있으면 연결 후(`action.type = POPUP_EVENT_MAIL`). 프론트는 `action.type` 만 본다(`hasMailContent` 같은 별도 필드를 두지 않는다 — 판정이 한 곳).
+
+### 클릭 동작 (`action`)
+
+| 필드 | 타입 | NULL | 설명 |
+|---|---|---|---|
+| type | String | N | `POPUP_NOTICE`(공지 원문 팝업) · `POPUP_EVENT_MAIL`(행사 메일 원문 팝업) · `NAVIGATE`(같은 탭 이동) · `ADMIN_TAB`(운영 콘솔 새 탭) |
+| destination | String | Y | 아래 표. `POPUP_*` 이면 팝업 안 상세 버튼 목적지 |
+| target | Object | N | 경로 조립용 ID. `{ studyId, studyGroupId, meetingId, eventId, feedbackId }`, 해당 없는 칸 null |
+
+| destination | core-front 경로 (프론트가 조립, `{locale}` 접두) | 쓰는 target |
+|---|---|---|
+| `STUDY_SCHEDULE` | `/my/joined/{studyId}/schedule` | studyId |
+| `STUDY_ATTENDANCE` | `/my/joined/{studyId}/schedule/attendance` | studyId |
+| `STUDY_RETRO` | `/my/joined/{studyId}/schedule/retro?meeting={meetingId}` | studyId · meetingId |
+| `MY_STUDY_HISTORY` | 스터디 `/my/joined?status=ended`, 클럽은 클럽 기수 이력 화면 ([미확정 4](#미확정)) | studyId |
+| `EVENT_DETAIL` | `/events/{eventId}` | eventId |
+| `FEEDBACK_DETAIL` | `/my/feedbacks/{feedbackId}` | feedbackId |
+| `MY_PAGE` | `/my` | — |
+| `ADMIN_STUDY_APPLICANTS` | `{NEXT_PUBLIC_BACK_OFFICE_BASE_URL}/studies/{studyId}?tab=crew&notification={id}` (새 탭, `rel="noopener"`) | studyId |
+
+일반 이동은 목적지 경로에 `notification={id}` 쿼리를 붙인다. 목적지 페이지가 데이터를 정상 로드하면 읽음을 부르고 쿼리를 지운다. 조회 불가(404·403)면 PRD §2-7 안내 카드를 보이고 읽음을 부르지 않는다. 목적지 권한은 대상 화면의 기존 API 가 다시 판정한다(알림이 권한을 주지 않는다, A45).
+
+---
+
+## 문구 렌더링 (ko/en)
+
+서버는 문장을 저장하지 않는다. 프론트가 `type` + `subject` + `payload` 로 현재 화면 언어의 문장을 만든다(`features/notifications/copy.ts`, 표 기반). 문구 의미가 바뀌는 개편은 기존 유형을 고치지 않고 새 `type` 을 추가한다(POL-0013 §4).
+
+**대상 줄**: STUDY 는 `{studyTitle} · {groupName}`(groupName 이 null 이면 스터디명만), EVENT 는 `{eventTitle}`, FEEDBACK 은 `{feedbackTitle}`, SERVICE 는 `스터디클럽 / StudyClub`.
+
+**회차 표기** `label(m)`: ko 는 REGULAR `{n}회차`, KICKOFF `킥오프`(「0회차」 금지). en 은 `session {n}` / `the kickoff`.
+
+| type | ko | en |
+|---|---|---|
+| STUDY_NOTICE | 새로운 공지가 도착했어요. | You have a new study notice. |
+| STUDY_JOINED | 스터디 신청이 완료되었어요. 참여 안내와 일정을 확인해 주세요. | You have joined the study. View the participation details. |
+| STUDY_GROUP_ASSIGNED | 참여 분반이 {groupName}(으)로 배정되었어요. | You were assigned to {groupName}. |
+| STUDY_GROUP_CHANGED | 참여 분반이 {groupName}(으)로 변경되었어요. 일정을 확인해 주세요. | Your group changed to {groupName}. Check the schedule. |
+| NAVIGATOR_ASSIGNED | {groupName} 네비게이터로 지정되었어요. 일정과 출석을 관리할 수 있어요. | You were assigned as the {groupName} navigator. |
+| STUDY_COMPLETED | 스터디: 스터디를 완주했어요! 내 스터디룸에서 참여 기록을 확인해 주세요. / 클럽: {cohortName}을(를) 완주했어요. 내 클럽에서 참여 기록을 확인해 주세요. | You completed the study! View your participation history. / You completed {cohortName}. View your club history. |
+| MEETINGS_ADDED | count=1: {label}가 새로 등록되었어요. 일정표를 확인해 주세요. (킥오프: 킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.) / count≥2: 새 회차 {count}개가 등록되었어요. | A new session ({label}) was added. Check the schedule. / {count} new sessions were added. |
+| MEETINGS_RESCHEDULED | count=1: {label} 일정이 변경되었어요. 변경된 일시를 확인해 주세요. (킥오프: 킥오프 일정이 변경되었어요. …) / count≥2: 예정된 회차 {count}개의 일정이 변경되었어요. 변경된 일시를 확인해 주세요. | The schedule for {label} has changed. Check the updated date and time. / The schedule for {count} upcoming sessions has changed. |
+| MEETINGS_CANCELLED | count=1: {label}가 취소되었어요. 남은 일정을 확인해 주세요. / count≥2: 예정된 회차 {count}개가 취소되었어요. 남은 일정을 확인해 주세요. | {label} was cancelled. Check the remaining schedule. / {count} upcoming sessions were cancelled. |
+| PRESENTER_ASSIGNED | {label} 발표자로 지정되었어요. 발표 일정을 확인해 주세요. | You were assigned as the presenter for {label}. Check your presentation schedule. |
+| PRESENTER_UNASSIGNED | {label} 발표자 지정이 해제되었어요. | Your presenter assignment for {label} was removed. |
+| ATTENDANCE_RECORDED | previousStatus=null: {label}가 {status} 처리되었어요. / 정정: {label} 출석 기록이 {previousStatus}에서 {status}(으)로 정정되었어요. | {Label} was marked as {status}. / Your attendance for {label} was corrected from {previousStatus} to {status}. |
+| RETRO_OPENED | {label} 회고를 작성할 수 있어요. 모임에서 느낀 점을 남겨 주세요. | You can write a retrospective for {label}. Share your thoughts on the meeting. |
+| EVENT_REGISTRATION_PENDING | 행사 신청이 접수되었어요. 운영진 확인을 기다려 주세요. | Your event application is awaiting review. |
+| EVENT_REGISTRATION_CONFIRMED | ONLINE: 온라인 참가가 확정되었어요. 참여 링크를 확인해 주세요. / OFFLINE: 오프라인 참가가 확정되었어요. 장소와 일정을 확인해 주세요. | Your online attendance is confirmed. View the joining link. / Your in-person attendance is confirmed. Check the venue and schedule. |
+| EVENT_REGISTRATION_DECLINED | 이번 행사에 참여하기 어렵게 되었어요. 신청 결과를 확인해 주세요. | Your event application was declined. View the result. |
+| EVENT_REGISTRATION_CANCELLED | 행사 신청이 취소되었어요. 내 신청 내역을 확인해 주세요. | Your event registration was cancelled. |
+| EVENT_ANNOUNCEMENT | 행사 안내가 도착했어요. | You have a new event announcement. |
+| EVENT_DETAILS_CHANGED | 1개: TIME 행사 일정이 변경되었어요. 변경된 일시를 확인해 주세요. / VENUE 행사 장소 안내가 변경되었어요. 방문 전 위치를 확인해 주세요. / ONLINE_URL 온라인 참여 링크가 업데이트되었어요. 참여 링크를 확인해 주세요. · 2개 이상: 행사 {항목·항목}이 변경되었어요. 변경된 안내를 확인해 주세요. (항목명 TIME=일시, VENUE=장소, ONLINE_URL=온라인 참여 링크, 「·」로 연결) | The event schedule changed. Check the updated time. / The venue information changed. Check it before travelling. / The online joining link was updated. Check the joining link. · The event {time and online joining link} changed. Check the updated details. |
+| EVENT_CANCELLED | 행사가 취소되었어요. 취소 안내를 확인해 주세요. | The event was cancelled. Check the cancellation details. |
+| FEEDBACK_REPLIED | {QUESTION=문의 · BUG=오류 신고 · IDEA=개선 의견}에 답변이 도착했어요. | You have a reply to your {support request · bug report · suggestion}. |
+| WELCOME | 스터디클럽에 오신 것을 환영해요! 내 정보와 연결 상태를 확인해 보세요. | Welcome to StudyClub! Review your profile and connections. |
+| STUDY_APPLICATION_RECEIVED | 담당 스터디에 새 신청이 도착했어요. 신청자를 확인해 주세요. | A new application arrived for your study. View the applicants. |
+
+출석 상태 이름: `PRESENT` 출석/present, `LATE` 지각/late, `ABSENT` 결석/absent, `EXCUSED` 휴가/excused. 조사(`가/이`, `(으)로`, `을/를`)는 프론트의 받침 판정 함수로 맞춘다(킥오프·회차 숫자·분반명 모두). en 문구는 playground `packages/mock/src/data/notifications.ts` 의 en 값이 기준이다. 문구 확정은 기획 소유이며, 위 표와 PRD 가 다르면 PRD/POL 이 이긴다.
+
+---
+
+## 생성 규칙
+
+### 결합 전략: 발생 건 아웃박스 (`WEB_NOTIFICATION_DISPATCH`)
+
+```mermaid
+sequenceDiagram
+    participant S as 업무 서비스 (한 트랜잭션)
+    participant L as WebNotificationDispatchListener (BEFORE_COMMIT)
+    participant D as WEB_NOTIFICATION_DISPATCH (+ RECIPIENT)
+    participant P as WebNotificationDeliveryService
+    participant W as WEB_NOTIFICATION
+    S->>S: 업무 저장 → 도메인 이벤트 발행
+    S->>L: 같은 트랜잭션
+    L->>D: 발생 건 1행 + 수신자 스냅샷 (실패 시 업무 전체 롤백)
+    Note over S,D: 커밋
+    D--)P: AFTER_COMMIT @Async (즉시 전달) / 1분 주기 폴러 (복구 · 예약)
+    P->>W: 수신자 재검증 후 INSERT … 유일 키 충돌은 건너뜀
+    P->>D: DONE (실패는 재시도 → FAILED + 운영 알람)
+```
+
+1. **원래 업무와 같은 트랜잭션에는 발생 건만 쓴다.** 업무 서비스가 도메인 이벤트를 발행하면, 다른 빈의 `@TransactionalEventListener(BEFORE_COMMIT)` 구독자가 `WEB_NOTIFICATION_DISPATCH` 1행과 수신자 스냅샷(`WEB_NOTIFICATION_DISPATCH_RECIPIENT`)을 같은 트랜잭션에 저장한다. 업무가 롤백·검증 실패·미리보기면 이벤트도 발생 건도 없다(POL-0013 §2-1). 이 저장이 실패하면 예외를 삼키지 않아 업무도 롤백된다 — 메일 아웃박스(`NOTIFICATION`)와 같은 규칙([domain-events](../domain-events/spec.md) 「아웃박스 행을 만드는 구독자는 `BEFORE_COMMIT`」)
+2. **알림 행은 커밋 뒤 만든다.** `AFTER_COMMIT` `@Async` 구독자가 그 발생 건을 바로 전달한다(대부분 몇 초 안). 실행기 대기열이 넘쳐 버려져도 발생 건이 DB 에 있어 폴러가 메운다
+3. **폴러**(`WebNotificationDispatchScheduler`, 1분 주기 fixedDelay): `STATUS = PENDING AND NEXT_ATTEMPT_AT <= now` 를 오래된 순 100건씩. 즉시 전달 중인 건과 겹치지 않게 `LOCKED_AT`(선점 5분 만료)을 조건부 UPDATE 로 잡는다(`NotificationClaimService` 와 같은 방식, ShedLock 없음)
+4. **전달(멱등)**: 수신자마다 [재검증](#수신-대상-재검증) 후 `WEB_NOTIFICATION` 을 `INSERT`. 유일 제약 `(ACCOUNT_ID, DEDUP_KEY)` 충돌은 이미 만든 것으로 보고 건너뛴다. 그래서 재처리는 **누락 회원만 보충**한다(A36). 이메일·디스코드 쪽 코드는 전혀 부르지 않는다(외부 채널 재전송 없음)
+5. **실패와 알람**: 전달 중 예외면 `ATTEMPT_COUNT + 1`, `NEXT_ATTEMPT_AT = now + 2^시도 분`(최대 30분), `LAST_ERROR` 에 예외 클래스 이름만. 5회 실패면 `FAILED` + `OpsAlertNotifier.send(ERROR, "웹 알림 생성 실패", {dispatchId, type, attempts})`. 첫 실패는 WARN 로그(`dispatchId` · `type`)만. `FAILED` 는 자동으로 다시 돌지 않는다. 원인을 고친 뒤 운영자가 DB 에서 `PENDING` 으로 되돌리면 같은 규칙으로 누락분만 보충된다(백오피스 재처리 UI 는 범위 밖, POL-0013 §1). 이 절차를 [ops-alerts](../ops-alerts/spec.md) 표에 한 줄 추가한다(구현 PR)
+6. **수신자 0명**은 `DONE` 으로 정상 종료한다(POL-0013 §2-8)
+
+### 발생 건 식별자와 중복 방지 키
+
+- **발생 건 식별자** `SOURCE_KEY`: 유형별로 아래 [발생 지점 표](#유형별-발생-지점--수신-대상--발생-건-식별자) 의 값. `UNIQUE(TYPE, SOURCE_KEY)` 라 같은 발생 건의 발생 건 행은 하나다. 이미 있으면 새로 만들지 않는다(요청 연타·재처리)
+- **중복 방지 키** `DEDUP_KEY` = `{TYPE}:{SOURCE_KEY}`, 유일 제약은 `(ACCOUNT_ID, DEDUP_KEY)` = POL-0013 §5 의 「발생 건 식별자 + 규칙 ID + 수신 계정 ID」. 이메일 행 ID·템플릿 ID·현재 시각을 쓰지 않는다
+- **변경형 알림의 식별자는 도메인 이벤트의 `eventId`(UUID)**: 회차 일시 변경·분반 이동처럼 「저장 요청 1건」이 발생 건인 유형은, 그 요청이 발행한 도메인 이벤트의 `eventId` 를 쓴다. 값이 같은 재저장·재시도는 실제 변경이 없어 이벤트 자체가 나지 않는다(POL-0013 §2-5). 별도 저장 `A → B → A` 는 이벤트 둘 → 알림 둘(A36)
+- **실제 변경 판정은 업무 서비스가** 저장 전후 값을 비교해 이벤트에 「실제로 바뀐 것만」 담는다. 한 트랜잭션 안에서 바뀌었다 돌아온 값은 전후 비교에서 빠진다
+
+### 수신 대상 재검증
+
+발생 건에 **발생 시점 수신자를 고정**하고(POL-0013 §2-3), 전달 직전에 다음을 다시 본다. 새로 합류한 사람은 추가하지 않는다.
+
+| 검사 | 적용 | 방법 |
+|---|---|---|
+| 계정이 있다(탈퇴 아님) | 모든 유형 | `ACCOUNT` 행을 `FOR SHARE` 로 읽고 있을 때만 INSERT (탈퇴 트랜잭션의 계정 쓰기 잠금과 직렬화. 탈퇴 커밋 뒤면 행이 없어 생성 안 됨, A47) |
+| 분반 자격 유지 | 분반 일정 알림 `N08`·`N09`·`N10` | 지금 그 분반의 `ACTIVE`·`PAUSED` 명부. 참여 중단·반 이동으로 자격을 잃었으면 제외 |
+| 담당 캡틴 유지 | `N24` | 지금도 `STUDY.OWNER_CAPTAIN_ID = 수신자` 이고 `SYSTEM_ROLE = ADMIN` (A35) |
+| 본인 결과 알림 | `N02`·`N04`·`N05`·`N06`·`N11`·`N12`·`N13`·`N15~N18`·`N22`·`N23` | 계정 유효성만 |
+| 회고 대상 | `N14` | 전달 시점에 계산 ([N14](#n14-회고-예약)) |
+| 출시 기준 | 모든 유형 | `DELIVER_AT >= 출시 기준 시각` ([출시](#출시-기준)) |
+
+### 묶음 규칙
+
+- `N08`·`N09`·`N10`: **저장 요청 1건 = 분반 1개 × 수신자 1건**. 한 요청의 복수 회차는 `payload.count`·`meetings` 로 묶는다. 서로 다른 저장을 시간 간격으로 합치지 않는다
+- `N20`: 한 저장의 변경 항목 중 **그 수신자가 받을 항목의 합집합** 1건(아래 표). 해당 항목이 없는 수신자는 0건
+- `N04`·`N05` 를 한 저장에서 함께 바꾸면 각각 1건(서로 다른 유형·식별자, A07)
+- 같은 계정이 여러 역할로 수신 대상이 되어도 `(ACCOUNT_ID, DEDUP_KEY)` 로 1건(A03·A36). 전역적으로 행위자 본인을 빼지 않는다. 본인 제외는 `N11`·`N12` 만
+
+### N21 행사 전체 취소와 취소메일 연결
+
+1. 행사 취소(`club_event.cancelled`)에서 즉시 `N21` 발생 건을 만든다. 수신자 = 그 이벤트의 `cancelledRegistrationIds` 의 계정(취소 직전 `PENDING`·`CONFIRMED`). 기존 취소·참가 불가·탈퇴자는 이미 그 목록에 없다. 같은 트랜잭션의 일괄 신청 취소는 `club_event.registrations_cancelled` 를 발행하지 않으므로 `N18` 이 생기지 않는다(현행 코드와 같음). 같은 저장의 다른 변경도 `N20` 을 만들지 않는다(행사 취소는 상태 전환 API 단독 저장)
+2. 취소 안내 메일(`club_event_mail.sent`, `type = CANCELLATION`)의 `BEFORE_COMMIT` 구독자가 그 메일의 `EVENT_MAIL_RECIPIENT` 계정마다:
+   ```
+   UPDATE WEB_NOTIFICATION SET CONTENT_ID = :eventMailId, CONTENT_LINKED_AT = :now
+    WHERE ACCOUNT_ID = :recipient AND DEDUP_KEY = 'EVENT_CANCELLED:event:{eventId}'
+      AND CONTENT_ID IS NULL
+      AND DELIVER_AT > :now - 90일 AND EXPIRES_AT > :now
+   ```
+   `CONTENT_ID IS NULL` 조건이 **최초 접수 원문 고정**(재발송·추가 취소메일이 덮지 않음, A31). 90일 지난 알림은 연결하지 않는다. `ID`·`DELIVER_AT`·`READ_AT` 은 건드리지 않는다(재정렬·안 읽음 복귀 없음). `N18`·`N19` 를 만들지 않는다
+3. 메일 접수가 롤백되면 연결도 없다(같은 트랜잭션). 이메일 전송 실패는 연결에 영향이 없다(A32)
+4. `N21` 발생 건이 아직 전달 전(폴러 대기)이면 연결할 행이 없다. 그래서 전달 시점에 `CONTENT_ID` 를 정한다: 전달기는 `N21` 행을 만들 때, 같은 행사의 `CANCELLATION` 메일 중 그 수신자가 `EVENT_MAIL_RECIPIENT` 에 있는 **가장 이른** `EVENT_MAIL.ID` 를 `CONTENT_ID` 로 넣는다. 두 경로 모두 「최초 메일」 하나로 수렴한다
+5. 연결은 만료를 늘리지 않는다(`EXPIRES_AT` 불변, A46)
+
+### N20 행사 정보 변경 판정
+
+행사 수정 저장(`AdminClubEventService.update`)이 저장 전후를 비교해 새 도메인 이벤트 `club_event.details_changed`(`changedFields`, 전후 값은 싣지 않음)를 발행한다. 공개 중(`PUBLISHED`·`CLOSED`)이고 아직 끝나지 않은 행사만, `CANCELLED` 와 종료 행사는 발행하지 않는다.
+
+| 항목 | 비교 | 받는 사람 |
+|---|---|---|
+| `TIME` | 시작·종료의 UTC 절대 시각 | `CONFIRMED` + `PENDING` |
+| `VENUE` | `CLUB_EVENT_CHANNEL.LOCATION`(OFFLINE) 앞뒤 공백 제거 문자열. null ↔ 빈 문자열은 같다 | `OFFLINE` 채널 `CONFIRMED` |
+| `ONLINE_URL` | `CLUB_EVENT_CHANNEL.ONLINE_URL` 앞뒤 공백 제거 문자열(대소문자·쿼리 정규화 없음). **새 값이 비어 있으면(삭제) 알리지 않는다**. 최초 등록(빈 → 값)은 알린다 | `ONLINE` 채널 `CONFIRMED` |
+
+- 같은 저장에서 `REVIEW → AUTO` 로 **이번에 확정된** 신청(`club_event.registrations_confirmed` 의 `registrationIds`)은 `N16` 만 받고 `N20` 에서 뺀다(A30). 구독자는 같은 트랜잭션의 두 이벤트를 모두 받아야 하므로 `details_changed` 페이로드에 `newlyConfirmedRegistrationIds` 를 함께 싣는다
+- 내부 메모·설명 수정·공백만 바뀐 링크는 `changedFields` 에 들어가지 않는다(A29)
+
+### N14 회고 예약
+
+- **예약 = 회차당 발생 건 1행**: `TYPE = RETRO_OPENED`, `SOURCE_KEY = meeting:{meetingId}`, `DELIVER_AT = SCHEDULED_AT + 180분`, `RECIPIENT_MODE = RESOLVE_AT_DELIVERY`(수신자 스냅샷 없음). 정규 회차(`REGULAR`) 생성 시 만든다. 킥오프·클럽 회차는 만들지 않는다
+- **시작 시각 변경**: 회차 일시 변경 구독자가 `STATUS = PENDING` 인 그 회차 예약의 `DELIVER_AT`·`NEXT_ATTEMPT_AT` 을 새 값 + 180분으로 바꾼다. 이미 `DONE` 이면 그대로(재발송 없음, A22)
+- **회차 삭제**: `PENDING` 예약을 `CANCELLED`
+- **전달 시점 재검증** (`DELIVER_AT` 도달 시): 회차가 아직 있고 정규 회차이며, 마감(다음 정규 회차 `SCHEDULED_AT`, 마지막 회차는 `SCHEDULED_AT + 120분 + 7일`) 전일 때만. 수신자 = **회차 `SCHEDULED_AT` 시점 그 분반 명부에 있던 사람**(그 시각 이전 합류 · 그 시각 이전 미이탈, `MeetingRetroService` 의 작성 자격과 같은 메서드) ∩ 아직 회고 미작성 ∩ 계정 유효. 역할·출석 결과로 빼지 않는다(명부 안 네비게이터·캡틴 포함, 명부 밖 캡틴 제외, A21)
+- **생애 1회**: `DEDUP_KEY = RETRO_OPENED:meeting:{meetingId}` 와 `UNIQUE(TYPE, SOURCE_KEY)` 로 회차·회원별 한 번. 폴러 재실행·예약 재계산은 같은 행이다
+- 선행: 회고 작성 시작·마감을 `SCHEDULED_AT + 120분` 기준으로 통일([미확정 3](#미확정))
+
+### N13 출석 결과·정정
+
+- 대상: 디스코드 출석 체크(`DiscordAttendanceService.mark` → `markPresent`)와 운영자 명시 저장(`AttendanceUpsertService.saveFromSite`·`saveFromBackOffice`)이 **실제로 처리한 칸**. 회차 생성·반 이동 때의 기본 `ABSENT` 생성과 시간 경과는 대상이 아니다
+- 판정: 칸마다 「이전 확정 결과」(기본 `ABSENT` 는 미확정으로 본다)와 「새 결과」를 비교한다
+  - 미확정 → 어떤 값이든(값이 `ABSENT` 여도): 최초 처리 1건, `previousStatus = null`
+  - 확정 → 다른 값: 정정 1건, `previousStatus = 이전 값`
+  - 확정 → 같은 값: 0건
+  - `status = null`(행 삭제): 0건
+- **현재 코드는 기본 `ABSENT` 와 명시적 결석을 구분하지 못한다** (`STUDY_ATTENDANCE` 에 표시 칸 없음, 화면은 바뀐 칸만 보냄). 2차 선행 작업으로 `STUDY_ATTENDANCE.RECORDED_AT`(NULL = 기본값) 칸을 추가하고, 명시 저장 요청은 같은 값이라도 사용자가 고른 칸을 보내도록 바꾼다 ([미확정 2](#미확정))
+- 식별자: 저장 요청의 도메인 이벤트 `eventId` + 회차 ID (한 저장에서 같은 사람의 여러 회차는 회차마다 1건)
+
+---
+
+## 유형별 발생 지점 · 수신 대상 · 발생 건 식별자
+
+**확인한 사실**은 현재 코드 위치, **추가**는 이 스펙이 구현에 요구하는 변경이다. 이벤트 이름 규칙은 [domain-events](../domain-events/spec.md). 모든 경로에서 백오피스·사이트 두 입구를 모두 연결한다.
+
+| ID | 발생 지점 (확인한 사실) | 사용할 도메인 이벤트 | 수신자 (발생 시점 고정) | SOURCE_KEY |
+|---|---|---|---|---|
+| N01 | `StudyNoticeService.send()` → `StudyNoticeSent` 발행 | 기존 `study_notice.sent` | `STUDY_NOTICE_RECIPIENT` 전원 (채널 선택 무관) | `notice:{noticeId}` |
+| N02 | `StudyApplicationService.submit()` — 신청과 명부 편입이 한 트랜잭션, `StudyApplicationSubmitted` 발행 | 기존 `study_application.submitted` | 신청자 | `application:{applicationId}` |
+| N03 | 별도 최초 배정 경로 없음 | — | — | — (생성 안 함) |
+| N04 | `AdminStudyParticipantService.bulkUpdate()` — 반 이동은 이벤트 없이 `STUDY_PARTICIPANT_GROUP_MOVE` 에만 기록 | **추가** `study_participant.group_changed` (반 ID 가 실제로 바뀐 행마다) | 이동한 본인 | 이벤트 `eventId` + `:participant:{participantId}` |
+| N05 | 같은 `bulkUpdate()` → `StudyParticipantRoleChanged` | 기존 `study_participant.role_changed` 중 `MEMBER → LEADER` 만 | 지정 본인 | 이벤트 `eventId` |
+| N06 | **없음**: `ParticipantStatus.COMPLETED` 를 쓰는 코드가 없고 클럽 월 결과 확정 코드도 없다 | **추가** (선행 작업 뒤) `study_participant.completed` | 완주 본인 | `participant:{participantId}` (클럽은 그 기수의 명부 행) |
+| N08 | `StudyMeetingService.create()`·`adminCreate()` → `createMeetings()`(반복이면 `seriesId`), 킥오프 최초 `AdminStudyGroupService.setKickoff()` → `StudyMeeting.kickoff()`. 회차 작업은 도메인 이벤트를 발행하지 않는다 | **추가** `study_meeting.added` (요청 1건마다, 새 미래 회차 목록) | 그 분반 `ACTIVE`·`PAUSED` 명부 | 이벤트 `eventId` + `:group:{groupId}` |
+| N09 | `updateMeeting()`(`reschedule`), `setKickoff()`(`rescheduleKickoff`), `AdminStudyGroupService.update()` 의 `moveUpcomingMeetings()` | **추가** `study_meeting.rescheduled` (요청 1건마다, `SCHEDULED_AT` 이 실제로 바뀐 미래 회차만) | 같음 | 이벤트 `eventId` + `:group:{groupId}` |
+| N10 | `deleteAll()`·`adminDeleteAll()` → `deleteMeetings()` (회차·출석 물리 삭제, 킥오프는 삭제 불가) | **추가** `study_meeting.cancelled` (삭제 **전** 회차 번호·명부를 읽어 담는다. 미래 회차만) | 삭제 직전 그 분반 명부 중 유효 회원 | 이벤트 `eventId` + `:group:{groupId}` |
+| N11·N12 | `updateMeeting()` 의 `updatePresenter(slot)`. 크루 본인 `signUpPresenter()`·`cancelPresenter()` 와 탈퇴·중단·반 이동의 `releasePresenters` 는 제외 | **추가** `study_meeting.presenters_changed` (운영자 수정에서만, 전후 발표자 집합의 차) | 추가된 사람(N11) · 빠진 사람(N12). 행위자 본인 제외. N12 는 지금 분반 자격이 있는 사람만 | 이벤트 `eventId` + `:meeting:{meetingId}:{ASSIGNED|UNASSIGNED}` |
+| N13 | `DiscordAttendanceService.mark()`, `AttendanceUpsertService.saveFromSite()`·`saveFromBackOffice()` | **추가** `study_attendance.recorded` (실제 처리 칸, 전후 상태) | 기록 본인 | 이벤트 `eventId` + `:meeting:{meetingId}` |
+| N14 | 회고 창은 `MeetingRetroService` 에서 요청 때 계산 (스케줄러 없음) | 회차 생성·일시 변경·삭제 이벤트로 예약 관리 | 전달 시점 계산 | `meeting:{meetingId}` |
+| N15 | `ClubEventSiteService.submit()` → `ClubEventRegistrationSubmittedEvent(status)` | 기존 `club_event.registration_submitted` 중 `PENDING` | 신청자 | `registration:{registrationId}` |
+| N16 | 같은 이벤트의 `CONFIRMED`(자동 확정), `AdminClubEventRegistrationService.decide()` 확정, `AdminClubEventService.update()` 의 `REVIEW → AUTO` 일괄 확정 | 기존 `club_event.registration_submitted`(`CONFIRMED`) · `club_event.registrations_confirmed` | 확정 본인 (`channel` 은 신청의 참여 방식) | `registration:{registrationId}` |
+| N17 | `decide()` 참가 불가(`ADMIN`), `ClubEventEndSettlementService.settle()`(`EVENT_ENDED`, 1분 주기 스케줄러) | 기존 `club_event.registrations_declined` | 해당 신청자 | `registration:{registrationId}` |
+| N18 | `ClubEventSiteService.cancel()`(`SELF`), `decide()` 취소(`ADMIN`). 탈퇴·행사 전체 취소는 이 이벤트를 내지 않음 | 기존 `club_event.registrations_cancelled` | 해당 신청자 | `registration:{registrationId}` |
+| N19 | `AdminClubEventMailService.send()` → `ClubEventMailSentEvent` | 기존 `club_event_mail.sent` 중 `ANNOUNCEMENT` | `EVENT_MAIL_RECIPIENT` 전원. 실패 메일 재발송(`/api/admin/notifications/resend`)은 이 이벤트를 내지 않아 새 알림 없음 | `event-mail:{eventMailId}` |
+| N20 | `AdminClubEventService.update()` | **추가** `club_event.details_changed` | [N20 표](#n20-행사-정보-변경-판정) | 이벤트 `eventId` |
+| N21 | `AdminClubEventService.changeStatus()` → `ClubEventCancelledEvent(cancelledRegistrationIds)`. 취소 메일은 여기서 보내지 않고 캡틴이 따로 `CANCELLATION` 메일을 보낸다 | 기존 `club_event.cancelled` + `club_event_mail.sent`(`CANCELLATION`) 연결 | 취소 직전 `PENDING`·`CONFIRMED` 신청자 | `event:{eventId}` |
+| N22 | `AdminFeedbackService.patch()` 첫 회신 → `FeedbackReplied` | 기존 `feedback.replied` | 제출자 | `feedback:{feedbackId}` |
+| N23 | 온보딩 최초 완료 → `UserRegisteredEvent` (계정당 1회) | 기존 `user.registered` | 본인 | `account:{accountId}` |
+| N24 | `StudyApplicationService.submit()` → `StudyApplicationSubmitted`. 기존 `StudyApplicationEmailListener` 가 「현재 담당 캡틴」을 같은 이벤트로 찾는다 | 기존 `study_application.submitted` | 발생 당시 `STUDY.OWNER_CAPTAIN_ID` (null 이면 0건). 다른 캡틴·네비게이터 없음. 담당 캡틴 본인이 신청해도 N02 와 별개 | `application:{applicationId}` |
+
+- **미래 회차**: `SCHEDULED_AT > now` 이고 `START_AT IS NULL` 인 회차. 과거 회차 보정·이미 시작한 회차는 `N08~N10` 에서 뺀다. POL-0013 의 「임시 회차」는 현재 코드에 해당 상태가 없어 제외할 대상이 없다
+- **회차 생성 실패·미리보기**: 반복 일정 미리보기는 서버 저장이 없어 이벤트도 없다
+- `N08` 재시도 중복은 [미확정 5](#미확정)
+
+---
+
+## 보관 · 탈퇴 · 출시
+
+### 노출 90일 · 보관 1년
+
+- `EXPIRES_AT` = `DELIVER_AT` 의 UTC 날짜·시각에 **1년을 더한 값**(`deliverAt.atZone(UTC).plusYears(1).toInstant()`). 2월 29일 생성 건은 다음 해 2월 28일 같은 시각이 된다(java.time 의 말일 보정, A46). 읽음·원문 연결·재처리로 바꾸지 않는다
+- 만료 건은 일일 삭제 전이라도 조회·원문·읽음·모두 읽음·재처리에서 제외한다(모든 쿼리에 `EXPIRES_AT > now`)
+- **일일 정리**: 기존 `CleanupScheduler`(`dataCleanupScheduler`, `cleanup.fixed-delay-ms`) 에 작업 `webNotification` 을 추가한다. `AuditRetentionService` 와 같은 방식으로 `(EXPIRES_AT, ID)` 키셋 100건씩 후보를 읽어 삭제하고, 실패는 ID·예외 클래스만 로그. 함께 지운다:
+  - `WEB_NOTIFICATION`: `EXPIRES_AT <= now`
+  - `WEB_NOTIFICATION_DISPATCH`(+ 수신자, FK cascade): `STATUS IN (DONE, CANCELLED)` 이고 `UPDATED_AT <= now − 30일`, `FAILED` 는 `UPDATED_AT <= now − 1년`
+  - `WEB_NOTIFICATION_READ_ALL`: `CREATED_AT <= now − 1일`
+- **공용 원본 비연쇄**: `STUDY_NOTICE`·`EVENT_MAIL`·`NOTIFICATION`·`FEEDBACK` 은 ID 참조만 하고 FK·cascade 가 없다. 웹 알림 정리는 원본을 지우지 않는다. 반대로 원본이 지워지면(스터디 삭제의 공지 삭제) 알림은 남고 원문 조회만 `NOTIFICATION_CONTENT_UNAVAILABLE`
+
+### 회원 탈퇴 (`DELETE /api/me`)
+
+`AccountDeletionService.deleteAccount()` 의 한 트랜잭션에 단계를 추가한다(계정 쓰기 잠금 뒤, 계정 삭제 전):
+
+1. `DELETE FROM WEB_NOTIFICATION WHERE ACCOUNT_ID = :me` (개인 알림·스냅샷 즉시 삭제, 1년 보관보다 우선)
+2. `DELETE FROM WEB_NOTIFICATION_DISPATCH_RECIPIENT WHERE ACCOUNT_ID = :me` (전달 대기 중인 개인 몫 취소)
+3. `DELETE FROM WEB_NOTIFICATION_READ_ALL WHERE ACCOUNT_ID = :me`
+4. `N14` 예약은 회차 단위이고 수신자를 전달 시점에 계산하며 계정이 없으면 빠지므로, 탈퇴한 회원의 회고 알림은 생기지 않는다(「개인 예약 취소」와 같은 효과)
+
+전달기는 수신자 `ACCOUNT` 를 `FOR SHARE` 로 읽고 만든다. 탈퇴가 먼저 계정 잠금을 쥐면 전달기는 기다렸다가 계정이 없어 건너뛴다. 전달기가 먼저 만들면 탈퇴의 1단계가 그 행까지 지운다(A47).
+
+**발신자 탈퇴**: 공지 원문의 작성자명은 조회 때 `SENDER_ACCOUNT_ID` 로 현재 계정을 찾아, 없으면 `탈퇴한 회원`이다. 웹 알림 쪽에 지울 것이 없다(payload 에 닉네임을 넣지 않기 때문). 제목·본문은 유지한다.
+
+[user-leave](../user-leave/spec.md) 처리 순서와 삭제·보존 요약표에 한 줄씩 추가한다(구현 PR).
+
+### 출시 기준
+
+- 설정 `web-notification.launched-at`(env `WEB_NOTIFICATION_LAUNCHED_AT`, ISO 8601 UTC). **비어 있으면 생성 기능 전체가 꺼진다**(발생 건을 만들지 않는다. 조회 API 는 빈 목록). stage·운영 값은 배포 시 인프라가 정한다
+- 발생 건 구독자는 이벤트 `occurredAt < launched-at` 이면 만들지 않는다. `N14` 는 `DELIVER_AT < launched-at` 이면 예약하지 않는다. 출시 이전 이력을 소급 생성하는 배치는 없다(A48)
+- playground 35개 예시는 mock 전용이고 실제 회원에게 배포하지 않는다
+
+---
+
+## 데이터 모델
+
+마이그레이션 `V{n}__create_web_notification.sql`. **현재 beta 최신은 `V74`** 이고, develop 에 `V73__web_push.sql`(notification 모듈, `WEB_PUSH_SUBSCRIPTION`)이 있다. 두 모듈이 같은 번호 공간(`classpath:db/migration`)을 쓰므로 지금 기준 다음 번호는 **`V75`** 이며, 구현 시점 beta·develop 을 다시 확인한다. 모듈은 domain(`backend/domain/src/main/resources/db/migration/`).
+
+애그리거트: `WebNotification`(루트, 단독) · `WebNotificationDispatch`(루트) + `WebNotificationDispatchRecipient`(같은 애그리거트, FK 허용) · `WebNotificationReadAll`(루트). 다른 애그리거트(`ACCOUNT`·`STUDY`·`STUDY_NOTICE`·`EVENT_MAIL` 등)는 **ID 참조 + 인덱스**, FK 없음.
+
+```sql
+-- 회원 웹 알림 (specs/web-notification/spec.md · POL-0013)
+CREATE TABLE WEB_NOTIFICATION (
+    ID                BIGINT       NOT NULL AUTO_INCREMENT,
+    ACCOUNT_ID        BIGINT       NOT NULL,             -- 수신 계정 (ID 참조)
+    TYPE              VARCHAR(40)  NOT NULL,             -- WebNotificationType
+    CATEGORY          VARCHAR(20)  NOT NULL,             -- 유형에서 파생, 필터용 사본
+    DEDUP_KEY         VARCHAR(160) NOT NULL,             -- {TYPE}:{SOURCE_KEY}
+    DISPATCH_ID       BIGINT       NULL,                 -- 만든 발생 건 (ID 참조, 정리 후 고아 허용)
+    PAYLOAD           JSON         NOT NULL,             -- { subject, ...유형별 사실 }
+    CONTENT_ID        BIGINT       NULL,                 -- N01 STUDY_NOTICE.ID · N19/N21 EVENT_MAIL.ID
+    CONTENT_LINKED_AT DATETIME(6)  NULL,                 -- N21 원문 연결 시각
+    DELIVER_AT        DATETIME(6)  NOT NULL,             -- 생성 기준 시각 (정렬·90일·1년 기준)
+    EXPIRES_AT        DATETIME(6)  NOT NULL,             -- DELIVER_AT + 1년 (UTC 달력)
+    READ_AT           DATETIME(6)  NULL,
+    CREATED_AT        DATETIME(6)  NOT NULL,
+    UPDATED_AT        DATETIME(6)  NOT NULL,
+    PRIMARY KEY (ID),
+    UNIQUE KEY uk_web_notification_account_dedup (ACCOUNT_ID, DEDUP_KEY),
+    KEY idx_web_notification_account_deliver (ACCOUNT_ID, DELIVER_AT, ID),
+    KEY idx_web_notification_account_category_deliver (ACCOUNT_ID, CATEGORY, DELIVER_AT, ID),
+    KEY idx_web_notification_account_read (ACCOUNT_ID, READ_AT, DELIVER_AT),
+    KEY idx_web_notification_expires (EXPIRES_AT, ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 발생 건 아웃박스 · N14 예약
+CREATE TABLE WEB_NOTIFICATION_DISPATCH (
+    ID              BIGINT       NOT NULL AUTO_INCREMENT,
+    TYPE            VARCHAR(40)  NOT NULL,
+    SOURCE_KEY      VARCHAR(115) NOT NULL,               -- 발생 건 식별자
+    RECIPIENT_MODE  VARCHAR(30)  NOT NULL,               -- FIXED | RESOLVE_AT_DELIVERY (N14)
+    PAYLOAD         JSON         NOT NULL,               -- 수신자 공통 사실 (subject 포함)
+    STATUS          VARCHAR(20)  NOT NULL,               -- PENDING | DONE | CANCELLED | FAILED
+    DELIVER_AT      DATETIME(6)  NOT NULL,               -- 원래 발생 시각 또는 예약 시각
+    NEXT_ATTEMPT_AT DATETIME(6)  NOT NULL,
+    LOCKED_AT       DATETIME(6)  NULL,                   -- 선점 (5분 만료)
+    ATTEMPT_COUNT   INT          NOT NULL DEFAULT 0,
+    LAST_ERROR      VARCHAR(200) NULL,                   -- 예외 클래스 이름만
+    PROCESSED_AT    DATETIME(6)  NULL,
+    CREATED_AT      DATETIME(6)  NOT NULL,
+    UPDATED_AT      DATETIME(6)  NOT NULL,
+    PRIMARY KEY (ID),
+    UNIQUE KEY uk_web_notification_dispatch_source (TYPE, SOURCE_KEY),
+    KEY idx_web_notification_dispatch_pending (STATUS, NEXT_ATTEMPT_AT, ID),
+    KEY idx_web_notification_dispatch_cleanup (STATUS, UPDATED_AT, ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE WEB_NOTIFICATION_DISPATCH_RECIPIENT (
+    ID          BIGINT      NOT NULL AUTO_INCREMENT,
+    DISPATCH_ID BIGINT      NOT NULL,
+    ACCOUNT_ID  BIGINT      NOT NULL,
+    PAYLOAD     JSON        NULL,                        -- 수신자별 사실 (N13 상태, N20 항목, N16 채널 등)
+    CREATED_AT  DATETIME(6) NOT NULL,
+    UPDATED_AT  DATETIME(6) NOT NULL,
+    PRIMARY KEY (ID),
+    UNIQUE KEY uk_web_notification_dispatch_recipient (DISPATCH_ID, ACCOUNT_ID),
+    KEY idx_web_notification_dispatch_recipient_account (ACCOUNT_ID),
+    CONSTRAINT fk_web_notification_dispatch_recipient_dispatch
+        FOREIGN KEY (DISPATCH_ID) REFERENCES WEB_NOTIFICATION_DISPATCH (ID) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 모두 읽음 고정 범위 (재시도 멱등)
+CREATE TABLE WEB_NOTIFICATION_READ_ALL (
+    ID                  BIGINT      NOT NULL AUTO_INCREMENT,
+    ACCOUNT_ID          BIGINT      NOT NULL,
+    IDEMPOTENCY_KEY     VARCHAR(36) NOT NULL,            -- UUID 소문자
+    AS_OF               DATETIME(6) NOT NULL,
+    INCLUDES_MANAGEMENT TINYINT(1)  NOT NULL,
+    CREATED_AT          DATETIME(6) NOT NULL,
+    UPDATED_AT          DATETIME(6) NOT NULL,
+    PRIMARY KEY (ID),
+    UNIQUE KEY uk_web_notification_read_all_account_key (ACCOUNT_ID, IDEMPOTENCY_KEY),
+    KEY idx_web_notification_read_all_created (CREATED_AT, ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+| 인덱스 | 쓰는 쿼리 |
+|---|---|
+| `uk_web_notification_account_dedup` | 전달 멱등(누락분만 보충), N21 원문 연결 대상 찾기 |
+| `idx_web_notification_account_deliver` | 전체 종류 목록 커서·`totalCount` |
+| `idx_web_notification_account_category_deliver` | 종류 필터 목록·역할 범위 |
+| `idx_web_notification_account_read` | `unreadCount`·안 읽음 필터·모두 읽음 UPDATE |
+| `idx_web_notification_expires` | 일일 정리 |
+| `uk_web_notification_dispatch_source` | 같은 발생 건 1행 |
+| `idx_web_notification_dispatch_pending` | 폴러·예약 도달 |
+
+- `PAYLOAD` 는 JSON 이고 엔티티에서는 유형별 record 로 직렬화한다(`WebNotificationPayload` sealed interface). 이메일·링크·닉네임 키를 둘 자리가 없게 record 로 막는다
+- 엔티티는 `BaseEntity` 상속, setter 없음. 상태 변경은 `markRead(now)`·`linkContent(mailId, now)`(`CONTENT_ID` 가 null 일 때만)·`action()`(판정) 메서드
+- **stage** 는 Flyway off(Hibernate `update`)라 엔티티 정의가 곧 스키마다. 인덱스 이름을 엔티티 `@Table(indexes=…)` 에도 맞춘다
+- `.prober/map/concepts.json`·`flows/` 와 `docs/erd/` 4개 문서는 구현 PR 에서 추가한다
+
+---
+
+## 보안 · 개인정보
+
+- **소유권**: 모든 쿼리의 첫 조건이 `ACCOUNT_ID = principal`. 남의 알림은 404(`NOTIFICATION_NOT_FOUND`)로 존재를 숨긴다
+- **원문 수신자 검증**: 알림 소유만으로 원문을 주지 않는다. `STUDY_NOTICE_RECIPIENT`·`EVENT_MAIL_RECIPIENT` 에 본인 행이 있어야 한다(A45). 활동이 끝났어도 수신 기록이 있고 90일 안이면 연다
+- **권한 비부여**: 알림 클릭으로 이동한 화면은 그 화면 API 의 현재 권한 판정을 따른다. 이전 캡틴의 `N24` 는 목록에서 빠지고(역할 범위), 백오피스 신청자 탭은 `@RequireAdmin` 이 막는다
+- **본문 렌더링**: TEXT 는 프론트가 텍스트 노드로 넣어 이스케이프한다(`dangerouslySetInnerHTML` 금지). 링크는 `https?://` 만. HTML 메일은 `sandbox`(스크립트·same-origin 미허용) iframe `srcDoc` 으로만 그린다
+- **PII**: 목록·원문 응답과 payload 에 이메일·전화·온라인 참여 링크·닉네임(공지 작성자 표시명 제외)을 넣지 않는다. 행사 메일 원문은 본인이 실제로 받은 본인 메일 본문만 준다(공통 본문의 다른 채널 정보 비노출)
+- **로그**: `notificationId`·`dispatchId`·`type`·건수만. payload·제목·본문·계정 이메일을 남기지 않는다. 예외는 클래스 이름만
+- **ops 알림**: 웹 알림 생성 `FAILED` 만 ERROR 로 보낸다(필드: `dispatchId`·`type`·`attempts`, 개인정보 없음). 정상 생성은 보내지 않는다
+- Clarity 를 쓰는 화면이면 알림 목록·원문 팝업 영역에 `data-clarity-mask="true"` (제목·본문에 개인 이름이 있을 수 있다)
+
+---
+
+## 퍼널·계측
+
+해당 없음 — [PRD §3 「퍼널·계측」](../../01-planning/stories/crew-read-notifications/PRD.md): 이번 범위에는 별도 사용자 행동 분석 이벤트나 A/B 실험을 추가하지 않는다. [analytics/spec.md](../analytics/spec.md) 트래킹 플랜은 바꾸지 않는다. 이 스펙이 더하는 도메인 이벤트(`study_meeting.*` 등)는 웹 알림 구독자 전용이고 `AnalyticsEventListener` 를 붙이지 않는다.
+
+---
+
+## 테스트 기준 (A01~A48 대응)
+
+종류: **I** 통합(`@SpringBootTest` + MockMvc, 성공 + 실패 코어), **U** 단위(엔티티·판정·렌더링), **F** 화면(vitest + Testing Library), **P** prober 케이스(구현 PR 에 올린다).
+
+| A | 기대 | 테스트 |
+|---|---|---|
+| A01 | 선택 3명 각 1건, 미선택 0 | I: 공지 보내기 → 수신자별 `STUDY_NOTICE` 1건 |
+| A02 | 디스코드만·디스코드 실패여도 유지, 원문 열람 | I: `channels=[DISCORD]` → 알림·원문 200, `NOTIFICATION` 메일 행 0 |
+| A03 | 템플릿 2개여도 1건 | I: 템플릿 2개 + 공지/가입 → 회원별 1건 |
+| A04 | `N02` 1, `N03` 0, 다른 반원 0 | I: 신청 제출 |
+| A05 | 이동 `N04` 1, 재저장 0 | I: `PATCH …/participants` 2회 |
+| A06 | 지정 `N05` 1, 재저장·해제 0 | I |
+| A07 | 동시 저장 `N04`+`N05` 각 1 | I |
+| A08 | 날짜 경과 0, 확정 1, 재실행·정정 0 | I (2차, 선행 작업 뒤) |
+| A09 | 클럽 완주자만 1 | I (2차) |
+| A10 | 8개 저장 복수 1건, 미리보기·실패 0 | I: `POST meetings` 반복 + 400 케이스 |
+| A11 | 3개 1건, 별도 2회 각 1, 재시도 0 | I (재시도는 미확정 5 결과 반영) |
+| A12 | 킥오프 `N08`·`N09`·`N13`, `0회차` 아님 | I + F(`label` 렌더) |
+| A13 | `SCHEDULED_AT` 변경만 `N09` | I: 제목·`END_AT`·동일 시각 0 |
+| A14 | 반 시간 이동 5개 1건, UTC 변경 0이면 0 | I: `PATCH groups/{id}` `moveUpcomingMeetings` |
+| A15 | 단건·복수 `N10`, 재처리 0 | I |
+| A16 | A·B→B·C: A `N12`, C `N11` | I |
+| A17 | 본인 신청·취소, 행위자 본인 0 | I |
+| A18 | 기본 `ABSENT`·시간 경과 0, 첫 명시 결석 1 | I (2차) |
+| A19 | 실제 처리·정정 1, 동일 재저장 0 | I + U(전후 판정 표) (2차) |
+| A20 | 정정 문구 1, 이전 알림 유지 | I + F (2차) |
+| A21 | 22시 미작성 크루·네비 2명만 | I: 시계 고정 + 예약 도달 (2차) |
+| A22 | 재계산·취소·마감·재실행·늦은 `END_AT` | I (2차) |
+| A23 | `N15` 1, 확정 시 방식별 `N16` 1 | I |
+| A24 | `AUTO` 는 `N16` 만 | I |
+| A25 | `ADMIN`·`EVENT_ENDED` 모두 `N17` | I: `decide` + `settle()` |
+| A26 | `SELF`·`ADMIN` 모두 `N18` | I |
+| A27 | 접수 시 2명 `N19`, 재발송 기존 유지 | I: `POST mails` + `resend` |
+| A28 | 수신자별 항목 합집합 | I + U(`changedFields` 수신자 분배) |
+| A29 | 최초 등록·실제 수정만 | U |
+| A30 | 새 확정 `N16` 만, 기존 확정 `N20` | I |
+| A31 | 취소 즉시 `N21`, 최초 메일 연결·고정, 타인 미연결 | I: 취소 → 메일 2회 → `CONTENT_ID` 최초 값 |
+| A32 | 접수 실패 미연결, 전송 실패여도 원문, 조회 실패 읽음 유지 | I(404 `NOTIFICATION_CONTENT_UNAVAILABLE`) + F |
+| A33 | 첫 공개 회신만 `N22` | I |
+| A34 | 최초 가입만 `N23` | I |
+| A35 | 담당 캡틴만, 미지정·권한 상실 0 | I: 전달 직전 담당 변경 |
+| A36 | 실패 0, 동일 발생 건 1, 복구는 누락분만, `A→B→A` 각각 | I: 전달 중간 예외 → 재처리 → 누락분만, 외부 채널 호출 0 (메일 행 수 불변) |
+| A37 | 캡틴만 운영 필터, 비캡틴 제외, 해제 시 복귀 | I(`availableCategories`·403) + F |
+| A38 | 20건 커서·`totalCount`·필터 변경·복귀 | I(60건 커서 3페이지, `snapshotAt` 이후 신규 미포함) + F(복귀 복원) |
+| A39 | 배지 `99+`, 패널·탭 실제 숫자 | F |
+| A40 | 열람만 읽음 없음, 표시 뒤 읽음, 최초 `readAt`, N24 | I(PUT 2회 같은 값) + F(core·back-office) |
+| A41 | 안 읽음 필터 팝업 닫기 제거, 실패 시 유지 | F |
+| A42 | 고정 범위·이후 도착 제외·재시도 최초 범위·0건 비활성 | I: 같은 키 재시도, `asOf` 뒤 생성 행 미변경, 역할 변경 409 |
+| A43 | 탭 재활성화 동기화, 실패 시 기존 유지 | F |
+| A44 | 이름 변경 후 스냅샷 유지, ko/en | I(스터디명 변경 후 목록) + F(copy 표 전 유형 ko/en) |
+| A45 | 타인 차단, 과거 수신자 열람, 비수신자 차단, 권한 비부여 | I |
+| A46 | 90일 경계, 1년(2/29) 만료 정리, 원본 비연쇄 | U(`expiresAt` 2/29) + I(정확히 90일 제외, 정리 후 원본 존재) |
+| A47 | 탈퇴 즉시 삭제·예약 무효, 발신자 탈퇴 표시 | I: 탈퇴 → 행 0, 공지 원문 `senderName=탈퇴한 회원` |
+| A48 | 출시 이후만 | I: `launched-at` 전후 이벤트 |
+
+- 단위: `WebNotification.action()` 유형별 표 전체, `NotificationVisibility`, `expiresAt` 계산, `N20` 분배, `N13` 전후 판정, `MeetingRef` 번호 고정
+- 화면: copy 표(유형 23개 × ko/en, 킥오프·복수·정정 분기), 헤더 배지, 커서 이어보기·중복 요청 방지·실패 시 같은 커서 재시도, 원문 팝업 sandbox 속성, 조회 불가 카드, back-office `?notification=` 처리(성공·403·404·미로그인)
+
+---
+
+## 결정 사항
+
+| # | 결정 | 근거 |
+|---|---|---|
+| 1 | 경로는 `/api/me/notifications` 아래 다섯 개, `/api/admin` 경로 없음. 백오피스 `N24` 읽음도 같은 `PUT …/read` | 본인 수신함은 관객이 「본인」 하나. JWT 가 계정 ID 만 담아 `bo_` 토큰도 같은 계정으로 처리된다(코드 확인). 운영 전용 경로를 만들면 같은 판정을 두 번 구현한다 |
+| 2 | 목록은 커서형 envelope `items/totalCount/hasNext/nextCursor/snapshotAt` (컨벤션의 `total/offset/limit` 예외) | PRD·POL 이 커서 20건 + 「N개의 알림」을 요구한다. offset 은 새 알림 유입 때 중복·누락이 난다. `totalCount` 이름은 PRD 용어 |
+| 3 | `snapshotAt` 은 서버가 정하고 1시간까지 유효, 그 밖은 400 `NOTIFICATION_SNAPSHOT_EXPIRED` 로 처음부터 | 같은 세션의 90일 경계·신규 유입 고정(POL §6)과 「90일이 되면 제외」 사이의 차이를 1시간 안으로 묶는다 |
+| 4 | 개별 읽음은 `PUT …/{id}/read`(본문 없음, 멱등) | 상태를 「읽음」으로 맞추는 멱등 연산. 하위 리소스 PUT 선례(`…/likes/{section}`, `…/presenters/{slot}/me`). 되돌리기 API 는 없다 |
+| 5 | 모두 읽음은 `POST …/read-all` + `Idempotency-Key`, 첫 시도의 `asOf`·역할 범위를 `WEB_NOTIFICATION_READ_ALL` 에 저장. 범위가 바뀐 재시도는 409 | 응답 유실 뒤 재시도도 최초 범위만(A42). 키 규칙은 행사 신청 선례. 역할 변경 시 진행 중 처리 취소(PRD §3-2) |
+| 6 | 판정 필드 `action`·`availableCategories`·`canMarkAllRead` 를 서버가 준다. 문장은 프론트가 `type`+사실로 렌더 | AGENT.md 「판정은 서버가 내려준다」. 다국어 문구는 화면 언어 기준(POL §4) |
+| 7 | 생성은 발생 건 아웃박스: 같은 트랜잭션에 `WEB_NOTIFICATION_DISPATCH`(+수신자) → 커밋 뒤 `@Async` 전달 + 1분 폴러 복구, 5회 실패 시 `FAILED` + ERROR 운영 알람 | 업무와 같은 트랜잭션이라 유실 없음(POL §2-2), 알림 행 생성 실패가 업무를 막지 않음(POL §5-1), 누락분만 멱등 보충(A36). `@Async` 실행기 상한(2·100)으로 버려진 작업도 폴러가 메운다 |
+| 8 | 중복 방지는 `UNIQUE(ACCOUNT_ID, DEDUP_KEY)`, `DEDUP_KEY = {TYPE}:{SOURCE_KEY}`. 변경형 알림의 `SOURCE_KEY` 는 도메인 이벤트 `eventId` | POL §5 의 「발생 건 + 규칙 + 계정」. 실제 변경이 없으면 이벤트가 없어 재저장 0건, `A→B→A` 는 이벤트 둘 |
+| 9 | 행사 메일 원문은 본인 `NOTIFICATION` 메일 행(템플릿 스냅샷 + PAYLOAD)으로 렌더. 공통 `EVENT_MAIL.BODY` 는 쓰지 않음 | 공통 본문에 온라인·오프라인 참여 안내가 함께 있어 받지 않은 링크·주소가 보인다. 「본인이 받은 원문 고정」(PRD §2-6) |
+| 10 | 공지 원문은 구조화 필드(TEXT)로 주고 「공지 메일 양식」 모양은 프론트 컴포넌트가 그린다 | 공지 메일 템플릿은 스냅샷이 없고 디스코드만 고른 공지는 메일 행이 없다. 원본은 `STUDY_NOTICE` 하나(POL §5-4) |
+| 11 | `N21` 원문 연결은 `CONTENT_ID IS NULL` 조건부 UPDATE(최초 고정) + 전달 시점 최초 메일 조회. 90일 경과 건 미연결, `EXPIRES_AT` 불변 | POL §5 「N21」 1~6 |
+| 12 | `N14` 는 회차당 예약 발생 건 1행(`RESOLVE_AT_DELIVERY`), 일시 변경 시 `PENDING` 만 재계산, 삭제 시 `CANCELLED` | 수신자를 전달 시점(회차 시작 시점 명부·미작성)으로 정하라는 POL §3-2. 생애 1회는 유일 키 |
+| 13 | 회차 표시 번호는 생성 시 `MeetingRef.meetingNumber` 로 고정 | 번호는 저장되지 않고 계산된다(`MeetingSchedule.numbersOf`). 앞 회차 삭제 뒤에도 과거 알림의 회차를 지킨다(POL §4) |
+| 14 | `EXPIRES_AT = DELIVER_AT(UTC) + 1년`(java.time 말일 보정), 일일 정리는 기존 `CleanupScheduler` 에 작업 추가 | 2/29 → 2/28(A46). 새 스케줄링 인프라 없음 |
+| 15 | 탈퇴는 `AccountDeletionService` 트랜잭션에서 알림·대기 수신자·모두 읽음 행 삭제. 전달기는 계정 `FOR SHARE` | 1년 보관보다 즉시 삭제 우선(POL §7). 잠금으로 탈퇴 직후 생성 경합 차단(웰컴메일 리스너 선례) |
+| 16 | 출시 기준 시각 `WEB_NOTIFICATION_LAUNCHED_AT`, 비면 생성 꺼짐 | 소급 없음(POL §8). 단계 배포·문제 시 끄기 스위치 |
+| 17 | 테이블 이름 `WEB_NOTIFICATION*`, 기존 `NOTIFICATION`(메일 아웃박스)·develop 의 `WEB_PUSH_SUBSCRIPTION` 과 분리 | 메일 이력과 수신함의 수명·권한이 다르다(PRD §3). 웹 푸시(브라우저 푸시)는 POL-0013 첫 버전 제외 범위 |
+| 18 | 에러 코드 5개만 추가, 나머지는 `INVALID_INPUT`·`UNAUTHORIZED`·`ONBOARDING_REQUIRED` | `ErrorCode` 정책: 프론트 분기가 필요할 때만 |
+
+---
+
+## 미확정
+
+모두 [share 12-05](../../docs/share/2026-12-05-web-notification-spec-decisions.md) 에 팀 결정용으로 요약했다. 1~6 이 해소되어야 `스펙확정` 으로 올린다(2·3·4 는 2차 유형만 막는다).
+
+1. **[NEEDS CLARIFICATION] `N24` 백오피스 읽음의 인프라 확인과 온보딩 미완료 캡틴**
+   - 확인한 것: `bo_access_token` 으로 `/api/me/**` 호출 가능, CORS `allowCredentials` · `PUT` 허용, `@RequireOnboarding` 는 ADMIN 예외 없음, 백오피스 로그인은 온보딩을 보지 않음
+   - 못 한 것: 운영·stage 의 `cors.allowed-origins` 와 `BACK_OFFICE_ORIGINS` 에 백오피스 Origin 이 있는지(레포 밖 env). `AUTH_COOKIE_DOMAIN` 공유 범위
+   - 추천: 인프라 담당이 두 env 값을 확인(백오피스가 이미 같은 API 를 직접 부르므로 있을 가능성이 높다). 읽음 API 는 `@RequireOnboarding` 유지 — `N24` 는 온보딩을 마쳐야 볼 수 있는 core-front 알림함에서만 클릭된다. 온보딩 미완료 캡틴에게도 `N24` 는 생성한다(완료 뒤 90일 안이면 보인다)
+2. **[NEEDS CLARIFICATION] `N13` 출석 명시 저장 구분의 BE·FE 변경 범위**
+   - 확인한 것: `STUDY_ATTENDANCE` 에 기본값/명시 저장 구분 칸이 없다. 디스코드는 `markPresent`(PRESENT 만), 운영자 저장은 `upsertStatus` 로 덮어쓴다. 요청은 `updates[{meetingId, participantId, status}]` 이고 화면은 바뀐 칸만 보낸다(POL §8)
+   - 추천: `STUDY_ATTENDANCE.RECORDED_AT DATETIME(6) NULL` 추가(기본 `ABSENT` 생성 = NULL, 디스코드·운영자 저장 = now). 출석 화면(core-front 출석 탭 · back-office 출석부)은 사용자가 손댄 칸을 값이 같아도 `updates` 에 넣는다. 요청 모양은 그대로라 API 변경 없음. 출석 스펙([attendance](../attendance/spec.md)) 담당과 합의 필요
+3. **[NEEDS CLARIFICATION] `N14` 회고 `END_AT` 우선 경로 제거의 영향**
+   - 확인한 것: `MeetingRetroService.meetingEndAt()` 은 `END_AT` 이 있으면 그 값, 없으면 `SCHEDULED_AT + 120분`. 작성 시작·마감(`deadline()`)과 응답의 `meetingEndAt` 이 이 값을 쓴다
+   - 영향: 디스코드로 일찍 끝난 회차도 시작 + 120분 전에는 회고를 못 쓰게 된다. `meetingEndAt` 표시값이 바뀐다
+   - 추천: POL-0013 대로 `SCHEDULED_AT + 120분` 으로 통일하되 응답 필드 이름은 유지(값만 변경). [meeting-retro](../meeting-retro/spec.md) 판정 절 수정과 회고 담당 합의를 2차 선행 작업으로
+4. **[NEEDS CLARIFICATION] `N06` 완주 확정 원천이 코드에 없다**
+   - 확인한 것: `ParticipantStatus.COMPLETED` 를 설정하는 코드가 없다. 클럽 월 결과 확정 코드도 없다. [club-cohort](../club-cohort/spec.md) 은 「다음 달 1일 0시 `ACTIVE → COMPLETED`」 날짜 전환을 계획하는데, 이는 POL-0013 의 「날짜 경과 추정 없이 실제 완주 확정」·A09(완주·쉼·중단 구분)과 어긋난다
+   - 추천: 기획이 「스터디 개인 완주 확정」과 「클럽 월 결과 확정」이 어떤 저장 행위인지 정한 뒤 그 저장 지점에서 `study_participant.completed` 를 발행한다. 그때까지 `N06` 은 비활성. 클럽 기수 이력 화면 경로(`MY_STUDY_HISTORY` 의 클럽 목적지)도 함께 정한다
+5. **[NEEDS CLARIFICATION] `N08` 회차 추가 재시도 중복**
+   - 확인한 것: 회차 추가 API(`POST …/meetings`)에 `Idempotency-Key` 가 없다. 응답을 못 받은 재시도는 회차를 한 번 더 만들고, 그 저장은 실제 변경이라 `N08` 도 한 번 더 생긴다(A11 「동일 요청 재시도 0건」과 어긋남)
+   - 추천: 사이트·백오피스 회차 추가에 선택 헤더 `Idempotency-Key` 를 더하고(같은 키면 처음 만든 회차를 돌려줌) 화면이 보낸다. [study-meeting](../study-meeting/spec.md) 변경이라 회차 담당 합의 필요. 합의 전에는 「회차 중복 생성이 곧 실제 변경」으로 보고 알림도 생성한다
+6. **[NEEDS CLARIFICATION] 행사 메일 원문의 소스(본인 `NOTIFICATION` 행)의 수명**
+   - 확인한 것: 행사 메일 수신자별 `NOTIFICATION` 행에 템플릿 스냅샷과 수신자 기준 `PAYLOAD` 가 있다. 공통 `EVENT_MAIL.BODY` 는 모든 참여 방식의 안내를 담는다
+   - 못 한 것: `NOTIFICATION` 행의 보관·정리 정책이 90일보다 짧아질 가능성(현재 정리 작업 없음 확인, 향후 계획 미확인)
+   - 추천: 결정 9 대로 본인 메일 행으로 렌더. notification 스펙에 「행사 메일 행은 웹 알림 원문 소스이므로 최소 90일 보관」 한 줄을 더한다. 행이 없으면 `NOTIFICATION_CONTENT_UNAVAILABLE`
