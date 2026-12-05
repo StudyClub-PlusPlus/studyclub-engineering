@@ -77,6 +77,41 @@ class StudyParticipantTest {
     }
 
     @Test
+    @DisplayName("완료 - ACTIVE · PAUSED 는 COMPLETED 가 되고 true, leftAt 은 비워 둔다")
+    void completeActiveAndPaused() {
+        for (ParticipantStatus status :
+                new ParticipantStatus[] {ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED}) {
+            StudyParticipant participant = participantWith(status, null);
+
+            assertThat(participant.complete()).as(status.name()).isTrue();
+            assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
+            assertThat(participant.getLeftAt()).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("완료 - WITHDRAWN · DELETED · COMPLETED 는 그대로 두고 false")
+    void completeLeavesOtherStatuses() {
+        Instant leftAt = Instant.parse("2026-03-01T00:00:00Z");
+        for (ParticipantStatus status :
+                new ParticipantStatus[] {
+                    ParticipantStatus.WITHDRAWN,
+                    ParticipantStatus.DELETED,
+                    ParticipantStatus.COMPLETED
+                }) {
+            Instant before =
+                    status == ParticipantStatus.WITHDRAWN || status == ParticipantStatus.DELETED
+                            ? leftAt
+                            : null;
+            StudyParticipant participant = participantWith(status, before);
+
+            assertThat(participant.complete()).as(status.name()).isFalse();
+            assertThat(participant.getStatus()).isEqualTo(status);
+            assertThat(participant.getLeftAt()).isEqualTo(before);
+        }
+    }
+
+    @Test
     @DisplayName("회원 탈퇴 - ACTIVE(leftAt 없음)였다면 탈퇴 시각을 leftAt 으로 채운다")
     void setsLeftAtForActiveParticipant() {
         StudyParticipant participant = participantWith(ParticipantStatus.ACTIVE, null);

@@ -30,7 +30,7 @@
 - [ ] T012 담당 스터디 일괄 조회 — 페이지 계정 ID 들로 `STUDY_PARTICIPANT`(담당 조건) + `STUDY.TITLE` 을 IN 한 번에, `JOINED_AT DESC`. T011 과 같은 DAO 또는 `StudyParticipantRepository` 쿼리
 - [ ] T013 목록 서비스 — `api/account/AdminAccountQueryService.java`: 입력 검증(offset ≥ 0, limit 1~100, q 100자, 공백 trim), DAO 호출, `EmailMasking`, `name`(온보딩 전 null), `dormant`, `roleChangeBlockedReason`(요청자 ID · ADMIN COUNT 1회, CANNOT_CHANGE_OWN_ROLE 먼저)
 - [ ] T014 컨트롤러 — `api/account/AdminUserController.java`: 클래스에 `@RequireAdmin`·`@RequestMapping("/api/admin")`·`@SecurityRequirement(name = "bearerAuth")`·`@Tag`, `GET /users`. 잘못된 enum·boolean 파라미터는 400 `INVALID_INPUT`
-- [ ] T015 통합 테스트 — `api-test/account/AdminAccountListIntegrationTest.java`: spec 「테스트」 표의 GET 목록 행 전부 (정렬, 마스킹·원본 없음, 필터 AND, 이름 부분·이메일 전체/일부, 온보딩 전, 하차·완주 네비게이터 제외, 담당 캡틴처럼 `MEMBER` 역할 `ACTIVE` 행도 참여로 셈, 본인 CANNOT_CHANGE_OWN_ROLE, offset 범위 밖, 403/401/400)
+- [ ] T015 통합 테스트 — `api-test/account/AdminAccountListIntegrationTest.java`: spec 「테스트」 표의 GET 목록 행 전부 (정렬, 마스킹·원본 없음, 필터 AND, 이름 부분·이메일 전체/일부, 온보딩 전, 하차·완료 네비게이터 제외, 담당 캡틴처럼 `MEMBER` 역할 `ACTIVE` 행도 참여로 셈, 본인 CANNOT_CHANGE_OWN_ROLE, offset 범위 밖, 403/401/400)
 
 ### Phase B3: 이메일 보기 (POST `/api/admin/users/{accountId}/email-reveals`)
 

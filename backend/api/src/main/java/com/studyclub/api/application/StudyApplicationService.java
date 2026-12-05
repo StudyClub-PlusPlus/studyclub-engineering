@@ -107,6 +107,11 @@ public class StudyApplicationService {
         if (study.getStatus() != StudyStatus.OPEN) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
+        // 끝난 스터디는 받지 않는다 — 종료일이 지나 스케줄러가 ENDED 로 저장하기 전 1분이다. 완료 전환으로 ACTIVE 가 줄면 정원이 다시 비고,
+        // 신청서 없는 완료 행이 아래 joinRoster 에서 되살아난다
+        if (study.isEnded(Instant.now())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "모집이 마감되었습니다.");
+        }
         StudyRecruitment recruitment = openRecruitment(studyId);
         checkCapacity(recruitment, studyId);
         List<ApplicationFormQuestion> questions = formQuestionReader.questionsOf(study);

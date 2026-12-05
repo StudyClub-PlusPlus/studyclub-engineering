@@ -269,6 +269,24 @@ class StudyTest {
     }
 
     @Test
+    @DisplayName("신청 가능: 끝난 스터디(END_AT 경과)는 마감 · 정원이 비어 있어도 불가 — 완료 전환으로 ACTIVE 가 줄어도 다시 열리지 않는다")
+    void canApply_endedStudy() {
+        Instant now = Instant.parse("2026-09-01T00:00:00Z");
+
+        assertThat(
+                        phased(StudyStatus.OPEN, now.minusSeconds(86400 * 30), now.minusSeconds(1))
+                                .canApply(0, null, null, now))
+                .isFalse();
+        assertThat(
+                        phased(
+                                        StudyStatus.OPEN,
+                                        now.plusSeconds(86400),
+                                        now.plusSeconds(86400 * 30))
+                                .canApply(0, null, null, now))
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("주소: 빈 문자열·공백은 null 로 저장하고, 앞뒤 공백은 자른다")
     void changeLinks_blankBecomesNull() {
         var study = getStudy(StudyStatus.OPEN);
@@ -278,6 +296,32 @@ class StudyTest {
 
         assertThat(study.getDiscordChannelUrl()).isEqualTo("https://discord.com/channels/1/2");
         assertThat(study.getDriveUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("종료 저장: 종료일이 지난 OPEN · ONGOING 만 ENDED 가 되고 true, 나머지는 그대로 false")
+    void endIfDue() {
+        Instant now = Instant.now();
+        for (StudyStatus status : new StudyStatus[] {StudyStatus.OPEN, StudyStatus.ONGOING}) {
+            var pastEnd = phased(status, days(-30), days(-1));
+            assertThat(pastEnd.endIfDue(now)).as(status.name()).isTrue();
+            assertThat(pastEnd.getStatus()).isEqualTo(StudyStatus.ENDED);
+            assertThat(pastEnd.endIfDue(now)).as("이미 ENDED").isFalse();
+        }
+        var atEnd = phased(StudyStatus.OPEN, days(-30), now);
+        assertThat(atEnd.endIfDue(now)).as("종료일 그 시각").isTrue();
+
+        for (Study study :
+                new Study[] {
+                    phased(StudyStatus.OPEN, days(-1), days(30)),
+                    phased(StudyStatus.OPEN, days(-1), null),
+                    phased(StudyStatus.DRAFT, days(-30), days(-1)),
+                    phased(StudyStatus.CLOSED, days(-30), days(-1))
+                }) {
+            StudyStatus before = study.getStatus();
+            assertThat(study.endIfDue(now)).as(before.name()).isFalse();
+            assertThat(study.getStatus()).isEqualTo(before);
+        }
     }
 
     private static Instant days(long days) {

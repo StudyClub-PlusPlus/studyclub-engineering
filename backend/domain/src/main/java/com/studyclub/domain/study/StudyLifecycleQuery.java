@@ -7,13 +7,18 @@ public final class StudyLifecycleQuery {
 
     private static final String STATUS = "com.studyclub.domain.study.StudyStatus.";
 
-    /** JPQL — 끝났다 ({@link Study#isEnded(java.time.Instant)}). */
+    /**
+     * JPQL — 끝났다 ({@link Study#isEnded(java.time.Instant)}). 작성 중(DRAFT)은 {@code END_AT} 이 지나도 끝나지
+     * 않는다.
+     */
     public static final String ENDED_JPQL =
-            "(s.status IN ("
+            "(s.status <> "
+                    + STATUS
+                    + "DRAFT AND (s.status IN ("
                     + STATUS
                     + "ENDED, "
                     + STATUS
-                    + "CLOSED) OR (s.endAt IS NOT NULL AND s.endAt <= :asOf))";
+                    + "CLOSED) OR (s.endAt IS NOT NULL AND s.endAt <= :asOf)))";
 
     /** JPQL — 진행 중 ({@link Study#isOngoing}). */
     public static final String ONGOING_JPQL =
