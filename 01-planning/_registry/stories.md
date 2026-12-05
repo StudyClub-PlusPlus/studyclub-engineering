@@ -87,4 +87,4 @@
 | ST-053 | 크루는 끝난 스터디에 전체 후기를 남기고 다른 크루의 후기를 볼 수 있다. | 크루 |  |  | | | R1 · ZAPP #106. 번호만 먼저 받았다 |
 | ST-054 | 크루는 관심 있는 스터디를 찜하고 모아 볼 수 있다. | 크루 |  |  | [study-bookmark](../../specs/study-bookmark/spec.md) | | R1 · ZAPP #105. 번호만 먼저 받았다. 화면은 IA-012 찜한 스터디 |
 | ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |
-| ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(35개 예시) 반영, 실제 앱·서버 API 구현 대기 |
+| ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(35개 예시) 반영, N13은 담당자 수동 출결 변경만 안내. 실제 앱·서버 API 구현 대기 |
