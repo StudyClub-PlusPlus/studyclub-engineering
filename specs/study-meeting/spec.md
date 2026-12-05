@@ -199,7 +199,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | studyGroup.navigatorName | String | Y | 시트 머리의 「네비게이터」. 2명 이상이면 `", "` 로 이음. 없으면 null | STUDY_PARTICIPANT(LEADER, `ACTIVE` · `PAUSED` · `COMPLETED`) → ACCOUNT 닉네임, 가입 순 |
 | studyGroup.daysOfWeek | String[] | Y | 반 정기 요일. `mon`…`sun` 소문자. 미정이면 null | STUDY_GROUP.DAYS_OF_WEEK |
 | studyGroup.rules | String | Y | 스터디 규칙. 없으면 null | STUDY_GROUP.RULES |
-| study.discordChannelUrl | String | Y | 정보 카드 「디스코드」 버튼. 완주한 참여자는 클럽 로비 초대. 없으면 null — 버튼을 두지 않는다 | STUDY.DISCORD_CHANNEL_URL |
+| study.discordChannelUrl | String | Y | 정보 카드 「디스코드」 버튼. 완료한 참여자는 클럽 로비 초대. 없으면 null — 버튼을 두지 않는다 | STUDY.DISCORD_CHANNEL_URL |
 | study.driveUrl | String | Y | 정보 카드 「자료실」 버튼. 없으면 null | STUDY.DRIVE_URL |
 | me.participantId | Long | Y | 내 명부 행(`ACTIVE` · `PAUSED` · `COMPLETED`). 명부에 없는 캡틴은 null | STUDY_PARTICIPANT.ID |
 | me.canEdit | Boolean | N | true 면 네비게이터·캡틴 — 화면이 표를 고칠 수 있게 연다 | 계산: 위 「권한 판정」 고치기 |

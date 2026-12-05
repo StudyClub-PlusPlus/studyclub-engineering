@@ -130,7 +130,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 
 담당 캡틴은 저절로 참여하지 않는다. 참여하려면 크루처럼 신청한다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)).
 
-- **신청했다** — 명부 행이 있다. 크루 카드와 똑같이 채우고 `captain` 만 true 다. 출석률·완주도 크루와 같다
+- **신청했다** — 명부 행이 있다. 크루 카드와 똑같이 채우고 `captain` 만 true 다. 출석률·완료 여부도 크루와 같다
 - **신청하지 않았다** — 명부 행이 없어 카드도 없다. 운영은 백오피스 스터디 관리에서 한다
 
 #### 화면이 응답에서 계산하는 것
@@ -144,7 +144,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 - 완주 점수판 `n/m`: `countedInRate = true` 인 회차 중 `attendanceStatus ∈ {PRESENT, LATE}` 개수 / `EXCUSED` 가 아닌 개수. 출석률과 같은 회차 집합을 본다. 반을 옮겼으면 옛 반 구간의 회차도 더한다 — 출석률과 같은 합산 (share 11-19). [NEEDS CLARIFICATION] 회차 격자(`meetings[]`)에 옛 반 회차를 함께 그릴지는 미정 — 지금은 지금 반 회차만
 - 참석 버튼 활성: `scheduledAt − 30분` ≤ now ≤ 회차 종료 기준
 - 회고 탭 점: `GET /api/me/studies/{studyId}/retros/status` 응답에서 한 회차라도 `retroOpen === true && retroMine === false` 이면 「회고」 탭 옆에 점을 표시한다. `retroOpen`·`retroMine` 이 `null` 인 회차(킥오프)는 무시한다
-- 디스코드 아이콘: `COMPLETED` 면 채널 URL 과 무관하게 클럽 초대 링크(완주 뒤 채널은 닫힌다 — 프로토 `joined.ts` `discordUrl`). `UPCOMING`·`ONGOING` 은 `discordChannelUrl`, null 이면 클럽 초대 링크
+- 디스코드 아이콘: `COMPLETED` 면 채널 URL 과 무관하게 클럽 초대 링크(완료 뒤 채널은 닫힌다 — 프로토 `joined.ts` `discordUrl`). `UPCOMING`·`ONGOING` 은 `discordChannelUrl`, null 이면 클럽 초대 링크
 
 ### Error Responses
 

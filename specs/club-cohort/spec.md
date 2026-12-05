@@ -41,11 +41,11 @@
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 
 - 클럽 기수는 네비게이터 첫 미팅 등록 · 종료 처리를 기다리지 않는다
-- `COHORT_MONTH` 1일 0시: `OPEN → ONGOING`
-- 다음 달 1일 0시: `ONGOING → ENDED` · 참여자 `ACTIVE → COMPLETED`
+- `COHORT_MONTH` 1일 0시: 진행 중이 된다. 저장된 상태는 `OPEN` 그대로이고, 진행 중은 `START_AT` 경과로 읽는다 ([study-meeting](../study-meeting/spec.md) 결정 5)
+- 다음 달 1일 0시: 기수를 `ENDED` 로 저장하고 참여자 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다
   - 참여자 전환은 **스터디와 같은 공통 전환**이 맡는다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed), 2026-12-05). `END_AT` 이 지나면 1분 안에 기수를 `ENDED` 로 저장하고, 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸며 행마다 `study_participant.completed` 를 낸다. 클럽 전용 배치를 따로 두지 않는다
   - 그래서 클럽 기수의 **`END_AT` 은 다음 달 1일 0시(KST)** 여야 한다. 말일 0시로 두면 마지막 날 하루 일찍 완료로 넘어간다
-  - 기수를 `ENDED` 로 저장하는 일도 이 공통 전환이 한다 (2026-12-05). 기수 상태 배치(ST-021)가 따로 할 일은 `OPEN → ONGOING` 뿐인데, 저장된 상태는 `ONGOING` 으로 넘기지 않는다 ([study-meeting](../study-meeting/spec.md) 결정 5)
+  - 기수를 `ENDED` 로 저장하는 일도 이 공통 전환이 한다 (2026-12-05). 그래서 기수 상태를 바꾸는 클럽 전용 배치(ST-021)는 따로 두지 않아도 된다
 - 클럽 기수에는 `CLOSED` 전이가 없다 — 디스코드 채널을 다음 기수가 이어 쓴다
 
 ---
