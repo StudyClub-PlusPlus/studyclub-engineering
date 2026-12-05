@@ -1,6 +1,6 @@
 # 명부 · 출석 API Spec
 
-> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 실제 디스코드 출석 체크와 운영자의 명시적 저장·정정(킥오프 포함)만 알린다. 회차 생성 시 기본 `ABSENT`와 시간 경과에는 발송하지 않으며 자동 결석 확정이나 별도 확정 버튼은 추가하지 않는다. 기본값과 첫 명시적 처리를 구분하는 계약은 후속 스펙에서 다룬다.
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 담당자의 사용자 사이트·백오피스 수동 저장으로 실제 출결 값이 바뀐 본인에게만 알린다(킥오프·미체크 입력·기록 해제 포함). 디스코드 자동 출석·기본 결석 유지·시간 경과·동일 값 재저장·저장 실패는 제외한다. 기존 출결 입력·일괄 변경·저장 계약을 유지하며 결석 재확인·확정 버튼·동일 값 전송·`RECORDED_AT` 추가는 N13 선행 조건이 아니다. [결정](../../docs/share/2026-12-04-attendance-change-notifications.md).
 
 > ERD: [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md)
 > Story PRD: [출석명부](../../01-planning/stories/captain-view-attendance-roster/PRD.md) · [네비게이터 출석 수정](../../01-planning/stories/navigator-edit-attendance/PRD.md) · [크루 출석 기록](../../01-planning/stories/crew-view-attendance-record/PRD.md) · [대시보드 출석률](../../01-planning/stories/console-dashboard/PRD.md)
