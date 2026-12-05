@@ -178,7 +178,7 @@ def check_value(ctx: commands.Context, name: str, raw: str) -> str | None:
         return f"⚠️ `{raw}` 는 숫자 ID 가 아닙니다."
     kind = KINDS[name]
     if kind == GUILD:
-        found = ctx.bot.get_guild(id_) is not None
+        found = id_ == ctx.guild.id
     elif kind == ROLE:
         found = ctx.guild.get_role(id_) is not None
     elif kind == CATEGORY:
