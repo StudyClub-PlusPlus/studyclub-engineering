@@ -247,7 +247,7 @@ describe('참여자 반 편성', () => {
     expect(screen.queryByText('승인')).not.toBeInTheDocument();
   });
 
-  it('끝난 스터디의 완주 크루를 반 인원으로 세고, 반 · 역할은 고치지 못하게 잠근다', async () => {
+  it('끝난 스터디의 완료 크루를 반 인원으로 세고, 반 · 역할은 고치지 못하게 잠근다', async () => {
     const response = structuredClone(data);
     for (const p of response.participants) p.status = 'COMPLETED';
     mount(response);

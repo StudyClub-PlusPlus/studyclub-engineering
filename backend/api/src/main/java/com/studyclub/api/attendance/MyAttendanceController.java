@@ -41,7 +41,7 @@ public class MyAttendanceController {
     @Operation(
             summary = "출석 명부 조회",
             description =
-                    "지정한 분반의 명부. 그 스터디의 참여자(크루 · 다른 반 네비게이터 · 완주자 포함, 보기만) · 그 분반 네비게이터 · 캡틴"
+                    "지정한 분반의 명부. 그 스터디의 참여자(크루 · 다른 반 네비게이터 · 완료자 포함, 보기만) · 그 분반 네비게이터 · 캡틴"
                             + " (specs/authz-guards).")
     @SecurityRequirement(name = "bearerAuth")
     @RequireOnboarding

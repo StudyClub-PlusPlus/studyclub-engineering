@@ -623,7 +623,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 끝난 스터디(END_AT 경과)는 모집이 열려 있어도 409 이고, 신청서 없는 완주 행을 되살리지 않는다")
+    @DisplayName("실패 - 끝난 스터디(END_AT 경과)는 모집이 열려 있어도 409 이고, 신청서 없는 완료 행을 되살리지 않는다")
     void rejectsEndedStudy() {
         jdbcTemplate.update(
                 "UPDATE STUDY_RECRUITMENT SET RECRUIT_DEADLINE_AT = NULL WHERE ID = ?",

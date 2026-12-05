@@ -41,7 +41,7 @@ public class AttendanceService {
     // 자체가 실패할 때만 쓰인다 — 즉 DELETED(회원 탈퇴)인 참가자.
     private static final String DELETED_ACCOUNT_NICKNAME = "탈퇴한 회원";
 
-    /** 기본 명단({@code includeWithdrawn=false}) — 참여 중과 완주. 끝난 스터디의 출석부가 비지 않게 완주자를 넣는다. */
+    /** 기본 명단({@code includeWithdrawn=false}) — 참여 중과 완료. 끝난 스터디의 출석부가 비지 않게 완료자를 넣는다. */
     private static final Set<ParticipantStatus> DEFAULT_ROSTER_STATUSES =
             Set.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
 

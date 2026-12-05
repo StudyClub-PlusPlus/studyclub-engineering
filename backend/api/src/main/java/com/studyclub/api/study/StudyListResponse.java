@@ -44,7 +44,7 @@ public record StudyListResponse(
          * {@code studyKind} 는 프로그램의 값이라 밖에서 받는다 — docs/erd/STUDY_PROGRAM.md.
          *
          * @param capacityHolderCount 정원을 차지하는 인원 — 모집 판정의 재료 (결정 D4-A)
-         * @param crewCount 보이는 인원 {@code currentApplicants} — 끝난 스터디는 완주자를 센다
+         * @param crewCount 보이는 인원 {@code currentApplicants} — 끝난 스터디는 완료자를 센다
          */
         public static StudySummary from(
                 Study study,

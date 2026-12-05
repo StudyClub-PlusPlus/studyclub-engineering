@@ -29,7 +29,7 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
                     + " AND p.STATUS = 'ACTIVE'"
                     + " AND p.PARTICIPANT_ROLE IN ('MEMBER', 'LEADER'))";
 
-    // 보이는 인원 — 완주(COMPLETED)도 센다. 「인원」 정렬이 끝난 스터디를 0명으로 밀어내지 않게.
+    // 보이는 인원 — 완료(COMPLETED)도 센다. 「인원」 정렬이 끝난 스터디를 0명으로 밀어내지 않게.
     // StudyParticipantRepository.countCrewByStudyIds 와 같은 기준이다.
     private static final String CREW_COUNT =
             "(SELECT COUNT(p.ID) FROM STUDY_PARTICIPANT p"

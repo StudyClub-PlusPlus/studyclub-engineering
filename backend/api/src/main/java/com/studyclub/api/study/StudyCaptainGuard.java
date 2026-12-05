@@ -31,19 +31,19 @@ public class StudyCaptainGuard {
 
     /**
      * 분반의 활성 명부 — 쉬는 중(PAUSED)도 그 분반 사람이다. 공지 받는 사람 · 발표자 후보 · 새 회차의 출석 행처럼 앞으로의 일에 끼는 사람을 고를 때 쓴다.
-     * 완주(COMPLETED)는 끝난 스터디에만 있어 넣지 않는다.
+     * 완료(COMPLETED)는 끝난 스터디에만 있어 넣지 않는다.
      */
     public static final List<ParticipantStatus> ROSTER_STATUSES =
             List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
 
-    /** 그 스터디를 보는 참여자 — 참여 중단 · 탈퇴만 뺀다. 완주한 사람도 끝난 스터디의 일정 · 출석부 · 회고 · 자료 링크를 계속 본다. */
+    /** 그 스터디를 보는 참여자 — 참여 중단 · 탈퇴만 뺀다. 완료한 사람도 끝난 스터디의 일정 · 출석부 · 회고 · 자료 링크를 계속 본다. */
     public static final List<ParticipantStatus> VIEWER_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,
                     ParticipantStatus.PAUSED,
                     ParticipantStatus.COMPLETED);
 
-    /** 네비게이터 권한을 주는 명부 행 — 완주한 네비게이터도 끝난 스터디의 출석 · 일정을 고친다. */
+    /** 네비게이터 권한을 주는 명부 행 — 완료한 네비게이터도 끝난 스터디의 출석 · 일정을 고친다. */
     public static final List<ParticipantStatus> NAVIGATOR_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,

@@ -175,7 +175,7 @@ public class Study extends BaseEntity {
         if (status != StudyStatus.OPEN) {
             return null;
         }
-        // 끝난 스터디는 모집이 닫혀 있다. 완주 전환이 ACTIVE 를 COMPLETED 로 바꾸면 정원을 차지하는 인원이 줄어 다시 열린 것처럼 보이기 때문이다
+        // 끝난 스터디는 모집이 닫혀 있다. 완료 전환이 ACTIVE 를 COMPLETED 로 바꾸면 정원을 차지하는 인원이 줄어 다시 열린 것처럼 보이기 때문이다
         if (isEnded(asOf)) {
             return RecruitStatus.RECRUIT_CLOSED;
         }
@@ -235,8 +235,9 @@ public class Study extends BaseEntity {
     }
 
     /**
-     * 날짜까지 읽은 지금 상태. 저장된 {@code STATUS} 는 {@code OPEN → ONGOING → ENDED} 로 넘어가지 않아(study-meeting 결정
-     * 5) 진행 중 · 종료는 {@code START_AT} · {@code END_AT} 경과로 판정한다. 쿼리판은 {@link StudyLifecycleQuery} —
+     * 날짜까지 읽은 지금 상태. 저장된 {@code STATUS} 는 {@code ONGOING} 으로 넘어가지 않아(study-meeting 결정 5) 진행 중은
+     * {@code START_AT} 경과로 판정한다. {@code ENDED} 는 종료일이 지나면 완료 전환 스케줄러가 1분 안에 저장하고({@link
+     * #endIfDue}), 그 사이에도 끝난 것으로 읽도록 {@code END_AT} 경과를 같이 본다. 쿼리판은 {@link StudyLifecycleQuery} —
      * 한쪽만 고치면 어긋난다.
      */
     public StudyStatus statusAsOf(Instant asOf) {
@@ -257,8 +258,9 @@ public class Study extends BaseEntity {
     }
 
     /**
-     * 끝난 스터디 — 운영자가 끝냈거나({@code ENDED} · {@code CLOSED}) {@code END_AT} 이 지났다. 명부 · 공지를 더 바꾸지 않는다
-     * (specs/study-participant/spec.md · specs/study-notice/spec.md).
+     * 끝난 스터디 — 종료({@code ENDED}) · 운영 종료({@code CLOSED}) 이거나 {@code END_AT} 이 지났다. 명부 · 공지를 더 바꾸지
+     * 않는다 (specs/study-participant/spec.md · specs/study-notice/spec.md). 명부를 완료로 넘기는 계기는 이것이 아니라
+     * {@link #endIfDue} 다 — 운영 종료는 완료와 관계없다.
      */
     public boolean isEnded(Instant asOf) {
         StudyStatus current = statusAsOf(asOf);
@@ -267,6 +269,22 @@ public class Study extends BaseEntity {
 
     public boolean isEnded() {
         return isEnded(Instant.now());
+    }
+
+    /**
+     * 종료일({@code END_AT})이 지난 공개 스터디({@code OPEN} · {@code ONGOING})를 종료({@code ENDED})로 저장한다. 부르는
+     * 서비스가 같은 트랜잭션에서 명부를 완료로 바꾼다 (specs/study-participant/spec.md 「완료」). 작성 중({@code DRAFT}) · 운영
+     * 종료({@code CLOSED}) · 이미 {@code ENDED} 인 스터디와 종료일이 없거나 남은 스터디는 그대로 둔다.
+     *
+     * @return 이번에 {@code ENDED} 로 바뀌었으면 true
+     */
+    public boolean endIfDue(Instant asOf) {
+        boolean open = status == StudyStatus.OPEN || status == StudyStatus.ONGOING;
+        if (!open || endAt == null || asOf.isBefore(endAt)) {
+            return false;
+        }
+        this.status = StudyStatus.ENDED;
+        return true;
     }
 
     public void replaceApplicationForm(String applicationForm) {

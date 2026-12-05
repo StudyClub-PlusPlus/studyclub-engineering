@@ -31,7 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
-/** 완주 전환 (specs/study-participant/spec.md 「완주」). 스케줄러는 테스트 설정에서 꺼져 있어 서비스를 직접 부른다. */
+/** 완료 전환 (specs/study-participant/spec.md 「완료」). 스케줄러는 테스트 설정에서 꺼져 있어 서비스를 직접 부른다. */
 @SpringBootTest
 @RecordApplicationEvents
 class StudyParticipantCompletionIntegrationTest {
@@ -59,7 +59,7 @@ class StudyParticipantCompletionIntegrationTest {
                 studyProgramRepo
                         .save(
                                 StudyProgram.builder()
-                                        .title("완주 테스트 프로그램")
+                                        .title("완료 테스트 프로그램")
                                         .studyKind(StudyKind.STUDY)
                                         .build())
                         .getId();
@@ -77,8 +77,10 @@ class StudyParticipantCompletionIntegrationTest {
     }
 
     @Test
-    @DisplayName("끝난 스터디의 ACTIVE 만 COMPLETED · 행마다 이벤트 1건(행위자 없음), 나머지 상태는 그대로이고 이벤트 0건")
-    void completesOnlyActiveRowsOfEndedStudy() {
+    @DisplayName(
+            "종료일이 지난 스터디를 ENDED 로 저장하고 ACTIVE · PAUSED 만 COMPLETED · 행마다 이벤트 1건(행위자 없음),"
+                    + " 나머지 상태는 그대로이고 이벤트 0건")
+    void endsStudyAndCompletesActiveAndPausedRows() {
         Study study = saveStudy(StudyStatus.OPEN, now.minus(1, ChronoUnit.DAYS));
         StudyGroup group = saveGroup(study);
         StudyParticipant leader =
@@ -95,15 +97,15 @@ class StudyParticipantCompletionIntegrationTest {
                 saveParticipant(group, ParticipantRole.MEMBER, ParticipantStatus.COMPLETED);
 
         assertThat(completionService.findCandidates(now)).contains(study.getId());
-        assertThat(completionService.complete(study.getId(), now)).isEqualTo(2);
+        assertThat(completionService.complete(study.getId(), now)).isEqualTo(3);
+        assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.ENDED);
 
-        for (StudyParticipant p : List.of(leader, crew)) {
+        for (StudyParticipant p : List.of(leader, crew, paused)) {
             StudyParticipant reloaded = reload(p);
             assertThat(reloaded.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
             assertThat(reloaded.getLeftAt()).isNull();
             assertThat(reloaded.getParticipantRole()).isEqualTo(p.getParticipantRole());
         }
-        assertThat(reload(paused).getStatus()).isEqualTo(ParticipantStatus.PAUSED);
         assertThat(reload(withdrawn).getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
         assertThat(reload(deleted).getStatus()).isEqualTo(ParticipantStatus.DELETED);
         assertThat(reload(completed).getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
@@ -111,7 +113,7 @@ class StudyParticipantCompletionIntegrationTest {
         List<StudyParticipantCompleted> published = completedEvents();
         assertThat(published)
                 .extracting(StudyParticipantCompleted::participantId)
-                .containsExactlyInAnyOrder(leader.getId(), crew.getId());
+                .containsExactlyInAnyOrder(leader.getId(), crew.getId(), paused.getId());
         assertThat(published)
                 .allSatisfy(
                         event -> {
@@ -141,21 +143,42 @@ class StudyParticipantCompletionIntegrationTest {
         assertThat(completionService.complete(study.getId(), now)).isZero();
 
         assertThat(completedEvents()).hasSize(1);
+        assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.ENDED);
         assertThat(completionService.findCandidates(now)).doesNotContain(study.getId());
     }
 
     @Test
-    @DisplayName("운영 종료(CLOSED) · ENDED 스터디도 종료일 없이 완주로 넘어간다")
-    void completesClosedAndEndedStudies() {
-        Study closed = saveStudy(StudyStatus.CLOSED, null);
-        saveParticipant(saveGroup(closed), ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+    @DisplayName("ENDED 스터디는 종료일 없이도 넘어가고, 운영 종료(CLOSED)는 종료일이 지나도 후보가 아니며 그대로 둔다")
+    void completesEndedButNotClosedStudies() {
         Study ended = saveStudy(StudyStatus.ENDED, null);
         saveParticipant(saveGroup(ended), ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+        Study closed = saveStudy(StudyStatus.CLOSED, now.minus(1, ChronoUnit.DAYS));
+        StudyParticipant inClosed =
+                saveParticipant(
+                        saveGroup(closed), ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
 
-        assertThat(completionService.findCandidates(now)).contains(closed.getId(), ended.getId());
-        assertThat(completionService.complete(closed.getId(), now)).isEqualTo(1);
+        assertThat(completionService.findCandidates(now))
+                .contains(ended.getId())
+                .doesNotContain(closed.getId());
         assertThat(completionService.complete(ended.getId(), now)).isEqualTo(1);
-        assertThat(completedEvents()).hasSize(2);
+        assertThat(completionService.complete(closed.getId(), now)).isZero();
+
+        assertThat(reload(closed).getStatus()).isEqualTo(StudyStatus.CLOSED);
+        assertThat(reload(inClosed).getStatus()).isEqualTo(ParticipantStatus.ACTIVE);
+        assertThat(completedEvents()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("명부가 빈 스터디도 종료일이 지나면 ENDED 로 저장되고, 그 뒤로는 후보에서 빠진다")
+    void endsStudyWithEmptyRoster() {
+        Study study = saveStudy(StudyStatus.OPEN, now.minus(1, ChronoUnit.DAYS));
+
+        assertThat(completionService.findCandidates(now)).contains(study.getId());
+        assertThat(completionService.complete(study.getId(), now)).isZero();
+
+        assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.ENDED);
+        assertThat(completionService.findCandidates(now)).doesNotContain(study.getId());
+        assertThat(completedEvents()).isEmpty();
     }
 
     @Test
@@ -182,6 +205,9 @@ class StudyParticipantCompletionIntegrationTest {
         for (StudyParticipant p : List.of(inRunning, inNoEnd, inDraft)) {
             assertThat(reload(p).getStatus()).isEqualTo(ParticipantStatus.ACTIVE);
         }
+        assertThat(reload(running).getStatus()).isEqualTo(StudyStatus.OPEN);
+        assertThat(reload(noEnd).getStatus()).isEqualTo(StudyStatus.ONGOING);
+        assertThat(reload(draft).getStatus()).isEqualTo(StudyStatus.DRAFT);
         assertThat(completedEvents()).isEmpty();
     }
 
@@ -200,6 +226,7 @@ class StudyParticipantCompletionIntegrationTest {
 
         assertThat(completionService.complete(study.getId(), now)).isZero();
         assertThat(reload(crew).getStatus()).isEqualTo(ParticipantStatus.ACTIVE);
+        assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.OPEN);
         assertThat(completedEvents()).isEmpty();
     }
 
@@ -212,7 +239,7 @@ class StudyParticipantCompletionIntegrationTest {
                 studyRepo.save(
                         Study.builder()
                                 .programId(programId)
-                                .title("완주 테스트 스터디")
+                                .title("완료 테스트 스터디")
                                 .oneLineSummary("테스트용")
                                 .category(StudyCategory.ALGORITHM)
                                 .description("설명")
@@ -246,5 +273,9 @@ class StudyParticipantCompletionIntegrationTest {
 
     private StudyParticipant reload(StudyParticipant participant) {
         return studyParticipantRepo.findById(participant.getId()).orElseThrow();
+    }
+
+    private Study reload(Study study) {
+        return studyRepo.findById(study.getId()).orElseThrow();
     }
 }
