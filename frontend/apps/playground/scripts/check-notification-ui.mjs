@@ -145,6 +145,31 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await filters.inputValue(), 'event');
 
+  await setRows(initial);
+  await filters.selectOption('event');
+  await page.getByRole('button').filter({ hasText: '행사 안내가 도착했어요.' }).click();
+  await page.frameLocator('iframe[title="안내 메일 본문"]').getByText('https://example.com/?event=pytorch-workshop', { exact: true }).waitFor();
+  await shot('event-mail-own-recipient');
+  await page.keyboard.press('Escape');
+  await page.evaluate(({ e }) => {
+    const workspace = JSON.parse(localStorage.getItem(e));
+    workspace.mails = workspace.mails.map((mail) => ({ ...mail, deliveries: [] }));
+    localStorage.setItem(e, JSON.stringify(workspace));
+  }, { e: eventKey });
+  await setRows(initial.map((row) => {
+    if (row.id !== 'notification-example-2') return row;
+    const rest = { ...row, readAt: null };
+    delete rest.eventMail;
+    return rest;
+  }));
+  await filters.selectOption('event');
+  await page.getByRole('button').filter({ hasText: '행사 안내가 도착했어요.' }).click();
+  await page.getByRole('status').filter({ hasText: '안내 메일을 불러올 수 없어요.' }).waitFor();
+  assert.equal((await stored()).find((row) => row.id === 'notification-example-2').readAt, null, '본인 원문 조회 실패는 미읽음 유지');
+  await shot('event-mail-own-missing');
+  await page.keyboard.press('Escape');
+  await page.evaluate(({ e, workspace }) => localStorage.setItem(e, JSON.stringify(workspace)), { e: eventKey, workspace });
+
   const now = Date.now();
   const expired = { ...initial[0], id: 'ui-test-expired', createdAt: new Date(now - 90 * 86400000).toISOString(), readAt: null };
   await setRows([...initial, expired]);

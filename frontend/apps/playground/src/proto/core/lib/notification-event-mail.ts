@@ -35,8 +35,8 @@ export function resolveNotificationEventMail(row: PreviewNotification, workspace
   if (!mail || typeof mail.subject !== 'string' || typeof mail.body !== 'string' || typeof mail.createdAt !== 'string') return undefined;
   if (row.eventCancellation && (mail.audience !== 'CANCELLED_ACTIVE' || !mail.recipients.includes(EVENT_PREVIEW_MEMBER.email))) return undefined;
   const ownDelivery = mail.deliveries?.find((delivery) => delivery.recipient === EVENT_PREVIEW_MEMBER.email);
-  // 기존 행사 화면 예시는 미신청 상태도 포함한다. 이 경우 공통 발송 원문만 사용하고 타인 delivery는 읽지 않는다.
-  const content = ownDelivery ?? mail;
+  if (!ownDelivery) return undefined;
+  const content = ownDelivery;
   return {
     id: mail.id,
     subject: content.subject,

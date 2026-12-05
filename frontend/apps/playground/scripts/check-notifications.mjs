@@ -114,6 +114,7 @@ try {
   const aged = { ...rows[0], id: 'expired', createdAt: new Date(now - 90 * 86400000).toISOString(), readAt: null };
   const recent = { ...aged, id: 'recent', createdAt: new Date(now - 90 * 86400000 + 1).toISOString() };
   const lateArrival = { ...rows[0], id: 'later-arrival', createdAt: new Date(now).toISOString(), readAt: null };
+  const backfilled = { ...rows[0], id: 'backfilled-after-click', createdAt: new Date(now - 86400000).toISOString(), readAt: null };
   const source = [...rows, aged, recent];
   assert.ok(!visibleNotifications(source, now).some((row) => row.id === aged.id), '정확히 90일 된 알림은 노출 제외');
   assert.ok(visibleNotifications(source, now).some((row) => row.id === recent.id), '90일 직전은 노출');
@@ -125,7 +126,13 @@ try {
   assert.deepEqual(markCapturedNotificationsRead(bulk, batch), bulk, '같은 범위 재시도도 새 알림을 읽지 않음');
   assert.equal(mergeNotificationReadState(rows, [...rows, lateArrival]).length, rows.length + 1, '다른 탭에서 도착한 알림을 보존');
   assert.equal(bulk.length, source.length + 1, '읽음은 삭제가 아님');
+  assert.equal(markCapturedNotificationsRead([...source, backfilled], batch).find((row) => row.id === backfilled.id).readAt, null, '과거 발생 시각으로 늦게 복구된 알림도 최초 모두 읽음 대상에 추가하지 않는다');
   const firstMail = announcements.find((row) => row.id === 'notification-example-2');
+  const legacyAnnouncementRows = rows.map((row) => row.id === firstMail.id
+    ? { ...row, target: '/events/preview-event-community', eventMailId: 'example-mail-preview-event-community-batch-all-1', eventMail: { ...row.eventMail, body: '예전 공통 본문' } }
+    : row);
+  values.set(notificationKey(0), JSON.stringify(legacyAnnouncementRows));
+  assert.deepEqual(loadNotifications(0), rows, '안내 예시는 실제 본인 발송 건으로 옮기고 시각·읽음·다른 알림은 보존한다');
   const assigned = rows.find((row) => row.id === 'notification-scenario-presenter-assigned');
   const removed = rows.find((row) => row.id === 'notification-scenario-presenter-removed');
   const legacyRows = rows.filter((row) => row.id !== removed.id).map((row) => row.id === assigned.id
@@ -159,6 +166,27 @@ try {
   values.set(notificationKey(0), JSON.stringify([...rows, ...duplicateIds.map((id) => ({ ...rows[0], id }))]));
   assert.deepEqual(loadNotifications(0), rows, 'Removing stored duplicates preserves the retained examples and their read states');
   assert.deepEqual(loadNotifications(0), rows, 'Repeated loads do not restore duplicates');
+  const previousAttendanceCopy = {
+    updated: { ko: '3회차가 출석 처리되었어요.', en: 'Session 3 was marked as present.' },
+    late: { ko: '4회차가 지각 처리되었어요.', en: 'Session 4 was marked as late.' },
+    absent: { ko: '2회차가 결석 처리되었어요.', en: 'Session 2 was marked as absent.' },
+    excused: { ko: '1회차가 휴가 처리되었어요.', en: 'Session 1 was marked as excused.' },
+    corrected: { ko: '3회차 출석 기록이 결석에서 출석으로 정정되었어요.', en: 'Your attendance for session 3 was corrected from absent to present.' },
+  };
+  const previousAttendanceRows = rows.map((row) => {
+    const suffix = row.id.replace('notification-scenario-attendance-', '');
+    return previousAttendanceCopy[suffix] ? { ...row, message: previousAttendanceCopy[suffix] } : row;
+  });
+  values.set(notificationKey(0), JSON.stringify(previousAttendanceRows));
+  assert.deepEqual(loadNotifications(0), rows, 'All stored attendance examples migrate without changing IDs, timestamps, read states or other notifications');
+  assert.deepEqual(loadNotifications(0), rows, 'Attendance copy migration is idempotent');
+  const diffAttendanceRows = rows.map((row) => row.id === 'notification-scenario-attendance-corrected'
+    ? { ...row, message: { ko: '3회차 출결 기록이 결석에서 출석으로 변경되었어요.', en: 'Your attendance record for session 3 was changed from absent to present.' } }
+    : row);
+  values.set(notificationKey(0), JSON.stringify(diffAttendanceRows));
+  assert.deepEqual(loadNotifications(0), rows, 'Previous before/after attendance copy migrates to unified single-sentence copy');
+  values.set(notificationKey(42), JSON.stringify(previousAttendanceRows));
+  assert.deepEqual(loadNotifications(42), previousAttendanceRows, 'Real account notification content is not rewritten by preview migrations');
   const attendanceIds = ['late', 'absent', 'excused'].map((status) => `notification-scenario-attendance-${status}`);
   const oldAttendanceRows = rows.filter((row) => !attendanceIds.includes(row.id)).map((row) => row.id === 'notification-scenario-attendance-updated'
     ? { ...row, message: { ko: '내 출석 기록이 업데이트되었어요.', en: 'Your attendance record was updated.' } }
@@ -213,6 +241,13 @@ try {
   const unavailableMail = loadNotifications(0).find((row) => row.id === firstMail.id);
   assert.equal(unavailableMail.eventMail, undefined, 'A mismatched or missing email is not replaced by another event’s content');
   assert.equal(unavailableMail.readAt, migrated.readAt);
+  for (const deliveries of [[], sentMail.deliveries.filter((delivery) => delivery.recipient !== EVENT_PREVIEW_MEMBER.email)]) {
+    values.set(notificationKey(0), JSON.stringify(oldRows));
+    values.set(workspaceKey, JSON.stringify({ mails: [{ ...sentMail, deliveries }] }));
+    const missingOwnMail = loadNotifications(0).find((row) => row.id === firstMail.id);
+    assert.equal(missingOwnMail.eventMail, undefined, '본인 원문이 없으면 공통 본문이나 타인 원문으로 대체하지 않는다');
+    assert.equal(missingOwnMail.readAt, migrated.readAt, '원문 조회 실패는 기존 읽음을 바꾸지 않는다');
+  }
   values.delete(workspaceKey);
   values.set(notificationKey(0), JSON.stringify(rows));
   await build({ entryPoints: [path.join(root, 'src/proto/core/lib/notification-study-mail.ts')], outfile: path.join(temp, 'study-mail.mjs'), bundle: true, platform: 'node', format: 'esm', logLevel: 'silent' });
