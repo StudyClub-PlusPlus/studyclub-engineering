@@ -8,6 +8,7 @@ API run concurrently on one asyncio event loop, so neither blocks the other.
 ```
 app/
   config.py            # environment (.env in dev) -> Settings
+  config_store.py      # SQLite runtime DISCORD_CONFIG_* values (!config update/reset)
   main.py              # runs the API and the bot together (asyncio.TaskGroup)
   api/
     server.py          # FastAPI app factory (holds the bot + settings)
@@ -28,7 +29,7 @@ app/
     commands/test_cmd.py           # testCmd command
     commands/bulletin_cmd.py       # updateBulletin command
     commands/voice_monitor_cmd.py  # checkVoiceChannels command
-    commands/config_cmd.py         # config print command
+    commands/config_cmd.py         # config print / update / reset commands
     commands/attendance_cmd.py  # !출석체크 command
     commands/help_cmd.py           # the !help menu, grouped by category
 tests/                 # pytest unit tests
@@ -56,13 +57,21 @@ tests/                 # pytest unit tests
   bot takes commands from; see [Bot commands](#bot-commands). Leave it empty and
   every command is refused everywhere — a missing setting never means "any
   channel". A non-numeric value is logged and dropped at startup, which lands in
-  that same refusal; the service always starts either way. It is read once at
-  startup, so changing it means `docker compose up -d discord`
-  (a restart alone will not re-read `.env`).
+  that same refusal; the service always starts either way.
   `DISCORD_CONFIG_ANCHOR_CHANNEL_ID` is the ID of the empty divider category
   that new studies go right below. Leave it empty and new studies go to the top
   of the sidebar, while the bulletin and the activity monitor stop and say so in
   the alert channel.
+- **Changing them at runtime** — the 8 `DISCORD_CONFIG_*` keys the bot reads
+  (everything above except `DISCORD_CONFIG_BOT_ID`) can be changed in Discord
+  with [`!config update`](#config), which applies at once and survives restarts.
+  The values live in the `config_setting` table of `data/discord.sqlite3`, and
+  **the stored value wins over `.env`** once a captain has changed a key. `.env`
+  is the default that `!config reset` goes back to. Each startup compares `.env`
+  with the value it saw last time: a key nobody changed follows the new `.env`
+  value, and a key a captain changed keeps its value. Either way the change is
+  posted once to the alert channel. `.env` itself only reaches the container on
+  `docker compose up -d discord` (a restart alone will not re-read it).
 - **Calling the backend** — `!출석체크` is the only thing here that calls *out*.
   It reads `API_BASE_URL` (the same key the frontends use; `docker-compose.yml`
   overrides it to the internal `http://api:8080` for this service too) and
@@ -238,7 +247,9 @@ guild has one scrollback to check when something went wrong.
 |---------|----------|-----|------|
 | `!updateBulletin` | Captain | captain | rewrites the [bulletin](#voice-channel-bulletin) now instead of waiting for 8PM |
 | `!checkVoiceChannels` | Captain | captain | prints every 공부방's last activity date ([monitor](#voice-channel-activity-monitor)) |
-| `!config print` | Captain | captain | prints every `DISCORD_CONFIG_*` setting the bot started with: roles by name, channels as links, categories, the server, and users by name. What an ID is comes from looking it up in the guild, not from its name. Anything without that prefix — tokens, keys, URLs — is never shown |
+| `!config print` | Captain | captain or Administrator | prints the 8 `DISCORD_CONFIG_*` settings the bot is running with: roles by name, channels as links, categories, the server. A key changed with `update` also shows its `.env` default. What an ID is comes from looking it up in the guild, not from its name. Tokens, keys, and URLs are never shown |
+| `!config update <NAME> <VALUE>` | Captain | captain or Administrator | changes one setting at once and stores it ([config](#config)) |
+| `!config reset <NAME>` · `!config reset all` | Captain | captain or Administrator | puts one or every changed setting back to its `.env` value ([config](#config)) |
 | `!출석체크` | Navigator | the 반's 반장(navigator) — the backend checks, not the bot | marks everyone in the 공부방 present ([출석체크](#출석체크)) |
 | `!help` | ETC | anyone | lists the commands above, grouped by this Category column |
 | `!testCmd` | ETC | anyone in the command channel | replies `testCmd OK ✅` — proves the bot hears and answers |
@@ -263,6 +274,34 @@ here, or the rule is only true by accident.
 |-----------|-----|-------------|
 | `!help` | discord.py registers it, not us, so the gate never runs for it. It answers in any channel, listing only the commands above — it leaks nothing. | pass `help_command=None` to `commands.Bot(...)` in `app/bot/client.py`, dropping `help_cmd.CategorizedHelpCommand` |
 | `!출석체크` | the voice channel it is typed in *is* the input — members, study id, and audience all come from it. See [출석체크](#출석체크). | by design; not closable |
+| `!config`, for a member with Discord's **Administrator** permission | a wrong `DISCORD_CONFIG_BOT_CHANNEL_ID` or `DISCORD_CONFIG_CAPTAIN_ROLE_ID` would otherwise lock every captain out of the command that fixes it. The permission lives in Discord, not in this config, so no setting can take it away. DMs are still refused. Administrators also skip the captain check. | drop the `is_admin` branch in `allowed` in `app/bot/commands/config_cmd.py` |
+
+### config
+
+`!config update <NAME> <VALUE>` and `!config reset <NAME>` / `!config reset all`
+change the settings the bot runs with, without touching `.env` or restarting.
+`NAME` is the full key as `!config print` shows it. Anything else typed after
+`update` or `reset`, or a missing argument, gets the usage back.
+
+- **Applies at once.** Every command, daily loop, and API route reads the one
+  shared `Settings`, and the change is set there after it is stored. The reply
+  echoes it: `` `DISCORD_CONFIG_ALERT_CHANNEL_ID`: #old → #new ``. The
+  exceptions are `DISCORD_CONFIG_GUILD_ID` and `DISCORD_CONFIG_BULLETIN_CHANNEL_ID`
+  when the bot started without them: their daily loops are only created at
+  startup, so the reply says the change applies after a restart.
+- **Checked first, even for Administrators.** The value must be an ID of the
+  right kind in this guild: a role for the two `*_ROLE_ID` keys, a category for
+  `ANCHOR_CHANNEL_ID`, the guild itself for `GUILD_ID`, and a text channel for
+  the rest. Anything else is refused, and nothing is stored.
+- **Lockout.** A captain who changes `CAPTAIN_ROLE_ID` to a role they do not
+  hold, or `BOT_CHANNEL_ID` to a channel they cannot see, is warned. The change
+  is not refused: an Administrator can always undo it with `!config reset`.
+- **Reset** only moves keys a captain changed. A changed key whose `.env` value
+  is empty has nothing to go back to, so it is left as it is and the reply says
+  so. There is no way to clear a key from Discord. A key that follows `.env` is
+  cleared by emptying it in `.env` and restarting; a key a captain changed can
+  only be moved to another ID, or cleared by deleting its row in
+  `config_setting` by hand.
 
 ### 출석체크
 
