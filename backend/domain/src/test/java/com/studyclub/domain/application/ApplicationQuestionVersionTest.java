@@ -18,7 +18,8 @@ class ApplicationQuestionVersionTest {
                 null,
                 description,
                 options,
-                allowOther);
+                allowOther,
+                null);
     }
 
     private static String versionOf(ApplicationFormQuestion... questions) {

@@ -162,6 +162,8 @@ class StudyApplicationSubmissionIntegrationTest {
                                 "options",
                                 List.of(),
                                 "allowOther",
+                                false,
+                                "showInRoster",
                                 false));
     }
 
