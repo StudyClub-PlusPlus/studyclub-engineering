@@ -9,6 +9,9 @@ public enum StudyStatus {
     ENDED,
     CLOSED;
 
-    /** 운영자가 끝낸 상태값 — 날짜 경과는 빠져 있다. 끝났는지 판정은 {@link Study#isEnded(java.time.Instant)}. */
+    /**
+     * 끝난 상태값 — {@code ENDED} 는 종료일이 지나면 스케줄러가 1분 안에 저장한다({@link Study#endIfDue}). 그 1분까지 보는 판정은
+     * {@link Study#isEnded(java.time.Instant)}.
+     */
     public static final List<StudyStatus> ENDED_STATUSES = List.of(ENDED, CLOSED);
 }

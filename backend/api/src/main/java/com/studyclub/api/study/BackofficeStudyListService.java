@@ -132,7 +132,7 @@ public class BackofficeStudyListService {
                         .countCapacityHoldersByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)
                         .stream()
                         .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
-        // 보이는 인원 — 끝난 스터디는 완주자를 센다. 「인원」 정렬(BackofficeStudyQueryDao.CREW_COUNT)과 같은 기준
+        // 보이는 인원 — 끝난 스터디는 완료자를 센다. 「인원」 정렬(BackofficeStudyQueryDao.CREW_COUNT)과 같은 기준
         Map<Long, Long> crewCounts =
                 studyParticipantRepository
                         .countCrewByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)

@@ -537,7 +537,7 @@ public class StudyMeetingService {
     }
 
     // 분반을 안 주면 이 스터디의 내 명부 행이 속한 분반 — 명부에 없는 캡틴은 분반을 골라 와야 한다.
-    // WITHDRAWN 행을 건너뛰어 재합류(다른 반) 크루가 구 반 ID 를 받지 않도록 한다. 완주(COMPLETED)는 끝난 스터디의 내 반이다.
+    // WITHDRAWN 행을 건너뛰어 재합류(다른 반) 크루가 구 반 ID 를 받지 않도록 한다. 완료(COMPLETED)는 끝난 스터디의 내 반이다.
     // 네비게이터는 항상 NAVIGATOR_STATUSES 행이 있으므로 orElseThrow 에 도달하지 않는다.
     private Long myGroupId(Long accountId, Long studyId) {
         account(accountId);

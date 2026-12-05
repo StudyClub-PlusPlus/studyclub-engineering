@@ -223,7 +223,7 @@ event:
     enabled: ${EVENT_END_SETTLEMENT_ENABLED:true}
     fixed-delay-ms: ${EVENT_END_SETTLEMENT_FIXED_DELAY_MS:60000}
 
-# 끝난 스터디의 명부를 완주(COMPLETED)로 바꾸는 주기 (specs/study-participant 「완주」).
+# 종료일이 지난 스터디를 ENDED 로 저장하고 명부를 완료(COMPLETED)로 바꾸는 주기 (specs/study-participant 「완료」).
 study:
   participant-completion:
     enabled: ${STUDY_PARTICIPANT_COMPLETION_ENABLED:true}

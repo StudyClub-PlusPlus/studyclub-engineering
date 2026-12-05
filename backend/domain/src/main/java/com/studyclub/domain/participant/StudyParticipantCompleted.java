@@ -4,7 +4,7 @@ import com.studyclub.common.event.DomainEvent;
 import com.studyclub.common.event.EventMeta;
 
 /**
- * 명부 행이 완주(COMPLETED)로 바뀌었다. 완주 전환 트랜잭션 안에서 바뀐 행마다 하나 발행된다 (specs/domain-events/spec.md). 이미 완주한 행은
+ * 명부 행이 완료(COMPLETED)로 바뀌었다. 완료 전환 트랜잭션 안에서 바뀐 행마다 하나 발행된다 (specs/domain-events/spec.md). 이미 완료한 행은
  * 다시 발행하지 않는다.
  */
 public record StudyParticipantCompleted(

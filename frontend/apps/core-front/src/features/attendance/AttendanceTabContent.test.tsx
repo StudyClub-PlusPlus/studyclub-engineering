@@ -48,7 +48,7 @@ describe('AttendanceTabContent', () => {
     );
   });
 
-  it('끝난 스터디의 완주 크루도 골라서 일괄 변경할 수 있지만, 참여 중단은 잠근다', async () => {
+  it('끝난 스터디의 완료 크루도 골라서 일괄 변경할 수 있지만, 참여 중단은 잠근다', async () => {
     const user = userEvent.setup();
     render(
       <QueryClientProvider client={new QueryClient()}>

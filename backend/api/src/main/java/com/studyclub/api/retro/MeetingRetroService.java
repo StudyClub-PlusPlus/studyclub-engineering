@@ -75,7 +75,7 @@ public class MeetingRetroService {
     @Transactional(readOnly = true)
     public MeetingRetroResponses.RetroStatus retroStatus(
             Long accountId, Long studyId, Long studyGroupId) {
-        // studyGroupId 없으면 내 반 감지 — 마지막 회차의 회고 기간은 스터디가 끝난 뒤까지 이어져 완주한 반도 찾는다
+        // studyGroupId 없으면 내 반 감지 — 마지막 회차의 회고 기간은 스터디가 끝난 뒤까지 이어져 완료한 반도 찾는다
         Long groupId = studyGroupId;
         if (groupId == null) {
             groupId =

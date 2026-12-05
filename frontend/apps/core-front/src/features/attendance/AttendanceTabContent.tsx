@@ -143,7 +143,7 @@ type Person = {
   leftAt: string | null;
   manageable: boolean;
   withdrawable: boolean;
-  /** 끝난 스터디의 완주 행 — 출석은 고치지만 참여 중단은 서버가 409 로 막는다. */
+  /** 끝난 스터디의 완료 행 — 출석은 고치지만 참여 중단은 서버가 409 로 막는다. */
   completed: boolean;
   /** 서버가 계산한 출석률 (0–1 소수). 편집 중이 아닐 때 이 값을 그대로 보여 준다. */
   attendanceRate: number | null;

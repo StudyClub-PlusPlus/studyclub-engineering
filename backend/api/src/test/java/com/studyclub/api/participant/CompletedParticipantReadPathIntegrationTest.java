@@ -45,7 +45,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * 완주한 사람이 끝난 스터디를 계속 본다 (specs/study-participant/spec.md 「완주」 읽기 경로). 픽스처는 ACTIVE 로 넣고 완주 전환 서비스로
+ * 완료한 사람이 끝난 스터디를 계속 본다 (specs/study-participant/spec.md 「완료」 읽기 경로). 픽스처는 ACTIVE 로 넣고 완료 전환 서비스로
  * 바꾼다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -57,7 +57,7 @@ class CompletedParticipantReadPathIntegrationTest {
     private static final Long CREW_ID = 19353L;
     private static final Long WITHDRAWN_ID = 19354L;
     private static final Long RUNNING_CREW_ID = 19355L;
-    private static final String KEYWORD = "완주읽기경로";
+    private static final String KEYWORD = "완료읽기경로";
 
     @Autowired TestRestTemplate rest;
     @Autowired JwtService jwt;
@@ -83,9 +83,9 @@ class CompletedParticipantReadPathIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        insertAccountIfAbsent(CAPTAIN_ID, "완주캡틴", "captain@completed-read.com", SystemRole.ADMIN);
-        insertAccountIfAbsent(NAVIGATOR_ID, "완주네비", "nav@completed-read.com", SystemRole.MEMBER);
-        insertAccountIfAbsent(CREW_ID, "완주크루", "crew@completed-read.com", SystemRole.MEMBER);
+        insertAccountIfAbsent(CAPTAIN_ID, "완료캡틴", "captain@completed-read.com", SystemRole.ADMIN);
+        insertAccountIfAbsent(NAVIGATOR_ID, "완료네비", "nav@completed-read.com", SystemRole.MEMBER);
+        insertAccountIfAbsent(CREW_ID, "완료크루", "crew@completed-read.com", SystemRole.MEMBER);
         insertAccountIfAbsent(
                 WITHDRAWN_ID, "중단크루", "withdrawn@completed-read.com", SystemRole.MEMBER);
         insertAccountIfAbsent(
@@ -95,7 +95,7 @@ class CompletedParticipantReadPathIntegrationTest {
                 studyProgramRepo
                         .save(
                                 StudyProgram.builder()
-                                        .title("완주 읽기 경로 프로그램")
+                                        .title("완료 읽기 경로 프로그램")
                                         .studyKind(StudyKind.STUDY)
                                         .build())
                         .getId();
@@ -140,7 +140,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완주한 크루가 내 반의 「스터디 일정」을 본다 — 내 명부 행 · 네비게이터 이름 · 발표자가 그대로 보인다")
+    @DisplayName("완료한 크루가 내 반의 「스터디 일정」을 본다 — 내 명부 행 · 네비게이터 이름 · 발표자가 그대로 보인다")
     void completedCrewSeesSchedule() {
         ResponseEntity<Map> response =
                 get("/api/studies/{studyId}/meetings", CREW_ID, ended.getId());
@@ -150,14 +150,14 @@ class CompletedParticipantReadPathIntegrationTest {
         Map<?, ?> me = (Map<?, ?>) body.get("me");
         assertThat(((Number) me.get("participantId")).longValue()).isEqualTo(crew.getId());
         assertThat(me.get("canEdit")).isEqualTo(false);
-        assertThat(((Map<?, ?>) body.get("studyGroup")).get("navigatorName")).isEqualTo("완주네비");
+        assertThat(((Map<?, ?>) body.get("studyGroup")).get("navigatorName")).isEqualTo("완료네비");
         Map<?, ?> presenter =
                 (Map<?, ?>) ((Map<?, ?>) ((List<?>) body.get("meetings")).get(0)).get("presenter1");
         assertThat(presenter.get("active")).isEqualTo(true);
     }
 
     @Test
-    @DisplayName("완주한 네비게이터는 끝난 스터디의 일정을 고칠 수 있는 사람으로 남는다")
+    @DisplayName("완료한 네비게이터는 끝난 스터디의 일정을 고칠 수 있는 사람으로 남는다")
     void completedNavigatorCanStillEdit() {
         ResponseEntity<Map> response =
                 get(
@@ -168,12 +168,12 @@ class CompletedParticipantReadPathIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(((Map<?, ?>) response.getBody().get("me")).get("canEdit")).isEqualTo(true);
-        // 발표자 후보는 진행 중 명부(ROSTER_STATUSES)라 완주자가 들지 않는다
+        // 발표자 후보는 진행 중 명부(ROSTER_STATUSES)라 완료자가 들지 않는다
         assertThat((List<?>) response.getBody().get("participants")).isEmpty();
     }
 
     @Test
-    @DisplayName("완주한 크루는 발표 신청을 못 한다 — 발표 신청은 진행 중 명부만")
+    @DisplayName("완료한 크루는 발표 신청을 못 한다 — 발표 신청은 진행 중 명부만")
     void completedCrewCannotSignUpPresenter() {
         ResponseEntity<Map> response =
                 rest.exchange(
@@ -188,7 +188,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완주한 네비게이터도 끝난 스터디에서는 참여 중단을 못 한다 — 409, 명부 그대로")
+    @DisplayName("완료한 네비게이터도 끝난 스터디에서는 참여 중단을 못 한다 — 409, 명부 그대로")
     void completedNavigatorCannotWithdraw() {
         Map<String, Object> body =
                 Map.of(
@@ -226,7 +226,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완주한 크루가 출석부를 본다 — 기본 명단에 완주자가 있고 참여 중단은 빠진다")
+    @DisplayName("완료한 크루가 출석부를 본다 — 기본 명단에 완료자가 있고 참여 중단은 빠진다")
     void completedCrewSeesAttendance() {
         ResponseEntity<Map> response =
                 get(
@@ -246,7 +246,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완주한 네비게이터가 끝난 스터디의 출석을 고친다")
+    @DisplayName("완료한 네비게이터가 끝난 스터디의 출석을 고친다")
     void completedNavigatorEditsAttendance() {
         Map<String, Object> body =
                 Map.of(
@@ -274,7 +274,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완주한 크루의 회고 상태 — 반을 주지 않아도 내 반을 찾는다")
+    @DisplayName("완료한 크루의 회고 상태 — 반을 주지 않아도 내 반을 찾는다")
     void completedCrewSeesRetroStatus() {
         ResponseEntity<Map> response =
                 get("/api/me/studies/{studyId}/retros/status", CREW_ID, ended.getId());
@@ -283,7 +283,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("백오피스 참여 명단 — 완주자가 기본 명단에 보이고 인원으로 센다, includeLeft 면 참여 중단도")
+    @DisplayName("백오피스 참여 명단 — 완료자가 기본 명단에 보이고 인원으로 센다, includeLeft 면 참여 중단도")
     void backofficeTableShowsCompleted() {
         ResponseEntity<Map> response =
                 get("/api/admin/studies/{studyId}/participants", CAPTAIN_ID, ended.getId());
@@ -304,7 +304,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("목록 인원 — 끝난 스터디는 완주자를 세고, 백오피스 「인원」 정렬에서도 0명으로 밀리지 않는다")
+    @DisplayName("목록 인원 — 끝난 스터디는 완료자를 세고, 백오피스 「인원」 정렬에서도 0명으로 밀리지 않는다")
     void listCountsCompleted() {
         Study running = saveStudy(KEYWORD + " 진행 스터디", null);
         StudyGroup runningGroup =
@@ -331,9 +331,9 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("모집 판정은 ACTIVE 만 센다 — 완주 행은 보이는 인원에만 들어간다")
+    @DisplayName("모집 판정은 ACTIVE 만 센다 — 완료 행은 보이는 인원에만 들어간다")
     void recruitJudgementCountsActiveOnly() {
-        // 완주 행은 끝난 스터디에만 생기므로, 정원 판정과 보이는 인원의 기준을 가르려고 진행 중 스터디에 직접 넣는다
+        // 완료 행은 끝난 스터디에만 생기므로, 정원 판정과 보이는 인원의 기준을 가르려고 진행 중 스터디에 직접 넣는다
         Study recruiting = saveStudy(KEYWORD + " 모집 스터디", null);
         recruitmentRepo.save(
                 StudyRecruitment.builder()

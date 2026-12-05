@@ -31,18 +31,23 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
                     + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE")
     List<StudyParticipant> findActiveInOngoingStudies(@Param("asOf") Instant asOf);
 
-    /** 완주 전환 후보 — 끝난 스터디({@code Study#isEnded}) 중 완주로 넘어갈 행이 남은 스터디 ID, 오름차순. */
+    /**
+     * 완료 전환 후보, ID 오름차순 — 종료일이 지났는데 아직 종료(ENDED)로 저장되지 않은 공개 스터디({@code Study#endIfDue})와, 이미 ENDED
+     * 인데 완료로 넘어갈 행이 남은 스터디. 운영 종료(CLOSED) · 작성 중(DRAFT)은 들지 않는다.
+     */
     @Query(
-            "SELECT DISTINCT s.id FROM StudyParticipant p, Study s"
-                    + " WHERE p.studyId = s.id"
-                    + " AND p.status IN :statuses"
-                    + " AND "
-                    + StudyLifecycleQuery.ENDED_JPQL
+            "SELECT s.id FROM Study s"
+                    + " WHERE (s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
+                    + " com.studyclub.domain.study.StudyStatus.ONGOING)"
+                    + " AND s.endAt IS NOT NULL AND s.endAt <= :asOf)"
+                    + " OR (s.status = com.studyclub.domain.study.StudyStatus.ENDED"
+                    + " AND EXISTS (SELECT p.id FROM StudyParticipant p"
+                    + " WHERE p.studyId = s.id AND p.status IN :statuses))"
                     + " ORDER BY s.id")
-    List<Long> findEndedStudyIdsWithStatusIn(
+    List<Long> findStudyIdsToComplete(
             @Param("asOf") Instant asOf, @Param("statuses") Collection<ParticipantStatus> statuses);
 
-    /** 완주 전환 — 스터디 행을 잠근 뒤 바꿀 행을 잠그고 최신 값으로 읽는다. 같은 때 커밋된 참여 중단 · 회원 탈퇴를 덮어쓰지 않는다. */
+    /** 완료 전환 — 스터디 행을 잠근 뒤 바꿀 행을 잠그고 최신 값으로 읽는다. 같은 때 커밋된 참여 중단 · 회원 탈퇴를 덮어쓰지 않는다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
             "SELECT p FROM StudyParticipant p"
@@ -153,7 +158,7 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
             @Param("roles") Collection<ParticipantRole> roles);
 
     /**
-     * 목록에 보이는 인원 — 정원 역할 중 참여 중(ACTIVE)과 완주(COMPLETED). 끝난 스터디의 크루는 완주로 넘어가므로 ACTIVE 만 세면 0명이 된다.
+     * 목록에 보이는 인원 — 정원 역할 중 참여 중(ACTIVE)과 완료(COMPLETED). 끝난 스터디의 크루는 완료로 넘어가므로 ACTIVE 만 세면 0명이 된다.
      * 모집 판정에는 쓰지 않는다 — 정원은 {@link #countCapacityHoldersByStudyIds} (결정 D4-A).
      */
     @Query(
