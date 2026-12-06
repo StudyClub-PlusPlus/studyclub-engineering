@@ -644,7 +644,13 @@ export function ScheduleTab({
         on ? `${meetingLabel(m)} ${which}로 신청했습니다.` : `${meetingLabel(m)} ${which} 신청을 취소했습니다.`,
       );
     } catch (e) {
-      setNotice(serverOnlyRejection(e) ?? `방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`);
+      // 취소 실패는 남이 신청해서가 아니다 — 그사이 회차가 시작했거나 네비게이터가 칸을 바꿨을 수 있다
+      setNotice(
+        serverOnlyRejection(e) ??
+          (on
+            ? `방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`
+            : `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
+      );
     }
     await refetchMeetings();
   }
@@ -728,8 +734,9 @@ export function ScheduleTab({
     });
     try {
       if (pendingByTitle.size > 0) {
-        await Promise.all(
-          [...pendingByTitle.entries()].map(([title, rows]) =>
+        const batches = [...pendingByTitle.entries()];
+        const results = await Promise.allSettled(
+          batches.map(([title, rows]) =>
             createStudyMeetings(Number(study.id), {
               studyGroupId: groupId,
               scheduledAts: rows.map((r) => r.scheduledAt),
@@ -737,9 +744,14 @@ export function ScheduleTab({
             }),
           ),
         );
-        // 만든 회차는 바로 비운다 — 뒤의 수정이 실패해 다시 저장해도 같은 회차를 또 만들지 않게
-        setPendingAdds([]);
-        setDrafts((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !pendingIds.has(id))));
+        // 제목마다 따로 만든다 — 만든 묶음은 바로 비워, 다른 묶음이나 뒤의 수정이 실패해 다시 저장해도 같은 회차를 또 만들지 않게
+        const created = new Set(
+          batches.flatMap(([, rows], i) => (results[i]!.status === 'fulfilled' ? rows.map((r) => r.id) : [])),
+        );
+        setPendingAdds((cur) => cur.filter((m) => !created.has(m.id)));
+        setDrafts((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !created.has(id))));
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed) throw failed.reason;
       }
       await Promise.all(
         Object.entries(drafts)

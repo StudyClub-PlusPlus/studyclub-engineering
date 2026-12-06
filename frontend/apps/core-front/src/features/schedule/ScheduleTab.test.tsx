@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScheduleTab } from './ScheduleTab';
 import { setUser } from '@/features/auth/auth';
-import { createStudyMeetings, registerPresenter, updateStudyMeeting } from '@/features/schedule/repository';
+import {
+  createStudyMeetings,
+  registerPresenter,
+  unregisterPresenter,
+  updateStudyMeeting,
+} from '@/features/schedule/repository';
 import { type ApiMeetingList } from '@/features/schedule/types';
 import { ApiError } from '@/lib/http';
 
@@ -233,6 +238,67 @@ describe('서버만 아는 회차 거절', () => {
     fireEvent.change(screen.getByLabelText('1회차 제목'), { target: { value: '보충' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+  });
+});
+
+describe('저장이 일부만 거절될 때', () => {
+  const afterEnd = '스터디 종료(11/30(월) 00:00 KST) 전으로만 회차를 잡을 수 있습니다.';
+
+  async function addPending(date: string, title: string) {
+    fireEvent.click(screen.getByRole('button', { name: '회차 추가' }));
+    const modal = within(screen.getByRole('dialog'));
+    fireEvent.change(modal.getByRole('textbox', { name: /일자/ }), { target: { value: date } });
+    fireEvent.change(modal.getByRole('textbox', { name: /^제목/ }), { target: { value: title } });
+    fireEvent.click(modal.getByRole('button', { name: '추가' }));
+    // 폼 제출은 비동기다 — 모달이 닫혀야 저장 전 줄이 생긴다
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+
+  it('제목이 다른 추가 중 하나만 거절되면 만든 회차는 다시 보내지 않는다', async () => {
+    vi.mocked(createStudyMeetings).mockImplementation(async (_studyId, body) => {
+      if (body.title === '뒤 회차') {
+        throw new ApiError(400, afterEnd, { errorCode: 'MEETING_AFTER_STUDY_END', errorMessage: afterEnd });
+      }
+      return null;
+    });
+    // 실제 반에는 킥오프가 늘 있다 — 킥오프가 없으면 저장 전 줄이 킥오프로 그려진다
+    const kickoff = { ...data.meetings[0]!, id: 9, type: 'KICKOFF', number: 0, scheduledAt: '2026-11-01T11:30:00Z', title: '킥오프' };
+    setup(true, { ...data, meetings: [kickoff, ...data.meetings] });
+    await addPending('2026-11-25', '앞 회차');
+    // 저장 전 줄 ID 는 추가한 시각으로 만든다 — 멈춘 시계에서 두 번 추가하면 ID 가 겹친다
+    vi.setSystemTime(new Date('2026-10-30T12:00:01Z'));
+    await addPending('2026-12-02', '뒤 회차');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    // 추가 안내도 status 라 문구로 찾는다
+    expect(await screen.findByText(afterEnd)).toBeInTheDocument();
+    expect(createStudyMeetings).toHaveBeenCalledTimes(2);
+
+    vi.mocked(createStudyMeetings).mockResolvedValue(null);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(createStudyMeetings).toHaveBeenCalledTimes(3));
+    expect(createStudyMeetings).toHaveBeenLastCalledWith(20, expect.objectContaining({ title: '뒤 회차' }));
+    expect(
+      vi.mocked(createStudyMeetings).mock.calls.filter(([, body]) => body.title === '앞 회차'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('발표 취소 실패', () => {
+  it('취소가 거절되면 다른 크루가 신청했다는 문구 대신 취소하지 못했다고 알린다', async () => {
+    vi.mocked(unregisterPresenter).mockRejectedValueOnce(
+      new ApiError(409, '내가 신청한 칸이 아닙니다.', { errorCode: 'PRESENTER_NOT_ME' }),
+    );
+    const mine = {
+      ...data,
+      meetings: data.meetings.map((m, i) =>
+        i === 0 ? { ...m, presenter1: { participantId: 1, name: '테스트', active: true } } : m,
+      ),
+    };
+    setup(false, mine);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청 취소' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('1회차 발표자1 신청을 취소하지 못했습니다.');
+    expect(status).not.toHaveTextContent('다른 크루가');
   });
 });
 

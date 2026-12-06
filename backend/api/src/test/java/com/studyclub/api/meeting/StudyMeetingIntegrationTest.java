@@ -1,8 +1,11 @@
 package com.studyclub.api.meeting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.studyclub.api.auth.JwtService;
+import com.studyclub.common.error.BusinessException;
+import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.attendance.AttendanceStatus;
@@ -45,6 +48,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
@@ -72,6 +76,8 @@ class StudyMeetingIntegrationTest {
     @Autowired StudyMeetingRepository studyMeetingRepo;
     @Autowired StudyParticipantRepository studyParticipantRepo;
     @Autowired StudyAttendanceRepository studyAttendanceRepo;
+    @Autowired StudyMeetingService studyMeetingService;
+    @Autowired TransactionTemplate transactionTemplate;
 
     private Study study;
     private StudyGroup group;
@@ -1351,6 +1357,36 @@ class StudyMeetingIntegrationTest {
         assertThat(titleOnly.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(studyMeetingRepo.findById(late.getId()).orElseThrow().getTitle())
                 .isEqualTo("보충");
+    }
+
+    @Test
+    @DisplayName("실패 - 종료일 뒤로 옮기는 수정은 회차를 고치기 전에 거절한다 — 같은 트랜잭션에서 읽어도 시각 · 제목이 그대로")
+    void rejectsMoveAfterStudyEndBeforeTouchingMeeting() {
+        endStudy(StudyStatus.OPEN, daysFromNowAt(10));
+        StudyMeetingRequests.Update request = new StudyMeetingRequests.Update();
+        request.setScheduledAt(daysFromNowAt(11));
+        request.setTitle("옮긴 회차");
+
+        transactionTemplate.executeWithoutResult(
+                status -> {
+                    StudyMeeting managed =
+                            studyMeetingRepo.findById(futureMeeting.getId()).orElseThrow();
+                    assertThatThrownBy(
+                                    () ->
+                                            studyMeetingService.adminUpdate(
+                                                    study.getId(),
+                                                    group.getId(),
+                                                    futureMeeting.getId(),
+                                                    request))
+                            .isInstanceOfSatisfying(
+                                    BusinessException.class,
+                                    e ->
+                                            assertThat(e.errorCode())
+                                                    .isEqualTo(ErrorCode.MEETING_AFTER_STUDY_END));
+                    assertThat(managed.getScheduledAt()).isEqualTo(futureMeeting.getScheduledAt());
+                    assertThat(managed.getTitle()).isEqualTo(futureMeeting.getTitle());
+                    status.setRollbackOnly();
+                });
     }
 
     @Test

@@ -126,8 +126,9 @@ public class AdminStudyGroupService {
 
     /**
      * 시작 전 회차를 반의 새 시간대로 옮긴다. 날짜는 옛 시간대의 현지 날짜를 그대로 두고, 시각은 새 {@code startTime} 이 있으면 그것, 없으면 회차마다의
-     * 벽시계 시각이다. 시작한 회차는 출석이 있을 수 있어 두고, 옮긴 결과가 지난 시각이거나 다른 회차와 같은 날이면 전부 되돌린다(400 · 409). 끝난 스터디면
-     * 옮기지 않고(409), 시각이 바뀐 회차가 종료일과 같거나 뒤로 가도 전부 되돌린다(400).
+     * 벽시계 시각이다. 시작한 회차는 출석이 있을 수 있어 두고, 옮긴 결과가 지난 시각이거나 다른 회차와 같은 날이면 전부 되돌린다(400 · 409). 시각이 바뀌는
+     * 회차가 없으면 아무것도 하지 않는다 — 끝난 스터디라도 반 시각은 바뀐다. 있으면 끝난 스터디는 옮기지 않고(409), 시각이 바뀌는 회차가 종료일과 같거나 뒤로 가도
+     * 전부 되돌린다(400).
      */
     private void moveUpcomingMeetings(
             Study study, StudyGroup group, ZoneId oldZone, String startTime) {
@@ -135,23 +136,28 @@ public class AdminStudyGroupService {
         List<StudyMeeting> meetings =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(group.getId());
         Instant now = Instant.now();
-        study.assertMeetingsChangeable(now);
         ZoneId newZone = MeetingSchedule.zoneOf(group.getTimezone());
         List<StudyMeeting> moved = new ArrayList<>();
+        List<Instant> targets = new ArrayList<>();
         List<Instant> changedTimes = new ArrayList<>();
         for (StudyMeeting meeting : meetings) {
             if (meeting.isStarted(now)) continue;
-            Instant before = meeting.getScheduledAt();
-            LocalDateTime wall = before.atZone(oldZone).toLocalDateTime();
+            LocalDateTime wall = meeting.getScheduledAt().atZone(oldZone).toLocalDateTime();
             if (startTime != null) wall = wall.with(LocalTime.parse(startTime, HH_MM));
             // 서머타임으로 겹치는 시각은 앞쪽, 없는 시각은 뒤로 민다 — 반 시각 저장(atZone)과 같은 규칙
-            meeting.reschedule(wall.atZone(newZone).toInstant(), meeting.getTitle(), now);
+            Instant target = wall.atZone(newZone).toInstant();
             moved.add(meeting);
+            targets.add(target);
             // 회차 수정과 같다 — 시각이 그대로인 회차는 종료일을 보지 않는다
-            if (!meeting.getScheduledAt().equals(before))
-                changedTimes.add(meeting.getScheduledAt());
+            if (meeting.movesTo(target)) changedTimes.add(target);
         }
+        if (changedTimes.isEmpty()) return;
+        study.assertMeetingsChangeable(now);
+        // 종료일은 바뀔 시각으로 회차를 하나도 옮기기 전에 본다
         study.assertMeetingsBeforeEnd(changedTimes, newZone);
+        for (int i = 0; i < moved.size(); i++) {
+            moved.get(i).reschedule(targets.get(i), moved.get(i).getTitle(), now);
+        }
         MeetingSchedule schedule = new MeetingSchedule(group.getTimezone(), meetings);
         for (StudyMeeting meeting : moved) {
             schedule.checkReschedule(meeting, meeting.getScheduledAt());

@@ -330,13 +330,14 @@ public class StudyMeetingService {
         if (meeting.isKickoff()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, KICKOFF_FORBIDDEN);
         }
-        Instant before = meeting.getScheduledAt();
-        meeting.reschedule(request.getScheduledAt(), request.getTitle(), now);
+        // 종료일은 바뀔 시각으로 회차를 고치기 전에 본다. 시작한 회차(409)는 종료일보다 먼저 알린다
         // 제목 · 발표자만 고쳐도 화면은 시각을 함께 보낸다. 시각이 그대로면 종료일을 보지 않는다 — 종료일보다 늦게 잡혀 있던 회차도 제목은 고친다
-        if (!meeting.getScheduledAt().equals(before)) {
+        if (meeting.movesTo(request.getScheduledAt())) {
+            meeting.assertNotStarted(now);
             locked.study()
-                    .assertMeetingsBeforeEnd(List.of(meeting.getScheduledAt()), locked.zone());
+                    .assertMeetingsBeforeEnd(List.of(request.getScheduledAt()), locked.zone());
         }
+        meeting.reschedule(request.getScheduledAt(), request.getTitle(), now);
         locked.schedule().checkReschedule(meeting, request.getScheduledAt());
 
         // 발표자는 보낸 칸만 바꾼다 — 화면을 연 사이 크루가 신청한 칸을 덮지 않는다

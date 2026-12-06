@@ -13,18 +13,19 @@
 | ID | 절차 | 기대 결과 |
 |---|---|---|
 | MEG-END-01 | 네비게이터로 사용자 사이트 › 내 스터디룸 › A › 일정 탭에서 `END_AT` 뒤 날짜로 회차를 추가해 저장 | 표 위에 `MEETING_AFTER_STUDY_END` 문구가 보인다(「잠시 뒤 다시 저장해 주세요」가 아니다). 새로고침해도 회차가 생기지 않는다 |
-| MEG-END-02 | 같은 화면에서 `END_AT` 전 날짜 하나와 뒤 날짜 하나를 같은 제목으로 함께 추가해 저장(제목이 같으면 한 요청으로 간다) | `MEETING_AFTER_STUDY_END` 문구. 앞 날짜 회차도 생기지 않는다(일부만 만들지 않는다) |
+| MEG-END-02 | 같은 화면에서 `END_AT` 전 날짜 하나와 뒤 날짜 하나를 같은 제목으로 함께 추가해 저장(제목이 같으면 한 요청으로 간다) | `MEETING_AFTER_STUDY_END` 문구. 앞 날짜 회차도 생기지 않는다(한 요청 안에서는 일부만 만들지 않는다). 제목이 다르면 따로 가는 요청이라 MEG-END-09 를 본다 |
 | MEG-END-03 | 이미 있는 회차의 날짜를 `END_AT` 과 같은 시각이나 그 뒤로 옮겨 저장 | `MEETING_AFTER_STUDY_END` 문구. 새로고침하면 원래 날짜다 |
 | MEG-END-04 | `END_AT` 전 날짜로 회차를 추가하고, 다른 회차를 `END_AT` 전으로 옮겨 저장 | 둘 다 저장된다 |
 | MEG-END-05 | 네비게이터로 B 의 일정 탭에서 몇 달 뒤(1년 안) 날짜로 회차를 추가 | 저장된다(종료일이 없으면 보지 않는다) |
 | MEG-END-06 | 캡틴으로 백오피스 › A › 일정 탭에서 `END_AT` 뒤로 회차를 추가하고, 다른 회차를 `END_AT` 뒤로 옮긴다 | 두 번 모두 `MEETING_AFTER_STUDY_END` 문구가 토스트로 뜬다. 표는 고친 값을 남겨 두지만, 새로고침하면 회차가 생기지 않았고 날짜도 원래 값이다 |
 | MEG-END-07 | 백오피스 › A › 일정 탭 › 「스터디 시간 수정」에서 시작 시각만 `END_AT` 보다 늦게 바꾸고(예: 20:00 → 22:00) 「회차도 옮길까요?」에서 옮긴다. 회차 옮기기는 날짜를 두고 시각만 바꾸므로 마지막 예정 회차가 `END_AT` 뒤로 간다 | `MEETING_AFTER_STUDY_END` 토스트. 새로고침하면 반 시간과 회차가 모두 원래 값이다 |
+| MEG-END-09 | 「회차 추가」로 `END_AT` 전 날짜를 제목 「앞」으로, 다시 「회차 추가」로 `END_AT` 뒤 날짜를 제목 「뒤」로 추가해 저장. 이어서 「뒤」 줄의 날짜를 `END_AT` 전(「앞」과 다른 날)으로 고쳐 다시 저장 | 처음 저장에서 `MEETING_AFTER_STUDY_END` 문구가 뜨고 「앞」은 저장된 회차로 바뀐다. 다시 저장하면 「뒤」만 저장되고 같은 날 409(「잠시 뒤 다시 저장해 주세요」)가 나지 않는다. 새로고침하면 두 회차가 하나씩 있다 |
 | MEG-END-08 | 백오피스 › A › 「빈 반」에서 킥오프를 `END_AT` 과 같거나 뒤로 정한다(정규 회차가 있는 반은 화면이 「1회차보다 앞」을 먼저 막아 요청이 가지 않는다) | `MEETING_AFTER_STUDY_END` 토스트. 킥오프가 생기지 않는다 |
 | MEG-ENDED-01 | 네비게이터로 C 의 일정 탭에서 아직 오지 않은 회차의 제목을 고쳐 「저장」, 「회차 추가」 뒤 「저장」, 회차를 골라 「삭제」 → 확인 | 세 번 모두 `STUDY_ENDED` 문구. 새로고침하면 그대로다 |
 | MEG-ENDED-02 | 크루로 C 의 일정 탭에서 아직 오지 않은 회차의 발표자 「신청」 | `STUDY_ENDED` 문구(「방금 다른 크루가 신청했습니다」가 아니다). 칸이 비어 있다. 스케줄러가 완료로 바꾼 `ENDED` 스터디의 완료한 크루도 같은 문구다(403 이 아니다) |
 | MEG-ENDED-03 | 캡틴으로 백오피스 › C › 일정 탭에서 회차 추가 · 수정 · 삭제, 킥오프 정하기(화면 검사를 지나도록 1회차보다 앞 날짜) | 모두 `STUDY_ENDED` 토스트 |
-| MEG-ENDED-04 | 백오피스 › C › 「스터디 시간 수정」에서 시각을 바꾸고 「회차도 옮길까요?」에서 옮긴다. 다시 열어 같은 변경을 옮기지 않고 저장 | 옮기면 `STUDY_ENDED` 토스트이고 반 시간도 그대로다. 옮기지 않으면 반 시간만 저장된다 |
+| MEG-ENDED-04 | 백오피스 › C › 「스터디 시간 수정」에서 시각을 바꾸고 「회차도 옮길까요?」에서 옮긴다. 다시 열어 같은 변경을 옮기지 않고 저장 | 옮기면 `STUDY_ENDED` 토스트이고 반 시간도 그대로다. 옮기지 않으면 반 시간만 저장된다. 남은 회차가 없는 끝난 스터디는 묻지 않고 반 시간을 저장한다(서버도 시각이 바뀌는 회차가 없으면 막지 않는다) |
 | MEG-ENDED-05 | 네비게이터로 C 의 출석 탭에서 지난 회차의 크루 칸을 바꿔 저장 | 저장된다(출석은 막지 않는다) |
 | MEG-ENDED-06 | 네비게이터로 C 의 일정 화면 스터디 정보 카드에서 규칙을 고쳐 저장 | 저장된다(규칙은 막지 않는다) |
 
-로컬 회귀 테스트: `backend/domain/src/test/java/com/studyclub/domain/study/StudyTest` (`assertMeetingsChangeable` · `assertMeetingsBeforeEnd`), `backend/api/src/test/java/com/studyclub/api/meeting/StudyMeetingIntegrationTest` (`cannotAddMeetingsAfterStudyEnd` · `meetingsBeforeEndAreAllowed` · `cannotMoveMeetingAfterStudyEnd` · `endedStudyFreezesUpcomingMeetings` · `endedStudyStillTakesAttendance`), `backend/api/src/test/java/com/studyclub/api/studygroup/AdminStudyGroupUpdateIntegrationTest` (`endedStudyRejectsMovingMeetings` · `rejectsMoveOntoStudyEnd`), `AdminStudyGroupKickoffIntegrationTest` (`endedStudyRejectsKickoff` · `kickoffMustPrecedeStudyEnd`), core-front `src/features/schedule/ScheduleTab.test.tsx` (「서버만 아는 회차 거절」).
+로컬 회귀 테스트: `backend/domain/src/test/java/com/studyclub/domain/study/StudyTest` (`assertMeetingsChangeable` · `assertMeetingsBeforeEnd`), `backend/api/src/test/java/com/studyclub/api/meeting/StudyMeetingIntegrationTest` (`cannotAddMeetingsAfterStudyEnd` · `meetingsBeforeEndAreAllowed` · `cannotMoveMeetingAfterStudyEnd` · `rejectsMoveAfterStudyEndBeforeTouchingMeeting` · `endedStudyFreezesUpcomingMeetings` · `endedStudyStillTakesAttendance`), `backend/api/src/test/java/com/studyclub/api/studygroup/AdminStudyGroupUpdateIntegrationTest` (`endedStudyRejectsMovingMeetings` · `endedStudyWithoutUpcomingMeetingsStillChangesGroupTime` · `rejectsMoveOntoStudyEnd` · `rejectsMoveOntoStudyEndBeforeTouchingMeetings`), `AdminStudyGroupKickoffIntegrationTest` (`endedStudyRejectsKickoff` · `kickoffMustPrecedeStudyEnd`), core-front `src/features/schedule/ScheduleTab.test.tsx` (「서버만 아는 회차 거절」 · 「저장이 일부만 거절될 때」 · 「발표 취소 실패」).
