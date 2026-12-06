@@ -260,7 +260,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 | 디스코드 스터디 role 을 회수하나 | 회수하지 않는다. 캡틴이 직접 회수하는 지금 방식을 유지한다 | — |
 | 완료한 네비게이터가 출석을 고치나 | 일단 허용한다 | `StudyCaptainGuard.NAVIGATOR_STATUSES` |
 
-[POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 의 「`START_AT` / `END_AT` 은 상태를 바꾸지 않는다」 · 「`END_AT` 경과로 자동 종료하지 않는다」(5번)와 어긋난다. 정책 문서는 기획이 고친다.
+[POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06) — 종료일이 지나면 `ENDED` 로 저장하고, `START_AT` 은 상태를 바꾸지 않는다.
 
 ### 테스트
 

@@ -82,7 +82,7 @@ stateDiagram-v2
 | `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다 | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
 | `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 운영을 종료 (백오피스 「운영 종료」 버튼 — 아직 없음) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다 |
 
-`START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 의 「`END_AT` 은 상태를 바꾸지 않는다」와 어긋나며, 정책 문서는 기획이 고친다.
+`START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06).
 
 > **메모 (2026-10-02) — `OPEN → ONGOING` 은 아직 아무도 일으키지 않는다.** 회차 등록 API([study-meeting 스펙](../../specs/study-meeting/spec.md#결정-사항) 결정 5)는
 > 첫 회차를 등록해도 `STATUS` 를 바꾸지 않기로 했다. `Study.recruitStatus()` 가 `STATUS = OPEN` 일 때만 값을 주고 그 밖엔 null 이라,
