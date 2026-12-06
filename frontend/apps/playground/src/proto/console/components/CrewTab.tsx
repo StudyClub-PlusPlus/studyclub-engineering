@@ -11,7 +11,7 @@ import { dummyDays } from '@console/lib/availability';
 import { classZones, toMonFirst, toSunFirst, type ExistingClass, type SuggestCrew } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
-import { EMPTY_RULE } from '@console/lib/schedule';
+import { EMPTY_RULE, type ScheduleRule } from '@console/lib/schedule';
 import { captainOptions } from '@console/lib/users';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type Crew, type RecruitmentTimeZones } from '@studyclub/types';
@@ -51,6 +51,7 @@ export function CrewTab({
   classes,
   assign,
   onSaveClass,
+  onSaveRule,
   onRemoveClass,
   onAssign,
   onDirtyChange,
@@ -61,7 +62,10 @@ export function CrewTab({
   grouping = true,
   recruitment,
   onGoSchedule,
+  defaultMeetingCount = 0,
 }: {
+  /** 기본반에 이미 있는 회차 수 — 반 편성안이 기본반 시각을 정해도 이 회차는 옮기지 않아서, 적용 확인에서 알린다 */
+  defaultMeetingCount?: number;
   /** 일정 탭으로 — 반 편성안을 적용한 뒤 회차를 만들러 간다 */
   onGoSchedule?: () => void;
   /** 이 스터디의 모집 지역 — 반 편성안의 반 시간대 후보 */
@@ -79,6 +83,8 @@ export function CrewTab({
   onToggleNavigator: (crewId: string) => void;
   /** 반을 만들거나 이름을 바꾼다. */
   onSaveClass: (cls: StudyClass) => void;
+  /** 있는 반의 스터디 시간을 정하거나 고친다 — 일정 탭과 같은 길. 이미 깔린 회차의 시각은 그대로 둔다 */
+  onSaveRule: (classId: string, rule: ScheduleRule) => void;
   onRemoveClass: (classId: string) => void;
   onAssign: (crewId: string, classId: string) => void;
   /** 반 · 역할에 저장하지 않은 변경이 있는가. 탭을 옮기기 전에 묻는 데 쓴다. */
@@ -154,6 +160,11 @@ export function CrewTab({
           ? []
           : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
     }));
+  // 시각이 없는 기본반은 후보 반이 아니다 — 편성안이 반 하나를 맡겨 시각을 정한다
+  const unscheduledDefault =
+    defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
+      ? { id: defaultClass.id, title: classLabel(defaultClass), meetingCount: defaultMeetingCount }
+      : undefined;
   const suggestZones = classZones(
     recruitment ?? { mode: 'unset', zones: [] },
     suggestTargets.map((c) => c.timeZone),
@@ -171,6 +182,11 @@ export function CrewTab({
         rule: { ...EMPTY_RULE, weekdays: nc.days.map(toSunFirst), time: nc.time, tz: nc.zone },
       });
     });
+    // TODO(api): PATCH …/groups/{기본반 groupId} { daysOfWeek, startTime, timezone }
+    if (plan.defaultSchedule && defaultClass) {
+      const { days, time, zone } = plan.defaultSchedule;
+      onSaveRule(defaultClass.id, { ...defaultClass.rule, weekdays: days.map(toSunFirst), time, tz: zone });
+    }
     const resolve = (key: string) =>
       ids[key] ?? (key.startsWith('existing-') ? key.slice('existing-'.length) : undefined);
     for (const [crewId, key] of Object.entries(plan.moves)) {
@@ -400,6 +416,7 @@ export function CrewTab({
           existing={suggestExisting}
           takenTitles={classes.map((c) => c.title)}
           zones={suggestZones}
+          unscheduledDefault={unscheduledDefault}
           onApply={applySuggest}
         />
       )}
