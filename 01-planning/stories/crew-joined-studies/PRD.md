@@ -4,7 +4,7 @@
 
 기준 프로토타입: 내 스터디 (playground 사용자 사이트 · 참여 모음)
 
-관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 일정·출석 화면 피드백](../../../docs/share/2026-10-18-schedule-attendance-feedback.md) · [10-30 내 스터디의 표시·입력 시간대](../../../docs/share/2026-10-30-study-profile-timezones.md) · [11-30 Google 캘린더 권한 취소 안내](../../../docs/share/2026-11-30-calendar-revoked-guidance.md) · [11-30 캘린더 연동 처리 중 안내](../../../docs/share/2026-11-30-calendar-pending-guidance.md) · [11-30 캘린더 해제 처리 중 안내](../../../docs/share/2026-11-30-calendar-disconnecting-guidance.md)
+관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 일정·출석 화면 피드백](../../../docs/share/2026-10-18-schedule-attendance-feedback.md) · [10-30 내 스터디의 표시·입력 시간대](../../../docs/share/2026-10-30-study-profile-timezones.md) · [11-30 Google 캘린더 권한 취소 안내](../../../docs/share/2026-11-30-calendar-revoked-guidance.md) · [11-30 캘린더 연동 처리 중 안내](../../../docs/share/2026-11-30-calendar-pending-guidance.md) · [11-30 캘린더 해제 처리 중 안내](../../../docs/share/2026-11-30-calendar-disconnecting-guidance.md) · [12-05 스터디 종료와 참여자 완료](../../../docs/share/2026-12-05-study-end-and-participant-completion.md)
 
 ## 1. 기본설명
 
@@ -17,7 +17,7 @@
 - 참여 중인 내 스터디를 한 화면에서 모음
 - 이번 주 회차를 봄
 - 참여 중인 스터디의 내 분반 일정을 Google의 ‘StudyClub’ 캘린더에 연동하고 관리함
-- 시작전·참여중·참여 종료(완주·참여 중단)로 나와의 관계를 걸러 봄
+- 시작전·참여중·참여 종료(완주·완료·참여 중단)로 나와의 관계를 걸러 봄
 - 스터디마다 내 역할(캡틴·네비게이터·크루)을 봄
 - 카드·주간 칸을 눌러 그 스터디의 스터디 일정으로 감 (출석·디스코드·자료실은 거기서)
 
@@ -40,7 +40,7 @@ flowchart LR
 2. 처음 열면 참여중 탭임
 3. 카드마다 내 역할이 「캡틴」 · 「네비게이터」 · 「크루」 중 하나로 보임
 4. 카드나 주간 칸을 누르면 모집공고 상세가 아니라 그 스터디의 스터디 일정으로 감. 참여 중단 카드는 누를 수 없음
-5. 완주와 참여 중단이 같은 탭에 모이되, 카드에서 완주만 따로 구분됨
+5. 완주·완료·참여 중단이 같은 탭에 모이되, 카드에서 완주만 따로 구분됨
 6. 정렬(다음 회차 · 시작일 · 종료일 · 이름)을 고를 수 있고, 운영하는 스터디가 있으면 역할(운영 · 참여)로 거를 수 있음
 7. 내 분반 일정을 Google에 등록한 뒤에만 연동 완료를 표시한다. 연동된 계정에는 회차 추가·시간 변경을 반영하고, 해제하면 이미 등록된 일정은 유지한다
 8. 권한 취소·연동 처리 중·해제 처리 중·최종 실패를 구분하고, 각 상태에서 허용된 버튼만 표시한다. 팝업을 닫아도 진행 중인 서버 작업은 취소하지 않는다. 문구는 [구글 캘린더 연동](#1-2--구글-캘린더-연동), 상태별 동작은 [캘린더 상태 계약](#캘린더-상태-계약)을 따른다
@@ -102,12 +102,13 @@ flowchart LR
 - **정책**
   - 한 번에 하나만 고름
   - 처음 열면 `참여중`
-  - `참여 종료` = 완주 + 참여 중단. 따로 나누지 않음
+  - `참여 종료` = 완주 + 완료 + 참여 중단. 따로 나누지 않음
   - 참여 종료 탭 안에서는 완주 카드를 위에 둠
 - **정책 — 상태 판정**
   - 시작전: 명부 `ACTIVE` 이고 오늘 < 기수 `START_DATE`
   - 참여중: 명부 `ACTIVE` 이고 오늘 >= 기수 `START_DATE`
-  - 완주: 명부 `COMPLETED`. 배지 문구 `완주`
+  - 완주: 명부 `COMPLETED` 이고 서버가 완주로 판정함(`finished`). 일반 스터디는 결석 0번, 클럽은 완료 전원. 지각·휴가는 결석이 아님. 배지 문구 `완주`
+  - 완료: 명부 `COMPLETED` 인데 완주가 아님(일반 스터디에서 결석이 있음). 배지 문구 `완료`, 회색
   - 참여 중단: 명부 `WITHDRAWN`. 카드 상태 배지는 `종료`. 사유는 쓰지 않음
   - `PAUSED`: ERD에 있음. 이 화면 탭·배지는 미정
 - **데이터**: `STUDY_PARTICIPANT.STATUS`, `STUDY_COHORT.START_DATE` · `END_DATE`
@@ -190,8 +191,8 @@ flowchart LR
 
 ### 4-3. 참여 상태
 
-- **표시**: `시작전` · `참여중` · `완주` · `종료`
-- **정책**: 2번 탭과 같은 판정. 완주는 `참여 종료` 라벨을 쓰지 않음
+- **표시**: `시작전` · `참여중` · `완주` · `완료` · `종료`
+- **정책**: 2번 탭과 같은 판정. 완주·완료는 `참여 종료` 라벨을 쓰지 않음
 - **작업**: 상태 배지
 
 ### 4-4. 다음 회차
@@ -199,13 +200,13 @@ flowchart LR
 - **표시**
   - 참여중·시작전: `N회차 · yyyy-mm-dd 시각`. `다가오는 일정` 라벨은 쓰지 않음
   - 완주: `완주를 축하합니다!` + 참여 횟수 / 총 횟수 + `회` + 회차 칸
-  - 참여 중단: `다음 일정 없음`
+  - 완료·참여 중단: `다음 일정 없음`
 - **정책**
   - 참여중: 오늘 이후 첫 회차
   - 시작전: 1회차
   - 완주: 다음 회차 대신 완주 점수판
   - 참여 횟수는 강조, 총 횟수는 보조. 아래 칸은 회차마다 채움
-  - 전회 출석 칩은 두지 않음. `n/n` 과 칸이 전회를 말함. 일부 회차만 참여했어도 완주면 축하 문구
+  - 전회 출석 칩은 두지 않음. `n/n` 과 칸이 전회를 말함. 일반 스터디의 완주는 결석 0번이라 `n/n` 임. 결석이 있으면 완주가 아니라 완료라 축하 문구를 쓰지 않음. 클럽은 결석이 있어도 완주라 `n/m` 이어도 축하 문구
   - 참여 횟수·총 횟수·아래 칸은 내 출석(휴가 제외)과 같음
   - 날짜·시각은 내 프로필 시간대
 - **데이터**: 다음 회차. 완주 시 참여 횟수·총 횟수
@@ -500,8 +501,8 @@ erDiagram
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | core-front `/my/joined` | 있음 (#226) — `GET /api/me/studies` 로 그린다 (`features/my-studies/queries.ts`). 역할(`captain` · `participantRole`) · 참여 상태 · 다음 회차는 응답 값 | 없음 |
-| BE | `GET /api/me/studies` | 구현완료 — 명부 행에 `captain` 플래그 (#326) | 없음 |
+| FE | core-front `/my/joined` | 있음 (#226) — `GET /api/me/studies` 로 그린다 (`features/my-studies/queries.ts`). 역할(`captain` · `participantRole`) · 참여 상태 · 완주(`finished`, ZAPP #194) · 다음 회차는 응답 값 | 없음 |
+| BE | `GET /api/me/studies` | 구현완료 — 명부 행에 `captain` 플래그 (#326) · 완주 `finished` (ZAPP #194) | 없음 |
 | FE | 내 분반 캘린더 연동 | Playground 시안 완료 · 실제 API 미연결 | Google 계정 선택·동의 진입, 대상 일정 수·연동 계정 조회, 아래 상태 계약에 따른 화면·버튼 및 상태 갱신 연결 |
 | BE | Google 캘린더 연동 | 스펙 작성 중 (#578) · 미구현 | 최초 등록·일정 변경 반영·해제·재연동, 계정·캘린더·회차별 대응 관리, 아래 상태 계약과 작업 실행 순서 보장. §4의 기술 계약 확정 |
 | BE | 주간 일정용 회차 (아래 API 표의 `GET /api/me/studies/{id}/meetings`) | 스펙 없음 · 컨트롤러 없음 | `GET /api/me/studies` 응답으로 충분한지 먼저 정한다 → 모자라면 [my-studies 스펙](../../../specs/my-studies/spec.md)에 더한다 |
@@ -511,7 +512,7 @@ erDiagram
 | 대상 | 필드 | ERD | 비고 |
 | --- | --- | --- | --- |
 | 신청 | FORM_ANSWER | JSON | 행이 있으면 제출 완료. 상태값 없음. 이 화면은 명부(`STUDY_PARTICIPANT`)만. 프로토 `accepted`는 명부 `ACTIVE` |
-| 명부 | STATUS | `ACTIVE` / `PAUSED` / `WITHDRAWN` / `COMPLETED` | `WITHDRAWN` = 참여 중단 → 카드 상태 배지 `종료`. `COMPLETED` = 완주. `PAUSED` 화면 미정 |
+| 명부 | STATUS | `ACTIVE` / `PAUSED` / `WITHDRAWN` / `COMPLETED` | `WITHDRAWN` = 참여 중단 → 카드 상태 배지 `종료`. `COMPLETED` = 완료. 그중 완주는 서버가 판정한 `finished`. `PAUSED` 화면 미정 |
 | 스터디 | TITLE, STUDY_KIND, CATEGORY | `STUDY` / `CLUB` | 기간·포맷·채널·자료는 기수 |
 | 기수 | START_DATE, END_DATE, DISCORD_CHANNEL_URL, DRIVE_URL, STATUS | 기수 상태 `DRAFT` / `OPEN` / `CLOSED` | 모집중·진행중은 저장하지 않고 날짜로 계산 |
 | 반 | NAME, STARTS_AT, TIMEZONE | IANA | 참가·회차·출석의 소속 |
@@ -533,6 +534,7 @@ erDiagram
 
 - 참여 상태: 명부 STATUS + 기수 시작·종료 일자. 정의 위치 서버 `STUDY_PARTICIPANT.STATUS` + `STUDY_COHORT.START_DATE`/`END_DATE`. 프로토 `joined.ts` `lifeStatus`
 - 다가오는 회차: 내 시간대의 오늘 이후 첫 회차
+- 완주: 서버가 판정해 `finished` 로 준다. 화면은 출석으로 다시 계산하지 않는다. 정의 위치 [완주 계산](../../../specs/study-participant/spec.md#완주-계산)
 - 완주 점수: 시작된 회차 중 휴가 제외 분모, 출석+지각 횟수 분자. 전회 = 분자 = 분모
 - 주 제목 연·월: 그 주 월요일
 - 회차 일자 표시: 내 프로필 시간대. 스터디 반 `TIMEZONE`은 UTC 예정 시각을 풀 때 쓰고, 이 화면 표시 시계는 아님
@@ -612,3 +614,5 @@ erDiagram
 - 클럽 로비(초대) URL을 어디에 둘지. 기수는 채널 URL만 가짐
 - 아무 때나 하는 클럽의 회차 시각. 프로토는 기본 시각을 붙임
 - 참여 상태 탭·페이지를 주소에 남길지
+- 완료(완주가 아닌) 카드의 배지 문구·색·점수판. 지금은 회색 `완료` 배지와 `다음 일정 없음` 이다 (ZAPP #194)
+- 프로토와 `§2` 의 spec 블록은 아직 「명부 `COMPLETED` = 완주, 일부 결석이어도 축하」 기준이다. 위 4-3·4-4 와 맞출지 정한다

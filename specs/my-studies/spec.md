@@ -1,6 +1,7 @@
 # 내 스터디 API Spec
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY](../../docs/erd/STUDY.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
+> 갱신: 2026-12-06 — 완주 여부 `finished` 를 더한다. 명부가 `COMPLETED`(완료)인 카드를 완주 · 완료로 나눠 보인다. 계산은 [완주 계산](../study-participant/spec.md#완주-계산) (ZAPP #194)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-09-30
 > 상태: 구현완료 (프론트 core-front `/my/joined` 구현 완료)
@@ -60,6 +61,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
       "startAt": "2026-09-01T00:00:00Z",
       "endAt": "2026-11-10T00:00:00Z",
       "relation": "ONGOING",
+      "finished": false,
       "participantStatus": "ACTIVE",
       "participantRole": "LEADER",
       "discordChannelUrl": "https://discord.com/channels/…",
@@ -100,6 +102,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 | items[].startAt | String (ISO 8601 UTC) | Y | `relation` 판정 기준 | STUDY.START_AT |
 | items[].endAt | String (ISO 8601 UTC) | Y | | STUDY.END_AT |
 | items[].relation | String | N | 나와의 관계 — 탭·배지. 아래 표 | 계산: `participantStatus` + `startAt` |
+| items[].finished | Boolean | N | 완주. `relation = COMPLETED` 일 때만 true 일 수 있다 — 일반 스터디는 결석 0번, 클럽은 완료 전원. 화면은 이 값으로 「완주」 · 「완료」 배지를 고른다. 출석으로 다시 계산하지 않는다 | 계산: [완주 계산](../study-participant/spec.md#완주-계산) |
 | items[].participantStatus | String | Y | `ACTIVE` / `PAUSED` / `WITHDRAWN` / `COMPLETED` | STUDY_PARTICIPANT.STATUS |
 | items[].participantRole | String | Y | `MEMBER` / `LEADER`. 네비게이터 배지·스터디 관리 버튼 | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | items[].captain | Boolean | N | 내가 이 스터디의 **담당 캡틴**(처음엔 스터디를 생성한 캡틴, 백오피스에서 바뀔 수 있다)이면 true — 「캡틴」 배지. 스터디 관리 버튼을 받고, 누르면 백오피스 스터디 상세로 간다. 다른 캡틴(ADMIN)이 신청해 참여한 스터디는 false(크루) | 계산: `STUDY.OWNER_CAPTAIN_ID = 나` |
@@ -121,7 +124,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 |---|---|---|---|
 | `UPCOMING` | 명부 `ACTIVE` 이고 now < `startAt` | 시작전 | 시작전 |
 | `ONGOING` | 명부 `ACTIVE` 이고 now >= `startAt` (또는 `startAt` null) | 참여중 | 참여중 |
-| `COMPLETED` | 명부 `COMPLETED` | 참여 종료 | 완주 |
+| `COMPLETED` | 명부 `COMPLETED` | 참여 종료 | `finished` 면 완주(메달 · 점수판), 아니면 완료(회색) |
 | `WITHDRAWN` | 명부 `WITHDRAWN` | 참여 종료 | 참여 종료 |
 
 `PAUSED` 는 아래 미확정. 확정 전까지 `ACTIVE` 와 같이 날짜로 `UPCOMING`/`ONGOING` 을 준다.
@@ -141,7 +144,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 - 다음 회차: `ONGOING` 은 **회차 종료 기준 > now** 인 첫 회차 — 진행 중인 회차가 끝날 때까지 다음 회차로 남아 참석 버튼이 유지된다. `UPCOMING` 은 `sequence = 1`
 - 주간 일정: `relation ∈ {UPCOMING, ONGOING}` 인 스터디의 `meetings[].scheduledAt`
 - 스터디 기간(PRD §4-5): 첫·마지막 회차의 `scheduledAt`
-- 완주 점수판 `n/m`: `countedInRate = true` 인 회차 중 `attendanceStatus ∈ {PRESENT, LATE}` 개수 / `EXCUSED` 가 아닌 개수. 출석률과 같은 회차 집합을 본다. 반을 옮겼으면 옛 반 구간의 회차도 더한다 — 출석률과 같은 합산 (share 11-19). [NEEDS CLARIFICATION] 회차 격자(`meetings[]`)에 옛 반 회차를 함께 그릴지는 미정 — 지금은 지금 반 회차만
+- 완주 점수판 `n/m` (`finished` 인 카드만): `countedInRate = true` 인 회차 중 `attendanceStatus ∈ {PRESENT, LATE}` 개수 / `EXCUSED` 가 아닌 개수. 출석률과 같은 회차 집합을 본다. 반을 옮겼으면 옛 반 구간의 회차도 더한다 — 출석률과 같은 합산 (share 11-19). [NEEDS CLARIFICATION] 회차 격자(`meetings[]`)에 옛 반 회차를 함께 그릴지는 미정 — 지금은 지금 반 회차만
 - 참석 버튼 활성: `scheduledAt − 30분` ≤ now ≤ 회차 종료 기준
 - 회고 탭 점: `GET /api/me/studies/{studyId}/retros/status` 응답에서 한 회차라도 `retroOpen === true && retroMine === false` 이면 「회고」 탭 옆에 점을 표시한다. `retroOpen`·`retroMine` 이 `null` 인 회차(킥오프)는 무시한다
 - 디스코드 아이콘: `COMPLETED` 면 채널 URL 과 무관하게 클럽 초대 링크(완료 뒤 채널은 닫힌다 — 프로토 `joined.ts` `discordUrl`). `UPCOMING`·`ONGOING` 은 `discordChannelUrl`, null 이면 클럽 초대 링크

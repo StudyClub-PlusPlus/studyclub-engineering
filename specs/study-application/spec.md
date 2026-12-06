@@ -1,6 +1,7 @@
 # 스터디 신청 API Spec
 
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> 갱신: 2026-12-06 — 신청자 목록의 `completionRate` 를 `COMPLETED` 비율에서 완주 비율로 바꾼다. 계산은 [완주 계산](../study-participant/spec.md#완주-계산) (ZAPP #194)
 > 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존) (→ [share 12-01](../../docs/share/2026-12-01-study-form-edit-after-recruit.md))
 > 갱신: 2026-11-18 — 참여 중단(`WITHDRAWN`)된 사람은 같은 스터디에 다시 신청할 수 없다(`409 STUDY_WITHDRAWN`). 내 신청 여부는 스터디 전체 기준 `applied` 와 `withdrawn` 을 준다
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
@@ -595,7 +596,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | applications[].email | String | Y | 신청자가 탈퇴했으면 null | ACCOUNT.EMAIL |
 | applications[].submittedAt | String | N | 신청 시각 | STUDY_APPLICATION.CREATED_AT |
 | applications[].previousParticipationCount | Long | N | 이 기수를 뺀 다른 기수 명부에서 `COMPLETED` · `WITHDRAWN` 으로 끝난 참여 수 | 계산: STUDY_PARTICIPANT |
-| applications[].completionRate | Integer | Y | 위 참여 중 `COMPLETED` 비율(%, 반올림). 이전 참여가 없으면 null | 계산: STUDY_PARTICIPANT |
+| applications[].completionRate | Integer | Y | 위 참여 중 완주 비율(%, 반올림). 이전 참여가 없으면 null. 완주는 일반 스터디면 결석 0번, 클럽이면 완료 전원이다 | 계산: STUDY_PARTICIPANT · STUDY_ATTENDANCE ([완주 계산](../study-participant/spec.md#완주-계산)) |
 | applications[].availableDays | String[] | N | | FORM_ANSWER.availableDays |
 | applications[].scheduleAgreed | Boolean | Y | 일정 없는 기수는 null | FORM_ANSWER.scheduleAgreed |
 | applications[].answers | Object | N | | FORM_ANSWER.answers |
