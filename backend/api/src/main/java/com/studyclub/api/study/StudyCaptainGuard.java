@@ -30,28 +30,21 @@ public class StudyCaptainGuard {
     private static final List<ParticipantRole> NAVIGATOR_ROLES = List.of(ParticipantRole.LEADER);
 
     /**
-     * 분반의 활성 명부 — 쉬는 중(PAUSED)도 그 분반 사람이다. 공지 받는 사람 · 발표자 후보 · 새 회차의 출석 행처럼 앞으로의 일에 끼는 사람을 고를 때 쓴다.
-     * 완료(COMPLETED)는 끝난 스터디에만 있어 넣지 않는다.
+     * 분반의 활성 명부. 공지 받는 사람 · 발표자 후보 · 새 회차의 출석 행처럼 앞으로의 일에 끼는 사람을 고를 때 쓴다. 완료(COMPLETED)는 끝난 스터디에만
+     * 있어 넣지 않는다.
      */
-    public static final List<ParticipantStatus> ROSTER_STATUSES =
-            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    public static final List<ParticipantStatus> ROSTER_STATUSES = List.of(ParticipantStatus.ACTIVE);
 
     /** 그 스터디를 보는 참여자 — 참여 중단 · 탈퇴만 뺀다. 완료한 사람도 끝난 스터디의 일정 · 출석부 · 회고 · 자료 링크를 계속 본다. */
     public static final List<ParticipantStatus> VIEWER_STATUSES =
-            List.of(
-                    ParticipantStatus.ACTIVE,
-                    ParticipantStatus.PAUSED,
-                    ParticipantStatus.COMPLETED);
+            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
 
     /**
      * 네비게이터 권한을 주는 명부 행 — 완료한 네비게이터도 끝난 스터디의 출석 · 규칙을 고친다. 회차는 끝난 스터디라
      * 막힌다(Study.assertMeetingsChangeable).
      */
     public static final List<ParticipantStatus> NAVIGATOR_STATUSES =
-            List.of(
-                    ParticipantStatus.ACTIVE,
-                    ParticipantStatus.PAUSED,
-                    ParticipantStatus.COMPLETED);
+            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
 
     private final AccountRepository accountRepository;
     private final StudyParticipantRepository studyParticipantRepository;

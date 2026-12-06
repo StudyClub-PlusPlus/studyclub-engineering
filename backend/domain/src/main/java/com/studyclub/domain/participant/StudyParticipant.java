@@ -42,11 +42,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StudyParticipant extends BaseEntity {
 
-    /**
-     * 스터디가 종료(ENDED)될 때 완료로 넘어가는 상태. 쉬는 중(PAUSED)도 참여 중처럼 넘긴다 (2026-12-05 기획 결정, PAUSED 는 없앨 예정).
-     */
+    /** 스터디가 종료(ENDED)될 때 완료로 넘어가는 상태. */
     public static final Set<ParticipantStatus> COMPLETABLE_STATUSES =
-            Set.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+            Set.of(ParticipantStatus.ACTIVE);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,7 +71,7 @@ public class StudyParticipant extends BaseEntity {
     private Instant joinedAt;
 
     /**
-     * 참여가 끝난 시각 — WITHDRAWN·DELETED 일 때만 값이 있다. ACTIVE/PAUSED/COMPLETED 동안은 null.
+     * 참여가 끝난 시각 — WITHDRAWN·DELETED 일 때만 값이 있다. ACTIVE/COMPLETED 동안은 null.
      *
      * <p>출석률 집계(AttendanceRateCalculator)가 이 시각까지의 회차만 분모에 넣는다 — 그 이후 회차를 결석(0점)으로 깔면 "하차"와 "결석"이라는
      * 서로 다른 사실이 같은 숫자로 섞인다(specs/user-leave/spec.md).
@@ -147,7 +145,7 @@ public class StudyParticipant extends BaseEntity {
         if (status == ParticipantStatus.WITHDRAWN) {
             return false;
         }
-        if (status != ParticipantStatus.ACTIVE && status != ParticipantStatus.PAUSED) {
+        if (status != ParticipantStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.PARTICIPANT_NOT_ACTIVE);
         }
         markWithdrawn(now);
@@ -196,12 +194,12 @@ public class StudyParticipant extends BaseEntity {
         }
     }
 
-    /** 스터디 역할을 바꾼다. ACTIVE·PAUSED 상태 검증은 서비스 레이어에서 한다. */
+    /** 스터디 역할을 바꾼다. ACTIVE 상태 검증은 서비스 레이어에서 한다. */
     public void changeRole(ParticipantRole role) {
         this.participantRole = role;
     }
 
-    /** 소속 반을 옮긴다. ACTIVE·PAUSED 상태 검증·부수효과(발표자 정리·출석 생성)는 서비스 레이어에서 한다. */
+    /** 소속 반을 옮긴다. ACTIVE 상태 검증·부수효과(발표자 정리·출석 생성)는 서비스 레이어에서 한다. */
     public void changeGroup(Long newGroupId) {
         this.studyGroupId = newGroupId;
     }

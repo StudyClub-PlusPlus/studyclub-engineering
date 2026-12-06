@@ -670,7 +670,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 
 1. `assertCaptain` — 캡틴이 아니면 403. 없는 스터디보다 먼저 본다
 2. 스터디 행을 잠그고(`findByIdForUpdate`) 읽는다. 두 번 누름과 완료 전환 스케줄러가 이 잠금으로 줄을 선다. 늦게 온 두 번째 누름은 `CLOSED` 를 보고 409 `STUDY_ALREADY_CLOSED` 다
-3. 같은 트랜잭션에서 완료 전환(`StudyParticipantCompletionService.complete`)을 한 번 부른다. 완료 전환은 `CLOSED` 를 건너뛰므로, 닫은 뒤에 `ACTIVE` · `PAUSED` 행이 남으면 완료로 넘어갈 길이 없다. 보통은 바꿀 것이 없고, 바뀌는 경우는 둘이다: 종료일이 지나고 스케줄러가 돌기 전 1분(이때 `ENDED` 저장과 명부 완료가 여기서 일어난다)과, `ENDED` 인데 종료 뒤 명부에 더한 행이 남았을 때다. 바뀐 행마다 `study_participant.completed` 가 나는 것은 스케줄러와 같다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed))
+3. 같은 트랜잭션에서 완료 전환(`StudyParticipantCompletionService.complete`)을 한 번 부른다. 완료 전환은 `CLOSED` 를 건너뛰므로, 닫은 뒤에 `ACTIVE` 행이 남으면 완료로 넘어갈 길이 없다. 보통은 바꿀 것이 없고, 바뀌는 경우는 둘이다: 종료일이 지나고 스케줄러가 돌기 전 1분(이때 `ENDED` 저장과 명부 완료가 여기서 일어난다)과, `ENDED` 인데 종료 뒤 명부에 더한 행이 남았을 때다. 바뀐 행마다 `study_participant.completed` 가 나는 것은 스케줄러와 같다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed))
 4. `Study.close(최신 기수 ID)` — 막히면 아래 409 하나로 답하고, 3 에서 바꾼 것도 함께 롤백된다. 종료 저장과 명부 완료는 스케줄러가 1분 안에 따로 한다
 5. 같은 프로그램의 새 기수 등록과는 잠금을 나누지 않는다. 둘이 겹쳐 지난 기수가 닫히고 새 기수가 함께 생겨도, 운영 종료 뒤 새 기수를 여는 것은 막지 않는 재개라([ERD](../../docs/erd/STUDY.md#채널-삭제와-closed)) 결과가 같다
 
@@ -707,7 +707,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 ### 테스트
 
 - 단위 `StudyTest`: `close_endedLatestCohort` · `close_blockedReasons`(이유의 순서, 거절하면 상태 그대로)
-- 통합 `AdminStudyCloseIntegrationTest`: 성공(명부 그대로) · 닫기 전 완료 전환(종료일이 지난 `OPEN` · 남은 `PAUSED`) · 거절하면 완료 전환도 롤백 · `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT`(다음 기수가 `DRAFT`) · `STUDY_ALREADY_CLOSED`(두 번 누름) · 401 · 403 · 404 · 백오피스 상세의 `canClose` · `closeBlockedReason` · 사이트 상세는 판정을 싣지 않음
+- 통합 `AdminStudyCloseIntegrationTest`: 성공(명부 그대로) · 닫기 전 완료 전환(종료일이 지난 `OPEN` · 종료 뒤 남은 `ACTIVE`) · 거절하면 완료 전환도 롤백 · `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT`(다음 기수가 `DRAFT`) · `STUDY_ALREADY_CLOSED`(두 번 누름) · 401 · 403 · 404 · 백오피스 상세의 `canClose` · `closeBlockedReason` · 사이트 상세는 판정을 싣지 않음
 - 백오피스 `CloseStudyButton.test.tsx`: 확인 창을 거쳐야 부른다 · 취소 · 잠금과 이유 · 운영 종료면 그리지 않음 · 409 문구. `response-schema.test.ts`: MSW 상세의 같은 판정
 - 스테이지 확인: [`.prober/tests/study-close.md`](../../.prober/tests/study-close.md)
 

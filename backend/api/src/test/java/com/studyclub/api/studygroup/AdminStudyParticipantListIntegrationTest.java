@@ -137,7 +137,10 @@ class AdminStudyParticipantListIntegrationTest {
                         CREW_B_ID, rosterGroup, ParticipantStatus.ACTIVE, ParticipantRole.LEADER);
         crewC =
                 saveParticipant(
-                        CREW_C_ID, rosterGroup, ParticipantStatus.PAUSED, ParticipantRole.MEMBER);
+                        CREW_C_ID,
+                        rosterGroup,
+                        ParticipantStatus.COMPLETED,
+                        ParticipantRole.MEMBER);
         withdrawnRow =
                 saveParticipant(
                         WITHDRAWN_ID,
@@ -212,7 +215,7 @@ class AdminStudyParticipantListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 필드 · 정렬(캡틴 → 네비게이터 → 반 이름 → 닉네임) · 기본은 ACTIVE · PAUSED 만")
+    @DisplayName("성공 - 필드 · 정렬(캡틴 → 네비게이터 → 반 이름 → 닉네임) · 기본은 ACTIVE · COMPLETED 만")
     @SuppressWarnings("unchecked")
     void listsCurrentParticipants() {
         var response = get(ADMIN_ID, study.getId(), null);
@@ -245,7 +248,7 @@ class AdminStudyParticipantListIntegrationTest {
         assertThat(Instant.parse((String) a.get("joinedAt"))).isEqualTo(joinedAt);
 
         assertThat(participants.get(1)).containsEntry("participantRole", "LEADER");
-        assertThat(participants.get(3)).containsEntry("status", "PAUSED");
+        assertThat(participants.get(3)).containsEntry("status", "COMPLETED");
         assertThat(participants.get(3)).containsEntry("discordNickname", null);
     }
 

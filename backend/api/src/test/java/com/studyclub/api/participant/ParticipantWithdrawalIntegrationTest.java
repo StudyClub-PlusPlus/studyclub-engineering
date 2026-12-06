@@ -133,7 +133,7 @@ class ParticipantWithdrawalIntegrationTest {
                         CREW_1_ID, groupA, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
         crew2 =
                 saveParticipant(
-                        CREW_2_ID, groupA, ParticipantRole.MEMBER, ParticipantStatus.PAUSED);
+                        CREW_2_ID, groupA, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
         otherCaptain =
                 saveParticipant(
                         OTHER_CAPTAIN_ID, groupA, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
@@ -189,7 +189,7 @@ class ParticipantWithdrawalIntegrationTest {
                 .anySatisfy(
                         log -> {
                             assertThat(log.getTargetAccountId()).isEqualTo(CREW_2_ID);
-                            assertThat(log.getBeforeValue()).isEqualTo("PAUSED");
+                            assertThat(log.getBeforeValue()).isEqualTo("ACTIVE");
                             assertThat(log.getAfterValue())
                                     .isEqualTo(String.valueOf(crew2.getId()));
                         });
@@ -261,7 +261,7 @@ class ParticipantWithdrawalIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(studyAttendanceRepo.findAll()).isEmpty();
-        assertThat(statusOf(crew2)).isEqualTo(ParticipantStatus.PAUSED);
+        assertThat(statusOf(crew2)).isEqualTo(ParticipantStatus.ACTIVE);
     }
 
     // ── 실패 ────────────────────────────────────────────────────────────────

@@ -1096,7 +1096,7 @@ export const SUGGEST_SPEC: ScreenSpec = {
         '기본반에 남은 크루가 없으면 비활성, 이유는 「기본반 크루 없음」',
         '명단(반 · 역할)에 저장하지 않은 변경이 있으면 비활성, 이유는 「저장하지 않은 변경 있음」',
       ],
-      policy: ['편성 대상은 기본반에 있고 참여 중(`ACTIVE` · `PAUSED`)인 크루다'],
+      policy: ['편성 대상은 기본반에 있고 참여 중(`ACTIVE`)인 크루다'],
       data: ['participants[].groupId · status (읽기)'],
     },
     {

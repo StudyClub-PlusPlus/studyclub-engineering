@@ -479,7 +479,7 @@ class AdminStudyQueryIntegrationTest {
                 Timestamp.from(AS_OF));
     }
 
-    /** status: ACTIVE | WITHDRAWN | PAUSED — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
+    /** status: ACTIVE | WITHDRAWN — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
     private void participant(long id, long studyId, long groupId, String status) {
         jdbc.update(
                 "INSERT INTO STUDY_PARTICIPANT"

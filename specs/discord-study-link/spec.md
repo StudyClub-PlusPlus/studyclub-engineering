@@ -208,12 +208,12 @@ Idempotency-Key: {호출마다 새 UUID v4}
 
 ## 늦게 연결된 스터디 — 기존 참여자 role 동기화 (DSC-11)
 
-`link()` 로 연결을 저장한 직후, 이미 `ACTIVE` 또는 `PAUSED` 상태인 참여자에게 디스코드 role 을 부여한다.
+`link()` 로 연결을 저장한 직후, 이미 `ACTIVE` 상태인 참여자에게 디스코드 role 을 부여한다.
 스터디 생성 시점에 봇 연결이 실패하여 나중에 재시도 엔드포인트로 연결한 경우, 기존 참여자가 음성 채널에 들어가지 못하는 문제를 해소한다.
 
 ### 동작
 
-1. `STUDY_PARTICIPANT` 에서 해당 스터디의 `ACTIVE` · `PAUSED` 참여자 목록을 조회한다.
+1. `STUDY_PARTICIPANT` 에서 해당 스터디의 `ACTIVE` 참여자 목록을 조회한다.
 2. 각 참여자의 `ACCOUNT.DISCORD_ID` 를 조회하고, `DISCORD_ID` 가 없는 계정은 건너뛴다.
 3. 디스코드 연동 계정이 하나도 없으면 INFO 로그만 남기고 종료한다.
 4. 100명 단위 배치로 봇의 `assign-role` 을 호출한다. 요청자(`X-Discord-User-ID`)는 봇의 시스템 사용자 ID(`DiscordBotClient.systemUserId()`)를 사용한다.

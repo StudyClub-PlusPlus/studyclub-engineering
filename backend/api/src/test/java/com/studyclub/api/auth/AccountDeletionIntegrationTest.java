@@ -133,18 +133,10 @@ class AccountDeletionIntegrationTest {
                         .participantRole(ParticipantRole.LEADER)
                         .joinedAt(Instant.now())
                         .build());
-        // 운영자 알림 대상 — PAUSED 는 명부에 남아 있고 COMPLETED 는 디스코드 role 이 남아 싣는다. 이미 하차한 WITHDRAWN 은 뺀다.
+        // 운영자 알림 대상 — COMPLETED 는 디스코드 role 이 남아 싣는다. 이미 하차한 WITHDRAWN 은 뺀다.
         for (ParticipantStatus status :
-                List.of(
-                        ParticipantStatus.PAUSED,
-                        ParticipantStatus.WITHDRAWN,
-                        ParticipantStatus.COMPLETED)) {
-            Long studyId =
-                    switch (status) {
-                        case PAUSED -> 9004L;
-                        case WITHDRAWN -> 9005L;
-                        default -> 9006L;
-                    };
+                List.of(ParticipantStatus.WITHDRAWN, ParticipantStatus.COMPLETED)) {
+            Long studyId = status == ParticipantStatus.WITHDRAWN ? 9005L : 9006L;
             studyParticipantRepository.save(
                     StudyParticipant.builder()
                             .accountId(accountId)
@@ -275,7 +267,7 @@ class AccountDeletionIntegrationTest {
                         e -> {
                             assertThat(e.nickname()).isEqualTo(account.getNickname());
                             assertThat(e.discordUserId()).isNull();
-                            assertThat(e.studyIds()).containsExactlyInAnyOrder(9001L, 9004L, 9006L);
+                            assertThat(e.studyIds()).containsExactlyInAnyOrder(9001L, 9006L);
                             assertThat(e.navigator()).isTrue();
                         });
     }

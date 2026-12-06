@@ -73,9 +73,9 @@ class AuditRetentionIntegrationTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         accountDeletion.deleteAccount(account.getId(), LeaveReason.OTHER);
         assertThat(accounts.existsById(account.getId())).isFalse();
-        // 캡틴 권한 1건 + 권한이 남아 있던 네비게이터 행(ACTIVE · PAUSED · COMPLETED) 3건
+        // 캡틴 권한 1건 + 권한이 남아 있던 네비게이터 행(ACTIVE · COMPLETED) 2건
         assertThat(repository.findAll())
-                .hasSize(4)
+                .hasSize(3)
                 .allSatisfy(
                         entry -> {
                             assertThat(entry.getActorAccountId()).isEqualTo(account.getId());
@@ -86,11 +86,11 @@ class AuditRetentionIntegrationTest {
                         });
         assertThat(repository.findAll())
                 .filteredOn(e -> e.getParticipantId() != null)
-                .hasSize(3)
+                .hasSize(2)
                 .allSatisfy(
                         e -> assertThat(e.getParticipantRole()).isEqualTo(ParticipantRole.LEADER));
         assertThatThrownBy(() -> accountDeletion.deleteAccount(account.getId(), LeaveReason.OTHER));
-        assertThat(repository.count()).isEqualTo(4);
+        assertThat(repository.count()).isEqualTo(3);
     }
 
     @Test

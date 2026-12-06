@@ -8,10 +8,10 @@ import { MOCK_ACTOR_ID, mockAdminAccounts } from "./accounts";
  * devtool 에서 이 핸들러만 켜 두면 나머지 API 는 로컬 백엔드로 그대로 간다.
  *
  * 계약대로 — 기본은 `WITHDRAWN` 을 빼고 `?includeLeft=true` 면 넣는다. 정렬은 네비게이터 → 반 이름 → 닉네임.
- * `participantCount` 는 `ACTIVE` · `PAUSED` 수.
+ * `participantCount` 는 계약상 `ACTIVE` · `COMPLETED` 수다. 이 목에는 `COMPLETED` 행이 없어 `ACTIVE` 수와 같다.
  */
 
-type Status = "ACTIVE" | "PAUSED" | "WITHDRAWN";
+type Status = "ACTIVE" | "WITHDRAWN";
 
 /** 신청서의 참여 가능 요일 — 평일 저녁형 · 주말형이 섞이게 id 로 돌려 쓴다. */
 const DAY_SETS = [
@@ -60,7 +60,7 @@ const person = (
 type Row = ReturnType<typeof person>;
 
 /**
- * 두 반 · 반마다 네비게이터 하나 · 신청한 담당 캡틴 한 줄(「캡틴」 칩) · 휴식 중 · 참여 중단(`includeLeft` 때만) ·
+ * 두 반 · 반마다 네비게이터 하나 · 신청한 담당 캡틴 한 줄(「캡틴」 칩) · 참여 중단(`includeLeft` 때만) ·
  * 디스코드 별명 없는 사람(「—」) · 시간대 없는 사람 · 닉네임이 겹치는 두 사람(디스코드 별명으로 가른다).
  */
 const CREW: Row[] = [
@@ -77,7 +77,7 @@ const CREW: Row[] = [
     discordNickname: "도윤/FE/시애틀",
     timeZone: "America/Vancouver",
   }),
-  person(4, "harin", "PAUSED", { discordNickname: "하린/BE/부산" }),
+  person(4, "harin", "ACTIVE", { discordNickname: "하린/BE/부산" }),
   person(5, "minjun", "ACTIVE", { discordNickname: "민준/BE/서울" }),
   person(6, "minjun", "ACTIVE", {
     discordNickname: "민준/ML/LA",
@@ -125,9 +125,7 @@ function listOf(studyId: number, all: Row[], includeLeft: boolean) {
     );
   return {
     studyId,
-    participantCount: all.filter(
-      (p) => p.status === "ACTIVE" || p.status === "PAUSED",
-    ).length,
+    participantCount: all.filter((p) => p.status === "ACTIVE").length,
     recruitmentCapacity: 20,
     ownerCaptain: owner,
     groups: GROUPS,

@@ -150,7 +150,7 @@
 | 대상 | 진행 중 기수의 `STUDY_PARTICIPANT.STATUS = ACTIVE` 참여자 |
 | 중복 제거 | 참여 건수는 `(ACCOUNT_ID, STUDY_ID)`, 회원 수는 `ACCOUNT_ID` 기준 |
 | 운영 역할 | 실제 `ACTIVE` 참여자인 캡틴·반장·부반장 포함. 운영 권한만 있는 회원은 제외 |
-| 제외 | `PAUSED / WITHDRAWN / COMPLETED / DELETED` 참여 건, 참여 명부가 없는 신청자 |
+| 제외 | `WITHDRAWN / COMPLETED / DELETED` 참여 건, 참여 명부가 없는 신청자 |
 | 대상 없음 | `0` |
 | 클릭 | 미정. 현재안은 필터 없는 전체 유저 목록 이동이며, 아래 기획 논의 결과에 따라 확정 |
 
@@ -176,7 +176,7 @@
 |---|---|
 | 표시 | ‘평균 출석률’, 정수 `%`, ‘전 스터디 · 지각 포함’ |
 | 대상 | 웹 DB 전기간의 회원별 소속 반 회차. 진행 중 기수로 제한하지 않음 |
-| 참여 상태별 상한 | `ACTIVE / PAUSED / COMPLETED`: `asOf`. `WITHDRAWN / DELETED`: `LEFT_AT` |
+| 참여 상태별 상한 | `ACTIVE / COMPLETED`: `asOf`. `WITHDRAWN / DELETED`: `LEFT_AT` |
 | 회차 조건 | `JOINED_AT <= SCHEDULED_AT <= 집계 상한`. 양쪽 경계 포함 |
 | 떠난 시각 누락 | `WITHDRAWN / DELETED`인데 `LEFT_AT`이 없으면 해당 참여자의 기록 전체 제외 |
 | 출석 점수 | `PRESENT = 1`, `LATE = 0.5`, `ABSENT = 0`. `EXCUSED` 는 분모에서 뺀다 |
@@ -225,7 +225,6 @@
 
 - 제목은 ‘크루 1인당 참여 스터디’, 보조 문구는 ‘진행 중 스터디 기준’이다.
 - `화면 2-1의 활성참여 건수 / 활성크루수`로 계산한다. 값은 소수 한 자리와 `개`로 표시한다.
-- 다른 기수에서 `ACTIVE`인 회원도 해당 회원의 `PAUSED` 참여 건은 포함하지 않는다.
 - 분모가 0이면 API는 `null`을 반환한다. 화면은 ‘—’와 ‘활성 크루가 없습니다.’를 표시한다.
 
 ### 2-4. 커뮤니티 멤버

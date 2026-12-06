@@ -58,7 +58,7 @@ class StudyMeetingIntegrationTest {
     private static final Long MEMBER_ID = 5102L;
     private static final Long WITHDRAWN_ID = 5103L;
     private static final Long OTHER_GROUP_LEADER_ID = 5104L;
-    private static final Long PAUSED_ID = 5105L;
+    private static final Long SECOND_MEMBER_ID = 5105L;
     private static final Long COMPLETED_ID = 5106L;
     private static final Long CAPTAIN_ID = 5107L;
     // 이 스터디를 만든 캡틴 — 사용자 사이트에서 고칠 수 있는 캡틴은 이 사람뿐이다 (스펙 결정 3)
@@ -85,7 +85,7 @@ class StudyMeetingIntegrationTest {
     private StudyMeeting pastMeeting;
     private StudyMeeting futureMeeting;
     private StudyParticipant member;
-    private StudyParticipant paused;
+    private StudyParticipant secondMember;
     private StudyParticipant withdrawn;
     private StudyParticipant completed;
 
@@ -105,7 +105,7 @@ class StudyMeetingIntegrationTest {
         insertAccountIfAbsent(MEMBER_ID, "크루", "member@meeting-test.com");
         insertAccountIfAbsent(WITHDRAWN_ID, "하차", "withdrawn@meeting-test.com");
         insertAccountIfAbsent(OTHER_GROUP_LEADER_ID, "옆반", "other@meeting-test.com");
-        insertAccountIfAbsent(PAUSED_ID, "쉼", "paused@meeting-test.com");
+        insertAccountIfAbsent(SECOND_MEMBER_ID, "다른크루", "second@meeting-test.com");
         insertAccountIfAbsent(COMPLETED_ID, "완주", "completed@meeting-test.com");
         insertAccountIfAbsent(CAPTAIN_ID, "캡틴", "captain@meeting-test.com");
         insertAccountIfAbsent(CREATOR_ID, "만든캡틴", "creator@meeting-test.com");
@@ -156,7 +156,9 @@ class StudyMeetingIntegrationTest {
         withdrawn =
                 participant(
                         WITHDRAWN_ID, group, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN);
-        paused = participant(PAUSED_ID, group, ParticipantRole.MEMBER, ParticipantStatus.PAUSED);
+        secondMember =
+                participant(
+                        SECOND_MEMBER_ID, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
         completed =
                 participant(
                         COMPLETED_ID, group, ParticipantRole.MEMBER, ParticipantStatus.COMPLETED);
@@ -193,10 +195,10 @@ class StudyMeetingIntegrationTest {
         assertThat(studyGroup).containsEntry("navigatorName", "네비게이터");
         assertThat((Map<String, Object>) response.getBody().get("me"))
                 .containsEntry("canEdit", true);
-        // 발표자 후보는 활성 참여자(ACTIVE·PAUSED)만, 이름순 — 하차·완주는 빠진다
+        // 발표자 후보는 활성 참여자(ACTIVE)만, 이름순 — 하차·완주는 빠진다
         assertThat((List<Map<String, Object>>) response.getBody().get("participants"))
                 .extracting(p -> p.get("name"))
-                .containsExactly("네비게이터", "쉼", "크루");
+                .containsExactly("네비게이터", "다른크루", "크루");
         // 스터디 정보 카드 — id·title·discordChannelUrl·driveUrl 모두 응답에 실린다
         Map<String, Object> studyView = (Map<String, Object>) response.getBody().get("study");
         assertThat(studyView)
@@ -477,7 +479,7 @@ class StudyMeetingIntegrationTest {
                         .filter(m -> "2장".equals(m.getTitle()))
                         .toList();
         assertThat(added).hasSize(2);
-        // 네비게이터 · 크루 · 쉼 — 회차마다 3명
+        // 네비게이터 · 크루 · 다른크루 — 회차마다 3명
         assertThat(studyAttendanceRepo.findAll())
                 .filteredOn(
                         a -> added.stream().anyMatch(m -> m.getId().equals(a.getStudyMeetingId())))
@@ -688,7 +690,7 @@ class StudyMeetingIntegrationTest {
     @DisplayName("성공 - 수정에서 발표자 칸은 보낸 칸만 바뀐다. 키가 없으면 그대로, null 이면 비운다")
     void updatesOnlySentPresenterSlots() {
         StudyMeeting meeting = studyMeetingRepo.findById(futureMeeting.getId()).orElseThrow();
-        meeting.assignPresenters(member.getId(), paused.getId());
+        meeting.assignPresenters(member.getId(), secondMember.getId());
         studyMeetingRepo.save(meeting);
 
         var body = new java.util.HashMap<String, Object>();
@@ -749,7 +751,7 @@ class StudyMeetingIntegrationTest {
                         HttpMethod.PUT,
                         "/api/studies/{studyId}/meetings/{meetingId}/presenters/1/me",
                         null,
-                        PAUSED_ID,
+                        SECOND_MEMBER_ID,
                         study.getId(),
                         futureMeeting.getId());
 
@@ -780,7 +782,7 @@ class StudyMeetingIntegrationTest {
                         HttpMethod.DELETE,
                         "/api/studies/{studyId}/meetings/{meetingId}/presenters/2/me",
                         null,
-                        PAUSED_ID,
+                        SECOND_MEMBER_ID,
                         study.getId(),
                         futureMeeting.getId());
 
@@ -845,7 +847,7 @@ class StudyMeetingIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 반복 추가는 날짜마다 회차를 만들고, ACTIVE·PAUSED 참여자 출석만 ABSENT 로 깐다 (하차·완주는 앞으로 오지 않는다)")
+    @DisplayName("성공 - 반복 추가는 날짜마다 회차를 만들고, ACTIVE 참여자 출석만 ABSENT 로 깐다 (하차·완주는 앞으로 오지 않는다)")
     void createsMeetingsWithAbsentAttendance() {
         var body =
                 Map.of(
@@ -877,7 +879,7 @@ class StudyMeetingIntegrationTest {
         assertThat(attendances)
                 .allSatisfy(a -> assertThat(a.getStatus()).isEqualTo(AttendanceStatus.ABSENT))
                 .extracting(StudyAttendance::getAccountId)
-                .containsOnly(LEADER_ID, MEMBER_ID, PAUSED_ID);
+                .containsOnly(LEADER_ID, MEMBER_ID, SECOND_MEMBER_ID);
         // 첫 회차를 깔아도 모집이 닫히지 않게 STATUS 는 그대로 둔다 (스펙 결정 5)
         assertThat(studyRepo.findById(study.getId()).orElseThrow().getStatus())
                 .isEqualTo(StudyStatus.OPEN);
