@@ -252,7 +252,7 @@ export function ApplicationFormTab({
         </Button>
       </div>
 
-      {questions.map((q) => {
+      {questions.map((q, qi) => {
         const selected = selectedId === q.id;
         const dragging = dragId === q.id;
         const dragOver = !selected && dragOverId === q.id && dragId !== q.id;
@@ -375,7 +375,7 @@ export function ApplicationFormTab({
                 <IconButton
                   variant='tertiary'
                   size='xs'
-                  aria-label='질문 수정'
+                  aria-label={`질문 ${qi + 1} 수정`}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     setSelectedId(q.id);
