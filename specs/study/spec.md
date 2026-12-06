@@ -336,7 +336,7 @@ private StudyDetailResponse toDetail(Study study) {
   "endDate": "2026-12-15",
   "canChangeEndAt": true,
   "canClose": false,
-  "closeBlockedReason": "NOT_ENDED",
+  "closeBlockedReason": null,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
   "driveUrl": "https://drive.google.com/drive/folders/abc"
@@ -424,7 +424,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **설명**: 사이트 상세와 같은 응답이되 **DRAFT 도 보여 준다.** 서비스 `getDetailForBackOffice` → 공유 본문 `toDetail`.
   등록 응답의 `Location` 이 가리키는 곳
-- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같다)
+- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` 은 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
 - **Error Responses**
 
 | 상태 | errorCode | 조건 |

@@ -79,7 +79,7 @@ stateDiagram-v2
 | 생성 → `DRAFT` | 캡틴 | |
 | `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작. 종료일(`END_AT`)이 지났으면 막는다 — 공개하는 순간 끝나 명부가 완료로 바뀌므로 (2026-12-06) | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
 | `OPEN` → `ONGOING` | 네비게이터가 첫 미팅([STUDY_MEETING](./STUDY_MEETING.md))을 등록 — **지금은 일으키지 않는다** (아래 메모) | |
-| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다 | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
+| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다. 스케줄러가 돌기 전에 「운영 종료」를 누르면 그 API 가 닫기 전에 같은 전환을 먼저 불러 거기서 저장된다 (2026-12-06) | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
 | `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 백오피스 스터디 상세의 「운영 종료」 버튼으로 운영을 종료한다 (`POST /api/admin/studies/{studyId}/close`, 2026-12-06). 그 프로그램의 최신 기수만 — 아래 [채널 삭제와 CLOSED](#채널-삭제와-closed) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다. 다만 닫기 전에 같은 트랜잭션에서 완료 전환을 한 번 돌려, 종료 뒤 남은 `ACTIVE` · `PAUSED` 행이 `CLOSED` 에 갇히지 않게 한다 ([study 스펙 「운영 종료」](../../specs/study/spec.md#스터디-운영-종료)) |
 
 `START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06).
