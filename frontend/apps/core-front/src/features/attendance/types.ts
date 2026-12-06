@@ -19,5 +19,7 @@ export type ApiAttendance = {
     /** status null = 미체크 (specs/attendance) */
     attendances: Array<{ meetingId: number; status: string | null }>;
     attendanceRate: number | null;
+    /** 클럽 기수 — 「출석부 표시」 질문(2개까지)의 답, 폼 질문 순서대로. 답이 없으면 그 자리는 null · 스터디는 빈 목록 (specs/club-cohort) */
+    rosterAnswers?: Array<string | null>;
   }>;
 };

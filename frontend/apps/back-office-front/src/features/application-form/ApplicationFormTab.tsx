@@ -70,6 +70,7 @@ export function ApplicationFormTab({
       readOnly={readOnly}
       saved={mutation.isSuccess}
       message={message}
+      club={study.studyKind === 'CLUB'}
       onSave={async (values) => {
         await mutation.mutateAsync(values);
       }}

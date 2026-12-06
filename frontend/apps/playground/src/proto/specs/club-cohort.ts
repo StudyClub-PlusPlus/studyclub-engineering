@@ -132,14 +132,14 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
       display: ['줄은 멤버, 열은 그 달의 날짜'],
       policy: ['참여 중단한 사람은 맨 아래'],
       data: [
-        '`GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswer`',
+        '`GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답)',
       ],
     },
     { n: '3-1', title: '닉네임', when: CLUB_ONLY, display: ['멤버 이름 — 시트의 이름 열과 같다'] },
     {
       n: '3-2',
       title: '신청 답 열',
-      when: '신청 폼에 「명단에 보이기」 질문이 있을 때',
+      when: '신청 폼에 「출석부 표시」 질문이 있을 때',
       display: ['그 질문의 답 — 얼리버드는 목표 시간. 인증 시각을 확인할 때 대조한다'],
     },
     {
@@ -265,7 +265,7 @@ export const CLUB_BOARD_SPEC: ScreenSpec = {
     {
       n: '3-2',
       title: '신청 답 열',
-      when: '신청 폼에 「명단에 보이기」 질문이 있을 때',
+      when: '신청 폼에 「출석부 표시」 질문이 있을 때',
       display: ['얼리버드 목표 시간'],
     },
     { n: '3-3', title: '날짜 머리', display: ['날짜 · 요일. 오늘은 「오늘」'] },

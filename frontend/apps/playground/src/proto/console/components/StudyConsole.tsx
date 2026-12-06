@@ -737,7 +737,9 @@ export function StudyConsole({ study }: { study: Study }) {
             />
           </div>
         )}
-        {tab === 'form' && <ApplicationFormTab study={study} />}
+        {tab === 'form' && (
+          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+        )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} />}
       </div>

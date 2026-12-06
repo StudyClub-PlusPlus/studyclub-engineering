@@ -1413,7 +1413,26 @@ export const FORM_SPEC: ScreenSpec = {
         '저장된 질문을 단답·장문과 선택형(객관식·체크박스·드롭다운) 사이로 바꾸면 저장할 때 새 질문으로 저장한다 — 옛 답이 새 유형의 결과 집계와 섞이지 않게',
         '선택형끼리 바꾸면 같은 질문으로 둔다',
       ],
-      data: ['ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description'],
+      data: ['ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description/showInRoster'],
+    },
+    {
+      n: '3-3',
+      title: '출석부 표시',
+      display: ['편집 중인 질문 카드 아래 줄, 「필수 응답」 옆 체크박스 「출석부 표시」'],
+      behavior: ['2개를 고르면 나머지 질문의 체크박스는 막힌다 — 하나를 풀면 다시 고를 수 있다'],
+      policy: [
+        '클럽 기수에만 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다',
+        '폼에 2개까지 고를 수 있다. 3개 이상이면 저장이 400 이다',
+        '고른 질문의 답은 출석부(운영 콘솔 · 사용자 사이트) 닉네임 옆 열에 폼 질문 순서대로 보이고, 열 이름은 질문 제목이다',
+      ],
+      data: ['questions[].showInRoster (STUDY.APPLICATION_FORM JSON) — 출석 API 응답 participants[].rosterAnswers (질문 순서대로)'],
+      when: '클럽 기수일 때',
+    },
+    {
+      n: '3-4',
+      title: '출석부 표시 안내',
+      display: ['접힌 카드 아래 「출석부에 표시」'],
+      when: '클럽 기수이고 출석부 표시를 고른 질문일 때',
     },
     {
       n: '4',

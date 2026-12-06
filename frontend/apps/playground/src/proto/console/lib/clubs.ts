@@ -20,7 +20,7 @@ export type ClubConfig = {
   key: ClubKey;
   /** STUDY_PROGRAM.TITLE — 기수 제목(STUDY.TITLE)도 이 이름 그대로다 */
   title: string;
-  /** 신청 폼에서 「명단에 보이기」를 켠 질문 — 그 답을 출석부 이름 옆에 보인다 (시트의 「목표 시간」 열) */
+  /** 신청 폼에서 「출석부 표시」를 고른 질문 — 그 답을 출석부 이름 옆에 보인다 (시트의 「목표 시간」 열) */
   rosterQuestion?: { label: string };
   /** STUDY_RECRUITMENT.CAPACITY — 다음 달 기수가 복사한다. 없으면 제한 없음 */
   capacity?: number;
@@ -109,7 +109,7 @@ export type ClubMember = {
   id: string;
   /** 닉네임 — 시트에서 붙여넣을 때 이 이름으로 찾는다 */
   name: string;
-  /** 「명단에 보이기」 질문의 답 */
+  /** 「출석부 표시」 질문의 답 */
   extra?: string;
   /** 참여 중단 날짜 (이번 기수 안). 없으면 참여 중 */
   leftOn?: string;

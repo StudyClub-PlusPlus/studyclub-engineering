@@ -167,6 +167,8 @@ export type ApiApplicationFormQuestion = {
   description?: string;
   options?: string[];
   allowOther?: boolean;
+  /** 클럽 기수 — 이 답을 출석부에서 모든 참여 크루가 본다 (폼에 2개까지) */
+  showInRoster?: boolean;
 };
 
 export type ApiStudyApplicationForm = {

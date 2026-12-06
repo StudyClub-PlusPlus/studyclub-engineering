@@ -39,6 +39,6 @@ public final class StudyApplicationFormRequests {
             @Schema(description = "RADIO/CHECKBOX/SELECT 전용 선택지")
                     List<@NotBlank(message = "questions[].options[] 값을 입력해 주세요.") String> options,
             @Schema(description = "RADIO/CHECKBOX 전용 기타 직접 입력 허용 여부") Boolean allowOther,
-            @Schema(description = "클럽 출석부 명단에 이 질문의 답을 보여줄지 — 클럽 기수 전용, 질문 하나만 true 가능")
+            @Schema(description = "클럽 출석부 명단에 이 질문의 답을 보여줄지 — 클럽 기수 전용, 질문 2개까지 true 가능")
                     Boolean showInRoster) {}
 }
