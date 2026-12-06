@@ -13,9 +13,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -100,6 +104,8 @@ public class Study extends BaseEntity {
     private Long ownerCaptainId;
 
     private static final long CLOSING_SOON_DAYS = 3;
+    private static final DateTimeFormatter END_LABEL =
+            DateTimeFormatter.ofPattern("M/d(E) HH:mm z", Locale.KOREAN);
 
     public void update(
             String title,
@@ -354,6 +360,37 @@ public class Study extends BaseEntity {
 
     public boolean isEnded() {
         return isEnded(Instant.now());
+    }
+
+    /**
+     * 끝난 스터디는 아직 오지 않은 회차도 만들거나 고치거나 지우지 않는다 (specs/study-meeting/spec.md 「끝난 스터디 · 종료일」). 출석 · 회고는
+     * 이 검사를 거치지 않는다 — 완료한 네비게이터도 끝난 뒤 출석을 고친다.
+     */
+    public void assertMeetingsChangeable(Instant now) {
+        if (isEnded(now)) {
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "끝난 스터디의 회차는 바꿀 수 없습니다.");
+        }
+    }
+
+    /**
+     * 회차는 종료일 전으로만 잡는다 — 종료일과 같은 시각도 막는다. 하나라도 걸리면 전부 거절한다: 일부만 만들면 무엇이 만들어졌는지 화면이 다시 맞춰야 한다.
+     *
+     * @param zone 메시지에 적는 종료 시각의 시간대 — 분반 시간대
+     */
+    public void assertMeetingsBeforeEnd(Collection<Instant> scheduledAts, ZoneId zone) {
+        if (endAt == null) {
+            return;
+        }
+        // 회차는 초로 잘라 저장된다 — 저장될 값으로 견준다
+        boolean late =
+                scheduledAts.stream()
+                        .map(MeetingSchedule::storable)
+                        .anyMatch(at -> !at.isBefore(endAt));
+        if (late) {
+            throw new BusinessException(
+                    ErrorCode.MEETING_AFTER_STUDY_END,
+                    "스터디 종료(" + endAt.atZone(zone).format(END_LABEL) + ") 전으로만 회차를 잡을 수 있습니다.");
+        }
     }
 
     /**

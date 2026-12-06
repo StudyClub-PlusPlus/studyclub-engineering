@@ -169,7 +169,7 @@ public class StudyParticipant extends BaseEntity {
      * 완료 — 종료(ENDED)된 스터디의 명부 행을 {@code COMPLETED} 로 바꾼다 (specs/study-participant/spec.md 「완료」).
      * 스터디가 종료됐는지는 부르는 서비스가 스터디 행을 잠그고 확인한다. {@link #COMPLETABLE_STATUSES} 밖의 행은 그대로 둔다 — 중단 · 탈퇴한
      * 사람은 완료가 아니고, 이미 완료한 행을 다시 바꾸면 완료 이벤트가 두 번 난다. {@code leftAt} 은 비워 둔다 — 출석률 분모를 스터디 끝까지 그대로
-     * 센다. 완주(결석 0회 등)는 저장하지 않고 계산한다.
+     * 센다. 완료가 곧 완주라 출석으로 따로 판정하지 않는다.
      *
      * @return 이번에 바뀌었으면 true
      */
