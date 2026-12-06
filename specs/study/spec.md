@@ -10,6 +10,7 @@
 >
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md)
 > Story PRD: [등록](../../01-planning/stories/study-create/PRD.md) · [수정·삭제](../../01-planning/stories/study-edit/PRD.md) · [공개](../../01-planning/stories/captain-publish-study/PRD.md) · [다음 기수](../../01-planning/stories/captain-reregister-cohort/PRD.md) · [운영 콘솔 목록](../../01-planning/stories/captain-list-all-studies/PRD.md) · [사용자 상세](../../01-planning/stories/crew-view-study-detail/PRD.md) · [운영 현황](../../01-planning/stories/study-detail/PRD.md) · [목록](../../01-planning/stories/crew-browse-studies/PRD.md)
+> 갱신: 2026-12-06 — [운영 종료](#스터디-운영-종료) `POST /api/admin/studies/{studyId}/close` 추가 (`ENDED → CLOSED`, 그 프로그램의 최신 기수만, 되돌릴 수 없음). 상세에 `canClose` · `closeBlockedReason` 추가. 오류 코드 `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT` · `STUDY_ALREADY_CLOSED` (ZAPP #196, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
 > 갱신: 2026-12-06 — 백오피스 등록 · 수정이 종료일(`endAt`)을 받는다. 날짜만 보내면 그다음 날 0시에 끝난다. 지금보다 이르거나 진행 시작일보다 이른 종료일, 모집 마감일과 같은 날이거나 그 전인 종료일은 400, 끝난 스터디의 종료일 변경은 409 `STUDY_ENDED`. 사이트 수정은 `endAt` 을 받지 않는다. 상세에 `endDate` · `canChangeEndAt` 추가. 등록은 어긴 필드를 저장 전에 모두 모아 답한다 (ZAPP #195 · #199, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
 > 갱신: 2026-11-16 — 등록 시 `STUDY.OWNER_CAPTAIN_ID`(담당 캡틴)도 채운다. `CREATED_BY` 는 등록자 기록만 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md))
 > 생성일: 2026-09-08 (GET) · 2026-09-11 (POST 절 추가)
@@ -51,6 +52,7 @@
 | DELETE | /api/admin/studies/{studyId} | 스터디 삭제 | O (ADMIN) | 구현완료 — 옛 `DELETE /api/studies/{studyId}` 는 없앴다 |
 | POST | /api/admin/studies/{studyId}/publish | 스터디 공개 (= 모집 시작) | O (ADMIN) | 구현완료 |
 | POST | /api/admin/studies/{studyId}/unpublish | 공개 취소 | O (ADMIN) | 구현완료 |
+| POST | /api/admin/studies/{studyId}/close | [운영 종료](#스터디-운영-종료) (`ENDED → CLOSED`) | O (ADMIN) | 구현완료 |
 
 신청 폼 설계 · 신청 제출 · 신청 결과 · 디스코드 연동은 [study-application/spec.md](../study-application/spec.md). 옛 경로 `PATCH /api/studies/{studyId}/cohorts/{cohortId}/application-form` 은 폐기.
 
@@ -333,6 +335,8 @@ private StudyDetailResponse toDetail(Study study) {
   "endAt": "2026-12-15T15:00:00Z",
   "endDate": "2026-12-15",
   "canChangeEndAt": true,
+  "canClose": false,
+  "closeBlockedReason": "NOT_ENDED",
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
   "driveUrl": "https://drive.google.com/drive/folders/abc"
@@ -365,6 +369,8 @@ private StudyDetailResponse toDetail(Study study) {
 | endAt | String | Y | 종료 순간 (ISO 8601 UTC). 이 순간부터 끝난 스터디다. 날짜로 넣었으면 그다음 날 0시다(예: 12/15 까지 진행 → `2026-12-15T15:00:00Z` = 12/16 00:00 KST). 마지막 진행일은 `endDate` 다. null = 끝나지 않음 | STUDY.END_AT |
 | endDate | String | Y | 마지막 진행일 `YYYY-MM-DD` — `endAt` 의 1ms 앞을 `displayTimeZone` 달력으로 본 날짜. 날짜로 넣은 종료일이 그대로 돌아오고, 클럽 기수의 다음 달 1일 0시는 그달 말일이다. 백오피스 상세 헤더가 「… 까지」로, 정보 탭 종료일 칸이 같은 날로 보인다. null = 끝나지 않음 | `StudyDateInput.lastDayOf` |
 | canChangeEndAt | Boolean | N | 종료일을 바꿀 수 있는가. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 false — 백오피스 정보 탭이 종료일 칸을 잠근다 ([POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙)). 백오피스 PATCH 기준이다: 사이트 상세에도 같은 값이 실리지만 사이트 PATCH 는 종료일을 받지 않는다 | `Study.canChangeEndAt` |
+| canClose | Boolean | N | 운영 종료할 수 있는가 = `closeBlockedReason == null`. 종료(`ENDED`)로 저장된 그 프로그램의 최신 기수만 true. 백오피스 상세 머리의 「운영 종료」 버튼을 잠글지 정한다. **사이트 상세(`GET /api/studies/{id}`)는 판정하지 않고 늘 `false` · `closeBlockedReason` null 이다** — `NOT_LATEST_COHORT` 가 공개하지 않은 다음 기수(`DRAFT`)가 있다는 것을 알리지 않게 하고, 공개 상세에 쿼리를 더하지 않는다 ([운영 종료](#스터디-운영-종료)) | `Study.closeBlockedReason` · `StudyService.toDetail` |
+| closeBlockedReason | String | Y | 운영 종료할 수 없는 이유 (enum). `ALREADY_CLOSED` 이미 운영 종료 · `NOT_LATEST_COHORT` 같은 프로그램에 `ID` 가 더 큰 기수가 있다(상태와 관계없이, 종료돼도 풀리지 않는다) · `NOT_ENDED` 아직 `ENDED` 로 저장되지 않았다. 이 순서로 하나만 준다. null = 운영 종료할 수 있다 | `Study.closeBlockedReason` (최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`) |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
 | discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다 | STUDY_DISCORD_LINK 행 존재 여부 |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
@@ -541,7 +547,7 @@ Location: /api/admin/studies/{id}
 - **이름 중복 허용** — 일반 스터디 복제와 클럽 새 기수 모두 동일 제목을 허용한다. 스터디 ID로 구분하고 등록 후 제목을 수정할 수 있다 (PR #532 리뷰 결정).
 - **[NEEDS CLARIFICATION] 진행 일정 타입** — 지금은 `STUDY.SCHEDULE VARCHAR(255)` 자유 텍스트. 기간 정렬·필터가 필요하면 `START_AT`/`END_AT` 로 받아야 한다
 - ~~다중 카테고리~~ → **결정**: 지원하지 않는다. `category` 단일 값만 받는다 — 등록 폼도 라디오 버튼(단일 선택)으로 맞췄다. 여러 분야에 걸쳐도 대표 분야 하나만 고른다
-- **운영 종료(`ENDED → CLOSED`) API 미구현** — 캡틴이 채널 삭제를 확인하고 누르는 수동 전환이며(자동 검증 없음), `PROGRAM_ID` 안에서 `ID` 가 가장 큰 행에서만 허용해야 한다 — [ERD](../../docs/erd/STUDY.md#채널-삭제와-closed). 만들 때 이 제약을 서버에서도 검증할 것
+- ~~**운영 종료(`ENDED → CLOSED`) API 미구현** — 캡틴이 채널 삭제를 확인하고 누르는 수동 전환이며(자동 검증 없음), `PROGRAM_ID` 안에서 `ID` 가 가장 큰 행에서만 허용해야 한다 — [ERD](../../docs/erd/STUDY.md#채널-삭제와-closed). 만들 때 이 제약을 서버에서도 검증할 것~~ → 됨 (2026-12-06, ZAPP #196). 최신 기수 제약도 서버가 검증한다 ([스터디 운영 종료](#스터디-운영-종료))
 
 ---
 
@@ -635,6 +641,83 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 
 ---
 
+## 스터디 운영 종료
+
+> 2026-12-06 — ZAPP #196. 규칙의 정본은 [POL-0002 판정 규칙](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙)의 「종료 → 운영 종료」와 [ERD 「채널 삭제와 CLOSED」](../../docs/erd/STUDY.md#채널-삭제와-closed)다.
+
+> 유저스토리: 캡틴이 디스코드 채널을 지운 뒤, 종료된 스터디를 운영 종료로 바꾼다.
+
+### 기본 정보
+
+- **Method / Path**: `POST /api/admin/studies/{studyId}/close` — `AdminStudyController` · `AdminStudyCloseService`
+- **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`@RequireAdmin` + `assertCaptain`). POL-0002 의 「캡틴만」이 이것이다. 공개 · 공개 취소처럼 캡틴이면 누구나 누른다 — 담당 캡틴으로 좁히지 않는다
+- **Request Body**: 없음
+- **Response**: 204 No Content
+
+### 동작
+
+| 선행 조건 | 결과 |
+|---|---|
+| `STATUS = ENDED` AND 그 프로그램에서 `ID` 가 가장 큰 기수 | `STATUS = CLOSED`. 완료된 명부 · 출석 · 신청 · 회차는 바꾸지 않는다. 운영 종료 자체는 알림 · 도메인 이벤트를 내지 않는다. 닫기 전에 남은 완료 전환을 마치는 경우만 그 전환이 행마다 `study_participant.completed` 를 낸다(아래 처리 순서 3) |
+
+- 되돌리는 API 는 없다 (`CLOSED --> [*]`). 화면은 누르기 전에 확인 창으로 디스코드 채널을 먼저 지웠는지 묻는다. 서버에 확인 단계는 없다
+- 시스템은 디스코드 채널이 실제로 지워졌는지 확인하지 않는다 ([ERD 「채널 삭제와 CLOSED」](../../docs/erd/STUDY.md#채널-삭제와-closed))
+- **최신 기수는 상태와 관계없이 `STUDY.ID` 가 가장 큰 기수다.** 다음 기수가 작성 중(`DRAFT`)으로만 있어도 지난 기수는 운영 종료할 수 없다
+- 판정은 `Study.closeBlockedReason(최신 기수 ID)` 한 곳이 한다. 상세의 `canClose` · `closeBlockedReason` 도 같은 메서드에 같은 쿼리(`findLatestIdByProgramId`)로 센 값을 넘긴다
+- 판정은 저장된 `STATUS` 로 본다(`statusAsOf` 가 아니다). 종료일이 지나고 스케줄러가 `ENDED` 로 저장하기 전 1분 동안 상세는 `NOT_ENDED` 라 버튼이 잠긴다. 그 사이에 API 를 바로 부르면 아래 처리 순서 3 이 먼저 `ENDED` 로 저장하고 명부를 완료로 바꾼 뒤 닫는다
+
+### 처리 순서
+
+1. `assertCaptain` — 캡틴이 아니면 403. 없는 스터디보다 먼저 본다
+2. 스터디 행을 잠그고(`findByIdForUpdate`) 읽는다. 두 번 누름과 완료 전환 스케줄러가 이 잠금으로 줄을 선다. 늦게 온 두 번째 누름은 `CLOSED` 를 보고 409 `STUDY_ALREADY_CLOSED` 다
+3. 같은 트랜잭션에서 완료 전환(`StudyParticipantCompletionService.complete`)을 한 번 부른다. 완료 전환은 `CLOSED` 를 건너뛰므로, 닫은 뒤에 `ACTIVE` · `PAUSED` 행이 남으면 완료로 넘어갈 길이 없다. 보통은 바꿀 것이 없고, 바뀌는 경우는 둘이다: 종료일이 지나고 스케줄러가 돌기 전 1분(이때 `ENDED` 저장과 명부 완료가 여기서 일어난다)과, `ENDED` 인데 종료 뒤 명부에 더한 행이 남았을 때다. 바뀐 행마다 `study_participant.completed` 가 나는 것은 스케줄러와 같다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed))
+4. `Study.close(최신 기수 ID)` — 막히면 아래 409 하나로 답하고, 3 에서 바꾼 것도 함께 롤백된다. 종료 저장과 명부 완료는 스케줄러가 1분 안에 따로 한다
+5. 같은 프로그램의 새 기수 등록과는 잠금을 나누지 않는다. 둘이 겹쳐 지난 기수가 닫히고 새 기수가 함께 생겨도, 운영 종료 뒤 새 기수를 여는 것은 막지 않는 재개라([ERD](../../docs/erd/STUDY.md#채널-삭제와-closed)) 결과가 같다
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|---|---|---|
+| 401 | UNAUTHORIZED | 로그인 필요 |
+| 403 | FORBIDDEN | ADMIN 아님 (네비게이터 포함) |
+| 404 | NOT_FOUND | studyId 없음 |
+| 409 | STUDY_ALREADY_CLOSED | 이미 `CLOSED` |
+| 409 | STUDY_NOT_LATEST_COHORT | 같은 프로그램에 `ID` 가 더 큰 기수가 있다 |
+| 409 | STUDY_NOT_ENDED | `DRAFT`, 또는 종료일 전이거나 종료일이 없는 `OPEN` · `ONGOING`. 종료일이 지난 `OPEN` 은 처리 순서 3 이 먼저 `ENDED` 로 저장하므로 닫힌다 |
+
+409 는 위 표의 순서로 하나만 답한다 — `closeBlockedReason` 과 같은 순서다. 최신 기수가 아니면 종료돼도 풀리지 않으므로 종료 여부보다 먼저 알린다.
+
+### 신규 ErrorCode
+
+```java
+STUDY_NOT_ENDED(409, "종료된 스터디만 운영 종료할 수 있습니다.")
+STUDY_NOT_LATEST_COHORT(409, "가장 최신 기수만 운영 종료할 수 있습니다.")
+STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
+```
+
+`CONFLICT` 하나로 묶지 않는다 — `closeBlockedReason` 값과 하나씩 맞는다(`StudyCloseBlockedReason.errorCode`).
+
+### 화면 (백오피스)
+
+- 스터디 상세 머리의 「사이트 공개」 스위치 아래에 「운영 종료」 버튼(Danger)을 둔다 (`CloseStudyButton`)
+- `canClose` 가 false 면 숨기지 않고 잠근 채 이유를 버튼 아래 한 줄로 보인다. `NOT_ENDED` 는 「종료일이 지나 종료된 뒤에 운영 종료할 수 있습니다.」, `NOT_LATEST_COHORT` 는 「다음 기수가 있는 기수는 운영 종료할 수 없습니다.」다. `ALREADY_CLOSED` 면 버튼을 그리지 않는다 — 상태 배지가 「운영 종료」를 보인다. 화면이 상태 · 기수로 다시 판정하지 않는다
+- 누르면 확인 창(제목 「운영 종료」, 그 아래 스터디 제목)이 「디스코드 채널을 모두 지웠나요?」를 묻고, 되돌릴 수 없다는 것과 명부 · 출석은 그대로 남는다는 것을 알린다. 기본 포커스는 「취소」, 실행 버튼은 Destructive 「운영 종료」다 ([POL-0008](../../01-planning/_registry/policies/POL-0008-screen-rules.md)). 서버가 거절하면 창을 연 채 `errorMessage` 를 보인다
+- 성공하면 스터디 캐시를 무효화하고 목록(서버 컴포넌트)을 `router.refresh()` 로 다시 받는다
+
+### 테스트
+
+- 단위 `StudyTest`: `close_endedLatestCohort` · `close_blockedReasons`(이유의 순서, 거절하면 상태 그대로)
+- 통합 `AdminStudyCloseIntegrationTest`: 성공(명부 그대로) · 닫기 전 완료 전환(종료일이 지난 `OPEN` · 남은 `PAUSED`) · 거절하면 완료 전환도 롤백 · `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT`(다음 기수가 `DRAFT`) · `STUDY_ALREADY_CLOSED`(두 번 누름) · 401 · 403 · 404 · 백오피스 상세의 `canClose` · `closeBlockedReason` · 사이트 상세는 판정을 싣지 않음
+- 백오피스 `CloseStudyButton.test.tsx`: 확인 창을 거쳐야 부른다 · 취소 · 잠금과 이유 · 운영 종료면 그리지 않음 · 409 문구. `response-schema.test.ts`: MSW 상세의 같은 판정
+- 스테이지 확인: [`.prober/tests/study-close.md`](../../.prober/tests/study-close.md)
+
+### 프론트엔드 사용처
+
+- `back-office-front` `features/studies/CloseStudyButton.tsx` · `queries.ts` 의 `useCloseStudy` · `repository.ts` 의 `closeStudy`
+- MSW: `packages/mock` `handlers/studies.ts` 의 `POST /api/admin/studies/:id/close`(상태를 바꾸지 않는다). `data.ts` 가 상세에 같은 순서의 판정을 싣는다 — 끝난 시드는 채널까지 지웠으면 `CLOSED`, 아니면 `ENDED`
+
+---
+
 ## 스터디 수정
 
 > 유저스토리: 캡틴 또는 네비게이터가 등록된 스터디의 내용을 수정한다.
@@ -709,7 +792,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | studyProgramId | 프로그램 연결은 변경 불가 — [POL-0003](../../01-planning/_registry/policies/POL-0003-study-fields.md)          |
 | studyKind      | `STUDY_PROGRAM` 소속이라 이 엔드포인트로 못 고친다. 등록 후 변경 불가 — [ERD](../../docs/erd/STUDY_PROGRAM.md) |
-| status         | 별도 API(`/publish`·`/unpublish`, 운영 종료 전환은 미구현)에서만 전환                                          |
+| status         | 별도 API(`/publish`·`/unpublish`·[`/close`](#스터디-운영-종료))에서만 전환                                     |
 
 ### 구현 메모 (2026-09-27)
 
@@ -837,3 +920,4 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 - 단계: 유입 → 활성화 (탐색 · 상세 · 신청 진입)
 - 이벤트 (front, 이 API 를 쓰는 화면): `Study Filter Tab Changed` · `Study Category Filtered` · `Study Searched` · `Study Card Clicked` · `Hero CTA Clicked`, 신청 진입은 `Study Apply *` ([study-application](../study-application/spec.md))
 - 이 문서로 바뀌는 이벤트는 없다. A/B 없음
+- 운영 종료(2026-12-06): 해당 없음 — 캡틴의 운영 작업이라 퍼널 밖이고 이벤트를 더하지 않는다
