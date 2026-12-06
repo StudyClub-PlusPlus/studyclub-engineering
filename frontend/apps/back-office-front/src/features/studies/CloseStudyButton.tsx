@@ -68,6 +68,7 @@ export function CloseStudyButton({ detail }: { detail: ApiStudyDetail }) {
         onClose={close}
         title='운영 종료'
         description={detail.title}
+        busy={mutation.isPending}
         footer={
           <>
             {/* 결정을 묻는 모달 — 안전한 쪽이 기본 포커스를 받는다. Enter 로 실행되면 안 된다 (POL-0008) */}

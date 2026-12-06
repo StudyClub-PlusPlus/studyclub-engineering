@@ -2,7 +2,7 @@ import { mockLocalTime, studyTimes } from './timezone';
 import type { Study } from '@studyclub/types';
 import { CATEGORY_DISPLAY, recruitmentTimeZones, recruitmentZoneLabel, toISODate } from '@studyclub/utils';
 
-import { studies as mockStudies } from '..';
+import { latestCohort, studies as mockStudies } from '..';
 
 // ── 스터디 목록/상세 API 타입 ───────────────────────────────────────────
 export type ApiStudy = {
@@ -125,12 +125,14 @@ function toStudyStatus(s: Study): ApiStudyDetail['status'] {
   return 'OPEN';
 }
 
-/** `Study.closeBlockedReason` 와 같은 순서 — 이미 운영 종료 → 같은 프로그램에 더 최신(study_id 가 큰) 기수 → 종료 전. */
+/**
+ * `Study.closeBlockedReason` 와 같은 순서 — 이미 운영 종료 → 같은 프로그램에 더 최신 기수 → 종료 전.
+ * 실제 API 의 최신은 ID 최댓값(만든 순서)이다. 시드의 study_id 는 파일 순서라, 만든 순서에 가까운 `latestCohort`(모집 마감일)로 본다.
+ */
 function closeBlockedReason(s: Study, status: ApiStudyDetail['status']): ApiStudyDetail['closeBlockedReason'] {
   if (status === 'CLOSED') return 'ALREADY_CLOSED';
-  const programId = s.program?.id;
-  const newer = programId !== undefined && mockStudies.some((m) => m.program?.id === programId && m.study_id > s.study_id);
-  if (newer) return 'NOT_LATEST_COHORT';
+  const latest = s.program?.id === undefined ? undefined : latestCohort(s.program.id);
+  if (latest !== undefined && latest.study_id !== s.study_id) return 'NOT_LATEST_COHORT';
   return status === 'ENDED' ? null : 'NOT_ENDED';
 }
 

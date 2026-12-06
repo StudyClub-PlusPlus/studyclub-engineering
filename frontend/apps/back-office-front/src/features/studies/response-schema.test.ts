@@ -1,4 +1,4 @@
-import { studies } from '@studyclub/mock';
+import { latestCohort, studies } from '@studyclub/mock';
 import { describe, expect, it } from 'vitest';
 
 import { apiStudyDetailSchema } from './response-schema';
@@ -48,10 +48,9 @@ describe('MSW 상세의 종료일', () => {
 });
 
 describe('MSW 상세의 운영 종료', () => {
-  const older = studies.find((s) => studies.some((m) => m.program?.id === s.program?.id && m.study_id > s.study_id))!;
-  const latest = studies
-    .filter((m) => m.program?.id === older.program?.id)
-    .sort((a, b) => b.study_id - a.study_id)[0]!;
+  // 목업의 최신 기수는 latestCohort(모집 마감일 기준) — 시드의 study_id 는 만든 순서가 아니다
+  const older = studies.find((s) => s.program && latestCohort(s.program.id)!.study_id !== s.study_id)!;
+  const latest = latestCohort(older.program!.id)!;
   const ended = (s: typeof older) => ({ ...s, status: 'closed' as const, channelDeleted: false });
 
   it('canClose 는 실제 API 처럼 종료(ENDED)된 그 프로그램의 최신 기수만 true — 채널까지 지운 시드는 운영 종료(CLOSED)', () => {
