@@ -100,6 +100,8 @@ class AdminStudyCloseIntegrationTest {
         StudyGroup group = saveGroup(study);
         StudyParticipant completed = saveParticipant(group, ParticipantStatus.COMPLETED);
         StudyParticipant withdrawn = saveParticipant(group, ParticipantStatus.WITHDRAWN);
+        // 저장된 값과 비교한다 — Linux 의 Instant.now() 는 나노초라 DB 가 자른 값과 엔티티 값이 다르다
+        Instant leftAtBefore = reload(withdrawn).getLeftAt();
 
         var response = close(study.getId(), ADMIN_ID);
 
@@ -107,7 +109,7 @@ class AdminStudyCloseIntegrationTest {
         assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.CLOSED);
         assertThat(reload(completed).getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
         assertThat(reload(withdrawn).getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
-        assertThat(reload(withdrawn).getLeftAt()).isEqualTo(withdrawn.getLeftAt());
+        assertThat(reload(withdrawn).getLeftAt()).isEqualTo(leftAtBefore);
     }
 
     @Test
