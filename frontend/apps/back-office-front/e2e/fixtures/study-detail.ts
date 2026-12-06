@@ -26,6 +26,8 @@ export function studyDetailFixture(overrides: Partial<ApiStudyDetail> = {}): Api
     endAt: null,
     endDate: null,
     canChangeEndAt: true,
+    canClose: false,
+    closeBlockedReason: 'NOT_ENDED',
     discordLinked: false,
     discordChannelUrl: null,
     driveUrl: null,

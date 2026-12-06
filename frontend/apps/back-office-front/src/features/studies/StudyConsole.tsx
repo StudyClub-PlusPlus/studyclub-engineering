@@ -18,6 +18,7 @@ import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupC
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
+import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
 import { PublishSwitch } from '@/features/studies/PublishSwitch';
@@ -217,6 +218,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           </div>
           {/* 공개(= 모집 시작) 전환 — 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업 */}
           <PublishSwitch detail={detail} />
+          <CloseStudyButton detail={detail} />
         </div>
       </header>
 

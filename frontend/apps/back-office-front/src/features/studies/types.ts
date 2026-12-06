@@ -5,6 +5,9 @@ import type { z } from 'zod';
 
 // 백오피스 스터디 상세·등록·수정이 쓰는 타입.
 
+/** 백엔드 `StudyCloseBlockedReason`. 이미 운영 종료 · 더 최신 기수가 있음 · 아직 종료 전. */
+export type StudyCloseBlockedReason = 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED';
+
 /** 상세 응답. 백엔드 StudyDetailResponse 와 1:1 이다. 날짜는 ISO 8601 UTC. */
 export type ApiStudyDetail = {
   id: number;
@@ -36,6 +39,10 @@ export type ApiStudyDetail = {
   endDate: string | null;
   /** 종료일을 바꿀 수 있는가 — 끝난 스터디(종료 · 운영 종료 · 종료일 경과)는 false (POL-0002). */
   canChangeEndAt: boolean;
+  /** 운영 종료할 수 있는가 — 종료(ENDED)로 저장된 그 프로그램의 최신 기수만 true (POL-0002). */
+  canClose: boolean;
+  /** 운영 종료할 수 없는 이유. `canClose` 면 null. */
+  closeBlockedReason: StudyCloseBlockedReason | null;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
   discordChannelUrl: string | null;

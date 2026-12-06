@@ -37,6 +37,8 @@ const detail: ApiStudyDetail = {
   endAt: null,
   endDate: null,
   canChangeEndAt: true,
+  canClose: false,
+  closeBlockedReason: 'NOT_ENDED',
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
@@ -71,4 +73,15 @@ it('진행 일정 아래에 서버가 준 마지막 진행일을 보인다 — �
 it('종료일이 없으면 「종료일 없음」을 보인다', () => {
   renderConsole(detail);
   expect(screen.getByText('종료일 없음')).toBeInTheDocument();
+});
+
+it('머리에 「운영 종료」 버튼을 서버 판정대로 그린다 — 잠그면 이유를 보이고, 이미 운영 종료면 그리지 않는다', () => {
+  renderConsole(detail);
+  expect(screen.getByRole('button', { name: '운영 종료' })).toHaveAccessibleDescription(
+    '종료일이 지나 종료된 뒤에 운영 종료할 수 있습니다.',
+  );
+  cleanup();
+
+  renderConsole({ ...detail, status: 'CLOSED', canClose: false, closeBlockedReason: 'ALREADY_CLOSED' });
+  expect(screen.queryByRole('button', { name: '운영 종료' })).not.toBeInTheDocument();
 });

@@ -38,6 +38,13 @@ export const apiStudyDetailSchema = z.object({
   endAt: z.union([z.null(), z.string()]),
   endDate: z.string().nullable(),
   canChangeEndAt: z.boolean(),
+  canClose: z.boolean(),
+  closeBlockedReason: z.union([
+    z.null(),
+    z.literal('ALREADY_CLOSED'),
+    z.literal('NOT_LATEST_COHORT'),
+    z.literal('NOT_ENDED'),
+  ]),
   discordLinked: z.boolean(),
   discordChannelUrl: z.union([z.null(), z.string()]),
   driveUrl: z.union([z.null(), z.string()]),

@@ -330,6 +330,79 @@ class StudyTest {
     }
 
     @Test
+    @DisplayName("운영 종료: 종료(ENDED)로 저장된 최신 기수만 CLOSED 가 된다")
+    void close_endedLatestCohort() {
+        Study study = cohort(10L, StudyStatus.ENDED, days(-1));
+
+        assertThat(study.closeBlockedReason(10L)).isNull();
+        study.close(10L);
+
+        assertThat(study.getStatus()).isEqualTo(StudyStatus.CLOSED);
+    }
+
+    @Test
+    @DisplayName(
+            "운영 종료: 이미 CLOSED → ALREADY_CLOSED, 최신 기수가 아님 → NOT_LATEST_COHORT(종료 전이어도 먼저),"
+                    + " 종료로 저장되지 않음 → NOT_ENDED(종료일만 지난 OPEN 포함). 거절하면 상태 그대로")
+    void close_blockedReasons() {
+        record Case(Study study, Long latestId, StudyCloseBlockedReason reason, ErrorCode code) {}
+        List<Case> cases =
+                List.of(
+                        new Case(
+                                cohort(10L, StudyStatus.CLOSED, days(-1)),
+                                10L,
+                                StudyCloseBlockedReason.ALREADY_CLOSED,
+                                ErrorCode.STUDY_ALREADY_CLOSED),
+                        new Case(
+                                cohort(10L, StudyStatus.CLOSED, days(-1)),
+                                11L,
+                                StudyCloseBlockedReason.ALREADY_CLOSED,
+                                ErrorCode.STUDY_ALREADY_CLOSED),
+                        new Case(
+                                cohort(10L, StudyStatus.ENDED, days(-1)),
+                                11L,
+                                StudyCloseBlockedReason.NOT_LATEST_COHORT,
+                                ErrorCode.STUDY_NOT_LATEST_COHORT),
+                        new Case(
+                                cohort(10L, StudyStatus.ONGOING, days(30)),
+                                11L,
+                                StudyCloseBlockedReason.NOT_LATEST_COHORT,
+                                ErrorCode.STUDY_NOT_LATEST_COHORT),
+                        new Case(
+                                cohort(10L, StudyStatus.DRAFT, null),
+                                10L,
+                                StudyCloseBlockedReason.NOT_ENDED,
+                                ErrorCode.STUDY_NOT_ENDED),
+                        new Case(
+                                cohort(10L, StudyStatus.OPEN, days(30)),
+                                10L,
+                                StudyCloseBlockedReason.NOT_ENDED,
+                                ErrorCode.STUDY_NOT_ENDED),
+                        new Case(
+                                cohort(10L, StudyStatus.ONGOING, days(30)),
+                                10L,
+                                StudyCloseBlockedReason.NOT_ENDED,
+                                ErrorCode.STUDY_NOT_ENDED),
+                        new Case(
+                                cohort(10L, StudyStatus.OPEN, days(-1)),
+                                10L,
+                                StudyCloseBlockedReason.NOT_ENDED,
+                                ErrorCode.STUDY_NOT_ENDED));
+        for (Case c : cases) {
+            StudyStatus before = c.study().getStatus();
+            String label = before + " latest=" + c.latestId();
+
+            assertThat(c.study().closeBlockedReason(c.latestId())).as(label).isEqualTo(c.reason());
+            assertThatThrownBy(() -> c.study().close(c.latestId()))
+                    .as(label)
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).errorCode())
+                    .isEqualTo(c.code());
+            assertThat(c.study().getStatus()).as(label).isEqualTo(before);
+        }
+    }
+
+    @Test
     @DisplayName("기간 변경: 진행 중 스터디는 종료일을 늦추고 · 당기고 · 비울 수 있다")
     void changePeriod_ongoingStudyChangesEndAt() {
         Instant now = Instant.now();
@@ -606,6 +679,16 @@ class StudyTest {
 
     private Study phased(StudyStatus status, Instant startAt, Instant endAt) {
         return Study.builder().programId(1L).status(status).startAt(startAt).endAt(endAt).build();
+    }
+
+    private Study cohort(Long id, StudyStatus status, Instant endAt) {
+        return Study.builder()
+                .id(id)
+                .programId(1L)
+                .status(status)
+                .startAt(days(-30))
+                .endAt(endAt)
+                .build();
     }
 
     private Study getStudy(StudyStatus status) {

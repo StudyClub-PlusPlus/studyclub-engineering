@@ -436,4 +436,32 @@ public class Study extends BaseEntity {
         }
         this.status = StudyStatus.DRAFT;
     }
+
+    /**
+     * 운영 종료(CLOSED)로 바꿀 수 없는 이유. 바꿀 수 있으면 {@code null}. 종료({@code ENDED})로 저장된 기수만 된다 — 종료일만 지나고 아직
+     * 저장되지 않은 기수는 명부가 완료로 바뀌기 전이다. 최신 기수가 아니면 종료돼도 풀리지 않아 종료 여부보다 먼저 본다.
+     *
+     * @param latestStudyIdInProgram 그 프로그램에서 {@code ID} 가 가장 큰 기수 — 상태와 관계없이 센다
+     */
+    public StudyCloseBlockedReason closeBlockedReason(Long latestStudyIdInProgram) {
+        if (status == StudyStatus.CLOSED) {
+            return StudyCloseBlockedReason.ALREADY_CLOSED;
+        }
+        if (!Objects.equals(id, latestStudyIdInProgram)) {
+            return StudyCloseBlockedReason.NOT_LATEST_COHORT;
+        }
+        if (status != StudyStatus.ENDED) {
+            return StudyCloseBlockedReason.NOT_ENDED;
+        }
+        return null;
+    }
+
+    /** ENDED → CLOSED. 되돌리는 길은 없다. 명부는 바꾸지 않는다 — 완료는 종료될 때 이미 정해졌다. */
+    public void close(Long latestStudyIdInProgram) {
+        StudyCloseBlockedReason blocked = closeBlockedReason(latestStudyIdInProgram);
+        if (blocked != null) {
+            throw new BusinessException(blocked.errorCode());
+        }
+        this.status = StudyStatus.CLOSED;
+    }
 }

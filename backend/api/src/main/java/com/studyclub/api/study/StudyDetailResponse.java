@@ -5,6 +5,7 @@ import com.studyclub.common.time.TimeZoneFormatService;
 import com.studyclub.domain.study.RecruitStatus;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyCloseBlockedReason;
 import com.studyclub.domain.study.StudyProgram;
 import java.time.Instant;
 
@@ -34,6 +35,8 @@ public record StudyDetailResponse(
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
+        boolean canClose,
+        StudyCloseBlockedReason closeBlockedReason,
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked) {
@@ -44,6 +47,10 @@ public record StudyDetailResponse(
      *
      * <p>{@code studyKind} · {@code programTitle} 은 기수가 아니라 프로그램의 값이다 — docs/erd/STUDY_PROGRAM.md.
      * 콘솔 정보 탭이 「프로그램 제목 · 종류 · 변경할 수 없음」을 읽기 전용으로 보여 주는 데 쓴다.
+     *
+     * @param latestStudyIdInProgram 그 프로그램의 최신 기수 ID — 운영 종료 판정에 쓴다. {@code null} 이면 판정하지 않고 {@code
+     *     canClose=false} · {@code closeBlockedReason=null} 로 둔다(사이트 상세 — 공개하지 않은 다음 기수가 있다는 것을
+     *     {@code NOT_LATEST_COHORT} 로 알리지 않는다)
      */
     public static StudyDetailResponse from(
             Study study,
@@ -53,8 +60,14 @@ public record StudyDetailResponse(
             Integer recruitmentCapacity,
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
+            Long latestStudyIdInProgram,
             String displayTimeZone,
             Instant now) {
+        StudyCloseBlockedReason closeBlocked =
+                latestStudyIdInProgram == null
+                        ? null
+                        : study.closeBlockedReason(latestStudyIdInProgram);
+        boolean canClose = latestStudyIdInProgram != null && closeBlocked == null;
         return new StudyDetailResponse(
                 study.getId(),
                 study.getProgramId(),
@@ -84,6 +97,8 @@ public record StudyDetailResponse(
                         ? null
                         : StudyDateInput.lastDayOf(study.getEndAt(), displayTimeZone).toString(),
                 study.canChangeEndAt(now),
+                canClose,
+                closeBlocked,
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked);
@@ -117,6 +132,8 @@ public record StudyDetailResponse(
                 endAt,
                 endDate,
                 canChangeEndAt,
+                canClose,
+                closeBlockedReason,
                 null,
                 null,
                 discordLinked);
