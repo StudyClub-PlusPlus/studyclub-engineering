@@ -41,4 +41,4 @@
 | CALENDAR-CORE-30 | 스터디 일정표에서 「다음 회차 구글 캘린더에 추가」를 누른다 (Amplitude 디버그 켬) | `Calendar Event Add Clicked` 가 `surface=study_next_meeting`, `study_id` 와 함께 한 번 나간다. 행사 상세 버튼은 `surface=event`, `event_id` |
 | CALENDAR-CORE-31 | 02 · 08 · 09 · 11 · 13(폴링 중 FAILED) 을 Amplitude 디버그로 본다 | `Calendar Connect Clicked{surface=my_joined}` 와 `Calendar Connect Failed{reason=cancelled·denied·error, http_status}` 가 나가고 이메일 · 캘린더 ID 는 없다 |
 
-실제 Google 동의 화면, 백엔드 캘린더 API 의 상태 전이, 실제 캘린더 일정 등록은 이 케이스의 검증 대상이 아니다. 백엔드가 배포되면 같은 표를 실제 API 로 다시 돈다.
+실제 Google 동의 화면, 백엔드 캘린더 API 의 상태 전이, 실제 캘린더 일정 등록은 이 케이스의 검증 대상이 아니다. **로컬 실연동**은 [calendar-e2e-local.md](./calendar-e2e-local.md) 를 따른다 (CALENDAR-CORE-xx 와 E2E-Axx 매핑 포함).
