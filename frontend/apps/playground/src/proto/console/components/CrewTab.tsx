@@ -62,7 +62,10 @@ export function CrewTab({
   grouping = true,
   recruitment,
   onGoSchedule,
+  defaultMeetingCount = 0,
 }: {
+  /** 기본반에 이미 있는 회차 수 — 반 편성안이 기본반 시각을 정해도 이 회차는 옮기지 않아서, 적용 확인에서 알린다 */
+  defaultMeetingCount?: number;
   /** 일정 탭으로 — 반 편성안을 적용한 뒤 회차를 만들러 간다 */
   onGoSchedule?: () => void;
   /** 이 스터디의 모집 지역 — 반 편성안의 반 시간대 후보 */
@@ -160,7 +163,7 @@ export function CrewTab({
   // 시각이 없는 기본반은 후보 반이 아니다 — 편성안이 반 하나를 맡겨 시각을 정한다
   const unscheduledDefault =
     defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
-      ? { id: defaultClass.id, title: classLabel(defaultClass) }
+      ? { id: defaultClass.id, title: classLabel(defaultClass), meetingCount: defaultMeetingCount }
       : undefined;
   const suggestZones = classZones(
     recruitment ?? { mode: 'unset', zones: [] },

@@ -93,8 +93,8 @@ export function ClassSuggestDialog({
   takenTitles: string[];
   /** 반 시간대 후보 */
   zones: string[];
-  /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다 */
-  unscheduledDefault?: { id: string; title: string };
+  /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다. `meetingCount` 는 그 반에 이미 있는 회차 수 */
+  unscheduledDefault?: { id: string; title: string; meetingCount: number };
   onApply: (plan: SuggestPlan) => void;
 }) {
   const now = useMemo(() => new Date(), []);
@@ -614,6 +614,12 @@ export function ClassSuggestDialog({
               })}
             {unplaced.length > 0 && (
               <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
+            )}
+            {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
+              <li className='type-body-sm text-fg-muted'>
+                {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
+                맞추려면 일정 탭에서 고쳐 주세요.
+              </li>
             )}
           </ul>
         )}

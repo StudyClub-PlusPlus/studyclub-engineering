@@ -202,9 +202,9 @@ function titleMaker(taken: readonly string[]) {
  *    참여 가능한 반이 아직 없는 크루가 가장 많이 참여할 수 있는 후보부터
  * 3. 참여 가능한 반이 적은 크루부터, 참여 가능한 반 중 인원이 가장 적은 반에 배정한다
  * 4. 참여 가능한 반이 없는 크루는 가까운 반에 배정한다 — 시간이 안 맞아도 배정하고, 화면에 「시간 확인 필요」를 단다. 반을 더 만들지 않는다
- * 5. 반 개수가 자동이면 5명 미만인 새 반을 없애고 그 크루를 다시 배정한다
+ * 5. 반 개수가 자동이면 5명 미만인 새 반을 없애고 그 크루를 다시 배정한다 — 기본반에 시각이 없으면 마지막 새 반 하나는 남긴다
  * 6. 반끼리 인원 차이가 2명 이상이면 두 반에 모두 참여할 수 있는 크루를 큰 반에서 작은 반으로 옮긴다
- * 7. 기본반에 시각이 없으면 새 반 중 주에서 가장 이른 반(요일 → 시각 → 인원 많은 반)을 기본반이 맡는다
+ * 7. 기본반에 시각이 없으면 새 반 중 주에서 가장 이른 반(월요일부터 요일 → 시각 → 인원 많은 반)을 기본반이 맡는다
  */
 export function suggestClasses(input: {
   crew: readonly SuggestCrew[];
@@ -359,6 +359,8 @@ export function suggestClasses(input: {
         .filter((cls) => !cls.existingId && size(cls.key) < MIN_CLASS_SIZE)
         .sort((a, b) => size(a.key) - size(b.key))[0];
       if (!removable) break;
+      // 마지막 새 반은 7단계에서 기본반이 맡는다 — 기본반은 지울 수 없어 없애도 반 수가 줄지 않고, 그 크루만 맞지 않는 반으로 밀린다
+      if (input.unscheduledDefault && live.filter((cls) => !cls.existingId).length === 1) break;
       const members = withDays.filter((c) => placement[c.id] === removable.key);
       live = live.filter((cls) => cls.key !== removable.key);
       for (const c of members) {
@@ -386,21 +388,21 @@ export function suggestClasses(input: {
 
   // 7. 기본반은 지울 수 없다 — 시각 없이 비워 두면 일정도 크루도 없는 반이 남으므로 새 반 하나를 맡긴다
   const def = input.unscheduledDefault;
-  const first = live
+  const earliest = live
     .filter((cls) => !cls.existingId)
     .sort((a, b) => a.days[0]! - b.days[0]! || a.time.localeCompare(b.time) || size(b.key) - size(a.key))[0];
-  if (def && first) {
+  if (def && earliest) {
     const key = `existing-${def.id}`;
-    for (const [id, k] of Object.entries(placement)) if (k === first.key) placement[id] = key;
-    const taken: DraftClass = {
-      ...first,
+    for (const [id, k] of Object.entries(placement)) if (k === earliest.key) placement[id] = key;
+    const defaultSlot: DraftClass = {
+      ...earliest,
       key,
       existingId: def.id,
       isDefault: true,
       setsSchedule: true,
       title: def.title,
     };
-    live = [taken, ...live.filter((cls) => cls !== first)];
+    live = [defaultSlot, ...live.filter((cls) => cls !== earliest)];
   }
 
   // 남은 새 반에 임시 이름 — A반부터 차례로

@@ -313,3 +313,36 @@ test('시각이 없는 기본반 — 새 반이 없으면 편성안에 들지 �
     ['a'],
   );
 });
+
+test('시각이 없는 기본반 — 자동 개수여도 기본반이 맡을 마지막 새 반은 5명 미만이라고 없애지 않는다', () => {
+  // A반(월)에 맞지 않는 토요일 4명 — 그 새 반을 없애면 기본반은 비고, 토요일 크루는 월요일 A반으로 밀린다
+  const r = run([...crew('m', 4, ['mon']), ...crew('s', 4, ['sat'])], {
+    unscheduledDefault: { id: 'g0', title: '목요일반' },
+    existing: [{ id: 'a', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount: 6 }],
+    takenTitles: ['목요일반', 'A반'],
+  });
+  assert.deepEqual(
+    r.classes.map((c) => [c.key, c.days, c.time, !!c.setsSchedule]),
+    [
+      ['existing-g0', [5], '10:00', true],
+      ['existing-a', [0], '20:00', false],
+    ],
+  );
+  assert.deepEqual(sizes(r), [4, 10]);
+});
+
+test('시각이 없는 기본반 — 요일이 같으면 시각이 이른 반을 맡는다(인원보다 시각이 먼저)', () => {
+  const r = run(
+    [...crew('k', 7, ['mon'], 'Asia/Karachi'), ...crew('y', 3, ['mon'], 'Australia/Sydney'), ...crew('s', 2, ['mon'])],
+    { unscheduledDefault: { id: 'g0', title: '목요일반' }, count: 2 },
+  );
+  // 월 18:00 KST 반은 시드니 · 서울 크루, 월 22:00 KST 반은 카라치 크루 — 인원이 많은 22:00 반이 아니라 18:00 반을 맡는다
+  assert.deepEqual(
+    r.classes.map((c) => [c.key, c.title, c.days, c.time]),
+    [
+      ['existing-g0', '목요일반', [0], '18:00'],
+      ['new-0', 'A반', [0], '22:00'],
+    ],
+  );
+  assert.deepEqual(sizes(r), [5, 7]);
+});
