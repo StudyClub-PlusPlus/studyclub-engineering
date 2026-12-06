@@ -6,7 +6,7 @@
   - 01-planning/_registry/policies/POL-0002-study-status.md (「`END_AT` 은 상태를 바꾸지 않는다」) — 됨 (2026-12-06)
   - 01-planning/_registry/policies/POL-0013-web-notification.md N06 행 (「`COMPLETED` 가 되면 N06」) — 그대로 맞다 (2026-12-06, 완료 = 완주)
   - 01-planning/stories/crew-joined-studies/PRD.md — 고칠 것 없음 (2026-12-06, 완료 = 완주)
-  - 2026-12-06 개정 「완료가 곧 완주」 — POL-0002 · specs/study-participant · ERD STUDY_PARTICIPANT 됨. 결석 0회 계산(PR #597)은 머지하지 않는다
+  - 2026-12-06 개정 「완료가 곧 완주」 — POL-0002 됨. specs · ERD · 도메인 이벤트 스펙 · prober 케이스는 도율님 후속 PR. 결석 0회 계산(PR #597)은 닫는다
 공유: 공유전
 ---
 

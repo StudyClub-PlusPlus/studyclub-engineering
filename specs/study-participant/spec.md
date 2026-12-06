@@ -2,8 +2,7 @@
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md)
-> 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로 (ZAPP #193, 기획 결정은 PR #591 코멘트)
-> 갱신: 2026-12-06 — 완료(`COMPLETED`)가 곧 완주다. 결석 0회 계산을 없앤다 ([완료와 완주](#완료와-완주), PR #597 세은님 코멘트)
+> 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로. 완주는 저장하지 않고 계산한다 (ZAPP #193, 기획 결정은 PR #591 코멘트)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-10-07
 > 상태: 구현완료 (2026-10-20)
@@ -177,10 +176,14 @@
 ### 완료와 완주
 
 - **완료(`COMPLETED`)**: 스터디가 종료될 때까지 참여를 중단하지 않고 남은 사람이다. 참여 상태로 저장한다
-- **완주**: 완료(`COMPLETED`)한 사람이 곧 완주다. 일반 스터디 · 클럽 모두 출석으로 따로 판정하지 않는다 (2026-12-06 개정)
-- 결석 때문에 완주로 보면 안 되는 사람은 캡틴이 끝나기 전에 참여 중단(`WITHDRAWN`)으로 처리한다
-- 그래서 내 스터디룸의 「완주」 배지와 신청자 이력의 지난 완주 횟수(`findHistoriesByAccountIds`)는 `COMPLETED` 를 그대로 센다
-- 12/5 에는 일반 스터디만 「결석 0회 = 완주」로 계산하기로 했다가 되돌렸다. 킥오프 · 종료일 뒤 회차 같은 예외가 계속 생기고, 결석이 한 번 있어도 끝까지 참여한 사람을 완주로 보이지 못했기 때문이다 (PR #597 은 머지하지 않는다)
+- **완주**: 완료한 사람 가운데 아래 조건을 채운 사람이다. 저장하지 않고 백엔드가 계산해 응답에 담는다. 프론트는 받은 값을 보여 주기만 한다
+  - 일반 스터디: 결석(`ABSENT`)이 0번이다. 지각(`LATE`) · 휴가(`EXCUSED`)는 결석으로 보지 않는다
+  - 클럽: 조건 없이 완료한 사람 전원이다 (제명되지 않은 사람은 모두 완주)
+- 둘을 나누는 이유: 상태가 완주 하나뿐이면 결석이 있는 참여자를 넘길 상태가 없다
+- 완주를 계산으로 두는 이유: 완료한 네비게이터가 끝난 뒤에도 출석을 고칠 수 있어서, 저장해 두면 출석을 고친 뒤 값이 틀어진다
+- 운영 규칙: 회차를 만들 때 출석 행이 `ABSENT` 로 미리 생기므로 체크하지 않은 회차는 결석으로 남는다. 그래서 「미팅이 끝나면 캡틴이 출석을 모두 체크한다」를 운영 규칙으로 둔다. 데이터 구조는 바꾸지 않는다
+
+완주 계산은 아직 없다(아래 「미확정」). 그때까지 내 스터디룸의 「완주」 배지와 신청자 이력의 지난 완주 횟수(`findHistoriesByAccountIds`)는 `COMPLETED` 를 그대로 센다.
 
 ### 상태별 결과
 
@@ -240,7 +243,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 | 목록 인원(`currentApplicants`) · 백오피스 인원 정렬 | 센다 ([study-recruit-status](../study-recruit-status/spec.md)) | `countCrewByStudyIds` · `CREW_COUNT` |
 | 모집 판정 · 신청 정원 | 세지 않는다 (결정 D4-A) | `countCapacityHoldersByStudyIds` · 신청은 `countByStudyIdAndStatusAndParticipantRoleIn(ACTIVE)` |
 | 공지 받는 사람 · 발표자 후보 · 발표 신청 · 새 회차 출석 행 | 들지 않는다. 진행 중인 반의 명부다(발표 신청은 `403`) | `StudyCaptainGuard.ROSTER_STATUSES` |
-| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 간다. 완료한 사람 모두에게 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다 — 완료가 곧 완주다 (2026-12-06 개정). 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
+| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 간다. 지금은 완료한 사람 모두에게 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다 — 완료와 완주를 나눠 보이는 일은 따로 한다(아래 「미확정」). 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
 | 회원 탈퇴 운영 알림의 스터디 목록 | 든다. 완료해도 디스코드 스터디 role 이 남기 때문이다(캡틴이 직접 회수한다) | `AccountDeletionService` ([ops-alerts](../ops-alerts/spec.md)) |
 
 끝난 스터디는 신청을 받지 않는다(목록 · 상세 `canApply = false`, 신청 제출은 위 표처럼 `409` 또는 `404`). 완료로 `ACTIVE` 가 줄면 정원이 다시 비고, 신청서 없는 완료 행이 신청으로 되살아나기 때문이다 ([study-application](../study-application/spec.md) 신청 제출 1).
@@ -278,7 +281,8 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 ## 미확정
 
 - 이 PR 밖에서 할 일 — 세은님이 ZAPP 이슈로 만들어 #193 에 잇는다 (2026-12-05)
-  - ~~완주 계산 · 내 스터디 화면에 완료와 완주를 나눠 표시하기~~ — 2026-12-06 개정으로 필요 없다 (완료 = 완주)
+  - 완주 계산을 백엔드에 넣고 응답에 담기. 대상은 내 스터디 배지와 신청자의 지난 완주 횟수(`findHistoriesByAccountIds` 는 지금 `COMPLETED` 를 그대로 센다)
+  - 내 스터디 화면에 완료와 완주를 나눠 표시하기. crew-joined-studies PRD 도 같이 고친다
   - 백오피스에 스터디 종료일 입력 칸과 「운영 종료」 버튼 추가
   - 미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다
   - 끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다
