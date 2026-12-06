@@ -2,7 +2,7 @@
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md)
-> 갱신: 2026-12-06 — 참여 상태 쉬는 중(`PAUSED`)을 없앴다. 남은 행은 [`V77`](#남은-쉬는-중-행--v77) 이 바꾼다 (ZAPP #200)
+> 갱신: 2026-12-06 — 참여 상태 쉬는 중(`PAUSED`)을 없앴다. 남은 행은 [`V76`](#남은-쉬는-중-행--v76) 이 바꾼다 (ZAPP #200)
 > 갱신: 2026-12-06 — 운영 종료(`CLOSED`)는 늘 명부가 완료된 뒤다: 백오피스 「운영 종료」는 종료(`ENDED`)된 최신 기수만 닫고, 닫기 전에 완료 전환을 한 번 돌린다. 「`ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부」 항목을 해소했다 (ZAPP #196, [study 스펙 「운영 종료」](../study/spec.md#스터디-운영-종료))
 > 갱신: 2026-12-06 — [완료와 완주](#완료와-완주): 완료(`COMPLETED`)가 곧 완주다. 12-05 의 「일반 스터디는 결석 0회면 완주」를 거둔다 (ZAPP #194, 기획 결정은 [PR #597 코멘트](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/597#issuecomment-7456074621))
 > 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로. 완주는 저장하지 않고 계산한다 (ZAPP #193, 기획 결정은 PR #591 코멘트)
@@ -232,9 +232,9 @@
 
 stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다. 2026-12-06 stage 에는 대상 행이 없었고, 종료일이 지난 `OPEN` 스터디 3개(명부 없음)는 배포 직후 스케줄러가 `ENDED` 로 저장했다. 같은 날 테스트 스터디의 종료일을 당겨 확인한 결과, 1분 안에 `ENDED` 로 저장되고 `ACTIVE` · `PAUSED` 는 `COMPLETED`, `WITHDRAWN` 은 그대로였다. 종료일이 지난 `CLOSED` 스터디는 상태도 명부도 바뀌지 않았다.
 
-### 남은 쉬는 중 행 — `V77`
+### 남은 쉬는 중 행 — `V76`
 
-쉬는 중(`PAUSED`)은 2026-12-06 에 없앴다 (ZAPP #200). 그 상태로 바꾸는 기능이 없었고, 회차 하나의 부재는 출석의 휴가(`EXCUSED`)로 적는다. 값을 지운 뒤 `PAUSED` 행이 남으면 엔티티를 읽을 때 실패하므로, 배포할 때 Flyway `V77__clear_paused_participants.sql` 이 남은 행을 바꾼다.
+쉬는 중(`PAUSED`)은 2026-12-06 에 없앴다 (ZAPP #200). 그 상태로 바꾸는 기능이 없었고, 회차 하나의 부재는 출석의 휴가(`EXCUSED`)로 적는다. 값을 지운 뒤 `PAUSED` 행이 남으면 엔티티를 읽을 때 실패하므로, 배포할 때 Flyway `V76__clear_paused_participants.sql` 이 남은 행을 바꾼다.
 
 - 끝난 스터디(`V75` 와 같은 조건: `ENDED` 이거나, `OPEN` · `ONGOING` 인데 `END_AT` 이 지났다)의 행은 `COMPLETED`
 - 나머지(진행 중 · 작성 중 · 운영 종료)는 `ACTIVE`. 운영 종료(`CLOSED`)의 `ACTIVE` 행이 그대로 남는 것과 같다
@@ -265,7 +265,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 |---|---|---|
 | 일반 스터디는 어떻게 끝나나 | 종료(`ENDED`)는 자동이다 — 백오피스에서 넣은 종료일이 지나면 끝난다. 운영 종료(`CLOSED`)는 수동이다 — 백오피스 스터디 상세의 「운영 종료」 버튼으로 끝낸다. 종료(`ENDED`)된 최신 기수만 누를 수 있다. 종료일 입력 칸과 버튼은 2026-12-06 에 생겼다 (ZAPP #195 · #196) | `Study.endIfDue` · `Study.closeBlockedReason` |
 | 운영 종료(`CLOSED`)도 완료인가 | 아니다. 참여 상태는 스터디가 `ENDED` 로 바뀔 때만 완료로 바뀐다 | `findStudyIdsToComplete` · 전환 서비스 2 |
-| 쉬는 중(`PAUSED`)도 넘기나 | 넘겼다가 2026-12-06 에 `PAUSED` 를 없앴다. 남은 행은 `V77` 이 바꾼다 (ZAPP #200) | `StudyParticipant.COMPLETABLE_STATUSES` · `V77` |
+| 쉬는 중(`PAUSED`)도 넘기나 | 넘겼다가 2026-12-06 에 `PAUSED` 를 없앴다. 남은 행은 `V76` 이 바꾼다 (ZAPP #200) | `StudyParticipant.COMPLETABLE_STATUSES` · `V76` |
 | 디스코드 스터디 role 을 회수하나 | 회수하지 않는다. 캡틴이 직접 회수하는 지금 방식을 유지한다 | — |
 | 완료한 네비게이터가 출석을 고치나 | 일단 허용한다 | `StudyCaptainGuard.NAVIGATOR_STATUSES` |
 | 누가 완주인가 | 완료가 곧 완주다. 결석 때문에 완주로 보면 안 되는 사람은 캡틴이 끝나기 전에 참여 중단으로 처리한다 (2026-12-06 개정, 12-05 에는 일반 스터디만 결석 0회였다) | `MyStudyQueryService.relation` · `findHistoriesByAccountIds` |
@@ -278,7 +278,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 - 단위 `StudyTest.endIfDue`: 종료일이 지난 `OPEN` · `ONGOING` 만 `ENDED` 가 된다. 종료일 전 · 종료일 없음 · `DRAFT` · `CLOSED` · 이미 `ENDED` 는 그대로
 - 통합 `StudyParticipantCompletionIntegrationTest`: 종료일이 지난 스터디가 `ENDED` 로 저장되고 `ACTIVE` 만 바뀌며 행마다 이벤트 1건(행위자 없음) · 나머지 상태 0건 · 두 번째 실행 0건 · `ENDED` 는 종료일 없이도 넘어감 · `CLOSED` 는 종료일이 지나도 후보가 아니고 그대로 · 명부가 빈 스터디도 `ENDED` 로 저장 · 끝나지 않은 스터디 · `DRAFT` · 없는 스터디 0건 · 잠근 뒤 다시 판정
 - `StudyParticipantCompletionSchedulerTest`: 한 스터디가 실패해도 다음 후보를 처리한다
-- MySQL `PausedParticipantMigrationIntegrationTest`: `V77` 이 끝난 스터디(`ENDED` · 종료일이 지난 `OPEN` · `ONGOING`)의 `PAUSED` 는 `COMPLETED`, 나머지(종료일 전 · 종료일 없음 · `CLOSED` · `DRAFT`)는 `ACTIVE` 로 바꾸고 다른 상태 · `LEFT_AT` · `UPDATED_AT` 은 그대로 둔다. `PAUSED` 행이 없으면 아무것도 바꾸지 않는다. `UPDATE … JOIN` · `UTC_TIMESTAMP` 때문에 H2 로는 돌지 않아, 빈 MySQL 을 `MIGRATION_TEST_DB_URL` 로 줄 때만 돈다. 테스트가 그 DB 를 비우므로 DB 이름이 `_migration_test` 로 끝나지 않으면 바로 실패한다
+- MySQL `PausedParticipantMigrationIntegrationTest`: `V76` 이 끝난 스터디(`ENDED` · 종료일이 지난 `OPEN` · `ONGOING`)의 `PAUSED` 는 `COMPLETED`, 나머지(종료일 전 · 종료일 없음 · `CLOSED` · `DRAFT`)는 `ACTIVE` 로 바꾸고 다른 상태 · `LEFT_AT` · `UPDATED_AT` 은 그대로 둔다. `PAUSED` 행이 없으면 아무것도 바꾸지 않는다. `UPDATE … JOIN` · `UTC_TIMESTAMP` 때문에 H2 로는 돌지 않아, 빈 MySQL 을 `MIGRATION_TEST_DB_URL` 로 줄 때만 돈다. 테스트가 그 DB 를 비우므로 DB 이름이 `_migration_test` 로 끝나지 않으면 바로 실패한다
 - 통합 `CompletedParticipantReadPathIntegrationTest`: 완료한 크루가 일정 · 출석부 · 회고 상태를 본다(200) · 완료한 네비게이터가 일정 편집 권한(`canEdit`)을 지키고 출석을 저장한다(회차 자체는 끝난 스터디라 409 — [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일)) · 참여를 중단한 사람은 끝난 스터디의 일정도 여전히 403 · 완료자는 발표자 후보에 없고 발표 신청은 끝난 스터디라 409 · 완료한 네비게이터의 참여 중단은 409 · 백오피스 명단과 인원 · 목록 인원과 인원 정렬 · 모집 판정은 `ACTIVE` 만
 - `StudyApplicationSubmissionIntegrationTest.rejectsEndedStudy` · `StudyTest.canApply_endedStudy`: 끝난 스터디는 신청할 수 없다
 - `AdminStudyQueryIntegrationTest.recruitmentMatchesDomain`: 백오피스 `RECRUITING` 필터가 `END_AT` 이 지난 `OPEN` 을 엔티티 판정처럼 모집 마감으로 본다
@@ -296,7 +296,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
   - ~~미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다~~ → 됨 (ZAPP #197, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
   - ~~끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다~~ → 됨 (ZAPP #198, 같은 결정 15)
   - ~~종료일 늦추기는 진행 중인 스터디에서만 허용~~ 됐다 (ZAPP #199) — 끝난 스터디는 종료일을 바꿀 수 없어(`409 STUDY_ENDED`) 완료 행을 `ACTIVE` 로 되돌릴 일이 생기지 않는다 ([study 스펙 「종료일」](../study/spec.md#종료일-2026-12-06-zapp-195--199))
-  - ~~`PAUSED` 제거 (스펙 · ERD · 코드)~~ → 됨 (ZAPP #200, [`V77`](#남은-쉬는-중-행--v77))
+  - ~~`PAUSED` 제거 (스펙 · ERD · 코드)~~ → 됨 (ZAPP #200, [`V76`](#남은-쉬는-중-행--v76))
 - ~~[NEEDS CLARIFICATION] `ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부 — 명부가 `ACTIVE` 로 남는다. 끝난 스터디라 참여 중단도 `409` 로 막혀서, 내 스터디룸에서 「참여 중」으로 보이고 디스코드 연결 해제와 백오피스 「참여 중」 집계에 계속 걸린다. 「운영 종료」 버튼을 만들 때 함께 정한다~~ → 해소 (2026-12-06, ZAPP #196). **앞으로는 생기지 않는다**: 「운영 종료」 버튼은 종료(`ENDED`)로 저장된 기수만 닫고, 닫기 전에 같은 트랜잭션에서 완료 전환을 한 번 돌린다. 그래서 새로 생기는 `CLOSED` 는 늘 명부가 완료된 뒤다. **옛 데이터는 따로 고치지 않는다**: 2026-12-06 stage 의 `CLOSED` 스터디 72개는 모두 명부가 없었다. 운영(prod) 데이터는 확인하지 못했다. 명부가 `ACTIVE` 로 남은 옛 `CLOSED` 가 있으면 이 PR 밖에서 손으로 정리한다
 - [NEEDS CLARIFICATION] 끝난 뒤에 완주를 거두는 방법 — 종료일이 지나면 참여 중단이 막히고 완료 행은 반 · 역할도 고칠 수 없어서, 결석을 늦게 알아챈 사람을 완주에서 뺄 길이 없다. 지금은 캡틴이 종료일 전에 처리하는 운영 규칙으로만 막는다
 - ~~알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다~~ → 끝난 스터디는 회차 수정을 명부를 보기 전에 409 `STUDY_ENDED` 로 막아 이 `400` 이 나지 않는다 (2026-12-06, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))

@@ -16,9 +16,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * V77 이 남은 쉬는 중(PAUSED) 행을 바꾸는지 본다.
+ * V76 이 남은 쉬는 중(PAUSED) 행을 바꾸는지 본다.
  *
- * <p>V77 은 MySQL 전용 SQL(UPDATE … JOIN, UTC_TIMESTAMP)이라 H2 로는 돌지 않는다. 빈 MySQL 8 DB 를 {@code
+ * <p>V76 은 MySQL 전용 SQL(UPDATE … JOIN, UTC_TIMESTAMP)이라 H2 로는 돌지 않는다. 빈 MySQL 8 DB 를 {@code
  * MIGRATION_TEST_DB_URL} · {@code MIGRATION_TEST_DB_USERNAME} · {@code MIGRATION_TEST_DB_PASSWORD}
  * 로 주면 돈다. 그 DB 는 테스트마다 비우므로, 다른 DB 를 잘못 가리켜 지우지 않게 DB 이름이 {@code _migration_test} 로 끝날 때만 돈다.
  */
@@ -47,9 +47,9 @@ class PausedParticipantMigrationIntegrationTest {
                             + " _migration_test, because the test drops every table in it: "
                             + schema);
         }
-        Flyway beforeV77 = flyway("75");
-        beforeV77.clean();
-        beforeV77.migrate();
+        Flyway beforeV76 = flyway("75");
+        beforeV76.clean();
+        beforeV76.migrate();
     }
 
     @Test
@@ -71,7 +71,7 @@ class PausedParticipantMigrationIntegrationTest {
         insertParticipant(42, 4, "DELETED");
         List<Map<String, Object>> untouchedBefore = snapshot("ID NOT IN (10,20,30,40,50,60,70)");
 
-        flyway("77").migrate();
+        flyway("76").migrate();
 
         assertThat(statusById())
                 .containsEntry(10L, "COMPLETED")
@@ -101,7 +101,7 @@ class PausedParticipantMigrationIntegrationTest {
         insertParticipant(22, 2, "WITHDRAWN");
         List<Map<String, Object>> before = snapshot("1 = 1");
 
-        flyway("77").migrate();
+        flyway("76").migrate();
 
         assertThat(snapshot("1 = 1")).isEqualTo(before);
     }

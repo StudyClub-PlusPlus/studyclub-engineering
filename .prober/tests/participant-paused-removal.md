@@ -1,8 +1,8 @@
 # 참여 상태 쉬는 중(PAUSED) 제거 (ZAPP #200)
 
-대상: stage (`backend-develop` · `back-office-front-develop` · `core-front-develop`). 스펙 [study-participant 「남은 쉬는 중 행」](../../specs/study-participant/spec.md#남은-쉬는-중-행--v77) · [study-notice](../../specs/study-notice/spec.md) · 정책 [POL-0010](../../01-planning/_registry/policies/POL-0010-study-notice.md). 스테이지의 테스트 계정만 쓴다. 담당 캡틴 계정 하나와, 같은 반의 네비게이터 · 크루 계정 하나씩으로 한다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
+대상: stage (`backend-develop` · `back-office-front-develop` · `core-front-develop`). 스펙 [study-participant 「남은 쉬는 중 행」](../../specs/study-participant/spec.md#남은-쉬는-중-행--v76) · [study-notice](../../specs/study-notice/spec.md) · 정책 [POL-0010](../../01-planning/_registry/policies/POL-0010-study-notice.md). 스테이지의 테스트 계정만 쓴다. 담당 캡틴 계정 하나와, 같은 반의 네비게이터 · 크루 계정 하나씩으로 한다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
 
-준비: 참여 중(`ACTIVE`)인 네비게이터 · 크루가 있는 진행 중인 테스트 스터디 하나. 스테이지는 Flyway 를 끄고 있어 `V77` 이 돌지 않는다. 배포 전에 `SELECT COUNT(*) FROM STUDY_PARTICIPANT WHERE STATUS = 'PAUSED'` 가 0 인지 본다(2026-12-06 에는 0). 0 이 아니면 `V77` 의 두 UPDATE 를 DB 권한자가 먼저 돌린다.
+준비: 참여 중(`ACTIVE`)인 네비게이터 · 크루가 있는 진행 중인 테스트 스터디 하나. 스테이지는 Flyway 를 끄고 있어 `V76` 이 돌지 않는다. 배포 전에 `SELECT COUNT(*) FROM STUDY_PARTICIPANT WHERE STATUS = 'PAUSED'` 가 0 인지 본다(2026-12-06 에는 0). 0 이 아니면 `V76` 의 두 UPDATE 를 DB 권한자가 먼저 돌린다.
 
 | ID | 절차 | 기대 결과 |
 |---|---|---|
