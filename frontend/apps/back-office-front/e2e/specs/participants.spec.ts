@@ -104,6 +104,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 async function mockParticipants(
   context: BrowserContext,
   onSave?: (route: Route, response: ReturnType<typeof participants>) => Promise<void>,
+  detail = study,
 ) {
   const response = participants();
   const writes: unknown[] = [];
@@ -162,7 +163,7 @@ async function mockParticipants(
       await route.fulfill({ status: 204 });
       return;
     }
-    await route.fulfill({ json: study });
+    await route.fulfill({ json: detail });
   });
   return writes;
 }
@@ -328,4 +329,252 @@ test('응답 유실 후 재조회로 저장이 확인되면 불필요한 변경�
   await expect(page.getByRole('button', { name: SAVE })).toBeDisabled();
   await expect(page.getByRole('combobox', { name: '김크루 반' })).toHaveValue('3');
   await expect(page.getByRole('button', { name: '변경 취소', exact: true })).toHaveCount(0);
+});
+
+test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다', async ({ page, context }) => {
+  const writes = await mockParticipants(context, undefined, {
+    ...study,
+    status: 'ENDED',
+    recruitStatus: 'RECRUIT_CLOSED',
+  });
+  await page.goto('/studies/20?tab=crew');
+  await page.getByRole('checkbox', { name: '김크루 선택' }).check();
+  await page.getByRole('combobox', { name: '바꿀 반' }).selectOption('3');
+  const save = page.getByRole('button', { name: '변경 1명 저장' });
+  await expect(save).toBeEnabled();
+
+  const copy = page.getByRole('button', { name: '스터디 복제' });
+  const confirmation = page.getByRole('dialog', { name: '변경을 취소하고 이동' });
+  await copy.click();
+  await confirmation.getByRole('button', { name: '계속 편집' }).click();
+  await expect(save).toBeEnabled();
+  await expect(page.getByRole('dialog', { name: '스터디 복제' })).toHaveCount(0);
+
+  await copy.click();
+  await confirmation.getByRole('button', { name: '변경 취소 후 이동' }).click();
+  const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
+  await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: '신청자' }).click();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+for (const tab of ['info', 'form'] as const) {
+  test(`종료된 일반 스터디 복제는 ${tab} 탭의 미저장 입력을 보호한다`, async ({ page, context }) => {
+    await mockParticipants(context, undefined, { ...study, status: 'ENDED', recruitStatus: 'RECRUIT_CLOSED' });
+    await page.goto(`/studies/20?tab=${tab}`);
+    if (tab === 'form') await page.getByRole('button', { name: '질문 추가', exact: true }).click();
+    const input = page.getByRole('textbox', { name: tab === 'info' ? '상세 설명' : '질문 제목', exact: true });
+    await input.fill('저장 전 내용');
+    const copy = page.getByRole('button', { name: '스터디 복제' });
+    const confirmation = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' });
+    const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
+    await copy.click();
+    await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
+    if (tab === 'form') await page.getByRole('button', { name: '질문 1 수정' }).click();
+    await expect(input).toHaveValue('저장 전 내용');
+    await expect(copyDialog).toHaveCount(0);
+
+    await copy.click();
+    await confirmation.getByRole('button', { name: '저장하지 않고 나가기' }).click();
+    await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+    await page.keyboard.press('Escape');
+    if (tab === 'info') await expect(input).toHaveValue('');
+    else await expect(page.getByRole('region', { name: '질문 1', exact: true })).toHaveCount(0);
+  });
+}
+
+test('운영 종료(CLOSED) 원본 재조회 후에도 복제 창의 입력을 유지하고 다시 열면 최신 원본을 사용한다', async ({
+  page,
+  context,
+}) => {
+  const detail = { ...study, status: 'CLOSED' as const, recruitStatus: 'RECRUIT_CLOSED' as const };
+  await mockParticipants(context, undefined, detail);
+  await page.goto('/studies/20?tab=info');
+  const copy = page.getByRole('button', { name: '스터디 복제' });
+  const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  await copy.click();
+  await title.fill('작성 중인 새 제목');
+  detail.title = '다시 조회한 원본 제목';
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator('h1')).toHaveText(detail.title);
+  await expect(title).toHaveValue('작성 중인 새 제목');
+  await page.keyboard.press('Escape');
+  await copy.click();
+  await expect(title).toHaveValue(detail.title);
+});
+
+test('정보 탭 복제 확인 중 재조회되어도 머물기를 선택하면 미저장 설명을 유지한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'ENDED' as const };
+  await mockParticipants(context, undefined, detail);
+  await page.goto('/studies/20?tab=info');
+  const description = page.getByRole('textbox', { name: '상세 설명', exact: true });
+  await description.fill('저장 전 설명');
+  await page.getByRole('button', { name: '스터디 복제' }).click();
+  const confirmation = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' });
+  await expect(confirmation).toBeVisible();
+  detail.title = '재조회한 원본 제목';
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator('h1')).toHaveText(detail.title);
+  await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
+  await expect(description).toHaveValue('저장 전 설명');
+  await expect(page.getByRole('textbox', { name: '제목', exact: true })).toHaveValue(detail.title);
+  await expect(page.getByRole('button', { name: '저장', exact: true })).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('정보 저장 후 복제 창은 재조회 실패 시 저장한 설명을, 재조회 성공 시 최신 설명을 표시한다', async ({
+  page,
+  context,
+}) => {
+  const detail = { ...study, status: 'ENDED' as const, recruitDeadlineAt: '2030-10-01T14:59:59Z' };
+  await mockParticipants(context, undefined, detail);
+  let patches = 0;
+  let available = false;
+  await context.route('**/api/admin/studies/20?*', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON()).toMatchObject({ description: '저장한 설명' });
+      patches++;
+      return route.fulfill({ status: 204 });
+    }
+    if (route.request().method() === 'GET' && patches) {
+      return available
+        ? route.fulfill({ json: { ...detail, description: '서버의 최신 설명' } })
+        : route.fulfill({ status: 503, json: { errorMessage: '일시적 조회 실패' } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/studies/20?tab=info');
+  const description = page.getByRole('textbox', { name: '상세 설명', exact: true });
+  await description.fill('저장한 설명');
+  const save = page.getByRole('button', { name: '저장', exact: true });
+  await save.click();
+  await expect(page.getByText('저장되었습니다.', { exact: true })).toBeVisible();
+  const refreshError = page.getByRole('alert').filter({ hasText: '최신 정보를 불러오지 못했습니다.' });
+  await expect(refreshError).toBeVisible();
+  await expect(description).toHaveValue('저장한 설명');
+  await expect(save).toBeDisabled();
+  const copy = page.getByRole('button', { name: '스터디 복제' });
+  const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+  const copiedDescription = dialog.getByRole('textbox', { name: '상세 설명', exact: true });
+  await copy.click();
+  await expect(copiedDescription).toHaveValue('저장한 설명');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  available = true;
+  await page.getByRole('button', { name: '다시 조회', exact: true }).click();
+  await expect(description).toHaveValue('서버의 최신 설명');
+  await expect(refreshError).toHaveCount(0);
+  await copy.click();
+  await expect(copiedDescription).toHaveValue('서버의 최신 설명');
+  expect(patches).toBe(1);
+});
+
+for (const action of ['제거', '교체'] as const) {
+  test(`썸네일 ${action} 저장 후 상세 재조회가 실패해도 복제 창에 반영한다`, async ({ page, context }) => {
+    const oldUrl = '/test-images/old.png';
+    const newUrl = '/test-images/new.png';
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jGZkAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await context.route('**/test-images/*.png', (route) => route.fulfill({ contentType: 'image/png', body: png }));
+    await mockParticipants(context, undefined, {
+      ...study,
+      status: 'ENDED',
+      thumbnailUrl: oldUrl,
+      recruitDeadlineAt: '2030-10-01T14:59:59Z',
+    });
+    let saved = false;
+    await context.route('**/api/admin/studies/20?*', async (route) => {
+      if (route.request().method() === 'PATCH') {
+        expect(route.request().postDataJSON()).toEqual({ thumbnailFileId: action === '제거' ? null : 42 });
+        saved = true;
+        return route.fulfill({ status: 204 });
+      }
+      if (saved && route.request().method() === 'GET') {
+        return route.fulfill({ status: 503, json: { errorMessage: '일시적 조회 실패' } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/studies/20?tab=info');
+    await expect(page.locator(`img[src="${oldUrl}"]`)).toBeVisible();
+    if (action === '제거') {
+      await page.getByRole('button', { name: '제거', exact: true }).click();
+    } else {
+      await context.route('**/api/admin/uploads/images', (route) =>
+        route.fulfill({ json: { fileId: 42, url: newUrl } }),
+      );
+      await page.getByLabel('썸네일 파일').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: png });
+      await expect(page.locator(`img[src="${newUrl}"]`)).toBeVisible();
+    }
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect(page.getByText('저장되었습니다.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: '최신 정보를 불러오지 못했습니다.' })).toBeVisible();
+    await page.getByRole('button', { name: '스터디 복제' }).click();
+    const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+    await expect(dialog.locator(`img[src="${oldUrl}"]`)).toHaveCount(0);
+    if (action === '제거') {
+      await expect(dialog.getByText(/^카테고리\s*기본값$/)).toBeVisible();
+    } else {
+      const preview = dialog.locator(`img[src="${newUrl}"]`);
+      await expect(preview).toBeVisible();
+      await expect.poll(() => preview.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+}
+
+test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 새 이미지로 다시 등록한다', async ({ page, context }) => {
+  const detail = { ...study, status: 'ENDED' as const, thumbnailUrl: '/first.png' };
+  await mockParticipants(context, undefined, detail);
+  const requests: Record<string, unknown>[] = [];
+  await context.route('**/api/admin/studies?*', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    if (route.request().method() === 'GET') return route.fulfill({ json: { items: [], total: 0 } });
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) {
+      return route.fulfill({
+        status: 409,
+        json: {
+          errorCode: 'STUDY_COPY_THUMBNAIL_CHANGED',
+          errorMessage: '원본 썸네일이 변경되었습니다.',
+        },
+      });
+    }
+    return route.fulfill({
+      status: 201,
+      headers: { Location: '/api/admin/studies/92', 'Access-Control-Expose-Headers': 'Location' },
+    });
+  });
+  await page.goto('/studies/20?tab=info');
+  await page.getByRole('button', { name: '스터디 복제' }).click();
+  const dialog = page.getByRole('dialog', { name: '스터디 복제' });
+  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  await title.fill('새 모집 제목');
+  await expect(dialog.getByRole('combobox', { name: '지난 스터디 불러오기' }).locator('option:checked')).toHaveText(
+    '백엔드 스터디 · #20',
+  );
+  await dialog.locator('#deadline').fill('2030-10-01');
+  detail.thumbnailUrl = '/second.png';
+  const submit = dialog.getByRole('button', { name: '미공개로 등록' });
+  await submit.click();
+  await expect(dialog.getByText('원본 썸네일이 변경되었습니다.')).toBeVisible();
+  await dialog.getByRole('button', { name: '원본 썸네일 다시 선택' }).click();
+  await expect(dialog.locator('img[src="/second.png"]')).toBeVisible();
+  await expect(title).toHaveValue('새 모집 제목');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await submit.click();
+  await expect(page).toHaveURL(/studies\/92/);
+  expect(requests.map((body) => body.expectedSourceThumbnailUrl)).toEqual(['/first.png', '/second.png']);
+  expect(requests[1]).toMatchObject({
+    title: '새 모집 제목',
+    recruitDeadline: '2030-10-01',
+    keepSourceThumbnail: true,
+  });
 });

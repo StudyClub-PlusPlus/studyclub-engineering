@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   apiStudyDetailSchema,
   emptyResponseSchema,
@@ -18,12 +20,29 @@ export function studyDetail(studyId: number) {
   return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, apiStudyDetailSchema);
 }
 
-export function createStudy(payload: StudyCreatePayload) {
-  return http('/api/admin/studies' + qs({ displayTimeZone: getDisplayTimeZone() }), emptyResponseSchema, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(payload),
-  });
+export function copySources(offset: number) {
+  return http(
+    '/api/admin/studies' + qs({ studyKind: 'STUDY', statuses: 'ENDED,CLOSED', offset, limit: 20 }),
+    z.object({ items: z.array(z.object({ studyId: z.number(), title: z.string() })), total: z.number() }),
+  );
+}
+
+export async function createStudy(payload: StudyCreatePayload) {
+  let location: string | null = null;
+  await http(
+    '/api/admin/studies' + qs({ displayTimeZone: getDisplayTimeZone() }),
+    emptyResponseSchema,
+    {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+    (response) => {
+      location = response.headers.get('Location');
+    },
+  );
+  const id = String(location).match(/\/api\/admin\/studies\/(\d+)$/)?.[1];
+  return id ? Number(id) : undefined;
 }
 
 export function updateStudy(studyId: number, payload: StudyUpdatePayload) {

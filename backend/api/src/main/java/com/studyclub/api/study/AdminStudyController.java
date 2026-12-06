@@ -83,6 +83,7 @@ public class AdminStudyController {
             @RequestParam(required = false) StudyCategory category,
             @RequestParam(required = false) StudyKind studyKind,
             @RequestParam(required = false) StudyStatus status,
+            @RequestParam(required = false) java.util.List<StudyStatus> statuses,
             @RequestParam(required = false) Long studyId,
             @RequestParam(required = false) StudyVisibility visibility,
             @RequestParam(required = false) RecruitStatus recruitStatus,
@@ -107,7 +108,8 @@ public class AdminStudyController {
                         sort,
                         keyword,
                         hasApplicationForm,
-                        recruitFilter),
+                        recruitFilter,
+                        statuses),
                 offset,
                 limit,
                 displayTimeZone(displayTimeZone, authentication));

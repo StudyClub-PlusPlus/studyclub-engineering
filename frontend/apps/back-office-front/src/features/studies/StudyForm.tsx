@@ -132,6 +132,13 @@ function ProgramField({
   onChange: (next: StudyFormValues) => void;
 }) {
   const [prefilling, setPrefilling] = useState(false);
+  const requestVersion = useRef(0);
+  useEffect(
+    () => () => {
+      requestVersion.current++;
+    },
+    [],
+  );
   // 등록 모달에서만 부른다 — 정보 탭에서는 고를 일이 없어 요청하지 않는다
   const { data: clubs = [], isLoading } = useClubPrograms(mode === 'create');
 
@@ -153,6 +160,7 @@ function ProgramField({
    * 동안에도 고른 것이 보여야 한다 — 값이 오면 덮어쓴다. 최신 기수를 못 읽어도 선택은 유효하다.
    */
   async function selectProgram(programId: string) {
+    const version = ++requestVersion.current;
     if (!programId) {
       onChange({ ...value, programId: '', programTitle: '' });
       return;
@@ -172,11 +180,11 @@ function ProgramField({
     setPrefilling(true);
     try {
       const latest = await studyDetail(club.latestStudyId);
-      onChange({ ...base, ...cohortDefaults(latest) });
+      if (version === requestVersion.current) onChange({ ...base, ...cohortDefaults(latest) });
     } catch {
       // 못 읽으면 빈 칸으로 둔다 — 운영자가 직접 적으면 되고, 등록을 막을 이유는 없다
     } finally {
-      setPrefilling(false);
+      if (version === requestVersion.current) setPrefilling(false);
     }
   }
 
@@ -185,7 +193,9 @@ function ProgramField({
       role='radio'
       selected={value.programMode === m}
       selectMode='single'
-      onClick={() =>
+      onClick={() => {
+        requestVersion.current++;
+        setPrefilling(false);
         // 모드를 옮기면 이전 모드의 선택을 들고 가지 않는다
         onChange({
           ...value,
@@ -193,8 +203,8 @@ function ProgramField({
           programId: '',
           programTitle: '',
           kind: m === 'existing' ? 'CLUB' : 'STUDY',
-        })
-      }
+        });
+      }}
       className='flex-1 justify-center'
     >
       {label}
@@ -280,7 +290,8 @@ function ThumbnailField({
   const thumb = useImageUpload({
     purpose: 'STUDY_THUMBNAIL',
     upload: uploadImage,
-    onUploaded: ({ fileId, url }) => onChange({ ...latest.current, thumbnailFileId: fileId, thumbnailUrl: url ?? '' }),
+    onUploaded: ({ fileId, url }) =>
+      onChange({ ...latest.current, thumbnailFileId: fileId, thumbnailUrl: url ?? '', keepSourceThumbnail: false }),
     onError: (err) =>
       err instanceof ApiError ? err.message : '썸네일을 올리지 못했습니다. 잠시 후 다시 시도해 주세요',
   });
@@ -322,7 +333,9 @@ function ThumbnailField({
                 type='button'
                 variant='tertiary'
                 size='sm'
-                onClick={() => onChange({ ...value, thumbnailUrl: '', thumbnailFileId: null })}
+                onClick={() =>
+                  onChange({ ...value, thumbnailUrl: '', thumbnailFileId: null, keepSourceThumbnail: false })
+                }
                 disabled={thumb.isUploading}
               >
                 제거
@@ -331,7 +344,11 @@ function ThumbnailField({
           </div>
           <span className='type-label-sm text-fg-muted'>비우면 카테고리에 맞는 기본 이미지가 쓰입니다</span>
         </div>
-        <input /* ui-native: 숨긴 파일 선택 칸 — 이미지 업로드 버튼이 연다 */ {...thumb.inputProps} className='hidden' aria-label='썸네일 파일' />
+        <input
+          /* ui-native: 숨긴 파일 선택 칸 — 이미지 업로드 버튼이 연다 */ {...thumb.inputProps}
+          className='hidden'
+          aria-label='썸네일 파일'
+        />
       </div>
       {shown && (
         <p role='alert' className='type-label-sm text-error-700'>

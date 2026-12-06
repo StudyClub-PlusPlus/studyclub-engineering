@@ -96,6 +96,13 @@ public class BackofficeStudyListService {
     }
 
     private void validate(BackofficeStudyListFilter filter, int offset, int limit) {
+        if (filter.statuses() != null
+                && (filter.status() != null
+                        || filter.statuses().isEmpty()
+                        || filter.statuses().contains(null))) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "statuses: status와 함께 지정하거나 비울 수 없습니다.");
+        }
         if (filter.recruitStatus() != null && filter.recruitFilter() != null) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "recruitStatus와 recruitFilter는 함께 지정할 수 없습니다.");
