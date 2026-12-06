@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
@@ -22,7 +22,11 @@ import {
   reassignIdsOnAnswerShapeChange,
   TYPE_LABEL,
 } from '@/features/application-form/question';
-import { applicationFormSchema, type ApplicationFormValues } from '@/features/application-form/schema';
+import {
+  applicationFormSchema,
+  MAX_ROSTER_QUESTIONS,
+  type ApplicationFormValues,
+} from '@/features/application-form/schema';
 
 const HEADER_ID = '__form-header__';
 const DISCORD_QUESTION: ApplicationQuestion = {
@@ -58,7 +62,7 @@ export function ApplicationFormEditor({
   saving: boolean;
   saved: boolean;
   message?: string;
-  /** 클럽 기수면 질문마다 「출석부에 보이기」 스위치를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
+  /** 클럽 기수면 질문마다 「출석부 표시」 체크박스를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
   club?: boolean;
   onSave: (values: ApplicationFormValues) => Promise<void>;
 }) {
@@ -97,17 +101,8 @@ export function ApplicationFormEditor({
     setValue(`questions.${index}`, { ...question, ...patch }, { shouldDirty: true });
   }
 
-  /** 「출석부에 보이기」는 한 질문만 — 켜면 다른 질문은 끈다 (서버 규칙과 같다) */
-  function setRoster(index: number, on: boolean) {
-    setValue(
-      'questions',
-      values.questions.map((question, i) => ({
-        ...question,
-        showInRoster: i === index ? on : on ? false : question.showInRoster,
-      })),
-      { shouldDirty: true },
-    );
-  }
+  /** 「출석부 표시」는 질문 2개까지 — 다 골랐으면 나머지 질문의 체크박스를 막는다 (서버 규칙과 같다) */
+  const rosterFull = values.questions.filter((question) => question.showInRoster).length >= MAX_ROSTER_QUESTIONS;
 
   function reorder(from: number, to: number) {
     if (disabled || selectedId || to < 0 || to >= fields.length) return;
@@ -306,10 +301,16 @@ export function ApplicationFormEditor({
                         onChange={(event) => update(index, { required: event.target.checked })}
                       />
                       {club && (
-                        <Switch
-                          label='출석부에 보이기'
+                        <Checkbox
+                          label='출석부 표시'
                           checked={Boolean(question.showInRoster)}
-                          onCheckedChange={(on) => setRoster(index, on)}
+                          disabled={rosterFull && !question.showInRoster}
+                          title={
+                            rosterFull && !question.showInRoster
+                              ? `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다`
+                              : undefined
+                          }
+                          onChange={(event) => update(index, { showInRoster: event.target.checked })}
                         />
                       )}
                     </div>
@@ -327,11 +328,6 @@ export function ApplicationFormEditor({
                       삭제
                     </Button>
                   </div>
-                  {club && question.showInRoster && (
-                    <p className='type-label-sm text-fg-muted'>
-                      이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.
-                    </p>
-                  )}
                 </div>
               ) : (
                 <div className='flex items-start gap-2'>
@@ -339,7 +335,7 @@ export function ApplicationFormEditor({
                   <div className='pointer-events-none min-w-0 flex-1'>
                     <QuestionFillView q={question} disabled />
                     {club && question.showInRoster && (
-                      <p className='mt-2 type-label-sm text-fg-muted'>출석부에 보임 — 같은 기수 멤버도 봅니다</p>
+                      <p className='mt-2 type-label-sm text-fg-muted'>출석부에 표시</p>
                     )}
                   </div>
                   {!readOnly && (

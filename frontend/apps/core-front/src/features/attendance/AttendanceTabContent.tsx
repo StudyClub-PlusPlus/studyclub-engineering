@@ -140,8 +140,8 @@ type Person = {
   name: string;
   /** 디스코드 서버 별명 — 닉네임 오른쪽 열(휴대폰은 닉네임 아래). 없으면 「-」. */
   discordNickname: string | null;
-  /** 클럽 기수 — 신청 폼에서 「출석부에 보이기」를 켠 질문의 답. 디스코드 닉네임 오른쪽 열(휴대폰은 닉네임 아래) */
-  rosterAnswer: string | null;
+  /** 클럽 기수 — 신청 폼에서 「출석부 표시」를 고른 질문(2개까지)의 답, 폼 질문 순서대로. 디스코드 닉네임 오른쪽에 질문마다 한 열(휴대폰은 닉네임 아래) */
+  rosterAnswers: Array<string | null>;
   me?: boolean;
   role?: 'captain' | 'navigator';
   leftAt: string | null;
@@ -216,7 +216,7 @@ export function AttendanceTabContent({
         id: String(p.participantId),
         name: p.displayName,
         discordNickname: p.discordNickname ?? null,
-        rosterAnswer: p.rosterAnswer ?? null,
+        rosterAnswers: p.rosterAnswers ?? [],
         me,
         role: p.captain
           ? ('captain' as const)
@@ -237,9 +237,12 @@ export function AttendanceTabContent({
     });
 
   // 클럽 기수만 서버가 답을 붙인다 — 답이 하나라도 있으면 열을 연다. 열 이름은 신청 폼의 그 질문 제목
-  const showRoster = people.some((p) => p.rosterAnswer);
+  // 「출석부 표시」 질문 — 서버가 폼 질문 순서대로 답을 준다. 열 이름은 그 질문의 제목
+  const rosterCount = Math.max(0, ...people.map((p) => p.rosterAnswers.length));
+  const showRoster = people.some((p) => p.rosterAnswers.some(Boolean));
   const { data: applicationForm } = useStudyApplicationForm(study.study_id, showRoster);
-  const rosterLabel = applicationForm?.questions.find((q) => q.showInRoster)?.label ?? '신청 답';
+  const rosterQuestions = applicationForm?.questions.filter((q) => q.showInRoster) ?? [];
+  const rosterLabels = Array.from({ length: showRoster ? rosterCount : 0 }, (_, i) => rosterQuestions[i]?.label ?? '신청 답');
 
   const kickoffIds = new Set(meetings.filter((m) => m.kickoff).map((m) => m.id));
 
@@ -569,15 +572,16 @@ export function AttendanceTabContent({
               >
                 디스코드 닉네임
               </div>
-              {showRoster && (
+              {rosterLabels.map((label, i) => (
                 <div
+                  key={i}
                   className={`${ROSTER_COL} items-center whitespace-nowrap border-b border-border px-3 py-3 text-left type-label-sm text-fg-muted`}
                 >
-                  <span className='block truncate' title={rosterLabel}>
-                    {rosterLabel}
+                  <span className='block truncate' title={label}>
+                    {label}
                   </span>
                 </div>
-              )}
+              ))}
               <div
                 className={`flex ${PRESENT_COL} items-center justify-center whitespace-nowrap border-b border-border px-1 py-2 type-label-sm text-fg-muted sm:px-2`}
                 title='일정의 발표자1·2로 맡은 횟수'
@@ -669,9 +673,12 @@ export function AttendanceTabContent({
                           {p.discordNickname}
                         </span>
                       )}
-                      {showRoster && p.rosterAnswer && (
-                        <span className='block truncate type-label-sm text-fg-muted sm:hidden'>{p.rosterAnswer}</span>
-                      )}
+                      {showRoster &&
+                        p.rosterAnswers.filter(Boolean).map((answer, i) => (
+                          <span key={i} className='block truncate type-label-sm text-fg-muted sm:hidden'>
+                            {answer}
+                          </span>
+                        ))}
                     </span>
                     {/* 칩은 휴대폰 폭에서 화면에서만 숨긴다(sr-only) — 좁은 닉네임 칸을 밀어낸다. 스크린리더는 그대로 듣는다 */}
                     {p.leftAt && (
@@ -720,18 +727,21 @@ export function AttendanceTabContent({
                     <span className='block w-full text-center text-fg-muted'>-</span>
                   )}
                 </div>
-                {showRoster && (
-                  <div className={`${ROSTER_COL} items-center whitespace-nowrap px-3 py-1.5 text-fg-secondary`}>
-                    {/* 신청할 때 본인이 적은 답 — 글자로만 그린다 */}
-                    {p.rosterAnswer ? (
-                      <span className='block truncate' title={p.rosterAnswer}>
-                        {p.rosterAnswer}
-                      </span>
-                    ) : (
-                      <span className='block w-full text-center text-fg-muted'>-</span>
-                    )}
-                  </div>
-                )}
+                {rosterLabels.map((_, i) => {
+                  // 신청할 때 본인이 적은 답 — 글자로만 그린다
+                  const answer = p.rosterAnswers[i];
+                  return (
+                    <div key={i} className={`${ROSTER_COL} items-center whitespace-nowrap px-3 py-1.5 text-fg-secondary`}>
+                      {answer ? (
+                        <span className='block truncate' title={answer}>
+                          {answer}
+                        </span>
+                      ) : (
+                        <span className='block w-full text-center text-fg-muted'>-</span>
+                      )}
+                    </div>
+                  );
+                })}
                 <div
                   className={`flex ${PRESENT_COL} items-center justify-center whitespace-nowrap px-1 py-1.5 type-label-sm text-fg-secondary sm:px-2`}
                 >

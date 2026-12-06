@@ -123,6 +123,7 @@ function renderRosterEditor(club: boolean, onSave = vi.fn().mockResolvedValue(un
         questions: [
           { id: 'a', label: '목표 시간', type: 'text', required: true, showInRoster: true },
           { id: 'b', label: '목표 활동', type: 'text', required: true },
+          { id: 'c', label: '하고 싶은 말', type: 'text', required: false },
         ],
       }}
       title='제목'
@@ -137,20 +138,23 @@ function renderRosterEditor(club: boolean, onSave = vi.fn().mockResolvedValue(un
   return onSave;
 }
 
-it('클럽 기수는 출석부에 보이기를 한 질문만 켠다 — 다른 질문을 켜면 앞의 것이 꺼진다', async () => {
+it('클럽 기수는 출석부 표시를 질문 2개까지 고른다 — 2개를 고르면 나머지 체크박스는 막힌다', async () => {
   const onSave = renderRosterEditor(true);
-  expect(screen.getByText('출석부에 보임 — 같은 기수 멤버도 봅니다')).toBeTruthy();
+  expect(screen.getByText('출석부에 표시')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: '질문 2 수정' }));
-  await userEvent.click(screen.getByRole('switch', { name: '출석부에 보이기' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: '출석부 표시' }));
+  await userEvent.click(screen.getByRole('button', { name: '질문 3 수정' }));
+  expect((screen.getByRole('checkbox', { name: '출석부 표시' }) as HTMLInputElement).disabled).toBe(true);
   await userEvent.click(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  const [first, second] = onSave.mock.calls[0][0].questions;
-  expect(first.showInRoster).toBe(false);
+  const [first, second, third] = onSave.mock.calls[0][0].questions;
+  expect(first.showInRoster).toBe(true);
   expect(second.showInRoster).toBe(true);
+  expect(third.showInRoster).toBeUndefined();
 });
 
-it('클럽이 아니면 출석부에 보이기 스위치를 두지 않는다', async () => {
+it('클럽이 아니면 출석부 표시 체크박스를 두지 않는다', async () => {
   renderRosterEditor(false);
   await userEvent.click(screen.getByRole('button', { name: '질문 2 수정' }));
-  expect(screen.queryByRole('switch', { name: '출석부에 보이기' })).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: '출석부 표시' })).toBeNull();
 });

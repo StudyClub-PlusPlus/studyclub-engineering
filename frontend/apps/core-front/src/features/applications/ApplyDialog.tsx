@@ -705,8 +705,8 @@ export function ApplyDialog({
                       <p className='mt-2 type-label-sm text-fg-muted'>
                         {t(
                           {
-                            ko: '이 답은 출석부에서 같은 기수 멤버에게 보여요.',
-                            en: 'Members of this cohort will see this answer on the attendance board.',
+                            ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                            en: 'Every crew member in this cohort can see this answer on the attendance board.',
                           },
                           locale,
                         )}

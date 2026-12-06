@@ -32,7 +32,7 @@ flowchart LR
 11. 불러오기·저장 실패와 권한 없음 안내. 조회 완료 전 저장 차단
 12. 권한 — 담당 캡틴만 수정, 다른 캡틴은 조회. 네비게이터·크루는 백오피스 진입 불가
 13. 바꾼 질문은 이후 신청부터 적용 — 먼저 낸 신청은 신청 당시 질문과 답 유지
-14. 클럽 기수는 질문 하나에 「출석부에 보이기」 — 그 답이 출석부 닉네임 옆 열에, 신청 창에는 공개 안내
+14. 클럽 기수는 질문 2개까지 「출석부 표시」 — 그 답이 출석부 닉네임 옆 열에, 신청 창에는 공개 안내
 14. 답 모양이 바뀌는 유형 변경은 새 질문으로 저장
 
 ## 2. 화면명세
@@ -228,23 +228,21 @@ erDiagram
   - 선택형끼리 바꾸면 같은 질문으로 둔다
 - **데이터**: ApplicationQuestion[] — id/label/type/required/options/allowOther/placeholder/description/showInRoster
 
-#### 3-3 — 출석부에 보이기
+#### 3-3 — 출석부 표시
 
 - **조건**: 클럽 기수일 때
-- **내용**
-  - 편집 중인 질문 카드 아래 줄, 「필수 응답」 옆 스위치
-  - 켜면 「이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.」
-- **동작**: 켜면 다른 질문의 스위치는 꺼진다
+- **내용**: 편집 중인 질문 카드 아래 줄, 「필수 응답」 옆 체크박스 「출석부 표시」
+- **동작**: 2개를 고르면 나머지 질문의 체크박스는 막힌다 — 하나를 풀면 다시 고를 수 있다
 - **정책**
   - 클럽 기수에만 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다
-  - 폼에 하나만 켤 수 있다. 둘 이상이면 저장이 400 이다
-  - 켠 질문의 답은 출석부(운영 콘솔 · 사용자 사이트) 닉네임 옆 열에 보이고, 열 이름은 질문 제목이다
-- **데이터**: questions[].showInRoster (STUDY.APPLICATION_FORM JSON) — 출석 API 응답 participants[].rosterAnswer
+  - 폼에 2개까지 고를 수 있다. 3개 이상이면 저장이 400 이다
+  - 고른 질문의 답은 출석부(운영 콘솔 · 사용자 사이트) 닉네임 옆 열에 폼 질문 순서대로 보이고, 열 이름은 질문 제목이다
+- **데이터**: questions[].showInRoster (STUDY.APPLICATION_FORM JSON) — 출석 API 응답 participants[].rosterAnswers (질문 순서대로)
 
-#### 3-4 — 출석부 표시
+#### 3-4 — 출석부 표시 안내
 
-- **조건**: 클럽 기수이고 스위치를 켠 질문일 때
-- **내용**: 접힌 카드 아래 「출석부에 보임 — 같은 기수 멤버도 봅니다」
+- **조건**: 클럽 기수이고 출석부 표시를 고른 질문일 때
+- **내용**: 접힌 카드 아래 「출석부에 표시」
 
 ### 4 — 저장
 
@@ -269,12 +267,12 @@ erDiagram
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | back-office-front 신청 폼 탭 (`ApplicationFormTab`) | 있음 — 조회 · 저장 API 연결 · 「출석부에 보이기」 스위치(클럽 기수) | 없음 |
-| FE | core-front 신청 창 공개 안내 · 스터디 일정 출석 탭의 답 열 (`ApplyDialog` · `AttendanceTabContent`) | 있음 — 폼 · 출석 API 의 `showInRoster` · `rosterAnswer` 연결 | 없음 |
+| FE | back-office-front 신청 폼 탭 (`ApplicationFormTab`) | 있음 — 조회 · 저장 API 연결 · 「출석부 표시」 체크박스(클럽 기수, 2개까지) | 없음 |
+| FE | core-front 신청 창 공개 안내 · 스터디 일정 출석 탭의 답 열 (`ApplyDialog` · `AttendanceTabContent`) | 있음 — 폼 · 출석 API 의 `showInRoster` · `rosterAnswers` 연결(답 열 2개까지) | 없음 |
 | FE | back-office-front 클럽 기수 출석부의 답 열 | 없음 — 클럽 날짜 판이 아직 없다 | 클럽 출석부(ST-043)와 함께 |
 | BE | `GET` · `PUT /api/admin/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | 모집 뒤 폼 수정 · 신청 질문 사본(`STUDY_APPLICATION.QUESTIONS_SNAPSHOT`) · 질문 버전 (ZAPP #165) | 구현완료 | 없음 |
-| BE | 질문 `showInRoster` (폼에 하나) · 클럽 기수 출석 응답 `rosterAnswer` ([club-cohort](../../../specs/club-cohort/spec.md)) | 구현완료 (#588) | 없음 |
+| BE | 질문 `showInRoster` (폼에 2개까지) · 클럽 기수 출석 응답 `rosterAnswers` ([club-cohort](../../../specs/club-cohort/spec.md)) | 구현완료 (#588 하나 → 이 브랜치에서 2개 · 목록으로) | 없음 |
 | BE | 옛 사이트 경로 `PUT /api/studies/{studyId}/application-form` | 폐기 — 스펙에서는 지웠고 컨트롤러는 남아 있다 | 지운다 ([share 10-07](../../../docs/share/2026-10-07-captain-owner-by-created-by.md)) |
 
 ### 데이터

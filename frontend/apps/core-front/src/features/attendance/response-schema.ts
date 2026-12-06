@@ -30,8 +30,8 @@ export const apiAttendanceSchema = z.object({
         }),
       ),
       attendanceRate: z.union([z.number(), z.null()]),
-      // 클럽 기수 — 신청 폼에서 「출석부에 보이기」를 켠 질문의 답. 스터디 · 옛 서버는 없다
-      rosterAnswer: z.union([z.string(), z.null()]).optional(),
+      // 클럽 기수 — 신청 폼에서 「출석부 표시」를 고른 질문(2개까지)의 답, 폼 질문 순서대로. 스터디는 빈 목록 · 옛 서버는 없다
+      rosterAnswers: z.array(z.union([z.string(), z.null()])).optional(),
     }),
   ),
 });

@@ -7,6 +7,9 @@ import type { ApiQuestion, ApplicationFormResponse } from '@/features/applicatio
 const singleLine = (value: string) => value.replace(/[\r\n\t]/g, ' ').trim();
 const shortText = z.string().transform(singleLine).pipe(z.string().max(200, '200자 이내로 입력해 주세요.'));
 
+/** 「출석부 표시」를 고를 수 있는 질문 수 — 서버와 같다 (specs/club-cohort) */
+export const MAX_ROSTER_QUESTIONS = 2;
+
 export const applicationFormSchema = z.object({
   title: shortText,
   description: z.string().max(5000, '5,000자 이내로 입력해 주세요.'),
@@ -43,9 +46,12 @@ export const applicationFormSchema = z.object({
           ctx.addIssue({ code: 'custom', path: [index, 'id'], message: '질문 ID가 중복되었습니다.' });
         ids.add(question.id);
       });
-      // 서버와 같은 규칙 — 「출석부에 보이기」는 한 질문만 (StudyApplicationFormService)
-      if (questions.filter((question) => question.showInRoster).length > 1)
-        ctx.addIssue({ code: 'custom', message: '출석부에 보이기는 질문 하나만 켤 수 있습니다.' });
+      // 서버와 같은 규칙 — 「출석부 표시」는 질문 2개까지 (StudyApplicationFormService)
+      if (questions.filter((question) => question.showInRoster).length > MAX_ROSTER_QUESTIONS)
+        ctx.addIssue({
+          code: 'custom',
+          message: `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다.`,
+        });
     }),
 });
 

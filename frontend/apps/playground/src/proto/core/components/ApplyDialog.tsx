@@ -112,7 +112,7 @@ export function ApplyDialog({
   // 클럽은 요일 · 일정 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
   const asksDays = kindRules(study).asksDays;
   const fixedSchedule = asksDays && study.schedule ? t(study.schedule, locale) : null;
-  // 클럽 기수 — 「출석부에 보이기」를 켠 질문. 프로토 mock 폼에는 스위치 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
+  // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
@@ -458,12 +458,12 @@ export function ApplyDialog({
                   });
                 }}
               />
-              {(q.showInRoster ?? q.label === rosterLabel) && (
+              {(q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {
-                      ko: '이 답은 출석부에서 같은 기수 멤버에게 보여요.',
-                      en: 'Members of this cohort will see this answer on the attendance board.',
+                      ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                      en: 'Every crew member in this cohort can see this answer on the attendance board.',
                     },
                     locale,
                   )}

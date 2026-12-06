@@ -21,7 +21,7 @@ import { getUser } from '@core/lib/auth';
 import { DISCORD_NICKNAME_EXAMPLE, getDiscordNickname, getDisplayName } from '@core/lib/me';
 import { PREVIEW_USER } from '@core/lib/preview';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
 import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 /**
@@ -59,11 +59,14 @@ function reassignIdsOnAnswerShapeChange(saved: ApplicationQuestion[], next: Appl
   });
 }
 
-/** 프로토의 클럽 mock 폼에는 스위치 값이 없다 — 클럽 설정의 「명단 질문」과 제목이 같은 질문을 켜 둔 채로 연다 */
+/** 「출석부 표시」를 고를 수 있는 질문 수 — 서버와 같다 (specs/club-cohort) */
+const MAX_ROSTER_QUESTIONS = 2;
+
+/** 프로토의 클럽 mock 폼에는 출석부 표시 값이 없다 — 클럽 설정의 「명단 질문」과 제목이 같은 질문을 골라 둔 채로 연다 */
 function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
   return (study.applicationForm ?? [])
     .filter((q) => q.id !== DISCORD_QUESTION.id)
-    .map((q) => (rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label === rosterLabel } : q));
+    .map((q) => (rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label.startsWith(rosterLabel) } : q));
 }
 
 function readApplicantAccount() {
@@ -81,7 +84,7 @@ export function ApplicationFormTab({
   onSave,
 }: {
   study: Study;
-  /** 클럽 기수면 질문마다 「출석부에 보이기」 스위치. 값은 클럽 설정의 명단 질문 제목 */
+  /** 클럽 기수면 질문마다 「출석부 표시」 체크박스. 값은 클럽 설정의 명단 질문 제목 */
   club?: { rosterLabel?: string };
   onSave?: (patch: Partial<Study>) => void;
 }) {
@@ -129,11 +132,8 @@ export function ApplicationFormTab({
     setSaved(false);
   }
 
-  /** 「출석부에 보이기」는 한 질문만 — 켜면 다른 질문은 끈다 */
-  function setRoster(id: string, on: boolean) {
-    setQuestions((qs) => qs.map((q) => ({ ...q, showInRoster: q.id === id ? on : on ? false : q.showInRoster })));
-    setSaved(false);
-  }
+  /** 「출석부 표시」는 질문 2개까지 — 다 골랐으면 나머지 질문의 체크박스를 막는다 (서버 규칙과 같다) */
+  const rosterFull = questions.filter((q) => q.showInRoster).length >= MAX_ROSTER_QUESTIONS;
 
   function remove(id: string) {
     setQuestions((qs) => qs.filter((q) => q.id !== id));
@@ -331,11 +331,17 @@ export function ApplicationFormTab({
                       onChange={(ev) => update(q.id, { required: ev.target.checked })}
                     />
                     {club && (
-                      <Switch
+                      <Checkbox
                         data-anno='form:3-3'
-                        label='출석부에 보이기'
+                        label='출석부 표시'
                         checked={Boolean(q.showInRoster)}
-                        onCheckedChange={(on) => setRoster(q.id, on)}
+                        disabled={rosterFull && !q.showInRoster}
+                        title={
+                          rosterFull && !q.showInRoster
+                            ? `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다`
+                            : undefined
+                        }
+                        onChange={(ev) => update(q.id, { showInRoster: ev.target.checked })}
                       />
                     )}
                   </div>
@@ -352,11 +358,6 @@ export function ApplicationFormTab({
                     삭제
                   </Button>
                 </div>
-                {club && q.showInRoster && (
-                  <p className='type-label-sm text-fg-muted'>
-                    이 답을 출석부 닉네임 옆에 보입니다. 같은 기수 멤버도 봅니다. 질문 하나만 켤 수 있습니다.
-                  </p>
-                )}
               </div>
             ) : (
               <div className='flex items-start gap-2'>
@@ -367,7 +368,7 @@ export function ApplicationFormTab({
                   <QuestionFillView q={q} disabled />
                   {club && q.showInRoster && (
                     <p data-anno='form:3-4' className='mt-2 type-label-sm text-fg-muted'>
-                      출석부에 보임 — 같은 기수 멤버도 봅니다
+                      출석부에 표시
                     </p>
                   )}
                 </div>
