@@ -19,6 +19,7 @@ import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -255,12 +256,16 @@ public class StudyMeetingService {
             throw access.wrongStudy().get();
         }
         access.assertCanEdit(study, group.getId());
+        Instant now = Instant.now();
+        study.assertMeetingsChangeable(now);
+        // 보낸 시각만으로 정해지는 종료일 검사를 기존 회차와 견주는 검사보다 먼저 한다 — 같은 날 409 를 고친 뒤에야 종료일을 알게 되지 않게
+        study.assertMeetingsBeforeEnd(scheduledAts, MeetingSchedule.zoneOf(group.getTimezone()));
 
         // 회차 행은 잠그지 않는다 — 분반 잠금이 이미 줄을 세운다. 회차 범위를 FOR UPDATE 로 잡으면 회차 없는 두 분반이 같은 인덱스 끝 gap 을 함께
         // 잡고 서로의 INSERT 를 기다리다 교착한다. 추가는 시작 판정이 없어 디스코드 잠금과 맞출 일도 없다
         List<StudyMeeting> existing =
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(group.getId());
-        new MeetingSchedule(group.getTimezone(), existing).checkAdd(scheduledAts, Instant.now());
+        new MeetingSchedule(group.getTimezone(), existing).checkAdd(scheduledAts, now);
 
         // 반복(2개 이상)은 묶음 ID 를 남긴다 — 나중의 묶음 단위 수정·삭제를 위해 (결정 2)
         String seriesId = scheduledAts.size() > 1 ? UUID.randomUUID().toString() : null;
@@ -318,12 +323,21 @@ public class StudyMeetingService {
 
     private void updateMeeting(LockedMeeting locked, StudyMeetingRequests.Update request) {
         StudyMeeting meeting = locked.meeting();
+        // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
+        Instant now = Instant.now();
+        locked.study().assertMeetingsChangeable(now);
         // 킥오프는 「킥오프 정하기」(PUT …/kickoff)로만 정한다 — 사이트 · 백오피스 회차 수정 모두 막는다. 스터디를 만든 캡틴도 (결정 11)
         if (meeting.isKickoff()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, KICKOFF_FORBIDDEN);
         }
-        // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
-        meeting.reschedule(request.getScheduledAt(), request.getTitle(), Instant.now());
+        // 종료일은 바뀔 시각으로 회차를 고치기 전에 본다. 시작한 회차(409)는 종료일보다 먼저 알린다
+        // 제목 · 발표자만 고쳐도 화면은 시각을 함께 보낸다. 시각이 그대로면 종료일을 보지 않는다 — 종료일보다 늦게 잡혀 있던 회차도 제목은 고친다
+        if (meeting.movesTo(request.getScheduledAt())) {
+            meeting.assertNotStarted(now);
+            locked.study()
+                    .assertMeetingsBeforeEnd(List.of(request.getScheduledAt()), locked.zone());
+        }
+        meeting.reschedule(request.getScheduledAt(), request.getTitle(), now);
         locked.schedule().checkReschedule(meeting, request.getScheduledAt());
 
         // 발표자는 보낸 칸만 바꾼다 — 화면을 연 사이 크루가 신청한 칸을 덮지 않는다
@@ -380,7 +394,9 @@ public class StudyMeetingService {
         // 없는 ID · 다른 분반 회차 · 잠금 대기 중 지워진 회차가 여기서 걸린다
         List<StudyMeeting> targets = ids.stream().map(id -> find(meetings, id)).toList();
         // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
-        new MeetingSchedule(group.getTimezone(), meetings).checkDelete(targets, Instant.now());
+        Instant now = Instant.now();
+        study.assertMeetingsChangeable(now);
+        new MeetingSchedule(group.getTimezone(), meetings).checkDelete(targets, now);
 
         // 출석 → 회차 외래키가 없어 DB 가 지워 주지 않는다. 휴가는 출석 행의 EXCUSED 라 함께 사라진다
         // 일괄 DELETE 가 영속성 컨텍스트를 비우므로 회차를 먼저 지운다 (DELETE 전에 flush 된다)
@@ -448,7 +464,10 @@ public class StudyMeetingService {
         access.assertCanEdit(study, groupId);
         List<StudyMeeting> meetings = studyMeetingRepository.findByStudyGroupIdForUpdate(groupId);
         return new LockedMeeting(
-                find(meetings, meetingId), new MeetingSchedule(group.getTimezone(), meetings));
+                find(meetings, meetingId),
+                new MeetingSchedule(group.getTimezone(), meetings),
+                study,
+                MeetingSchedule.zoneOf(group.getTimezone()));
     }
 
     /** 발표 신청은 명부 행이 있어야 한다 — 캡틴 우회 없음. 넣을 명부 행이 없으면 신청할 수 없다. */
@@ -458,20 +477,26 @@ public class StudyMeetingService {
                         .findStudyGroupIdById(meetingId)
                         .orElseThrow(this::meetingNotFound);
         StudyGroup group = lockGroup(groupId);
-        study(studyId);
+        Study study = study(studyId);
         if (!group.getStudyId().equals(studyId)) {
             throw meetingNotFound();
         }
         account(accountId);
-        Long participantId =
+        StudyParticipant me =
                 studyParticipantRepository
                         .findByStudyGroupIdAndAccountIdForUpdate(groupId, accountId)
-                        .filter(p -> StudyCaptainGuard.ROSTER_STATUSES.contains(p.getStatus()))
-                        .map(StudyParticipant::getId)
+                        .filter(p -> StudyCaptainGuard.VIEWER_STATUSES.contains(p.getStatus()))
                         .orElseThrow(
                                 () -> new BusinessException(ErrorCode.FORBIDDEN, MEMBER_FORBIDDEN));
         List<StudyMeeting> meetings = studyMeetingRepository.findByStudyGroupIdForUpdate(groupId);
-        return new LockedPresenter(find(meetings, meetingId), participantId);
+        StudyMeeting meeting = find(meetings, meetingId);
+        // 끝난 스터디를 진행 중 명부보다 먼저 본다 — 완료한 크루도 「끝난 스터디」 로 알린다(403 이면 화면이 다른 이유로 읽는다).
+        // 스케줄러가 명부를 완료로 바꾸기 전 1분 사이 · 명부가 남은 CLOSED 도 여기서 막힌다
+        study.assertMeetingsChangeable(Instant.now());
+        if (!StudyCaptainGuard.ROSTER_STATUSES.contains(me.getStatus())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, MEMBER_FORBIDDEN);
+        }
+        return new LockedPresenter(meeting, me.getId());
     }
 
     // 발표자로 넣을 사람은 그 분반의 활성 참여자여야 한다 — 다른 분반·참여 중단한 사람은 400.
@@ -616,7 +641,8 @@ public class StudyMeetingService {
                 }
             };
 
-    private record LockedMeeting(StudyMeeting meeting, MeetingSchedule schedule) {}
+    private record LockedMeeting(
+            StudyMeeting meeting, MeetingSchedule schedule, Study study, ZoneId zone) {}
 
     private record LockedPresenter(StudyMeeting meeting, Long participantId) {}
 }
