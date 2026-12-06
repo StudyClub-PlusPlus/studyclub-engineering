@@ -222,7 +222,12 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
 
       {/* 운영자가 매일 확인하는 숫자 — 탭을 옮겨 다니지 않아도 보이게 위에 둔다 */}
       <div className='mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3'>
-        <Stat label='진행 일정' value={detail.schedule || '미정 · 신청자 조율'} small />
+        <Stat
+          label='진행 일정'
+          value={detail.schedule || '미정 · 신청자 조율'}
+          small
+          sub={detail.endAtFormatted ? `${formattedTimeLabel(detail.endAtFormatted)} 종료` : '종료일 없음'}
+        />
         <Stat
           label='참석자'
           value={participantCount == null ? '-' : String(participantCount)}

@@ -470,6 +470,192 @@ class AdminStudyCrudIntegrationTest {
                 studyId);
     }
 
+    // ── 종료일 ───────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("성공(종료일) - 등록에서 날짜로 보낸 종료일은 displayTimeZone 의 다음 날 0시로 저장하고 상세가 준다")
+    void createSavesEndDateAsNextMidnight() {
+        String startDate = LocalDate.now().plusDays(10).toString();
+        String endDate = LocalDate.now().plusDays(40).toString();
+        Map<String, Object> body = new HashMap<>(createBody("종료일 등록"));
+        body.put("startAt", startDate);
+        body.put("endAt", endDate);
+
+        Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
+
+        Instant expected =
+                LocalDate.parse(endDate)
+                        .plusDays(1)
+                        .atStartOfDay(ZoneId.of("America/Toronto"))
+                        .toInstant();
+        assertThat(studyRepository.findById(studyId).orElseThrow().getEndAt()).isEqualTo(expected);
+        var detail = exchange(HttpMethod.GET, "/api/admin/studies/" + studyId, ADMIN_ID, null);
+        assertThat(Instant.parse((String) detail.getBody().get("endAt"))).isEqualTo(expected);
+        assertThat(detail.getBody()).containsEntry("canChangeEndAt", true);
+    }
+
+    @Test
+    @DisplayName("성공(종료일) - 순간으로 보낸 종료일은 그대로 저장한다 (클럽 기수의 다음 달 1일 0시 KST)")
+    void createKeepsEndInstant() {
+        Instant nextMonthFirst =
+                LocalDate.now(ZoneId.of("Asia/Seoul"))
+                        .withDayOfMonth(1)
+                        .plusMonths(2)
+                        .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                        .toInstant();
+        Map<String, Object> body = new HashMap<>(createBody("클럽 기수 종료일"));
+        body.put("endAt", nextMonthFirst.toString());
+
+        Long studyId = createStudy(body, "?displayTimeZone=America/Los_Angeles");
+
+        assertThat(studyRepository.findById(studyId).orElseThrow().getEndAt())
+                .isEqualTo(nextMonthFirst);
+    }
+
+    @Test
+    @DisplayName("실패(종료일) - 등록에서 지금보다 이른 종료일 · 진행 시작일보다 이른 종료일은 400, 스터디를 만들지 않는다")
+    void createRejectsInvalidEndAt() {
+        String title = "종료일 등록 거절";
+        Map<String, Object> past = new HashMap<>(createBody(title));
+        past.put("endAt", LocalDate.now().minusDays(2).toString());
+        Map<String, Object> beforeStart = new HashMap<>(createBody(title));
+        beforeStart.put("startAt", LocalDate.now().plusDays(20).toString());
+        beforeStart.put("endAt", LocalDate.now().plusDays(10).toString());
+
+        for (Map<String, Object> body : List.of(past, beforeStart)) {
+            var response = exchange(HttpMethod.POST, "/api/admin/studies", ADMIN_ID, body);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+            assertThat((String) response.getBody().get("errorMessage")).startsWith("endAt:");
+        }
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY WHERE TITLE = ?", Integer.class, title))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("성공(종료일) - 진행 중인 스터디는 종료일을 넣고 · 늦추고 · null 로 비운다")
+    void updateChangesEndAtWhileOngoing() {
+        Long studyId = createStudy("진행 중 종료일");
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'OPEN', START_AT = ? WHERE ID = ?",
+                Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)),
+                studyId);
+        String url = "/api/admin/studies/" + studyId + "?displayTimeZone=Asia/Seoul";
+        String first = LocalDate.now().plusDays(5).toString();
+        String later = LocalDate.now().plusDays(30).toString();
+
+        Map<String, Object> clear = new HashMap<>();
+        clear.put("endAt", null);
+        for (Map<String, Object> body :
+                List.of(
+                        Map.<String, Object>of("endAt", first),
+                        Map.<String, Object>of("endAt", later),
+                        clear)) {
+            assertThat(exchange(HttpMethod.PATCH, url, ADMIN_ID, body).getStatusCode())
+                    .as(String.valueOf(body))
+                    .isEqualTo(HttpStatus.NO_CONTENT);
+            Object sent = body.get("endAt");
+            assertThat(endAtInDb(studyId))
+                    .isEqualTo(
+                            sent == null
+                                    ? null
+                                    : LocalDate.parse((String) sent)
+                                            .plusDays(1)
+                                            .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                                            .toInstant());
+        }
+    }
+
+    @Test
+    @DisplayName("실패(종료일) - 수정에서 지금보다 이른 종료일 · 진행 시작일보다 이른 종료일은 400, 값은 그대로")
+    void updateRejectsInvalidEndAt() {
+        Instant start = Instant.now().plus(20, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        Instant end = start.plus(30, ChronoUnit.DAYS);
+        Map<String, Object> body = new HashMap<>(createBody("수정 종료일 거절"));
+        body.put("startAt", start.toString());
+        body.put("endAt", end.toString());
+        Long studyId = createStudy(body);
+        String url = "/api/admin/studies/" + studyId;
+
+        for (Map<String, Object> patch :
+                List.<Map<String, Object>>of(
+                        Map.of("endAt", start.minus(1, ChronoUnit.DAYS).toString()),
+                        Map.of("startAt", end.plus(1, ChronoUnit.DAYS).toString()))) {
+            var response = exchange(HttpMethod.PATCH, url, ADMIN_ID, patch);
+
+            assertThat(response.getStatusCode())
+                    .as(String.valueOf(patch))
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+            assertThat((String) response.getBody().get("errorMessage")).contains("진행 시작일보다 늦어야");
+            var study = studyRepository.findById(studyId).orElseThrow();
+            assertThat(study.getStartAt()).isEqualTo(start);
+            assertThat(study.getEndAt()).isEqualTo(end);
+        }
+
+        // 지금보다 이른 종료일 — 시작일 검사에 가리지 않게 이미 시작한 스터디로 본다
+        Instant ongoingStart =
+                Instant.now().minus(10, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'OPEN', START_AT = ? WHERE ID = ?",
+                Timestamp.from(ongoingStart),
+                studyId);
+        var response =
+                exchange(
+                        HttpMethod.PATCH,
+                        url,
+                        ADMIN_ID,
+                        Map.of("endAt", LocalDate.now().minusDays(1).toString()));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("errorMessage"))
+                .startsWith("endAt:")
+                .contains("지금보다 늦어야");
+        assertThat(studyRepository.findById(studyId).orElseThrow().getEndAt()).isEqualTo(end);
+    }
+
+    @Test
+    @DisplayName(
+            "실패(종료일) - 끝난 스터디(ENDED · CLOSED · 종료일이 지난 OPEN)는 종료일을 바꾸면 409 STUDY_ENDED, 값은 그대로")
+    void updateRejectsEndAtOfEndedStudy() {
+        Instant pastEnd = Instant.now().minus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        for (String status : List.of("ENDED", "CLOSED", "OPEN")) {
+            Long studyId = createStudy("끝난 스터디 " + status);
+            jdbcTemplate.update(
+                    "UPDATE STUDY SET STATUS = ?, START_AT = ?, END_AT = ? WHERE ID = ?",
+                    status,
+                    Timestamp.from(pastEnd.minus(30, ChronoUnit.DAYS)),
+                    Timestamp.from(pastEnd),
+                    studyId);
+            String url = "/api/admin/studies/" + studyId;
+
+            Map<String, Object> clear = new HashMap<>();
+            clear.put("endAt", null);
+            for (Map<String, Object> body :
+                    List.of(
+                            Map.<String, Object>of(
+                                    "endAt", LocalDate.now().plusDays(30).toString()),
+                            clear)) {
+                var response = exchange(HttpMethod.PATCH, url, ADMIN_ID, body);
+
+                assertThat(response.getStatusCode())
+                        .as(status + " " + body)
+                        .isEqualTo(HttpStatus.CONFLICT);
+                assertThat(response.getBody()).containsEntry("errorCode", "STUDY_ENDED");
+                assertThat(endAtInDb(studyId)).isEqualTo(pastEnd);
+            }
+            var detail = exchange(HttpMethod.GET, url, ADMIN_ID, null);
+            assertThat(detail.getBody()).as(status).containsEntry("canChangeEndAt", false);
+        }
+    }
+
+    private Instant endAtInDb(Long studyId) {
+        return studyRepository.findById(studyId).orElseThrow().getEndAt();
+    }
+
     // ── 삭제 ─────────────────────────────────────────────────────────────────
 
     @Test

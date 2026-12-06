@@ -1,4 +1,4 @@
-import { studyTimes } from './timezone';
+import { mockLocalTime, studyTimes } from './timezone';
 import type { Study } from '@studyclub/types';
 import { CATEGORY_DISPLAY, recruitmentTimeZones, recruitmentZoneLabel, toISODate } from '@studyclub/utils';
 
@@ -45,6 +45,8 @@ export type ApiStudyDetail = {
   recruitmentTimeZoneLabel: string;
   startAt: string | null;
   endAt: string | null;
+  /** 끝나지 않은 스터디만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
+  canChangeEndAt: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
   /** 프로그램(시리즈) 이름. 별도 프로그램이 없는 예시 스터디는 자신의 제목을 사용한다. */
@@ -129,7 +131,7 @@ export function studyToApiStudy(s: Study): ApiStudy {
 
 export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
   const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
-  return studyTimes(
+  const detail = studyTimes(
     {
       id: s.study_id,
       programId: s.study_id,
@@ -149,6 +151,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
       startAt: isoDate(s.startAt),
       endAt: isoDate(s.date),
+      canChangeEndAt: s.status !== 'closed',
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
@@ -156,6 +159,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
     } satisfies ApiStudyDetail,
     zone,
   );
+  return { ...detail, endAtFormatted: detail.endAt ? mockLocalTime(detail.endAt, zone) : null };
 }
 
 export type ApiApplicationFormQuestion = {

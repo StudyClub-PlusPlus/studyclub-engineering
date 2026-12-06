@@ -109,6 +109,7 @@ public class StudyService {
                         : request.recruitDeadline().toDeadline(displayTimeZone);
         Instant startAt =
                 request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 request.recruitmentTimeZones() == null
                         ? RecruitmentTimeZones.UNSET
@@ -149,7 +150,7 @@ public class StudyService {
                                 .ownerCaptainId(accountId)
                                 .build());
 
-        if (startAt != null) study.changeStartAt(startAt);
+        study.changePeriod(startAt, endAt, now);
         if (request.discordChannelUrl() != null && !request.discordChannelUrl().isBlank()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -211,7 +212,10 @@ public class StudyService {
         return program;
     }
 
-    /** 사용자 사이트 — 권한은 {@code @RequireCaptainOrNavigator} 가 검사한다. */
+    /**
+     * 사용자 사이트 — 권한은 {@code @RequireCaptainOrNavigator} 가 검사한다. 종료일은 받지 않는다 — 종료일이 지나면 명부 전체가 완료로
+     * 바뀌어 되돌릴 수 없어, 캡틴이 백오피스에서만 넣는다 (POL-0002).
+     */
     @Transactional
     public void updateFromSite(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
@@ -220,6 +224,9 @@ public class StudyService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
         Study study = findStudy(studyId);
+        if (request.endAtPresent()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 종료일은 백오피스에서만 바꿀 수 있습니다.");
+        }
         applyUpdate(study, request, displayTimeZone);
     }
 
@@ -227,7 +234,9 @@ public class StudyService {
     @Transactional
     public void updateFromBackOffice(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
-        Study study = findStudy(studyId);
+        // 종료일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료 순간에 걸친
+        // 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다
+        Study study = request.endAtPresent() ? findStudyForUpdate(studyId) : findStudy(studyId);
         applyUpdate(study, request, displayTimeZone);
         if (request.thumbnailFileIdPresent()) {
             replaceThumbnail(
@@ -265,6 +274,7 @@ public class StudyService {
                         : request.recruitDeadline().toDeadline(displayTimeZone);
         Instant startAt =
                 request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 !request.recruitmentTimeZonesPresent()
                         ? null
@@ -299,7 +309,12 @@ public class StudyService {
                 request.description(),
                 request.category(),
                 request.schedule());
-        if (request.startAtPresent()) study.changeStartAt(startAt);
+        if (request.startAtPresent() || request.endAtPresent()) {
+            study.changePeriod(
+                    request.startAtPresent() ? startAt : study.getStartAt(),
+                    request.endAtPresent() ? endAt : study.getEndAt(),
+                    Instant.now());
+        }
         if (request.discordChannelUrlPresent()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -431,7 +446,7 @@ public class StudyService {
             throw new BusinessException(ErrorCode.CONFLICT, "DRAFT 상태인 스터디만 공개할 수 있습니다.");
         }
         validateApplicationFormHasQuestions(study.getApplicationForm());
-        study.publish();
+        study.publish(Instant.now());
         studyRecruitmentRepository
                 .findFirstByStudyIdOrderByIdDesc(studyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "모집 회차를 찾을 수 없습니다."))
@@ -458,6 +473,12 @@ public class StudyService {
     private Study findStudy(Long studyId) {
         return studyRepository
                 .findById(studyId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
+    }
+
+    private Study findStudyForUpdate(Long studyId) {
+        return studyRepository
+                .findByIdForUpdate(studyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
     }
 

@@ -41,6 +41,7 @@ const studyFields = z.object({
   schedule: z.string(),
   recruitmentTimeZones: recruitmentTimeZonesSchema,
   startAt: z.string(),
+  endAt: z.string(),
   discordUrl: z.string(),
   driveUrl: z.string(),
   thumbnailUrl: z.string(),
@@ -64,6 +65,7 @@ export const EMPTY_FORM: StudyFormValues = {
   schedule: '',
   recruitmentTimeZones: { mode: 'unset', zones: [] },
   startAt: '',
+  endAt: '',
   discordUrl: '',
   driveUrl: '',
   thumbnailUrl: '',
@@ -77,6 +79,17 @@ export const EMPTY_FORM: StudyFormValues = {
 function toDisplayDate(iso: string | null, tz: string): string {
   if (!iso) return '';
   return zonedDate(iso, tz) ?? '';
+}
+
+/**
+ * 종료 순간을 폼의 종료일(그날까지 진행)로 되돌린다. 서버는 날짜를 그다음 날 0시로 저장하므로 1ms 앞의 날짜가 마지막 날이다.
+ * 클럽 기수의 「다음 달 1일 0시」도 그달 말일로 보인다.
+ */
+export function endAtToLastDay(iso: string | null, tz: string): string {
+  if (!iso) return '';
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return '';
+  return toDisplayDate(new Date(at - 1).toISOString(), tz);
 }
 
 /**
@@ -100,6 +113,7 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
     schedule: d.schedule ?? '',
     recruitmentTimeZones: d.recruitmentTimeZones,
     startAt: toDisplayDate(d.startAt, tz),
+    endAt: endAtToLastDay(d.endAt, tz),
     discordUrl: d.discordChannelUrl ?? '',
     driveUrl: d.driveUrl ?? '',
     thumbnailUrl: d.thumbnailUrl ?? '',
@@ -136,6 +150,7 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
     p.capacity = form.unlimited ? null : Number(form.capacity.trim());
   }
   if (changed('startAt')) p.startAt = form.startAt ? form.startAt : null;
+  if (changed('endAt')) p.endAt = form.endAt ? form.endAt : null;
   if (changed('discordUrl')) p.discordChannelUrl = form.discordUrl.trim() || null;
   if (changed('driveUrl')) p.driveUrl = form.driveUrl.trim() || null;
   // 새로 올렸으면 그 번호, 있던 것을 지웠으면 null — 그대로면 보내지 않는다 (같은 번호를 두 번 연결하면 400)
@@ -165,6 +180,7 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   payload.recruitmentTimeZones = form.recruitmentTimeZones;
   if (!form.unlimited) payload.capacity = Number(form.capacity.trim());
   if (form.startAt) payload.startAt = form.startAt;
+  if (form.endAt) payload.endAt = form.endAt;
   if (form.discordUrl.trim()) payload.discordChannelUrl = form.discordUrl.trim();
   if (form.driveUrl.trim()) payload.driveUrl = form.driveUrl.trim();
   if (form.thumbnailFileId !== null) payload.thumbnailFileId = form.thumbnailFileId;
@@ -207,6 +223,9 @@ export const studyFormSchema = studyFields.superRefine((f, ctx) => {
   if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
   if (f.deadline && f.startAt && f.startAt < f.deadline) {
     e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';
+  }
+  if (f.startAt && f.endAt && f.endAt < f.startAt) {
+    e.endAt = '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
   }
   if (!f.unlimited && !/^[1-9]\d*$/.test(f.capacity.trim())) {
     e.capacity = '1 이상의 정수로 입력하세요. 제한이 없으면 「제한 없음」을 체크하세요.';

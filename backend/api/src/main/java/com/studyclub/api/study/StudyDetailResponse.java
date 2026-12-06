@@ -32,6 +32,8 @@ public record StudyDetailResponse(
         Instant startAt,
         FormattedInstant startAtFormatted,
         Instant endAt,
+        FormattedInstant endAtFormatted,
+        boolean canChangeEndAt,
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked) {
@@ -77,6 +79,8 @@ public record StudyDetailResponse(
                 study.getStartAt(),
                 TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
                 study.getEndAt(),
+                TimeZoneFormatService.format(study.getEndAt(), displayTimeZone),
+                study.canChangeEndAt(now),
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked);
@@ -108,6 +112,8 @@ public record StudyDetailResponse(
                 startAt,
                 startAtFormatted,
                 endAt,
+                endAtFormatted,
+                canChangeEndAt,
                 null,
                 null,
                 discordLinked);

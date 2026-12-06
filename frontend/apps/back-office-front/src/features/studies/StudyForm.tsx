@@ -81,7 +81,7 @@ function CharCount({ len, max }: { len: number; max: number }) {
 /**
  * 기존 클럽을 고르면 물려받는 값 — 제목은 **프로그램 제목**, 소개·설명·주제는 **최신 기수**의 것이다.
  *
- * 마감일·진행 일정·정원·진행 시작일은 기수마다 달라 비운다. 반대로 **디스코드 채널·드라이브 주소는 물려받는다**
+ * 마감일·진행 일정·정원·진행 시작일·종료일은 기수마다 달라 비운다. 반대로 **디스코드 채널·드라이브 주소는 물려받는다**
  * — 클럽은 기수가 바뀌어도 채널을 새로 파지 않고 같은 채널을 계속 쓴다(채널은 사실 기수가 아니라 프로그램
  * 단위 자원이다). 새 채널로 바꿨다면 그 칸만 고치면 된다. **시간대도 같은 이유로 물려받는다** — 기수가
  * 바뀌었다고 클럽이 다른 시간대로 옮겨가지는 않는다.
@@ -89,7 +89,7 @@ function CharCount({ len, max }: { len: number; max: number }) {
 /**
  * 클럽의 「다음 기수 만들기」가 여는 폼 (정보 탭 명세 1-2) — 프로그램은 이 클럽으로 정해져 있고,
  * 제목은 프로그램 제목, 한 줄 소개 · 상세 설명 · 카테고리 · 시간대 · 채널 · 드라이브는 최신 기수의 것으로 채운다.
- * 모집 마감일 · 진행 일정 · 정원 · 진행 시작일은 기수마다 달라 비워 둔다.
+ * 모집 마감일 · 진행 일정 · 정원 · 진행 시작일 · 종료일은 기수마다 달라 비워 둔다.
  */
 export function nextCohortForm(latest: ApiStudyDetail): StudyFormValues {
   return {
@@ -392,6 +392,7 @@ export function StudyForm({
   onChange,
   onUploadingChange,
   mode = 'create',
+  endAtLocked = false,
 }: {
   value: StudyFormValues;
   errors: StudyFormErrors;
@@ -399,6 +400,8 @@ export function StudyForm({
   onUploadingChange?: (uploading: boolean) => void;
   /** 등록이면 프로그램을 고르고, 수정이면 읽기 전용으로 보인다. */
   mode?: FormMode;
+  /** 끝난 스터디 — 서버 판정 `canChangeEndAt` 이 false 면 종료일 칸을 잠근다. */
+  endAtLocked?: boolean;
 }) {
   const set = <K extends keyof StudyFormValues>(key: K, v: StudyFormValues[K]) => onChange({ ...value, [key]: v });
 
@@ -459,7 +462,7 @@ export function StudyForm({
         onChange={(next) => set('recruitmentTimeZones', next)}
       />
 
-      <TimezoneNote subject='모집 마감일과 진행 시작일은' />
+      <TimezoneNote subject='모집 마감일과 진행 시작일 · 종료일은' />
       <div className='grid gap-3 sm:grid-cols-2'>
         <DatePicker
           id='deadline'
@@ -491,7 +494,7 @@ export function StudyForm({
         />
       </div>
 
-      {/* 모집 마감일과 같은 두 칸 그리드 — 왼쪽 칸에 서서 마감일과 너비가 같다 */}
+      {/* 모집 마감일과 같은 두 칸 그리드 — 시작일과 종료일을 나란히 둔다 */}
       <div className='grid gap-3 sm:grid-cols-2'>
         <DatePicker
           id='startAt'
@@ -499,8 +502,24 @@ export function StudyForm({
           min={value.deadline || undefined}
           value={value.startAt}
           onChange={(value) => set('startAt', value)}
-          error={errors.startAt}
+          // 종료일 칸이 잠기면 순서 오류는 시작일을 고쳐야 풀린다
+          error={errors.startAt ?? (endAtLocked ? errors.endAt : undefined)}
           helper='모임이 실제로 시작하는 날. 미정이면 비워 둡니다'
+        />
+
+        <DatePicker
+          id='endAt'
+          label='진행 종료일'
+          min={value.startAt || undefined}
+          value={value.endAt}
+          onChange={(value) => set('endAt', value)}
+          disabled={endAtLocked}
+          error={endAtLocked ? undefined : errors.endAt}
+          helper={
+            endAtLocked
+              ? '끝난 스터디는 종료일을 바꿀 수 없습니다'
+              : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+          }
         />
       </div>
 

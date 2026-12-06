@@ -14,6 +14,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -111,9 +112,35 @@ public class Study extends BaseEntity {
         if (schedule != null) this.schedule = schedule;
     }
 
-    /** 진행 시작일. {@code null} 이면 미정. */
-    public void changeStartAt(Instant startAt) {
+    /**
+     * 진행 시작일과 종료일을 함께 바꾼다. 시작일 {@code null} 은 미정, 종료일 {@code null} 은 끝나지 않음이다. 한쪽만 바꿀 때도 다른 쪽의 지금
+     * 값을 넘긴다 — 시작일만 늦춰도 종료일과의 순서를 본다.
+     *
+     * <p>종료일은 {@link #canChangeEndAt} 일 때만 바뀐다. 새 종료일은 지금보다 늦어야 한다 — 지난 날로 고치면 1분 안에 명부 전체가 완료로
+     * 바뀌고, 끝난 스터디라 되돌릴 수도 없다.
+     */
+    public void changePeriod(Instant startAt, Instant endAt, Instant now) {
+        boolean endAtChanged = !Objects.equals(this.endAt, endAt);
+        if (endAtChanged && !canChangeEndAt(now)) {
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "endAt: 끝난 스터디의 종료일은 바꿀 수 없습니다.");
+        }
+        if (endAtChanged && endAt != null && !now.isBefore(endAt)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 종료일은 지금보다 늦어야 합니다.");
+        }
+        if (startAt != null && endAt != null && !startAt.isBefore(endAt)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    (endAtChanged ? "endAt" : "startAt") + ": 종료일은 진행 시작일보다 늦어야 합니다.");
+        }
         this.startAt = startAt;
+        this.endAt = endAt;
+    }
+
+    /**
+     * 종료일을 바꿀 수 있는가 — 끝나지 않은 스터디만. 끝난 스터디의 종료일을 늦춰 다시 진행 중으로 되돌리면 완료로 바뀐 명부를 되돌려야 한다 (POL-0002).
+     */
+    public boolean canChangeEndAt(Instant asOf) {
+        return !isEnded(asOf);
     }
 
     public void changeDiscordChannelUrl(String discordChannelUrl) {
@@ -291,8 +318,15 @@ public class Study extends BaseEntity {
         this.applicationForm = applicationForm;
     }
 
-    /** DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. */
-    public void publish() {
+    /**
+     * DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. 종료일이 지난 스터디는 공개하는 순간 끝나 1분 안에 명부가 완료로 바뀌므로 막는다 — 작성
+     * 중은 종료일이 지나도 끝나지 않으니({@link #statusAsOf}), 종료일을 먼저 늦추고 공개한다.
+     */
+    public void publish(Instant now) {
+        if (endAt != null && !now.isBefore(endAt)) {
+            throw new BusinessException(
+                    ErrorCode.CONFLICT, "종료일이 지나 공개할 수 없습니다. 정보 탭에서 종료일을 먼저 늦추세요.");
+        }
         this.status = StudyStatus.OPEN;
     }
 

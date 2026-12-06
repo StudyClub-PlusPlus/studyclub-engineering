@@ -24,7 +24,7 @@
 | APPLICATION_FORM | JSON | Y | 이 기수 신청 폼 질문 정의 |
 | CURRICULUM | JSON | Y | 주차별 커리큘럼. 구조는 프론트와 합의 |
 | START_AT | DATETIME | Y | 진행 시작 일시 |
-| END_AT | DATETIME | Y | 진행 종료 일시. NULL 허용 — 고정 종료 없는 클럽은 NULL |
+| END_AT | DATETIME | Y | 진행 종료 일시 — 이 순간부터 끝난 스터디다. NULL 이면 끝나지 않는다. 캡틴이 백오피스 등록 · 수정에서 넣는다. 날짜로 넣으면 그다음 날 0시(그날까지 진행, 클럽 기수의 「다음 달 1일 0시」와 같은 방식). 지금보다 이르거나 `START_AT` 보다 이른 값은 받지 않고, 끝난 기수의 값은 바꾸지 않는다 ([study 스펙 「종료일」](../../specs/study/spec.md#종료일-2026-12-06-zapp-195--199)) |
 | DISCORD_CHANNEL_URL | VARCHAR(2048) | Y | 참고용 채널 링크 하나(주로 로비·공지). 봇 연동의 근거로 쓰지 않는다 — 아래 [채널 삭제와 CLOSED](#채널-삭제와-closed) |
 | DRIVE_URL | VARCHAR(2048) | Y | 자료 드라이브 링크. DISCORD_CHANNEL_URL 과 같은 이유로 참고용이다 |
 | SCHEDULE | VARCHAR(255) | Y | 운영 일정 요약 |

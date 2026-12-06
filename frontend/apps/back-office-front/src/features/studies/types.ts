@@ -30,7 +30,12 @@ export type ApiStudyDetail = {
   startAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   recruitDeadlineAt: string | null;
   startAt: string | null;
+  /** 종료 순간. 날짜로 넣으면 그다음 날 0시다. null 이면 끝나지 않는다. */
   endAt: string | null;
+  /** 종료 순간을 서버가 헤더 시간대로 포맷한 값 — 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
+  endAtFormatted: z.infer<typeof formattedInstantSchema> | null;
+  /** 종료일을 바꿀 수 있는가 — 끝난 스터디(종료 · 운영 종료 · 종료일 경과)는 false (POL-0002). */
+  canChangeEndAt: boolean;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
   discordChannelUrl: string | null;
@@ -64,6 +69,8 @@ export type StudyCreatePayload = {
   recruitmentTimeZones?: RecruitmentTimeZones;
   capacity?: number | null;
   startAt?: string | null;
+  /** 날짜(`yyyy-mm-dd`)면 그날까지 진행하고 다음 날 0시에 끝난다. 비우면 끝나지 않는다. */
+  endAt?: string | null;
   discordChannelUrl?: string | null;
   driveUrl?: string | null;
   /** 썸네일 — `POST /api/uploads/images` 가 준 번호. 주소 문자열은 받지 않는다. */
@@ -85,6 +92,8 @@ export type StudyUpdatePayload = {
   recruitmentTimeZones?: RecruitmentTimeZones | null;
   capacity?: number | null;
   startAt?: string | null;
+  /** `null` 이면 끝나지 않음으로 되돌린다. 끝난 스터디는 409 `STUDY_ENDED`. */
+  endAt?: string | null;
   discordChannelUrl?: string | null;
   driveUrl?: string | null;
   /** 새로 올린 썸네일 번호. `null` 이면 썸네일을 지운다. */
