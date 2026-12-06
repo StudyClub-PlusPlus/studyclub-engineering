@@ -340,6 +340,30 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       { label: '서버 오류', status: 500, response: { errorMessage: '공개를 취소하지 못했습니다.' } },
     ],
   },
+  // 운영 종료 — 실제 서버는 204. mock 은 상세 상태를 바꾸지 않는다
+  {
+    method: 'POST',
+    path: '/:id/close',
+    presets: [
+      { label: '성공', status: 204, response: null },
+      {
+        label: '종료 전',
+        status: 409,
+        response: { errorCode: 'STUDY_NOT_ENDED', errorMessage: '종료된 스터디만 운영 종료할 수 있습니다.' },
+      },
+      {
+        label: '최신 기수 아님',
+        status: 409,
+        response: { errorCode: 'STUDY_NOT_LATEST_COHORT', errorMessage: '가장 최신 기수만 운영 종료할 수 있습니다.' },
+      },
+      {
+        label: '이미 운영 종료',
+        status: 409,
+        response: { errorCode: 'STUDY_ALREADY_CLOSED', errorMessage: '이미 운영 종료한 스터디입니다.' },
+      },
+      { label: '서버 오류', status: 500, response: { errorMessage: '운영 종료하지 못했습니다.' } },
+    ],
+  },
 ]);
 
 export const adminStudyProgramsHandlers = mockClient.createHandlerGroup('/api/admin/study-programs', [

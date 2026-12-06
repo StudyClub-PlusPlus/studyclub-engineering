@@ -421,7 +421,7 @@ public class StudyService {
                 && !studyCaptainGuard.isCaptainOrNavigator(accountId, studyId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다.");
         }
-        StudyDetailResponse detail = toDetail(study, displayTimeZone);
+        StudyDetailResponse detail = toDetail(study, displayTimeZone, false);
         return studyCaptainGuard.canSeePrivateLinks(accountId, studyId)
                 ? detail
                 : detail.withoutPrivateLinks();
@@ -430,11 +430,12 @@ public class StudyService {
     /** 백오피스 상세 — 권한은 {@code @RequireAdmin}. DRAFT 도 보여 준다. */
     @Transactional(readOnly = true)
     public StudyDetailResponse getDetailForBackOffice(Long studyId, String displayTimeZone) {
-        return toDetail(findStudy(studyId), displayTimeZone);
+        return toDetail(findStudy(studyId), displayTimeZone, true);
     }
 
-    // 상세 본문 — 권한을 검사하지 않는다
-    private StudyDetailResponse toDetail(Study study, String displayTimeZone) {
+    // 상세 본문 — 권한을 검사하지 않는다. 운영 종료 판정은 백오피스 상세에만 싣는다
+    private StudyDetailResponse toDetail(
+            Study study, String displayTimeZone, boolean withCloseJudgement) {
         StudyRecruitment latestRecruitment =
                 studyRecruitmentRepository
                         .findFirstByStudyIdOrderByIdDesc(study.getId())
@@ -458,6 +459,9 @@ public class StudyService {
                         ? latestRecruitment.timeZones()
                         : RecruitmentTimeZones.UNSET,
                 studyDiscordLinkRepository.existsByStudyId(study.getId()),
+                withCloseJudgement
+                        ? studyRepository.findLatestIdByProgramId(study.getProgramId())
+                        : null,
                 displayTimeZone,
                 Instant.now());
     }

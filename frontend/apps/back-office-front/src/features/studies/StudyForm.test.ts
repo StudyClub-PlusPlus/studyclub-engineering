@@ -41,6 +41,8 @@ const detail: ApiStudyDetail = {
   endAt: null,
   endDate: null,
   canChangeEndAt: true,
+  canClose: false,
+  closeBlockedReason: 'NOT_ENDED',
   discordChannelUrl: 'https://discord.com/channels/1/2',
   driveUrl: null,
 };

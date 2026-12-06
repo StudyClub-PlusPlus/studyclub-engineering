@@ -46,3 +46,29 @@ describe('MSW 상세의 종료일', () => {
     expect(detail.endDate).toBe('2026-12-15');
   });
 });
+
+describe('MSW 상세의 운영 종료', () => {
+  const older = studies.find((s) => studies.some((m) => m.program?.id === s.program?.id && m.study_id > s.study_id))!;
+  const latest = studies
+    .filter((m) => m.program?.id === older.program?.id)
+    .sort((a, b) => b.study_id - a.study_id)[0]!;
+  const ended = (s: typeof older) => ({ ...s, status: 'closed' as const, channelDeleted: false });
+
+  it('canClose 는 실제 API 처럼 종료(ENDED)된 그 프로그램의 최신 기수만 true — 채널까지 지운 시드는 운영 종료(CLOSED)', () => {
+    expect(studyToApiStudyDetail(ended(latest))).toMatchObject({ status: 'ENDED', canClose: true, closeBlockedReason: null });
+    expect(studyToApiStudyDetail(ended(older))).toMatchObject({
+      status: 'ENDED',
+      canClose: false,
+      closeBlockedReason: 'NOT_LATEST_COHORT',
+    });
+    expect(studyToApiStudyDetail({ ...latest, status: 'closed', channelDeleted: true })).toMatchObject({
+      status: 'CLOSED',
+      canClose: false,
+      closeBlockedReason: 'ALREADY_CLOSED',
+    });
+    expect(studyToApiStudyDetail({ ...latest, status: 'ongoing' })).toMatchObject({
+      canClose: false,
+      closeBlockedReason: 'NOT_ENDED',
+    });
+  });
+});
