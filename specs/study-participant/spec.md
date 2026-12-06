@@ -2,6 +2,7 @@
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md)
+> 갱신: 2026-12-06 — [완료와 완주](#완료와-완주): 완료(`COMPLETED`)가 곧 완주다. 12-05 의 「일반 스터디는 결석 0회면 완주」를 거둔다 (ZAPP #194, 기획 결정은 [PR #597 코멘트](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/597#issuecomment-7456074621))
 > 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로. 완주는 저장하지 않고 계산한다 (ZAPP #193, 기획 결정은 PR #591 코멘트)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
 > 생성일: 2026-10-07
@@ -176,14 +177,13 @@
 ### 완료와 완주
 
 - **완료(`COMPLETED`)**: 스터디가 종료될 때까지 참여를 중단하지 않고 남은 사람이다. 참여 상태로 저장한다
-- **완주**: 완료한 사람 가운데 아래 조건을 채운 사람이다. 저장하지 않고 백엔드가 계산해 응답에 담는다. 프론트는 받은 값을 보여 주기만 한다
-  - 일반 스터디: 결석(`ABSENT`)이 0번이다. 지각(`LATE`) · 휴가(`EXCUSED`)는 결석으로 보지 않는다
-  - 클럽: 조건 없이 완료한 사람 전원이다 (제명되지 않은 사람은 모두 완주)
-- 둘을 나누는 이유: 상태가 완주 하나뿐이면 결석이 있는 참여자를 넘길 상태가 없다
-- 완주를 계산으로 두는 이유: 완료한 네비게이터가 끝난 뒤에도 출석을 고칠 수 있어서, 저장해 두면 출석을 고친 뒤 값이 틀어진다
-- 운영 규칙: 회차를 만들 때 출석 행이 `ABSENT` 로 미리 생기므로 체크하지 않은 회차는 결석으로 남는다. 그래서 「미팅이 끝나면 캡틴이 출석을 모두 체크한다」를 운영 규칙으로 둔다. 데이터 구조는 바꾸지 않는다
+- **완주**: 완료가 곧 완주다. 일반 스터디 · 클럽 모두 출석으로 따로 판정하지 않는다 (2026-12-06, 세은님 [PR #597 코멘트](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/597#issuecomment-7456074621), [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md))
+- 결석 때문에 완주로 보면 안 되는 사람은 캡틴(네비게이터 · 담당 캡틴)이 끝나기 전에 참여 중단(`WITHDRAWN`)으로 처리한다. 종료일이 지나면 참여 중단이 `409 STUDY_ENDED` 로 막힌다(`ParticipantWithdrawalService` 가 상태보다 먼저 본다)
+- 읽는 곳: 내 스터디룸은 명부가 `COMPLETED` 이면 「완주」 배지와 완주 점수판을 붙인다(`MyStudyQueryService.relation`). 점수판의 숫자는 출석으로 센다. 신청자 이력의 지난 완주율은 `COMPLETED` 행 수로 센다(`findHistoriesByAccountIds`)
+- 완주 알림(N06)은 [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) 그대로 명부가 `COMPLETED` 가 되면 보낸다. 받는 쪽에서 출석으로 다시 거르지 않는다
+- 운영 규칙: 회차를 만들 때 출석 행이 `ABSENT` 로 미리 생기므로 체크하지 않은 회차는 결석으로 남아 출석률을 깎는다. 그래서 「미팅이 끝나면 캡틴이 출석을 모두 체크한다」를 운영 규칙으로 둔다. 데이터 구조는 바꾸지 않는다
 
-완주 계산은 아직 없다(아래 「미확정」). 그때까지 내 스터디룸의 「완주」 배지와 신청자 이력의 지난 완주 횟수(`findHistoriesByAccountIds`)는 `COMPLETED` 를 그대로 센다.
+12-05 에는 「일반 스터디는 완료한 사람 중 결석 0회만 완주」로 정했다가 거뒀다. 결석 기준은 킥오프 · 종료일 뒤 회차 같은 예외를 계속 만들었고, 결석이 있어도 참여 중단 없이 끝까지 남은 사람을 완주로 보이지 못했다. 그 구현(PR #597)은 머지하지 않았다.
 
 ### 상태별 결과
 
@@ -243,12 +243,12 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 | 목록 인원(`currentApplicants`) · 백오피스 인원 정렬 | 센다 ([study-recruit-status](../study-recruit-status/spec.md)) | `countCrewByStudyIds` · `CREW_COUNT` |
 | 모집 판정 · 신청 정원 | 세지 않는다 (결정 D4-A) | `countCapacityHoldersByStudyIds` · 신청은 `countByStudyIdAndStatusAndParticipantRoleIn(ACTIVE)` |
 | 공지 받는 사람 · 발표자 후보 · 발표 신청 · 새 회차 출석 행 | 들지 않는다. 진행 중인 반의 명부다(발표 신청은 끝난 스터디라 `409 STUDY_ENDED`, 2026-12-06 [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일)) | `StudyCaptainGuard.ROSTER_STATUSES` |
-| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 간다. 지금은 완료한 사람 모두에게 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다 — 완료와 완주를 나눠 보이는 일은 따로 한다(아래 「미확정」). 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
+| 내 스터디룸(`/my/joined`) | 카드가 「참여 종료」 탭으로 옮겨 간다. 완료가 곧 완주라 「완주」 배지와 「완주를 축하합니다!」 출석 점수판이 붙는다. 배포 때 `V75` 가 지난 스터디를 한꺼번에 바꾸므로 이 화면도 한꺼번에 바뀐다 | `MyStudyQueryService.relation` 의 `COMPLETED` ([my-studies](../my-studies/spec.md)) |
 | 회원 탈퇴 운영 알림의 스터디 목록 | 든다. 완료해도 디스코드 스터디 role 이 남기 때문이다(캡틴이 직접 회수한다) | `AccountDeletionService` ([ops-alerts](../ops-alerts/spec.md)) |
 
 끝난 스터디는 신청을 받지 않는다(목록 · 상세 `canApply = false`, 신청 제출은 위 표처럼 `409` 또는 `404`). 완료로 `ACTIVE` 가 줄면 정원이 다시 비고, 신청서 없는 완료 행이 신청으로 되살아나기 때문이다 ([study-application](../study-application/spec.md) 신청 제출 1).
 
-### 기획 결정 (2026-12-05)
+### 기획 결정 (2026-12-05, 12-06 개정)
 
 (→ [share 12-05](../../docs/share/2026-12-05-study-end-and-participant-completion.md))
 
@@ -259,6 +259,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 | 쉬는 중(`PAUSED`)도 넘기나 | 넘긴다. `PAUSED` 는 없앨 예정이다 | `StudyParticipant.COMPLETABLE_STATUSES` |
 | 디스코드 스터디 role 을 회수하나 | 회수하지 않는다. 캡틴이 직접 회수하는 지금 방식을 유지한다 | — |
 | 완료한 네비게이터가 출석을 고치나 | 일단 허용한다 | `StudyCaptainGuard.NAVIGATOR_STATUSES` |
+| 누가 완주인가 | 완료가 곧 완주다. 결석 때문에 완주로 보면 안 되는 사람은 캡틴이 끝나기 전에 참여 중단으로 처리한다 (2026-12-06 개정, 12-05 에는 일반 스터디만 결석 0회였다) | `MyStudyQueryService.relation` · `findHistoriesByAccountIds` |
 
 [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06) — 종료일이 지나면 `ENDED` 로 저장하고, `START_AT` 은 상태를 바꾸지 않는다.
 
@@ -281,15 +282,13 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 ## 미확정
 
 - 이 PR 밖에서 할 일 — 세은님이 ZAPP 이슈로 만들어 #193 에 잇는다 (2026-12-05)
-  - 완주 계산을 백엔드에 넣고 응답에 담기. 대상은 내 스터디 배지와 신청자의 지난 완주 횟수(`findHistoriesByAccountIds` 는 지금 `COMPLETED` 를 그대로 센다)
-  - 내 스터디 화면에 완료와 완주를 나눠 표시하기. crew-joined-studies PRD 도 같이 고친다
   - 백오피스에 스터디 종료일 입력 칸과 「운영 종료」 버튼 추가
   - ~~미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다~~ → 됨 (ZAPP #197, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
   - ~~끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다~~ → 됨 (ZAPP #198, 같은 결정 15)
   - 종료일 늦추기는 진행 중인 스터디에서만 허용. 그래서 완료 행을 `ACTIVE` 로 되돌릴 일은 생기지 않는다. 지금은 `END_AT` 을 쓰는 코드가 없고, `ENDED` 로 저장된 스터디는 종료일을 늦춰도 `ENDED` 로 남는다
   - `PAUSED` 제거 (스펙 · ERD · 코드)
 - [NEEDS CLARIFICATION] `ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부 — 명부가 `ACTIVE` 로 남는다. 끝난 스터디라 참여 중단도 `409` 로 막혀서, 내 스터디룸에서 「참여 중」으로 보이고 디스코드 연결 해제와 백오피스 「참여 중」 집계에 계속 걸린다. 「운영 종료」 버튼을 만들 때 함께 정한다. 2026-12-06 stage 의 `CLOSED` 스터디 72개는 명부가 없다
-- [NEEDS CLARIFICATION] N06 완주 알림의 대상 — 완주한 사람에게만 보낼지, 완료한 사람 모두에게 문구를 나눠 보낼지
+- [NEEDS CLARIFICATION] 끝난 뒤에 완주를 거두는 방법 — 종료일이 지나면 참여 중단이 막히고 완료 행은 반 · 역할도 고칠 수 없어서, 결석을 늦게 알아챈 사람을 완주에서 뺄 길이 없다. 지금은 캡틴이 종료일 전에 처리하는 운영 규칙으로만 막는다
 - ~~알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다~~ → 끝난 스터디는 회차 수정을 명부를 보기 전에 409 `STUDY_ENDED` 로 막아 이 `400` 이 나지 않는다 (2026-12-06, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
 
 - [NEEDS CLARIFICATION] 중단당한 사람에게 알림(메일 · 디스코드 DM)을 보낼지. 지금은 보내지 않는다 — 네비게이터가 디스코드에서 말한다

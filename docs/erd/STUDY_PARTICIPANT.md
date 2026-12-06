@@ -27,7 +27,7 @@
 | `ACTIVE` | 참여 중. 기본값 |
 | `PAUSED` | 잠시 쉼 (출석 집계 제외) |
 | `WITHDRAWN` | 참여 중단 — 하차 · 제명을 가르지 않는다. 삭제 대신 이 상태. `LEFT_AT` 에 중단 시각. 네비게이터 · 담당 캡틴이 출석부에서 중단시킬 수 있다 ([참여 중단 스펙](../../specs/study-participant/spec.md)) |
-| `COMPLETED` | 완료 — 스터디가 종료될 때까지 참여를 중단하지 않고 남은 사람. 스터디가 종료(`ENDED`)될 때 `ACTIVE` · `PAUSED` 행이 넘어온다. 종료일(`END_AT`)이 지나면 1분 간격 스케줄러가 스터디를 `ENDED` 로 저장하고, 같은 트랜잭션에서 행마다 엔티티 메서드로 바꾸며 `study_participant.completed` 를 낸다. 운영 종료(`CLOSED`)는 넘기지 않는다. `LEFT_AT` 은 비워 둔다. 배포 전에 이미 끝난 스터디는 `V75` 가 이벤트 없이 한 번에 바꿨다. 완주(일반 스터디는 결석 0회, 클럽은 완료 전원)는 저장하지 않고 계산한다 ([완료 스펙](../../specs/study-participant/spec.md#완료-completed), 2026-12-05) |
+| `COMPLETED` | 완료 — 스터디가 종료될 때까지 참여를 중단하지 않고 남은 사람. 스터디가 종료(`ENDED`)될 때 `ACTIVE` · `PAUSED` 행이 넘어온다. 종료일(`END_AT`)이 지나면 1분 간격 스케줄러가 스터디를 `ENDED` 로 저장하고, 같은 트랜잭션에서 행마다 엔티티 메서드로 바꾸며 `study_participant.completed` 를 낸다. 운영 종료(`CLOSED`)는 넘기지 않는다. `LEFT_AT` 은 비워 둔다. 배포 전에 이미 끝난 스터디는 `V75` 가 이벤트 없이 한 번에 바꿨다. 완료가 곧 완주다. 결석 때문에 완주로 보면 안 되는 사람은 네비게이터 · 담당 캡틴이 끝나기 전에 참여 중단으로 처리한다 ([완료와 완주](../../specs/study-participant/spec.md#완료와-완주), 2026-12-06) |
 | `DELETED` | 회원 탈퇴로 사라진 행. 삭제 대신 이 상태 — 행을 지우면 STUDY_ATTENDANCE(ACCOUNT_ID 로만 연결, FK 없음)가 출석률 집계에서 통째로 빠지기 때문([user-leave spec](../../specs/user-leave/spec.md)). `LEFT_AT` 에 탈퇴 시각. ACCOUNT_ID 는 그대로 둔다 — 참조할 ACCOUNT 행 자체가 없어져 더는 사람으로 되짚을 수 없다 |
 
 ```mermaid
