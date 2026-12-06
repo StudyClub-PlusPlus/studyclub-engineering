@@ -142,7 +142,7 @@ class AdminApplicationIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> application =
                 (Map<String, Object>) ((List<?>) response.getBody().get("applications")).get(0);
-        // 지난 참여 4건(완료 3 · 참여 중단 1) 중 완주는 결석 없는 일반 스터디와 클럽 2건
+        // 지난 참여 4건(완료 3 · 참여 중단 1) 중 완주는 스터디 행 없이 결석도 없는 시드 완료 행과 클럽 2건
         assertThat(application).containsEntry("previousParticipationCount", 4);
         assertThat(application).containsEntry("completionRate", 50);
     }

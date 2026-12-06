@@ -33,6 +33,13 @@ class StudyParticipantFinishTest {
         assertThat(finish(ParticipantStatus.COMPLETED, StudyKind.STUDY, 1).finished()).isFalse();
     }
 
+    @Test
+    @DisplayName("완주 - 스터디 행이 없어 종류를 모르면 일반 스터디처럼 결석 수로 판정한다")
+    void unknownKindFollowsAbsences() {
+        assertThat(finish(ParticipantStatus.COMPLETED, null, 0).finished()).isTrue();
+        assertThat(finish(ParticipantStatus.COMPLETED, null, 1).finished()).isFalse();
+    }
+
     @ParameterizedTest
     @EnumSource(
             value = ParticipantStatus.class,

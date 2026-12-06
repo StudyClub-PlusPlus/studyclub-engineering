@@ -75,7 +75,7 @@ public class AdminStudyParticipantService {
      *
      * @throws BusinessException INVALID_INPUT — 중복 participantId · 변경 필드 없음 · 다른 스터디의 반 · 반 없는 행을
      *     LEADER 로
-     * @throws BusinessException PARTICIPANT_NOT_ACTIVE — 하차 · 탈퇴 · 완주 행
+     * @throws BusinessException PARTICIPANT_NOT_ACTIVE — 하차 · 탈퇴 · 완료 행
      * @throws BusinessException NOT_FOUND — 없는 스터디 · 명부 행 · 반
      */
     @Transactional

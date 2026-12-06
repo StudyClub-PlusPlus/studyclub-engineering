@@ -187,8 +187,15 @@ test.describe('내 스터디 (crew-joined-studies) — 기본 화면 및 인터�
     const completedCard = endedCards.filter({ has: page.getByText('완료', { exact: true }) }).first();
     await expect(completedCard).toBeVisible();
     await expect(completedCard).not.toContainText('완주');
-    // 참여 종료 탭은 완주 카드가 먼저
-    await expect(endedCards.first()).toContainText('완주를 축하합니다!');
+    // 참여 종료 탭은 완주 카드를 모두 완료 카드보다 먼저 둔다
+    const kinds: string[] = [];
+    for (let i = 0; i < (await endedCards.count()); i++) {
+      const card = endedCards.nth(i);
+      if ((await card.getByText('완주를 축하합니다!').count()) > 0) kinds.push('finished');
+      else if ((await card.getByText('완료', { exact: true }).count()) > 0) kinds.push('completed');
+    }
+    expect(kinds.indexOf('completed')).toBeGreaterThan(-1);
+    expect(kinds.lastIndexOf('finished')).toBeLessThan(kinds.indexOf('completed'));
 
     // 3. 전체 탭
     await page.getByRole('tab', { name: '전체' }).click();

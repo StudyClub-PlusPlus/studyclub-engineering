@@ -244,6 +244,21 @@ class MyStudyIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 디스코드가 열지 않은 회차도 예정 시각이 지나면 그 결석을 센다")
+    void countsAbsenceInMeetingNotOpenedOnDiscord() {
+        Long ended =
+                enrollEnded(
+                        "디스코드 없이 결석", StudyKind.STUDY, now.minus(DAY), ParticipantStatus.COMPLETED);
+        StudyParticipant me = participant(MEMBER_ID, ended);
+        attend(me, meeting(me, now.minus(DAY.multipliedBy(14)), false), AttendanceStatus.PRESENT);
+        attend(me, meeting(me, now.minus(DAY.multipliedBy(7)), false), AttendanceStatus.ABSENT);
+
+        assertThat(item(items(MEMBER_ID), ended))
+                .containsEntry("relation", "COMPLETED")
+                .containsEntry("finished", false);
+    }
+
+    @Test
     @DisplayName("성공 - 종료일 뒤에 잡힌 회차와 시작 전 회차에 미리 깔린 결석은 세지 않는다")
     void ignoresAbsenceOutsideStudyPeriod() {
         Instant endAt = now.minus(DAY.multipliedBy(3));

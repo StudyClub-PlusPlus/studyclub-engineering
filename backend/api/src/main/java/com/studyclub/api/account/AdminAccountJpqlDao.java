@@ -29,7 +29,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class AdminAccountJpqlDao implements AdminAccountDao {
 
-    /** 「참여 중」 = 명부 행 상태. 하차·완주·탈퇴는 지난 일이라 세지 않는다. 참여 역할은 가리지 않는다 (담당 캡틴의 MEMBER 행도 센다). */
+    /** 「참여 중」 = 명부 행 상태. 하차·완료·탈퇴는 지난 일이라 세지 않는다. 참여 역할은 가리지 않는다 (담당 캡틴의 MEMBER 행도 센다). */
     static final List<ParticipantStatus> ACTIVE_STATUSES =
             List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
 

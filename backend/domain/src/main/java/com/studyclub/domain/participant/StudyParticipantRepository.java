@@ -237,7 +237,7 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
     /**
      * 완주 판정 재료 ({@link StudyParticipantFinish}). 내 스터디 목록과 신청자의 지난 완주 횟수가 같이 쓴다.
      *
-     * <p>회차를 만들 때 반 명부 전원에게 ABSENT 가 미리 깔리므로, 시작 전 회차와 종료일 뒤에 잡힌 회차는 세지 않는다. 스터디 행이 없는 명부 행도 지난 참여
+     * <p>회차를 만들 때 반 명부 전원에게 ABSENT 가 미리 깔리므로, 시작 전 회차와 종료일 뒤에 시작한 회차는 세지 않는다. 스터디 행이 없는 명부 행도 지난 참여
      * 수에서 빠지지 않게 스터디는 바깥 조인한다.
      */
     @Query(

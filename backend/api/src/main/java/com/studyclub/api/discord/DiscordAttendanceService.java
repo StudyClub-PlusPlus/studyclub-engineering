@@ -119,7 +119,7 @@ public class DiscordAttendanceService {
      *
      * <p>공부방을 여러 반이 같이 쓰므로 "그 스터디의 반장" 까지만 본다. 반장이 옆 반 멤버까지 한 번에 체크하는 게 정상 흐름이다.
      *
-     * <p>역할만 보면 안 된다. 하차·완주는 행을 지우지 않고 STATUS 만 바꾸므로 PARTICIPANT_ROLE 은 LEADER 로 남는다 — 지난 기수 반장이 계속
+     * <p>역할만 보면 안 된다. 하차·완료는 행을 지우지 않고 STATUS 만 바꾸므로 PARTICIPANT_ROLE 은 LEADER 로 남는다 — 지난 기수 반장이 계속
      * 출석을 찍을 수 있게 된다. 명부에 살아 있는지를 같이 본다.
      */
     private void requireLeader(

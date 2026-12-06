@@ -33,10 +33,10 @@ export const joinedStudiesScreenStates: ScreenStateDef[] = [
   {
     id: 'my-joined--ended',
     prdScenarios: ['CORE-ST-009-S05'],
-    label: '내 스터디 — 참여 종료 탭 (완주 카드 & 종료 카드)',
+    label: '내 스터디 — 참여 종료 탭 (완주 · 완료 · 종료 카드)',
     pageId: 'my-joined',
     rationale:
-      '참여 종료 탭 선택 시 완주 카드(완주 점수판, 앰버 스타일)와 참여 중단 카드가 올바르게 구분되어 렌더링되는지 확인한다.',
+      '참여 종료 탭 선택 시 완주 카드(완주 점수판, 앰버 스타일), 결석이 있어 완주하지 못한 완료 카드(회색 「완료」 배지)와 참여 중단 카드가 올바르게 구분되어 렌더링되는지 확인한다.',
     recipe: {
       storage: [
         {
