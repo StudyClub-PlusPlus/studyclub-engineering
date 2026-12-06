@@ -52,9 +52,7 @@ export function fakeServer(init: Partial<FakeState> & { participants: Participan
   let nextId = 1000;
 
   const active = (groupId: number) =>
-    state.participants.participants.filter(
-      (p) => p.groupId === groupId && (p.status === 'ACTIVE' || p.status === 'PAUSED'),
-    );
+    state.participants.participants.filter((p) => p.groupId === groupId && p.status === 'ACTIVE');
   const nameOf = (id: number) => state.participants.participants.find((p) => p.participantId === id)?.nickname ?? '';
   const presenter = (id?: number | null) => (id ? { participantId: id, name: nameOf(id) } : null);
 

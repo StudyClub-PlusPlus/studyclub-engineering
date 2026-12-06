@@ -28,7 +28,7 @@ export const NOTICE_LIMITS = {
 } as const;
 
 export type NoticeChannel = 'EMAIL' | 'DISCORD';
-export type NoticeParticipantStatus = 'ACTIVE' | 'PAUSED';
+export type NoticeParticipantStatus = 'ACTIVE';
 
 export type NoticeRecipient = {
   participantId: string;
@@ -108,15 +108,14 @@ const groupKey = (study: Study, group: NavigatorGroup) => `${study.id}:${group.i
 /** 한국 시간 기준 날짜(yyyy-MM-dd). 하루 한도는 KST 0시에 풀린다. */
 const kstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 
-/** 후보 = 이 반의 참여 중·쉬는 중 멤버. 중단된 사람은 뺀다. */
+/** 후보 = 이 반의 참여 중 멤버. 중단된 사람은 뺀다. */
 function candidates(study: Study): NoticeRecipient[] {
   const rows = participantsOf(study).filter((p) => !p.left);
-  return rows.map((p, i) => ({
+  return rows.map((p) => ({
     participantId: p.id,
     displayName: p.nickname ?? p.name,
     participantRole: p.role ? 'LEADER' : 'MEMBER',
-    // 프로토 가정 — 명부 7번째가 쉬는 중이다.
-    participantStatus: !p.me && i === 6 ? 'PAUSED' : 'ACTIVE',
+    participantStatus: 'ACTIVE',
     discordLinked: p.me ? Boolean(getDiscordNickname()) : Boolean(p.discordNickname),
   }));
 }

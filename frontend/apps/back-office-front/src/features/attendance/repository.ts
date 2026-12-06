@@ -26,7 +26,7 @@ export type ApiAttendance = {
     displayName: string;
     participantRole: string;
     captain: boolean;
-    /** ACTIVE · PAUSED · COMPLETED · WITHDRAWN · DELETED. 뒤 둘은 `includeWithdrawn=true` 일 때만 온다. */
+    /** ACTIVE · COMPLETED · WITHDRAWN · DELETED. 뒤 둘은 `includeWithdrawn=true` 일 때만 온다. */
     participantStatus: string;
     /** 떠난 시각(UTC). 이 뒤 회차 칸은 「—」. */
     leftAt: string | null;

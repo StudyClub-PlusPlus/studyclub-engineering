@@ -137,7 +137,7 @@ erDiagram
   }
   STUDY_PARTICIPANT {
     varchar PARTICIPANT_ROLE "LEADER = 네비게이터"
-    varchar STATUS "ACTIVE · PAUSED · WITHDRAWN"
+    varchar STATUS "ACTIVE · WITHDRAWN"
     datetime LEFT_AT "참여 중단 일자"
   }
   STUDY_ATTENDANCE {
@@ -205,7 +205,7 @@ erDiagram
 
 ### 권한
 
-- 보기: 그 분반의 활성 참여자(`ACTIVE` · `PAUSED`). 다른 분반·다른 스터디는 403
+- 보기: 그 분반의 활성 참여자(`ACTIVE`). 다른 분반·다른 스터디는 403
 - 쓰기: 없음. 크루가 `POST /attendances` 를 보내면 403
 - 서버에서 검증한다. 화면에서 칸을 막는 것은 편의일 뿐이다
 

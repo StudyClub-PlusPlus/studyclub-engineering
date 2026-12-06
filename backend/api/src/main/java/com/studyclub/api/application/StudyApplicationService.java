@@ -100,7 +100,7 @@ public class StudyApplicationService {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 신청한 스터디입니다.");
         }
         if (studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                studyId, accountId, List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED))) {
+                studyId, accountId, List.of(ParticipantStatus.ACTIVE))) {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 참여 중인 스터디입니다.");
         }
         // 신청은 OPEN 에서만 받는다. isPubliclyVisible() 은 「DRAFT 가 아니다」(조회 공개)라 진행 중·종료도 참이다
@@ -226,7 +226,7 @@ public class StudyApplicationService {
     }
 
     // 신청 제출 = 명부 편입. 기본 반에 넣고, 반을 나누면 캡틴이 옮긴다.
-    // 이 스터디 명부에서 빠졌던 사람(ACTIVE·PAUSED·WITHDRAWN 은 앞에서 409)은 옛 행을 되살린다.
+    // 이 스터디 명부에서 빠졌던 사람(ACTIVE·WITHDRAWN 은 앞에서 409)은 옛 행을 되살린다.
     // 새 행이든 되살린 행이든 들어온 행을 돌려준다 — study_participant.joined 는 둘 다 낸다
     private StudyParticipant joinRoster(Long accountId, Long studyId) {
         Instant now = Instant.now();

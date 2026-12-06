@@ -126,7 +126,7 @@ class AdminStudyCloseIntegrationTest {
 
         Study endedWithLeftover = saveStudy(StudyStatus.ENDED, now.minus(1, ChronoUnit.DAYS));
         StudyParticipant leftover =
-                saveParticipant(saveGroup(endedWithLeftover), ParticipantStatus.PAUSED);
+                saveParticipant(saveGroup(endedWithLeftover), ParticipantStatus.ACTIVE);
 
         assertThat(close(endedWithLeftover.getId(), ADMIN_ID).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);

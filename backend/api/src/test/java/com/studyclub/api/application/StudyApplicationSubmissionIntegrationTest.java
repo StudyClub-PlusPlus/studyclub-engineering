@@ -558,36 +558,6 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 일시중지 명부는 모집 정원 인원에 포함하지 않는다")
-    void excludesPausedParticipantFromCapacity() {
-        Timestamp now = Timestamp.from(Instant.now());
-        jdbcTemplate.update(
-                "UPDATE STUDY_RECRUITMENT SET RECRUITMENT_CAPACITY = 1 WHERE ID = ?",
-                RECRUITMENT_ID);
-        jdbcTemplate.update(
-                "INSERT INTO STUDY_PARTICIPANT (ACCOUNT_ID, STUDY_GROUP_ID, STUDY_ID, STATUS,"
-                        + " PARTICIPANT_ROLE, JOINED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                UNLINKED_ACCOUNT_ID,
-                GROUP_ID,
-                STUDY_ID,
-                "PAUSED",
-                "MEMBER",
-                now,
-                now,
-                now);
-
-        var response =
-                rest.postForEntity(
-                        "/api/studies/" + STUDY_ID + "/applications",
-                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
-                        Void.class);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(applicationCount()).isEqualTo(1L);
-    }
-
-    @Test
     @DisplayName("실패 - 모집 기한이 지나면 409이고 신청 행을 만들지 않는다")
     void rejectsClosedRecruitment() {
         jdbcTemplate.update(
@@ -667,30 +637,23 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - ACTIVE와 PAUSED 명부 참여자는 마감 후에도 참여 중으로 응답한다")
+    @DisplayName("실패 - ACTIVE 명부 참여자는 마감 후에도 참여 중으로 응답한다")
     void rejectsExistingRosterBeforeDeadlineCheck() {
         jdbcTemplate.update(
                 "UPDATE STUDY_RECRUITMENT SET RECRUIT_DEADLINE_AT = ? WHERE ID = ?",
                 Timestamp.from(Instant.now().minusSeconds(60)),
                 RECRUITMENT_ID);
-        for (String status : List.of("ACTIVE", "PAUSED")) {
-            jdbcTemplate.update("DELETE FROM STUDY_PARTICIPANT WHERE STUDY_ID = ?", STUDY_ID);
-            insertParticipant(LINKED_ACCOUNT_ID, status, "MEMBER");
-            var response =
-                    rest.postForEntity(
-                            "/api/studies/" + STUDY_ID + "/applications",
-                            authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
-                            Map.class);
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-            assertThat(response.getBody()).containsEntry("errorMessage", "이미 참여 중인 스터디입니다.");
-            assertThat(applicationCount()).isZero();
-            assertThat(
-                            accountRepository
-                                    .findById(LINKED_ACCOUNT_ID)
-                                    .orElseThrow()
-                                    .getDiscordNickname())
-                    .isNull();
-        }
+        insertParticipant(LINKED_ACCOUNT_ID, "ACTIVE", "MEMBER");
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorMessage", "이미 참여 중인 스터디입니다.");
+        assertThat(applicationCount()).isZero();
+        assertThat(accountRepository.findById(LINKED_ACCOUNT_ID).orElseThrow().getDiscordNickname())
+                .isNull();
     }
 
     @Test

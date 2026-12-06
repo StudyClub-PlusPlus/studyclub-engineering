@@ -16,7 +16,7 @@ export type CrewMember = Person & {
 /**
  * 반 참가자 — 일정 탭(발표자)과 출석 탭(출석부 줄)이 같이 쓴다.
  *
- * 참여 명단의 활동 중 · 휴식 중인 그 반 사람이다 (회차 스펙 participants 와 같은 범위).
+ * 참여 명단의 참여 중인 그 반 사람이다 (회차 스펙 participants 와 같은 범위).
  * 이름은 닉네임 그대로다 — 출석부는 디스코드 닉네임 열이 따로 있다. 드롭다운처럼 이름만 보이는 곳은 `distinctNames`.
  */
 export function useCrew(studyId: number, groupId?: string): CrewMember[] {
@@ -24,7 +24,7 @@ export function useCrew(studyId: number, groupId?: string): CrewMember[] {
   return useMemo(
     () =>
       (participants.data?.participants ?? [])
-        .filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED')
+        .filter((p) => p.status === 'ACTIVE')
         .filter((p) => !groupId || String(p.groupId) === groupId)
         .map((p) => ({
           id: String(p.participantId),

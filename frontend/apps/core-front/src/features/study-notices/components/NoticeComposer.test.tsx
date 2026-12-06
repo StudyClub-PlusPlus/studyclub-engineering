@@ -64,3 +64,39 @@ describe('공지 폼 제출', () => {
     expect(screen.getByLabelText('제목')).toHaveValue('제목');
   });
 });
+
+describe('받는 사람 고르기', () => {
+  it('처음에는 모두 골라져 있고, 한 명을 풀면 모두 선택이 반쯤 찬다. 모두 선택은 명단 전원을 켜고 끈다', async () => {
+    const user = userEvent.setup();
+    const two: ApiNoticeCompose = {
+      ...compose,
+      recipients: [
+        ...compose.recipients,
+        {
+          participantId: 2,
+          displayName: '둘째 크루',
+          participantRole: 'MEMBER',
+          participantStatus: 'ACTIVE',
+          discordLinked: false,
+        },
+      ],
+    };
+    render(<NoticeComposer studyId={1} groupId={1} compose={two} />);
+    const all = screen.getByRole('checkbox', { name: '2명 모두 선택' });
+    expect(all).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '테스트 크루' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '둘째 크루' })).toBeChecked();
+
+    await user.click(screen.getByRole('checkbox', { name: '둘째 크루' }));
+    expect(all).toBePartiallyChecked();
+
+    await user.click(all);
+    expect(all).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '둘째 크루' })).toBeChecked();
+
+    await user.click(all);
+    expect(all).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '테스트 크루' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: '둘째 크루' })).not.toBeChecked();
+  });
+});

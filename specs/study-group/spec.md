@@ -57,7 +57,7 @@
 
 | 이름 | 타입 | 필수 | 기본 | 설명 |
 |------|------|------|------|------|
-| includeLeft | Boolean | N | false | 기본은 `ACTIVE` · `PAUSED` · `COMPLETED`(완료, 2026-12-05). true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
+| includeLeft | Boolean | N | false | 기본은 `ACTIVE` · `COMPLETED`(완료, 2026-12-05). true 면 `WITHDRAWN` 행도 준다. `DELETED`(탈퇴) 행은 늘 뺀다 |
 
 ### Response — 200
 
@@ -100,7 +100,7 @@
 
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
-| participantCount | Int | N | `ACTIVE` · `PAUSED` · `COMPLETED` 행 수 — 끝난 스터디는 완료자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
+| participantCount | Int | N | `ACTIVE` · `COMPLETED` 행 수 — 끝난 스터디는 완료자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |
@@ -109,7 +109,7 @@
 | groups[].daysOfWeek | String[] | N | 스터디 요일 `mon` ~ `sun`, 월 → 일 순서. 정하지 않았으면 `[]` — 반 편성안이 시각이 정해진 기존 반을 후보로 넣는다 (스펙작성중, 2026-12-02) | STUDY_GROUP.DAYS_OF_WEEK |
 | groups[].startTime | String (HH:mm, 분반 현지) | Y | 스터디 시각. 정하지 않았으면 null. 반 수정 응답의 `startTime` 과 같은 값 | STUDY_GROUP.START_AT 을 `timezone` 현지 시각으로 |
 | groups[].timezone | String (IANA) | N | 반 기준 시간대. `startTime` 을 읽는 기준. 저장된 값이 없으면 `Asia/Seoul` (반 수정과 같은 기본값) | STUDY_GROUP.TIMEZONE |
-| groups[].canDelete | Boolean | N | 이 반을 지울 수 있으면 true — 신청자 탭 「삭제」 버튼. `includeLeft` 와 상관없이 `DELETED` 밖의 명부 행(`ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN`)도, 탈퇴 회원 밖의 출석 행도 하나도 없을 때만 true. 기본 반은 늘 false. 「반 삭제」 API 와 같은 판정 | 계산 |
+| groups[].canDelete | Boolean | N | 이 반을 지울 수 있으면 true — 신청자 탭 「삭제」 버튼. `includeLeft` 와 상관없이 `DELETED` 밖의 명부 행(`ACTIVE` · `COMPLETED` · `WITHDRAWN`)도, 탈퇴 회원 밖의 출석 행도 하나도 없을 때만 true. 기본 반은 늘 false. 「반 삭제」 API 와 같은 판정 | 계산 |
 | participants[].participantId | Long | N | | STUDY_PARTICIPANT.ID |
 | participants[].nickname · email | String | N | 이메일은 이 백오피스 응답에만 | ACCOUNT |
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 신청 때 받은 값으로 갱신된다. 없으면 null — 화면 「—」 | ACCOUNT.DISCORD_NICKNAME |
@@ -119,7 +119,7 @@
 | participants[].groupId | Long | N | 반. 신청 직후에는 기본 반 (2026-10-20) | STUDY_PARTICIPANT.STUDY_GROUP_ID |
 | participants[].participantRole | String | N | `LEADER` = 네비게이터 · `MEMBER` | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | participants[].captain | Boolean | N | 이 행이 담당 캡틴이면 true — 「캡틴」 칩. 담당 캡틴은 신청했을 때만 행이 있다 | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
-| participants[].status | String | N | `ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN`(`includeLeft=true` 일 때만). `COMPLETED` 행은 반 · 역할을 바꾸지 못한다(아래 409 `PARTICIPANT_NOT_ACTIVE`) | STUDY_PARTICIPANT.STATUS |
+| participants[].status | String | N | `ACTIVE` · `COMPLETED` · `WITHDRAWN`(`includeLeft=true` 일 때만). `COMPLETED` 행은 반 · 역할을 바꾸지 못한다(아래 409 `PARTICIPANT_NOT_ACTIVE`) | STUDY_PARTICIPANT.STATUS |
 
 정렬: 네비게이터 → 반 이름 → 닉네임.
 
@@ -167,10 +167,10 @@
 ### 서버 동작
 
 1. 요청 전체를 먼저 검사한다. 하나라도 걸리면 그 오류로 끝내고 아무것도 쓰지 않는다
-2. 활성 행(`ACTIVE` · `PAUSED`)만 바꾼다. 아니면 409 `PARTICIPANT_NOT_ACTIVE`
+2. 활성 행(`ACTIVE`)만 바꾼다. 아니면 409 `PARTICIPANT_NOT_ACTIVE`
 3. 한 줄 안에서는 **반을 먼저 바꾸고 역할을 본다** — 「B반으로 옮기며 네비게이터로」를 한 줄로 보낼 수 있다
 4. 바뀐 뒤 반이 없는(`groupId` null) 행을 `LEADER` 로 만들지 않는다 — 400. 네비게이터는 그 반을 맡는 사람이다 (출석 · 일정 권한도 반 단위로 판정한다)
-   - 반마다 네비게이터는 2명까지다 (2026-12-02, 스펙작성중). 바뀐 뒤 한 반의 활성(`ACTIVE` · `PAUSED`) `LEADER` 가 2명을 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED`. 이번 요청으로 `LEADER` 가 새로 들어가는 반(역할을 `LEADER` 로 바꾸거나 `LEADER` 가 옮겨 오는 반)만 센다 — 원래 2명을 넘어 있던 반의 다른 변경은 막지 않는다
+   - 반마다 네비게이터는 2명까지다 (2026-12-02, 스펙작성중). 바뀐 뒤 한 반의 활성(`ACTIVE`) `LEADER` 가 2명을 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED`. 이번 요청으로 `LEADER` 가 새로 들어가는 반(역할을 `LEADER` 로 바꾸거나 `LEADER` 가 옮겨 오는 반)만 센다 — 원래 2명을 넘어 있던 반의 다른 변경은 막지 않는다
    - 5-1 의 분반 잠금 뒤에 센다. 같은 반에 네비게이터를 동시에 지정하는 두 요청이 둘 다 통과하지 않는다
    - `errorMessage` 에 넘친 반의 `groupId` 와 그 반 `LEADER` 의 `participantId` 를 적는다
 5. 반 이동 — 신청자는 기본 반에 들어와 있다. 반을 나누면 이 요청으로 옮긴다. 아래는 전체 요청과 **같은 트랜잭션**이다
@@ -411,7 +411,7 @@
 ### 서버 동작
 
 - 기본 반(그 스터디에서 처음 만든 반)은 명부가 비어 있어도 409 `DEFAULT_GROUP_NOT_DELETABLE` — 신청자가 들어가는 반이다 (2026-10-20)
-- `ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN` 명부 행이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 수료 · 참여 중단 크루가 어느 반이었는지 기록이 끊기지 않게 지우지 않는다. 참여 중단 크루의 반은 출석률(`LEFT_AT` 까지의 회차) 계산에도 쓰인다
+- `ACTIVE` · `COMPLETED` · `WITHDRAWN` 명부 행이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 수료 · 참여 중단 크루가 어느 반이었는지 기록이 끊기지 않게 지우지 않는다. 참여 중단 크루의 반은 출석률(`LEFT_AT` 까지의 회차) 계산에도 쓰인다
 - 그 반 회차에 출석 행이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 반을 지우려고 출석 기록을 지우지 않는다. 다른 반으로 옮긴 크루의 지난 출석은 옛 반에 남아 있어(「반 · 역할 한 번에 바꾸기」 서버 동작 5), 명부가 비어도 출석 기록은 남을 수 있다. 회원 탈퇴(그 스터디 명부 행이 `DELETED`)한 사람의 출석 행은 세지 않는다 (2026-10-21)
 - 회원 탈퇴로 남은 `DELETED` 행만 있고 위 출석 행도 없으면 지울 수 있다
 - 지우면 그 반의 회차와, 탈퇴 회원의 출석 행만 함께 지운다
@@ -425,7 +425,7 @@
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
 | 404 | NOT_FOUND | 없는 스터디 · 반 |
 | 409 | DEFAULT_GROUP_NOT_DELETABLE | 기본 반 (명부가 비어 있어도) |
-| 409 | GROUP_NOT_EMPTY | `ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN` 크루가 있음, 또는 탈퇴 회원 밖의 출석 기록이 남아 있음 |
+| 409 | GROUP_NOT_EMPTY | `ACTIVE` · `COMPLETED` · `WITHDRAWN` 크루가 있음, 또는 탈퇴 회원 밖의 출석 기록이 남아 있음 |
 
 ---
 

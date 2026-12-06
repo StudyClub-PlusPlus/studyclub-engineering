@@ -11,7 +11,6 @@ import com.studyclub.domain.notice.SendBlockReason;
 import com.studyclub.domain.notice.StudyNotice;
 import com.studyclub.domain.notice.StudyNoticeRepository;
 import com.studyclub.domain.notice.StudyNoticeSent;
-import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.Study;
@@ -95,10 +94,8 @@ public class StudyNoticeService {
                         .filter(p -> accounts.containsKey(p.getAccountId()))
                         .sorted(
                                 Comparator.comparing(
-                                                (StudyParticipant p) ->
-                                                        p.getStatus() != ParticipantStatus.ACTIVE)
-                                        .thenComparing(
-                                                p -> accounts.get(p.getAccountId()).getNickname()))
+                                        (StudyParticipant p) ->
+                                                accounts.get(p.getAccountId()).getNickname()))
                         .map(
                                 p -> {
                                     Account a = accounts.get(p.getAccountId());
@@ -283,7 +280,7 @@ public class StudyNoticeService {
         };
     }
 
-    /** 고른 명부 행이 모두 이 반의 참여 중·쉬는 중인지 확인하고 계정 ID 로 바꾼다. 하나라도 아니면 전체를 거절한다. */
+    /** 고른 명부 행이 모두 이 반의 참여 중인지 확인하고 계정 ID 로 바꾼다. 하나라도 아니면 전체를 거절한다. */
     private List<Long> recipientAccountIds(Long groupId, List<Long> participantIds) {
         if (new HashSet<>(participantIds).size() != participantIds.size()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "받는 사람이 겹칩니다.");
@@ -297,7 +294,7 @@ public class StudyNoticeService {
                             StudyParticipant p = byId.get(id);
                             if (p == null) {
                                 throw new BusinessException(
-                                        ErrorCode.INVALID_INPUT, "받는 사람이 이 반의 참여 중·쉬는 중 팀원이 아닙니다.");
+                                        ErrorCode.INVALID_INPUT, "받는 사람이 이 반의 참여 중 팀원이 아닙니다.");
                             }
                             return p.getAccountId();
                         })

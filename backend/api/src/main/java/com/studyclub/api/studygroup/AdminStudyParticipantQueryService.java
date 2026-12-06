@@ -40,16 +40,12 @@ public class AdminStudyParticipantQueryService {
      * 기본 명단 — 참여 중이거나 완료한 행. 인원(participantCount)도 이 상태만 센다. 끝난 스터디는 크루가 완료로 넘어가 완료자가 명단과 인원이 된다.
      */
     private static final List<ParticipantStatus> CURRENT_STATUSES =
-            List.of(
-                    ParticipantStatus.ACTIVE,
-                    ParticipantStatus.PAUSED,
-                    ParticipantStatus.COMPLETED);
+            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
 
     /** includeLeft — 하차(WITHDRAWN)까지. 탈퇴(DELETED)는 늘 뺀다. */
     private static final List<ParticipantStatus> WITH_LEFT_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,
-                    ParticipantStatus.PAUSED,
                     ParticipantStatus.COMPLETED,
                     ParticipantStatus.WITHDRAWN);
 

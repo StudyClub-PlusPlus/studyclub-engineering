@@ -27,7 +27,7 @@ export const participantsResponseSchema = z.union([
         availableDays: z.array(z.string()).optional().default([]),
         groupId: z.number(),
         participantRole: z.union([z.literal('LEADER'), z.literal('MEMBER')]),
-        status: z.union([z.literal('ACTIVE'), z.literal('PAUSED'), z.literal('WITHDRAWN'), z.literal('COMPLETED')]),
+        status: z.union([z.literal('ACTIVE'), z.literal('WITHDRAWN'), z.literal('COMPLETED')]),
         captain: z.boolean(),
         joinedAt: z.string(),
       }),

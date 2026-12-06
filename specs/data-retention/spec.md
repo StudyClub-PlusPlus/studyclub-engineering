@@ -64,7 +64,7 @@ UTC 달력의 `plusYears`로 계산하고 만료 시각 이상이면 지운다. 
 | `PARTICIPANT_ROLE` | 기존 + IP·역할/참여 ID 스냅샷 | 명부 역할의 변경 전 값과 대상 참여 ID; 기존 BEFORE/AFTER 형식 유지 |
 | `WITHDRAW` | 기존 + IP·직전 역할/참여 ID | 일반 크루 1년*, 네비게이터 3년; 중복 말소 로그는 만들지 않음 |
 | `ACCOUNT_ROLE_REVOKE` | 추가 | 캡틴 탈퇴: ADMIN → NONE, 본인이 행위자·대상 |
-| `PARTICIPANT_REVOKE` | 추가 | ACTIVE/PAUSED 네비게이터 탈퇴: LEADER → NONE, 참여 행마다 1건 |
+| `PARTICIPANT_REVOKE` | 추가 | ACTIVE 네비게이터 탈퇴: LEADER → NONE, 참여 행마다 1건 |
 
 이미 중단·완료된 참여에는 탈퇴 말소 로그를 추가하지 않는다. 실제 변화가 없는 역할 요청에도 기록을 만들지 않는다. 과거 로그의 IP나 역할을 현재 값에서 추정해 채우지 않는다. **직전 역할이 없는 과거 WITHDRAW는 자동 삭제에서 제외**하고 보류 개수를 관측한다. 신뢰할 수 있는 과거 증거로 분류한 뒤 별도 검토하여 해소한다.
 
