@@ -27,6 +27,7 @@ import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
@@ -114,20 +115,24 @@ public class StudyService {
                 request.recruitmentTimeZones() == null
                         ? RecruitmentTimeZones.UNSET
                         : request.recruitmentTimeZones().toDomain();
+        Instant recruitDeadlineDayEnd = StudyDateInput.dayEndOf(recruitDeadline, displayTimeZone);
+        // 저장 전에 어긴 필드를 모두 모아 한 번에 답한다 — 하나씩 답하면 고쳐 보낼 때마다 다음 오류가 나온다 (스펙 등록 400)
+        List<String> violations = new ArrayList<>();
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일은 미래여야 합니다.");
+            violations.add("recruitDeadline: 모집 마감일은 미래여야 합니다.");
         }
         if (request.capacity() != null && request.capacity() < 1) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "capacity: 1 이상의 정수여야 합니다.");
+            violations.add("capacity: 1 이상의 정수여야 합니다.");
         }
         if (!isHttpUrlOrBlank(request.discordChannelUrl())) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "discordChannelUrl: http(s):// 로 시작하는 주소여야 합니다.");
+            violations.add("discordChannelUrl: http(s):// 로 시작하는 주소여야 합니다.");
         }
         if (!isHttpUrlOrBlank(request.driveUrl())) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
+            violations.add("driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
+        }
+        violations.addAll(Study.newPeriodViolations(startAt, endAt, recruitDeadlineDayEnd, now));
+        if (!violations.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
         }
 
         String trimmedTitle = request.title().trim();
@@ -150,7 +155,7 @@ public class StudyService {
                                 .ownerCaptainId(accountId)
                                 .build());
 
-        study.changePeriod(startAt, endAt, now);
+        study.changePeriod(startAt, endAt, recruitDeadlineDayEnd, true, now);
         if (request.discordChannelUrl() != null && !request.discordChannelUrl().isBlank()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -223,8 +228,11 @@ public class StudyService {
         if (!accountRepository.existsById(accountId)) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        // 시작일을 바꾸면 행을 잠근다 — 동시에 들어온 종료일 변경과 서로 옛 값으로 비교해 시작일이 종료일보다 늦게 저장되지 않게
-        Study study = request.startAtPresent() ? findStudyForUpdate(studyId) : findStudy(studyId);
+        // 시작일 · 마감일을 바꾸면 행을 잠근다 — 동시에 들어온 종료일 변경과 서로 옛 값으로 비교해 순서가 어긋난 채 저장되지 않게
+        Study study =
+                request.startAtPresent() || request.recruitDeadline() != null
+                        ? findStudyForUpdate(studyId)
+                        : findStudy(studyId);
         if (request.endAtPresent()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 종료일은 백오피스에서만 바꿀 수 있습니다.");
         }
@@ -235,11 +243,13 @@ public class StudyService {
     @Transactional
     public void updateFromBackOffice(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
-        // 시작일 · 종료일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료 순간에
-        // 걸친 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다. 동시에 들어온 시작일 · 종료일 변경이 서로 옛
-        // 값으로 비교해 시작일이 종료일보다 늦게 저장되는 것도 막는다
+        // 시작일 · 종료일 · 마감일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료
+        // 순간에 걸친 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다. 동시에 들어온 기간 변경끼리 서로 옛
+        // 값으로 비교해 순서가 어긋난 채 저장되는 것도 막는다
         Study study =
-                request.startAtPresent() || request.endAtPresent()
+                request.startAtPresent()
+                                || request.endAtPresent()
+                                || request.recruitDeadline() != null
                         ? findStudyForUpdate(studyId)
                         : findStudy(studyId);
         applyUpdate(study, request, displayTimeZone);
@@ -314,10 +324,19 @@ public class StudyService {
                 request.description(),
                 request.category(),
                 request.schedule());
-        if (request.startAtPresent() || request.endAtPresent()) {
+        if (request.startAtPresent() || request.endAtPresent() || recruitDeadline != null) {
+            // 마감일은 최신 모집 회차 기준 — 이 요청이 바꾸면 새 값, 아니면 저장된 값
+            Instant deadline =
+                    recruitDeadline != null
+                            ? recruitDeadline
+                            : studyRecruitmentRepository
+                                    .findLatestRecruitDeadlineByStudyId(study.getId())
+                                    .orElse(null);
             study.changePeriod(
                     request.startAtPresent() ? startAt : study.getStartAt(),
                     request.endAtPresent() ? endAt : study.getEndAt(),
+                    StudyDateInput.dayEndOf(deadline, displayTimeZone),
+                    recruitDeadline != null,
                     Instant.now());
         }
         if (request.discordChannelUrlPresent()) {

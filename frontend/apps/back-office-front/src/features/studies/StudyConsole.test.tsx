@@ -35,7 +35,7 @@ const detail: ApiStudyDetail = {
   recruitDeadlineAt: null,
   startAt: '2026-12-01T15:00:00Z',
   endAt: null,
-  endAtFormatted: null,
+  endDate: null,
   canChangeEndAt: true,
   discordLinked: false,
   discordChannelUrl: null,
@@ -63,19 +63,9 @@ const renderConsole = (d: ApiStudyDetail) =>
     </QueryClientProvider>,
   );
 
-it('진행 일정 아래에 서버가 포맷한 종료 시각을 그대로 보인다', () => {
-  renderConsole({
-    ...detail,
-    endAt: '2026-12-15T15:00:00Z',
-    endAtFormatted: {
-      displayTimeZone: 'Asia/Seoul',
-      localDate: '2026-12-16',
-      localTime: '00:00',
-      abbreviation: 'KST',
-      offsetLabel: 'UTC+09:00',
-    },
-  });
-  expect(screen.getByText('2026-12-16 00:00 KST 종료')).toBeInTheDocument();
+it('진행 일정 아래에 서버가 준 마지막 진행일을 보인다 — 종료일 칸과 같은 날', () => {
+  renderConsole({ ...detail, endAt: '2026-12-15T15:00:00Z', endDate: '2026-12-15' });
+  expect(screen.getByText('2026-12-15까지')).toBeInTheDocument();
 });
 
 it('종료일이 없으면 「종료일 없음」을 보인다', () => {

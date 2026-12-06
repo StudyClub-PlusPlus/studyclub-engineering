@@ -32,8 +32,8 @@ export type ApiStudyDetail = {
   startAt: string | null;
   /** 종료 순간. 날짜로 넣으면 그다음 날 0시다. null 이면 끝나지 않는다. */
   endAt: string | null;
-  /** 종료 순간을 서버가 헤더 시간대로 포맷한 값 — 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
-  endAtFormatted: z.infer<typeof formattedInstantSchema> | null;
+  /** 마지막 진행일(`yyyy-mm-dd`, 헤더 시간대) — 종료일 칸과 같은 날. 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
+  endDate: string | null;
   /** 종료일을 바꿀 수 있는가 — 끝난 스터디(종료 · 운영 종료 · 종료일 경과)는 false (POL-0002). */
   canChangeEndAt: boolean;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */

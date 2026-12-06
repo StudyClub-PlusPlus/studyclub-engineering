@@ -25,7 +25,7 @@ export const study: ApiStudyDetail = {
   recruitDeadlineAt: '2026-11-30T14:59:00Z',
   startAt: '2026-12-01T11:00:00Z',
   endAt: null,
-  endAtFormatted: null,
+  endDate: null,
   canChangeEndAt: true,
   discordLinked: false,
   discordChannelUrl: null,

@@ -123,7 +123,7 @@
 |---|---|
 | `dDay` | Integer | Y | `localDate` 기준 오늘과의 일수 차. **마감 판정에는 쓰지 않는다** (PRD §6). 마감 후 null |
 
-응답 필드 이름: 기존 UTC 필드(`recruitDeadlineAt` · `startAt` · `endAt`)는 그대로 두고 `recruitDeadlineFormatted`(dDay 포함) · `startAtFormatted` · `endAtFormatted`(상세만) 를 더한다. 목록 · 상세 최상위 `displayTimeZone` 은 포맷에 쓴 시간대다. 대시보드 `study-board` 항목은 `recruitDeadlineFormatted` 를 응답 `timeZone` 으로 만든다. `dDay` 는 마감 계열에만 채우고, 마감 뒤(`now ≥ deadline`)·마감 아님은 `null` 이다.
+응답 필드 이름: 기존 UTC 필드(`recruitDeadlineAt` · `startAt` · `endAt`)는 그대로 두고 `recruitDeadlineFormatted`(dDay 포함) · `startAtFormatted` 를 더한다. 종료일은 순간이 아니라 마지막 진행일을 `endDate`(`YYYY-MM-DD`, 상세만)로 준다. 목록 · 상세 최상위 `displayTimeZone` 은 포맷에 쓴 시간대다. 대시보드 `study-board` 항목은 `recruitDeadlineFormatted` 를 응답 `timeZone` 으로 만든다. `dDay` 는 마감 계열에만 채우고, 마감 뒤(`now ≥ deadline`)·마감 아님은 `null` 이다.
 
 서버 구현은 `java.time` + **`backend/common`** 의 `TimeZoneFormatService`(약칭 표 §3.5 포함) 하나로 통일한다. 브라우저 `Intl` 과 1:1 일치를 요구하지 않으나, 통합 테스트는 PRD §9 시나리오(한국·LA·토론토 마감 동시성)로 고정한다.
 

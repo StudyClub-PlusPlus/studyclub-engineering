@@ -93,7 +93,7 @@ function isoDeadline(date?: string): string | null {
 }
 
 /** 시드의 `date` 를 마지막 날로 본 종료 순간 — 실제 API 처럼 그다음 날 0시(서울, 서머타임 없음)에 끝난다. */
-function isoEnd(date?: string): string | null {
+export function isoEnd(date?: string): string | null {
   const lastDay = isoDate(date);
   return lastDay ? new Date(Date.parse(lastDay) + 24 * 60 * 60 * 1000).toISOString() : null;
 }
@@ -102,6 +102,17 @@ function toPhase(status: Study['status']): ApiStudy['phase'] {
   if (status === 'recruiting') return 'RECRUITING';
   if (status === 'ongoing') return 'ONGOING';
   return 'CLOSED';
+}
+
+/** `Study.isEnded` 와 같은 판정 — 작성 중은 종료일이 지나도 끝나지 않는다. */
+function isEndedMock(status: ApiStudyDetail['status'], endAt: string | null): boolean {
+  if (status === 'ENDED' || status === 'CLOSED') return true;
+  return status !== 'DRAFT' && endAt !== null && Date.parse(endAt) <= Date.now();
+}
+
+/** 종료 순간의 1ms 앞 날짜 — 실제 API `StudyDetailResponse.endDate`. */
+function lastDay(endAt: string, zone: string): string {
+  return mockLocalTime(new Date(Date.parse(endAt) - 1).toISOString(), zone).localDate;
 }
 
 function toStudyStatus(status: Study['status']): ApiStudyDetail['status'] {
@@ -158,7 +169,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
       startAt: isoDate(s.startAt),
       endAt,
-      canChangeEndAt: s.status !== 'closed' && !(endAt && Date.parse(endAt) <= Date.now()),
+      // 실제 API 처럼 끝난 스터디(종료 · 운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다
+      canChangeEndAt: !isEndedMock(toStudyStatus(s.status), endAt),
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
@@ -166,7 +178,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
     } satisfies ApiStudyDetail,
     zone,
   );
-  return { ...detail, endAtFormatted: detail.endAt ? mockLocalTime(detail.endAt, zone) : null };
+  return { ...detail, endDate: detail.endAt ? lastDay(detail.endAt, zone) : null };
 }
 
 export type ApiApplicationFormQuestion = {

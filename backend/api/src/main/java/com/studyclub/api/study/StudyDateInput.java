@@ -48,6 +48,23 @@ public record StudyDateInput(Instant instant, LocalDate date) {
                 : TimeZoneFormatService.startOfDay(date.plusDays(1), displayTimeZone);
     }
 
+    /**
+     * {@link #toEnd} 의 반대 — 종료 순간의 1ms 앞 날짜, 곧 마지막 진행일. 클럽 기수의 「다음 달 1일 0시」는 그달 말일이다. 백오피스 정보 탭의
+     * 종료일 칸 (`endAtToLastDay`)과 같은 규칙이다.
+     */
+    public static LocalDate lastDayOf(Instant endAt, String displayTimeZone) {
+        return TimeZoneFormatService.localDate(endAt.minusMillis(1), displayTimeZone);
+    }
+
+    /** 마감 순간이 속한 날이 끝나는 순간(그다음 날 0시). 종료가 이보다 늦어야 마지막 진행일이 마감일 뒤다. */
+    public static Instant dayEndOf(Instant deadline, String displayTimeZone) {
+        return deadline == null
+                ? null
+                : TimeZoneFormatService.startOfDay(
+                        TimeZoneFormatService.localDate(deadline, displayTimeZone).plusDays(1),
+                        displayTimeZone);
+    }
+
     @JsonValue
     public String value() {
         return instant != null ? instant.toString() : date.toString();

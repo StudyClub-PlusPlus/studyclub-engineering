@@ -489,8 +489,15 @@ class AdminStudyCrudIntegrationTest {
                         .atStartOfDay(ZoneId.of("America/Toronto"))
                         .toInstant();
         assertThat(studyRepository.findById(studyId).orElseThrow().getEndAt()).isEqualTo(expected);
-        var detail = exchange(HttpMethod.GET, "/api/admin/studies/" + studyId, ADMIN_ID, null);
+        var detail =
+                exchange(
+                        HttpMethod.GET,
+                        "/api/admin/studies/" + studyId + "?displayTimeZone=America/Toronto",
+                        ADMIN_ID,
+                        null);
         assertThat(Instant.parse((String) detail.getBody().get("endAt"))).isEqualTo(expected);
+        // 헤더가 보이는 마지막 진행일 — 넣은 날짜 그대로
+        assertThat(detail.getBody()).containsEntry("endDate", endDate);
         assertThat(detail.getBody()).containsEntry("canChangeEndAt", true);
     }
 
@@ -533,6 +540,91 @@ class AdminStudyCrudIntegrationTest {
                         jdbcTemplate.queryForObject(
                                 "SELECT COUNT(*) FROM STUDY WHERE TITLE = ?", Integer.class, title))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("실패(종료일) - 등록에서 종료일이 모집 마감일과 같은 날이면 400, 다음 날부터 받는다")
+    void createRejectsEndAtNotAfterRecruitDeadline() {
+        String deadline = LocalDate.now().plusDays(10).toString();
+        Map<String, Object> sameDay = new HashMap<>(createBody("마감일과 같은 종료일"));
+        sameDay.put("recruitDeadline", deadline);
+        sameDay.put("endAt", deadline);
+
+        var response =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/admin/studies?displayTimeZone=Asia/Seoul",
+                        ADMIN_ID,
+                        sameDay);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody())
+                .containsEntry("errorMessage", "endAt: 종료일은 모집 마감일보다 뒤여야 합니다.");
+
+        Map<String, Object> nextDay = new HashMap<>(createBody("마감일 다음 날 종료일"));
+        nextDay.put("recruitDeadline", deadline);
+        nextDay.put("endAt", LocalDate.parse(deadline).plusDays(1).toString());
+        createStudy(nextDay, "?displayTimeZone=Asia/Seoul");
+    }
+
+    @Test
+    @DisplayName("실패(등록) - 어긴 필드를 저장 전에 모두 모아 한 번에 400 으로 답한다")
+    void createReportsAllFailedFieldsBeforeSaving() {
+        String title = "여러 칸 거절";
+        Map<String, Object> body = new HashMap<>(createBody(title));
+        body.put("recruitDeadline", LocalDate.now().minusDays(2).toString());
+        body.put("capacity", 0);
+        body.put("endAt", LocalDate.now().minusDays(1).toString());
+
+        var response = exchange(HttpMethod.POST, "/api/admin/studies", ADMIN_ID, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("errorMessage"))
+                .startsWith("recruitDeadline:")
+                .contains(", capacity:", ", endAt: 종료일은 지금보다 늦어야");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_PROGRAM WHERE TITLE = ?",
+                                Integer.class,
+                                title))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("실패(종료일) - 수정에서 마감일을 종료일과 같은 날로 옮기거나 종료일을 마감일로 당기면 400, 값은 그대로")
+    void updateRejectsRecruitDeadlineNotBeforeEndAt() {
+        LocalDate deadline = LocalDate.now().plusDays(10);
+        LocalDate end = LocalDate.now().plusDays(30);
+        Map<String, Object> body = new HashMap<>(createBody("마감일 · 종료일 순서"));
+        body.put("recruitDeadline", deadline.toString());
+        body.put("endAt", end.toString());
+        Long studyId = createStudy(body, "?displayTimeZone=Asia/Seoul");
+        Instant savedDeadline = deadlineInDb(studyId);
+        Instant savedEnd = endAtInDb(studyId);
+        String url = "/api/admin/studies/" + studyId + "?displayTimeZone=Asia/Seoul";
+
+        var moveDeadline =
+                exchange(
+                        HttpMethod.PATCH, url, ADMIN_ID, Map.of("recruitDeadline", end.toString()));
+        assertThat(moveDeadline.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) moveDeadline.getBody().get("errorMessage"))
+                .startsWith("recruitDeadline:");
+
+        var pullEnd =
+                exchange(HttpMethod.PATCH, url, ADMIN_ID, Map.of("endAt", deadline.toString()));
+        assertThat(pullEnd.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) pullEnd.getBody().get("errorMessage")).startsWith("endAt:");
+
+        assertThat(deadlineInDb(studyId)).isEqualTo(savedDeadline);
+        assertThat(endAtInDb(studyId)).isEqualTo(savedEnd);
+        assertThat(
+                        exchange(
+                                        HttpMethod.PATCH,
+                                        url,
+                                        ADMIN_ID,
+                                        Map.of("recruitDeadline", end.minusDays(1).toString()))
+                                .getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
     }
 
     @Test
@@ -650,6 +742,15 @@ class AdminStudyCrudIntegrationTest {
             var detail = exchange(HttpMethod.GET, url, ADMIN_ID, null);
             assertThat(detail.getBody()).as(status).containsEntry("canChangeEndAt", false);
         }
+    }
+
+    private Instant deadlineInDb(Long studyId) {
+        Timestamp deadline =
+                jdbcTemplate.queryForObject(
+                        "SELECT RECRUIT_DEADLINE_AT FROM STUDY_RECRUITMENT WHERE STUDY_ID = ?",
+                        Timestamp.class,
+                        studyId);
+        return deadline == null ? null : deadline.toInstant();
     }
 
     private Instant endAtInDb(Long studyId) {

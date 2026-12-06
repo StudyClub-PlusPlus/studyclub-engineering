@@ -28,3 +28,21 @@ it('shared MSW study detail seeds satisfy the admin API contract', () => {
     expect(() => apiStudyDetailSchema.parse(studyToApiStudyDetail(study)), `study ${study.study_id}`).not.toThrow();
   }
 });
+
+describe('MSW 상세의 종료일', () => {
+  const base = studies.find((s) => s.status === 'ongoing')!;
+
+  it('canChangeEndAt 은 실제 API 처럼 끝난 스터디(운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다', () => {
+    const recruitClosed = { ...base, recruitment: { ...base.recruitment!, status: 'closed' as const } };
+    expect(studyToApiStudyDetail({ ...recruitClosed, date: '2099-12-31' }).canChangeEndAt).toBe(true);
+    expect(studyToApiStudyDetail({ ...base, date: '2099-12-31' }).canChangeEndAt).toBe(true);
+    expect(studyToApiStudyDetail({ ...base, date: '2020-01-31' }).canChangeEndAt).toBe(false);
+    expect(studyToApiStudyDetail({ ...base, status: 'closed', date: '2099-12-31' }).canChangeEndAt).toBe(false);
+  });
+
+  it('시드 날짜를 마지막 진행일로 보고 그다음 날 0시(서울)에 끝난다 — endDate 는 그 날짜', () => {
+    const detail = studyToApiStudyDetail({ ...base, date: '2026-12-15' });
+    expect(detail.endAt).toBe('2026-12-15T15:00:00.000Z');
+    expect(detail.endDate).toBe('2026-12-15');
+  });
+});

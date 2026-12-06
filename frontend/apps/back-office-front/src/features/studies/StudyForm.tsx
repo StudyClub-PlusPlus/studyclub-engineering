@@ -17,7 +17,8 @@ import {
   StudyFormValues,
   StudyKind,
   TITLE_RECOMMENDED,
-  studyFormSchema,
+  endAtMin,
+  studyFormSchemaFor,
 } from '@/features/studies/form-schema';
 import { useClubPrograms } from '@/features/studies/queries';
 import { studyDetail } from '@/features/studies/repository';
@@ -44,9 +45,12 @@ import { uploadImage } from '@/lib/upload';
  */
 
 /** 공유 입력 컴포넌트의 일괄 변경(프로그램 기본값·업로드)도 RHF 상태에 반영한다. */
-export function useStudyForm(initial: StudyFormValues) {
+export function useStudyForm(initial: StudyFormValues, baseline: StudyFormValues = initial) {
+  // 날짜 순서는 baseline(저장된 값, 등록은 빈 폼)과 비교한다 — 상세가 새로 오면 바뀌므로 렌더마다 최신 값을 본다
+  const baselineRef = useRef(baseline);
+  baselineRef.current = baseline;
   const methods = useForm<StudyFormValues>({
-    resolver: zodResolver(studyFormSchema),
+    resolver: (values, context, options) => zodResolver(studyFormSchemaFor(baselineRef.current))(values, context, options),
     defaultValues: initial,
     reValidateMode: 'onSubmit',
   });
@@ -502,19 +506,18 @@ export function StudyForm({
           min={value.deadline || undefined}
           value={value.startAt}
           onChange={(value) => set('startAt', value)}
-          // 종료일 칸이 잠기면 순서 오류는 시작일을 고쳐야 풀린다
-          error={errors.startAt ?? (endAtLocked ? errors.endAt : undefined)}
+          error={errors.startAt}
           helper='모임이 실제로 시작하는 날. 미정이면 비워 둡니다'
         />
 
         <DatePicker
           id='endAt'
           label='진행 종료일'
-          min={value.startAt || undefined}
+          min={endAtMin(value)}
           value={value.endAt}
           onChange={(value) => set('endAt', value)}
           disabled={endAtLocked}
-          error={endAtLocked ? undefined : errors.endAt}
+          error={errors.endAt}
           helper={
             endAtLocked
               ? '끝난 스터디는 종료일을 바꿀 수 없습니다'

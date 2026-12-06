@@ -58,7 +58,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
       "category": "BACKEND",
       "studyKind": "STUDY",
       "startAt": "2026-09-01T00:00:00Z",
-      "endAt": "2026-11-10T00:00:00Z",
+      "endAt": "2026-11-10T15:00:00Z",
       "relation": "ONGOING",
       "participantStatus": "ACTIVE",
       "participantRole": "LEADER",

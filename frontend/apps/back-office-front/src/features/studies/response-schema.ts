@@ -1,4 +1,4 @@
-import { formattedInstantSchema, studyTimeFields } from '@studyclub/utils';
+import { studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const studyProgramsSchema = z.object({
@@ -36,7 +36,7 @@ export const apiStudyDetailSchema = z.object({
   recruitDeadlineAt: z.union([z.null(), z.string()]),
   startAt: z.union([z.null(), z.string()]),
   endAt: z.union([z.null(), z.string()]),
-  endAtFormatted: formattedInstantSchema.nullable(),
+  endDate: z.string().nullable(),
   canChangeEndAt: z.boolean(),
   discordLinked: z.boolean(),
   discordChannelUrl: z.union([z.null(), z.string()]),

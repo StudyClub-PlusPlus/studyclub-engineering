@@ -24,7 +24,7 @@ export function studyDetailFixture(overrides: Partial<ApiStudyDetail> = {}): Api
     recruitDeadlineAt: null,
     startAt: null,
     endAt: null,
-    endAtFormatted: null,
+    endDate: null,
     canChangeEndAt: true,
     discordLinked: false,
     discordChannelUrl: null,

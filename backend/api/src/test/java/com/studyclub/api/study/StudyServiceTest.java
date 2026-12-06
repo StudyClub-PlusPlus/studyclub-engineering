@@ -277,7 +277,8 @@ class StudyServiceTest {
     @DisplayName("실패(수정) - recruitDeadline 과거 → INVALID_INPUT")
     void updatePastRecruitDeadlineThrowsInvalidInput() {
         when(accountRepository.existsById(1L)).thenReturn(true);
-        when(studyRepository.findById(10L)).thenReturn(Optional.of(mock(Study.class)));
+        // 마감일을 바꾸면 종료일과의 순서를 보려고 행을 잠근다
+        when(studyRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(mock(Study.class)));
 
         StudyUpdateRequest request =
                 new StudyUpdateRequest(

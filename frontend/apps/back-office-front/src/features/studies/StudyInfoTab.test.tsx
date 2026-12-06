@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { USER_KEY } from '@/features/auth/auth';
+import { END_NOT_AFTER_DEADLINE } from '@/features/studies/form-schema';
 import { useStudyDetail } from '@/features/studies/queries';
 import { StudyInfoTab } from '@/features/studies/StudyInfoTab';
 import type { ApiStudyDetail } from '@/features/studies/types';
@@ -33,7 +34,7 @@ const original: ApiStudyDetail = {
   recruitDeadlineAt: '2020-01-01T14:59:59Z',
   startAt: null,
   endAt: null,
-  endAtFormatted: null,
+  endDate: null,
   canChangeEndAt: true,
   discordLinked: false,
   discordChannelUrl: null,
@@ -198,6 +199,34 @@ describe('스터디 수정·삭제 API 연결', () => {
     expect(screen.getByLabelText('진행 시작일')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('진행 종료일')).not.toHaveAttribute('aria-invalid');
     expect(mutations()).toHaveLength(0);
+  });
+
+  it('끝난 스터디에서 마감일을 마지막 날 뒤로 옮기면 순서 오류를 잠긴 종료일이 아니라 마감일 칸에 보인다', async () => {
+    detail = { ...original, status: 'ENDED', endAt: '2026-01-31T15:00:00Z', canChangeEndAt: false };
+    const user = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: /모집 마감일/ }), { target: { value: '2026-02-05' } });
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(END_NOT_AFTER_DEADLINE)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /모집 마감일/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('진행 시작일')).not.toHaveAttribute('aria-invalid');
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it('규칙 전에 저장된 순서(종료일이 마감일 전)는 다른 칸만 고친 저장을 막지 않는다', async () => {
+    detail = {
+      ...original,
+      status: 'ENDED',
+      recruitDeadlineAt: '2026-12-31T14:59:59Z',
+      endAt: '2026-12-10T15:00:00Z',
+      canChangeEndAt: false,
+    };
+    const user = await open();
+    await user.clear(screen.getByDisplayValue('기존 제목'));
+    await user.type(screen.getByLabelText(/제목/), '새 제목');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(JSON.parse(mutations()[0][1].body as string)).toEqual({ title: '새 제목' });
+    expect(screen.queryByText(END_NOT_AFTER_DEADLINE)).not.toBeInTheDocument();
   });
 
   it('서버가 종료일을 거절하면 종료일 칸 아래에 사유를 보인다', async () => {

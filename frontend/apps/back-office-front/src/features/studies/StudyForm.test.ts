@@ -6,6 +6,8 @@ import {
   endAtToLastDay,
   formToCreatePayload,
   formToPayload,
+  END_NOT_AFTER_DEADLINE,
+  endAtMin,
   serverErrorToField,
   validateStudyForm,
   type StudyFormValues,
@@ -37,7 +39,7 @@ const detail: ApiStudyDetail = {
   // KST 10월 15일 00:00 = UTC 10월 14일 15:00 — UTC 로 자르면 하루 앞당겨진다
   startAt: '2026-10-14T15:00:00Z',
   endAt: null,
-  endAtFormatted: null,
+  endDate: null,
   canChangeEndAt: true,
   discordChannelUrl: 'https://discord.com/channels/1/2',
   driveUrl: null,
@@ -150,6 +152,31 @@ describe('validateStudyForm', () => {
     expect(validateStudyForm({ ...valid, endAt: '2026-12-31' })).toEqual({});
   });
 
+  it('진행 종료일은 모집 마감일 다음 날부터다 — 날짜로 비교해 같은 날은 거절한다', () => {
+    const deadline = { ...valid, deadline: '2026-12-10', startAt: '' };
+    expect(validateStudyForm({ ...deadline, endAt: '2026-12-10' })).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
+    expect(validateStudyForm({ ...deadline, endAt: '2026-12-09' })).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
+    expect(validateStudyForm({ ...deadline, endAt: '2026-12-11' })).toEqual({});
+  });
+
+  it('수정은 바꾼 칸이 있을 때만 날짜 순서를 보고, 오류를 바꾼 칸에 붙인다 (서버 같은 기준)', () => {
+    const saved = { ...valid, deadline: '2026-12-31', startAt: '', endAt: '2026-12-10' };
+    expect(validateStudyForm({ ...saved, title: '새 제목' }, saved)).toEqual({});
+    expect(validateStudyForm({ ...saved, deadline: '2026-12-20' }, saved)).toEqual({ deadline: END_NOT_AFTER_DEADLINE });
+    expect(validateStudyForm({ ...saved, endAt: '2026-12-11' }, saved)).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
+    const started = { ...valid, startAt: '2026-11-01', endAt: '2026-12-10' };
+    expect(validateStudyForm({ ...started, startAt: '2026-12-11' }, started)).toEqual({
+      startAt: '진행 종료일은 진행 시작일보다 빠를 수 없어요.',
+    });
+  });
+
+  it('종료일 달력은 진행 시작일과 마감일 다음 날 가운데 늦은 날부터 열린다', () => {
+    expect(endAtMin({ startAt: '', deadline: '2026-12-31' })).toBe('2027-01-01');
+    expect(endAtMin({ startAt: '2027-01-05', deadline: '2026-12-31' })).toBe('2027-01-05');
+    expect(endAtMin({ startAt: '2026-12-31', deadline: '2026-12-31' })).toBe('2027-01-01');
+    expect(endAtMin({ startAt: '', deadline: '' })).toBeUndefined();
+  });
+
   it('정원은 1 이상의 정수여야 한다', () => {
     expect(validateStudyForm({ ...valid, unlimited: false, capacity: '0' })).toHaveProperty('capacity');
     expect(validateStudyForm({ ...valid, unlimited: false, capacity: '5' })).toEqual({});
@@ -242,6 +269,19 @@ describe('serverErrorToField', () => {
   it('칸을 모르는 메시지는 null 이다', () => {
     expect(serverErrorToField('스터디 수정 권한이 없습니다.')).toBeNull();
     expect(serverErrorToField('status: 바꿀 수 없습니다.')).toBeNull();
+  });
+
+  it('쉼표로 이은 여러 칸의 오류를 칸마다 나눠 붙인다', () => {
+    expect(
+      serverErrorToField(
+        'recruitDeadline: 모집 마감일은 미래여야 합니다., capacity: 1 이상의 정수여야 합니다., endAt: 종료일은 지금보다 늦어야 합니다.',
+      ),
+    ).toEqual({
+      deadline: '모집 마감일은 미래여야 합니다.',
+      capacity: '1 이상의 정수여야 합니다.',
+      endAt: '종료일은 지금보다 늦어야 합니다.',
+    });
+    expect(serverErrorToField('endAt: 종료일은 지금보다 늦어야 합니다., unknownField: 무엇')).toBeNull();
   });
 });
 

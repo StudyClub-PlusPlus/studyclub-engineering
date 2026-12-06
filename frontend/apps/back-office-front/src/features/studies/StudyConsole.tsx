@@ -226,7 +226,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           label='진행 일정'
           value={detail.schedule || '미정 · 신청자 조율'}
           small
-          sub={detail.endAtFormatted ? `${formattedTimeLabel(detail.endAtFormatted)} 종료` : '종료일 없음'}
+          sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
         />
         <Stat
           label='참석자'
