@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScheduleTab } from './ScheduleTab';
 import { setUser } from '@/features/auth/auth';
-import { createStudyMeetings, updateStudyMeeting } from '@/features/schedule/repository';
+import { createStudyMeetings, registerPresenter, updateStudyMeeting } from '@/features/schedule/repository';
 import { type ApiMeetingList } from '@/features/schedule/types';
+import { ApiError } from '@/lib/http';
 
 vi.mock('@/features/schedule/repository', () => ({
   createStudyMeetings: vi.fn().mockResolvedValue(undefined),
@@ -198,6 +199,40 @@ describe('google calendar link', () => {
     vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
     setup(false);
     expect(screen.queryByRole('link', { name: '다음 회차 구글 캘린더에 추가' })).not.toBeInTheDocument();
+  });
+});
+
+describe('서버만 아는 회차 거절', () => {
+  const afterEnd = '스터디 종료(11/15(일) 00:00) 전으로만 회차를 잡을 수 있습니다.';
+  const ended = '끝난 스터디의 회차는 바꿀 수 없습니다.';
+
+  it('저장이 종료일 뒤라서 거절되면 서버 문구를 보인다', async () => {
+    vi.mocked(updateStudyMeeting).mockRejectedValueOnce(
+      new ApiError(400, afterEnd, { errorCode: 'MEETING_AFTER_STUDY_END', errorMessage: afterEnd }),
+    );
+    setup();
+    fireEvent.change(screen.getByLabelText('3회차 제목'), { target: { value: '보충' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(afterEnd);
+  });
+
+  it('끝난 스터디라서 발표 신청이 거절되면 서버 문구를 보인다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, ended, { errorCode: 'STUDY_ENDED', errorMessage: ended }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(ended);
+  });
+
+  it('다른 저장 실패는 다시 저장하라는 문구 그대로다', async () => {
+    vi.mocked(updateStudyMeeting).mockRejectedValueOnce(
+      new ApiError(409, '같은 날에 이미 회차가 있습니다.', { errorCode: 'MEETING_DATE_CONFLICT' }),
+    );
+    setup();
+    fireEvent.change(screen.getByLabelText('1회차 제목'), { target: { value: '보충' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
   });
 });
 

@@ -157,7 +157,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완료한 네비게이터는 끝난 스터디의 일정을 고칠 수 있는 사람으로 남는다")
+    @DisplayName("완료한 네비게이터는 끝난 스터디에서도 편집 권한(canEdit)이 남는다 — 출석 · 규칙은 고치고, 회차는 끝난 스터디라 막힌다")
     void completedNavigatorCanStillEdit() {
         ResponseEntity<Map> response =
                 get(

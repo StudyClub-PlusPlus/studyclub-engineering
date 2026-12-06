@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -363,6 +365,55 @@ class StudyTest {
         assertThatThrownBy(() -> study.unpublish(Instant.now()))
                 .extracting(e -> ((BusinessException) e).errorCode())
                 .isEqualTo(ErrorCode.CONFLICT);
+    }
+
+    @Test
+    @DisplayName("회차 바꾸기: ENDED · CLOSED 와 종료일이 지난 OPEN(스케줄러가 돌기 전)은 STUDY_ENDED, 진행 중 · 작성 중은 통과")
+    void assertMeetingsChangeable() {
+        Instant now = Instant.now();
+        for (Study ended :
+                new Study[] {
+                    phased(StudyStatus.ENDED, days(-30), days(-1)),
+                    phased(StudyStatus.CLOSED, days(-30), null),
+                    phased(StudyStatus.OPEN, days(-30), days(-1)),
+                    phased(StudyStatus.OPEN, days(-30), now)
+                }) {
+            assertThatThrownBy(() -> ended.assertMeetingsChangeable(now))
+                    .as(ended.getStatus() + " · " + ended.getEndAt())
+                    .extracting(e -> ((BusinessException) e).errorCode())
+                    .isEqualTo(ErrorCode.STUDY_ENDED);
+        }
+        phased(StudyStatus.OPEN, days(-1), days(30)).assertMeetingsChangeable(now);
+        phased(StudyStatus.OPEN, days(-1), null).assertMeetingsChangeable(now);
+        phased(StudyStatus.DRAFT, days(-30), days(-1)).assertMeetingsChangeable(now);
+    }
+
+    @Test
+    @DisplayName("회차 종료일 검사: 종료일과 같거나 뒤면 MEETING_AFTER_STUDY_END(하나만 넘어도), 앞이면 통과, 종료일이 없으면 보지 않는다")
+    void assertMeetingsBeforeEnd() {
+        Instant end = Instant.parse("2026-12-31T15:00:00Z");
+        ZoneId seoul = ZoneId.of("Asia/Seoul");
+        var study = phased(StudyStatus.OPEN, days(-30), end);
+
+        study.assertMeetingsBeforeEnd(List.of(end.minusSeconds(1)), seoul);
+        // 저장은 초로 자른다 — 종료 0.5초 전은 종료 1초 전으로 저장된다
+        study.assertMeetingsBeforeEnd(List.of(end.minusMillis(500)), seoul);
+        study.assertMeetingsBeforeEnd(List.of(), seoul);
+        for (List<Instant> late :
+                List.of(
+                        List.of(end),
+                        List.of(end.plus(7, ChronoUnit.DAYS)),
+                        List.of(end.minus(7, ChronoUnit.DAYS), end.plus(1, ChronoUnit.DAYS)))) {
+            assertThatThrownBy(() -> study.assertMeetingsBeforeEnd(late, seoul))
+                    .as(late.toString())
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("스터디 종료(1/1(금) 00:00) 전으로만 회차를 잡을 수 있습니다.")
+                    .extracting(e -> ((BusinessException) e).errorCode())
+                    .isEqualTo(ErrorCode.MEETING_AFTER_STUDY_END);
+        }
+
+        phased(StudyStatus.OPEN, days(-30), null)
+                .assertMeetingsBeforeEnd(List.of(end.plus(365, ChronoUnit.DAYS)), seoul);
     }
 
     private Study phased(StudyStatus status, Instant startAt, Instant endAt) {

@@ -436,6 +436,76 @@ class AdminStudyGroupUpdateIntegrationTest {
                 .isEqualTo(group.getStartAt());
     }
 
+    @Test
+    @DisplayName(
+            "실패 - 끝난 스터디에서 회차도 옮기기를 고르면 409 STUDY_ENDED, 반 시각 · 회차 모두 그대로. 옮기기를 고르지 않으면 반 시각은 바뀐다")
+    void endedStudyRejectsMovingMeetings() {
+        LocalDate nextWeek = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(7);
+        Meetings m = seedSeoulGroupWithMeetings(nextWeek);
+        endStudy("ENDED", Instant.now().minusSeconds(3600));
+
+        var moving =
+                patch(
+                        Map.of("startTime", "21:00", "moveUpcomingMeetings", true),
+                        ADMIN_ID,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(moving.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(moving.getBody()).containsEntry("errorCode", "STUDY_ENDED");
+        assertThat(scheduledAt(m.upcoming())).isEqualTo(m.upcoming().getScheduledAt());
+        assertThat(studyGroupRepo.findById(group.getId()).orElseThrow().getStartAt())
+                .isEqualTo(group.getStartAt());
+
+        var timeOnly = patch(Map.of("startTime", "21:00"), ADMIN_ID, study.getId(), group.getId());
+        assertThat(timeOnly.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(timeOnly.getBody()).containsEntry("startTime", "21:00");
+        assertThat(scheduledAt(m.upcoming())).isEqualTo(m.upcoming().getScheduledAt());
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - 옮긴 회차가 종료일과 같은 시각이 되면 400 MEETING_AFTER_STUDY_END 이고 반 시각도 바뀌지 않는다. 종료일 전이면 옮긴다")
+    void rejectsMoveOntoStudyEnd() {
+        ZoneId seoul = ZoneId.of("Asia/Seoul");
+        LocalDate nextWeek = LocalDate.now(seoul).plusDays(7);
+        Meetings m = seedSeoulGroupWithMeetings(nextWeek);
+        // 늦은 예정 회차(서울 20:00) 한 시간 뒤에 끝난다
+        endStudy("OPEN", nextWeek.plusDays(7).atTime(21, 0).atZone(seoul).toInstant());
+
+        var ontoEnd =
+                patch(
+                        Map.of("startTime", "21:00", "moveUpcomingMeetings", true),
+                        ADMIN_ID,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(ontoEnd.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(ontoEnd.getBody()).containsEntry("errorCode", "MEETING_AFTER_STUDY_END");
+        assertThat(scheduledAt(m.upcoming())).isEqualTo(m.upcoming().getScheduledAt());
+        assertThat(scheduledAt(m.upcomingLater())).isEqualTo(m.upcomingLater().getScheduledAt());
+        assertThat(studyGroupRepo.findById(group.getId()).orElseThrow().getStartAt())
+                .isEqualTo(group.getStartAt());
+
+        var beforeEnd =
+                patch(
+                        Map.of("startTime", "20:30", "moveUpcomingMeetings", true),
+                        ADMIN_ID,
+                        study.getId(),
+                        group.getId());
+        assertThat(beforeEnd.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(scheduledAt(m.upcomingLater()))
+                .isEqualTo(nextWeek.plusDays(7).atTime(20, 30).atZone(seoul).toInstant());
+    }
+
+    private void endStudy(String status, Instant endAt) {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = ?, END_AT = ? WHERE ID = ?",
+                status,
+                Timestamp.from(endAt),
+                study.getId());
+    }
+
     private record Meetings(
             StudyMeeting past,
             StudyMeeting startedEarly,

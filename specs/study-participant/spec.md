@@ -268,7 +268,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
 - 단위 `StudyTest.endIfDue`: 종료일이 지난 `OPEN` · `ONGOING` 만 `ENDED` 가 된다. 종료일 전 · 종료일 없음 · `DRAFT` · `CLOSED` · 이미 `ENDED` 는 그대로
 - 통합 `StudyParticipantCompletionIntegrationTest`: 종료일이 지난 스터디가 `ENDED` 로 저장되고 `ACTIVE` · `PAUSED` 만 바뀌며 행마다 이벤트 1건(행위자 없음) · 나머지 상태 0건 · 두 번째 실행 0건 · `ENDED` 는 종료일 없이도 넘어감 · `CLOSED` 는 종료일이 지나도 후보가 아니고 그대로 · 명부가 빈 스터디도 `ENDED` 로 저장 · 끝나지 않은 스터디 · `DRAFT` · 없는 스터디 0건 · 잠근 뒤 다시 판정
 - `StudyParticipantCompletionSchedulerTest`: 한 스터디가 실패해도 다음 후보를 처리한다
-- 통합 `CompletedParticipantReadPathIntegrationTest`: 완료한 크루가 일정 · 출석부 · 회고 상태를 본다(200) · 완료한 네비게이터가 일정을 고치고 출석을 저장한다 · 참여를 중단한 사람은 끝난 스터디의 일정도 여전히 403 · 완료자는 발표자 후보에 없고 발표 신청은 403 · 완료한 네비게이터의 참여 중단은 409 · 백오피스 명단과 인원 · 목록 인원과 인원 정렬 · 모집 판정은 `ACTIVE` 만
+- 통합 `CompletedParticipantReadPathIntegrationTest`: 완료한 크루가 일정 · 출석부 · 회고 상태를 본다(200) · 완료한 네비게이터가 일정 편집 권한(`canEdit`)을 지키고 출석을 저장한다(회차 자체는 끝난 스터디라 409 — [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일)) · 참여를 중단한 사람은 끝난 스터디의 일정도 여전히 403 · 완료자는 발표자 후보에 없고 발표 신청은 403 · 완료한 네비게이터의 참여 중단은 409 · 백오피스 명단과 인원 · 목록 인원과 인원 정렬 · 모집 판정은 `ACTIVE` 만
 - `StudyApplicationSubmissionIntegrationTest.rejectsEndedStudy` · `StudyTest.canApply_endedStudy`: 끝난 스터디는 신청할 수 없다
 - `AdminStudyQueryIntegrationTest.recruitmentMatchesDomain`: 백오피스 `RECRUITING` 필터가 `END_AT` 이 지난 `OPEN` 을 엔티티 판정처럼 모집 마감으로 본다
 - `AccountDeletionIntegrationTest`: 완료 행도 탈퇴 운영 알림의 스터디 목록에 든다
@@ -284,13 +284,13 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
   - 완주 계산을 백엔드에 넣고 응답에 담기. 대상은 내 스터디 배지와 신청자의 지난 완주 횟수(`findHistoriesByAccountIds` 는 지금 `COMPLETED` 를 그대로 센다)
   - 내 스터디 화면에 완료와 완주를 나눠 표시하기. crew-joined-studies PRD 도 같이 고친다
   - 백오피스에 스터디 종료일 입력 칸과 「운영 종료」 버튼 추가
-  - 미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다
-  - 끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다
+  - ~~미팅 등록 시 종료일 검사. 지금은 종료일보다 늦은 회차도 만들 수 있다~~ → 됨 (ZAPP #197, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
+  - ~~끝난 스터디의 남은 회차 수정 막기. 아래 「알려진 한계」의 `400` 도 이걸로 사라진다~~ → 됨 (ZAPP #198, 같은 결정 15)
   - 종료일 늦추기는 진행 중인 스터디에서만 허용. 그래서 완료 행을 `ACTIVE` 로 되돌릴 일은 생기지 않는다. 지금은 `END_AT` 을 쓰는 코드가 없고, `ENDED` 로 저장된 스터디는 종료일을 늦춰도 `ENDED` 로 남는다
   - `PAUSED` 제거 (스펙 · ERD · 코드)
 - [NEEDS CLARIFICATION] `ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부 — 명부가 `ACTIVE` 로 남는다. 끝난 스터디라 참여 중단도 `409` 로 막혀서, 내 스터디룸에서 「참여 중」으로 보이고 디스코드 연결 해제와 백오피스 「참여 중」 집계에 계속 걸린다. 「운영 종료」 버튼을 만들 때 함께 정한다. 2026-12-06 stage 의 `CLOSED` 스터디 72개는 명부가 없다
 - [NEEDS CLARIFICATION] N06 완주 알림의 대상 — 완주한 사람에게만 보낼지, 완료한 사람 모두에게 문구를 나눠 보낼지
-- 알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다
+- ~~알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다~~ → 끝난 스터디는 회차 수정을 명부를 보기 전에 409 `STUDY_ENDED` 로 막아 이 `400` 이 나지 않는다 (2026-12-06, [회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
 
 - [NEEDS CLARIFICATION] 중단당한 사람에게 알림(메일 · 디스코드 DM)을 보낼지. 지금은 보내지 않는다 — 네비게이터가 디스코드에서 말한다
 - 디스코드 채널 권한 회수 — `study_participant.withdrawn` 이벤트를 디스코드 쪽 구독자가 받아 스터디 role 을 뗀다 (DSC-09). 중단된 사람이 네비게이터면 navigator role 도 맞춘다. 링크(`discordChannelUrl`)는 `WITHDRAWN` 이면 감춘다 ([my-studies](../my-studies/spec.md) `relation = WITHDRAWN`)

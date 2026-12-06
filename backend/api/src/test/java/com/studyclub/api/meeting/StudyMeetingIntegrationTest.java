@@ -81,6 +81,7 @@ class StudyMeetingIntegrationTest {
     private StudyParticipant member;
     private StudyParticipant paused;
     private StudyParticipant withdrawn;
+    private StudyParticipant completed;
 
     @BeforeEach
     void setUp() {
@@ -150,7 +151,9 @@ class StudyMeetingIntegrationTest {
                 participant(
                         WITHDRAWN_ID, group, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN);
         paused = participant(PAUSED_ID, group, ParticipantRole.MEMBER, ParticipantStatus.PAUSED);
-        participant(COMPLETED_ID, group, ParticipantRole.MEMBER, ParticipantStatus.COMPLETED);
+        completed =
+                participant(
+                        COMPLETED_ID, group, ParticipantRole.MEMBER, ParticipantStatus.COMPLETED);
         participant(
                 OTHER_GROUP_LEADER_ID,
                 otherGroup,
@@ -1211,6 +1214,266 @@ class StudyMeetingIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("errorCode", "MEETING_DATE_CONFLICT");
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - 종료일과 같거나 뒤인 회차 추가는 400 MEETING_AFTER_STUDY_END — 여럿 중 하나만 넘어도 하나도 만들지 않는다 (사이트 · 백오피스)")
+    void cannotAddMeetingsAfterStudyEnd() {
+        endStudy(StudyStatus.OPEN, daysFromNowAt(10));
+
+        var site =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/studies/{studyId}/meetings",
+                        Map.of(
+                                "studyGroupId",
+                                group.getId(),
+                                "scheduledAts",
+                                List.of(daysFromNowAt(5).toString(), daysFromNowAt(12).toString())),
+                        LEADER_ID,
+                        study.getId());
+        var adminAtEnd =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/admin/studies/{studyId}/groups/{groupId}/meetings",
+                        Map.of("scheduledAts", List.of(daysFromNowAt(10).toString())),
+                        CAPTAIN_ID,
+                        study.getId(),
+                        group.getId());
+
+        for (var response : List.of(site, adminAtEnd)) {
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "MEETING_AFTER_STUDY_END");
+        }
+        assertThat(studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(group.getId()))
+                .extracting(StudyMeeting::getId)
+                .containsExactly(pastMeeting.getId(), futureMeeting.getId());
+    }
+
+    @Test
+    @DisplayName("성공 - 종료일이 없으면 종료일을 보지 않고, 종료일이 있어도 그 전 회차는 그대로 만들고 옮긴다")
+    void meetingsBeforeEndAreAllowed() {
+        var noEnd =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/studies/{studyId}/meetings",
+                        Map.of(
+                                "studyGroupId",
+                                group.getId(),
+                                "scheduledAts",
+                                List.of(daysFromNowAt(300).toString())),
+                        LEADER_ID,
+                        study.getId());
+        assertThat(noEnd.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        endStudy(StudyStatus.OPEN, daysFromNowAt(10));
+        var create =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/studies/{studyId}/meetings",
+                        Map.of(
+                                "studyGroupId",
+                                group.getId(),
+                                "scheduledAts",
+                                List.of(daysFromNowAt(9).toString())),
+                        LEADER_ID,
+                        study.getId());
+        var move =
+                exchange(
+                        HttpMethod.PUT,
+                        "/api/studies/{studyId}/meetings/{meetingId}",
+                        Map.of("scheduledAt", daysFromNowAt(8).toString()),
+                        LEADER_ID,
+                        study.getId(),
+                        futureMeeting.getId());
+
+        assertThat(create.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(move.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyMeetingRepo.findById(futureMeeting.getId()).orElseThrow().getScheduledAt())
+                .isEqualTo(daysFromNowAt(8));
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - 회차를 종료일과 같거나 뒤로 옮기면 400 MEETING_AFTER_STUDY_END, 시각은 그대로. 종료일보다 늦게 잡혀 있던 회차도 시각을 두면 제목은 고친다")
+    void cannotMoveMeetingAfterStudyEnd() {
+        StudyMeeting late =
+                studyMeetingRepo.save(
+                        StudyMeeting.schedule(group.getId(), daysFromNowAt(20), null));
+        endStudy(StudyStatus.OPEN, daysFromNowAt(10));
+
+        var siteMove =
+                exchange(
+                        HttpMethod.PUT,
+                        "/api/studies/{studyId}/meetings/{meetingId}",
+                        Map.of("scheduledAt", daysFromNowAt(11).toString()),
+                        LEADER_ID,
+                        study.getId(),
+                        futureMeeting.getId());
+        var adminMove =
+                exchange(
+                        HttpMethod.PUT,
+                        "/api/admin/studies/{studyId}/groups/{groupId}/meetings/{meetingId}",
+                        Map.of("scheduledAt", daysFromNowAt(10).toString()),
+                        CAPTAIN_ID,
+                        study.getId(),
+                        group.getId(),
+                        futureMeeting.getId());
+        var titleOnly =
+                exchange(
+                        HttpMethod.PUT,
+                        "/api/studies/{studyId}/meetings/{meetingId}",
+                        Map.of("scheduledAt", daysFromNowAt(20).toString(), "title", "보충"),
+                        LEADER_ID,
+                        study.getId(),
+                        late.getId());
+
+        for (var response : List.of(siteMove, adminMove)) {
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "MEETING_AFTER_STUDY_END");
+        }
+        assertThat(studyMeetingRepo.findById(futureMeeting.getId()).orElseThrow().getScheduledAt())
+                .isEqualTo(futureMeeting.getScheduledAt());
+        assertThat(titleOnly.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyMeetingRepo.findById(late.getId()).orElseThrow().getTitle())
+                .isEqualTo("보충");
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - 끝난 스터디(ENDED · CLOSED · 종료일이 지났는데 스케줄러 전이라 아직 OPEN)는 남은 회차를 추가 · 수정 · 삭제 · 발표 신청하면 409 STUDY_ENDED")
+    void endedStudyFreezesUpcomingMeetings() {
+        Object[][] endings = {
+            {StudyStatus.ENDED, Instant.now().minus(1, ChronoUnit.DAYS)},
+            {StudyStatus.CLOSED, null},
+            {StudyStatus.OPEN, Instant.now().minusSeconds(60)}
+        };
+        String siteMeetings = "/api/studies/{studyId}/meetings";
+        String adminMeetings = "/api/admin/studies/{studyId}/groups/{groupId}/meetings";
+        for (Object[] ending : endings) {
+            endStudy((StudyStatus) ending[0], (Instant) ending[1]);
+
+            var responses =
+                    List.of(
+                            exchange(
+                                    HttpMethod.POST,
+                                    siteMeetings,
+                                    Map.of(
+                                            "studyGroupId",
+                                            group.getId(),
+                                            "scheduledAts",
+                                            List.of(daysFromNowAt(5).toString())),
+                                    LEADER_ID,
+                                    study.getId()),
+                            // PR #591 알려진 한계 — 완료한 사람을 발표자로 보내도 400 이 아니라 끝난 스터디로 막힌다
+                            exchange(
+                                    HttpMethod.PUT,
+                                    siteMeetings + "/{meetingId}",
+                                    Map.of(
+                                            "scheduledAt",
+                                            futureMeeting.getScheduledAt().toString(),
+                                            "presenter1ParticipantId",
+                                            completed.getId()),
+                                    LEADER_ID,
+                                    study.getId(),
+                                    futureMeeting.getId()),
+                            exchange(
+                                    HttpMethod.DELETE,
+                                    siteMeetings,
+                                    Map.of(
+                                            "studyGroupId",
+                                            group.getId(),
+                                            "meetingIds",
+                                            List.of(futureMeeting.getId())),
+                                    LEADER_ID,
+                                    study.getId()),
+                            exchange(
+                                    HttpMethod.PUT,
+                                    siteMeetings + "/{meetingId}/presenters/2/me",
+                                    null,
+                                    MEMBER_ID,
+                                    study.getId(),
+                                    futureMeeting.getId()),
+                            exchange(
+                                    HttpMethod.POST,
+                                    adminMeetings,
+                                    Map.of("scheduledAts", List.of(daysFromNowAt(5).toString())),
+                                    CAPTAIN_ID,
+                                    study.getId(),
+                                    group.getId()),
+                            exchange(
+                                    HttpMethod.PUT,
+                                    adminMeetings + "/{meetingId}",
+                                    Map.of("scheduledAt", daysFromNowAt(4).toString()),
+                                    CAPTAIN_ID,
+                                    study.getId(),
+                                    group.getId(),
+                                    futureMeeting.getId()),
+                            exchange(
+                                    HttpMethod.DELETE,
+                                    adminMeetings,
+                                    Map.of("meetingIds", List.of(futureMeeting.getId())),
+                                    CAPTAIN_ID,
+                                    study.getId(),
+                                    group.getId()));
+
+            assertThat(responses)
+                    .as(ending[0].toString())
+                    .allSatisfy(
+                            response -> {
+                                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                                assertThat(response.getBody())
+                                        .containsEntry("errorCode", "STUDY_ENDED");
+                            });
+        }
+        assertThat(studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(group.getId()))
+                .extracting(StudyMeeting::getId)
+                .containsExactly(pastMeeting.getId(), futureMeeting.getId());
+        StudyMeeting kept = studyMeetingRepo.findById(futureMeeting.getId()).orElseThrow();
+        assertThat(kept.getScheduledAt()).isEqualTo(futureMeeting.getScheduledAt());
+        assertThat(kept.getPresenter1ParticipantId()).isNull();
+        assertThat(kept.getPresenter2ParticipantId()).isNull();
+    }
+
+    @Test
+    @DisplayName("성공 - 끝난 스터디에서도 출석은 고친다 — 회차 잠금은 출석 수정에 걸리지 않는다")
+    void endedStudyStillTakesAttendance() {
+        endStudy(StudyStatus.ENDED, Instant.now().minus(1, ChronoUnit.DAYS));
+
+        var response =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/me/studies/{studyId}/attendances",
+                        Map.of(
+                                "studyGroupId",
+                                group.getId(),
+                                "updates",
+                                List.of(
+                                        Map.of(
+                                                "meetingId",
+                                                pastMeeting.getId(),
+                                                "participantId",
+                                                member.getId(),
+                                                "status",
+                                                "PRESENT"))),
+                        LEADER_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyAttendanceRepo.findAll())
+                .filteredOn(a -> a.getStudyMeetingId().equals(pastMeeting.getId()))
+                .filteredOn(a -> a.getAccountId().equals(MEMBER_ID))
+                .extracting(StudyAttendance::getStatus)
+                .containsExactly(AttendanceStatus.PRESENT);
+    }
+
+    private void endStudy(StudyStatus status, Instant endAt) {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = ?, END_AT = ? WHERE ID = ?",
+                status.name(),
+                endAt == null ? null : Timestamp.from(endAt),
+                study.getId());
     }
 
     // 분반 현지 기준 n일 뒤 20:00 — 한밤 근처에서 테스트가 날짜 경계를 넘지 않게 고정 시각을 쓴다
