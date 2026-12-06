@@ -101,7 +101,7 @@ cross-group 출석을 만들지 않고, 자기 반이 모이는 중이 아니면
 |---|---|---|
 | `DISCORD_ID` 매칭 없음 | 건너뛴다 | `unmatched[]` |
 | 매칭됐지만 그 반 참가자가 아님 | 건너뛴다 | `notParticipant[]` |
-| 참가자지만 `STATUS` 가 `WITHDRAWN` | 건너뛴다 | `notParticipant[]` |
+| 참가자지만 `STATUS` 가 `ACTIVE` 가 아님 (`WITHDRAWN` · `COMPLETED`) | 건너뛴다 | `notParticipant[]` |
 | 참가자지만 그 반이 지금 모이는 중이 아님 | 건너뛴다 | `noMeeting[]` |
 | 참가자 (`ACTIVE`) | 그 사람의 반 회차에 출석 | `groups[].marked[]` |
 

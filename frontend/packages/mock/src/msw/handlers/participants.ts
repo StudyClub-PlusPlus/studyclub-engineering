@@ -8,7 +8,7 @@ import { MOCK_ACTOR_ID, mockAdminAccounts } from "./accounts";
  * devtool 에서 이 핸들러만 켜 두면 나머지 API 는 로컬 백엔드로 그대로 간다.
  *
  * 계약대로 — 기본은 `WITHDRAWN` 을 빼고 `?includeLeft=true` 면 넣는다. 정렬은 네비게이터 → 반 이름 → 닉네임.
- * `participantCount` 는 `ACTIVE` 수.
+ * `participantCount` 는 계약상 `ACTIVE` · `COMPLETED` 수다. 이 목에는 `COMPLETED` 행이 없어 `ACTIVE` 수와 같다.
  */
 
 type Status = "ACTIVE" | "WITHDRAWN";

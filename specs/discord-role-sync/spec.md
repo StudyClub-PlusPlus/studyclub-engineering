@@ -39,7 +39,7 @@
 
 ### 끝난 스터디의 navigator role 은 지금은 둔다 (2026-11-19)
 
-스터디가 끝나도(`STUDY.END_AT` 이 지나도) navigator role 을 떼지 않는다. 다음 기수에 같은 사람이 다시 네비게이터를 맡는 일이 많고, 남아 있어서 생기는 권한 문제는 없다 — 웹 권한은 role 이 아니라 명부(`LEADER` · `ACTIVE`)로 준다.
+스터디가 끝나도(`STUDY.END_AT` 이 지나도) navigator role 을 떼지 않는다. 다음 기수에 같은 사람이 다시 네비게이터를 맡는 일이 많고, 남아 있어서 생기는 권한 문제는 없다 — 웹 권한은 role 이 아니라 명부(`LEADER` 이고 `ACTIVE` · `COMPLETED` — `StudyCaptainGuard.NAVIGATOR_STATUSES`)로 준다.
 
 - 참여 중단으로 떼는 것(DSC-09)은 그대로다. 끝남만 예외다
 - 위 「웹 기준」 표대로 맞추면 끝난 스터디의 네비게이터가 「가져야 하지 않는 사람」이 되어 떨어진다. 그래서 이 결정이 유지되는 동안 `DISCORD_ROLE_SYNC_ENFORCE` 는 켜지 않는다 (어긋남은 경고 로그로만 남는다)
