@@ -331,7 +331,7 @@ private StudyDetailResponse toDetail(Study study) {
   "recruitDeadlineFormatted": { "instant": "2026-10-01T00:00:00Z", "displayTimeZone": "Asia/Seoul", "localDate": "2026-10-01", "localTime": "09:00", "clock24": true, "abbreviation": "KST", "offsetLabel": "UTC+09:00", "dDay": 5 },
   "startAt": "2026-10-15T00:00:00Z",
   "endAt": "2026-12-15T15:00:00Z",
-  "endAtFormatted": { "displayTimeZone": "Asia/Seoul", "localDate": "2026-12-16", "localTime": "00:00", "abbreviation": "KST", "offsetLabel": "UTC+09:00" },
+  "endAtFormatted": { "instant": "2026-12-15T15:00:00Z", "displayTimeZone": "Asia/Seoul", "localDate": "2026-12-16", "localTime": "00:00", "clock24": true, "abbreviation": "KST", "offsetLabel": "UTC+09:00" },
   "canChangeEndAt": true,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
@@ -362,9 +362,9 @@ private StudyDetailResponse toDetail(Study study) {
 | displayTimeZone | String | N | `*Formatted` 를 만든 시간대 | timezone §3.4 |
 | recruitDeadlineFormatted · startAtFormatted | Object | Y | `FormattedInstant` (마감은 `dDay` 포함). 원본 UTC 가 null 이면 null | timezone §3.3 |
 | startAt | String | Y | 진행 시작 일시 (ISO 8601 UTC). `recruitDeadline`·`schedule` 과는 다른 값 | STUDY.START_AT |
-| endAt | String | Y | 종료 순간 (ISO 8601 UTC). 이 순간부터 끝난 스터디다. 날짜로 넣었으면 그다음 날 0시라, 화면은 1ms 앞의 날짜를 마지막 날로 보인다. null = 끝나지 않음 | STUDY.END_AT |
+| endAt | String | Y | 종료 순간 (ISO 8601 UTC). 이 순간부터 끝난 스터디다. 날짜로 넣었으면 그다음 날 0시라, 백오피스 정보 탭의 종료일 칸은 1ms 앞의 날짜를 마지막 날로 보인다. null = 끝나지 않음 | STUDY.END_AT |
 | endAtFormatted | Object | Y | `endAt` 을 `displayTimeZone` 으로 포맷한 `FormattedInstant`. 백오피스 상세 헤더가 「… 종료」로 보인다. null = 끝나지 않음 | timezone §3.3 |
-| canChangeEndAt | Boolean | N | 종료일을 바꿀 수 있는가. 끝난 스터디(`ENDED` · `CLOSED` · 종료일 경과)는 false — 백오피스 정보 탭이 종료일 칸을 잠근다 ([POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙)). 백오피스 PATCH 기준이다: 사이트 상세에도 같은 값이 실리지만 사이트 PATCH 는 종료일을 받지 않는다 | `Study.canChangeEndAt` |
+| canChangeEndAt | Boolean | N | 종료일을 바꿀 수 있는가. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 false — 백오피스 정보 탭이 종료일 칸을 잠근다 ([POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙)). 백오피스 PATCH 기준이다: 사이트 상세에도 같은 값이 실리지만 사이트 PATCH 는 종료일을 받지 않는다 | `Study.canChangeEndAt` |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
 | discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다 | STUDY_DISCORD_LINK 행 존재 여부 |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
@@ -492,7 +492,7 @@ private StudyDetailResponse toDetail(Study study) {
 | schedule          | String  | N    | 자유 텍스트                                                                                                                                                          | STUDY.SCHEDULE                                                                            |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`. 생략하면 `unset`. 규칙은 timezone §3.2 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
 | startAt           | String  | N    | ISO 8601 UTC. 진행이 실제로 시작하는 일시 — `recruitDeadline`·`schedule` 과는 다른 값. 등록 시점엔 보통 비어 있고, 수정(PATCH, 미구현)으로 나중에 채우는 경우가 많다 | STUDY.START_AT                                                                            |
-| endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. 비우면 끝나지 않는다. 클럽 기수는 다음 달 1일 0시(KST) 순간을 그대로 보낸다 ([club-cohort](../club-cohort/spec.md)) | STUDY.END_AT |
+| endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
 
@@ -647,7 +647,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 | AC-2 | 저장하면 사용자 사이트 목록·상세에 바뀐 내용이 즉시 반영된다                             |
 | AC-3 | 등록과 같은 검증이 적용되며, 실패하면 저장되지 않고 어떤 필드가 문제인지 응답에 포함된다 |
 | AC-4 | recruitDeadline 을 수정하면 모집 상태 판정에 즉시 반영된다                               |
-| AC-5 | 끝나지 않은 스터디(작성 중 · 모집 중 · 진행 중)는 종료일(endAt)을 늦추거나 당기거나 비울 수 있다. 끝난 스터디(`ENDED` · `CLOSED` · 종료일 경과)는 종료일을 바꿀 수 없다 — 완료로 바뀐 명부를 되돌릴 일이 생기지 않게 (ZAPP #199) |
+| AC-5 | 끝나지 않은 스터디(작성 중 · 모집 중 · 진행 중)는 종료일(endAt)을 늦추거나 당기거나 비울 수 있다. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 종료일을 바꿀 수 없다 — 완료로 바뀐 명부를 되돌릴 일이 생기지 않게 (ZAPP #199) |
 
 ### 기본 정보
 
@@ -698,7 +698,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 | schedule          | String  | N    | 자유 텍스트                                               | STUDY.SCHEDULE                                               |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`, 또는 `null`(`unset` 으로 되돌림). 최신 모집 회차 행을 바꾼다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
 | startAt           | String  | N    | ISO 8601 UTC, 또는 `null`(미정으로 되돌림)                | STUDY.START_AT                                               |
-| endAt             | String  | N    | 등록과 같다, 또는 `null`(끝나지 않음으로 되돌림). **백오피스 PATCH 에서만** 받는다 — 사이트 PATCH 는 키만 있어도 400. 끝난 스터디(`ENDED` · `CLOSED` · 종료일 경과)는 바꿀 수 없다(409). 진행 중이면 늦추고 · 당기고 · 비울 수 있다. 보낸 값이 저장된 값과 같으면 바꾸지 않는 것으로 본다 | STUDY.END_AT |
+| endAt             | String  | N    | 등록과 같다, 또는 `null`(끝나지 않음으로 되돌림). **백오피스 PATCH 에서만** 받는다 — 사이트 PATCH 는 키만 있어도 400. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 바꿀 수 없다(409). 끝나기 전(작성 중 · 모집 중 · 진행 중)이면 늦추고 · 당기고 · 비울 수 있다. 보낸 값이 저장된 값과 같으면 바꾸지 않는 것으로 본다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DISCORD_CHANNEL_URL                                    |
 | driveUrl          | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DRIVE_URL                                              |
 | thumbnailFileId   | Long    | N    | 새로 올린 번호, 또는 `null`(썸네일 지움). **백오피스 PATCH 에서만** 반영. 옛 파일은 커밋 뒤 지운다 — 다른 운영자가 올린 것이어도 | STUDY.THUMBNAIL_URL |
@@ -745,7 +745,7 @@ FE가 "신청 폼을 먼저 연결하세요." 안내를 별도로 표시해야 �
 - 날짜를 다음 날 0시로 바꾸는 규칙은 `StudyDateInput.toEnd` 한 곳에 있다. 시작일처럼 `displayTimeZone` 달력으로 해석한다
 - **사이트 PATCH 는 종료일을 받지 않는다.** 종료일이 지나면 1분 안에 명부 전체가 완료로 바뀌고 되돌릴 수 없어, 캡틴이 백오피스에서만 넣는다(POL-0002 「종료일은 캡틴이 백오피스에서 넣는다」). 지금 사이트 PATCH 를 부르는 화면은 없다. 썸네일처럼 조용히 무시하지 않고 400 으로 거절한다 — 무시하면 호출자는 바뀐 줄 안다
 - 백오피스 정보 탭은 `canChangeEndAt` 이 false 면 종료일 칸을 잠근다. 화면이 날짜로 끝났는지 다시 계산하지 않는다. 상세 헤더의 종료 시각은 `endAtFormatted` 를 그대로 보인다
-- 백오피스 PATCH 가 `endAt` 을 바꾸면 `STUDY` 행을 잠그고(`findByIdForUpdate`) 읽는다. 완료 전환 스케줄러도 같은 행을 잠그고 `ENDED` 로 저장하므로, 종료 순간에 걸친 요청이 끝난 스터디에 미래 종료일을 덮어쓰지 않는다
+- 백오피스 PATCH 가 `startAt` · `endAt` 을 보내면(사이트 PATCH 는 `startAt` 을 보내면) `STUDY` 행을 잠그고(`findByIdForUpdate`) 읽는다. 완료 전환 스케줄러도 같은 행을 잠그고 `ENDED` 로 저장하므로, 종료 순간에 걸친 요청이 끝난 스터디에 미래 종료일을 덮어쓰지 않는다. 동시에 들어온 시작일 · 종료일 변경이 서로 옛 값으로 비교해 시작일이 종료일보다 늦게 저장되는 일도 막는다
 - 종료일이 지난 `DRAFT` 는 공개할 수 없다(위 「공개 · 공개 취소」). 작성 중에 종료일이 지나면 종료일을 늦춘 뒤 공개한다
 - 테스트: 단위 `StudyTest`(`changePeriod` · `canChangeEndAt` · `publish`) · `StudyDateInputTest`(`toEnd`), 통합 `AdminStudyPublishIntegrationTest.publish_endAtPassed`, `AdminStudyCrudIntegrationTest`(등록 · 수정 저장, 지금보다 이른 값 · 시작일보다 이른 값 400, 끝난 스터디 409, 진행 중 늦추기 · 비우기), `StudyUpdateIntegrationTest.siteRejectsEndAt` · `siteRejectsStartAtNotBeforeEndAt`. 종료일이 지난 스터디가 `ENDED` 가 되는 흐름은 #591 의 `StudyParticipantCompletionIntegrationTest` 가 덮는다
 

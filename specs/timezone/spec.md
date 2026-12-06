@@ -123,7 +123,7 @@
 |---|---|
 | `dDay` | Integer | Y | `localDate` 기준 오늘과의 일수 차. **마감 판정에는 쓰지 않는다** (PRD §6). 마감 후 null |
 
-응답 필드 이름: 기존 UTC 필드(`recruitDeadlineAt` · `startAt`)는 그대로 두고 `recruitDeadlineFormatted`(dDay 포함) · `startAtFormatted` 를 더한다. 목록 · 상세 최상위 `displayTimeZone` 은 포맷에 쓴 시간대다. 대시보드 `study-board` 항목은 `recruitDeadlineFormatted` 를 응답 `timeZone` 으로 만든다. `dDay` 는 마감 계열에만 채우고, 마감 뒤(`now ≥ deadline`)·마감 아님은 `null` 이다.
+응답 필드 이름: 기존 UTC 필드(`recruitDeadlineAt` · `startAt` · `endAt`)는 그대로 두고 `recruitDeadlineFormatted`(dDay 포함) · `startAtFormatted` · `endAtFormatted`(상세만) 를 더한다. 목록 · 상세 최상위 `displayTimeZone` 은 포맷에 쓴 시간대다. 대시보드 `study-board` 항목은 `recruitDeadlineFormatted` 를 응답 `timeZone` 으로 만든다. `dDay` 는 마감 계열에만 채우고, 마감 뒤(`now ≥ deadline`)·마감 아님은 `null` 이다.
 
 서버 구현은 `java.time` + **`backend/common`** 의 `TimeZoneFormatService`(약칭 표 §3.5 포함) 하나로 통일한다. 브라우저 `Intl` 과 1:1 일치를 요구하지 않으나, 통합 테스트는 PRD §9 시나리오(한국·LA·토론토 마감 동시성)로 고정한다.
 
@@ -324,9 +324,9 @@ Playground `time-zone-rules` · POL §날짜·시간과 정합:
 
 프로필 `TIME_ZONE` 은 변경하지 않는다.
 
-스터디 등록·수정에서 `recruitDeadline` · `startAt` 를 보낼 때는 **같은 요청**에 `displayTimeZone` Query(헤더 값)를 넣는다. 서버는 §3.4 백오피스 저장 행 순서로 날짜를 UTC 로 환산한다.
+스터디 등록·수정에서 `recruitDeadline` · `startAt` · `endAt`(백오피스만) 를 보낼 때는 **같은 요청**에 `displayTimeZone` Query(헤더 값)를 넣는다. 서버는 §3.4 백오피스 저장 행 순서로 날짜를 UTC 로 환산한다.
 
-- 값은 ISO-8601 순간(`2026-09-16T14:59:59Z`) 또는 날짜(`2026-09-16`). 순간은 그대로 저장하고, 날짜만 오면 마감은 그 지역 달력의 23:59:59, 시작일은 00:00:00 을 UTC 로 바꾼다 (밴쿠버는 §3.5 규칙).
+- 값은 ISO-8601 순간(`2026-09-16T14:59:59Z`) 또는 날짜(`2026-09-16`). 순간은 그대로 저장하고, 날짜만 오면 마감은 그 지역 달력의 23:59:59, 시작일은 00:00:00, 종료일은 그다음 날 00:00:00 을 UTC 로 바꾼다 (밴쿠버는 §3.5 규칙).
 - 마감을 보내지 않은 수정은 표시 시간대와 관계없이 저장된 UTC 를 바꾸지 않는다.
 - 명시한 `displayTimeZone` 이 빈 값 · 무효 · 오프셋이면 400.
 

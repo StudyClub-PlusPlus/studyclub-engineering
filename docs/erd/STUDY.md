@@ -51,8 +51,8 @@
 | 값 | 뜻 | 편집 |
 |---|---|---|
 | `DRAFT` | 작성 중 / 모집 전. 비공개 | 전부 가능 |
-| `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 기본 정보 일부 잠김 (기간) |
-| `ONGOING` | (미팅) 진행 중 | 기본 정보 일부 잠김 (기간) |
+| `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
+| `ONGOING` | (미팅) 진행 중 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
 | `ENDED` | 종료 — 종료일(`END_AT`)이 지나면 시스템이 저장한다 (2026-12-05) | 읽기 전용 |
 | `CLOSED` | 채널 삭제 완료 — 운영 종료 | 읽기 전용 |
 
@@ -77,7 +77,7 @@ stateDiagram-v2
 | 전이 | 주체 | 부수 효과 |
 |---|---|---|
 | 생성 → `DRAFT` | 캡틴 | |
-| `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작 | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
+| `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작. 종료일(`END_AT`)이 지났으면 막는다 — 공개하는 순간 끝나 명부가 완료로 바뀌므로 (2026-12-06) | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
 | `OPEN` → `ONGOING` | 네비게이터가 첫 미팅([STUDY_MEETING](./STUDY_MEETING.md))을 등록 — **지금은 일으키지 않는다** (아래 메모) | |
 | `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다 | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
 | `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 운영을 종료 (백오피스 「운영 종료」 버튼 — 아직 없음) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다 |
