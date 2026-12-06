@@ -208,7 +208,7 @@
 | 쓰는 곳 | 응답 |
 |---|---|
 | 내 스터디 `GET /api/me/studies` | `items[].finished` — 화면은 완주 배지와 완료 배지를 나눠 보인다 ([my-studies](../my-studies/spec.md)) |
-| 백오피스 신청자 목록 `GET /api/admin/studies/{studyId}/applications` | `applications[].completionRate` — 지난 참여(이 기수를 뺀 `COMPLETED` · `WITHDRAWN`) 가운데 완주 비율 ([study-application](../study-application/spec.md)). 예전에는 `COMPLETED` 행 비율이었다 |
+| 백오피스 신청 결과 목록 `GET /api/admin/studies/{studyId}/applications` | `applications[].completionRate` — 지난 참여(이 기수를 뺀 `COMPLETED` · `WITHDRAWN`) 가운데 완주 비율 ([study-application 「신청 결과 목록」](../study-application/spec.md#신청-결과-목록)). 예전에는 `COMPLETED` 행 비율이었다. 지금 이 값을 그리는 화면은 없다 |
 
 ### 상태별 결과
 
@@ -318,7 +318,7 @@ stage 는 Flyway 를 끈 환경이라 이 마이그레이션이 돌지 않는다
   - `PAUSED` 제거 (스펙 · ERD · 코드)
 - [NEEDS CLARIFICATION] `ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부 — 명부가 `ACTIVE` 로 남는다. 끝난 스터디라 참여 중단도 `409` 로 막혀서, 내 스터디룸에서 「참여 중」으로 보이고 디스코드 연결 해제와 백오피스 「참여 중」 집계에 계속 걸린다. 「운영 종료」 버튼을 만들 때 함께 정한다. 2026-12-06 stage 의 `CLOSED` 스터디 72개는 명부가 없다
 - [NEEDS CLARIFICATION] N06 완주 알림의 대상 — 완주한 사람에게만 보낼지, 완료한 사람 모두에게 문구를 나눠 보낼지
-- [NEEDS CLARIFICATION] 킥오프 결석도 완주를 깨는지 — 지금은 센다. 규칙이 「그 스터디에서 내 출석 중 결석 0번」이라서다. 킥오프는 출석률 · 완주 점수판에 들지 않아서, 점수판이 n/n 인데 「완료」로 보일 수 있다. 빼기로 하면 `findFinishesByAccountIds` 의 조건 한 줄을 고친다
+- [NEEDS CLARIFICATION] 킥오프 결석도 완주를 깨는지 — 지금은 센다. 규칙이 「그 스터디에서 내 출석 중 결석 0번」이라서다. 킥오프는 출석률 · 완주 점수판에 들지 않아서, 정규 회차를 모두 출석해 출석부의 출석률이 100% 여도 내 스터디룸에서 「완료」로 보일 수 있다(완료 카드에는 점수판이 없다). 빼기로 하면 `findFinishesByAccountIds` 의 조건 한 줄을 고친다
 - 알려진 한계: 끝난 스터디에서 아직 오지 않은 회차를 고치며 발표자 칸을 같이 보내면, 완료한 발표자가 진행 중 명부에 없어 `400` 이 난다. 끝난 뒤에 남은 회차는 드물어서 그대로 둔다
 
 - [NEEDS CLARIFICATION] 중단당한 사람에게 알림(메일 · 디스코드 DM)을 보낼지. 지금은 보내지 않는다 — 네비게이터가 디스코드에서 말한다

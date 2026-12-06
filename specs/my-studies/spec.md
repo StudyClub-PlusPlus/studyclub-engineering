@@ -162,7 +162,8 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 
 | 경우 | 기대 |
 |---|---|
-| 명부 ACTIVE(시작 전)·ACTIVE(시작 후)·COMPLETED·WITHDRAWN 각 1건 | 200, `relation` 이 차례로 UPCOMING·ONGOING·COMPLETED·WITHDRAWN |
+| 명부 ACTIVE(시작 전)·ACTIVE(시작 후)·COMPLETED·WITHDRAWN 각 1건 | 200, `relation` 이 차례로 UPCOMING·ONGOING·COMPLETED·WITHDRAWN. ONGOING·WITHDRAWN 은 `finished` false |
+| 명부 COMPLETED — 일반 스터디 결석 0번(지각·휴가만) · 결석 1번 · 클럽 결석 1번 | `finished` 가 차례로 true · false · true. 종료일 뒤 · 시작 전 회차의 `ABSENT` 와 옛 반 회차는 [완주 계산](../study-participant/spec.md#완주-계산)대로 |
 | WITHDRAWN 스터디에 채널·드라이브 URL 있음 | 두 URL null |
 | 시작 전 회차에 ABSENT 행 있음 | 그 회차 `attendanceStatus` null, `countedInRate` false |
 | 시작 전 회차에 EXCUSED 행 있음 | 그 회차 `attendanceStatus` EXCUSED, `countedInRate` false |

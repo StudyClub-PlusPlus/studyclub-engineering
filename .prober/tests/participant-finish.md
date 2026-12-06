@@ -2,7 +2,7 @@
 
 대상: stage (`backend-develop` · `core-front-develop`). 스펙 [study-participant 「완주 계산」](../../specs/study-participant/spec.md#완주-계산) · [my-studies `finished`](../../specs/my-studies/spec.md). 스테이지의 테스트 계정만 쓴다. 담당 캡틴 계정 하나, 같은 반의 크루 계정 둘(크루 A · 크루 B), 네비게이터 계정 하나로 한다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
 
-준비: 일반 스터디(프로그램 종류 `STUDY`)인 테스트 스터디 하나와 지난 정규 회차 둘 이상. 크루 A 는 지난 정규 회차를 모두 출석 · 지각 · 휴가로, 크루 B 는 그중 하나만 결석으로 둔다. 그다음 [participant-completion](participant-completion.md) 의 준비대로 **DB 권한자가 그 스터디의 `STUDY.END_AT` 을 지금보다 몇 분 뒤(UTC)로 바꿔 두고**, 1~2분 뒤 두 크루가 완료(`COMPLETED`)로 바뀐 것을 확인한다. `FN-CLUB-01` 용으로 끝난 클럽 기수(프로그램 종류 `CLUB`)에 결석이 하나 있는 완료 크루가 있어야 한다. 없으면 같은 방법으로 만든다.
+준비: 일반 스터디(프로그램 종류 `STUDY`)인 테스트 스터디 하나와 지난 정규 회차 둘 이상. 크루 A 는 지난 회차를 킥오프까지 모두 출석 · 지각 · 휴가로, 크루 B 는 정규 회차 하나만 결석으로 둔다. 킥오프 결석도 완주를 깬다(스펙 「미확정」). 그다음 [participant-completion](participant-completion.md) 의 준비대로 **DB 권한자가 그 스터디의 `STUDY.END_AT` 을 지금보다 몇 분 뒤(UTC)로 바꿔 두고**, 1~2분 뒤 두 크루가 완료(`COMPLETED`)로 바뀐 것을 확인한다. `FN-CLUB-01` 용으로 끝난 클럽 기수(프로그램 종류 `CLUB`)에 결석이 하나 있는 완료 크루가 있어야 한다. 없으면 같은 방법으로 만든다.
 
 | ID | 절차 | 기대 결과 |
 |---|---|---|

@@ -5,7 +5,7 @@
   - specs/study-participant · study · study-recruit-status · study-application · club-cohort · domain-events, ERD STUDY · STUDY_PARTICIPANT — 됨 (#591)
   - 01-planning/_registry/policies/POL-0002-study-status.md (「`END_AT` 은 상태를 바꾸지 않는다」) — 됨 (2026-12-06)
   - 01-planning/_registry/policies/POL-0013-web-notification.md N06 행 (「`COMPLETED` 가 되면 N06」) — 확인 필요 (N06 대상 미정)
-  - 01-planning/stories/crew-joined-studies/PRD.md (완료와 완주 나눠 보이기) — 됨 (ZAPP #194, 프로토 spec 블록은 그대로)
+  - 01-planning/stories/crew-joined-studies/PRD.md (완료와 완주 나눠 보이기) — 됨 (#597 · ZAPP #194, 프로토 spec 블록은 그대로)
 공유: 공유전
 ---
 
