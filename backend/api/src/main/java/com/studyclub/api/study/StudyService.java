@@ -223,7 +223,8 @@ public class StudyService {
         if (!accountRepository.existsById(accountId)) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        Study study = findStudy(studyId);
+        // 시작일을 바꾸면 행을 잠근다 — 동시에 들어온 종료일 변경과 서로 옛 값으로 비교해 시작일이 종료일보다 늦게 저장되지 않게
+        Study study = request.startAtPresent() ? findStudyForUpdate(studyId) : findStudy(studyId);
         if (request.endAtPresent()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 종료일은 백오피스에서만 바꿀 수 있습니다.");
         }
@@ -234,9 +235,13 @@ public class StudyService {
     @Transactional
     public void updateFromBackOffice(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
-        // 종료일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료 순간에 걸친
-        // 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다
-        Study study = request.endAtPresent() ? findStudyForUpdate(studyId) : findStudy(studyId);
+        // 시작일 · 종료일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료 순간에
+        // 걸친 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다. 동시에 들어온 시작일 · 종료일 변경이 서로 옛
+        // 값으로 비교해 시작일이 종료일보다 늦게 저장되는 것도 막는다
+        Study study =
+                request.startAtPresent() || request.endAtPresent()
+                        ? findStudyForUpdate(studyId)
+                        : findStudy(studyId);
         applyUpdate(study, request, displayTimeZone);
         if (request.thumbnailFileIdPresent()) {
             replaceThumbnail(

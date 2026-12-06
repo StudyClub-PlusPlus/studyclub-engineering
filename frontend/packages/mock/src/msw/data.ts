@@ -45,7 +45,7 @@ export type ApiStudyDetail = {
   recruitmentTimeZoneLabel: string;
   startAt: string | null;
   endAt: string | null;
-  /** 끝나지 않은 스터디만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
+  /** 끝나지 않은 스터디(운영 종료가 아니고 종료일이 안 지남)만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
   canChangeEndAt: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
@@ -74,7 +74,7 @@ function categoryEnum(displayName: string): string {
 
 /**
  * 날짜 → 실제 API 가 주는 시각. 백오피스는 날짜 입력을 서울 시각으로 저장한다
- * (back-office-front StudyForm: 시작 · 종료 `00:00+09:00`, 모집 마감 `23:59:59+09:00`).
+ * (back-office-front StudyForm: 시작 `00:00+09:00`, 종료 그다음 날 `00:00+09:00`, 모집 마감 `23:59:59+09:00`).
  */
 function seoulInstant(date: string | undefined, time: string): string | null {
   // 목 데이터에 `2026/03/21` 같은 표기가 섞여 있다 — yyyy-mm-dd 로 맞춘 뒤 읽고, 그래도 날짜가 아니면 null
@@ -90,6 +90,12 @@ function isoDate(date?: string): string | null {
 
 function isoDeadline(date?: string): string | null {
   return seoulInstant(date, '23:59:59');
+}
+
+/** 시드의 `date` 를 마지막 날로 본 종료 순간 — 실제 API 처럼 그다음 날 0시(서울, 서머타임 없음)에 끝난다. */
+function isoEnd(date?: string): string | null {
+  const lastDay = isoDate(date);
+  return lastDay ? new Date(Date.parse(lastDay) + 24 * 60 * 60 * 1000).toISOString() : null;
 }
 
 function toPhase(status: Study['status']): ApiStudy['phase'] {
@@ -124,13 +130,14 @@ export function studyToApiStudy(s: Study): ApiStudy {
     currentApplicants: s.seats?.taken ?? 0,
     recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
     startAt: isoDate(s.startAt),
-    endAt: isoDate(s.date),
+    endAt: isoEnd(s.date),
     closingSoon: false,
   };
 }
 
 export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
   const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const endAt = isoEnd(s.date);
   const detail = studyTimes(
     {
       id: s.study_id,
@@ -150,8 +157,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       recruitmentTimeZones: recruitmentTimeZones(s),
       recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
       startAt: isoDate(s.startAt),
-      endAt: isoDate(s.date),
-      canChangeEndAt: s.status !== 'closed',
+      endAt,
+      canChangeEndAt: s.status !== 'closed' && !(endAt && Date.parse(endAt) <= Date.now()),
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
