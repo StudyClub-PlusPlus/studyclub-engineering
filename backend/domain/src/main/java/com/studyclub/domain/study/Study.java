@@ -102,7 +102,7 @@ public class Study extends BaseEntity {
 
     private static final long CLOSING_SOON_DAYS = 3;
     private static final DateTimeFormatter END_LABEL =
-            DateTimeFormatter.ofPattern("M/d(E) HH:mm", Locale.KOREAN);
+            DateTimeFormatter.ofPattern("M/d(E) HH:mm z", Locale.KOREAN);
 
     public void update(
             String title,

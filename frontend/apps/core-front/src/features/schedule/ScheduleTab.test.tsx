@@ -203,7 +203,7 @@ describe('google calendar link', () => {
 });
 
 describe('서버만 아는 회차 거절', () => {
-  const afterEnd = '스터디 종료(11/15(일) 00:00) 전으로만 회차를 잡을 수 있습니다.';
+  const afterEnd = '스터디 종료(11/15(일) 00:00 KST) 전으로만 회차를 잡을 수 있습니다.';
   const ended = '끝난 스터디의 회차는 바꿀 수 없습니다.';
 
   it('저장이 종료일 뒤라서 거절되면 서버 문구를 보인다', async () => {
@@ -227,7 +227,7 @@ describe('서버만 아는 회차 거절', () => {
 
   it('다른 저장 실패는 다시 저장하라는 문구 그대로다', async () => {
     vi.mocked(updateStudyMeeting).mockRejectedValueOnce(
-      new ApiError(409, '같은 날에 이미 회차가 있습니다.', { errorCode: 'MEETING_DATE_CONFLICT' }),
+      new ApiError(500, '서버 오류가 발생했습니다.', { errorCode: 'INTERNAL_ERROR' }),
     );
     setup();
     fireEvent.change(screen.getByLabelText('1회차 제목'), { target: { value: '보충' } });

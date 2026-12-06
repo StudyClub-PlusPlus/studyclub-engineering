@@ -173,7 +173,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완료한 크루는 발표 신청을 못 한다 — 발표 신청은 진행 중 명부만")
+    @DisplayName("완료한 크루의 발표 신청은 끝난 스터디라 409 — 진행 중 명부 검사(403)보다 먼저 알린다")
     void completedCrewCannotSignUpPresenter() {
         ResponseEntity<Map> response =
                 rest.exchange(
@@ -184,7 +184,8 @@ class CompletedParticipantReadPathIntegrationTest {
                         ended.getId(),
                         meeting.getId());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorCode", "STUDY_ENDED");
     }
 
     @Test

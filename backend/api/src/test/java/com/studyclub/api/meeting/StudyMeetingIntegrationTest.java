@@ -1242,7 +1242,20 @@ class StudyMeetingIntegrationTest {
                         study.getId(),
                         group.getId());
 
-        for (var response : List.of(site, adminAtEnd)) {
+        // 기존 회차와 같은 날(409)이 섞여도 보낸 시각만으로 정해지는 종료일 거절을 먼저 알린다
+        var lateAndSameDay =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/studies/{studyId}/meetings",
+                        Map.of(
+                                "studyGroupId",
+                                group.getId(),
+                                "scheduledAts",
+                                List.of(daysFromNowAt(3).toString(), daysFromNowAt(12).toString())),
+                        LEADER_ID,
+                        study.getId());
+
+        for (var response : List.of(site, adminAtEnd, lateAndSameDay)) {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(response.getBody()).containsEntry("errorCode", "MEETING_AFTER_STUDY_END");
         }

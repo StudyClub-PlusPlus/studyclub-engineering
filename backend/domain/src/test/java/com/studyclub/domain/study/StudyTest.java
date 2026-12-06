@@ -407,7 +407,7 @@ class StudyTest {
             assertThatThrownBy(() -> study.assertMeetingsBeforeEnd(late, seoul))
                     .as(late.toString())
                     .isInstanceOf(BusinessException.class)
-                    .hasMessage("스터디 종료(1/1(금) 00:00) 전으로만 회차를 잡을 수 있습니다.")
+                    .hasMessage("스터디 종료(1/1(금) 00:00 KST) 전으로만 회차를 잡을 수 있습니다.")
                     .extracting(e -> ((BusinessException) e).errorCode())
                     .isEqualTo(ErrorCode.MEETING_AFTER_STUDY_END);
         }

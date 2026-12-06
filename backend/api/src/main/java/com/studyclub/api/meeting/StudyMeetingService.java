@@ -258,13 +258,14 @@ public class StudyMeetingService {
         access.assertCanEdit(study, group.getId());
         Instant now = Instant.now();
         study.assertMeetingsChangeable(now);
+        // 보낸 시각만으로 정해지는 종료일 검사를 기존 회차와 견주는 검사보다 먼저 한다 — 같은 날 409 를 고친 뒤에야 종료일을 알게 되지 않게
+        study.assertMeetingsBeforeEnd(scheduledAts, MeetingSchedule.zoneOf(group.getTimezone()));
 
         // 회차 행은 잠그지 않는다 — 분반 잠금이 이미 줄을 세운다. 회차 범위를 FOR UPDATE 로 잡으면 회차 없는 두 분반이 같은 인덱스 끝 gap 을 함께
         // 잡고 서로의 INSERT 를 기다리다 교착한다. 추가는 시작 판정이 없어 디스코드 잠금과 맞출 일도 없다
         List<StudyMeeting> existing =
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(group.getId());
         new MeetingSchedule(group.getTimezone(), existing).checkAdd(scheduledAts, now);
-        study.assertMeetingsBeforeEnd(scheduledAts, MeetingSchedule.zoneOf(group.getTimezone()));
 
         // 반복(2개 이상)은 묶음 ID 를 남긴다 — 나중의 묶음 단위 수정·삭제를 위해 (결정 2)
         String seriesId = scheduledAts.size() > 1 ? UUID.randomUUID().toString() : null;
@@ -480,18 +481,21 @@ public class StudyMeetingService {
             throw meetingNotFound();
         }
         account(accountId);
-        Long participantId =
+        StudyParticipant me =
                 studyParticipantRepository
                         .findByStudyGroupIdAndAccountIdForUpdate(groupId, accountId)
-                        .filter(p -> StudyCaptainGuard.ROSTER_STATUSES.contains(p.getStatus()))
-                        .map(StudyParticipant::getId)
+                        .filter(p -> StudyCaptainGuard.VIEWER_STATUSES.contains(p.getStatus()))
                         .orElseThrow(
                                 () -> new BusinessException(ErrorCode.FORBIDDEN, MEMBER_FORBIDDEN));
         List<StudyMeeting> meetings = studyMeetingRepository.findByStudyGroupIdForUpdate(groupId);
         StudyMeeting meeting = find(meetings, meetingId);
-        // 종료일이 지난 뒤 스케줄러가 명부를 완료로 바꾸기 전에는 크루가 아직 진행 중 명부에 있다 — 그 사이 신청도 여기서 막는다
+        // 끝난 스터디를 진행 중 명부보다 먼저 본다 — 완료한 크루도 「끝난 스터디」 로 알린다(403 이면 화면이 다른 이유로 읽는다).
+        // 스케줄러가 명부를 완료로 바꾸기 전 1분 사이 · 명부가 남은 CLOSED 도 여기서 막힌다
         study.assertMeetingsChangeable(Instant.now());
-        return new LockedPresenter(meeting, participantId);
+        if (!StudyCaptainGuard.ROSTER_STATUSES.contains(me.getStatus())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, MEMBER_FORBIDDEN);
+        }
+        return new LockedPresenter(meeting, me.getId());
     }
 
     // 발표자로 넣을 사람은 그 분반의 활성 참여자여야 한다 — 다른 분반·참여 중단한 사람은 400.
