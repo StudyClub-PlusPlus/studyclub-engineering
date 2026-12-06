@@ -156,8 +156,8 @@ public class AdminStudyController {
             summary = "스터디 등록",
             description =
                     "ADMIN만 호출 가능. 등록 후 STATUS=DRAFT 로 비공개. 디스코드 봇이 설정돼 있으면 등록 뒤"
-                            + " 디스코드 스터디를 만들어 연결한다 (실패해도 201). 날짜만 보낸 마감 · 시작일은 displayTimeZone(헤더)"
-                            + " 달력으로 해석한다.")
+                            + " 디스코드 스터디를 만들어 연결한다 (실패해도 201). 날짜만 보낸 마감 · 시작일 · 종료일은"
+                            + " displayTimeZone(헤더) 달력으로 해석한다 — 종료일은 그다음 날 0시에 끝난다.")
     @PostMapping
     public ResponseEntity<Void> create(
             @Valid @RequestBody StudyCreateRequest request,
@@ -176,7 +176,7 @@ public class AdminStudyController {
             summary = "스터디 수정 (백오피스)",
             description =
                     "ADMIN만 호출 가능 — 네비게이터는 PATCH /api/studies/{studyId} 를 쓴다 (POL-0001)."
-                            + " 보낸 필드만 반영한다.")
+                            + " 보낸 필드만 반영한다. 끝난 스터디의 종료일(endAt)은 바꿀 수 없다 (409 STUDY_ENDED).")
     @PatchMapping("/{studyId}")
     public ResponseEntity<Void> update(
             @PathVariable Long studyId,

@@ -16,8 +16,11 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -117,9 +120,91 @@ public class Study extends BaseEntity {
         if (schedule != null) this.schedule = schedule;
     }
 
-    /** 진행 시작일. {@code null} 이면 미정. */
-    public void changeStartAt(Instant startAt) {
+    /**
+     * 진행 시작일과 종료일을 함께 바꾼다. 시작일 {@code null} 은 미정, 종료일 {@code null} 은 끝나지 않음이다. 한쪽만 바꿀 때도 다른 쪽의 지금
+     * 값을 넘긴다 — 시작일만 늦춰도 종료일과의 순서를 본다. 모집 마감일만 바꿀 때도 부른다 — 마감일과 종료일의 순서를 본다.
+     *
+     * <p>종료일은 {@link #canChangeEndAt} 일 때만 바뀐다. 나머지 규칙은 {@link #periodViolations} 이고, 어긴 필드를 모두 모아
+     * 400 으로 답한다.
+     *
+     * @param recruitDeadlineDayEnd 최신 모집 회차의 마감일이 끝나는 순간(마감일 다음 날 0시). {@code null} 이면 마감일과의 순서를 보지
+     *     않는다
+     * @param recruitDeadlineChanged 이 요청이 마감일을 바꾸는가 — 순서 오류를 어느 필드에 붙일지 정한다
+     */
+    public void changePeriod(
+            Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
+            boolean recruitDeadlineChanged,
+            Instant now) {
+        boolean startAtChanged = !Objects.equals(this.startAt, startAt);
+        boolean endAtChanged = !Objects.equals(this.endAt, endAt);
+        if (endAtChanged && !canChangeEndAt(now)) {
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "endAt: 끝난 스터디의 종료일은 바꿀 수 없습니다.");
+        }
+        List<String> violations =
+                periodViolations(
+                        startAt,
+                        endAt,
+                        recruitDeadlineDayEnd,
+                        startAtChanged,
+                        endAtChanged,
+                        recruitDeadlineChanged,
+                        now);
+        if (!violations.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
+        }
         this.startAt = startAt;
+        this.endAt = endAt;
+    }
+
+    /** 새 기수의 진행 기간 규칙 위반 — 등록이 저장 전에 다른 입력 검사와 함께 모아 한 번에 답한다. 모든 값을 새로 넣는 것으로 본다. */
+    public static List<String> newPeriodViolations(
+            Instant startAt, Instant endAt, Instant recruitDeadlineDayEnd, Instant now) {
+        return periodViolations(startAt, endAt, recruitDeadlineDayEnd, true, true, true, now);
+    }
+
+    /**
+     * 진행 기간 규칙을 어긴 필드를 「필드: 사유」로 모은다. 바꾸지 않은 값끼리의 순서는 보지 않는다 — 다른 칸만 고친 저장이 옛 데이터 때문에 막히지 않게.
+     *
+     * <ul>
+     *   <li>새 종료일은 지금보다 늦어야 한다 — 지난 날로 고치면 1분 안에 명부 전체가 완료로 바뀌고, 끝난 스터디라 되돌릴 수도 없다
+     *   <li>종료일은 진행 시작일보다 늦어야 한다
+     *   <li>마지막 진행일은 모집 마감일보다 뒤여야 한다 — 같은 날이면 거절한다. 모집 중에 끝나면 신청자까지 완료로 바뀐다 (2026-12-06 기획 결정)
+     * </ul>
+     */
+    private static List<String> periodViolations(
+            Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
+            boolean startAtChanged,
+            boolean endAtChanged,
+            boolean recruitDeadlineChanged,
+            Instant now) {
+        List<String> violations = new ArrayList<>();
+        if (endAt == null) {
+            return violations;
+        }
+        if (endAtChanged && !now.isBefore(endAt)) {
+            violations.add("endAt: 종료일은 지금보다 늦어야 합니다.");
+        }
+        if ((startAtChanged || endAtChanged) && startAt != null && !startAt.isBefore(endAt)) {
+            violations.add((endAtChanged ? "endAt" : "startAt") + ": 종료일은 진행 시작일보다 늦어야 합니다.");
+        }
+        if ((endAtChanged || recruitDeadlineChanged)
+                && recruitDeadlineDayEnd != null
+                && !recruitDeadlineDayEnd.isBefore(endAt)) {
+            violations.add(
+                    (endAtChanged ? "endAt" : "recruitDeadline") + ": 종료일은 모집 마감일보다 뒤여야 합니다.");
+        }
+        return violations;
+    }
+
+    /**
+     * 종료일을 바꿀 수 있는가 — 끝나지 않은 스터디만. 끝난 스터디의 종료일을 늦춰 다시 진행 중으로 되돌리면 완료로 바뀐 명부를 되돌려야 한다 (POL-0002).
+     */
+    public boolean canChangeEndAt(Instant asOf) {
+        return !isEnded(asOf);
     }
 
     public void changeDiscordChannelUrl(String discordChannelUrl) {
@@ -328,8 +413,15 @@ public class Study extends BaseEntity {
         this.applicationForm = applicationForm;
     }
 
-    /** DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. */
-    public void publish() {
+    /**
+     * DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. 종료일이 지난 스터디는 공개하는 순간 끝나 1분 안에 명부가 완료로 바뀌므로 막는다 — 작성
+     * 중은 종료일이 지나도 끝나지 않으니({@link #statusAsOf}), 종료일을 먼저 늦추고 공개한다.
+     */
+    public void publish(Instant now) {
+        if (endAt != null && !now.isBefore(endAt)) {
+            throw new BusinessException(
+                    ErrorCode.CONFLICT, "종료일이 지나 공개할 수 없습니다. 정보 탭에서 종료일을 먼저 늦추세요.");
+        }
         this.status = StudyStatus.OPEN;
     }
 

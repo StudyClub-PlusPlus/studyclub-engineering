@@ -35,6 +35,8 @@ const detail: ApiStudyDetail = {
   recruitDeadlineAt: null,
   startAt: null,
   endAt: null,
+  endDate: null,
+  canChangeEndAt: true,
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,

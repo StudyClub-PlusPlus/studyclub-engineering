@@ -398,7 +398,7 @@ erDiagram
     json     APPLICATION_FORM     "이 기수 신청 폼 질문 정의"
     json     CURRICULUM           "주차별 커리큘럼"
     datetime START_AT
-    datetime END_AT               "고정 종료 없는 클럽은 NULL"
+    datetime END_AT               "NULL 이면 끝나지 않음"
     varchar  DISCORD_CHANNEL_URL
     varchar  DRIVE_URL
     varchar  SCHEDULE              "운영 일정 요약"

@@ -2,6 +2,7 @@ package com.studyclub.domain.study;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
@@ -9,6 +10,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
+import org.assertj.core.data.TemporalUnitOffset;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -326,8 +329,193 @@ class StudyTest {
         }
     }
 
+    @Test
+    @DisplayName("기간 변경: 진행 중 스터디는 종료일을 늦추고 · 당기고 · 비울 수 있다")
+    void changePeriod_ongoingStudyChangesEndAt() {
+        Instant now = Instant.now();
+        Instant start = days(-10);
+        var study = phased(StudyStatus.OPEN, start, days(10));
+
+        study.changePeriod(start, days(40), null, false, now);
+        assertThat(study.getEndAt()).isCloseTo(days(40), within1m());
+        study.changePeriod(start, days(5), null, false, now);
+        assertThat(study.getEndAt()).isCloseTo(days(5), within1m());
+        study.changePeriod(start, null, null, false, now);
+        assertThat(study.getEndAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("기간 변경: 끝난 스터디(ENDED · CLOSED · 종료일 경과)는 종료일을 바꾸면 STUDY_ENDED, 값은 그대로")
+    void changePeriod_endedStudyRejectsEndAt() {
+        Instant now = Instant.now();
+        for (Study study :
+                new Study[] {
+                    phased(StudyStatus.ENDED, days(-30), days(-1)),
+                    phased(StudyStatus.CLOSED, days(-30), days(-1)),
+                    // 스케줄러가 ENDED 로 저장하기 전 1분 사이 — 저장된 상태는 OPEN 이다
+                    phased(StudyStatus.OPEN, days(-30), now.minusSeconds(1)),
+                    phased(StudyStatus.ENDED, days(-30), null)
+                }) {
+            Instant before = study.getEndAt();
+            for (Instant next : new Instant[] {days(30), null}) {
+                if (Objects.equals(before, next)) continue;
+                assertThatThrownBy(
+                                () ->
+                                        study.changePeriod(
+                                                study.getStartAt(), next, null, false, now))
+                        .as(study.getStatus() + " → " + next)
+                        .extracting(e -> ((BusinessException) e).errorCode())
+                        .isEqualTo(ErrorCode.STUDY_ENDED);
+                assertThat(study.getEndAt()).isEqualTo(before);
+            }
+            assertThat(study.canChangeEndAt(now)).as(study.getStatus().name()).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("기간 변경: 끝난 스터디도 종료일을 그대로 두면 시작일은 바꿀 수 있다")
+    void changePeriod_endedStudyKeepsEndAtAndChangesStart() {
+        Instant end = days(-1);
+        var study = phased(StudyStatus.ENDED, days(-30), end);
+
+        study.changePeriod(days(-20), end, null, false, Instant.now());
+
+        assertThat(study.getStartAt()).isCloseTo(days(-20), within1m());
+        assertThat(study.getEndAt()).isEqualTo(end);
+    }
+
+    @Test
+    @DisplayName("기간 변경: 지금 · 지금보다 이른 종료일은 INVALID_INPUT, 작성 중(DRAFT)도 같다")
+    void changePeriod_rejectsPastEndAt() {
+        Instant now = Instant.now();
+        for (StudyStatus status : new StudyStatus[] {StudyStatus.DRAFT, StudyStatus.OPEN}) {
+            for (Instant past : new Instant[] {now, days(-1)}) {
+                var study = phased(status, null, null);
+                assertThatThrownBy(() -> study.changePeriod(null, past, null, false, now))
+                        .as(status + " " + past)
+                        .isInstanceOf(BusinessException.class)
+                        .hasMessageStartingWith("endAt:")
+                        .extracting(e -> ((BusinessException) e).errorCode())
+                        .isEqualTo(ErrorCode.INVALID_INPUT);
+                assertThat(study.getEndAt()).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("기간 변경: 종료일이 진행 시작일과 같거나 이르면 INVALID_INPUT — 바꾼 쪽 필드로 알린다")
+    void changePeriod_rejectsEndAtNotAfterStart() {
+        Instant now = Instant.now();
+        var study = phased(StudyStatus.DRAFT, days(10), null);
+        assertThatThrownBy(() -> study.changePeriod(days(10), days(5), null, false, now))
+                .hasMessageStartingWith("endAt:")
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+        Instant same = days(10);
+        assertThatThrownBy(() -> study.changePeriod(same, same, null, false, now))
+                .hasMessageStartingWith("endAt:");
+
+        var withEnd = phased(StudyStatus.DRAFT, days(10), days(20));
+        assertThatThrownBy(
+                        () -> withEnd.changePeriod(days(25), withEnd.getEndAt(), null, false, now))
+                .hasMessageStartingWith("startAt:")
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(withEnd.getStartAt()).isCloseTo(days(10), within1m());
+    }
+
+    @Test
+    @DisplayName("기간 변경: 마지막 진행일이 모집 마감일과 같은 날이면 INVALID_INPUT, 다음 날부터 받는다 — 바꾼 쪽 필드로 알린다")
+    void changePeriod_endAtMustFollowRecruitDeadline() {
+        Instant now = Instant.now();
+        Instant deadlineDayEnd = days(20); // 마감일 다음 날 0시
+        var study = phased(StudyStatus.DRAFT, null, null);
+        // 종료일을 마감일과 같은 날로 넣으면 종료 순간이 마감일 다음 날 0시와 같다
+        assertThatThrownBy(
+                        () -> study.changePeriod(null, deadlineDayEnd, deadlineDayEnd, false, now))
+                .hasMessage("endAt: 종료일은 모집 마감일보다 뒤여야 합니다.")
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+        study.changePeriod(null, days(21), deadlineDayEnd, false, now);
+        assertThat(study.getEndAt()).isCloseTo(days(21), within1m());
+
+        // 종료일은 그대로 두고 마감일을 종료일 뒤로 옮기면 마감일 필드로 알린다
+        assertThatThrownBy(() -> study.changePeriod(null, study.getEndAt(), days(21), true, now))
+                .hasMessageStartingWith("recruitDeadline:");
+        // 시작일만 바꾸면 마감일과의 순서는 보지 않는다 — 옛 데이터 때문에 다른 저장이 막히지 않게
+        study.changePeriod(days(5), study.getEndAt(), days(30), false, now);
+        assertThat(study.getStartAt()).isCloseTo(days(5), within1m());
+    }
+
+    @Test
+    @DisplayName("새 기수: 진행 기간 규칙을 어긴 필드를 모두 모은다")
+    void newPeriodViolations_collectsAll() {
+        Instant now = Instant.now();
+        assertThat(Study.newPeriodViolations(days(10), days(-1), days(5), now))
+                .containsExactly(
+                        "endAt: 종료일은 지금보다 늦어야 합니다.",
+                        "endAt: 종료일은 진행 시작일보다 늦어야 합니다.",
+                        "endAt: 종료일은 모집 마감일보다 뒤여야 합니다.");
+        assertThat(Study.newPeriodViolations(days(10), days(30), days(5), now)).isEmpty();
+        assertThat(Study.newPeriodViolations(days(10), null, days(5), now)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("기간 변경: 시작일과 종료일을 한 번에 함께 옮기면 새 값끼리 비교한다")
+    void changePeriod_movesBothTogether() {
+        var study = phased(StudyStatus.DRAFT, days(10), days(20));
+
+        study.changePeriod(days(30), days(60), null, false, Instant.now());
+
+        assertThat(study.getStartAt()).isCloseTo(days(30), within1m());
+        assertThat(study.getEndAt()).isCloseTo(days(60), within1m());
+    }
+
+    @Test
+    @DisplayName("종료일 변경 가능: 끝나지 않은 DRAFT · OPEN · ONGOING 은 true")
+    void canChangeEndAt_notEnded() {
+        Instant now = Instant.now();
+        assertThat(phased(StudyStatus.DRAFT, days(-30), days(-1)).canChangeEndAt(now))
+                .as("DRAFT 는 종료일이 지나도 끝나지 않는다")
+                .isTrue();
+        assertThat(phased(StudyStatus.OPEN, days(-1), days(10)).canChangeEndAt(now)).isTrue();
+        assertThat(phased(StudyStatus.ONGOING, days(-1), null).canChangeEndAt(now)).isTrue();
+    }
+
+    private static TemporalUnitOffset within1m() {
+        return within(1, ChronoUnit.MINUTES);
+    }
+
     private static Instant days(long days) {
         return Instant.now().plus(days, ChronoUnit.DAYS);
+    }
+
+    @Test
+    @DisplayName("공개: 종료일이 아직이거나 없으면 OPEN 이 된다")
+    void publish_endAtAhead() {
+        var ahead = phased(StudyStatus.DRAFT, days(3), days(30));
+        ahead.publish(Instant.now());
+        assertThat(ahead.getStatus()).isEqualTo(StudyStatus.OPEN);
+
+        var none = phased(StudyStatus.DRAFT, null, null);
+        none.publish(Instant.now());
+        assertThat(none.getStatus()).isEqualTo(StudyStatus.OPEN);
+    }
+
+    @Test
+    @DisplayName("공개: 종료일이 지난 DRAFT 는 CONFLICT, DRAFT 그대로 — 종료일을 늦추면 공개할 수 있다")
+    void publish_endAtPassed() {
+        Instant now = Instant.now();
+        var study = phased(StudyStatus.DRAFT, days(-30), now);
+        assertThatThrownBy(() -> study.publish(now))
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.CONFLICT);
+        assertThat(study.getStatus()).isEqualTo(StudyStatus.DRAFT);
+        assertThat(study.canChangeEndAt(now)).isTrue();
+
+        study.changePeriod(study.getStartAt(), days(7), null, false, now);
+        study.publish(now);
+        assertThat(study.getStatus()).isEqualTo(StudyStatus.OPEN);
     }
 
     @Test

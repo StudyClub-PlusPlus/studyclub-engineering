@@ -32,6 +32,8 @@ public record StudyDetailResponse(
         Instant startAt,
         FormattedInstant startAtFormatted,
         Instant endAt,
+        String endDate,
+        boolean canChangeEndAt,
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked) {
@@ -77,6 +79,11 @@ public record StudyDetailResponse(
                 study.getStartAt(),
                 TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
                 study.getEndAt(),
+                // 종료일 칸과 같은 마지막 진행일 — 헤더가 종료 순간(다음 날 0시)을 보이면 하루 늦게 저장된 줄 안다
+                study.getEndAt() == null
+                        ? null
+                        : StudyDateInput.lastDayOf(study.getEndAt(), displayTimeZone).toString(),
+                study.canChangeEndAt(now),
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked);
@@ -108,6 +115,8 @@ public record StudyDetailResponse(
                 startAt,
                 startAtFormatted,
                 endAt,
+                endDate,
+                canChangeEndAt,
                 null,
                 null,
                 discordLinked);

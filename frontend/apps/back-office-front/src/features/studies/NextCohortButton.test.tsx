@@ -25,6 +25,8 @@ const cohort = (patch: Partial<ApiStudyDetail>) =>
     thumbnailUrl: null,
     curriculum: null,
     endAt: null,
+    endDate: null,
+    canChangeEndAt: true,
     discordLinked: false,
     recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul'] },
     recruitmentTimeZoneLabel: '한국',
