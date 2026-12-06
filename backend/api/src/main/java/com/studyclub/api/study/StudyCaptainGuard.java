@@ -43,7 +43,10 @@ public class StudyCaptainGuard {
                     ParticipantStatus.PAUSED,
                     ParticipantStatus.COMPLETED);
 
-    /** 네비게이터 권한을 주는 명부 행 — 완료한 네비게이터도 끝난 스터디의 출석 · 일정을 고친다. */
+    /**
+     * 네비게이터 권한을 주는 명부 행 — 완료한 네비게이터도 끝난 스터디의 출석 · 규칙을 고친다. 회차는 끝난 스터디라
+     * 막힌다(Study.assertMeetingsChangeable).
+     */
     public static final List<ParticipantStatus> NAVIGATOR_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,

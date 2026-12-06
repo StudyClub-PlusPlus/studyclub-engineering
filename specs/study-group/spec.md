@@ -3,6 +3,7 @@
 > ERD: [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md) · [POL-0006 시간대와 지역](../../01-planning/_registry/policies/POL-0006-timezone.md)
 > 생성일: 2026-10-06
+> 갱신: 2026-12-06 — 반 수정의 `moveUpcomingMeetings` 는 끝난 스터디면 409 `STUDY_ENDED`, 옮긴 회차가 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END` ([회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
 > 갱신: 2026-12-02 — 반 · 역할 한 번에 바꾸기에 반마다 네비게이터 2명 제한 · 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED` ([captain-suggest-classes PRD](../../01-planning/stories/captain-suggest-classes/PRD.md)). 상태: 스펙작성중
 > 갱신: 2026-12-02 — 참여 명단에 `groups[].daysOfWeek · startTime · timezone` — 반 편성안을 다시 돌릴 때 시각이 정해진 기존 반에 크루를 넣는다 ([captain-suggest-classes PRD](../../01-planning/stories/captain-suggest-classes/PRD.md)). 상태: 스펙작성중
 > 갱신: 2026-11-21 — 참여 명단에 `participants[].availableDays` — 신청자 탭 「참여 가능 시간」 표 · 참여 가능 요일 열 ([share 11-21](../../docs/share/2026-11-21-availability-overlap.md)). 상태: 구현완료
@@ -373,6 +374,7 @@
   - 새 시간대(보내지 않았으면 지금 시간대)로 UTC 를 계산한다. 서머타임으로 같은 시각이 두 번 있으면 앞쪽, 없는 시각이면 그만큼 뒤로 민다 — 반별 스터디 시간 저장과 같은 `java.time` 기본 규칙
   - 시작한 회차는 그대로 둔다. 출석 행은 회차 ID 에 붙어 따라온다
   - 옮긴 결과가 지난 시각이면 400 `INVALID_INPUT`, 다른 회차와 같은 날(새 시간대 현지 날짜)이면 409 `MEETING_DATE_CONFLICT`. 반 이름 · 시각 변경까지 전부 되돌린다
+  - 시각이 바뀌는 회차가 없으면 회차는 그대로 두고 반만 바꾼다 — 끝난 스터디도 같다. 있으면 끝난 스터디(`ENDED` · `CLOSED` · 종료일 경과)는 옮기지 않고 409 `STUDY_ENDED`, 시각이 바뀌는 회차가 종료일과 같거나 뒤로 가면 400 `MEETING_AFTER_STUDY_END`. 둘 다 회차를 하나도 옮기기 전에 보고, 반 이름 · 시각 변경까지 되돌린다. 옮기기를 고르지 않으면 끝난 스터디도 반 시간을 바꾼다 ([회차 스펙 「끝난 스터디 · 종료일」](../study-meeting/spec.md#끝난-스터디--종료일), 2026-12-06)
 
 ### Response — 200
 
@@ -387,8 +389,10 @@
 | 400 | INVALID_INPUT | 이름 길이 밖 · 요일 0개 · 요일 키 밖 · startTime HH:mm 형식 밖 · 시간대 목록 밖 · 회차를 옮기면 지난 시각이 되는 회차가 있음 |
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
 | 404 | NOT_FOUND | 없는 스터디 · 반 |
+| 400 | MEETING_AFTER_STUDY_END | 회차를 옮기면 종료일과 같거나 뒤가 되는 회차가 있음 |
 | 409 | CONFLICT | 이 스터디의 다른 반과 이름이 같음 |
 | 409 | MEETING_DATE_CONFLICT | 회차를 옮기면 다른 회차와 같은 날이 됨 |
+| 409 | STUDY_ENDED | 끝난 스터디에서 회차도 옮기기를 골랐고 시각이 바뀌는 회차가 있음 |
 
 ### 킥오프
 

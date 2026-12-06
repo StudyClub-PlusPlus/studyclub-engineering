@@ -36,6 +36,15 @@ class StudyMeetingTest {
     }
 
     @Test
+    @DisplayName("옮기는지는 저장 정밀도(초)로 본다 — 소수초만 다른 시각은 그대로인 시각")
+    void movesToComparesStoredPrecision() {
+        StudyMeeting meeting = StudyMeeting.schedule(1L, FUTURE, null);
+
+        assertThat(meeting.movesTo(FUTURE.plusMillis(900))).isFalse();
+        assertThat(meeting.movesTo(FUTURE.plusSeconds(1))).isTrue();
+    }
+
+    @Test
     @DisplayName("시작한 회차는 옮길 수 없다 — MEETING_ALREADY_STARTED")
     void rescheduleRejectsStarted() {
         StudyMeeting meeting = StudyMeeting.schedule(1L, FUTURE, null);
