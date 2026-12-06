@@ -49,6 +49,12 @@ describe('toJoinedStudy', () => {
     expect(s.myAttendance).toEqual({ '301': 'late', '302': undefined });
   });
 
+  it('서버의 완주 판정을 그대로 옮기고, 값이 없으면 완주가 아니다', () => {
+    expect(toJoinedStudy({ ...base, relation: 'COMPLETED', finished: true }).finished).toBe(true);
+    expect(toJoinedStudy({ ...base, relation: 'COMPLETED', finished: false }).finished).toBe(false);
+    expect(toJoinedStudy({ ...base, relation: 'COMPLETED' }).finished).toBe(false);
+  });
+
   it('담당 캡틴이면 LEADER 여부와 상관없이 캡틴이다', () => {
     expect(toJoinedStudy({ ...base, participantRole: 'MEMBER', captain: true }).role).toBe('captain');
     expect(toJoinedStudy({ ...base, participantRole: 'MEMBER', captain: false }).role).toBe('crew');

@@ -30,6 +30,7 @@ public final class ParticipantHubResponses {
             Instant startAt,
             Instant endAt,
             MyStudyRelation relation,
+            boolean finished,
             ParticipantStatus participantStatus,
             ParticipantRole participantRole,
             boolean captain,

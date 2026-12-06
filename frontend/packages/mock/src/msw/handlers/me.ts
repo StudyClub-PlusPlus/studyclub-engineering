@@ -71,7 +71,7 @@ function attendanceStatusFor(
   meetingDate: string
 ): 'PRESENT' | 'LATE' | 'ABSENT' | null {
   if (relation === 'COMPLETED') {
-    // 완주 스터디: 80% 이상의 출석률을 보장하도록 적절한 출석 상태 부여
+    // 끝난 스터디: 24 · 25 는 결석이 있어 완료로, 나머지는 완주로 보인다
     if (studyId === 22) return 'PRESENT';
     if (studyId === 23) return index === 2 ? 'LATE' : 'PRESENT';
     if (studyId === 24) return index === 4 ? 'ABSENT' : 'PRESENT';
@@ -137,6 +137,8 @@ export const meStudiesHandlers = mockClient.createHandlerGroup('/api/me', [
                 countedInRate: true,
               }));
               const regularStatuses = regularMeetings.map((m) => m.attendanceStatus);
+              const finished =
+                relation === 'COMPLETED' && (study.kind === 'club' || !regularStatuses.includes('ABSENT'));
               const attendedCount = regularStatuses.filter((s) => s === 'PRESENT' || s === 'LATE').length;
               const totalCount = regularStatuses.filter((s) => s !== null).length;
               const attendanceRate = totalCount > 0 ? Math.round((attendedCount / totalCount) * 100) / 100 : null;
@@ -149,6 +151,7 @@ export const meStudiesHandlers = mockClient.createHandlerGroup('/api/me', [
                 startAt: study.startAt ?? null,
                 endAt: study.date ? `${study.date}T23:59:59Z` : null,
                 relation,
+                finished,
                 participantStatus: participantStatusOf(relation),
                 participantRole: LEADER_IDS.has(study.study_id) ? 'LEADER' : 'MEMBER',
                 captain: CAPTAIN_IDS.has(study.study_id),

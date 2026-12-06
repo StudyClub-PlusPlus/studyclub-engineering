@@ -15,12 +15,14 @@ import { getUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import {
+  COMPLETED_BADGE,
   LEFT_BADGE,
   LIFE_LABEL,
   SCHEDULE_ROLE_LABEL,
   addDays,
   durationOf,
   isCompleted,
+  isFinished,
   lifeStatus,
   mondayOf,
   upcomingMeeting,
@@ -127,7 +129,7 @@ function studiesIn(
     return t(a.title, locale).localeCompare(t(b.title, locale), locale);
   };
   return [...list].sort(
-    (a, b) => (filter === 'ended' ? Number(isCompleted(b)) - Number(isCompleted(a)) : 0) || byKey(a, b),
+    (a, b) => (filter === 'ended' ? Number(isFinished(b)) - Number(isFinished(a)) : 0) || byKey(a, b),
   );
 }
 
@@ -262,13 +264,18 @@ function MissionClear({ book }: { book: MyAttendanceBook }) {
 function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Locale; wallTz: WallTz }) {
   const { icon: Icon } = categoryMeta(study.category);
   const life = lifeStatus(study);
-  const completed = isCompleted(study);
-  const left = life === 'ended' && !completed;
+  const finished = isFinished(study);
+  const left = life === 'ended' && !isCompleted(study);
   const book = myAttendanceBook(study);
   // 이 스터디에서 내 역할 — 서버의 participantRole·captain 이 정한다
   const role = study.role;
   // 카드는 스터디 일정으로 간다. 참여를 중단한 스터디는 더 이상 참가자가 아니라 링크가 없다.
-  const linked = !(life === 'ended' && !completed);
+  const linked = !left;
+  const badge = left
+    ? LEFT_BADGE
+    : isCompleted(study)
+      ? COMPLETED_BADGE
+      : { label: LIFE_LABEL[life], tone: LIFE_TONE[life] };
 
   return (
     <li>
@@ -277,17 +284,17 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
         className={cx(
           'relative flex gap-4 overflow-hidden',
           linked && 'cursor-pointer transition-colors hover:border-border-strong hover:bg-surface-1',
-          completed && 'border-warning-400 bg-warning-50 shadow-sm',
+          finished && 'border-warning-400 bg-warning-50 shadow-sm',
         )}
       >
-        {completed && <span className='absolute inset-y-0 left-0 w-1 bg-warning-400' aria-hidden='true' />}
+        {finished && <span className='absolute inset-y-0 left-0 w-1 bg-warning-400' aria-hidden='true' />}
         <span
           className='relative grid h-12 w-12 shrink-0 place-items-center rounded-card text-white'
           style={{ background: categoryGradient(study.category) }}
           aria-hidden='true'
         >
           <Icon size={20} strokeWidth={1.75} />
-          {completed && (
+          {finished && (
             <span className='absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-warning-400 text-fg shadow-sm'>
               <Award size={12} strokeWidth={2.5} />
             </span>
@@ -316,25 +323,25 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
             </div>
             <span className='flex shrink-0 items-center gap-0.5'>
               <span className='ml-1'>
-                {completed ? (
+                {finished ? (
                   <span className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-warning-100 px-2 py-0.5 type-label-sm text-warning-700'>
                     <Award size={12} strokeWidth={2.5} aria-hidden='true' />
                     완주
                   </span>
                 ) : (
-                  <Badge tone={left ? LEFT_BADGE.tone : LIFE_TONE[life]} dot>
-                    {left ? LEFT_BADGE.label : LIFE_LABEL[life]}
+                  <Badge tone={badge.tone} dot>
+                    {badge.label}
                   </Badge>
                 )}
               </span>
             </span>
           </div>
 
-          {completed ? (
+          {finished ? (
             <MissionClear book={book} />
           ) : (
             <div className='mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
-              <p className={cx('min-w-0', left ? 'type-label-lg text-fg-muted' : 'type-title-md text-fg')}>
+              <p className={cx('min-w-0', life === 'ended' ? 'type-label-lg text-fg-muted' : 'type-title-md text-fg')}>
                 {upcomingOf(study, locale, wallTz)}
               </p>
             </div>

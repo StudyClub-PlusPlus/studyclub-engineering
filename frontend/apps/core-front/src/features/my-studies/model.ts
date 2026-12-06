@@ -13,7 +13,7 @@ export type WallTz = string;
  * 크루가 보는 참여 상태. 스터디 진행이 아니라 나와의 관계다.
  * - upcoming : 승인은 됐지만 아직 시작 전
  * - active   : 지금 들어가는 중
- * - ended    : 나와의 관계가 끝남 (완주 · 참여 중단)
+ * - ended    : 나와의 관계가 끝남 (완료 · 참여 중단)
  */
 export type LifeStatus = 'upcoming' | 'active' | 'ended';
 
@@ -25,8 +25,11 @@ export const LIFE_LABEL: Record<LifeStatus, string> = {
   ended: '종료',
 };
 
-/** 참여 중단 배지. 완주는 이 배지를 쓰지 않는다. */
+/** 참여 중단 배지. 완료 · 완주는 이 배지를 쓰지 않는다. */
 export const LEFT_BADGE = { label: '종료', tone: 'ended' as const };
+
+/** 완주하지 못한 완료 배지. 완주는 메달 배지를 따로 쓴다. */
+export const COMPLETED_BADGE = { label: '완료', tone: 'closed' as const };
 
 export const SCHEDULE_ROLE_LABEL: Record<ScheduleRole, string> = {
   captain: '캡틴',
@@ -47,8 +50,14 @@ export function lifeStatus(study: JoinedStudy): LifeStatus {
   return 'active';
 }
 
+/** 완료 — 스터디가 끝날 때까지 남았다. 완주했는지는 {@link isFinished}. */
 export function isCompleted(study: JoinedStudy): boolean {
   return endKindOf(study) === 'completed';
+}
+
+/** 완주 — 서버의 `finished` 를 그대로 쓴다. 출석으로 다시 계산하지 않는다. */
+export function isFinished(study: JoinedStudy): boolean {
+  return isCompleted(study) && study.finished;
 }
 
 function parseYmd(ymd: string): Date {
@@ -101,7 +110,7 @@ export function durationOf(study: JoinedStudy, locale: Locale, tz: WallTz = 'Asi
   return `${start} ~ ${end}`;
 }
 
-/** 다가오는 회차. 참여 종료·완주는 없다. 진행 중인 회차는 끝날 때까지 다음 회차로 남는다. */
+/** 다가오는 회차. 완료 · 참여 중단은 없다. 진행 중인 회차는 끝날 때까지 다음 회차로 남는다. */
 export function upcomingMeeting(study: JoinedStudy): JoinedMeeting | undefined {
   const life = lifeStatus(study);
   if (life === 'ended') return undefined;
@@ -148,7 +157,7 @@ const DOW_KO = ['월', '화', '수', '목', '금', '토', '일'];
 const DOW_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
- * 이번 주(월~일) 회차. 참여 종료·완주는 뺀다 — 이미 끝난 관계다.
+ * 이번 주(월~일) 회차. 완료 · 참여 중단은 뺀다 — 이미 끝난 관계다.
  * 날짜는 고른 타임존 벽시계 기준이다.
  */
 export function weekDays(studies: JoinedStudy[], locale: Locale, tz: WallTz, monday: string): WeekDay[] {

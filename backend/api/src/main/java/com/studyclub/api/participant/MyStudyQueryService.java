@@ -10,6 +10,7 @@ import com.studyclub.domain.attendance.StudyAttendance;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantFinish;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -32,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 내 스터디 목록 — 명부 행마다 스터디 하나, 내 반의 회차와 회차별 내 출석을 붙인다 (specs/my-studies/spec.md). 탭·페이징은 화면이 한다.
  *
- * <p>쿼리는 명부 · 스터디 · 회차 · 출석 네 번이다. 명부 행 수와 무관하다.
+ * <p>쿼리는 명부 · 스터디 · 회차 · 출석 · 프로그램 · 완주 재료 여섯 번이다. 명부 행 수와 무관하다.
  */
 @Service
 public class MyStudyQueryService {
@@ -62,6 +64,7 @@ public class MyStudyQueryService {
         if (participants.isEmpty()) {
             return new MyStudyListResponse(List.of());
         }
+        Instant now = Instant.now();
         List<Long> studyIds = participants.stream().map(StudyParticipant::getStudyId).toList();
         List<Long> groupIds = participants.stream().map(StudyParticipant::getStudyGroupId).toList();
 
@@ -86,8 +89,14 @@ public class MyStudyQueryService {
                                         .toList())
                         .stream()
                         .collect(Collectors.toMap(StudyProgram::getId, p -> p));
+        Set<Long> finishedParticipantIds =
+                studyParticipantRepository
+                        .findFinishesByAccountIds(List.of(accountId), now)
+                        .stream()
+                        .filter(StudyParticipantFinish::finished)
+                        .map(StudyParticipantFinish::participantId)
+                        .collect(Collectors.toSet());
 
-        Instant now = Instant.now();
         List<MyStudy> items = new ArrayList<>();
         for (StudyParticipant participant : participants) {
             Study study = studyById.get(participant.getStudyId());
@@ -105,6 +114,7 @@ public class MyStudyQueryService {
                             participant,
                             study,
                             program.getStudyKind(),
+                            finishedParticipantIds.contains(participant.getId()),
                             meetings,
                             attendanceByMeetingId,
                             now));
@@ -119,6 +129,7 @@ public class MyStudyQueryService {
             StudyParticipant participant,
             Study study,
             StudyKind studyKind,
+            boolean finished,
             List<StudyMeeting> meetings,
             Map<Long, StudyAttendance> attendanceByMeetingId,
             Instant now) {
@@ -148,6 +159,7 @@ public class MyStudyQueryService {
                 study.getStartAt(),
                 study.getEndAt(),
                 relation,
+                finished,
                 participant.getStatus(),
                 participant.getParticipantRole(),
                 study.isOwnedBy(participant.getAccountId()),

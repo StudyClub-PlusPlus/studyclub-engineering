@@ -234,20 +234,27 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
                     + " AND p.participantRole = com.studyclub.domain.participant.ParticipantRole.LEADER")
     List<StudyParticipant> findLeadersByStudyIdIn(@Param("studyIds") Collection<Long> studyIds);
 
+    /**
+     * 완주 판정 재료 ({@link StudyParticipantFinish}). 내 스터디 목록과 신청자의 지난 완주 횟수가 같이 쓴다.
+     *
+     * <p>회차를 만들 때 반 명부 전원에게 ABSENT 가 미리 깔리므로, 시작 전 회차와 종료일 뒤에 잡힌 회차는 세지 않는다. 스터디 행이 없는 명부 행도 지난 참여
+     * 수에서 빠지지 않게 스터디는 바깥 조인한다.
+     */
     @Query(
-            "SELECT new com.studyclub.domain.participant.StudyParticipantHistory("
-                    + "participant.accountId, COUNT(participant), "
-                    + "SUM(CASE WHEN participant.status = "
-                    + "com.studyclub.domain.participant.ParticipantStatus.COMPLETED "
-                    + "THEN 1 ELSE 0 END)) "
-                    + "FROM StudyParticipant participant "
-                    + "WHERE participant.accountId IN :accountIds "
-                    + "AND participant.studyId <> :currentStudyId "
-                    + "AND participant.status IN ("
-                    + "com.studyclub.domain.participant.ParticipantStatus.COMPLETED, "
-                    + "com.studyclub.domain.participant.ParticipantStatus.WITHDRAWN) "
-                    + "GROUP BY participant.accountId")
-    List<StudyParticipantHistory> findHistoriesByAccountIds(
-            @Param("accountIds") Collection<Long> accountIds,
-            @Param("currentStudyId") Long currentStudyId);
+            """
+            SELECT new com.studyclub.domain.participant.StudyParticipantFinish(
+                p.id, p.accountId, p.studyId, p.status, sp.studyKind,
+                (SELECT COUNT(a) FROM StudyAttendance a, StudyMeeting m
+                 WHERE a.studyMeetingId = m.id
+                   AND a.studyId = p.studyId AND a.accountId = p.accountId
+                   AND a.status = com.studyclub.domain.attendance.AttendanceStatus.ABSENT
+                   AND COALESCE(m.startAt, m.scheduledAt) <= :asOf
+                   AND (s.endAt IS NULL OR COALESCE(m.startAt, m.scheduledAt) < s.endAt)))
+            FROM StudyParticipant p
+            LEFT JOIN Study s ON s.id = p.studyId
+            LEFT JOIN StudyProgram sp ON sp.id = s.programId
+            WHERE p.accountId IN :accountIds
+            """)
+    List<StudyParticipantFinish> findFinishesByAccountIds(
+            @Param("accountIds") Collection<Long> accountIds, @Param("asOf") Instant asOf);
 }

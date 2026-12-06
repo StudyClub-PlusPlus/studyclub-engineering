@@ -5,7 +5,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.studyclub.api.auth.JwtService;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
+import com.studyclub.domain.attendance.AttendanceStatus;
+import com.studyclub.domain.attendance.StudyAttendance;
+import com.studyclub.domain.attendance.StudyAttendanceRepository;
+import com.studyclub.domain.participant.ParticipantRole;
+import com.studyclub.domain.participant.ParticipantStatus;
+import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyCategory;
+import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyKind;
+import com.studyclub.domain.study.StudyMeeting;
+import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgram;
+import com.studyclub.domain.study.StudyProgramRepository;
+import com.studyclub.domain.study.StudyRepository;
+import com.studyclub.domain.study.StudyStatus;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +39,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -44,6 +64,18 @@ class AdminApplicationIntegrationTest {
     @Autowired AccountRepository accountRepository;
 
     @Autowired JdbcTemplate jdbcTemplate;
+
+    @Autowired StudyProgramRepository studyProgramRepository;
+
+    @Autowired StudyRepository studyRepository;
+
+    @Autowired StudyGroupRepository studyGroupRepository;
+
+    @Autowired StudyMeetingRepository studyMeetingRepository;
+
+    @Autowired StudyParticipantRepository studyParticipantRepository;
+
+    @Autowired StudyAttendanceRepository studyAttendanceRepository;
 
     @BeforeEach
     void seed() {
@@ -91,6 +123,28 @@ class AdminApplicationIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> answers = (Map<String, Object>) application.get("answers");
         assertThat(answers).containsEntry("reason", "같이 공부하고 싶습니다.");
+    }
+
+    @Test
+    @DisplayName("성공 - 지난 완주는 완료 행 수가 아니라 완주 규칙으로 센다: 일반 스터디는 결석 0번, 클럽은 완료 전원")
+    void countsPreviousFinishesByFinishRule() {
+        completedWithOneAbsence(StudyKind.STUDY);
+        completedWithOneAbsence(StudyKind.CLUB);
+
+        ResponseEntity<Map> response =
+                rest.exchange(
+                        "/api/admin/studies/" + STUDY_ID + "/applications",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> application =
+                (Map<String, Object>) ((List<?>) response.getBody().get("applications")).get(0);
+        // 지난 참여 4건(완료 3 · 참여 중단 1) 중 완주는 결석 없는 일반 스터디와 클럽 2건
+        assertThat(application).containsEntry("previousParticipationCount", 4);
+        assertThat(application).containsEntry("completionRate", 50);
     }
 
     @Test
@@ -271,6 +325,8 @@ class AdminApplicationIntegrationTest {
     }
 
     private void cleanSeedRows() {
+        jdbcTemplate.update("DELETE FROM STUDY_ATTENDANCE WHERE ACCOUNT_ID = ?", APPLICANT_ID);
+        jdbcTemplate.update("DELETE FROM STUDY_PARTICIPANT WHERE ACCOUNT_ID = ?", APPLICANT_ID);
         jdbcTemplate.update(
                 "DELETE FROM STUDY_APPLICATION WHERE RECRUITMENT_ID IN (?, ?)",
                 RECRUITMENT_ID,
@@ -365,6 +421,50 @@ class AdminApplicationIntegrationTest {
                 now,
                 now,
                 now);
+    }
+
+    /** 신청자가 지난달 끝난 스터디를 완료했고, 지난 회차 하나에 결석했다. */
+    private void completedWithOneAbsence(StudyKind kind) {
+        Instant startAt = Instant.now().minus(Duration.ofDays(60));
+        StudyProgram program =
+                studyProgramRepository.save(
+                        StudyProgram.builder().title("지난 스터디").studyKind(kind).build());
+        Study study =
+                studyRepository.save(
+                        Study.builder()
+                                .programId(program.getId())
+                                .title("지난 스터디")
+                                .oneLineSummary("한 줄 소개")
+                                .category(StudyCategory.SOFTWARE)
+                                .status(StudyStatus.ENDED)
+                                .startAt(startAt)
+                                .endAt(Instant.now().minus(Duration.ofDays(30)))
+                                .build());
+        StudyGroup group =
+                studyGroupRepository.save(
+                        new StudyGroup(study.getId(), "수요일반", startAt, "Asia/Seoul", 10));
+        studyParticipantRepository.save(
+                StudyParticipant.builder()
+                        .accountId(APPLICANT_ID)
+                        .studyId(study.getId())
+                        .studyGroupId(group.getId())
+                        .status(ParticipantStatus.COMPLETED)
+                        .participantRole(ParticipantRole.MEMBER)
+                        .joinedAt(startAt)
+                        .build());
+        Instant held = startAt.plus(Duration.ofDays(7));
+        Long meetingId =
+                studyMeetingRepository
+                        .save(new StudyMeeting(group.getId(), held, held, null))
+                        .getId();
+        studyAttendanceRepository.save(
+                StudyAttendance.builder()
+                        .accountId(APPLICANT_ID)
+                        .studyId(study.getId())
+                        .studyGroupId(group.getId())
+                        .studyMeetingId(meetingId)
+                        .status(AttendanceStatus.ABSENT)
+                        .build());
     }
 
     private void insertApplication(Timestamp now) {

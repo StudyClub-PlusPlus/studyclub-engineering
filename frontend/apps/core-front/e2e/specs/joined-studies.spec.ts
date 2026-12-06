@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const DAY = 24 * 60 * 60 * 1000;
 const at = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
 
-/** GET /api/me/studies 고정 응답 — 참여중 1건 · 완주 1건. 백엔드 없이 화면을 본다. */
+/** GET /api/me/studies 고정 응답 — 참여중 1건 · 완주 1건 · 완료 1건. 백엔드 없이 화면을 본다. */
 const MY_STUDIES = {
   items: [
     {
@@ -39,14 +39,40 @@ const MY_STUDIES = {
       startAt: at(-90),
       endAt: at(-30),
       relation: 'COMPLETED',
+      finished: true,
+      participantStatus: 'COMPLETED',
+      participantRole: 'MEMBER',
+      captain: false,
+      discordChannelUrl: null,
+      driveUrl: null,
+      attendanceRate: 0.75,
+      meetings: [-60, -45].map((d, i) => ({
+        meetingId: 2000 + i,
+        sequence: i + 1,
+        scheduledAt: at(d),
+        startAt: null,
+        endAt: null,
+        attendanceStatus: i === 0 ? 'PRESENT' : 'LATE',
+        countedInRate: true,
+      })),
+    },
+    {
+      studyId: 103,
+      title: 'E2E 완료 스터디',
+      category: 'BACKEND',
+      studyKind: 'STUDY',
+      startAt: at(-80),
+      endAt: at(-20),
+      relation: 'COMPLETED',
+      finished: false,
       participantStatus: 'COMPLETED',
       participantRole: 'MEMBER',
       captain: false,
       discordChannelUrl: null,
       driveUrl: null,
       attendanceRate: 0.5,
-      meetings: [-60, -45].map((d, i) => ({
-        meetingId: 2000 + i,
+      meetings: [-50, -35].map((d, i) => ({
+        meetingId: 3000 + i,
         sequence: i + 1,
         scheduledAt: at(d),
         startAt: null,
@@ -155,8 +181,14 @@ test.describe('내 스터디 (crew-joined-studies) — 기본 화면 및 인터�
     await page.getByRole('tab', { name: '참여 종료' }).click();
     await expect(page.getByRole('tab', { name: '참여 종료' })).toHaveAttribute('aria-selected', 'true');
 
-    // 완주 점수판("완주를 축하합니다!") 노출 확인
-    await expect(page.getByText(/완주를 축하합니다!/).first()).toBeVisible();
+    // 완주 카드만 점수판("완주를 축하합니다!")을 받고, 결석이 있는 완료 카드는 「완료」 배지만 받는다
+    const endedCards = page.getByRole('listitem').filter({ hasText: /완주|완료|종료/ });
+    await expect(endedCards.filter({ hasText: '완주를 축하합니다!' }).first()).toBeVisible();
+    const completedCard = endedCards.filter({ has: page.getByText('완료', { exact: true }) }).first();
+    await expect(completedCard).toBeVisible();
+    await expect(completedCard).not.toContainText('완주');
+    // 참여 종료 탭은 완주 카드가 먼저
+    await expect(endedCards.first()).toContainText('완주를 축하합니다!');
 
     // 3. 전체 탭
     await page.getByRole('tab', { name: '전체' }).click();

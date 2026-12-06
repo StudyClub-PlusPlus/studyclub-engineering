@@ -94,12 +94,14 @@ class MyStudyIntegrationTest {
         assertThat(item(items, upcoming)).containsEntry("relation", "UPCOMING");
         assertThat(item(items, ongoing))
                 .containsEntry("relation", "ONGOING")
+                .containsEntry("finished", false)
                 .containsEntry("discordChannelUrl", DISCORD_URL);
         assertThat(item(items, completed))
                 .containsEntry("relation", "COMPLETED")
                 .containsEntry("driveUrl", DRIVE_URL);
         assertThat(item(items, withdrawn))
                 .containsEntry("relation", "WITHDRAWN")
+                .containsEntry("finished", false)
                 .containsEntry("discordChannelUrl", null)
                 .containsEntry("driveUrl", null);
         // 시작일 최신순
@@ -201,7 +203,159 @@ class MyStudyIntegrationTest {
         assertThat(item(items, others)).containsEntry("captain", false);
     }
 
+    @Test
+    @DisplayName("성공 - 완료한 일반 스터디는 결석이 0번일 때만 완주이고, 지각 · 휴가는 결석이 아니다")
+    void finishedOnlyWithoutAbsence() {
+        Long clean =
+                enrollEnded("결석 없음", StudyKind.STUDY, now.minus(DAY), ParticipantStatus.COMPLETED);
+        StudyParticipant cleanMe = participant(MEMBER_ID, clean);
+        attend(
+                cleanMe,
+                meeting(cleanMe, now.minus(DAY.multipliedBy(21)), true),
+                AttendanceStatus.PRESENT);
+        attend(
+                cleanMe,
+                meeting(cleanMe, now.minus(DAY.multipliedBy(14)), true),
+                AttendanceStatus.LATE);
+        attend(
+                cleanMe,
+                meeting(cleanMe, now.minus(DAY.multipliedBy(7)), true),
+                AttendanceStatus.EXCUSED);
+        Long absent =
+                enrollEnded("결석 1번", StudyKind.STUDY, now.minus(DAY), ParticipantStatus.COMPLETED);
+        StudyParticipant absentMe = participant(MEMBER_ID, absent);
+        attend(
+                absentMe,
+                meeting(absentMe, now.minus(DAY.multipliedBy(14)), true),
+                AttendanceStatus.PRESENT);
+        attend(
+                absentMe,
+                meeting(absentMe, now.minus(DAY.multipliedBy(7)), true),
+                AttendanceStatus.ABSENT);
+
+        List<Map<String, Object>> items = items(MEMBER_ID);
+
+        assertThat(item(items, clean))
+                .containsEntry("relation", "COMPLETED")
+                .containsEntry("finished", true);
+        assertThat(item(items, absent))
+                .containsEntry("relation", "COMPLETED")
+                .containsEntry("finished", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 종료일 뒤에 잡힌 회차와 시작 전 회차에 미리 깔린 결석은 세지 않는다")
+    void ignoresAbsenceOutsideStudyPeriod() {
+        Instant endAt = now.minus(DAY.multipliedBy(3));
+        Long ended = enrollEnded("종료일 뒤 회차", StudyKind.STUDY, endAt, ParticipantStatus.COMPLETED);
+        StudyParticipant me = participant(MEMBER_ID, ended);
+        attend(me, meeting(me, endAt.minus(DAY.multipliedBy(7)), true), AttendanceStatus.PRESENT);
+        // 종료일 뒤 회차 — 열리지 않은 것, 디스코드가 연 것, 아직 오지 않은 것
+        attend(me, meeting(me, endAt.plus(DAY), false), AttendanceStatus.ABSENT);
+        attend(me, meeting(me, endAt.plus(DAY.multipliedBy(2)), true), AttendanceStatus.ABSENT);
+        attend(me, meeting(me, now.plus(DAY), false), AttendanceStatus.ABSENT);
+        Long noEndAt = enrollEnded("종료일 없음", StudyKind.STUDY, null, ParticipantStatus.COMPLETED);
+        StudyParticipant noEndMe = participant(MEMBER_ID, noEndAt);
+        attend(
+                noEndMe,
+                meeting(noEndMe, now.minus(DAY.multipliedBy(7)), true),
+                AttendanceStatus.PRESENT);
+        attend(noEndMe, meeting(noEndMe, now.plus(DAY), false), AttendanceStatus.ABSENT);
+
+        List<Map<String, Object>> items = items(MEMBER_ID);
+
+        assertThat(item(items, ended)).containsEntry("finished", true);
+        assertThat(item(items, noEndAt)).containsEntry("finished", true);
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽은 완료하면 결석이 있어도 완주이고, 완료가 아니면 결석이 없어도 완주가 아니다")
+    void clubFinishesOnCompletionOnly() {
+        Long club = enrollEnded("클럽", StudyKind.CLUB, now.minus(DAY), ParticipantStatus.COMPLETED);
+        StudyParticipant clubMe = participant(MEMBER_ID, club);
+        attend(
+                clubMe,
+                meeting(clubMe, now.minus(DAY.multipliedBy(7)), true),
+                AttendanceStatus.ABSENT);
+        Long withdrawnClub =
+                enrollEnded("중단한 클럽", StudyKind.CLUB, now.minus(DAY), ParticipantStatus.WITHDRAWN);
+
+        List<Map<String, Object>> items = items(MEMBER_ID);
+
+        assertThat(item(items, club)).containsEntry("finished", true);
+        assertThat(item(items, withdrawnClub)).containsEntry("finished", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 반을 옮겼으면 옛 반 회차의 결석도 센다")
+    void countsAbsenceInPreviousGroup() {
+        Long studyId =
+                enrollEnded("반 이동", StudyKind.STUDY, now.minus(DAY), ParticipantStatus.COMPLETED);
+        StudyParticipant me = participant(MEMBER_ID, studyId);
+        StudyGroup previous =
+                studyGroupRepository.save(
+                        new StudyGroup(
+                                studyId,
+                                "월요일반",
+                                now.minus(DAY.multipliedBy(60)),
+                                "Asia/Seoul",
+                                10));
+        Long previousMeeting =
+                studyMeetingRepository
+                        .save(
+                                new StudyMeeting(
+                                        previous.getId(),
+                                        now.minus(DAY.multipliedBy(30)),
+                                        now.minus(DAY.multipliedBy(30)),
+                                        null))
+                        .getId();
+        studyAttendanceRepository.save(
+                StudyAttendance.builder()
+                        .accountId(MEMBER_ID)
+                        .studyId(studyId)
+                        .studyGroupId(previous.getId())
+                        .studyMeetingId(previousMeeting)
+                        .status(AttendanceStatus.ABSENT)
+                        .build());
+        attend(me, meeting(me, now.minus(DAY.multipliedBy(7)), true), AttendanceStatus.PRESENT);
+
+        assertThat(item(items(MEMBER_ID), studyId)).containsEntry("finished", false);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** 끝난 스터디 · 반 · MEMBER_ID 명부 한 줄. 60일 전에 시작했고 그때 편입했다. 종료일은 null 이면 없다. */
+    private Long enrollEnded(
+            String title, StudyKind kind, Instant endAt, ParticipantStatus status) {
+        Instant startAt = now.minus(DAY.multipliedBy(60));
+        StudyProgram program =
+                studyProgramRepository.save(
+                        StudyProgram.builder().title(title).studyKind(kind).build());
+        Study study =
+                studyRepository.save(
+                        Study.builder()
+                                .programId(program.getId())
+                                .title(title)
+                                .oneLineSummary("소개")
+                                .category(StudyCategory.SOFTWARE)
+                                .status(StudyStatus.ENDED)
+                                .startAt(startAt)
+                                .endAt(endAt)
+                                .build());
+        StudyGroup group =
+                studyGroupRepository.save(
+                        new StudyGroup(study.getId(), "수요일반", startAt, "Asia/Seoul", 10));
+        studyParticipantRepository.save(
+                StudyParticipant.builder()
+                        .accountId(MEMBER_ID)
+                        .studyId(study.getId())
+                        .studyGroupId(group.getId())
+                        .status(status)
+                        .participantRole(ParticipantRole.MEMBER)
+                        .joinedAt(startAt)
+                        .build());
+        return study.getId();
+    }
 
     /** 스터디 · 반 · MEMBER_ID 명부 한 줄. 명부 편입은 10일 전. */
     private Long enroll(String title, Instant startAt, ParticipantStatus status) {

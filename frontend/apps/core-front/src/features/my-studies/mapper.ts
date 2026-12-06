@@ -43,6 +43,7 @@ export function toJoinedStudy(api: ApiMyStudy): JoinedStudy {
     discord_url: api.discordChannelUrl ?? undefined,
     driveUrl: api.driveUrl ?? undefined,
     relation: api.relation,
+    finished: api.finished === true,
     role: api.captain ? 'captain' : api.participantRole === 'LEADER' ? 'navigator' : 'crew',
     meetings,
     myAttendance,

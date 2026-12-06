@@ -10,6 +10,8 @@ export const apiMyStudiesSchema = z.object({
       startAt: z.union([z.string(), z.null()]),
       endAt: z.union([z.string(), z.null()]),
       relation: z.union([z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('COMPLETED'), z.literal('WITHDRAWN')]),
+      // 백엔드보다 먼저 배포돼도 목록이 깨지지 않게 받는다. 없으면 완주가 아니다
+      finished: z.boolean().optional(),
       participantStatus: z
         .union([
           z.literal('ACTIVE'),

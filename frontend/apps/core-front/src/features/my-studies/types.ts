@@ -11,6 +11,7 @@ export type ApiMyStudy = {
   startAt: string | null;
   endAt: string | null;
   relation: JoinedRelation;
+  finished?: boolean;
   participantStatus?: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'WITHDRAWN' | 'DELETED';
   participantRole: JoinedParticipantRole | null;
   captain: boolean;
@@ -42,6 +43,8 @@ export type JoinedMeeting = StudyMeeting & { scheduledAt: string; endAt?: string
 /** 카드 하나 — 스터디 + 나와의 관계 + 내 반 회차 + 회차별 내 출석. */
 export type JoinedStudy = Study & {
   relation: Relation;
+  /** 완주 — 서버가 판정한 값이다 (specs/my-studies `finished`). */
+  finished: boolean;
   role: ScheduleRole;
   meetings: JoinedMeeting[];
   /** 출석률 분모에 들어간 회차(`countedInRate`)만 채운다 — 완주 점수판이 같은 회차 집합을 본다. */

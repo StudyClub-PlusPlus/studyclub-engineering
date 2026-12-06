@@ -15,11 +15,10 @@ import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -73,17 +72,13 @@ public class AdminApplicationQueryService {
         Map<Long, StudyParticipantHistory> histories =
                 applicationRows.isEmpty()
                         ? Map.of()
-                        : studyParticipantRepository
-                                .findHistoriesByAccountIds(
+                        : StudyParticipantHistory.of(
+                                studyParticipantRepository.findFinishesByAccountIds(
                                         applicationRows.stream()
                                                 .map(StudyApplicationWithAccount::accountId)
                                                 .toList(),
-                                        studyId)
-                                .stream()
-                                .collect(
-                                        Collectors.toMap(
-                                                StudyParticipantHistory::accountId,
-                                                Function.identity()));
+                                        Instant.now()),
+                                studyId);
         // 사본이 없는 신청이 남은 기수는 그 뒤로 폼이 저장된 적이 없다 — 지금 폼이 그 신청이 받은 질문이다
         List<ApplicationQuestionSnapshot> formQuestions =
                 applicationRows.stream().anyMatch(row -> row.questionsSnapshot() == null)
