@@ -1,6 +1,21 @@
 {
   "shots": [
     { "story": "captain-club-monthly-attendance", "name": "club-book", "title": "클럽 출석부 — 얼리버드", "path": "/proto/console/studies/11?tab=attendance" },
-    { "story": "captain-club-monthly-attendance", "name": "club-book-mobile", "title": "클럽 출석부 — 휴대폰", "path": "/proto/console/studies/11?tab=attendance", "viewport": "mobile" }
+    { "story": "captain-club-monthly-attendance", "name": "club-book-mobile", "title": "클럽 출석부 — 휴대폰", "path": "/proto/console/studies/11?tab=attendance", "viewport": "mobile" },
+    {
+      "story": "captain-club-monthly-attendance",
+      "name": "club-book-advance-vacation",
+      "title": "오늘(12/16) 뒤 칸을 누르면 휴가만 들어간다 — 12/18 · 12/21",
+      "path": "/proto/console/studies/11?tab=attendance",
+      "click": ["새벽세시 12/18(금) 기록 없음", "모닝커피 12/21(월) 기록 없음"],
+      "scrollTo": "[aria-label^=\"새벽세시 12/18\"]"
+    },
+    {
+      "story": "captain-club-monthly-attendance",
+      "name": "club-book-help",
+      "title": "출석 판 설명 — 오늘 뒤 날짜는 휴가만",
+      "path": "/proto/console/studies/11?tab=attendance",
+      "click": ["출석 판 설명"]
+    }
   ]
 }
