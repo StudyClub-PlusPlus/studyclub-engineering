@@ -2,7 +2,7 @@
 
 > Spec: [spec.md](./spec.md) | 날짜: 2026-12-05
 > 정책: [POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · 인수 기준: [acceptance.md (A01~A55)](../../01-planning/stories/crew-read-notifications/acceptance.md) · 결정: [share 12-05 기획 결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md) · [share 12-05 스펙 결정](../../docs/share/2026-12-05-web-notification-spec-decisions.md)
-> 상태: 스펙작성중 — 미확정 1~6 결정 반영(PR #590·리뷰 반영 완료), 최종 리뷰 대기. 1단계는 바로 착수할 수 있다. 2단계 중 `N13`·`N14` 는 선행 작업이 없고, `N06` 만 스터디 스쿼드의 `COMPLETED` 전환 기능을 기다린다
+> 상태: 스펙작성중 — 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기. 1단계는 바로 착수할 수 있다. 2단계 `N13`·`N14`·`N06` 도 외부 선행 작업이 없다
 
 ## 대상 엔드포인트
 
@@ -56,11 +56,11 @@
 
 ## 단계적 구현 계획
 
-POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유형, 2단계 = `N13`·`N14`·`N06`)은 유지한다. 미확정 1~6 결정으로 2단계의 **출석·회고 DB·API 선행 작업이 모두 없어졌다**. `N13`·`N14` 는 1단계 생성 파이프라인만 있으면 바로 붙일 수 있고, `N06` 만 외부(스터디 스쿼드) 기능을 기다린다.
+POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유형, 2단계 = `N13`·`N14`·`N06`)은 유지한다. 미확정 1~6 결정으로 2단계의 **출석·회고 DB·API 선행 작업이 모두 없어졌고**, `N06` 의 완료 전환과 이벤트도 #591 로 구현됐다. 세 유형 모두 1단계 생성 파이프라인만 있으면 붙일 수 있다.
 
 ### 1단계: 코어 수신함 + 도메인 연결 1차
 
-1. 마이그레이션 `V{n}__create_web_notification.sql`(현재 기준 V75, 구현 시점 beta·develop 확인) + 엔티티 4개 + `docs/erd` 문서 4개. `WEB_NOTIFICATION_READ_ALL.SNAPSHOT_MAX_ID`, `idx_web_notification_account_id` 포함
+1. 마이그레이션 `V{n}__create_web_notification.sql`(현재 기준 V77, 구현 시점 beta·develop 확인) + 엔티티 4개 + `docs/erd` 문서 4개. `WEB_NOTIFICATION_READ_ALL.SNAPSHOT_MAX_ID`, `idx_web_notification_account_id` 포함
 2. 도메인 규칙과 단위 테스트(`action()` 유형 표, `NotificationVisibility`, `expiresAtOf` 2/29, 백오프)
 3. 조회 API 5종 + `ErrorCode` 5개 + 통합 테스트. 스냅샷 경계(`WebNotificationSnapshots`)와 모두 읽음 두 트랜잭션 분리 포함
 4. 생성 기반: `WebNotificationDispatchListener` 공통 부분, 전달기(계정 `FOR SHARE`, 100명 단위), 폴러, ops 알람, 출시 스위치, 보정 작업 골격
@@ -72,11 +72,11 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
    - `N21` 은 행사 행 `FOR UPDATE` 줄 세우기 + 보정 작업의 미연결 보정까지 1단계에 넣는다
 7. FE: core-front 헤더 · 패널 · 알림함 · 원문 팝업 · 조회 불가 · MSW, back-office-front `N24` 읽음 연동(`NEXT_PUBLIC_BACKOFFICE_URL`)
 
-### 2단계: `N13` · `N14` (선행 작업 없음) · `N06` (스쿼드 기능 대기)
+### 2단계: `N13` · `N14` · `N06` (선행 작업 없음)
 
 1. `N13` — `AttendanceUpsertService.writeUpdates()` 에서 저장 직전 서버 값을 `FOR UPDATE` 로 읽어 실제로 바뀐 칸만 `study_attendance.changed` 발행 → `ATTENDANCE_CHANGED`(단문 1종). 디스코드 저장·기본 결석 생성·기록 해제는 발행하지 않는다. 출석 DB·API·화면 변경 없음
-2. `N14` — `RetroWritePolicy` 추출(계산식 불변), 회차 추가·일시 변경·삭제 이벤트로 예약 생성·분반 단위 재계산·취소, 전달 직전 작성 가능·미작성 재확인, 보정 작업의 누락 예약 탐지(활성화 전 등록 회차). 회고 규칙·API 변경 없음
-3. `N06` — 스터디 스쿼드의 `COMPLETED` 전환 기능이 `study_participant.completed` 를 발행하면 구독 → `STUDY_COMPLETED`(스터디 / 클럽 `cohortName`). 웹 알림 쪽 구독자·테스트는 미리 만들어 두고, 스쿼드 기능 배포와 함께 실제 경로 통합 테스트를 붙인다
+2. `N14` — `RetroWritePolicy` 추출(계산식 불변), 회차 추가·일시 변경·삭제 이벤트로 예약 생성·분반 단위 재계산·취소, 전달 직전 화면 접근(`ACTIVE`·`COMPLETED`)·작성 가능·미작성 재확인, 보정 작업의 누락 예약 탐지(활성화 전 등록 회차). 회고 규칙·API 변경 없음
+3. `N06` — #591 의 기존 `study_participant.completed` 에 구독자를 연결 → `STUDY_COMPLETED`(스터디 / 클럽 `cohortName`). `StudyParticipantCompletionService` 실제 경로 통합 테스트까지 함께 넣는다. `V75` 일괄 완료분은 소급하지 않는다
 
 ## 구현 순서
 
@@ -96,7 +96,7 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 - ERD 변경: **있음** (새 테이블 4개). 출석·회고·회차 테이블 변경 없음(이전 초안의 `STUDY_ATTENDANCE.RECORDED_AT` 삭제). `STUDY_MEETING(SCHEDULED_AT)` 인덱스가 없으면 보정 작업용으로 추가
 - SecurityConfig: 변경 없음. 새 `permitAll` 없음. 스테이지 CORS · `BACK_OFFICE_ORIGINS` · 로그인 쿠키는 BE 구현자가 확인(아래 인수인계)
 - 설정: `WEB_NOTIFICATION_LAUNCHED_AT`(백엔드)만 새로 둔다. 백오피스 주소는 기존 `NEXT_PUBLIC_BACKOFFICE_URL`(core-front)·`BACK_OFFICE_BASE_URL`(서버) 재사용. `.env.example` · `docker-compose.yml` · 배포 시크릿 참조에 새 이름만 추가(값은 레포에 없음)
-- 다른 스펙(같은 구현 PR 에서 한 줄씩): [domain-events](../domain-events/spec.md)(새 이벤트 8종: 1단계 6종 + `study_attendance.changed` · `study_participant.completed`), [ops-alerts](../ops-alerts/spec.md)(웹 알림 생성 실패 ERROR), [user-leave](../user-leave/spec.md)(탈퇴 단계), [data-retention](../data-retention/spec.md)(정리 작업). [notification](../notification/spec.md) 의 행사 메일 행 최소 90일 보관은 **이 스펙 PR 에서 반영했다**. 2단계에 [attendance](../attendance/spec.md)(N13 발생 지점 한 줄) · [meeting-retro](../meeting-retro/spec.md)(`RetroWritePolicy` 추출 사실 한 줄, 규칙 불변), `N06` 연결 때 [study-participant](../study-participant/spec.md) · [club-cohort](../club-cohort/spec.md)(스쿼드 PR). [study-meeting](../study-meeting/spec.md)은 바꾸지 않는다
+- 다른 스펙(같은 구현 PR 에서 한 줄씩): [domain-events](../domain-events/spec.md)(새 이벤트 7종: 1단계 6종 + `study_attendance.changed`. 기존 `study_participant.completed` 행에는 구독자만 추가), [ops-alerts](../ops-alerts/spec.md)(웹 알림 생성 실패 ERROR), [user-leave](../user-leave/spec.md)(탈퇴 단계), [data-retention](../data-retention/spec.md)(정리 작업). [notification](../notification/spec.md) 의 행사 메일 행 최소 90일 보관은 **이 스펙 PR 에서 반영했다**. 2단계에 [attendance](../attendance/spec.md)(N13 발생 지점 한 줄) · [meeting-retro](../meeting-retro/spec.md)(`RetroWritePolicy` 추출 사실 한 줄, 규칙 불변). [study-meeting](../study-meeting/spec.md)은 바꾸지 않는다
 - 연계 스펙 헤더(이미 반영됨): study-notice · event-mail · meeting-retro 등에 「웹 알림 연동 예정」 줄이 있다
 - 새 외부 라이브러리: 없음
 
@@ -109,7 +109,7 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 - **번호 고정 시점**: `N10` 은 삭제 전에 번호를 계산해야 한다(삭제 뒤에는 회차가 없다). `N09` 의 반 시간 일괄 이동은 이동 뒤 번호가 같으므로 어느 쪽이든 같다
 - **`N21` 경합**: 행사 취소 알림 전달과 취소메일 접수가 동시에 돌면 서로를 못 찾을 수 있다. 두 쪽 모두 트랜잭션 첫 문장으로 행사 행 `FOR UPDATE` 를 잡고(전달 쪽은 `READ COMMITTED`), 남는 경우는 보정 작업이 메운다. 테스트로 두 순서 · 동시 실행 · 보정 단독을 모두 본다
 - **`N14` 규칙 이동**: `RetroWritePolicy` 로 옮길 때 계산식이 바뀌면 회고 화면 동작이 바뀐다. 기존 `MeetingRetroServiceTest` 를 고치지 않고 통과시키는 것을 완료 조건으로 둔다
-- **`N06` 외부 의존**: 스터디 스쿼드의 전환 기능이 상태를 엔티티 메서드가 아닌 벌크 UPDATE 로 바꾸면 이벤트가 빠진다. 스쿼드 PR 리뷰 때 「전환 지점에서 이전 상태가 `COMPLETED` 가 아닐 때만 `study_participant.completed` 발행」을 확인한다
+- **`N06` 구독자 실패의 영향**: 발생 건은 완료 전환 트랜잭션 안에서 저장하므로, 구독자가 예외를 내면 그 스터디의 종료·완료 전환(운영 종료 포함)도 롤백된다. 실제 전환 경로 통합 테스트로 확인한다
 - **JSON 컬럼**: stage 는 Hibernate `update` 라 `@JdbcTypeCode(SqlTypes.JSON)` 매핑이 MySQL `JSON` 으로 만들어지는지 확인한다(기존 `NOTIFICATION.PAYLOAD` 매핑을 따른다)
 - **본 스펙이 PRD 를 넘어서 정한 것**: 에러 코드 이름, 커서 · 스냅샷 1시간, 모두 읽음 409, 행사 메일 원문 소스, `N14` 예정 시각(작성 시작 + 60분). 리뷰에서 바꿀 수 있는 잠정값은 아래 표에 모았다
 
@@ -121,9 +121,8 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 
 **먼저 확인할 것** (스펙 결정은 모두 끝났다. 아래는 환경 · 연결 확인)
 
-- 마이그레이션 번호: beta 와 develop 을 모두 본다(develop 에 `V73__web_push.sql` 이 있다. 두 모듈이 번호 공간을 공유)
+- 마이그레이션 번호: beta 와 develop 을 모두 본다(beta 최신 `V76`, develop 에 `V73__web_push.sql`. 두 모듈이 번호 공간을 공유)
 - **스테이지 `N24` 확인 (A50)**: 1단계 배포 뒤 스테이지에서 CORS(`cors.allowed-origins`) · `BACK_OFFICE_ORIGINS` · 로그인 쿠키(`AUTH_COOKIE_DOMAIN`) 설정을 보고, 같은 계정으로 「core-front 알림함 `N24` 클릭 → 백오피스 신청자 목록 로드 → `PUT /api/me/notifications/{id}/read` 성공」까지 확인한다. 환경설정 변경이나 추가 권한이 필요하면 기획 담당자에게 요청한다(값은 레포에 적지 않는다)
-- **`N06` 연결 시점**: 스터디 스쿼드에 `COMPLETED` 전환 기능의 배포 시점과 전환 지점(서비스 · 메서드)을 확인한다([디스코드 확인 요청](https://discord.com/channels/1528293741734133830/1544288427716116480/1578639773566763190)). 그 전에는 구독자와 단위 테스트까지만 만든다
 
 **트랜잭션 결합**
 
@@ -145,8 +144,8 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 | N11 · N12 | `StudyMeetingService.updateMeeting()` 의 `updatePresenter` | 전후 발표자 집합 차 → `study_meeting.presenters_changed` (행위자 본인 제외는 구독자에서). `signUpPresenter` · `cancelPresenter` · `releasePresenters` 는 발행하지 않음 |
 | N08 (재시도) | `StudyMeetingService.createMeetings()` | 요청 모양 · 화면 변경 없음. 같은 날 409 `MEETING_DATE_CONFLICT`(분반 잠금 뒤 `MeetingSchedule.checkAdd`)는 그대로 |
 | N13 (2단계) | `api/attendance/AttendanceUpsertService.writeUpdates()` | 요청 칸의 저장 직전 값 `FOR UPDATE` 조회 → 저장 → 실제로 바뀐 칸만 `study_attendance.changed`. `DiscordAttendanceService.mark()` · 기본 `ABSENT` 생성 경로는 건드리지 않는다 |
-| N14 (2단계) | `api/retro/MeetingRetroService.meetingEndAt()` · `deadline()` · `isWritableParticipant()` | `RetroWritePolicy` 로 이동만(계산식 불변). 예약은 회차 이벤트 구독자 · 보정 작업이 관리 |
-| N06 (2단계) | 스터디 스쿼드의 `COMPLETED` 전환 지점 | `study_participant.completed` 발행(이전 상태가 `COMPLETED` 가 아닐 때만). 웹 알림 쪽은 구독만 |
+| N14 (2단계) | `api/retro/MeetingRetroService.meetingEndAt()` · `deadline()` · `isWritableParticipant()`, `api/study/StudyCaptainGuard.VIEWER_STATUSES` | 세 계산은 `RetroWritePolicy` 로 이동만(계산식 불변). 수신 판정은 쓸 사람에 `VIEWER_STATUSES` 를 함께 건다(`write()`·접근 가드는 수정 안 함). 예약은 회차 이벤트 구독자 · 보정 작업이 관리 |
+| N06 (2단계) | `api/participant/StudyParticipantCompletionService.complete()` 가 내는 `StudyParticipantCompleted`(`meta` · `studyId` · `participantId` · `accountId`) | 구독만. 전환 서비스·이벤트는 수정하지 않음 |
 | N16 | `api/event/AdminClubEventService.update()` | 기존 확정 이벤트 구독 + `details_changed` 에 새 확정 신청 ID |
 | N20 | `AdminClubEventService.update()` | 저장 전후 비교로 `club_event.details_changed` |
 | N21 | `AdminClubEventService.changeStatus()` 의 `ClubEventCancelledEvent`, `AdminClubEventMailService.sendOnce()` 의 `ClubEventMailSentEvent` | 발생 건 + `CANCELLATION` 메일 BEFORE_COMMIT 연결. 두 쪽 모두 첫 문장 `CLUB_EVENT` 행 `FOR UPDATE` |

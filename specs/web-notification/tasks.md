@@ -1,14 +1,14 @@
 # 회원 웹 알림 Tasks
 
 > Plan: [plan.md](./plan.md) | Spec: [spec.md](./spec.md)
-> 날짜: 2026-12-05 · 갱신: 2026-12-05 미확정 1~6 결정(PR #590)과 PR #589 리뷰 3건 반영
+> 날짜: 2026-12-05 · 갱신: 2026-12-07 추가 리뷰(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 반영
 
 ## 포맷: `[ID] [P?] 설명`
 
 - **[P]**: 병렬 실행 가능 (다른 태스크와 파일이 겹치지 않음)
 - Phase 는 의존성 기준. Phase N 이 끝나야 Phase N+1 시작. 단 **Phase 5(FE)는 Phase 0 뒤 BE 와 병렬**로 MSW 기준 진행하고, 실제 API 교체만 Phase 2 뒤에 한다
 - 경로 약어: `dom/` = `backend/domain/src/main/java/com/studyclub/domain/`, `api/` = `backend/api/src/main/java/com/studyclub/api/`, `mig/` = `backend/domain/src/main/resources/db/migration/`, `core/` = `frontend/apps/core-front/src/`, `bo/` = `frontend/apps/back-office-front/src/`, `mock/` = `frontend/packages/mock/src/`
-- `{n}` 은 구현 시점 beta · develop 의 다음 마이그레이션 번호 (현재 기준 V75)
+- `{n}` 은 구현 시점 beta · develop 의 다음 마이그레이션 번호 (현재 기준 V77)
 
 ---
 
@@ -77,7 +77,7 @@
 - [ ] T057 [P] 단위 테스트 — N20 항목 분배(온라인 · 오프라인 · 대기 · 취소), 링크 비교(공백 · 삭제 · 최초 등록), 발표자 차, 회차 번호 고정
 - [ ] T058 [P] `specs/domain-events/spec.md` 이벤트 표(새 이벤트 · 웹 알림 구독자), `specs/ops-alerts/spec.md`(웹 알림 생성 실패 ERROR · DB 재처리 절차)
 
-## Phase 4: 도메인 연결 2차 (`N13` · `N14` 선행 작업 없음, `N06` 스쿼드 기능 대기)
+## Phase 4: 도메인 연결 2차 (`N13` · `N14` · `N06` 선행 작업 없음)
 
 출석 · 회고 · 회차의 DB · API · 화면은 바꾸지 않는다(이전 초안의 `RECORDED_AT` 마이그레이션 · 같은 값 재전송 · `END_AT` 우선 제거 태스크 삭제). T060~T063 과 T064~T067 은 서로 파일이 겹치지 않아 병렬로 진행할 수 있다.
 
@@ -86,11 +86,11 @@
 - [ ] T062 통합 테스트 A12(킥오프 출결 수동 변경) · A18 · A19 · A20 — 사이트 · 백오피스 두 입구, 일괄 변경은 바뀐 사람만, 같은 값 · 해제 · 실패 · 롤백 0, 재처리 0, 디스코드 0 + 단위 테스트(저장 직전 값 판정 표)
 - [ ] T063 [P] `specs/attendance/spec.md` 에 N13 발생 지점 한 줄(출석 API 계약 불변)
 - [ ] T064 [P] N14 `api/retro/RetroWritePolicy.java` — `MeetingRetroService` 의 `meetingEndAt()` · `deadline()` · `isWritableParticipant()` 를 옮기고 회고 서비스가 이를 부르게 바꿈(계산식 불변). 기존 `MeetingRetroServiceTest` 를 고치지 않고 통과
-- [ ] T065 N14 예약 관리 — `study_meeting.added`(정규) → 발생 건(`RESOLVE_AT_DELIVERY`, 예정 시각 = 작성 시작 + 60분, 마감 넘으면 작성 시작), `added` · `rescheduled` · `cancelled` → 그 분반 `PENDING` 예약 재계산, 삭제 회차 `CANCELLED`. 전달 직전 재확인: 최신 작성 시작 전이면 미룸, 마감 지나면 `CANCELLED`, 수신자 = 쓸 사람 ∩ 미작성 ∩ 계정 유효
+- [ ] T065 N14 예약 관리 — `study_meeting.added`(정규) → 발생 건(`RESOLVE_AT_DELIVERY`, 예정 시각 = 작성 시작 + 60분, 마감 넘으면 작성 시작), `added` · `rescheduled` · `cancelled` → 그 분반 `PENDING` 예약 재계산, 삭제 회차 `CANCELLED`. 전달 직전 재확인: 최신 작성 시작 전이면 미룸, 마감 지나면 `CANCELLED`, 수신자 = 쓸 사람 ∩ 지금 `StudyCaptainGuard.VIEWER_STATUSES`(`ACTIVE`·`COMPLETED`) ∩ 미작성 ∩ 계정 유효(발송 전 참여 중단자 제외)
 - [ ] T066 N14 보정 — `WebNotificationReconcileScheduler` 에 누락 예약 탐지 추가(정규 · 비클럽 · `SCHEDULED_AT ≥ now − 1일`, 예정 시각이 `now` 뒤이고 `launched-at` 이후만 `INSERT`)
-- [ ] T067 통합 테스트 A21 · A22 · A53 (시계 고정: 예약 도달 대상, 다음 회차 추가 · 일시 변경 재계산, 전달 직전 `END_AT` 기록, 마감 · 삭제 · 작성 완료 · 권한 상실 0, 재실행 0, 활성화 전 등록 회차 예약 생성 · 지난 회차 0) + `specs/meeting-retro/spec.md` 에 `RetroWritePolicy` 추출 사실 한 줄
-- [ ] T068 N06 구독 `study_participant.completed` → `STUDY_COMPLETED`(`SOURCE_KEY = participant:{participantId}`, 클럽 `cohortName`, 목적지 `/my/joined?status=ended`) + 단위 · 통합 테스트(테스트용 이벤트 발행, 같은 `participantId` 재발행 0)
-- [ ] T069 [외부: 스터디 스쿼드] 스쿼드의 `COMPLETED` 전환 기능이 전환 트랜잭션에서 이전 상태가 `COMPLETED` 가 아닐 때만 `study_participant.completed` 발행 — 스쿼드 PR 리뷰로 확인하고, 배포 뒤 실제 경로로 A08 · A09 통합 테스트. `specs/study-participant` · `specs/club-cohort` 갱신은 스쿼드 PR
+- [ ] T067 통합 테스트 A21 · A22 · A53 (시계 고정: 예약 도달 대상, 다음 회차 추가 · 일시 변경 재계산, 전달 직전 `END_AT` 기록, 마감 · 삭제 · 작성 완료 · 권한 상실 0, 20시 회차 참여 → 22:30 참여 중단 → 23시 0건, 완료한 사람은 포함, 재실행 0, 활성화 전 등록 회차 예약 생성 · 지난 회차 0) + `specs/meeting-retro/spec.md` 에 `RetroWritePolicy` 추출 사실 한 줄
+- [ ] T068 N06 구독자: #591 의 기존 `StudyParticipantCompleted`(`study_participant.completed`, `meta` · `studyId` · `participantId` · `accountId`) → `STUDY_COMPLETED`(`SOURCE_KEY = participant:{participantId}`, 클럽 `cohortName`, 목적지 `/my/joined?status=ended`) + 단위 테스트
+- [ ] T069 N06 연동 통합 테스트 A08 · A09: `StudyParticipantCompletionService.complete()` 실제 경로로 스터디 · 클럽 기수 각 1건, 재실행 · 같은 `participantId` 재발행 0, 참여 중단자 0, 이벤트 없이 `COMPLETED` 인 행(`V75` 일괄 처리분) 소급 0. `specs/domain-events/spec.md` 의 해당 이벤트 구독자 칸 갱신
 
 ## Phase 5: FE (core-front · back-office-front · MSW · 화면/prober 테스트)
 
@@ -119,7 +119,7 @@
 
 ## Checkpoint
 
-- [ ] 모든 Phase 완료 (T069 는 스터디 스쿼드 일정에 따름)
+- [ ] 모든 Phase 완료
 - [ ] spec.md 상태를 `구현완료` 로 변경
 - [ ] `/spec review web-notification` 검증 통과
 - [ ] `node scripts/check-dev-scope.mjs` 새 오류 없음

@@ -2,7 +2,7 @@
 
 > ERD: 신규 [WEB_NOTIFICATION](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH_RECIPIENT](#데이터-모델) · [WEB_NOTIFICATION_READ_ALL](#데이터-모델) (구현 PR 에서 `docs/erd/` 에 추가). 참조: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [STUDY_NOTICE_RECIPIENT](../../docs/erd/STUDY_NOTICE_RECIPIENT.md) · [EVENT_MAIL](../../docs/erd/EVENT_MAIL.md) · [EVENT_MAIL_RECIPIENT](../../docs/erd/EVENT_MAIL_RECIPIENT.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 생성일: 2026-12-05
-> 상태: 스펙작성중 — 미확정 1~6 결정 반영(PR #590·리뷰 반영 완료), 최종 리뷰 대기
+> 상태: 스펙작성중 — 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기
 >
 > Story PRD:
 > - [크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. (ST-056)](../../01-planning/stories/crew-read-notifications/PRD.md)
@@ -536,7 +536,7 @@ UPDATE WEB_NOTIFICATION SET READ_AT = :asOf
 | N03 | `STUDY_GROUP_ASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 예약(미생성) |
 | N04 | `STUDY_GROUP_CHANGED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
 | N05 | `NAVIGATOR_ASSIGNED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
-| N06 | `STUDY_COMPLETED` | STUDY | `NAVIGATE` | `MY_STUDY_HISTORY` | 2차 (스터디 스쿼드의 `COMPLETED` 전환 기능 연결 뒤) |
+| N06 | `STUDY_COMPLETED` | STUDY | `NAVIGATE` | `MY_STUDY_HISTORY` | 2차 (선행 작업 없음, #591 완료 이벤트에 연결) |
 | N08 | `MEETINGS_ADDED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
 | N09 | `MEETINGS_RESCHEDULED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
 | N10 | `MEETINGS_CANCELLED` | STUDY | `NAVIGATE` | `STUDY_SCHEDULE` | 1차 |
@@ -705,10 +705,10 @@ sequenceDiagram
 | 검사 | 적용 | 방법 |
 |---|---|---|
 | 계정이 있다(탈퇴 아님) | 모든 유형 | `ACCOUNT` 행을 `FOR SHARE` 로 읽고 있을 때만 INSERT (탈퇴 트랜잭션의 계정 쓰기 잠금과 직렬화. 탈퇴 커밋 뒤면 행이 없어 생성 안 됨, A47) |
-| 분반 자격 유지 | 분반 일정 알림 `N08`·`N09`·`N10` | 지금 그 분반의 `ACTIVE`·`PAUSED` 명부. 참여 중단·반 이동으로 자격을 잃었으면 제외 |
+| 분반 자격 유지 | 분반 일정 알림 `N08`·`N09`·`N10` | 지금 그 분반의 `ACTIVE` 명부. 참여 중단·반 이동으로 자격을 잃었으면 제외 |
 | 담당 캡틴 유지 | `N24` | 지금도 `STUDY.OWNER_CAPTAIN_ID = 수신자` 이고 `SYSTEM_ROLE = ADMIN` (A35) |
 | 본인 결과 알림 | `N02`·`N04`·`N05`·`N06`·`N11`·`N12`·`N13`·`N15~N18`·`N22`·`N23` | 계정 유효성만 |
-| 회고 대상 | `N14` | 전달 시점에 계산 ([N14](#n14-회고-예약)) |
+| 회고 대상 | `N14` | 전달 시점에 회고 화면에 들어가 실제로 작성할 수 있는 미작성자를 계산. 참여 중단자 제외 ([N14](#n14-회고-예약)) |
 | 출시 기준 | 모든 유형 | `DELIVER_AT >= 출시 기준 시각` ([출시](#출시-기준)) |
 
 ### 묶음 규칙
@@ -752,7 +752,7 @@ sequenceDiagram
 
 ### N14 회고 예약
 
-기존 회고 작성 규칙(`MeetingRetroService`)은 **그대로 둔다**(PR #590 결정 3). 알림은 그 규칙을 읽기만 한다. 목표는 「알림을 받은 순간 실제로 회고를 쓸 수 있고 아직 안 쓴 사람에게만, 회차·회원별 한 번」이다.
+기존 회고 작성 규칙(`MeetingRetroService`)은 **그대로 둔다**(PR #590 결정 3). 알림은 그 규칙을 읽기만 한다. 목표는 「알림을 받은 순간 회고 화면에 들어가 실제로 작성할 수 있고 아직 안 쓴 사람에게만, 회차·회원별 한 번」이다.
 
 **기존 규칙 (코드 확인, `MeetingRetroService`)**
 
@@ -762,10 +762,13 @@ sequenceDiagram
 | 작성 마감 `deadline` | 같은 분반의 다음 정규 회차 `SCHEDULED_AT`. 마지막 정규 회차면 `opensAt + 7일` | `deadline()` |
 | 쓸 사람 | 그 분반 명부 행 중 `JOINED_AT ≤ SCHEDULED_AT` 이고 (`LEFT_AT` 없음 또는 `LEFT_AT ≥ SCHEDULED_AT`). 캡틴도 명부에 있으면 포함 | `isWritableParticipant()` |
 | 제외 | 킥오프(`RETRO_NOT_OPEN`) | `assertMeetingEnded()` |
+| 화면 접근 | 명부 행이 `ACTIVE`·`COMPLETED`(`StudyCaptainGuard.VIEWER_STATUSES`). 참여 중단(`WITHDRAWN`)이면 회고 화면에 들어가지 못한다 | 화면 진입 `StudyMeetingService.myGroupId()`, 회고 상태·목록 `retroStatus()` · `assertCaptainNavigatorOrMemberOfGroup()` |
+
+「쓸 사람」은 **회차 시작 시점**의 자격이고 「화면 접근」은 **지금**의 자격이라 둘 다 필요하다. 저장 API(`write()`)는 참여 상태를 보지 않아, 회차 시작 뒤에 중단한 사람도 「쓸 사람」 조건은 통과한다. 알림이 「쓸 사람」만 재사용하면 열 수 없는 화면으로 안내하게 된다. 회고 컨트롤러에는 `@RequireGroupRoster` 가 붙어 있지 않고 판정은 서비스가 `StudyCaptainGuard` 로 한다.
 
 `END_AT` 은 디스코드 출석이 4시간 넘게 열린 회차를 닫을 때만 그 순간 시각으로 기록한다(`DiscordAttendanceService.pickMeeting`). 그래서 `END_AT` 이 기록되는 시점에는 대개 기본 작성 시작(`SCHEDULED_AT + 120분`)이 이미 지났다.
 
-**구현 방식**: 위 세 계산을 `MeetingRetroService` 안의 private 메서드에서 꺼내 `RetroWritePolicy`(api `retro` 패키지, 상태 없는 컴포넌트)로 옮기고 회고 서비스와 알림이 함께 부른다. 계산식은 바꾸지 않는 이동이다(기존 회고 테스트가 그대로 통과해야 한다). 알림이 같은 규칙을 따로 베끼면 회고 규칙이 바뀔 때 어긋난다.
+**구현 방식**: 위 세 계산을 `MeetingRetroService` 안의 private 메서드에서 꺼내 `RetroWritePolicy`(api `retro` 패키지, 상태 없는 컴포넌트)로 옮기고 회고 서비스와 알림이 함께 부른다. 계산식은 바꾸지 않는 이동이다(기존 회고 테스트가 그대로 통과해야 한다). 알림 수신 판정은 이 컴포넌트의 「쓸 사람」에 `StudyCaptainGuard.VIEWER_STATUSES` 를 함께 건다. 상태 목록을 알림 쪽에 따로 적지 않고, `write()` 와 회고 화면의 접근 판정은 바꾸지 않는다. 알림이 같은 규칙을 따로 베끼면 회고 규칙이 바뀔 때 어긋난다.
 
 1. **예약 = 회차당 발생 건 1행**: `TYPE = RETRO_OPENED`, `SOURCE_KEY = meeting:{meetingId}`, `RECIPIENT_MODE = RESOLVE_AT_DELIVERY`(수신자 스냅샷 없음). 정규 회차(`REGULAR`)만, 킥오프·클럽 회차는 만들지 않는다
 2. **알림 예정 시각** `DELIVER_AT = opensAt + 60분`. 다만 그 값이 `deadline` 이후면 `opensAt` 으로 당긴다(다음 회차가 바로 붙은 분반). `END_AT` 이 없는 보통 회차는 `SCHEDULED_AT + 180분` 으로 기존 기획안과 같다. 60분 여유는 모임이 조금 늦게 끝나도 회고 화면이 이미 열려 있게 하려는 값이다(잠정값, [plan 잠정값](./plan.md#be-담당))
@@ -777,11 +780,11 @@ sequenceDiagram
 5. **전달 직전 재확인** (`DELIVER_AT` 도달 시, 전달 트랜잭션 안에서 최신 회차·명부·회고를 다시 읽는다):
    - 회차가 없거나 킥오프로 바뀌었으면 `CANCELLED`
    - 최신 값으로 `opensAt`·`deadline` 을 다시 계산한다. `now < opensAt` 이면 보내지 않고 `DELIVER_AT` 을 새 예정 시각으로 미룬다(`PENDING` 유지). `now ≥ deadline` 이면 보내지 않고 `CANCELLED`(마감 뒤 소급 발송 없음)
-   - 수신자 = `RetroWritePolicy` 의 쓸 사람 ∩ 그 회차 회고 미작성(`STUDY_MEETING_RETRO` 에 본인 행 없음) ∩ 계정 유효. 역할·출석 결과로 빼지 않는다(명부 안 네비게이터·캡틴 포함, 명부 밖 캡틴·회차 시작 전 이탈자 제외, A21)
+   - 수신자 = 그 회차 분반의 명부 행 중 `RetroWritePolicy` 의 쓸 사람 ∩ **지금** `VIEWER_STATUSES`(`ACTIVE`·`COMPLETED`) ∩ 그 회차 회고 미작성(`STUDY_MEETING_RETRO` 에 본인 행 없음) ∩ 계정 유효. 역할·출석 결과로 빼지 않는다(명부 안 네비게이터·캡틴 포함, 완료한 사람 포함). 명부 밖 캡틴, 회차 시작 전 이탈자, **회차 시작 뒤 발송 전에 참여를 중단한 사람**(캡틴 포함)은 제외한다(A21 · A22). 예: 20시 회차에 참여하고 22시 30분에 참여 중단하면 23시 `N14` 는 0건
    - 대상 0명이어도 `DONE` 으로 끝낸다. 그 뒤 새로 쓸 수 있게 된 사람에게 다시 보내지 않는다(생애 1회)
 6. **생애 1회**: `DEDUP_KEY = RETRO_OPENED:meeting:{meetingId}` 와 `UNIQUE(TYPE, SOURCE_KEY)` 로 회차·회원별 한 번. 폴러 재실행·예약 재계산·보정 작업은 같은 행이다
 7. **출시 기준과 소급 금지**: `DELIVER_AT < launched-at` 이거나, 예약을 만드는 순간 이미 `DELIVER_AT ≤ now` 인 회차는 예약하지 않는다(POL-0013 §8). 단 4·5의 재계산으로 미뤄진 예약은 원래 예약이 있던 것이므로 그대로 보낸다
-8. 선행 작업 없음: 회고 작성 규칙·`END_AT` 처리·회고 API 는 바꾸지 않는다. 바뀌는 것은 `RetroWritePolicy` 로의 메서드 이동뿐이다
+8. 선행 작업 없음: 회고 작성 규칙·`END_AT` 처리·회고 API 는 바꾸지 않는다. 바뀌는 것은 `RetroWritePolicy` 로의 메서드 이동뿐이다. 접근 판정은 기존 상수를 읽기만 한다
 
 ### 보정 작업 (`WebNotificationReconcileScheduler`)
 
@@ -825,13 +828,13 @@ PR #590 결정 2와 [12-04 결정](../../docs/share/2026-12-04-attendance-change
 | N03 | 별도 최초 배정 경로 없음 | — | — | — (생성 안 함) |
 | N04 | `AdminStudyParticipantService.bulkUpdate()` — 반 이동은 이벤트 없이 `STUDY_PARTICIPANT_GROUP_MOVE` 에만 기록 | **추가** `study_participant.group_changed` (반 ID 가 실제로 바뀐 행마다) | 이동한 본인 | 이벤트 `eventId` + `:participant:{participantId}` |
 | N05 | 같은 `bulkUpdate()` → `StudyParticipantRoleChanged` | 기존 `study_participant.role_changed` 중 `MEMBER → LEADER` 만 | 지정 본인 | 이벤트 `eventId` |
-| N06 | **없음**: `ParticipantStatus.COMPLETED` 로 바꾸는 코드가 아직 없다. 스터디 스쿼드에 전환 기능을 확인 요청한 상태 | **추가** `study_participant.completed` — 스쿼드의 전환 기능이 명부 행을 `COMPLETED` 로 바꾸는 트랜잭션에서 발행 ([N06](#n06-완주)) | `COMPLETED` 로 바뀐 명부 행의 본인 | `participant:{participantId}` (클럽은 그 기수의 명부 행) |
-| N08 | `StudyMeetingService.create()`·`adminCreate()` → `createMeetings()`(분반 행 잠금 뒤 `MeetingSchedule.checkAdd` 로 같은 날 중복 409 `MEETING_DATE_CONFLICT`, 반복이면 `seriesId`), 킥오프 최초 `AdminStudyGroupService.setKickoff()` → `StudyMeeting.kickoff()`. 회차 작업은 도메인 이벤트를 발행하지 않는다 | **추가** `study_meeting.added` (요청 1건마다, 새 미래 회차 목록) | 그 분반 `ACTIVE`·`PAUSED` 명부 | 이벤트 `eventId` + `:group:{groupId}` |
+| N06 | `StudyParticipantCompletionService.complete()` → 명부 행마다 `StudyParticipant.complete()` → `StudyParticipantCompleted` 발행 (#591) | 기존 `study_participant.completed` ([N06](#n06-완주)) | `COMPLETED` 로 바뀐 명부 행의 본인 | `participant:{participantId}` (클럽은 그 기수의 명부 행) |
+| N08 | `StudyMeetingService.create()`·`adminCreate()` → `createMeetings()`(분반 행 잠금 뒤 `MeetingSchedule.checkAdd` 로 같은 날 중복 409 `MEETING_DATE_CONFLICT`, 반복이면 `seriesId`), 킥오프 최초 `AdminStudyGroupService.setKickoff()` → `StudyMeeting.kickoff()`. 회차 작업은 도메인 이벤트를 발행하지 않는다 | **추가** `study_meeting.added` (요청 1건마다, 새 미래 회차 목록) | 그 분반 `ACTIVE` 명부 | 이벤트 `eventId` + `:group:{groupId}` |
 | N09 | `updateMeeting()`(`reschedule`), `setKickoff()`(`rescheduleKickoff`), `AdminStudyGroupService.update()` 의 `moveUpcomingMeetings()` | **추가** `study_meeting.rescheduled` (요청 1건마다, `SCHEDULED_AT` 이 실제로 바뀐 미래 회차만) | 같음 | 이벤트 `eventId` + `:group:{groupId}` |
 | N10 | `deleteAll()`·`adminDeleteAll()` → `deleteMeetings()` (회차·출석 물리 삭제, 킥오프는 삭제 불가) | **추가** `study_meeting.cancelled` (삭제 **전** 회차 번호·명부를 읽어 담는다. 미래 회차만) | 삭제 직전 그 분반 명부 중 유효 회원 | 이벤트 `eventId` + `:group:{groupId}` |
 | N11·N12 | `updateMeeting()` 의 `updatePresenter(slot)`. 크루 본인 `signUpPresenter()`·`cancelPresenter()` 와 탈퇴·중단·반 이동의 `releasePresenters` 는 제외 | **추가** `study_meeting.presenters_changed` (운영자 수정에서만, 전후 발표자 집합의 차) | 추가된 사람(N11) · 빠진 사람(N12). 행위자 본인 제외. N12 는 지금 분반 자격이 있는 사람만 | 이벤트 `eventId` + `:meeting:{meetingId}:{ASSIGNED|UNASSIGNED}` |
 | N13 | `AttendanceUpsertService.writeUpdates()` (사이트 `saveFromSite`·`upsert`, 백오피스 `saveFromBackOffice`). 디스코드 `DiscordAttendanceService.mark()` 는 제외 | **추가** `study_attendance.changed` (저장 직전 서버 값 대비 실제로 바뀐 칸만) | 바뀐 칸의 기록 본인 | 이벤트 `eventId` + `:meeting:{meetingId}` |
-| N14 | 회고 창은 `MeetingRetroService` 에서 요청 때 계산 (스케줄러 없음). 계산을 `RetroWritePolicy` 로 옮겨 함께 쓴다 | 회차 추가·일시 변경·삭제 이벤트 + 보정 작업으로 예약 관리 | 전달 시점 계산 | `meeting:{meetingId}` |
+| N14 | 회고 창은 `MeetingRetroService` 에서 요청 때 계산 (스케줄러 없음). 계산을 `RetroWritePolicy` 로 옮겨 함께 쓴다 | 회차 추가·일시 변경·삭제 이벤트 + 보정 작업으로 예약 관리 | 전달 시점 계산 (화면 접근 가능 · 작성 가능 · 미작성) | `meeting:{meetingId}` |
 | N15 | `ClubEventSiteService.submit()` → `ClubEventRegistrationSubmittedEvent(status)` | 기존 `club_event.registration_submitted` 중 `PENDING` | 신청자 | `registration:{registrationId}` |
 | N16 | 같은 이벤트의 `CONFIRMED`(자동 확정), `AdminClubEventRegistrationService.decide()` 확정, `AdminClubEventService.update()` 의 `REVIEW → AUTO` 일괄 확정 | 기존 `club_event.registration_submitted`(`CONFIRMED`) · `club_event.registrations_confirmed` | 확정 본인 (`channel` 은 신청의 참여 방식) | `registration:{registrationId}` |
 | N17 | `decide()` 참가 불가(`ADMIN`), `ClubEventEndSettlementService.settle()`(`EVENT_ENDED`, 1분 주기 스케줄러) | 기존 `club_event.registrations_declined` | 해당 신청자 | `registration:{registrationId}` |
@@ -854,11 +857,13 @@ PR #590 결정 2와 [12-04 결정](../../docs/share/2026-12-04-attendance-change
 ### N06 완주
 
 - **원칙**: 참여자 명부 행의 상태가 `COMPLETED` 로 **바뀌는 저장**이 발생 건이다. 스터디·클럽 모두 같고, 알림 쪽에서 종료일·출석률·클럽 월 결과로 따로 판정하지 않는다(PR #590 결정 4)
-- **선행 작업 (스터디 스쿼드)**: 지금은 `COMPLETED` 로 바꾸는 코드가 없다([club-cohort](../club-cohort/spec.md)의 「다음 달 1일 `ACTIVE → COMPLETED`」 계획 포함 미구현). 스쿼드가 만드는 전환 기능은 `StudyParticipant` 의 상태 전환 메서드(예: `complete(now)`)를 거치게 하고, 그 메서드를 부르는 서비스가 **이전 상태가 `COMPLETED` 가 아닐 때만** 같은 트랜잭션에서 `study_participant.completed`(`participantId`, `accountId`, `studyId`, `occurredAt`)를 발행한다. 여러 명을 한 번에 바꾸면 행마다 하나
-- **연결 방식**: 도메인 이벤트 → 웹 알림 `BEFORE_COMMIT` 구독자가 발생 건 저장(다른 유형과 같은 아웃박스). 전환 저장이 롤백되면 알림도 없다. 날짜 경과 배치로 바꾸든 운영자 저장으로 바꾸든 같은 이벤트면 된다
+- **전환 기능 (#591, 구현됨)**: `StudyParticipantCompletionService.complete(studyId, now)` 가 종료일이 지난 스터디를 `ENDED` 로 저장하고, 같은 트랜잭션에서 명부의 `ACTIVE` 행을 `StudyParticipant.complete()` 로 한 행씩 `COMPLETED` 로 바꾸며 바뀐 행마다 이벤트를 낸다(벌크 UPDATE 아님). 부르는 곳은 `StudyParticipantCompletionScheduler`(1분 주기)와 운영 종료 직전의 `AdminStudyCloseService` 다. 클럽 기수도 같은 공통 전환을 탄다. 참여 중단(`WITHDRAWN`)한 행은 바뀌지 않는다
+- **이벤트**: 기존 `StudyParticipantCompleted`(`study_participant.completed`). 필드는 `meta`(`EventMeta`: `eventId` · `occurredAt` · `actorId`, 시스템 전환이라 `actorId` 는 null) · `studyId` · `participantId` · `accountId`
+- **연결 방식**: 이 스펙이 할 일은 구독자를 붙이는 것뿐이다. 웹 알림 `BEFORE_COMMIT` 구독자가 발생 건을 저장한다(다른 유형과 같은 아웃박스). 전환이 롤백되면 알림도 없고, 발생 건 저장이 실패하면 그 스터디의 전환도 함께 롤백돼 다음 실행에서 다시 시도한다. 전환 서비스와 이벤트는 바꾸지 않는다
 - **중복 방지**: `SOURCE_KEY = participant:{participantId}` 라 명부 행 하나에 생애 한 번이다. 배치 재실행·`COMPLETED → ACTIVE → COMPLETED` 정정·후속 출석 정정은 새 알림을 만들지 않는다(POL-0013 §5 「재실행·후속 출석 정정으로 재발송 없음」, A08)
 - **클럽**: 기수마다 명부 행이 따로라 기수별 1건. `payload.cohortName` 에 기수명, 목적지는 스터디와 같은 `/my/joined?status=ended`(A09)
-- **활성화**: 스쿼드 기능이 배포되기 전까지 구독자는 있어도 이벤트가 오지 않으므로 별도 스위치 없이 0건이다
+- **과거 완료는 소급하지 않는다**: 배포 때 `V75__complete_participants_of_ended_studies.sql` 이 이미 끝난 스터디의 명부를 한 번에 `COMPLETED` 로 바꾼 건은 이벤트를 내지 않았다. 그 사람들에게 `N06` 을 만들지 않고, 명부를 훑어 알림을 채우는 배치도 두지 않는다. 구독자는 [출시 기준](#출시-기준)도 따른다
+- **연동 검증**: 테스트용 이벤트 발행만으로 끝내지 않고, `StudyParticipantCompletionService` 실제 경로(종료일이 지난 스터디·클럽 기수)로 1건 생성, 재실행 0건, 중단자 0건을 확인한다(A08 · A09)
 
 ---
 
@@ -900,7 +905,7 @@ PR #590 결정 2와 [12-04 결정](../../docs/share/2026-12-04-attendance-change
 
 ## 데이터 모델
 
-마이그레이션 `V{n}__create_web_notification.sql`. **현재 beta 최신은 `V74`** 이고, develop 에 `V73__web_push.sql`(notification 모듈, `WEB_PUSH_SUBSCRIPTION`)이 있다. 두 모듈이 같은 번호 공간(`classpath:db/migration`)을 쓰므로 지금 기준 다음 번호는 **`V75`** 이며, 구현 시점 beta·develop 을 다시 확인한다. 모듈은 domain(`backend/domain/src/main/resources/db/migration/`).
+마이그레이션 `V{n}__create_web_notification.sql`. **현재 beta 최신은 `V76`**(#603, `V75` 는 #591)이고, develop 에 `V73__web_push.sql`(notification 모듈, `WEB_PUSH_SUBSCRIPTION`)이 있다. 두 모듈이 같은 번호 공간(`classpath:db/migration`)을 쓰므로 지금 기준 다음 번호는 **`V77`** 이며, 구현 시점 beta·develop 을 다시 확인한다. 모듈은 domain(`backend/domain/src/main/resources/db/migration/`).
 
 애그리거트: `WebNotification`(루트, 단독) · `WebNotificationDispatch`(루트) + `WebNotificationDispatchRecipient`(같은 애그리거트, FK 허용) · `WebNotificationReadAll`(루트). 다른 애그리거트(`ACCOUNT`·`STUDY`·`STUDY_NOTICE`·`EVENT_MAIL` 등)는 **ID 참조 + 인덱스**, FK 없음.
 
@@ -1035,7 +1040,7 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | A05 | 이동 `N04` 1, 재저장 0 | I: `PATCH …/participants` 2회 |
 | A06 | 지정 `N05` 1, 재저장·해제 0 | I |
 | A07 | 동시 저장 `N04`+`N05` 각 1 | I |
-| A08 | `COMPLETED` 전환 1, 같은 발생 건 재처리·재전환 0, 종료일 경과·출석률 변화 0 | I: 테스트용 전환 호출로 `study_participant.completed` 발행 → 1건, 같은 `participantId` 재발행 0 (2차, 스쿼드 기능 연결 뒤 실제 경로로 다시) |
+| A08 | `COMPLETED` 전환 1, 같은 발생 건 재처리·재전환 0, 종료일 경과·출석률 변화 0 | I: `StudyParticipantCompletionService.complete()` 실제 경로 → 바뀐 행마다 1건, 재실행·같은 `participantId` 재발행 0, 중단자 0, 이벤트 없이 `COMPLETED` 인 행(`V75`) 0 (2차) |
 | A09 | 클럽 `COMPLETED` 본인만 1, 기수명·`/my/joined?status=ended` | I + F(클럽 문구·목적지) (2차) |
 | A10 | 8개 저장 복수 1건, 미리보기·실패 0 | I: `POST meetings` 반복 + 400 케이스 |
 | A11 | 3개 1건, 별도 2회 각 1, 날짜 중복 409·실패 0, 첫 실패 후 성공 1, 같은 발생 건 재처리 0 | I: 같은 날짜 재요청 409 → `N08` 0, 첫 요청 롤백 후 재요청 성공 → 1, 발생 건 `PENDING` 되돌려 재전달 → 추가 0. 회차 API 요청 모양 변경 없음 |
@@ -1048,8 +1053,8 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | A18 | 기본 `ABSENT` 생성·유지·같은 결석 재저장·기록 해제·디스코드 출석과 재처리 모두 0 | I: 회차 생성 · `markPresent` · 같은 값 `POST attendances` · `status=null` → 0 (2차) |
 | A19 | 사이트·백오피스 수동 저장의 실제 변경만 본인별 1, 일괄 변경은 바뀐 사람만, 같은 값·해제·실패·롤백 0, 재처리 0 | I(두 입구) + U(저장 직전 값 판정 표) (2차) |
 | A20 | 기본 결석→출석, 출석→지각 각각 단문 1건, 기존 알림 문구·사실 유지 | I + F(단문 1종 ko/en, 킥오프 표기) (2차) |
-| A21 | 작성 가능한 미작성 크루·네비만, 명부 밖 캡틴·작성 완료·작성 불가 0 | I: 시계 고정 + 예약 도달, `RetroWritePolicy` 와 같은 대상 (2차) |
-| A22 | 일시·다음 회차 변경 재계산, 늦어진 작성 시작은 미룸, 마감·취소·삭제·작성 완료·권한 상실 0, 재실행 0 | I: `rescheduled`·`cancelled` 뒤 `DELIVER_AT`·`STATUS`, 전달 직전 `END_AT` 기록 케이스 (2차) |
+| A21 | 작성 가능한 미작성 크루·네비만, 명부 밖 캡틴·작성 완료·작성 불가 0 | I: 시계 고정 + 예약 도달, `RetroWritePolicy` 의 쓸 사람 중 `ACTIVE`·`COMPLETED` 만, 완료한 사람 포함 (2차) |
+| A22 | 일시·다음 회차 변경 재계산, 늦어진 작성 시작은 미룸, 마감·취소·삭제·작성 완료·권한 상실 0, 재실행 0 | I: `rescheduled`·`cancelled` 뒤 `DELIVER_AT`·`STATUS`, 전달 직전 `END_AT` 기록 케이스, 20시 회차 참여 → 22:30 참여 중단 → 23시 `N14` 0건(같은 분반의 남은 미작성자는 1건) (2차) |
 | A23 | `N15` 1, 확정 시 방식별 `N16` 1 | I |
 | A24 | `AUTO` 는 `N16` 만 | I |
 | A25 | `ADMIN`·`EVENT_ENDED` 모두 `N17` | I: `decide` + `settle()` |
@@ -1094,7 +1099,7 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | # | 결정 | 근거 |
 |---|---|---|
 | 1 | 경로는 `/api/me/notifications` 아래 다섯 개, `/api/admin` 경로 없음. 백오피스 `N24` 읽음도 같은 `PUT …/read` | 본인 수신함은 관객이 「본인」 하나. JWT 가 계정 ID 만 담아 `bo_` 토큰도 같은 계정으로 처리된다(코드 확인). 운영 전용 경로를 만들면 같은 판정을 두 번 구현한다 |
-| 2 | 목록은 커서형 envelope `items/totalCount/hasNext/nextCursor/snapshotAt` (컨벤션의 `total/offset/limit` 예외) | PRD·POL 이 커서 20건 + 「N개의 알림」을 요구한다. offset 은 새 알림 유입 때 중복·누락이 난다. `totalCount` 이름은 PRD 용어 |
+| 2 | 목록은 커서형 envelope `items/totalCount/hasNext/nextCursor` (컨벤션의 `total/offset/limit` 예외) | PRD·POL 이 커서 20건 + 「N개의 알림」을 요구한다. offset 은 새 알림 유입 때 중복·누락이 난다. `totalCount` 이름은 PRD 용어 |
 | 3 | 스냅샷 경계(`snapshotAt` + `snapshotMaxId`)는 서버가 첫 페이지에서 정해 커서에 담고 1시간까지 유효, 그 밖은 400 `NOTIFICATION_SNAPSHOT_EXPIRED` 로 처음부터 | 같은 세션의 90일 경계·신규 유입 고정(POL §6)과 「90일이 되면 제외」 사이의 차이를 1시간 안으로 묶는다. 커서 하나만 넘기면 되어 프론트가 짝을 맞출 일이 없다 |
 | 4 | 개별 읽음은 `PUT …/{id}/read`(본문 없음, 멱등) | 상태를 「읽음」으로 맞추는 멱등 연산. 하위 리소스 PUT 선례(`…/likes/{section}`, `…/presenters/{slot}/me`). 되돌리기 API 는 없다 |
 | 5 | 모두 읽음은 `POST …/read-all` + `Idempotency-Key`, 첫 시도의 `asOf`·`snapshotMaxId`·역할 범위를 `WEB_NOTIFICATION_READ_ALL` 에 **읽음 처리와 다른 트랜잭션으로 먼저 커밋**. 범위가 바뀐 재시도는 409 | 읽음 처리가 실패해도 첫 범위가 남아 재시도가 최초 범위만 처리한다(A42, 리뷰 r4808864344). 키 규칙은 행사 신청 선례. 역할 변경 시 진행 중 처리 취소(PRD §3-2) |
@@ -1104,7 +1109,7 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | 9 | 행사 메일 원문은 본인 `NOTIFICATION` 메일 행(템플릿 스냅샷 + PAYLOAD)으로 렌더. 공통 `EVENT_MAIL.BODY`·다른 수신자 행으로 대체하지 않음 | 공통 본문에 온라인·오프라인 참여 안내가 함께 있어 받지 않은 링크·주소가 보인다. 「본인이 받은 원문 고정」(PRD §2-6, PR #590 결정 6) |
 | 10 | 공지 원문은 구조화 필드(TEXT)로 주고 「공지 메일 양식」 모양은 프론트 컴포넌트가 그린다 | 공지 메일 템플릿은 스냅샷이 없고 디스코드만 고른 공지는 메일 행이 없다. 원본은 `STUDY_NOTICE` 하나(POL §5-4) |
 | 11 | `N21` 원문 연결은 `CONTENT_ID IS NULL` 조건부 UPDATE(최초 고정) + 전달 시점 최초 메일 조회, 두 경로를 행사 행 `FOR UPDATE` 로 줄 세우고 10분 보정 작업으로 미연결을 메움. 90일 경과 건 미연결, `EXPIRES_AT` 불변 | POL §5 「N21」 1~7. 동시 실행 시 서로 못 찾는 순서를 잠금으로 막고, 남는 경우는 보정이 수렴시킨다(A52, 리뷰 r4808933741) |
-| 12 | `N14` 는 회차당 예약 발생 건 1행(`RESOLVE_AT_DELIVERY`), 예정 시각 = 기존 작성 시작 + 60분(마감 넘으면 작성 시작). 분반 회차가 바뀌면 `PENDING` 재계산, 전달 직전 작성 가능·미작성 재확인, 삭제 시 `CANCELLED` | 기존 회고 규칙 유지(PR #590 결정 3). 작성 가능 판정은 `RetroWritePolicy` 하나를 회고와 함께 쓴다. 생애 1회는 유일 키 |
+| 12 | `N14` 는 회차당 예약 발생 건 1행(`RESOLVE_AT_DELIVERY`), 예정 시각 = 기존 작성 시작 + 60분(마감 넘으면 작성 시작). 분반 회차가 바뀌면 `PENDING` 재계산, 전달 직전 화면 접근(`ACTIVE`·`COMPLETED`)·작성 가능·미작성 재확인, 삭제 시 `CANCELLED` | 기존 회고 규칙 유지(PR #590 결정 3). 작성 가능 판정은 `RetroWritePolicy` 하나를 회고와 함께 쓰고, 화면 접근은 `StudyCaptainGuard.VIEWER_STATUSES` 를 재사용해 참여 중단자를 뺀다(리뷰 r4819017857). 생애 1회는 유일 키 |
 | 13 | 회차 표시 번호는 생성 시 `MeetingRef.meetingNumber` 로 고정 | 번호는 저장되지 않고 계산된다(`MeetingSchedule.numbersOf`). 앞 회차 삭제 뒤에도 과거 알림의 회차를 지킨다(POL §4) |
 | 14 | `EXPIRES_AT = DELIVER_AT(UTC) + 1년`(java.time 말일 보정), 일일 정리는 기존 `CleanupScheduler` 에 작업 추가 | 2/29 → 2/28(A46). 새 스케줄링 인프라 없음 |
 | 15 | 탈퇴는 `AccountDeletionService` 트랜잭션에서 알림·대기 수신자·모두 읽음 행 삭제. 전달기는 계정 `FOR SHARE` | 1년 보관보다 즉시 삭제 우선(POL §7). 잠금으로 탈퇴 직후 생성 경합 차단(웰컴메일 리스너 선례) |
@@ -1114,7 +1119,7 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | 19 | 「그 순간 실제로 있던 알림」의 경계는 `ID ≤ snapshotMaxId`. 경계는 계정 행 `FOR UPDATE` 를 쥔 뒤 `MAX(ID)` 로 잡는다(목록 첫 페이지·모두 읽음 첫 시도 공통) | `DELIVER_AT` 은 원래 발생 시각이라 복구 생성분을 못 가른다(리뷰 r4808910945). 전달기의 계정 `FOR SHARE` 와 맞물려 진행 중인 삽입이 끝난 뒤의 값을 읽고, 이후 삽입은 더 큰 ID 를 받는다 |
 | 20 | `N24` 는 기존 주소 설정(`BACK_OFFICE_BASE_URL` → `app.back-office-base-url`, core-front `NEXT_PUBLIC_BACKOFFICE_URL`)을 재사용하고 새 키를 만들지 않는다. 읽음 API 의 온보딩 조건 유지, 미완료 캡틴에게도 생성 | PR #590 결정 1. 스테이지 환경 확인은 BE 구현자 항목 |
 | 21 | `N13` 은 `AttendanceUpsertService.writeUpdates()` 의 저장 직전 서버 값 대비 실제 변경만, 단문 1종(`ATTENDANCE_CHANGED`). 디스코드·기본 결석·기록 해제·같은 값 제외, 출석 DB·API·화면 변경 없음 | PR #590 결정 2, [12-04 결정](../../docs/share/2026-12-04-attendance-change-notifications.md). `RECORDED_AT`·같은 값 재전송 선행 작업 삭제 |
-| 22 | `N06` 은 명부 행이 `COMPLETED` 로 바뀌는 트랜잭션의 `study_participant.completed` 에 연결, `SOURCE_KEY = participant:{participantId}` 생애 1회. 전환 기능은 스터디 스쿼드 선행 작업 | PR #590 결정 4. 알림이 완주를 따로 판정하지 않는다 |
+| 22 | `N06` 은 명부 행이 `COMPLETED` 로 바뀌는 트랜잭션의 `study_participant.completed` 에 연결, `SOURCE_KEY = participant:{participantId}` 생애 1회. 전환과 이벤트는 #591 구현을 그대로 쓰고, `V75` 일괄 완료분은 소급하지 않음 | PR #590 결정 4, #591. 알림이 완주를 따로 판정하지 않는다 |
 | 23 | `N08` 은 회차가 실제로 저장된 트랜잭션에서만 발생. 회차 등록 API·화면 변경(`Idempotency-Key`) 없음, 재시도 중복은 기존 같은 분반·같은 날짜 409 와 발생 건 유일 키로 막는다 | PR #590 결정 5 |
 | 24 | 행사 메일 원문에 쓰는 회원별 메일 행(`NOTIFICATION`)은 최소 90일 보관. [notification](../notification/spec.md#행사-메일-행-보관--웹-알림-원문-소스-2026-12-05) 에 요건 반영 | PR #590 결정 6. 알림 노출 90일 동안 원문이 먼저 사라지지 않게 한다 |
 | 25 | `N14` 누락 예약·`N21` 미연결은 10분 주기 `WebNotificationReconcileScheduler` 하나로 메운다(기동 직후 1회 포함) | 출시 전 등록 회차(리뷰 r4808942500)와 잠금 밖 경로를 같은 멱등 보정으로 다룬다. 새 인프라 없음 |
@@ -1129,9 +1134,9 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 |---|---|---|---|
 | 1 | `N24` 백오피스 주소·온보딩·환경 확인 | 결정됨: 기존 주소 설정 재사용, 읽음 API 온보딩 조건 유지, 미완료 캡틴에게도 생성. 스테이지 확인은 BE 구현자 | [N24 경계](#n24-백오피스-읽음-호출-경계) · 결정 20 · [plan 인수인계](./plan.md#be-담당) |
 | 2 | `N13` 범위 | 결정됨: 담당자 수동 저장의 실제 변경만, 단문 1종. `RECORDED_AT`·같은 값 재전송 선행 작업 삭제 | [N13](#n13-출결-기록-변경) · 결정 21 |
-| 3 | `N14` 회고 규칙 | 결정됨: 기존 작성 시작·마감·`END_AT` 처리 유지, 작성 가능한 미작성자에게만. 예정 시각·재계산·재확인·활성화 전 회차 보정은 이 스펙에서 설계 | [N14](#n14-회고-예약) · 결정 12 · 25 |
-| 4 | `N06` 완주 | 결정됨: 명부 행 `COMPLETED` 전환 시 1건. 전환 기능 연결은 스터디 스쿼드 선행 작업 | [N06](#n06-완주) · 결정 22 |
+| 3 | `N14` 회고 규칙 | 결정됨: 기존 작성 시작·마감·`END_AT` 처리 유지, 작성 가능한 미작성자에게만. 예정 시각·재계산·재확인·활성화 전 회차 보정은 이 스펙에서 설계. 발송 전에 참여 중단한 사람은 제외 | [N14](#n14-회고-예약) · 결정 12 · 25 |
+| 4 | `N06` 완주 | 결정됨: 명부 행 `COMPLETED` 전환 시 1건. 전환 기능은 #591 로 구현됨, 남은 일은 구독자 연결 | [N06](#n06-완주) · 결정 22 |
 | 5 | `N08` 재시도 | 결정됨: 회차 등록 API·화면 변경 없음. 실제 등록 성공 건만, 같은 발생 건 재처리 1건 | [발생 지점](#유형별-발생-지점--수신-대상--발생-건-식별자) · 결정 23 |
 | 6 | 행사 메일 원문 | 결정됨: 회원별 메일 기록 재사용, 최소 90일 보관 | [원문 조회](#알림-원문-조회) · 결정 24 |
 
-구현자가 확인할 남은 항목(스펙 결정이 아니라 환경·연결 확인)은 [plan 인수인계](./plan.md#구현-담당-인수인계)에 있다: 스테이지 CORS·`BACK_OFFICE_ORIGINS`·쿠키 확인, 스터디 스쿼드의 `COMPLETED` 전환 기능 배포 시점, 마이그레이션 번호.
+구현자가 확인할 남은 항목(스펙 결정이 아니라 환경·연결 확인)은 [plan 인수인계](./plan.md#구현-담당-인수인계)에 있다: 스테이지 CORS·`BACK_OFFICE_ORIGINS`·쿠키 확인, 마이그레이션 번호.
