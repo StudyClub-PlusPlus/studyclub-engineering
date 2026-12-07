@@ -367,7 +367,7 @@ erDiagram
     bigint   ID                       PK
     bigint   CALENDAR_CONNECTION_ID   FK
     bigint   STUDY_MEETING_ID         "FK 없음"
-    varchar  GOOGLE_EVENT_ID          "scmtg + base32hex"
+    varchar  GOOGLE_EVENT_ID          "scmtg(또는 scmtr+순번) + base32hex"
     varchar  SYNC_HASH
     datetime STARTS_AT
     datetime CREATED_AT

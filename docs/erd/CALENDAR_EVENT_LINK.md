@@ -11,7 +11,7 @@
 | ID | BIGINT PK | N | |
 | CALENDAR_CONNECTION_ID | BIGINT FK | N | [CALENDAR_CONNECTION](./CALENDAR_CONNECTION.md) |
 | STUDY_MEETING_ID | BIGINT | N | [STUDY_MEETING](./STUDY_MEETING.md). ID 참조만 (FK 없음) — 회차가 지워져도 행이 남을 수 있다 |
-| GOOGLE_EVENT_ID | VARCHAR(64) | N | 서버가 정한 구글 일정 ID: `scmtg` + 회차 ID 의 base32hex. 생성 요청 본문의 `id` 로 보내 수정 · 삭제 · 재시도가 같은 일정을 가리킨다 |
+| GOOGLE_EVENT_ID | VARCHAR(64) | N | 서버가 정한 구글 일정 ID: `scmtg` + 회차 ID 의 base32hex. 생성 요청 본문의 `id` 로 보내 수정 · 삭제 · 재시도가 같은 일정을 가리킨다. 지운 일정을 그 ID 로 되살리지 못하면 `scmtr{순번}` + base32hex 로 새로 만들고 그 값을 저장한다 (스펙 결정 6) |
 | SYNC_HASH | VARCHAR(64) | N | 마지막으로 보낸 제목 · 시작 · 설명의 해시. 같으면 Google 을 부르지 않는다 |
 | STARTS_AT | DATETIME(6) | N | 마지막으로 보낸 시작 (UTC). 「이미 끝난 일정인가」 판정용 |
 | CREATED_AT / UPDATED_AT | DATETIME(6) | N | `BaseEntity` |

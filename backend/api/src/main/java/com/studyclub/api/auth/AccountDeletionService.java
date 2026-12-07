@@ -347,9 +347,10 @@ public class AccountDeletionService {
 
     // 구글 토큰 폐기는 외부 호출이라 커밋 뒤에 한다 — 기다리는 동안 계정 · 행사 잠금을 잡지 않고, 롤백된 탈퇴가 토큰만 폐기하지 않게.
     // 복호화 · 폐기가 실패해도 탈퇴는 계속한다 (specs/calendar §동기화 규칙 「탈퇴」, specs/user-leave/spec.md)
+    // 잠금 순서: 계정 → 행사 → 캘린더 연동. 동기화 쪽은 계정 · 행사를 잠그지 않아 교착이 없다
     private void deleteCalendarConnection(Long accountId) {
         calendarConnectionRepository
-                .findByAccountId(accountId)
+                .findByAccountIdForUpdate(accountId)
                 .ifPresent(
                         connection -> {
                             String refreshToken = readCalendarToken(connection);

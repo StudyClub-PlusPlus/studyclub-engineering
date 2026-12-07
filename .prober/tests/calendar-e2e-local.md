@@ -64,6 +64,8 @@ UI 시나리오 번호 **CALENDAR-CORE-xx** 는 [calendar-core-front.md](./calen
 | E2E-B03 | **종료된 회차 삭제** 또는 명부 이탈·반 이동으로 대상에서 빠짐 | Google 에서 해당 일정 **삭제** (스펙 결정 12) |
 | E2E-B04 | 연동 직후 일부만 등록된 상태 시뮬레이션(네트워크 끊김 등) 어려우면 | `PENDING` 유지 시 폴링·15분 reconcile 로 eventual `CONNECTED` — 스펙 결정 4·11 |
 
+| E2E-B05 | 같은 회차가 다시 대상이 되게 한다: 명부에서 빠졌다가(일정 삭제) 다시 참여하거나, 해제 · 재연동 뒤 대응 기록이 비어 같은 ID 로 다시 만들 때 | Google 캘린더에 그 일정이 **실제로 보인다**. 서버 로그 · DB 로 409 → `status=confirmed` patch 로 되살렸는지, 아니면 `scmtr1…` 새 ID 로 만들어 `CALENDAR_EVENT_LINK.GOOGLE_EVENT_ID` 가 바뀌었는지 기록한다 (스펙 결정 6 — 공식 문서에 없는 동작이라 실제 결과를 PR 에 남긴다) |
+| E2E-B06 | 디스코드 주소가 있는 스터디의 회차를 연동한 뒤, 스터디의 디스코드 주소를 **지운다** | Google 일정의 설명에서 옛 주소가 **사라진다** (`description` 을 빈 값으로 보냄) |
 ---
 
 ## C. 행사 · 다음 회차 (서버 필드 + FE 링크)

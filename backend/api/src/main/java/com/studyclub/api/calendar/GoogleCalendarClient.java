@@ -22,6 +22,7 @@ public class GoogleCalendarClient implements CalendarGateway {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ISO_INSTANT;
+    private static final String CONFIRMED = "confirmed";
 
     private final String baseUrl;
     private final RestClient restClient;
@@ -82,7 +83,24 @@ public class GoogleCalendarClient implements CalendarGateway {
     }
 
     @Override
-    public void insertEvent(String accessToken, String calendarId, EventPayload event) {
+    public String insertEvent(String accessToken, String calendarId, EventPayload event) {
+        String eventId = event.id();
+        for (int n = 0; n <= CalendarGoogleIds.MAX_REPLACEMENTS; n++) {
+            String candidate = n == 0 ? eventId : CalendarGoogleIds.replacement(eventId, n);
+            EventPayload attempt = event.withId(candidate);
+            if (post(accessToken, calendarId, attempt)
+                    || restore(accessToken, calendarId, attempt)) {
+                return candidate;
+            }
+        }
+        throw new CalendarGatewayException(
+                Kind.NON_RETRYABLE, "events.insert: 쓸 수 있는 일정 ID 없음 " + eventId);
+    }
+
+    /**
+     * @return 만들었으면 true, 같은 ID 가 이미 있으면(409) false
+     */
+    private boolean post(String accessToken, String calendarId, EventPayload event) {
         ObjectNode body = eventBody(event);
         body.put("id", event.id());
         try {
@@ -94,29 +112,52 @@ public class GoogleCalendarClient implements CalendarGateway {
                     .body(body)
                     .retrieve()
                     .toBodilessEntity();
+            return true;
         } catch (RestClientException e) {
             if (e instanceof RestClientResponseException r && r.getStatusCode().value() == 409) {
-                patchEvent(accessToken, calendarId, event);
-                return;
+                return false;
             }
             throw classify("events.insert", e);
         }
     }
 
+    /**
+     * 같은 ID 의 일정(지운 일정 포함)을 이번 내용과 {@code status=confirmed} 로 고친다. 응답 상태가 confirmed 일 때만 되살린 것으로
+     * 본다.
+     *
+     * @return 되살렸으면 true. 지운 뒤 비워져(404 · 410) 그 ID 를 쓸 수 없거나 응답이 confirmed 가 아니면 false
+     */
+    private boolean restore(String accessToken, String calendarId, EventPayload event) {
+        ObjectNode body = eventBody(event);
+        body.put("status", CONFIRMED);
+        Map<?, ?> res;
+        try {
+            res = patch(accessToken, calendarId, event.id(), body);
+        } catch (CalendarGatewayException e) {
+            if (e.kind() == Kind.NOT_FOUND) {
+                return false;
+            }
+            throw e;
+        }
+        return res != null && CONFIRMED.equals(res.get("status"));
+    }
+
     @Override
     public void patchEvent(String accessToken, String calendarId, EventPayload event) {
+        patch(accessToken, calendarId, event.id(), eventBody(event));
+    }
+
+    private Map<?, ?> patch(
+            String accessToken, String calendarId, String eventId, ObjectNode body) {
         try {
-            restClient
+            return restClient
                     .patch()
-                    .uri(
-                            baseUrl + "/calendars/{calendarId}/events/{eventId}",
-                            calendarId,
-                            event.id())
+                    .uri(baseUrl + "/calendars/{calendarId}/events/{eventId}", calendarId, eventId)
                     .header("Authorization", "Bearer " + accessToken)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(eventBody(event))
+                    .body(body)
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(Map.class);
         } catch (RestClientException e) {
             throw classify("events.patch", e);
         }
@@ -146,9 +187,8 @@ public class GoogleCalendarClient implements CalendarGateway {
         start.put("dateTime", RFC3339.format(event.start()));
         ObjectNode end = body.putObject("end");
         end.put("dateTime", RFC3339.format(event.end()));
-        if (event.description() != null) {
-            body.put("description", event.description());
-        }
+        // PATCH 는 빠진 필드를 그대로 두므로, 주소를 지웠으면 빈 값을 보내야 옛 주소가 사라진다
+        body.put("description", event.description() == null ? "" : event.description());
         return body;
     }
 

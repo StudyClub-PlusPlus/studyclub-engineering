@@ -22,7 +22,7 @@
 | CONNECT_COUNT | INT | N | 연동 성공 횟수. 기본 0. 분석 `insert_id` 재료 |
 | CONNECT_STARTED_AT | DATETIME(6) | Y | 연동 시도 시작 시각이자 **시도 식별자**. 작업은 시작 때 이 값을 들고 다니고, 완료 · 실패 · 캘린더 ID · 일정 대응 저장은 이 값과 상태가 그대로일 때만 반영된다. 재시도 기한(2시간)의 기준 |
 | ATTEMPT_RECONNECT | BOOLEAN | N | 마지막 연동 시도가 같은 구글 계정의 재연동인가 |
-| DISCONNECTING_SINCE | DATETIME(6) | Y | 해제 시작 시각. 2분을 넘긴 `DISCONNECTING` 은 중단된 해제로 본다 |
+| DISCONNECTING_SINCE | DATETIME(6) | Y | 해제 시작 시각이자 **해제 시도 식별자**. 해제 결과(완료 · 미확인) 저장은 이 값이 시작 때 그대로일 때만 반영된다. 2분을 넘긴 `DISCONNECTING` 은 중단된 해제로 본다 |
 | LAST_SYNCED_AT | DATETIME(6) | Y | 마지막으로 대조를 끝까지 마친 시각 |
 | LAST_ERROR_CODE | VARCHAR(40) | Y | 마지막 실패의 분류 코드만 (`TIMEOUT` · `INVALID_GRANT` · `GOOGLE_ERROR` · `GOOGLE_RETRYABLE`). 응답 원문 · 토큰 없음 |
 | CREATED_AT / UPDATED_AT | DATETIME(6) | N | `BaseEntity` |
@@ -61,9 +61,10 @@ stateDiagram-v2
   DISCONNECTING --> DISCONNECT_UNCONFIRMED : 시간 초과 · 5xx · 2분 넘게 중단
 ```
 
-모든 전이는 읽은 상태를 조건으로 건 갱신(`WHERE STATUS = ?`)이고, 연동 작업의 저장은 `CONNECT_STARTED_AT` 까지 조건에 건다 (스펙 결정 17).
+모든 전이는 읽은 상태를 조건으로 건 갱신(`WHERE STATUS = ?`)이고, 연동하기 · 연동 작업의 저장(권한 취소 포함)은 `CONNECT_STARTED_AT` 까지, 해제 결과 저장은 `DISCONNECTING_SINCE` 까지 조건에 건다 (스펙 결정 17). JPQL 일괄 갱신이라 `UPDATED_AT` 은 각 문장이 직접 갱신한다.
 
 ## 제약
 
 - `uk_calendar_connection_account (ACCOUNT_ID)` — 계정당 한 행. 처음 연동을 두 요청이 동시에 만들면 진 쪽은 409
+- 탈퇴는 이 행을 쓰기 잠금으로 읽은 뒤 대응 기록과 함께 지운다 — 대응 저장(`INSERT … SELECT`)이 이 행을 읽어 잠그므로 탈퇴 중에 새 대응이 끼어들어 외래키에 걸리지 않는다
 - 인덱스 `idx_calendar_connection_status (STATUS)` — 주기 대조가 `CONNECTED` · `PENDING` 을 고른다

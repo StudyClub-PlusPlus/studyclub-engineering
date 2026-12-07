@@ -147,7 +147,8 @@ public class CalendarConnectionService {
      * {@code DISCONNECT_UNCONFIRMED} 가 남는다.
      */
     public CalendarDisconnectResponse disconnect(long accountId) {
-        Instant now = Instant.now();
+        // DISCONNECTING_SINCE 가 이 해제 시도의 식별자라 DB 정밀도(마이크로초)에 맞춘다
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         CalendarConnection connection =
                 connectionRepository.findByAccountId(accountId).orElse(null);
         if (connection == null) {
@@ -181,10 +182,10 @@ public class CalendarConnectionService {
         boolean revoked =
                 StringUtils.hasText(refreshToken) && oauthClient.revokeWithinTimeout(refreshToken);
         if (!revoked) {
-            mutator.markDisconnectUnconfirmed(connection.getId());
+            mutator.markDisconnectUnconfirmed(connection.getId(), now);
             throw new BusinessException(ErrorCode.CALENDAR_DISCONNECT_UNCONFIRMED);
         }
-        if (mutator.finishDisconnected(connection.getId(), Instant.now()) == 0) {
+        if (mutator.finishDisconnected(connection.getId(), now, Instant.now()) == 0) {
             throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
         }
         eventPublisher.publishEvent(

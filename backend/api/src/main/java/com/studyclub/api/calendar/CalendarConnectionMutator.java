@@ -42,18 +42,20 @@ public class CalendarConnectionMutator {
             Long id,
             CalendarConnectionStoredStatus status,
             String googleSubject,
-            Instant connectedAt) {
+            Instant connectedAt,
+            Instant connectStartedAt) {
 
         static ConnectBase of(long accountId, CalendarConnection connection) {
             if (connection == null) {
-                return new ConnectBase(accountId, null, null, null, null);
+                return new ConnectBase(accountId, null, null, null, null, null);
             }
             return new ConnectBase(
                     accountId,
                     connection.getId(),
                     connection.getStatus(),
                     connection.getGoogleSubject(),
-                    connection.getConnectedAt());
+                    connection.getConnectedAt(),
+                    connection.getConnectStartedAt());
         }
 
         boolean switchesAccount(String subject) {
@@ -92,10 +94,8 @@ public class CalendarConnectionMutator {
                     .getId();
         }
         boolean switched = base.switchesAccount(grant.subject());
-        if (switched) {
-            linkRepository.deleteByCalendarConnectionId(base.id());
-        }
-        int updated =
+        // 읽은 시도 식별자까지 조건에 건다: 그 사이 다른 계정으로 연동했다가 같은 상태로 돌아왔으면 switched 판정이 낡았다
+        Query update =
                 entityManager
                         .createQuery(
                                 """
@@ -108,20 +108,29 @@ public class CalendarConnectionMutator {
                                        c.connectStartedAt = :startedAt,
                                        c.attemptReconnect = :reconnect,
                                        c.disconnectingSince = null,
-                                       c.lastErrorCode = null
+                                       c.calendarCreatingSince = null,
+                                       c.lastErrorCode = null,
+                                       c.updatedAt = :now
                                  where c.id = :id and c.status = :readStatus
-                                """)
+                                   and %s
+                                """
+                                        .formatted(
+                                                base.connectStartedAt() == null
+                                                        ? "c.connectStartedAt is null"
+                                                        : "c.connectStartedAt = :readStartedAt"))
                         .setParameter("subject", grant.subject())
                         .setParameter("email", grant.email())
                         .setParameter("token", grant.refreshTokenEnc())
                         .setParameter("keyId", grant.encKeyId())
                         .setParameter("startedAt", startedAt)
                         .setParameter("reconnect", base.reconnects(grant.subject()))
+                        .setParameter("now", Instant.now())
                         .setParameter("id", base.id())
-                        .setParameter("readStatus", base.status())
-                        .executeUpdate();
-        if (updated == 0) {
-            // 대응 기록 삭제도 함께 되돌린다
+                        .setParameter("readStatus", base.status());
+        if (base.connectStartedAt() != null) {
+            update.setParameter("readStartedAt", base.connectStartedAt());
+        }
+        if (update.executeUpdate() == 0) {
             throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
         }
         if (switched) {
@@ -129,11 +138,13 @@ public class CalendarConnectionMutator {
                     .createQuery(
                             """
                             update CalendarConnection c
-                               set c.calendarId = null, c.calendarCreatingSince = null
+                               set c.calendarId = null, c.updatedAt = :now
                              where c.id = :id
                             """)
                     .setParameter("id", base.id())
+                    .setParameter("now", Instant.now())
                     .executeUpdate();
+            linkRepository.deleteByCalendarConnectionId(base.id());
         }
         return base.id();
     }
@@ -145,7 +156,8 @@ public class CalendarConnectionMutator {
                         """
                         update CalendarConnection c
                            set c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECTING,
-                               c.disconnectingSince = :now
+                               c.disconnectingSince = :now,
+                               c.updatedAt = :now
                          where c.id = :id and c.status = :expected
                         """)
                 .setParameter("id", id)
@@ -164,19 +176,22 @@ public class CalendarConnectionMutator {
                         """
                         update CalendarConnection c
                            set c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECT_UNCONFIRMED,
-                               c.disconnectingSince = null
+                               c.disconnectingSince = null,
+                               c.updatedAt = :now
                          where c.id = :id
                            and c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECTING
                            and c.disconnectingSince = :since
                            and c.disconnectingSince < :staleBefore
                         """)
                 .setParameter("id", id)
+                .setParameter("now", Instant.now())
                 .setParameter("since", disconnectingSince)
                 .setParameter("staleBefore", now.minus(CalendarConnection.STALE_DISCONNECTING))
                 .executeUpdate();
     }
 
-    public int finishDisconnected(long id, Instant now) {
+    /** 자기 해제 시도({@code disconnectingSince} 가 시작 때 저장한 값)만 마무리한다. 2분 넘게 늦은 옛 해제가 새 해제를 덮지 않게. */
+    public int finishDisconnected(long id, Instant disconnectingSince, Instant now) {
         return entityManager
                 .createQuery(
                         """
@@ -184,28 +199,36 @@ public class CalendarConnectionMutator {
                            set c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECTED,
                                c.disconnectedAt = :now,
                                c.disconnectingSince = null,
+                               c.calendarCreatingSince = null,
                                c.refreshTokenEnc = null,
                                c.encKeyId = null,
-                               c.googleEmail = null
+                               c.googleEmail = null,
+                               c.updatedAt = :now
                          where c.id = :id
                            and c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECTING
+                           and c.disconnectingSince = :since
                         """)
                 .setParameter("id", id)
+                .setParameter("since", disconnectingSince)
                 .setParameter("now", now)
                 .executeUpdate();
     }
 
-    public int markDisconnectUnconfirmed(long id) {
+    public int markDisconnectUnconfirmed(long id, Instant disconnectingSince) {
         return entityManager
                 .createQuery(
                         """
                         update CalendarConnection c
                            set c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECT_UNCONFIRMED,
-                               c.disconnectingSince = null
+                               c.disconnectingSince = null,
+                               c.updatedAt = :now
                          where c.id = :id
                            and c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.DISCONNECTING
+                           and c.disconnectingSince = :since
                         """)
                 .setParameter("id", id)
+                .setParameter("since", disconnectingSince)
+                .setParameter("now", Instant.now())
                 .executeUpdate();
     }
 
@@ -217,7 +240,8 @@ public class CalendarConnectionMutator {
                                c.connectedAt = :now,
                                c.lastSyncedAt = :now,
                                c.connectCount = c.connectCount + 1,
-                               c.lastErrorCode = null
+                               c.lastErrorCode = null,
+                               c.updatedAt = :updatedAt
                          where %s
                         """,
                         attempt)
@@ -238,7 +262,8 @@ public class CalendarConnectionMutator {
                                c.encKeyId = null,
                                c.googleEmail = null,
                                c.calendarCreatingSince = null,
-                               c.lastErrorCode = :errorCode
+                               c.lastErrorCode = :errorCode,
+                               c.updatedAt = :updatedAt
                          where %s
                         """,
                         attempt)
@@ -246,20 +271,23 @@ public class CalendarConnectionMutator {
                 .executeUpdate();
     }
 
-    public int markRevoked(long id) {
-        return entityManager
-                .createQuery(
+    /** 이 시도({@code CONNECTED})가 받은 invalid_grant 만 반영한다 — 해제 · 재연동 뒤 늦게 온 옛 작업의 오류가 새 연동을 끊지 않게. */
+    public int markRevoked(CalendarAttempt attempt) {
+        if (attempt.status() != CalendarConnectionStoredStatus.CONNECTED) {
+            return 0;
+        }
+        return attempt(
                         """
                         update CalendarConnection c
                            set c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.REVOKED,
                                c.refreshTokenEnc = null,
                                c.encKeyId = null,
                                c.googleEmail = null,
-                               c.calendarCreatingSince = null
-                         where c.id = :id
-                           and c.status = com.studyclub.domain.calendar.CalendarConnectionStoredStatus.CONNECTED
-                        """)
-                .setParameter("id", id)
+                               c.calendarCreatingSince = null,
+                               c.updatedAt = :updatedAt
+                         where %s
+                        """,
+                        attempt)
                 .executeUpdate();
     }
 
@@ -267,7 +295,7 @@ public class CalendarConnectionMutator {
         return attempt(
                         """
                         update CalendarConnection c
-                           set c.lastSyncedAt = :now, c.lastErrorCode = null
+                           set c.lastSyncedAt = :now, c.lastErrorCode = null, c.updatedAt = :updatedAt
                          where %s
                         """,
                         attempt)
@@ -279,7 +307,7 @@ public class CalendarConnectionMutator {
         return attempt(
                         """
                         update CalendarConnection c
-                           set c.lastErrorCode = :errorCode
+                           set c.lastErrorCode = :errorCode, c.updatedAt = :updatedAt
                          where %s
                         """,
                         attempt)
@@ -292,7 +320,7 @@ public class CalendarConnectionMutator {
         return attempt(
                         """
                         update CalendarConnection c
-                           set c.calendarCreatingSince = :now
+                           set c.calendarCreatingSince = :now, c.updatedAt = :updatedAt
                          where %s
                            and c.calendarId is null
                            and (c.calendarCreatingSince is null or c.calendarCreatingSince < :expiredBefore)
@@ -313,7 +341,8 @@ public class CalendarConnectionMutator {
                 attempt(
                                 """
                                 update CalendarConnection c
-                                   set c.calendarId = null, c.calendarCreatingSince = :now
+                                   set c.calendarId = null, c.calendarCreatingSince = :now,
+                                       c.updatedAt = :updatedAt
                                  where %s
                                    and c.calendarId = :missing
                                    and (c.calendarCreatingSince is null or c.calendarCreatingSince < :expiredBefore)
@@ -337,7 +366,8 @@ public class CalendarConnectionMutator {
         return attempt(
                         """
                         update CalendarConnection c
-                           set c.calendarId = :calendarId, c.calendarCreatingSince = null
+                           set c.calendarId = :calendarId, c.calendarCreatingSince = null,
+                               c.updatedAt = :updatedAt
                          where %s
                            and c.calendarId is null
                         """,
@@ -381,15 +411,23 @@ public class CalendarConnectionMutator {
                 .executeUpdate();
     }
 
-    public int updateLink(CalendarAttempt attempt, long linkId, String syncHash, Instant startsAt) {
+    /** 일정을 다시 만들며 ID 가 바뀌었을 수 있어 Google 일정 ID 도 함께 저장한다. */
+    public int updateLink(
+            CalendarAttempt attempt,
+            long linkId,
+            String googleEventId,
+            String syncHash,
+            Instant startsAt) {
         return attempt(
                         """
                         update CalendarEventLink l
-                           set l.syncHash = :hash, l.startsAt = :startsAt
+                           set l.googleEventId = :eventId, l.syncHash = :hash, l.startsAt = :startsAt,
+                               l.updatedAt = :updatedAt
                          where l.id = :linkId
                            and exists (select 1 from CalendarConnection c where %s)
                         """,
                         attempt)
+                .setParameter("eventId", googleEventId)
                 .setParameter("hash", syncHash)
                 .setParameter("startsAt", startsAt)
                 .setParameter("linkId", linkId)
@@ -422,11 +460,21 @@ public class CalendarConnectionMutator {
         return count > 0;
     }
 
+    /**
+     * 같은 시도 조건을 건 문장. JPQL 일괄 갱신에는 {@code @LastModifiedDate} 가 돌지 않아 {@code :updatedAt} 이 있으면 지금
+     * 시각으로 채운다.
+     */
     private Query attempt(String jpql, CalendarAttempt attempt) {
-        return entityManager
-                .createQuery(jpql.formatted(SAME_ATTEMPT))
-                .setParameter("id", attempt.connectionId())
-                .setParameter("status", attempt.status())
-                .setParameter("startedAt", attempt.startedAt());
+        String statement = jpql.formatted(SAME_ATTEMPT);
+        Query query =
+                entityManager
+                        .createQuery(statement)
+                        .setParameter("id", attempt.connectionId())
+                        .setParameter("status", attempt.status())
+                        .setParameter("startedAt", attempt.startedAt());
+        if (statement.contains(":updatedAt")) {
+            query.setParameter("updatedAt", Instant.now());
+        }
+        return query;
     }
 }

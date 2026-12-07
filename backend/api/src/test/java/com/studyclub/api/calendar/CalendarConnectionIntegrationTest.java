@@ -2,6 +2,7 @@ package com.studyclub.api.calendar;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,6 +19,7 @@ import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
+import com.studyclub.domain.calendar.CalendarConnectedEvent;
 import com.studyclub.domain.calendar.CalendarConnection;
 import com.studyclub.domain.calendar.CalendarConnectionRepository;
 import com.studyclub.domain.calendar.CalendarConnectionStoredStatus;
@@ -54,6 +56,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,6 +65,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -71,6 +76,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
  * 구글 캘린더 연동 — Google 경계(OAuth HTTP 어댑터 · {@link CalendarGateway})만 대역이고 대조 · 조건부 저장은 실제 빈이다. 테스트
@@ -84,6 +92,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             "google.calendar.token-keys=v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             "calendar.reconcile.enabled=false"
         })
+@RecordApplicationEvents
 class CalendarConnectionIntegrationTest {
 
     private static final String PATH = "/api/me/calendar-connection";
@@ -106,6 +115,9 @@ class CalendarConnectionIntegrationTest {
     @Autowired CalendarSyncService syncService;
     @MockitoBean GoogleCalendarOAuthClient oauthClient;
     @MockitoBean CalendarGateway gateway;
+    // 실제 저장을 하되, DB 일시 오류를 흉내 낼 때만 끼어든다
+    @MockitoSpyBean CalendarConnectionMutator mutator;
+    @Autowired ApplicationEvents events;
 
     private Account account;
     private StudyMeeting meetingA;
@@ -117,6 +129,8 @@ class CalendarConnectionIntegrationTest {
         when(oauthClient.isConfigured()).thenReturn(true);
         when(oauthClient.refreshAccessToken(anyString())).thenReturn("access");
         when(gateway.insertCalendar(anyString(), anyString())).thenReturn("cal-new");
+        when(gateway.insertEvent(anyString(), anyString(), any(EventPayload.class)))
+                .thenAnswer(invocation -> invocation.getArgument(2, EventPayload.class).id());
 
         account = onboardedAccount();
         StudyProgram program =
@@ -411,7 +425,7 @@ class CalendarConnectionIntegrationTest {
                                             + " DISCONNECTING_SINCE = ? where ID = ?",
                                     Timestamp.from(Instant.now()),
                                     connection.getId());
-                            return null;
+                            return invocation.getArgument(2, EventPayload.class).id();
                         })
                 .when(gateway)
                 .insertEvent(anyString(), anyString(), any(EventPayload.class));
@@ -421,6 +435,367 @@ class CalendarConnectionIntegrationTest {
         assertThat(links(connection)).isEmpty();
         assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.DISCONNECTING);
         assertThat(stored().getConnectCount()).isZero();
+    }
+
+    // ── 리뷰 2차: 재시도 · 경합 · 복구 ──────────────────────────────────────────
+
+    @Test
+    @DisplayName(
+            "성공 - 일부 회차가 429 로 실패하면 PENDING 으로 남고, 다음 대조가 남은 회차만 등록해 CONNECTED 로 올리며 calendar.connected 는 한 번만 낸다 (결정 4 · 19)")
+    void partialRetryableThenCompletes() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(gateway.getCalendar("access", "cal-1")).thenReturn(CalendarPresence.EXISTS);
+        String eventB = CalendarGoogleIds.eventId(meetingB.getId());
+        AtomicInteger callsForB = new AtomicInteger();
+        when(gateway.insertEvent(anyString(), anyString(), any(EventPayload.class)))
+                .thenAnswer(
+                        invocation -> {
+                            EventPayload payload = invocation.getArgument(2, EventPayload.class);
+                            if (payload.id().equals(eventB) && callsForB.getAndIncrement() == 0) {
+                                throw new CalendarGatewayException(
+                                        Kind.RETRYABLE, "events.insert: HTTP 429");
+                            }
+                            return payload.id();
+                        });
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.PENDING);
+        assertThat(stored().getLastErrorCode()).isEqualTo("GOOGLE_RETRYABLE");
+        assertThat(links(connection))
+                .extracting(CalendarEventLink::getStudyMeetingId)
+                .containsExactly(meetingA.getId());
+
+        syncService.reconcile(connection.getId());
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(stored().getConnectCount()).isEqualTo(1);
+        verify(gateway, times(1))
+                .insertEvent(
+                        anyString(),
+                        anyString(),
+                        argThat(p -> p.id().equals(CalendarGoogleIds.eventId(meetingA.getId()))));
+        assertThat(events.stream(CalendarConnectedEvent.class)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("성공 - 같은 연동의 두 작업이 동시에 캘린더 없는 상태를 읽어도 calendars.insert 는 한 번만 부른다 (결정 24)")
+    void concurrentCalendarCreateRunsOnce() throws Exception {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, null, Instant.now());
+        CyclicBarrier bothRead = new CyclicBarrier(2);
+        when(oauthClient.refreshAccessToken(anyString()))
+                .thenAnswer(
+                        invocation -> {
+                            bothRead.await(10, TimeUnit.SECONDS);
+                            return "access";
+                        });
+        when(gateway.insertCalendar(anyString(), anyString()))
+                .thenAnswer(
+                        invocation -> {
+                            Thread.sleep(300);
+                            return "cal-1";
+                        });
+
+        CompletableFuture<Void> first =
+                CompletableFuture.runAsync(() -> syncService.reconcile(connection.getId()));
+        CompletableFuture<Void> second =
+                CompletableFuture.runAsync(() -> syncService.reconcile(connection.getId()));
+        CompletableFuture.allOf(first, second).get(20, TimeUnit.SECONDS);
+
+        verify(gateway, times(1)).insertCalendar(anyString(), anyString());
+        assertThat(stored().getCalendarId()).isEqualTo("cal-1");
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+    }
+
+    @Test
+    @DisplayName("실패 - PENDING 에서 복구 불가 오류(비율 제한이 아닌 403 등)면 FAILED 로 끝내고 토큰 · 이메일을 지운다 (결정 19)")
+    void pendingNonRetryableFails() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(gateway.getCalendar("access", "cal-1")).thenReturn(CalendarPresence.EXISTS);
+        when(gateway.insertEvent(anyString(), anyString(), any(EventPayload.class)))
+                .thenThrow(new CalendarGatewayException(Kind.NON_RETRYABLE, "events.insert: 403"));
+
+        syncService.reconcile(connection.getId());
+
+        CalendarConnection after = stored();
+        assertThat(after.getStatus()).isEqualTo(CalendarConnectionStoredStatus.FAILED);
+        assertThat(after.getLastErrorCode()).isEqualTo("GOOGLE_ERROR");
+        assertThat(after.getRefreshTokenEnc()).isNull();
+        assertThat(after.getGoogleEmail()).isNull();
+        assertThat(events.stream(CalendarConnectedEvent.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("실패 - PENDING 에서 토큰 갱신이 invalid_grant 면 REVOKED 가 아니라 FAILED 로 끝내고 토큰을 지운다")
+    void pendingInvalidGrantFails() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(oauthClient.refreshAccessToken(anyString()))
+                .thenThrow(
+                        new CalendarGatewayException(
+                                Kind.INVALID_GRANT, "token.refresh: HTTP 400"));
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.FAILED);
+        assertThat(stored().getLastErrorCode()).isEqualTo("INVALID_GRANT");
+        assertThat(stored().getRefreshTokenEnc()).isNull();
+    }
+
+    @Test
+    @DisplayName("성공 - CALENDAR_ID 저장이 한 번 실패해도 메모리의 ID 로 다시 저장해 캘린더를 더 만들지 않는다 (결정 22)")
+    void calendarIdSaveRetriesFromMemory() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, null, Instant.now());
+        doThrow(new DataAccessResourceFailureException("db 잠깐 끊김"))
+                .doCallRealMethod()
+                .when(mutator)
+                .saveCalendarId(any(), anyString());
+
+        syncService.reconcile(connection.getId());
+
+        verify(gateway, times(1)).insertCalendar(anyString(), anyString());
+        assertThat(stored().getCalendarId()).isEqualTo("cal-new");
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+    }
+
+    @Test
+    @DisplayName("실패 - 대응 기록 저장이 DB 오류로 실패하면 CONNECTED 로 올리지 않고 PENDING 으로 둬 다음 대조가 다시 저장한다")
+    void linkSaveFailureDoesNotComplete() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(gateway.getCalendar("access", "cal-1")).thenReturn(CalendarPresence.EXISTS);
+        doThrow(new DataAccessResourceFailureException("db 잠깐 끊김"))
+                .doCallRealMethod()
+                .when(mutator)
+                .insertLink(any(), anyLong(), anyString(), anyString(), any(), any());
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.PENDING);
+        assertThat(stored().getConnectCount()).isZero();
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(links(connection)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("성공 - 대응 저장이 유일 제약에 걸려도 같은 회차의 대응이 실제로 있으면(동시에 넣은 작업이 커밋함) 계속한다")
+    void duplicateLinkFromOtherWorkerIsAccepted() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(gateway.getCalendar("access", "cal-1")).thenReturn(CalendarPresence.EXISTS);
+        AtomicInteger calls = new AtomicInteger();
+        doAnswer(
+                        invocation -> {
+                            if (calls.getAndIncrement() > 0) {
+                                return invocation.callRealMethod();
+                            }
+                            long meetingId = invocation.getArgument(1);
+                            // 다른 작업이 자기 연결로 먼저 커밋했다
+                            CompletableFuture.runAsync(
+                                            () ->
+                                                    jdbc.update(
+                                                            "insert into CALENDAR_EVENT_LINK (CALENDAR_CONNECTION_ID,"
+                                                                    + " STUDY_MEETING_ID, GOOGLE_EVENT_ID, SYNC_HASH, STARTS_AT,"
+                                                                    + " CREATED_AT, UPDATED_AT) values (?, ?, ?, 'h', ?, ?, ?)",
+                                                            connection.getId(),
+                                                            meetingId,
+                                                            CalendarGoogleIds.eventId(meetingId),
+                                                            Timestamp.from(Instant.now()),
+                                                            Timestamp.from(Instant.now()),
+                                                            Timestamp.from(Instant.now())))
+                                    .get(5, TimeUnit.SECONDS);
+                            throw new DataIntegrityViolationException("uk 위반");
+                        })
+                .when(mutator)
+                .insertLink(any(), anyLong(), anyString(), anyString(), any(), any());
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(links(connection)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("실패 - 유일 제약에 걸렸는데 같은 회차의 대응이 없으면(저장이 롤백됨) 완료로 올리지 않는다")
+    void duplicateWithoutLinkDoesNotComplete() {
+        CalendarConnection connection =
+                seed(CalendarConnectionStoredStatus.PENDING, "cal-1", Instant.now());
+        when(gateway.getCalendar("access", "cal-1")).thenReturn(CalendarPresence.EXISTS);
+        doThrow(new DataIntegrityViolationException("uk 위반"))
+                .doCallRealMethod()
+                .when(mutator)
+                .insertLink(any(), anyLong(), anyString(), anyString(), any(), any());
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.PENDING);
+        assertThat(stored().getConnectCount()).isZero();
+    }
+
+    @Test
+    @DisplayName(
+            "성공 - CONNECTED 에서 한 회차가 복구 불가 오류를 내도 그 회차만 건너뛰고 다른 회차는 반영하며, 오류 코드만 남긴다 (§동기화 규칙 「실패」)")
+    void connectedNonRetryableSkipsOnlyThatMeeting() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        String eventA = CalendarGoogleIds.eventId(meetingA.getId());
+        when(gateway.insertEvent(anyString(), anyString(), any(EventPayload.class)))
+                .thenAnswer(
+                        invocation -> {
+                            EventPayload payload = invocation.getArgument(2, EventPayload.class);
+                            if (payload.id().equals(eventA)) {
+                                throw new CalendarGatewayException(
+                                        Kind.NON_RETRYABLE, "events.insert: HTTP 400");
+                            }
+                            return payload.id();
+                        });
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(links(connection))
+                .extracting(CalendarEventLink::getStudyMeetingId)
+                .containsExactly(meetingB.getId());
+        CalendarConnection after = stored();
+        assertThat(after.getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(after.getLastErrorCode()).isEqualTo("GOOGLE_ERROR");
+        assertThat(after.getRefreshTokenEnc()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("성공 - 지운 일정을 되살리지 못해 새 ID 로 만들면 그 ID 를 대응 기록에 저장하고, 회차가 빠지면 그 ID 로 지운다 (결정 6)")
+    void replacementEventIdIsStoredAndUsed() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        String eventA = CalendarGoogleIds.eventId(meetingA.getId());
+        String replacement = CalendarGoogleIds.replacement(eventA, 1);
+        when(gateway.insertEvent(anyString(), anyString(), any(EventPayload.class)))
+                .thenAnswer(
+                        invocation -> {
+                            String id = invocation.getArgument(2, EventPayload.class).id();
+                            return id.equals(eventA) ? replacement : id;
+                        });
+
+        syncService.reconcile(connection.getId());
+        jdbc.update("delete from STUDY_MEETING where ID = ?", meetingA.getId());
+        syncService.reconcile(connection.getId());
+
+        verify(gateway).deleteEvent("access", "cal-1", replacement);
+        assertThat(links(connection))
+                .extracting(CalendarEventLink::getStudyMeetingId)
+                .containsExactly(meetingB.getId());
+    }
+
+    @Test
+    @DisplayName(
+            "성공 - 옛 작업의 토큰 갱신이 늦게 invalid_grant 를 받아도, 그 사이 해제 · 재연동한 새 연동은 REVOKED 가 되지 않고 새 토큰이 남는다")
+    void lateInvalidGrantDoesNotRevokeNewAttempt() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        Instant reconnectedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        when(oauthClient.refreshAccessToken(anyString()))
+                .thenAnswer(
+                        invocation -> {
+                            // 옛 요청이 Google 에 가 있는 동안 해제 → 재연동 완료
+                            jdbc.update(
+                                    "update CALENDAR_CONNECTION set CONNECT_STARTED_AT = ? where ID = ?",
+                                    Timestamp.from(reconnectedAt),
+                                    connection.getId());
+                            throw new CalendarGatewayException(
+                                    Kind.INVALID_GRANT, "token.refresh: HTTP 400");
+                        });
+
+        syncService.reconcile(connection.getId());
+
+        CalendarConnection after = stored();
+        assertThat(after.getStatus()).isEqualTo(CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(after.getRefreshTokenEnc()).isNotNull();
+        assertThat(after.getConnectStartedAt()).isEqualTo(reconnectedAt);
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - Google 호출 사이 다른 계정이 연동했다 해제해 같은 상태로 돌아와도, 읽은 시도 식별자가 달라 409 이고 그 계정의 캘린더 · 대응 기록을 덮지 않는다")
+    void staleReadAcrossAccountSwitchIsRejected() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.DISCONNECTED, "cal-a");
+        givenGoogleAccount("sub-1");
+        when(oauthClient.userInfo("access"))
+                .thenAnswer(
+                        invocation -> {
+                            jdbc.update(
+                                    "update CALENDAR_CONNECTION set GOOGLE_SUBJECT = 'sub-b',"
+                                            + " CALENDAR_ID = 'cal-b', CONNECT_STARTED_AT = ?"
+                                            + " where ID = ?",
+                                    Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MICROS)),
+                                    connection.getId());
+                            syncLinkFor(connection, meetingA);
+                            return new GoogleCalendarOAuthClient.GoogleUser(
+                                    "sub-1", "me@example.com");
+                        });
+
+        ResponseEntity<Map> res = connect(account, "good-code");
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(res.getBody()).containsEntry("errorCode", "CALENDAR_OPERATION_IN_PROGRESS");
+        CalendarConnection after = stored();
+        assertThat(after.getGoogleSubject()).isEqualTo("sub-b");
+        assertThat(after.getCalendarId()).isEqualTo("cal-b");
+        assertThat(links(connection)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("성공 - 캘린더 생성 선점 직후 해제하고 2분 안에 다시 연동해도 새 시도가 바로 캘린더를 만든다 (선점 시각을 비운다)")
+    void reconnectClearsCalendarCreateLease() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, null);
+        jdbc.update(
+                "update CALENDAR_CONNECTION set CALENDAR_CREATING_SINCE = ? where ID = ?",
+                Timestamp.from(Instant.now()),
+                connection.getId());
+        when(oauthClient.revokeWithinTimeout("refresh-token")).thenReturn(true);
+        assertThat(disconnect(account).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(stored().getCalendarCreatingSince()).isNull();
+
+        jdbc.update(
+                "update CALENDAR_CONNECTION set CALENDAR_CREATING_SINCE = ? where ID = ?",
+                Timestamp.from(Instant.now()),
+                connection.getId());
+        givenGoogleAccount("sub-1");
+        assertThat(connect(account, "good-code").getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        await(() -> stored().getStatus() == CalendarConnectionStoredStatus.CONNECTED);
+        assertThat(stored().getCalendarId()).isEqualTo("cal-new");
+    }
+
+    @Test
+    @DisplayName(
+            "성공 - 상태를 바꾸는 조건부 갱신마다 UPDATED_AT 도 갱신한다 (JPQL 일괄 갱신에는 @LastModifiedDate 가 돌지 않는다)")
+    void bulkUpdatesTouchUpdatedAt() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        syncService.reconcile(connection.getId());
+        Timestamp old = Timestamp.from(Instant.parse("2020-01-01T00:00:00Z"));
+        jdbc.update(
+                "update CALENDAR_CONNECTION set UPDATED_AT = ? where ID = ?",
+                old,
+                connection.getId());
+        jdbc.update(
+                "update CALENDAR_EVENT_LINK set UPDATED_AT = ? where CALENDAR_CONNECTION_ID = ?",
+                old,
+                connection.getId());
+        reschedule(meetingA, Duration.ofDays(4));
+
+        syncService.reconcile(connection.getId());
+
+        assertThat(stored().getUpdatedAt()).isAfter(old.toInstant());
+        CalendarEventLink linkA =
+                links(connection).stream()
+                        .filter(l -> l.getStudyMeetingId().equals(meetingA.getId()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(linkA.getUpdatedAt()).isAfter(old.toInstant());
     }
 
     // ── 연동 해제 ─────────────────────────────────────────────────────────────
@@ -478,6 +853,54 @@ class CalendarConnectionIntegrationTest {
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(res.getBody()).containsEntry("errorCode", "CALENDAR_OPERATION_IN_PROGRESS");
         verify(oauthClient, never()).revokeWithinTimeout(anyString());
+    }
+
+    @Test
+    @DisplayName(
+            "성공 - 2분 넘게 늦은 옛 해제가 시간 초과로 끝나도, 그 사이 다시 시작된 해제를 DISCONNECT_UNCONFIRMED 로 덮지 않는다 (DISCONNECTING_SINCE 조건)")
+    void lateOldDisconnectDoesNotOverwriteNewOne() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        Instant newSince = Instant.now().plusSeconds(150).truncatedTo(ChronoUnit.MICROS);
+        when(oauthClient.revokeWithinTimeout("refresh-token"))
+                .thenAnswer(
+                        invocation -> {
+                            // 이 요청이 멈춘 사이 새 해제 요청이 DISCONNECTING 을 다시 시작했다
+                            jdbc.update(
+                                    "update CALENDAR_CONNECTION set DISCONNECTING_SINCE = ? where ID = ?",
+                                    Timestamp.from(newSince),
+                                    connection.getId());
+                            return false;
+                        });
+
+        disconnect(account);
+
+        CalendarConnection after = stored();
+        assertThat(after.getStatus()).isEqualTo(CalendarConnectionStoredStatus.DISCONNECTING);
+        assertThat(after.getDisconnectingSince()).isEqualTo(newSince);
+        assertThat(mutator.finishDisconnected(connection.getId(), newSince, Instant.now()))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("성공 - 옛 해제의 폐기가 늦게 성공해도 새 해제를 대신 마무리하지 않아 409 이고, 새 해제의 상태는 그대로다")
+    void lateOldDisconnectDoesNotFinishNewOne() {
+        CalendarConnection connection = seed(CalendarConnectionStoredStatus.CONNECTED, "cal-1");
+        Instant newSince = Instant.now().plusSeconds(150).truncatedTo(ChronoUnit.MICROS);
+        when(oauthClient.revokeWithinTimeout("refresh-token"))
+                .thenAnswer(
+                        invocation -> {
+                            jdbc.update(
+                                    "update CALENDAR_CONNECTION set DISCONNECTING_SINCE = ? where ID = ?",
+                                    Timestamp.from(newSince),
+                                    connection.getId());
+                            return true;
+                        });
+
+        ResponseEntity<Map> res = disconnect(account);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(stored().getStatus()).isEqualTo(CalendarConnectionStoredStatus.DISCONNECTING);
+        assertThat(stored().getRefreshTokenEnc()).isNotNull();
     }
 
     @Test

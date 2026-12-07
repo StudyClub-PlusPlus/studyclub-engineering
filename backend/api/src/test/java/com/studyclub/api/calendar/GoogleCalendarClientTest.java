@@ -64,12 +64,15 @@ class GoogleCalendarClientTest {
     }
 
     @Test
-    @DisplayName("events.insert 가 409(같은 ID 가 이미 있음)면 같은 ID 로 patch 한다 (결정 6)")
-    void insertConflictPatchesSameId() {
-        google.reply(409, "{\"error\":{\"code\":409}}");
+    @DisplayName(
+            "events.insert 가 409(같은 ID — 지운 일정 포함)면 같은 ID 를 이번 내용과 status=confirmed 로 patch 하고, 응답이 confirmed 면 그 ID 를 돌려준다 (결정 6)")
+    void insertConflictRestoresSameId() {
+        google.reply(409, "{\"error\":{\"code\":409}}")
+                .reply(200, "{\"id\":\"scmtg1v\",\"status\":\"confirmed\"}");
 
-        client.insertEvent("access", "cal-1", EVENT);
+        String id = client.insertEvent("access", "cal-1", EVENT);
 
+        assertThat(id).isEqualTo("scmtg1v");
         assertThat(google.requests())
                 .extracting(FakeGoogleServer.Request::method, FakeGoogleServer.Request::rawPath)
                 .containsExactly(
@@ -77,6 +80,45 @@ class GoogleCalendarClientTest {
                                 "POST", "/calendar/v3/calendars/cal-1/events"),
                         org.assertj.core.groups.Tuple.tuple(
                                 "PATCH", "/calendar/v3/calendars/cal-1/events/scmtg1v"));
+        JsonNode patch = JSON.readTree(google.requests().get(1).body());
+        assertThat(patch.path("status").asString()).isEqualTo("confirmed");
+        assertThat(patch.path("summary").asString()).isEqualTo("DDIA 1회차");
+    }
+
+    @Test
+    @DisplayName("실패 - 되살린 응답이 confirmed 가 아니면(취소 그대로) 반영으로 보지 않고 순번 붙은 새 ID 로 만들어 그 ID 를 돌려준다")
+    void restoreNotConfirmedUsesReplacementId() {
+        google.reply(409, "{}")
+                .reply(200, "{\"id\":\"scmtg1v\",\"status\":\"cancelled\"}")
+                .reply(200, "{\"id\":\"scmtr11v\"}");
+
+        String id = client.insertEvent("access", "cal-1", EVENT);
+
+        assertThat(id).isEqualTo("scmtr11v");
+        FakeGoogleServer.Request created = google.requests().get(2);
+        assertThat(created.method()).isEqualTo("POST");
+        assertThat(JSON.readTree(created.body()).path("id").asString()).isEqualTo("scmtr11v");
+    }
+
+    @Test
+    @DisplayName("실패 - 지운 일정이 비워져 같은 ID 의 patch 가 404 면 새 ID 로 만든다")
+    void restoreNotFoundUsesReplacementId() {
+        google.reply(409, "{}").reply(404, "{}").reply(200, "{}");
+
+        assertThat(client.insertEvent("access", "cal-1", EVENT)).isEqualTo("scmtr11v");
+    }
+
+    @Test
+    @DisplayName("성공 - 디스코드 주소가 없으면 description 을 빈 값으로 보낸다 — PATCH 는 빠진 필드를 그대로 둬 옛 주소가 남는다")
+    void missingDescriptionClearsIt() {
+        EventPayload withoutUrl =
+                new EventPayload("scmtg1v", "DDIA 1회차", EVENT.start(), EVENT.end(), null);
+
+        client.patchEvent("access", "cal-1", withoutUrl);
+
+        JsonNode body = JSON.readTree(google.onlyRequest().body());
+        assertThat(body.has("description")).isTrue();
+        assertThat(body.path("description").asString()).isEmpty();
     }
 
     @Test

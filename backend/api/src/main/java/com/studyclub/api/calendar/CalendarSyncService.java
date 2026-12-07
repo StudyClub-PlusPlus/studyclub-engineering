@@ -19,10 +19,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -110,6 +112,9 @@ public class CalendarSyncService {
             sync(attempt, refreshToken, connection.getCalendarId(), now);
         } catch (CalendarGatewayException e) {
             onFailure(attempt, e);
+        } catch (DataAccessException | PersistenceException e) {
+            // 대응 기록을 저장하지 못했다 — 완료로 올리지 않고 상태를 그대로 둬 다음 대조가 다시 한다
+            log.warn("calendar reconcile db failure connectionId={}", connectionId, e);
         }
     }
 
@@ -122,7 +127,12 @@ public class CalendarSyncService {
         if (calendarId == null) {
             return;
         }
-        if (!syncEvents(attempt, accessToken, calendarId, targets, now, true)) {
+        SyncOutcome outcome = syncEvents(attempt, accessToken, calendarId, targets, now, true);
+        if (outcome == SyncOutcome.STOPPED) {
+            return;
+        }
+        if (outcome == SyncOutcome.SOME_FAILED) {
+            mutator.recordError(attempt, "GOOGLE_ERROR");
             return;
         }
         if (!attempt.pending()) {
@@ -155,7 +165,7 @@ public class CalendarSyncService {
             if (attempt.pending()) {
                 mutator.markFailed(attempt, "INVALID_GRANT");
             } else {
-                mutator.markRevoked(attempt.connectionId());
+                mutator.markRevoked(attempt);
             }
             return;
         }
@@ -226,12 +236,21 @@ public class CalendarSyncService {
                 .orElse(null);
     }
 
+    private enum SyncOutcome {
+        /** 모두 반영했다 */
+        DONE,
+        /** {@code CONNECTED} 에서 몇 회차가 복구 불가 오류로 빠졌다 — 나머지는 반영했다 */
+        SOME_FAILED,
+        /** 이 시도가 무효가 됐거나 캘린더를 다시 만들지 못했다 */
+        STOPPED
+    }
+
     /**
-     * 목표 집합 D 와 대응 기록 L 을 대조한다. 복구 가능한 오류는 예외로 빠져나가 삭제 단계까지 가지 않는다.
-     *
-     * @return 모두 반영했으면 true. 이 시도가 무효가 됐거나 캘린더를 다시 만들지 못했으면 false
+     * 목표 집합 D 와 대응 기록 L 을 대조한다. 복구 가능한 오류 · 권한 오류는 예외로 빠져나가 삭제 단계까지 가지 않는다. 복구 불가 오류는 {@code
+     * PENDING} 이면 예외로 끝내고(→ {@code FAILED}), {@code CONNECTED} 면 그 회차만 건너뛰고 나머지를 계속한다 (§동기화 규칙
+     * 「실패」).
      */
-    private boolean syncEvents(
+    private SyncOutcome syncEvents(
             CalendarAttempt attempt,
             String accessToken,
             String calendarId,
@@ -247,6 +266,7 @@ public class CalendarSyncService {
                 targets.meetings().stream()
                         .map(CalendarTargetReader.MeetingTarget::meetingId)
                         .collect(Collectors.toSet());
+        boolean someFailed = false;
 
         for (CalendarTargetReader.MeetingTarget meeting : targets.meetings()) {
             String summary = CalendarEventTitle.summary(meeting);
@@ -266,29 +286,41 @@ public class CalendarSyncService {
                             start,
                             start.plus(MEETING_LENGTH),
                             description);
+            String eventId;
             try {
-                if (existing == null) {
-                    calendarGateway.insertEvent(accessToken, calendarId, payload);
-                } else {
-                    calendarGateway.patchEvent(accessToken, calendarId, payload);
-                }
+                eventId = upsert(accessToken, calendarId, existing, payload);
             } catch (CalendarGatewayException e) {
+                if (e.kind() == Kind.NON_RETRYABLE && !attempt.pending()) {
+                    logSkipped(attempt, meeting.meetingId(), e);
+                    someFailed = true;
+                    continue;
+                }
                 if (e.kind() != Kind.NOT_FOUND) {
                     throw e;
                 }
                 if (calendarGateway.getCalendar(accessToken, calendarId)
                         == CalendarPresence.MISSING) {
                     if (!mayRecreateCalendar) {
-                        return false;
+                        return SyncOutcome.STOPPED;
                     }
                     String recreated = recreateCalendar(attempt, accessToken, calendarId, now);
-                    return recreated != null
-                            && syncEvents(attempt, accessToken, recreated, targets, now, false);
+                    return recreated == null
+                            ? SyncOutcome.STOPPED
+                            : syncEvents(attempt, accessToken, recreated, targets, now, false);
                 }
-                calendarGateway.insertEvent(accessToken, calendarId, payload);
+                try {
+                    eventId = calendarGateway.insertEvent(accessToken, calendarId, payload);
+                } catch (CalendarGatewayException retryFailure) {
+                    if (retryFailure.kind() == Kind.NON_RETRYABLE && !attempt.pending()) {
+                        logSkipped(attempt, meeting.meetingId(), retryFailure);
+                        someFailed = true;
+                        continue;
+                    }
+                    throw retryFailure;
+                }
             }
-            if (!saveLink(attempt, existing, meeting.meetingId(), payload.id(), hash, start, now)) {
-                return false;
+            if (!saveLink(attempt, existing, meeting.meetingId(), eventId, hash, start, now)) {
+                return SyncOutcome.STOPPED;
             }
         }
 
@@ -297,16 +329,52 @@ public class CalendarSyncService {
                     || !now.isBefore(link.getStartsAt().plus(MEETING_LENGTH))) {
                 continue;
             }
-            calendarGateway.deleteEvent(accessToken, calendarId, link.getGoogleEventId());
+            try {
+                calendarGateway.deleteEvent(accessToken, calendarId, link.getGoogleEventId());
+            } catch (CalendarGatewayException e) {
+                if (e.kind() == Kind.NON_RETRYABLE && !attempt.pending()) {
+                    logSkipped(attempt, link.getStudyMeetingId(), e);
+                    someFailed = true;
+                    continue;
+                }
+                throw e;
+            }
             if (mutator.deleteLink(attempt, link.getId()) == 0 && !mutator.isCurrent(attempt)) {
-                return false;
+                return SyncOutcome.STOPPED;
             }
         }
-        return true;
+        return someFailed ? SyncOutcome.SOME_FAILED : SyncOutcome.DONE;
     }
 
     /**
-     * @return 계속해도 되면 true. 해제 · 재연동 등으로 시도가 무효가 됐으면 false
+     * @return Google 에 일정이 실제로 있는 ID
+     */
+    private String upsert(
+            String accessToken,
+            String calendarId,
+            CalendarEventLink existing,
+            CalendarGateway.EventPayload payload) {
+        if (existing == null) {
+            return calendarGateway.insertEvent(accessToken, calendarId, payload);
+        }
+        calendarGateway.patchEvent(accessToken, calendarId, payload);
+        return payload.id();
+    }
+
+    private static void logSkipped(
+            CalendarAttempt attempt, long meetingId, CalendarGatewayException e) {
+        log.warn(
+                "calendar event skipped connectionId={} meetingId={} ({})",
+                attempt.connectionId(),
+                meetingId,
+                e.getMessage());
+    }
+
+    /**
+     * 대응 기록이 저장된 것을 확인했을 때만 계속한다. 같은 회차를 동시에 넣은 작업과 겹친 유일 제약 위반은 그 작업이 저장한 것으로 보고, 그 밖의 DB 오류는 던져
+     * 이번 대조를 완료로 올리지 않는다.
+     *
+     * @return 계속해도 되면 true. 해제 · 재연동 등으로 시도가 무효가 됐거나 대응이 없으면 false
      */
     private boolean saveLink(
             CalendarAttempt attempt,
@@ -322,11 +390,14 @@ public class CalendarSyncService {
                     existing == null
                             ? mutator.insertLink(
                                     attempt, meetingId, googleEventId, hash, start, now)
-                            : mutator.updateLink(attempt, existing.getId(), hash, start);
-        } catch (DataAccessException | PersistenceException e) {
-            // 같은 회차를 동시에 넣은 작업이 먼저 저장했다
+                            : mutator.updateLink(
+                                    attempt, existing.getId(), googleEventId, hash, start);
+        } catch (DataIntegrityViolationException | ConstraintViolationException e) {
             saved = 0;
         }
-        return saved == 1 || mutator.isCurrent(attempt);
+        return saved == 1
+                || (mutator.isCurrent(attempt)
+                        && linkRepository.existsByCalendarConnectionIdAndStudyMeetingId(
+                                attempt.connectionId(), meetingId));
     }
 }
