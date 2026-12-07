@@ -4,7 +4,8 @@
   - POL-0013 · ST-056 PRD · 인수 기준 · ST-039 회고 PRD/프로토 — 됨
   - specs/attendance · discord-attendance · meeting-retro · event-mail 알림 경계 — 됨
   - HTML 가이드 · Playground 명세·본인 메일 예시 — 됨
-  - PR #589 spec.md · plan.md · tasks.md — 안 됨 (효승님 반영)
+  - PR #589 spec.md · plan.md · tasks.md — 됨 ([스펙 결정 요약](2026-12-05-web-notification-spec-decisions.md))
+  - specs/notification/spec.md 행사 메일 기록 최소 90일 보관 — 됨 (PR #589)
 공유: 공유전
 ---
 

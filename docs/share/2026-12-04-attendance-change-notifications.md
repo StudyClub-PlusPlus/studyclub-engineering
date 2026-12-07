@@ -5,7 +5,7 @@
   - 01-planning/stories/crew-read-notifications/PRD.md · acceptance.md — 됨
   - Playground 예시 · HTML 가이드 — 됨
   - specs/attendance/spec.md · specs/discord-attendance/spec.md 알림 경계 — 됨
-  - PR #589 specs/web-notification/spec.md · plan.md · tasks.md · 미확정 2 — 안 됨 (스펙 작성 브랜치에서 반영)
+  - PR #589 specs/web-notification/spec.md · plan.md · tasks.md · 미확정 2 — 됨 ([스펙 결정 요약](2026-12-05-web-notification-spec-decisions.md))
 공유: 공유전
 ---
 

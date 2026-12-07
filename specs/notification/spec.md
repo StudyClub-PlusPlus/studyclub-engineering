@@ -1,6 +1,6 @@
 # 알림 — 회원가입 웰컴메일 (USER_REGISTERED · EMAIL)
 
-> 회원 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md)): 이 문서는 운영용 이메일 템플릿·발송 이력 전용이다. 회원 웹 알림(최근 90일 조회·1년 보관 후 일일 삭제·탈퇴 즉시 삭제)은 별도 저장 모델과 스펙(`specs/web-notification`)으로 분리하며, 다중 이메일 템플릿·실패 재발송이 웹 알림 중복을 만들지 않는다.
+> 회원 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md)): 이 문서는 운영용 이메일 템플릿·발송 이력 전용이다. 회원 웹 알림(최근 90일 조회·1년 보관 후 일일 삭제·탈퇴 즉시 삭제)은 별도 저장 모델과 스펙(`specs/web-notification`)으로 분리하며, 다중 이메일 템플릿·실패 재발송이 웹 알림 중복을 만들지 않는다. 행사 안내·취소 메일의 회원별 행은 웹 알림 원문 소스이므로 최소 90일 보관한다([아래](#행사-메일-행-보관--웹-알림-원문-소스-2026-12-05)).
 
 > ERD: [NOTIFICATION](../../docs/erd/NOTIFICATION.md), [NOTIFICATION_TEMPLATE](../../docs/erd/NOTIFICATION_TEMPLATE.md)
 > 관련: [user-onboarding/spec.md](../user-onboarding/spec.md) (트리거 쪽 계약) · [authz-guards/spec.md](../authz-guards/spec.md) (백오피스 인가) · [user-leave/spec.md](../user-leave/spec.md) (탈퇴 시 알림 비식별화)
@@ -779,3 +779,11 @@ API의 `application.yml`은 `spring.config.import: classpath:notification.yml`�
 - 백오피스 대표 주소는 공용 설정 `app.back-office-base-url`로 받으며, `BACK_OFFICE_BASE_URL` 환경변수로 지정한다. 로그인 허용 주소 목록 `BACK_OFFICE_ORIGINS`와는 별개다. 로컬 `http://localhost:4701`, stage `https://back-office-stage.studyclub.life`, 운영 `https://back-office.studyclub.life`. 링크는 `/studies/{studyId}?tab=crew` 이며 인증·인가를 우회하지 않는다. 값이 없거나 사이트 주소가 아니면 서버 기동에 실패하므로 코드 배포 전에 설정한다.
 - 이 조건의 재발송은 연결 신청·스터디가 남아 있고 수신자가 **현재 담당 캡틴이며 ADMIN**이어야 한다. 그렇지 않으면 `canResend=false`, `skipped.reason=STATE_CHANGED`. 수신 계정 없음은 `RECIPIENT_GONE` 이 먼저다. 목록과 재발송은 `StudyApplicationNotificationStates.changedIds` 의 같은 일괄 조회 결과를 `Notification.resendSkipReason` 에 전달한다.
 - 재발송은 참조 ID만 먼저 읽고 연결 스터디를 ID 오름차순으로 잠근 후 알림 행을 잠근다. 엔티티를 선조회하지 않아 1차 캐시의 옛 상태를 읽지 않는다. READ COMMITTED 로 담당자 변경·탈퇴 뒤 최신 조건을 판정한다. 이미 예약된 메일의 수신자를 새 담당자로 바꾸지는 않는다.
+
+## 행사 메일 행 보관 — 웹 알림 원문 소스 (2026-12-05)
+
+- 회원 웹 알림의 행사 안내·취소 메일 원문 팝업(`N19`·`N21`)은 공통 `EVENT_MAIL.BODY` 가 아니라 **본인이 받은 이 표의 행**(`EVENT_TYPE = EVENT_ANNOUNCEMENT`·`EVENT_CANCELLATION`, `REFERENCE_ID = EVENT_MAIL.ID`, 본인 `RECIPIENT_USER_ID`)의 템플릿 스냅샷(`SUBJECT_TEMPLATE`·`BODY_TEMPLATE`)과 `PAYLOAD` 로 그린다 ([web-notification 원문 조회](../web-notification/spec.md#알림-원문-조회), [POL-0013 §4·§6](../../01-planning/_registry/policies/POL-0013-web-notification.md)).
+- **보관 요건**: 이 두 조건의 행은 `CREATED_AT` 부터 **최소 90일** 지우지 않는다. 웹 알림이 최근 90일 노출되는 동안 원문을 열 수 있어야 하기 때문이다. 지금은 이 표를 지우는 정리 작업이 없으므로 바뀌는 동작은 없다. 나중에 보관 기간 정리를 추가하면 이 두 조건은 90일 미만으로 지우지 않는다. 템플릿 스냅샷·`PAYLOAD` 를 비우는 정리도 같은 기준이다.
+- **바꾸지 않는 것**: 회원 탈퇴 시 기존 비식별화·`CANCELLED` 전이([user-leave](../user-leave/spec.md#알림-비식별화))는 그대로다(탈퇴한 회원의 웹 알림은 즉시 삭제되므로 원문을 열 사람이 없다). 메일 발송 방식·재발송·새 삭제 기능은 추가하지 않는다.
+- 행이 없거나 비식별화되어 원문을 만들 수 없으면 웹 알림 쪽은 공통 본문·다른 수신자 행으로 대신하지 않고 「불러올 수 없음」으로 처리한다(`NOTIFICATION_CONTENT_UNAVAILABLE`).
+- 결정: [share 12-05](../../docs/share/2026-12-05-web-notification-policy-decisions.md) 6번, [event-mail](../event-mail/spec.md) 헤더의 같은 요건과 짝이다.
