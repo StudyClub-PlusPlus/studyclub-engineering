@@ -1,6 +1,7 @@
 'use client';
 
-import { TableCard } from '@/components/ui';
+import { TableCard } from '@studyclub/ui';
+
 import { AccountRoleCell } from '@/features/users/components/AccountRoleCell';
 import { DiscordCell } from '@/features/users/components/DiscordCell';
 import { EmailCell } from '@/features/users/components/EmailCell';

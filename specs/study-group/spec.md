@@ -84,7 +84,6 @@
       "accountId": 12,
       "nickname": "jamie",
       "discordNickname": "제이미/BE/서울/분산시스템",
-      "email": "jamie@example.com",
       "regionGroup": null,
       "timeZone": "Asia/Seoul",
       "availableDays": ["mon", "thu"],
@@ -111,7 +110,7 @@
 | groups[].timezone | String (IANA) | N | 반 기준 시간대. `startTime` 을 읽는 기준. 저장된 값이 없으면 `Asia/Seoul` (반 수정과 같은 기본값) | STUDY_GROUP.TIMEZONE |
 | groups[].canDelete | Boolean | N | 이 반을 지울 수 있으면 true — 신청자 탭 「삭제」 버튼. `includeLeft` 와 상관없이 `DELETED` 밖의 명부 행(`ACTIVE` · `COMPLETED` · `WITHDRAWN`)도, 탈퇴 회원 밖의 출석 행도 하나도 없을 때만 true. 기본 반은 늘 false. 「반 삭제」 API 와 같은 판정 | 계산 |
 | participants[].participantId | Long | N | | STUDY_PARTICIPANT.ID |
-| participants[].nickname · email | String | N | 이메일은 이 백오피스 응답에만 | ACCOUNT |
+| participants[].nickname | String | N | 이메일은 싣지 않는다 — 명단에서 쓰는 곳이 없다 (2026-12-07) | ACCOUNT.NICKNAME |
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 신청 때 받은 값으로 갱신된다. 없으면 null — 화면 「—」 | ACCOUNT.DISCORD_NICKNAME |
 | participants[].regionGroup | String | Y | `KR` · `NA` · `ETC`. 지금 어느 코드도 채우지 않아 늘 null 이다(profile-edit 「지역은 시간대에서 파생한다」). 화면은 `timeZone` 을 쓴다 | ACCOUNT.REGION_GROUP |
 | participants[].timeZone | String | Y | 프로필 IANA 시간대(`Asia/Seoul` 등). 온보딩 전이면 null. 화면은 약칭(KST · ET · PCT · PT)으로 보이고 이 값으로 거른다 | ACCOUNT.TIME_ZONE |

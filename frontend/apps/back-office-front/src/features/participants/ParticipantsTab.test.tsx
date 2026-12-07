@@ -66,7 +66,6 @@ const data: ParticipantsResponse = {
       accountId: 1,
       nickname: '한국크루',
       discordNickname: null,
-      email: 'crew@example.com',
       timeZone: 'Asia/Seoul',
       availableDays: ['mon', 'thu'],
       groupId: 1,
@@ -80,7 +79,6 @@ const data: ParticipantsResponse = {
       accountId: 2,
       nickname: '북미캡틴',
       discordNickname: 'captain',
-      email: 'captain@example.com',
       timeZone: 'America/Vancouver',
       availableDays: ['mon'],
       groupId: 1,
@@ -116,7 +114,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
 
 /** 시간대 필터 — 열고 그 줄을 누른다. 'all' 은 「전체 시간대」. */
 async function pickZoneFilter(zone: string) {

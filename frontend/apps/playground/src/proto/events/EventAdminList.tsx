@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { PageHeader, TableCard } from '@console/components/ui';
+import { PageHeader } from '@console/components/ui';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { createEventPreviewState } from '@studyclub/mock';
 import type { PreviewEvent } from '@studyclub/types';
-import { Badge, Button, Modal, Pagination } from '@studyclub/ui';
+import { Badge, Button, Modal, Pagination, TableCard } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
 import { EventEditor } from './EventEditor';
@@ -65,7 +65,7 @@ export function EventAdminList() {
         <p role='status'>행사를 불러오는 중입니다.</p>
       ) : (
         <>
-          <TableCard anno='event-manage:1-1'>
+          <TableCard data-anno='event-manage:1-1'>
             <thead>
               <tr>
                 <th>행사</th>
