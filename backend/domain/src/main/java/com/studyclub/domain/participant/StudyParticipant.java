@@ -15,6 +15,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -41,6 +42,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StudyParticipant extends BaseEntity {
 
+    /** 스터디가 종료(ENDED)될 때 완료로 넘어가는 상태. */
+    public static final Set<ParticipantStatus> COMPLETABLE_STATUSES =
+            Set.of(ParticipantStatus.ACTIVE);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -66,7 +71,7 @@ public class StudyParticipant extends BaseEntity {
     private Instant joinedAt;
 
     /**
-     * 참여가 끝난 시각 — WITHDRAWN·DELETED 일 때만 값이 있다. ACTIVE/PAUSED/COMPLETED 동안은 null.
+     * 참여가 끝난 시각 — WITHDRAWN·DELETED 일 때만 값이 있다. ACTIVE/COMPLETED 동안은 null.
      *
      * <p>출석률 집계(AttendanceRateCalculator)가 이 시각까지의 회차만 분모에 넣는다 — 그 이후 회차를 결석(0점)으로 깔면 "하차"와 "결석"이라는
      * 서로 다른 사실이 같은 숫자로 섞인다(specs/user-leave/spec.md).
@@ -140,10 +145,37 @@ public class StudyParticipant extends BaseEntity {
         if (status == ParticipantStatus.WITHDRAWN) {
             return false;
         }
-        if (status != ParticipantStatus.ACTIVE && status != ParticipantStatus.PAUSED) {
+        if (status != ParticipantStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.PARTICIPANT_NOT_ACTIVE);
         }
         markWithdrawn(now);
+        return true;
+    }
+
+    /**
+     * 참여 중단 취소 — 캡틴이 출석부에서 {@code WITHDRAWN} 행을 되살린다 (specs/club-cohort/spec.md {@code
+     * undoWithdrawals[]}). 클럽 기수 전용. {@code WITHDRAWN} 이 아닌 행에 호출하면 호출 전에 검사해야 한다.
+     *
+     * <p>{@code leftAt} 을 비워 AttendanceRateCalculator 가 이 행을 다시 분모에 포함하도록 한다.
+     */
+    public void undoWithdrawal() {
+        this.status = ParticipantStatus.ACTIVE;
+        this.leftAt = null;
+    }
+
+    /**
+     * 완료 — 종료(ENDED)된 스터디의 명부 행을 {@code COMPLETED} 로 바꾼다 (specs/study-participant/spec.md 「완료」).
+     * 스터디가 종료됐는지는 부르는 서비스가 스터디 행을 잠그고 확인한다. {@link #COMPLETABLE_STATUSES} 밖의 행은 그대로 둔다 — 중단 · 탈퇴한
+     * 사람은 완료가 아니고, 이미 완료한 행을 다시 바꾸면 완료 이벤트가 두 번 난다. {@code leftAt} 은 비워 둔다 — 출석률 분모를 스터디 끝까지 그대로
+     * 센다. 완료가 곧 완주라 출석으로 따로 판정하지 않는다.
+     *
+     * @return 이번에 바뀌었으면 true
+     */
+    public boolean complete() {
+        if (!COMPLETABLE_STATUSES.contains(status)) {
+            return false;
+        }
+        this.status = ParticipantStatus.COMPLETED;
         return true;
     }
 
@@ -162,12 +194,12 @@ public class StudyParticipant extends BaseEntity {
         }
     }
 
-    /** 스터디 역할을 바꾼다. ACTIVE·PAUSED 상태 검증은 서비스 레이어에서 한다. */
+    /** 스터디 역할을 바꾼다. ACTIVE 상태 검증은 서비스 레이어에서 한다. */
     public void changeRole(ParticipantRole role) {
         this.participantRole = role;
     }
 
-    /** 소속 반을 옮긴다. ACTIVE·PAUSED 상태 검증·부수효과(발표자 정리·출석 생성)는 서비스 레이어에서 한다. */
+    /** 소속 반을 옮긴다. ACTIVE 상태 검증·부수효과(발표자 정리·출석 생성)는 서비스 레이어에서 한다. */
     public void changeGroup(Long newGroupId) {
         this.studyGroupId = newGroupId;
     }

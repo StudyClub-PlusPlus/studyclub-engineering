@@ -58,7 +58,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
       "category": "BACKEND",
       "studyKind": "STUDY",
       "startAt": "2026-09-01T00:00:00Z",
-      "endAt": "2026-11-10T00:00:00Z",
+      "endAt": "2026-11-10T15:00:00Z",
       "relation": "ONGOING",
       "participantStatus": "ACTIVE",
       "participantRole": "LEADER",
@@ -100,7 +100,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 | items[].startAt | String (ISO 8601 UTC) | Y | `relation` 판정 기준 | STUDY.START_AT |
 | items[].endAt | String (ISO 8601 UTC) | Y | | STUDY.END_AT |
 | items[].relation | String | N | 나와의 관계 — 탭·배지. 아래 표 | 계산: `participantStatus` + `startAt` |
-| items[].participantStatus | String | Y | `ACTIVE` / `PAUSED` / `WITHDRAWN` / `COMPLETED` | STUDY_PARTICIPANT.STATUS |
+| items[].participantStatus | String | Y | `ACTIVE` / `WITHDRAWN` / `COMPLETED` | STUDY_PARTICIPANT.STATUS |
 | items[].participantRole | String | Y | `MEMBER` / `LEADER`. 네비게이터 배지·스터디 관리 버튼 | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | items[].captain | Boolean | N | 내가 이 스터디의 **담당 캡틴**(처음엔 스터디를 생성한 캡틴, 백오피스에서 바뀔 수 있다)이면 true — 「캡틴」 배지. 스터디 관리 버튼을 받고, 누르면 백오피스 스터디 상세로 간다. 다른 캡틴(ADMIN)이 신청해 참여한 스터디는 false(크루) | 계산: `STUDY.OWNER_CAPTAIN_ID = 나` |
 | items[].discordChannelUrl | String | Y | `relation = WITHDRAWN` 이면 **항상 null** | STUDY.DISCORD_CHANNEL_URL |
@@ -113,7 +113,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 | items[].meetings[].startAt | String (ISO 8601 UTC) | Y | 실제 시작 | STUDY_MEETING.START_AT |
 | items[].meetings[].endAt | String (ISO 8601 UTC) | Y | 실제 종료 | STUDY_MEETING.END_AT |
 | items[].meetings[].attendanceStatus | String | Y | `PRESENT` / `LATE` / `EXCUSED` / `ABSENT`. 출석 행이 없으면 null. **시작 전 회차**(`startAt` null 이고 `scheduledAt` > now)의 `ABSENT` 도 null — 회차를 만들 때 참여자 전원에게 기본으로 들어가는 값이라 화면에 결석으로 그리지 않는다. 시작 전이라도 `EXCUSED` 는 그대로 준다(사전 휴가 배지) | STUDY_ATTENDANCE.STATUS (내 계정) |
-| items[].meetings[].countedInRate | Boolean | N | 이 회차가 `attendanceRate` 분모에 들어갔는지. `scheduledAt` 이 지금 반에 들어온 시각(`JOINED_AT`, 반을 옮겼으면 그 뒤 가장 늦은 이동 시각 — [share 11-19](../../docs/share/2026-11-19-group-move-log.md)) 이상이고 상한(`ACTIVE`/`PAUSED`/`COMPLETED` 는 now, `WITHDRAWN`·`DELETED` 는 떠난 시각 `LEFT_AT`) 이하일 때 true — 하차 이전 회차는 그대로 집계에 남고 이후 회차만 제외한다([user-leave spec](../user-leave/spec.md) "WITHDRAWN·DELETED", 2026-10-01). 편입 전 회차는 격자에는 보이지만 false | 계산: `AttendanceRateCalculator.countsToward` 와 같은 조건 |
+| items[].meetings[].countedInRate | Boolean | N | 이 회차가 `attendanceRate` 분모에 들어갔는지. `scheduledAt` 이 지금 반에 들어온 시각(`JOINED_AT`, 반을 옮겼으면 그 뒤 가장 늦은 이동 시각 — [share 11-19](../../docs/share/2026-11-19-group-move-log.md)) 이상이고 상한(`ACTIVE`/`COMPLETED` 는 now, `WITHDRAWN`·`DELETED` 는 떠난 시각 `LEFT_AT`) 이하일 때 true — 하차 이전 회차는 그대로 집계에 남고 이후 회차만 제외한다([user-leave spec](../user-leave/spec.md) "WITHDRAWN·DELETED", 2026-10-01). 편입 전 회차는 격자에는 보이지만 false | 계산: `AttendanceRateCalculator.countsToward` 와 같은 조건 |
 
 #### relation — 나와의 관계
 
@@ -124,13 +124,11 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 | `COMPLETED` | 명부 `COMPLETED` | 참여 종료 | 완주 |
 | `WITHDRAWN` | 명부 `WITHDRAWN` | 참여 종료 | 참여 종료 |
 
-`PAUSED` 는 아래 미확정. 확정 전까지 `ACTIVE` 와 같이 날짜로 `UPCOMING`/`ONGOING` 을 준다.
-
 #### 담당 캡틴
 
 담당 캡틴은 저절로 참여하지 않는다. 참여하려면 크루처럼 신청한다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) (→ [share 10-14](../../docs/share/2026-10-14-class-title-and-captain-applies.md)).
 
-- **신청했다** — 명부 행이 있다. 크루 카드와 똑같이 채우고 `captain` 만 true 다. 출석률·완주도 크루와 같다
+- **신청했다** — 명부 행이 있다. 크루 카드와 똑같이 채우고 `captain` 만 true 다. 출석률·완료 여부도 크루와 같다
 - **신청하지 않았다** — 명부 행이 없어 카드도 없다. 운영은 백오피스 스터디 관리에서 한다
 
 #### 화면이 응답에서 계산하는 것
@@ -144,7 +142,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 - 완주 점수판 `n/m`: `countedInRate = true` 인 회차 중 `attendanceStatus ∈ {PRESENT, LATE}` 개수 / `EXCUSED` 가 아닌 개수. 출석률과 같은 회차 집합을 본다. 반을 옮겼으면 옛 반 구간의 회차도 더한다 — 출석률과 같은 합산 (share 11-19). [NEEDS CLARIFICATION] 회차 격자(`meetings[]`)에 옛 반 회차를 함께 그릴지는 미정 — 지금은 지금 반 회차만
 - 참석 버튼 활성: `scheduledAt − 30분` ≤ now ≤ 회차 종료 기준
 - 회고 탭 점: `GET /api/me/studies/{studyId}/retros/status` 응답에서 한 회차라도 `retroOpen === true && retroMine === false` 이면 「회고」 탭 옆에 점을 표시한다. `retroOpen`·`retroMine` 이 `null` 인 회차(킥오프)는 무시한다
-- 디스코드 아이콘: `COMPLETED` 면 채널 URL 과 무관하게 클럽 초대 링크(완주 뒤 채널은 닫힌다 — 프로토 `joined.ts` `discordUrl`). `UPCOMING`·`ONGOING` 은 `discordChannelUrl`, null 이면 클럽 초대 링크
+- 디스코드 아이콘: `COMPLETED` 면 채널 URL 과 무관하게 클럽 초대 링크(완료 뒤 채널은 닫힌다 — 프로토 `joined.ts` `discordUrl`). `UPCOMING`·`ONGOING` 은 `discordChannelUrl`, null 이면 클럽 초대 링크
 
 ### Error Responses
 
@@ -182,7 +180,6 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 ### 미확정
 
 - 출석률에서 휴가(`EXCUSED`)는 **분모에서 뺀다**, 출석 행이 없는 회차도 세지 않는다 — PRD §4-8 기준 (2026-10-24 기획 결정. 전에는 #146 이 휴가를 출석과 같이 1.0 으로 셌다). 휴가 신청 자체는 MVP 이후(디스코드 09-08)라 `EXCUSED` 는 반장 정정으로만 생긴다
-- [NEEDS CLARIFICATION] 명부 `PAUSED` 의 탭·배지 (PRD §4 미확정과 같음)
 - [NEEDS CLARIFICATION] 클럽 디스코드 초대(로비) URL 은 지금 프론트 mock `site.discord_invite`(`frontend/packages/mock/src/index.ts`)에 있다. 서버 설정으로 옮길지만 미정 — 옮기기 전까지 이 응답에 넣지 않는다
 - [NEEDS CLARIFICATION] 회차 예정 길이. 컬럼이 없어 120분으로 본다(프로토 가정). 반·스터디마다 다르면 예정 종료 컬럼이 필요하다
 - 공개 상세 `GET /api/studies/{id}` 도 같은 규칙으로 막았다 — 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 `discordChannelUrl`·`driveUrl` 을 채운다 ([docs/share/2026-09-30-study-detail-private-urls.md](../../docs/share/2026-09-30-study-detail-private-urls.md))

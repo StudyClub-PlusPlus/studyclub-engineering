@@ -39,7 +39,7 @@ const participants: ParticipantsResponse = {
   groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false }],
   participants: [
     participant(1, '김크루', 'ACTIVE'),
-    participant(2, '이크루', 'PAUSED'),
+    participant(2, '이크루', 'ACTIVE'),
     participant(3, '박중단', 'WITHDRAWN'),
   ],
 };
@@ -271,7 +271,7 @@ describe('일정 탭', () => {
     expect(within(dialog).getByRole('textbox', { name: /일자/ })).toHaveValue('2020-01-01');
   });
 
-  it('발표자는 참여 명단의 활동 · 휴식 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
+  it('발표자는 참여 명단의 참여 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
     const { onDirtyChange } = mount();
     await setTimeAndAddMeetings();
 

@@ -10,15 +10,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import signal
-from typing import Iterator
+from typing import Iterator, Sequence
 
 import uvicorn
 from discord.ext import commands
 
 from app.api.server import create_app
 from app.bot.client import create_bot
-from app.config import Settings, load_settings
+from app.config import Settings, load_settings, set_config
+from app.config_store import ConfigStore, EnvChange
 
 logger = logging.getLogger("app")
 
@@ -88,7 +90,7 @@ async def stop_on_signal(server: uvicorn.Server, bot: commands.Bot | None) -> No
         await bot.close()
 
 
-async def run(settings: Settings) -> None:
+async def run(settings: Settings, env_changes: Sequence[EnvChange] = ()) -> None:
     """Run both services. A signal drains both and returns; if either one
     fails or is cancelled, the TaskGroup cancels the others and waits for them
     to shut down before re-raising.
@@ -97,7 +99,7 @@ async def run(settings: Settings) -> None:
     and the signal watcher and keeps serving.
     """
     token = settings.discord_token
-    bot = create_bot(settings) if token is not None else None
+    bot = create_bot(settings, env_changes) if token is not None else None
     if bot is None:
         logger.warning("DISCORD_TOKEN is not set - running the API only, Discord bot disabled")
     if settings.api_key is None:
@@ -122,12 +124,34 @@ async def run(settings: Settings) -> None:
     logger.info("shutdown complete")
 
 
+def apply_config_store(settings: Settings, store: ConfigStore) -> list[EnvChange]:
+    """Sync the stored DISCORD_CONFIG_* values with ``.env`` and run on the stored ones.
+
+    ``.env`` is already in the process environment by now -- ``load_settings``
+    loaded it locally, and in the container ``env_file`` put it there -- so the
+    environment is what the stored defaults are compared against.
+    """
+    changes = store.sync_with_env(os.environ)
+    for name, entry in store.rows().items():
+        set_config(settings, name, entry.value)
+    for change in changes:
+        logger.warning(
+            "%s: .env changed %r -> %r, now running with %r",
+            change.name,
+            change.old_default,
+            change.new_default,
+            change.value,
+        )
+    return changes
+
+
 def main() -> None:
     """Load settings, configure logging, and start both services."""
     settings = load_settings()
     logging.basicConfig(level=settings.log_level.upper())
+    env_changes = apply_config_store(settings, ConfigStore(settings.db_path))
     logger.info("starting api on %s:%s and discord bot", settings.api_host, settings.api_port)
-    asyncio.run(run(settings))
+    asyncio.run(run(settings, env_changes))
 
 
 if __name__ == "__main__":

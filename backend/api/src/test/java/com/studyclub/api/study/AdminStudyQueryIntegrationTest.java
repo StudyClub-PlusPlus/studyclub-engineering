@@ -127,30 +127,51 @@ class AdminStudyQueryIntegrationTest {
     }
 
     @Test
-    @DisplayName("SQL 모집 필터는 공통 엔티티의 상태·마감 경계·정원 판정과 일치한다")
+    @DisplayName("SQL 모집 필터는 공통 엔티티의 상태·종료·마감 경계·정원 판정과 일치한다")
     void recruitmentMatchesDomain() {
         List<Long> recruiting = new ArrayList<>();
         List<Long> notRecruiting = new ArrayList<>();
         List<Long> closedOpen = new ArrayList<>();
+        // 상태 필터 OPEN 은 날짜까지 읽은 상태(statusAsOf)로 거른다 — END_AT 이 지난 OPEN 은 ENDED 로 빠진다
+        List<Long> closedOpenAsOf = new ArrayList<>();
         long id = 1;
         for (StudyStatus status : StudyStatus.values()) {
             for (Instant deadline :
                     new Instant[] {null, AS_OF.minusSeconds(1), AS_OF, AS_OF.plusSeconds(1)}) {
                 for (Integer capacity : new Integer[] {null, 1, 2}) {
-                    study(id, "상태 " + id, "", status, null);
-                    recruitment(id, id, deadline, capacity);
-                    // 정원 판정은 명부 기준 (결정 D4-A) — 1명 ACTIVE 참여자 삽입
-                    group(id, id);
-                    participant(id, id, id, "ACTIVE");
-                    RecruitStatus expected =
-                            Study.builder()
-                                    .status(status)
-                                    .build()
-                                    .recruitStatus(1, deadline, capacity, AS_OF);
-                    if (expected == RecruitStatus.RECRUITING) recruiting.add(id);
-                    else notRecruiting.add(id);
-                    if (expected == RecruitStatus.RECRUIT_CLOSED) closedOpen.add(id);
-                    id++;
+                    // 종료는 OPEN 의 모집 판정만 바꾼다. 다른 상태까지 곱하면 한 쪽(100건)을 넘는다
+                    Instant[] endAts =
+                            status == StudyStatus.OPEN
+                                    ? new Instant[] {null, AS_OF, AS_OF.plusSeconds(1)}
+                                    : new Instant[] {null};
+                    for (Instant endAt : endAts) {
+                        study(id, "상태 " + id, "", status, null);
+                        jdbc.update(
+                                "UPDATE STUDY SET END_AT=? WHERE ID=?",
+                                endAt == null ? null : Timestamp.from(endAt),
+                                id);
+                        recruitment(id, id, deadline, capacity);
+                        // 정원 판정은 명부 기준 (결정 D4-A) — 1명 ACTIVE 참여자 삽입
+                        group(id, id);
+                        participant(id, id, id, "ACTIVE");
+                        RecruitStatus expected =
+                                Study.builder()
+                                        .status(status)
+                                        .endAt(endAt)
+                                        .build()
+                                        .recruitStatus(1, deadline, capacity, AS_OF);
+                        if (expected == RecruitStatus.RECRUITING) recruiting.add(id);
+                        else notRecruiting.add(id);
+                        if (expected == RecruitStatus.RECRUIT_CLOSED) closedOpen.add(id);
+                        if (expected == RecruitStatus.RECRUIT_CLOSED
+                                && Study.builder()
+                                                .status(status)
+                                                .endAt(endAt)
+                                                .build()
+                                                .statusAsOf(AS_OF)
+                                        == StudyStatus.OPEN) closedOpenAsOf.add(id);
+                        id++;
+                    }
                 }
             }
         }
@@ -166,7 +187,7 @@ class AdminStudyQueryIntegrationTest {
                                         null,
                                         null,
                                         StudyStatus.OPEN)))
-                .containsExactlyInAnyOrderElementsOf(closedOpen);
+                .containsExactlyInAnyOrderElementsOf(closedOpenAsOf);
         var legacy =
                 new BackofficeStudyListFilter(
                         StudyCategory.OTHER,
@@ -458,7 +479,7 @@ class AdminStudyQueryIntegrationTest {
                 Timestamp.from(AS_OF));
     }
 
-    /** status: ACTIVE | WITHDRAWN | PAUSED — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
+    /** status: ACTIVE | WITHDRAWN — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
     private void participant(long id, long studyId, long groupId, String status) {
         jdbc.update(
                 "INSERT INTO STUDY_PARTICIPANT"

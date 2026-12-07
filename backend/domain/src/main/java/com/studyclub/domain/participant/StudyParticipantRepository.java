@@ -31,6 +31,31 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
                     + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE")
     List<StudyParticipant> findActiveInOngoingStudies(@Param("asOf") Instant asOf);
 
+    /**
+     * 완료 전환 후보, ID 오름차순 — 종료일이 지났는데 아직 종료(ENDED)로 저장되지 않은 공개 스터디({@code Study#endIfDue})와, 이미 ENDED
+     * 인데 완료로 넘어갈 행이 남은 스터디. 운영 종료(CLOSED) · 작성 중(DRAFT)은 들지 않는다.
+     */
+    @Query(
+            "SELECT s.id FROM Study s"
+                    + " WHERE (s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
+                    + " com.studyclub.domain.study.StudyStatus.ONGOING)"
+                    + " AND s.endAt IS NOT NULL AND s.endAt <= :asOf)"
+                    + " OR (s.status = com.studyclub.domain.study.StudyStatus.ENDED"
+                    + " AND EXISTS (SELECT p.id FROM StudyParticipant p"
+                    + " WHERE p.studyId = s.id AND p.status IN :statuses))"
+                    + " ORDER BY s.id")
+    List<Long> findStudyIdsToComplete(
+            @Param("asOf") Instant asOf, @Param("statuses") Collection<ParticipantStatus> statuses);
+
+    /** 완료 전환 — 스터디 행을 잠근 뒤 바꿀 행을 잠그고 최신 값으로 읽는다. 같은 때 커밋된 참여 중단 · 회원 탈퇴를 덮어쓰지 않는다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "SELECT p FROM StudyParticipant p"
+                    + " WHERE p.studyId = :studyId AND p.status IN :statuses ORDER BY p.id")
+    List<StudyParticipant> findByStudyIdAndStatusInForUpdate(
+            @Param("studyId") Long studyId,
+            @Param("statuses") Collection<ParticipantStatus> statuses);
+
     void deleteByStudyId(Long studyId);
 
     /** 내 스터디 목록(MyStudyQueryService)과 회원 탈퇴 익명화(AccountDeletionService) 공용 조회. */
@@ -133,16 +158,31 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
             @Param("roles") Collection<ParticipantRole> roles);
 
     /**
-     * 웹 기준 navigator 의 디스코드 ID — 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 명부가 LEADER · (ACTIVE ·
-     * PAUSED)이고 디스코드를 연동한 계정. navigator role 은 길드에 하나라 「다른 진행 중 스터디에서 활성 LEADER 면 떼지 않는다」(DSC-08)와
-     * 같은 식이다 (specs/discord-role-sync/spec.md).
+     * 목록에 보이는 인원 — 정원 역할 중 참여 중(ACTIVE)과 완료(COMPLETED). 끝난 스터디의 크루는 완료로 넘어가므로 ACTIVE 만 세면 0명이 된다.
+     * 모집 판정에는 쓰지 않는다 — 정원은 {@link #countCapacityHoldersByStudyIds} (결정 D4-A).
+     */
+    @Query(
+            "SELECT participant.studyId, COUNT(participant) FROM StudyParticipant participant "
+                    + "WHERE participant.studyId IN :studyIds "
+                    + "AND participant.status IN ("
+                    + "com.studyclub.domain.participant.ParticipantStatus.ACTIVE, "
+                    + "com.studyclub.domain.participant.ParticipantStatus.COMPLETED) "
+                    + "AND participant.participantRole IN :roles "
+                    + "GROUP BY participant.studyId")
+    List<Object[]> countCrewByStudyIds(
+            @Param("studyIds") Collection<Long> studyIds,
+            @Param("roles") Collection<ParticipantRole> roles);
+
+    /**
+     * 웹 기준 navigator 의 디스코드 ID — 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 명부가 LEADER · ACTIVE 이고
+     * 디스코드를 연동한 계정. navigator role 은 길드에 하나라 「다른 진행 중 스터디에서 활성 LEADER 면 떼지 않는다」(DSC-08)와 같은 식이다
+     * (specs/discord-role-sync/spec.md).
      */
     @Query(
             "SELECT DISTINCT a.discordId FROM StudyParticipant p, Study s, Account a"
                     + " WHERE p.studyId = s.id AND p.accountId = a.id"
                     + " AND p.participantRole = com.studyclub.domain.participant.ParticipantRole.LEADER"
-                    + " AND p.status IN (com.studyclub.domain.participant.ParticipantStatus.ACTIVE,"
-                    + " com.studyclub.domain.participant.ParticipantStatus.PAUSED)"
+                    + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE"
                     + " AND s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
                     + " com.studyclub.domain.study.StudyStatus.ONGOING)"
                     + " AND NOT "
@@ -151,17 +191,16 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
     List<String> findNavigatorDiscordIds(@Param("asOf") Instant asOf);
 
     /**
-     * 이 계정이 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 LEADER · (ACTIVE · PAUSED) 인지 — navigator
-     * role 보유 판정용. navigator role 은 길드에 하나라, 스터디 하나에서 LEADER 가 아니어도 다른 진행 중 스터디에서 LEADER 면 role 을
-     * 유지한다 (DSC-08 · DSC-09, specs/discord-study-link/spec.md).
+     * 이 계정이 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 LEADER · ACTIVE 인지 — navigator role 보유 판정용.
+     * navigator role 은 길드에 하나라, 스터디 하나에서 LEADER 가 아니어도 다른 진행 중 스터디에서 LEADER 면 role 을 유지한다 (DSC-08 ·
+     * DSC-09, specs/discord-study-link/spec.md).
      */
     @Query(
             "SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END"
                     + " FROM StudyParticipant p, Study s"
                     + " WHERE p.studyId = s.id AND p.accountId = :accountId"
                     + " AND p.participantRole = com.studyclub.domain.participant.ParticipantRole.LEADER"
-                    + " AND p.status IN (com.studyclub.domain.participant.ParticipantStatus.ACTIVE,"
-                    + " com.studyclub.domain.participant.ParticipantStatus.PAUSED)"
+                    + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE"
                     + " AND s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
                     + " com.studyclub.domain.study.StudyStatus.ONGOING)"
                     + " AND NOT "

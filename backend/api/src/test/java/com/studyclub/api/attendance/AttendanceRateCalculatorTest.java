@@ -137,19 +137,6 @@ class AttendanceRateCalculatorTest {
         }
 
         @Test
-        @DisplayName("참가자_상태_PAUSED_도_출석률_계산_대상이다")
-        void 참가자_상태_PAUSED_도_출석률_계산_대상이다() {
-            var participant = participant(ParticipantStatus.PAUSED);
-            var meeting = pastMeeting(1L);
-
-            double[] result =
-                    AttendanceRateCalculator.components(
-                            participant, List.of(meeting), checked(meeting), NOW);
-
-            assertThat(result[1]).isEqualTo(1);
-        }
-
-        @Test
         @DisplayName("미래_미팅은_분모에_포함되지_않는다")
         void 미래_미팅은_분모에_포함되지_않는다() {
             var participant = participant(ParticipantStatus.ACTIVE);

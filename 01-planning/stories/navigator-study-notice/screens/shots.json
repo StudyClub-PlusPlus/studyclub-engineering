@@ -1,0 +1,12 @@
+{
+  "shots": [
+    {
+      "story": "navigator-study-notice",
+      "name": "notice-recipients",
+      "title": "받는 사람: 이 반의 참여 중 멤버가 처음부터 모두 골라져 있고, 전체 선택으로 한 번에 켜고 끈다",
+      "path": "/proto/core/ko/my/joined/1/schedule/notice",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"notice:2\"]"
+    }
+  ]
+}

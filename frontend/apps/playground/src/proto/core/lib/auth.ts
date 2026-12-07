@@ -8,6 +8,7 @@ export const PLATFORM = 'CORE';
 export const ACCESS_COOKIE = `${STORAGE_PREFIX}access_token`;
 export const REFRESH_COOKIE = `${STORAGE_PREFIX}refresh_token`;
 const USER_KEY = `${STORAGE_PREFIX}user`;
+export const SESSION_CHANGE = 'sc-session-change';
 
 export type SessionUser = {
   id: number;
@@ -52,11 +53,13 @@ export function getUser(): SessionUser | null {
 export function setUser(user: SessionUser): void {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+  window.dispatchEvent(new Event(SESSION_CHANGE));
 }
 
 export function clearSession(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(USER_KEY);
+  window.dispatchEvent(new Event(SESSION_CHANGE));
 }
 
 /** 로그아웃 — localStorage 유저 제거 + 서버 라우트로 httpOnly 쿠키 제거. */

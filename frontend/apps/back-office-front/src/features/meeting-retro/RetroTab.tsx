@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { Badge, FilterChip, cx } from '@studyclub/ui';
-import { ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 import {
   RETRO_SECTIONS,
@@ -178,13 +178,13 @@ function QuestionCard({
         {entries.map((e) => (
           <li
             key={e.retroId}
-            className='grid grid-cols-[7rem_1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0'
+            className='grid grid-cols-[1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0'
           >
-            <span className='truncate type-label-sm text-fg-secondary'>{e.authorName}</span>
+            {/* 회고는 익명이다 — 이름 없이 답만 */}
             <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>{e.answer}</span>
             <span
               className='tnum inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-2 px-3 type-label-lg text-fg-secondary'
-              aria-label={`${e.authorName}의 ${section.label}에 받은 공감 ${e.likes}개`}
+              aria-label={`이 ${section.label} 답이 받은 공감 ${e.likes}개`}
             >
               <ThumbsUp size={14} aria-hidden /> {e.likes}
             </span>
@@ -197,16 +197,38 @@ function QuestionCard({
 
 function WritingStatusPanel({ status }: { status: WritingStatus }) {
   return (
-    <aside className='h-fit rounded-card border border-border bg-surface-raised p-4 shadow-sm' aria-label='작성 현황'>
-      <p className='type-label-lg text-fg'>작성 현황</p>
-      <ul className='mt-2'>
+    <details
+      className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
+      aria-label='작성 현황'
+    >
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      <summary
+        tabIndex={0}
+        className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
+      >
+        <span className='type-label-lg text-fg'>
+          작성 현황{' '}
+          <span className='tnum type-label-sm text-fg-muted'>
+            {status.written}/{status.targets}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className='shrink-0 text-fg-muted group-open:rotate-180 motion-safe:transition-transform'
+        />
+      </summary>
+      <ul className='px-4 pb-2'>
         {status.rows.map((r) => (
-          <li key={r.participantId} className='flex items-center justify-between gap-2 border-t border-border py-2 type-body-sm'>
+          <li
+            key={r.participantId}
+            className='flex items-center justify-between gap-2 border-t border-border py-2 type-body-sm'
+          >
             <span className='min-w-0 truncate'>{r.name}</span>
             <Badge tone={r.wrote ? 'present' : 'neutral'}>{r.wrote ? '작성' : '미작성'}</Badge>
           </li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }

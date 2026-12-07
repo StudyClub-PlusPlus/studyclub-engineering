@@ -1,5 +1,6 @@
 import type { StudyClass } from '@console/lib/classes';
 import { ruleFromMeetings, type StudyTz } from '@console/lib/schedule';
+import { previewStudyGroupName } from '@studyclub/mock';
 import type { AttendanceStatus, Study, StudyCrewData, StudyMeeting } from '@studyclub/types';
 
 /**
@@ -18,9 +19,6 @@ type ExtraClass = {
   time: string;
   tz: StudyTz;
 };
-
-/** 처음 반(기본반)의 제목. 사용자 사이트 분반 mock 과 같은 이름을 쓴다 — 캡틴이 기본반 이름을 바꾼 상태. 없으면 「기본반」. */
-const FIRST_TITLES: Record<string, string> = { 'ddia-2nd': '수요일반', 'ai-paper-study': '목요일반' };
 
 const EXTRA_CLASSES: Record<string, ExtraClass[]> = {
   'ddia-2nd': [
@@ -63,7 +61,7 @@ export function seedClasses(
 ): SeededClasses {
   const first: StudyClass = {
     id: firstId,
-    title: FIRST_TITLES[study.id] ?? '기본반',
+    title: previewStudyGroupName(study.id)?.ko ?? '기본반',
     rule: ruleFromMeetings(study, initial.meetings),
   };
   const extras = EXTRA_CLASSES[study.id] ?? [];

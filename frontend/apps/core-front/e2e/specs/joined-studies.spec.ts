@@ -4,7 +4,11 @@ import { expect, test } from '@playwright/test';
 const DAY = 24 * 60 * 60 * 1000;
 const at = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
 
-/** GET /api/me/studies 고정 응답 — 참여중 1건 · 완주 1건. 백엔드 없이 화면을 본다. */
+/**
+ * GET /api/me/studies 고정 응답 — 참여중 1건 · 완주 1건 · 참여 중단 1건.
+ * e2e 서버(next dev)는 MSW 서비스 워커를 켜고, page.route 는 서비스 워커가 받은 요청을 가로채지 못한다.
+ * 그래서 화면은 이 고정 응답이 아니라 @studyclub/mock 시드를 그린다. 단언은 제목이 아니라 배지 · 문구로 쓴다.
+ */
 const MY_STUDIES = {
   items: [
     {
@@ -54,6 +58,22 @@ const MY_STUDIES = {
         attendanceStatus: i === 0 ? 'PRESENT' : 'ABSENT',
         countedInRate: true,
       })),
+    },
+    {
+      studyId: 103,
+      title: 'E2E 참여 중단 스터디',
+      category: 'BACKEND',
+      studyKind: 'STUDY',
+      startAt: at(-60),
+      endAt: at(14),
+      relation: 'WITHDRAWN',
+      participantStatus: 'WITHDRAWN',
+      participantRole: 'MEMBER',
+      captain: false,
+      discordChannelUrl: null,
+      driveUrl: null,
+      attendanceRate: null,
+      meetings: [],
     },
   ],
 };
@@ -157,6 +177,17 @@ test.describe('내 스터디 (crew-joined-studies) — 기본 화면 및 인터�
 
     // 완주 점수판("완주를 축하합니다!") 노출 확인
     await expect(page.getByText(/완주를 축하합니다!/).first()).toBeVisible();
+    // 참여 종료 탭은 완주 카드를 모두 참여 중단(「종료」 배지) 카드보다 먼저 둔다
+    const endedCards = page.getByRole('listitem').filter({ hasText: /완주|종료/ });
+    const kinds: string[] = [];
+    for (let i = 0; i < (await endedCards.count()); i++) {
+      const card = endedCards.nth(i);
+      if ((await card.getByText('완주를 축하합니다!').count()) > 0) kinds.push('completed');
+      else if ((await card.getByText('종료', { exact: true }).count()) > 0) kinds.push('withdrawn');
+    }
+    expect(kinds).toContain('completed');
+    expect(kinds).toContain('withdrawn');
+    expect(kinds.lastIndexOf('completed')).toBeLessThan(kinds.indexOf('withdrawn'));
 
     // 3. 전체 탭
     await page.getByRole('tab', { name: '전체' }).click();

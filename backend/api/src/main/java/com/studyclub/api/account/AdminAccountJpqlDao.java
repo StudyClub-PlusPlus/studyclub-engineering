@@ -30,8 +30,7 @@ import org.springframework.stereotype.Repository;
 class AdminAccountJpqlDao implements AdminAccountDao {
 
     /** 「참여 중」 = 명부 행 상태. 하차·완주·탈퇴는 지난 일이라 세지 않는다. 참여 역할은 가리지 않는다 (담당 캡틴의 MEMBER 행도 센다). */
-    static final List<ParticipantStatus> ACTIVE_STATUSES =
-            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    static final List<ParticipantStatus> ACTIVE_STATUSES = List.of(ParticipantStatus.ACTIVE);
 
     /**
      * 「담당」 = 스터디를 맡은 역할 — 네비게이터(LEADER) 하나다. 부반장(CO_LEADER)은 2026-10-09 에 없앴다 (POL-0001,

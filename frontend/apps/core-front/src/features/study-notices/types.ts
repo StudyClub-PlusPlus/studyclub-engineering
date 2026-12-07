@@ -1,5 +1,5 @@
 export type NoticeChannel = 'EMAIL' | 'DISCORD';
-export type NoticeParticipantStatus = 'ACTIVE' | 'PAUSED';
+export type NoticeParticipantStatus = 'ACTIVE';
 export type DiscordSkipReason = 'BOT_NOT_CONFIGURED' | 'NO_DISCORD_CHANNEL' | 'SENDER_NOT_LINKED' | 'NO_TEXT_CHANNEL';
 export type DiscordStatus = 'NOT_REQUESTED' | 'PENDING' | 'SENT' | 'SKIPPED' | 'FAILED';
 /** 끝난 스터디(`STUDY_ENDED`)가 가장 먼저, 그다음 쿨다운, 하루 한도. */

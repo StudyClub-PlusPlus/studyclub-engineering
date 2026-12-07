@@ -66,7 +66,7 @@ test('시연 데이터는 캡틴에게도 같은 기준을 적용하고 대표 �
   assert.equal(consoleUsers.find((user) => user.id === 'alex')?.status, 'active');
   assert.equal(consoleUsers.find((user) => user.id === 'robin')?.status, 'dormant');
   const examples = consoleUsers.filter((user) => user.id.startsWith('activity-demo-'));
-  assert.equal(examples.length, 10);
+  assert.equal(examples.length, 9);
   assert.deepEqual(
     examples
       .filter((user) => user.status === 'dormant')

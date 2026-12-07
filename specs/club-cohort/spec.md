@@ -21,7 +21,7 @@
 | POST | /api/admin/studies/{studyId}/next-cohort | 다음 달 기수 만들기 — 복사 · 이어서 참여 · 미공개. **클럽 기수를 이어서 만드는 유일한 API** | O (ADMIN) | 스펙작성중 |
 | POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다 | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
-| GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `reinstatements[]` 추가 |
+| GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
@@ -41,8 +41,11 @@
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 
 - 클럽 기수는 네비게이터 첫 미팅 등록 · 종료 처리를 기다리지 않는다
-- `COHORT_MONTH` 1일 0시: `OPEN → ONGOING`
-- 다음 달 1일 0시: `ONGOING → ENDED` · 참여자 `ACTIVE → COMPLETED`
+- `COHORT_MONTH` 1일 0시: 진행 중이 된다. 저장된 상태는 `OPEN` 그대로이고, 진행 중은 `START_AT` 경과로 읽는다 ([study-meeting](../study-meeting/spec.md) 결정 5)
+- 다음 달 1일 0시: 기수를 `ENDED` 로 저장하고 참여자 `ACTIVE` 를 `COMPLETED` 로 바꾼다
+  - 참여자 전환은 **스터디와 같은 공통 전환**이 맡는다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed), 2026-12-05). `END_AT` 이 지나면 1분 안에 기수를 `ENDED` 로 저장하고, 같은 트랜잭션에서 명부의 `ACTIVE` 행을 `COMPLETED` 로 바꾸며 행마다 `study_participant.completed` 를 낸다. 클럽 전용 배치를 따로 두지 않는다
+  - 그래서 클럽 기수의 **`END_AT` 은 다음 달 1일 0시(KST)** 여야 한다. 말일 0시로 두면 마지막 날 하루 일찍 완료로 넘어간다
+  - 기수를 `ENDED` 로 저장하는 일도 이 공통 전환이 한다 (2026-12-05). 그래서 기수 상태를 바꾸는 클럽 전용 배치(ST-021)는 따로 두지 않아도 된다
 - 클럽 기수에는 `CLOSED` 전이가 없다 — 디스코드 채널을 다음 기수가 이어 쓴다
 
 ---
@@ -62,16 +65,16 @@
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이번 기수 `ACTIVE` 참여자 수 이상 |
+| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이어서 참여할 사람 수(이번 기수 `ACTIVE` · `COMPLETED`) 이상 |
 
-이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` 참여자 전원이다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다.
+이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` · `COMPLETED` 참여자 전원이다. 이번 기수가 끝나면(`END_AT` 경과) `ACTIVE` 가 1분 안에 `COMPLETED` 로 넘어간다. 버튼은 진행 중인 기수에만 열리지만([PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md)), 대화상자를 연 채 `END_AT` 이 지나거나 API 를 바로 부르면 끝난 기수에서 만들어진다. 둘을 함께 세야 이때도 같은 사람이 넘어간다 (2026-12-05). 참여 중단(`WITHDRAWN`) · 탈퇴(`DELETED`)는 넘어가지 않는다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다. 끝난 기수에서는 참여 중단이 `409 STUDY_ENDED` 이므로, 끝난 뒤에 만들었으면 다음 기수에서 중단한다.
 
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 말일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
-4. 이번 기수의 `ACTIVE` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
+4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
 
@@ -96,7 +99,7 @@
 - 허용 값 · 출석률은 스터디와 같다 — `PRESENT` · `LATE` · `ABSENT` · `EXCUSED`, 출석률 산식 그대로. 킥오프 회차가 없다
 - 오늘(KST) 뒤의 회차 · 참여 중단 뒤의 회차면 400
 - 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 409
-- **`reinstatements[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
+- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
 - 클럽 회차는 회차 상태 판정(`MISSED`)과 회차 시작 전 알림에서 뺀다
 - **크루 조회**(`GET /api/me/studies/{studyId}/attendances`) — 클럽 기수는 분반이 하나라 그 기수 참여자 전원이 멤버 전원의 줄을 본다. 쓰기 API 는 크루에게 열지 않는다(기존 그대로 — 네비게이터가 없다)
 

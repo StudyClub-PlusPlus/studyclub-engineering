@@ -17,7 +17,7 @@ export interface Participant {
   availableDays: string[];
   groupId: number;
   participantRole: 'LEADER' | 'MEMBER';
-  status: 'ACTIVE' | 'PAUSED' | 'WITHDRAWN' | 'COMPLETED';
+  status: 'ACTIVE' | 'WITHDRAWN' | 'COMPLETED';
   captain: boolean;
   joinedAt: string;
 }

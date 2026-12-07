@@ -107,40 +107,43 @@ export function pendingRetroCount(status: ApiRetroStatus | undefined): number {
 
 export type RetroEntry = {
   retroId: number;
-  authorName: string;
+  /** 내 회고 — 뷰어 응답의 retroId 와 같다. 회고는 익명이라 작성자 이름은 없다 */
   me: boolean;
+  /** 👍 를 누를 수 있나 — 내 회고가 아니고, 내가 누른 👍 (뷰어 응답)를 받았을 때만 */
+  canLike: boolean;
   answer: string;
   likes: number;
   liked: boolean;
 };
 
-/** 한 문항의 답 — 비운 답은 빼고 👍 많은 순, 같으면 쓴 순서(서버가 writtenAt 오름차순으로 준다). */
 /**
- * 내 답인지는 회고 작성자와 내 participantId(일정 응답의 me)로 가른다 — 👍 상태 응답이 실패해도 내 답에 👍 를 열지 않는다.
- * 내가 누른 👍 만 뷰어 응답(viewer)에서 읽는다.
+ * 한 문항의 답 — 비운 답은 빼고 👍 많은 순, 같으면 서버가 준 순서.
+ * 내 답인지는 뷰어 응답의 retroId 로 가른다. 뷰어 응답이 없으면 내 답인지 알 수 없어 👍 를 열지 않는다.
  */
 export function sectionEntries(
   list: ApiRetroList,
   viewer: ApiRetroViewer | undefined,
   section: (typeof RETRO_SECTIONS)[number],
-  myParticipantId: number | null,
 ): RetroEntry[] {
   return list.retros
-    .map((r, order) => ({
-      order,
-      retroId: r.retroId,
-      authorName: r.author.displayName,
-      me: myParticipantId !== null && r.author.participantId === myParticipantId,
-      answer: r[section.key] ?? '',
-      likes: r.likes[section.api] ?? 0,
-      liked: Boolean(viewer?.liked[String(r.retroId)]?.[section.api]),
-    }))
+    .map((r, order) => {
+      const me = viewer?.retroId != null && r.retroId === viewer.retroId;
+      return {
+        order,
+        retroId: r.retroId,
+        me,
+        canLike: viewer !== undefined && !me,
+        answer: r[section.key] ?? '',
+        likes: r.likes[section.api] ?? 0,
+        liked: Boolean(viewer?.liked[String(r.retroId)]?.[section.api]),
+      };
+    })
     .filter((e) => e.answer.trim() !== '')
     .sort((a, b) => b.likes - a.likes || a.order - b.order)
     .map((e) => ({
       retroId: e.retroId,
-      authorName: e.authorName,
       me: e.me,
+      canLike: e.canLike,
       answer: e.answer,
       likes: e.likes,
       liked: e.liked,
@@ -153,26 +156,19 @@ export type WritingStatus = {
   rows: { participantId: number; name: string; me: boolean; wrote: boolean }[];
 };
 
-/** 작성 현황 — 서버가 targets 를 채워 준 사람(네비게이터 · 캡틴)만. 쓴 사람이 앞, 안 쓴 사람이 뒤. */
+/** 작성 현황 — 서버가 targets 를 채워 준 사람(네비게이터 · 캡틴)만. 쓴 사람이 앞, 안 쓴 사람이 뒤. 누가 어느 회고를 썼는지는 모른다. */
 export function writingStatus(list: ApiRetroList, me: number | null): WritingStatus | null {
   if (list.targets === null) return null;
+  const row = (m: { participantId: number; displayName: string }, wrote: boolean) => ({
+    participantId: m.participantId,
+    name: m.displayName,
+    me: me !== null && m.participantId === me,
+    wrote,
+  });
   return {
     targets: list.targets,
-    written: list.retros.length,
-    rows: [
-      ...list.retros.map((r) => ({
-        participantId: r.author.participantId,
-        name: r.author.displayName,
-        me: me !== null && r.author.participantId === me,
-        wrote: true,
-      })),
-      ...list.missing.map((m) => ({
-        participantId: m.participantId,
-        name: m.displayName,
-        me: me !== null && m.participantId === me,
-        wrote: false,
-      })),
-    ],
+    written: list.written.length,
+    rows: [...list.written.map((m) => row(m, true)), ...list.missing.map((m) => row(m, false))],
   };
 }
 
@@ -206,9 +202,10 @@ export function withLiked(
   return { ...viewer, liked: { ...viewer.liked, [key]: { ...viewer.liked[key], [section]: liked } } };
 }
 
-export function myAnswers(list: ApiRetroList | undefined, myParticipantId: number | null): RetroAnswers | null {
-  if (!list || myParticipantId === null) return null;
-  const mine = list.retros.find((r) => r.author.participantId === myParticipantId);
+/** 내 회고 — 뷰어 응답의 retroId 로 목록에서 찾는다(회고에 작성자가 없다). */
+export function myAnswers(list: ApiRetroList | undefined, viewer: ApiRetroViewer | undefined): RetroAnswers | null {
+  if (!list || viewer?.retroId == null) return null;
+  const mine = list.retros.find((r) => r.retroId === viewer.retroId);
   return mine ? { good: mine.good, improve: mine.improve, feeling: mine.feeling ?? '' } : null;
 }
 

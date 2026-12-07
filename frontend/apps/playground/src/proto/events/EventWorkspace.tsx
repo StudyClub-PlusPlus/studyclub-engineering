@@ -8,8 +8,8 @@ import type { EventPreviewState } from '@studyclub/types';
 
 import { populateEventExamples } from './examples';
 import { SELF, isEventNoticeTemplate, mergeNotificationTemplates, settleEndedRegistrations, transition, type EventAction } from './model';
+import { EVENT_WORKSPACE_STORAGE_KEY as STORAGE_KEY } from './storage';
 
-const STORAGE_KEY = 'studyclub-event-preview-v1';
 const LEGACY_PREVIEW_EMAIL = 'me@example.test';
 function withCurrentProfile(state: EventPreviewState): EventPreviewState {
   const profileTimeZone = getTimeZone();

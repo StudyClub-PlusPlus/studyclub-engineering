@@ -25,7 +25,7 @@ export function useGroupAssignment(
   const drafts: Record<number, Draft> = Object.fromEntries(
     Object.entries(pendingChanges).flatMap(([id, draft]) => {
       const participant = participants.find((p) => p.participantId === Number(id));
-      if (!participant || (participant.status !== 'ACTIVE' && participant.status !== 'PAUSED')) return [];
+      if (!participant || participant.status !== 'ACTIVE') return [];
       const changed = Object.fromEntries(
         Object.entries(draft).filter(([key, value]) => participant[key as keyof Draft] !== value),
       );

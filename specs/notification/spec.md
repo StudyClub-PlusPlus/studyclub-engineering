@@ -1,5 +1,7 @@
 # 알림 — 회원가입 웰컴메일 (USER_REGISTERED · EMAIL)
 
+> 회원 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) · [ST-056](../../01-planning/stories/crew-read-notifications/PRD.md)): 이 문서는 운영용 이메일 템플릿·발송 이력 전용이다. 회원 웹 알림(최근 90일 조회·1년 보관 후 일일 삭제·탈퇴 즉시 삭제)은 별도 저장 모델과 스펙(`specs/web-notification`)으로 분리하며, 다중 이메일 템플릿·실패 재발송이 웹 알림 중복을 만들지 않는다.
+
 > ERD: [NOTIFICATION](../../docs/erd/NOTIFICATION.md), [NOTIFICATION_TEMPLATE](../../docs/erd/NOTIFICATION_TEMPLATE.md)
 > 관련: [user-onboarding/spec.md](../user-onboarding/spec.md) (트리거 쪽 계약) · [authz-guards/spec.md](../authz-guards/spec.md) (백오피스 인가) · [user-leave/spec.md](../user-leave/spec.md) (탈퇴 시 알림 비식별화)
 > Story PRD: [알림 템플릿](../../01-planning/stories/notification-template/PRD.md) (ST-030) · [발송 이력](../../01-planning/stories/notification-history/PRD.md) (ST-032)

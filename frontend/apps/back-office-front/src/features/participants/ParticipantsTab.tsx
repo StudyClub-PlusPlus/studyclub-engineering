@@ -107,12 +107,12 @@ function ParticipantAssignment({
   const people = useMemo(
     () =>
       filtered
-        .filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED')
+        .filter((p) => p.status === 'ACTIVE')
         .map((p) => ({ id: p.participantId, name: p.nickname, days: p.availableDays, timeZone: p.timeZone })),
     [filtered],
   );
   const rows = timePick ? filtered.filter((p) => timePick.ids.includes(p.participantId)) : filtered;
-  const editable = rows.filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED');
+  const editable = rows.filter((p) => p.status === 'ACTIVE');
   const picked = editable.filter((p) => selected.includes(p.participantId));
   // 스펙: 배정 실패 응답의 errorMessage 에 걸린 participantId 를 적는다.
   const failedIds = new Set(
@@ -296,7 +296,7 @@ function ParticipantAssignment({
           </thead>
           <tbody>
             {rows.map((p) => {
-              const active = p.status === 'ACTIVE' || p.status === 'PAUSED';
+              const active = p.status === 'ACTIVE';
               const failed = failedIds.has(p.participantId);
               const role = drafts[p.participantId]?.participantRole ?? p.participantRole;
               return (

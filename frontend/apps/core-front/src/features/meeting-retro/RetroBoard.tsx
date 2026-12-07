@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 
 import { Badge, Button, ButtonLink, FilterChip, cx, toast } from '@studyclub/ui';
-import { ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 import {
   RETRO_SECTIONS,
@@ -41,7 +41,11 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
     return <p className='py-16 text-center type-body-sm text-fg-muted'>불러오는 중…</p>;
   }
   if (statusQuery.isError || meetingsQuery.isError) {
-    return <p className='py-16 text-center type-body-sm text-fg-muted'>회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>;
+    return (
+      <p className='py-16 text-center type-body-sm text-fg-muted'>
+        회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
+      </p>
+    );
   }
   if (!current) {
     return (
@@ -110,7 +114,9 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
           {listQuery.isPending ? (
             <p className='py-12 text-center type-body-sm text-fg-muted'>불러오는 중…</p>
           ) : listQuery.isError || !listQuery.data ? (
-            <p className='py-12 text-center type-body-sm text-fg-muted'>회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>
+            <p className='py-12 text-center type-body-sm text-fg-muted'>
+              회고를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
+            </p>
           ) : listQuery.data.retros.length === 0 ? (
             <p className='rounded-card border border-dashed border-border py-12 text-center type-body-sm text-fg-muted'>
               아직 이 회차에 남긴 회고가 없어요.
@@ -121,7 +127,6 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
               meetingId={current.meetingId}
               list={listQuery.data}
               viewer={viewerQuery.data}
-              myParticipantId={myParticipantId}
             />
           )}
         </div>
@@ -135,13 +140,11 @@ function RetroSections({
   meetingId,
   list,
   viewer,
-  myParticipantId,
 }: {
   studyId: number;
   meetingId: number;
   list: ApiRetroList;
   viewer: ApiRetroViewer | undefined;
-  myParticipantId: number | null;
 }) {
   const like = useToggleRetroLike(studyId, meetingId);
   // 같은 칸을 빠르게 두 번 누르면 PUT · DELETE 가 엇갈려 도착할 수 있다 — 응답 전에는 그 칸만 막는다
@@ -174,7 +177,7 @@ function RetroSections({
           key={section.key}
           index={i + 1}
           section={section}
-          entries={sectionEntries(list, viewer, section, myParticipantId)}
+          entries={sectionEntries(list, viewer, section)}
           onLike={(e) => toggle(e, section)}
         />
       ))}
@@ -207,15 +210,19 @@ function QuestionCard({
           <li
             key={e.retroId}
             className={cx(
-              'grid grid-cols-[7rem_1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
+              'grid grid-cols-[1fr_auto] items-center gap-3 border-t border-border py-2.5 first:border-t-0',
               e.me && '-mx-3 rounded-control bg-brand-subtle/40 px-3',
             )}
           >
-            <span className='flex min-w-0 items-center gap-1.5 type-label-sm text-fg-secondary'>
-              <span className='truncate'>{e.authorName}</span>
-              {e.me && <Badge tone='member'>나</Badge>}
+            {/* 회고는 익명이다 — 이름 없이 답만. 내 답에만 「나」 */}
+            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>
+              {e.me && (
+                <Badge tone='member' className='mr-1.5 align-middle'>
+                  나
+                </Badge>
+              )}
+              {e.answer}
             </span>
-            <span className='whitespace-pre-wrap break-words type-body-sm text-fg'>{e.answer}</span>
             <LikeChip entry={e} label={section.label} onToggle={() => onLike(e)} />
           </li>
         ))}
@@ -225,7 +232,7 @@ function QuestionCard({
 }
 
 function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string; onToggle: () => void }) {
-  if (entry.me) {
+  if (!entry.canLike) {
     return (
       <span
         className='tnum inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-2 px-3 type-label-lg text-fg-secondary'
@@ -239,7 +246,7 @@ function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string
     <FilterChip
       selected={entry.liked}
       onClick={onToggle}
-      aria-label={`${entry.authorName}의 ${label}에 공감 ${entry.likes}개${entry.liked ? ' · 공감 취소' : ''}`}
+      aria-label={`이 ${label} 답에 공감 ${entry.likes}개${entry.liked ? ' · 공감 취소' : ''}`}
       className='tnum'
     >
       <ThumbsUp size={14} aria-hidden /> {entry.likes}
@@ -249,9 +256,28 @@ function LikeChip({ entry, label, onToggle }: { entry: RetroEntry; label: string
 
 function WritingStatusPanel({ status }: { status: WritingStatus }) {
   return (
-    <aside className='h-fit rounded-card border border-border bg-surface-raised p-4 shadow-sm' aria-label='작성 현황'>
-      <p className='type-label-lg text-fg'>작성 현황</p>
-      <ul className='mt-2'>
+    <details
+      className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
+      aria-label='작성 현황'
+    >
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      <summary
+        tabIndex={0}
+        className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
+      >
+        <span className='type-label-lg text-fg'>
+          작성 현황{' '}
+          <span className='tnum type-label-sm text-fg-muted'>
+            {status.written}/{status.targets}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className='shrink-0 text-fg-muted group-open:rotate-180 motion-safe:transition-transform'
+        />
+      </summary>
+      <ul className='px-4 pb-2'>
         {status.rows.map((r) => (
           <li
             key={r.participantId}
@@ -265,6 +291,6 @@ function WritingStatusPanel({ status }: { status: WritingStatus }) {
           </li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }
