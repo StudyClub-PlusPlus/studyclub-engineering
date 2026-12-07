@@ -29,6 +29,8 @@ export type SuggestPlan = {
   moves: Record<string, string>;
   /** 반 key → 이번에 고른 네비게이터 크루 id. 이미 네비게이터인 크루는 들지 않는다 */
   navigators: Record<string, string[]>;
+  /** 시각이 없던 기본반에 저장할 반별 스터디 시간 — 기본반이 편성안의 반을 맡고 남는 크루가 있을 때만 */
+  defaultSchedule?: { days: number[]; time: string; zone: string };
 };
 
 const UNASSIGNED = '';
@@ -76,6 +78,7 @@ export function ClassSuggestDialog({
   existing,
   takenTitles,
   zones,
+  unscheduledDefault,
   onApply,
 }: {
   open: boolean;
@@ -90,12 +93,14 @@ export function ClassSuggestDialog({
   takenTitles: string[];
   /** 반 시간대 후보 */
   zones: string[];
+  /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다. `meetingCount` 는 그 반에 이미 있는 회차 수 */
+  unscheduledDefault?: { id: string; title: string; meetingCount: number };
   onApply: (plan: SuggestPlan) => void;
 }) {
   const now = useMemo(() => new Date(), []);
   const [count, setCount] = useState<'auto' | number>('auto');
   const make = (c: 'auto' | number): Draft => ({
-    ...suggestClasses({ crew: targets, zones, existing, takenTitles, count: c, now }),
+    ...suggestClasses({ crew: targets, zones, existing, takenTitles, count: c, now, unscheduledDefault }),
     navigators: {},
   });
   // TODO(api): 창을 열 때와 「다시 만들기」 · 반 개수를 바꿀 때 GET …/participants 로 명단을 새로 받아 계산한다
@@ -125,9 +130,13 @@ export function ClassSuggestDialog({
   // 크루가 없는 새 반은 만들지 않는다
   const created = newClasses.filter((cls) => membersOf(cls.key).length > 0);
   const defaultClass = draft.classes.find((cls) => cls.isDefault);
+  // 시각이 없던 기본반이 맡은 반 — 남는 크루가 있어야 시각을 저장한다(크루가 없는 새 반을 만들지 않는 것과 같다)
+  const defaultSlot = defaultClass?.setsSchedule && membersOf(defaultClass.key).length > 0 ? defaultClass : undefined;
   const moved = targets.filter((c) => draft.placement[c.id] && draft.placement[c.id] !== defaultClass?.key).length;
-  // 적용하면 남는 반 수 — 기존 반 · 기본반과 크루가 든 새 반
-  const resultCount = draft.classes.filter((cls) => cls.existingId || membersOf(cls.key).length > 0).length;
+  // 적용하면 시각이 정해진 반 수 — 기존 반 · 기본반과 크루가 든 새 반. 시각을 새로 받는 기본반은 크루가 남을 때만
+  const resultCount = draft.classes.filter(
+    (cls) => (cls.existingId && !cls.setsSchedule) || membersOf(cls.key).length > 0,
+  ).length;
 
   /** 지금 그 반의 네비게이터 닉네임 — 기존 반의 다른 네비게이터와, 이 반에 든 편성 대상 네비게이터(옮기면 역할이 따라간다) */
   const fixedNavs = (cls: DraftClass, placement = draft.placement) => [
@@ -194,7 +203,8 @@ export function ClassSuggestDialog({
     if (others.includes(title.toLowerCase())) return '같은 이름의 반이 있습니다.';
     return undefined;
   }
-  const invalid = created.some((cls) => titleError(cls) || !cls.time);
+  const invalid =
+    created.some((cls) => titleError(cls) || !cls.time) || (defaultSlot !== undefined && !defaultSlot.time);
   const navOverflow = draft.classes.find(overNavs);
 
   // 단계가 바뀌면 포커스를 옮긴다 — 확인 단계는 「돌아가기」(묻는 창은 취소 쪽에 먼저 선다, POL-0008), 돌아오면 「적용」
@@ -232,6 +242,7 @@ export function ClassSuggestDialog({
   function apply() {
     setStep('applying');
     // TODO(api): 새 반마다 POST /api/admin/studies/{id}/groups { name } → PATCH …/groups/{groupId} { daysOfWeek, startTime, timezone }
+    //            시각을 새로 받는 기본반은 PATCH …/groups/{기본반 groupId} { daysOfWeek, startTime, timezone } 만
     //            → PATCH /api/admin/studies/{id}/participants { changes: [{ participantId, groupId, participantRole? }] } 한 번
     //            다시 적용은 이번에 만든 반의 groupId(새 반 key → groupId)로 잇는다
     window.setTimeout(() => {
@@ -249,6 +260,7 @@ export function ClassSuggestDialog({
             .map(([key, picks]) => [key, picks.filter(Boolean)] as const)
             .filter(([, picks]) => picks.length > 0),
         ),
+        defaultSchedule: defaultSlot && { days: defaultSlot.days, time: defaultSlot.time, zone: defaultSlot.zone },
       });
     }, 600);
   }
@@ -358,7 +370,10 @@ export function ClassSuggestDialog({
             ref={applyRef}
             data-anno='suggest:5-2'
             disabled={
-              created.length === 0 && moved === 0 && Object.values(draft.navigators).every((p) => !p.some(Boolean))
+              created.length === 0 &&
+              moved === 0 &&
+              !defaultSlot &&
+              Object.values(draft.navigators).every((p) => !p.some(Boolean))
             }
             onClick={() => {
               setTouched(true);
@@ -424,6 +439,7 @@ export function ClassSuggestDialog({
                   1개입니다.
                   {existing.length > 0 &&
                     ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
+                  {defaultClass?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
                 </HelpPopover>
               </span>
             </div>
@@ -437,11 +453,14 @@ export function ClassSuggestDialog({
                 {draft.classes.map((cls) => {
                   const members = membersOf(cls.key);
                   const isNew = !cls.existingId;
+                  // 새 반과 시각을 새로 받는 기본반은 요일 · 시각 · 시간대를 고친다
+                  const editSlot = isNew || cls.setsSchedule;
                   const n = newIndex(cls.key);
+                  const slotName = isNew ? `새 반 ${n}` : cls.title;
                   const size = sizeOf(cls);
                   const titleErr = touched && isNew && members.length > 0 ? titleError(cls) : undefined;
                   const timeErr =
-                    touched && isNew && members.length > 0 && !cls.time ? '시각을 입력해 주세요.' : undefined;
+                    touched && editSlot && members.length > 0 && !cls.time ? '시각을 입력해 주세요.' : undefined;
                   return (
                     <li key={cls.key} className='card px-4 py-3'>
                       <div className='flex flex-wrap items-start gap-x-3 gap-y-2'>
@@ -462,12 +481,12 @@ export function ClassSuggestDialog({
                         ) : (
                           <span className='pt-1.5 type-label-lg'>{cls.title}</span>
                         )}
-                        {isNew ? (
+                        {editSlot ? (
                           <div data-anno='suggest:3-3' className='flex flex-wrap items-start gap-1.5'>
                             <div className='w-20'>
                               <Select
                                 size='sm'
-                                aria-label={`새 반 ${n} 요일`}
+                                aria-label={`${slotName} 요일`}
                                 value={String(cls.days[0] ?? 0)}
                                 onChange={(ev) => {
                                   const day = Number(ev.target.value);
@@ -492,7 +511,7 @@ export function ClassSuggestDialog({
                             <div className='w-28'>
                               <TimePicker
                                 size='sm'
-                                aria-label={`새 반 ${n} 시각`}
+                                aria-label={`${slotName} 시각`}
                                 value={cls.time}
                                 error={timeErr}
                                 onChange={(time) => patchClass(cls.key, { time })}
@@ -501,7 +520,7 @@ export function ClassSuggestDialog({
                             <div className='w-28'>
                               <Select
                                 size='sm'
-                                aria-label={`새 반 ${n} 반 시간대`}
+                                aria-label={`${slotName} 반 시간대`}
                                 value={cls.zone}
                                 onChange={(ev) => patchClass(cls.key, { zone: ev.target.value })}
                               >
@@ -524,6 +543,7 @@ export function ClassSuggestDialog({
                         >
                           {size}명{cls.baseCount > 0 && ` (기존 ${cls.baseCount} + 새로 ${members.length})`}
                           {isNew && members.length === 0 && ' (만들지 않음)'}
+                          {cls.setsSchedule && members.length === 0 && ' (시각 정하지 않음)'}
                           {size > 0 && size < MIN_CLASS_SIZE && <Caution>{`${MIN_CLASS_SIZE}명 미만`}</Caution>}
                         </span>
                       </div>
@@ -594,6 +614,12 @@ export function ClassSuggestDialog({
               })}
             {unplaced.length > 0 && (
               <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
+            )}
+            {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
+              <li className='type-body-sm text-fg-muted'>
+                {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
+                맞추려면 일정 탭에서 고쳐 주세요.
+              </li>
             )}
           </ul>
         )}

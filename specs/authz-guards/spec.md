@@ -125,7 +125,7 @@
 | 신청 폼 저장 | PUT | `/api/studies/{studyId}/application-form` | **스터디** | 동일 | **삭제 완료 (2026-11-07)** — 아래 각주 참고 |
 | 신청 폼 조회 | GET | 동일 | — | 공개/편집 분기 | **변경 없음** (어노테이션 **금지** — [위 주의](#신청-폼-get--공개-분기-주의)) |
 | 출석 upsert | POST | `/api/studies/{studyId}/attendances` | **분반** | LEADER(스터디 전체, 캡틴 미포함) | **분반 단위** + `@RequireOnboarding`, 인라인 검사 **제거**. 캡틴 통과 · **타 분반 네비게이터 403** |
-| 출석 명부 | GET | 동일 (`studyGroupId` query) | **분반** | 인증만 | `@RequireGroupRoster(wholeStudy = true)` + `@RequireOnboarding` — 캡틴 · 그 `studyGroupId` 네비게이터 · **그 스터디의 활성 참여자**(크루 · 다른 반 네비게이터, 조회만 — 2026-11-29) |
+| 출석 명부 | GET | 동일 (`studyGroupId` query) | **분반** | 인증만 | `@RequireGroupRoster(wholeStudy = true)` + `@RequireOnboarding` — 캡틴 · 그 `studyGroupId` 네비게이터 · **그 스터디의 참여자**(`ACTIVE` · `COMPLETED` — 크루 · 다른 반 네비게이터, 조회만 — 2026-11-29. 완료자 2026-12-05) |
 
 > **완료 (2026-10-04 기획 확정 → 2026-11-07 삭제)** — 네비게이터는 신청 폼을 고치지 못한다. `PUT /api/studies/{studyId}/application-form`(사용자 사이트 경로) 삭제 완료. 백오피스 `PUT /api/admin/studies/{studyId}/application-form` 은 `@RequireAdmin`(캡틴만) 유지. 근거: [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
 

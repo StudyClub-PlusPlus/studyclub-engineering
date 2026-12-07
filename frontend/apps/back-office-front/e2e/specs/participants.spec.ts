@@ -66,7 +66,7 @@ function participants() {
         availableDays: ['mon'],
         groupId: 1,
         participantRole: 'LEADER',
-        status: 'PAUSED',
+        status: 'ACTIVE',
         captain: false,
         joinedAt: '2026-10-01T00:00:00Z',
       },

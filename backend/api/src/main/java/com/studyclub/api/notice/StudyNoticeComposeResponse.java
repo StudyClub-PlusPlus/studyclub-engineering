@@ -23,7 +23,7 @@ public record StudyNoticeComposeResponse(
     /**
      * @param participantId 보낼 때 {@code participantIds} 에 넣는 값
      * @param participantRole {@code MEMBER} · {@code LEADER}
-     * @param participantStatus {@code ACTIVE} · {@code PAUSED}
+     * @param participantStatus {@code ACTIVE}
      * @param discordLinked 디스코드를 연동했는가 — 아니면 멘션에서 빠진다
      */
     public record Recipient(

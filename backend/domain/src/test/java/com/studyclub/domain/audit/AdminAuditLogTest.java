@@ -43,7 +43,7 @@ class AdminAuditLogTest {
                         AdminAuditLog.roleChange(1L, 2L, SystemRole.MEMBER, SystemRole.ADMIN),
                         AdminAuditLog.participantRoleChange(1L, 2L, 3L, ParticipantRole.MEMBER),
                         AdminAuditLog.withdraw(
-                                1L, 2L, 3L, ParticipantStatus.PAUSED, ParticipantRole.LEADER),
+                                1L, 2L, 3L, ParticipantStatus.ACTIVE, ParticipantRole.LEADER),
                         AdminAuditLog.accountRoleRevoked(1L),
                         AdminAuditLog.participantRoleRevoked(1L, 3L))) {
             created(entry, "2024-02-29T12:00:00Z");

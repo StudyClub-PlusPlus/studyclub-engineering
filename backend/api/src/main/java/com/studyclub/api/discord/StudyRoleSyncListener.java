@@ -31,7 +31,7 @@ import org.springframework.util.StringUtils;
  * DSC-08)·참여 중단({@code study_participant.withdrawn}, DSC-09)이 커밋되면 디스코드 role 을 명부에 맞춘다.
  *
  * <ul>
- *   <li>스터디 role — 명부에 있으면(ACTIVE·PAUSED) 붙이고, 없으면 뗀다 (DSC-07 · DSC-09)
+ *   <li>스터디 role — 명부에 있으면(ACTIVE) 붙이고, 없으면 뗀다 (DSC-07 · DSC-09)
  *   <li>navigator role — 진행 중 스터디(OPEN·ONGOING) 어디서든 활성 LEADER 면 붙이고, 아니면 뗀다 (DSC-08 · DSC-09). 길드에
  *       하나라 스터디 A 에서 LEADER 가 아니어도 B 에서 LEADER 면 role 을 유지한다
  * </ul>
@@ -47,8 +47,7 @@ import org.springframework.util.StringUtils;
 public class StudyRoleSyncListener {
 
     private static final Logger log = LoggerFactory.getLogger(StudyRoleSyncListener.class);
-    private static final List<ParticipantStatus> HOLDS_ROLE =
-            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    private static final List<ParticipantStatus> HOLDS_ROLE = List.of(ParticipantStatus.ACTIVE);
     // shortcut: JVM 안 잠금이라 API 인스턴스가 하나일 때만 줄이 선다, 여러 대로 늘리면 DB 잠금이나 outbox 로 바꾼다
     private static final Object[] ROLE_LOCKS = new Object[64];
 

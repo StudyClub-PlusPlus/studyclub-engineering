@@ -191,25 +191,6 @@ class AdminStudyGroupDeleteIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - PAUSED 크루도 활성으로 간주해 409 GROUP_NOT_EMPTY")
-    void rejectsPausedParticipant() {
-        studyParticipantRepo.save(
-                StudyParticipant.builder()
-                        .accountId(MEMBER_ID)
-                        .studyGroupId(group.getId())
-                        .studyId(study.getId())
-                        .status(ParticipantStatus.PAUSED)
-                        .participantRole(ParticipantRole.MEMBER)
-                        .joinedAt(Instant.now())
-                        .build());
-
-        var response = delete(ADMIN_ID, study.getId(), group.getId());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).containsEntry("errorCode", "GROUP_NOT_EMPTY");
-    }
-
-    @Test
     @DisplayName("실패 - COMPLETED 크루가 있어도 409 GROUP_NOT_EMPTY — 수료 기록의 반이 사라지지 않게")
     void rejectsCompletedParticipant() {
         studyParticipantRepo.save(

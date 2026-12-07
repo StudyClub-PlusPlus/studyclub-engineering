@@ -10,8 +10,8 @@ public final class StudyNoticeRequests {
     private StudyNoticeRequests() {}
 
     /**
-     * @param participantIds 받는 사람 — 이 반의 명부 행(STUDY_PARTICIPANT.ID). 모두 {@code ACTIVE}·{@code
-     *     PAUSED} 여야 하고, 하나라도 아니면 일부만 보내지 않고 전체를 거절한다
+     * @param participantIds 받는 사람 — 이 반의 명부 행(STUDY_PARTICIPANT.ID). 모두 {@code ACTIVE} 여야 하고, 하나라도
+     *     아니면 일부만 보내지 않고 전체를 거절한다
      */
     public record Send(
             @NotNull String title,

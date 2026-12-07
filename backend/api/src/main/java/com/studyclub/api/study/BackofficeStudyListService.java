@@ -127,9 +127,15 @@ public class BackofficeStudyListService {
                                         StudyRecruitment::getStudyId, r -> r, (a, b) -> a));
 
         // 정원을 차지하는 인원 — 명부 ACTIVE 중 정원 역할 (결정 D4-A, study-recruit-status/spec.md)
-        Map<Long, Long> crewCounts =
+        Map<Long, Long> capacityHolders =
                 studyParticipantRepository
                         .countCapacityHoldersByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)
+                        .stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+        // 보이는 인원 — 끝난 스터디는 완료자를 센다. 「인원」 정렬(BackofficeStudyQueryDao.CREW_COUNT)과 같은 기준
+        Map<Long, Long> crewCounts =
+                studyParticipantRepository
+                        .countCrewByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)
                         .stream()
                         .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
 
@@ -164,6 +170,8 @@ public class BackofficeStudyListService {
                                             : null;
                             Instant deadline =
                                     recruitment != null ? recruitment.getRecruitDeadlineAt() : null;
+                            long capacityHolderCount =
+                                    capacityHolders.getOrDefault(study.getId(), 0L);
                             long crewCount = crewCounts.getOrDefault(study.getId(), 0L);
                             StudyProgram program =
                                     Optional.ofNullable(programs.get(study.getProgramId()))
@@ -187,7 +195,8 @@ public class BackofficeStudyListService {
                                     program.getStudyKind(),
                                     capacity,
                                     crewCount,
-                                    study.recruitStatus(crewCount, deadline, capacity, asOf),
+                                    study.recruitStatus(
+                                            capacityHolderCount, deadline, capacity, asOf),
                                     recruitment != null ? recruitment.getStartAt() : null,
                                     deadline,
                                     TimeZoneFormatService.formatDeadline(

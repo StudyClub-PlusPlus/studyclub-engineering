@@ -53,8 +53,7 @@ public class DiscordAttendanceService {
     private static final Set<ParticipantRole> LEADER_ROLES = EnumSet.of(ParticipantRole.LEADER);
 
     /** 명부에 살아 있는 상태. WITHDRAWN·COMPLETED 는 출석 대상이 아니다. */
-    private static final Set<ParticipantStatus> ATTENDABLE =
-            EnumSet.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    private static final Set<ParticipantStatus> ATTENDABLE = EnumSet.of(ParticipantStatus.ACTIVE);
 
     private final StudyDiscordLinkRepository studyDiscordLinkRepository;
     private final StudyMeetingRepository studyMeetingRepository;
@@ -298,7 +297,7 @@ public class DiscordAttendanceService {
         return Duration.between(scheduledAt, now).abs().compareTo(MEETING_PICK_WINDOW) <= 0;
     }
 
-    /** 같은 계정에 명부 행이 둘 이상이면 ACTIVE·PAUSED 를 우선한다. 둘 다 같은 등급이면 먼저 나온 행. */
+    /** 같은 계정에 명부 행이 둘 이상이면 ACTIVE 를 우선한다. 둘 다 같은 등급이면 먼저 나온 행. */
     private static StudyParticipant preferAttendable(
             StudyParticipant first, StudyParticipant second) {
         boolean firstAlive = ATTENDABLE.contains(first.getStatus());

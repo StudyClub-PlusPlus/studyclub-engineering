@@ -170,6 +170,46 @@ class AdminStudyGroupKickoffIntegrationTest {
         assertThat(anonymous.getBody()).containsEntry("errorCode", "UNAUTHORIZED");
     }
 
+    @Test
+    @DisplayName("실패 - 끝난 스터디는 킥오프를 지난 날로 적는 것도 409 STUDY_ENDED, 킥오프가 생기지 않는다")
+    void endedStudyRejectsKickoff() {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = 'ENDED', END_AT = ? WHERE ID = ?",
+                Timestamp.from(Instant.now().minus(1, ChronoUnit.DAYS)),
+                study.getId());
+
+        var response =
+                put(
+                        Map.of("scheduledAt", Instant.now().minus(30, ChronoUnit.DAYS).toString()),
+                        ADMIN_ID,
+                        group.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorCode", "STUDY_ENDED");
+        assertThat(kickoffs()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("실패 - 종료일과 같은 시각으로 정하면 400 MEETING_AFTER_STUDY_END. 종료일 전이면 정한다")
+    void kickoffMustPrecedeStudyEnd() {
+        Instant end = Instant.now().plus(5, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET END_AT = ? WHERE ID = ?", Timestamp.from(end), study.getId());
+
+        var atEnd = put(Map.of("scheduledAt", end.toString()), ADMIN_ID, group.getId());
+        assertThat(atEnd.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(atEnd.getBody()).containsEntry("errorCode", "MEETING_AFTER_STUDY_END");
+        assertThat(kickoffs()).isEmpty();
+
+        var beforeEnd =
+                put(
+                        Map.of("scheduledAt", end.minus(2, ChronoUnit.DAYS).toString()),
+                        ADMIN_ID,
+                        group.getId());
+        assertThat(beforeEnd.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(kickoffs()).hasSize(1);
+    }
+
     private List<StudyMeeting> kickoffs() {
         return studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(group.getId()).stream()
                 .filter(StudyMeeting::isKickoff)

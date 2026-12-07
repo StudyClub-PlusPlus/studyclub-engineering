@@ -100,12 +100,17 @@ public class StudyApplicationService {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 신청한 스터디입니다.");
         }
         if (studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                studyId, accountId, List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED))) {
+                studyId, accountId, List.of(ParticipantStatus.ACTIVE))) {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 참여 중인 스터디입니다.");
         }
         // 신청은 OPEN 에서만 받는다. isPubliclyVisible() 은 「DRAFT 가 아니다」(조회 공개)라 진행 중·종료도 참이다
         if (study.getStatus() != StudyStatus.OPEN) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        // 끝난 스터디는 받지 않는다 — 종료일이 지나 스케줄러가 ENDED 로 저장하기 전 1분이다. 완료 전환으로 ACTIVE 가 줄면 정원이 다시 비고,
+        // 신청서 없는 완료 행이 아래 joinRoster 에서 되살아난다
+        if (study.isEnded(Instant.now())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "모집이 마감되었습니다.");
         }
         StudyRecruitment recruitment = openRecruitment(studyId);
         checkCapacity(recruitment, studyId);
@@ -221,7 +226,7 @@ public class StudyApplicationService {
     }
 
     // 신청 제출 = 명부 편입. 기본 반에 넣고, 반을 나누면 캡틴이 옮긴다.
-    // 이 스터디 명부에서 빠졌던 사람(ACTIVE·PAUSED·WITHDRAWN 은 앞에서 409)은 옛 행을 되살린다.
+    // 이 스터디 명부에서 빠졌던 사람(ACTIVE·WITHDRAWN 은 앞에서 409)은 옛 행을 되살린다.
     // 새 행이든 되살린 행이든 들어온 행을 돌려준다 — study_participant.joined 는 둘 다 낸다
     private StudyParticipant joinRoster(Long accountId, Long studyId) {
         Instant now = Instant.now();

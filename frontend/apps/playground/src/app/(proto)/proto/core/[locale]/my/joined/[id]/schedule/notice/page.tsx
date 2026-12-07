@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useManage } from '@core/components/StudyManageShell';
 import {
@@ -14,13 +14,11 @@ import {
   type NoticeRecord,
   type NoticeRecipient,
 } from '@core/lib/study-notice';
-import { Badge, Button, Checkbox, Input, Modal, Segmented, Textarea, cx, toast } from '@studyclub/ui';
+import { Badge, Button, Checkbox, Input, Modal, Textarea, cx, toast } from '@studyclub/ui';
 
 import { MANAGE_SPEC } from '../spec';
 import { SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
-
-type StatusFilter = 'ALL' | 'ACTIVE' | 'PAUSED';
 
 const DISCORD_REASON: Record<string, string> = {
   BOT_NOT_CONFIGURED: '디스코드 봇이 연결되어 있지 않아 보낼 수 없습니다.',
@@ -62,8 +60,7 @@ export default function StudyManageNoticesPage() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [channels, setChannels] = useState<NoticeChannel[]>(['EMAIL']);
-  const [filter, setFilter] = useState<StatusFilter>('ALL');
-  /** 고른 사람. 거르기로 지워지지 않는다 — 처음에는 참여 중 전원. */
+  /** 고른 사람. 처음에는 후보 전원. */
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
@@ -78,24 +75,14 @@ export default function StudyManageNoticesPage() {
   useEffect(() => {
     const c = getCompose(study, group);
     setCompose(c);
-    setPicked(new Set(c.recipients.filter((r) => r.participantStatus === 'ACTIVE').map((r) => r.participantId)));
+    setPicked(new Set(c.recipients.map((r) => r.participantId)));
     setRecords(listNotices(study, group));
     const t = setInterval(() => setRecords(listNotices(study, group)), 10_000);
     return () => clearInterval(t);
   }, [study, group]);
 
-  // 값이 없을 때마다 새 빈 배열을 만들면 아래 useMemo 가 매 렌더 다시 계산된다 — compose 가 바뀔 때만 만든다
-  const recipients = useMemo(() => compose?.recipients ?? [], [compose]);
-  const counts = useMemo(
-    () => ({
-      ALL: recipients.length,
-      ACTIVE: recipients.filter((r) => r.participantStatus === 'ACTIVE').length,
-      PAUSED: recipients.filter((r) => r.participantStatus === 'PAUSED').length,
-    }),
-    [recipients],
-  );
-  const visible = recipients.filter((r) => filter === 'ALL' || r.participantStatus === filter);
-  const visiblePicked = visible.filter((r) => picked.has(r.participantId)).length;
+  const recipients = compose?.recipients ?? [];
+  const pickedCount = recipients.filter((r) => picked.has(r.participantId)).length;
 
   if (!canEdit) {
     return (
@@ -138,11 +125,10 @@ export default function StudyManageNoticesPage() {
     });
   }
 
-  /** 보이는(거른) 사람만 건드린다 — 보이지 않는 사람의 선택은 그대로. */
-  function toggleVisible(on: boolean) {
+  function toggleAll(on: boolean) {
     setPicked((cur) => {
       const next = new Set(cur);
-      for (const r of visible) {
+      for (const r of recipients) {
         if (on) next.add(r.participantId);
         else next.delete(r.participantId);
       }
@@ -254,35 +240,21 @@ export default function StudyManageNoticesPage() {
             </p>
           </div>
 
-          <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
-            <div data-anno='notice:2-1'>
-              <Segmented<StatusFilter>
-                size='sm'
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: 'ALL', label: `전체 ${counts.ALL}` },
-                  { value: 'ACTIVE', label: `참여 중 ${counts.ACTIVE}` },
-                  { value: 'PAUSED', label: `쉬는 중 ${counts.PAUSED}` },
-                ]}
-              />
-            </div>
-            <div data-anno='notice:2-2'>
-              <Checkbox
-                label={`보이는 ${visible.length}명 모두 선택`}
-                checked={visible.length > 0 && visiblePicked === visible.length}
-                indeterminate={visiblePicked > 0 && visiblePicked < visible.length}
-                disabled={visible.length === 0}
-                onChange={(e) => toggleVisible(e.target.checked)}
-              />
-            </div>
+          <div className='mt-4' data-anno='notice:2-1'>
+            <Checkbox
+              label={`${recipients.length}명 모두 선택`}
+              checked={recipients.length > 0 && pickedCount === recipients.length}
+              indeterminate={pickedCount > 0 && pickedCount < recipients.length}
+              disabled={recipients.length === 0}
+              onChange={(e) => toggleAll(e.target.checked)}
+            />
           </div>
 
-          <ul data-anno='notice:2-3' className='mt-3 divide-y divide-border rounded-control border border-border'>
-            {visible.length === 0 && (
-              <li className='px-4 py-6 text-center text-sm text-fg-muted'>이 상태의 팀원이 없습니다.</li>
+          <ul data-anno='notice:2-2' className='mt-3 divide-y divide-border rounded-control border border-border'>
+            {recipients.length === 0 && (
+              <li className='px-4 py-6 text-center text-sm text-fg-muted'>공지를 받을 팀원이 없습니다.</li>
             )}
-            {visible.map((r: NoticeRecipient) => (
+            {recipients.map((r: NoticeRecipient) => (
               <li key={r.participantId} className='flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5'>
                 <Checkbox
                   label={r.displayName}
@@ -291,7 +263,6 @@ export default function StudyManageNoticesPage() {
                 />
                 <span className='flex flex-wrap items-center gap-1.5'>
                   {r.participantRole === 'LEADER' && <Badge tone='navigator'>네비게이터</Badge>}
-                  {r.participantStatus === 'PAUSED' && <Badge tone='neutral'>쉬는 중</Badge>}
                   {!r.discordLinked && <Badge tone='neutral'>디스코드 미연동</Badge>}
                 </span>
               </li>

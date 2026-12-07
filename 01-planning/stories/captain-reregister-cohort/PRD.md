@@ -97,7 +97,7 @@ flowchart LR
 
 - **조건**: 창을 열었을 때
 - **동작**: 누르면 다음 달 기수를 미공개로 만들고 창을 닫는다. 이어서 참여한 인원을 알린다
-- **데이터**: `POST /api/admin/studies/{studyId}/next-cohort` — `capacity` → 201, 미공개 스터디 · 모집 · 날마다 회차 · 이번 기수 `ACTIVE` 참여자 전원의 `STUDY_PARTICIPANT`
+- **데이터**: `POST /api/admin/studies/{studyId}/next-cohort` — `capacity` → 201, 미공개 스터디 · 모집 · 날마다 회차 · 이번 기수 `ACTIVE` · `COMPLETED`(완료) 참여자 전원의 `STUDY_PARTICIPANT`
 
 <!-- spec:end cohort -->
 

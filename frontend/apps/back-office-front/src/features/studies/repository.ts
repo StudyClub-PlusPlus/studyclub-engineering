@@ -51,3 +51,7 @@ export function publishStudy(studyId: number, publish: boolean) {
     method: 'POST',
   });
 }
+
+export function closeStudy(studyId: number) {
+  return http(`/api/admin/studies/${studyId}/close`, emptyResponseSchema, { method: 'POST' });
+}

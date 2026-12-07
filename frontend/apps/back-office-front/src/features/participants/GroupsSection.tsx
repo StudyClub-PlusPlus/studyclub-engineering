@@ -65,7 +65,9 @@ export function GroupsSection({
               <span className='type-body-sm text-fg-muted'>
                 {
                   data.participants.filter(
-                    (p) => p.groupId === group.groupId && (p.status === 'ACTIVE' || p.status === 'PAUSED'),
+                    (p) =>
+                      p.groupId === group.groupId &&
+                      (p.status === 'ACTIVE' || p.status === 'COMPLETED'),
                   ).length
                 }
                 명
