@@ -217,7 +217,7 @@ describe('참여자 반 편성', () => {
   });
   it.each(['배정', '반 생성', '반 삭제'])('%s 요청에서 권한이 회수되면 명단을 숨긴다', async (action) => {
     mount(data, async () => reply({ errorMessage: '권한이 없습니다.' }, 403));
-    await screen.findByText('crew@example.com');
+    await screen.findByRole('combobox', { name: '한국크루 반' });
     if (action === '배정') {
       await userEvent.selectOptions(screen.getByRole('combobox', { name: '한국크루 반' }), '2');
       await userEvent.click(screen.getByRole('button', { name: /저장/ }));
@@ -229,7 +229,7 @@ describe('참여자 반 편성', () => {
       await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
     }
     expect(await screen.findByRole('alert')).toHaveTextContent('권한이 없습니다');
-    expect(screen.queryByText('crew@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: '한국크루 반' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
   it('서버 삭제 판정을 사용하고 기본반·신청한 캡틴·역할을 표시한다', async () => {
