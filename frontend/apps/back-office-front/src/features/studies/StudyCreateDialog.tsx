@@ -45,7 +45,7 @@ export function StudyCreateDialog({
     reset,
     handleSubmit: submitForm,
     setServerErrors,
-  } = useStudyForm(initial);
+  } = useStudyForm(initial, EMPTY_FORM); // 기수 복사로 채운 값도 새로 넣는 값이다
   const [failure, setFailure] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [uploading, setUploading] = useState(false);

@@ -2,7 +2,7 @@
 
 계정 하나의 구글 캘린더 연동 한 줄. 사용자 구글 계정에 만든 전용 캘린더 ‘StudyClub’ 의 ID, 암호화한 리프레시 토큰, 연동 · 해제의 진행 상태를 둔다. 일정 하나하나의 대응은 [CALENDAR_EVENT_LINK](./CALENDAR_EVENT_LINK.md) 에 있다.
 
-> 스펙: [calendar](../../specs/calendar/spec.md) · 마이그레이션 `V76__create_calendar_connection.sql` · 엔티티 `CalendarConnection` (애그리거트 루트)
+> 스펙: [calendar](../../specs/calendar/spec.md) · 마이그레이션 `V77__create_calendar_connection.sql` · 엔티티 `CalendarConnection` (애그리거트 루트)
 
 ## 컬럼
 

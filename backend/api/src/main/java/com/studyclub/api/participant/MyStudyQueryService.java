@@ -159,7 +159,7 @@ public class MyStudyQueryService {
                 meetingViews);
     }
 
-    // PAUSED 의 탭은 미정이라 확정 전까지 ACTIVE 와 같이 날짜로 나눈다 (spec 미확정)
+    // 캘린더 연동도 같은 탭 분류로 「진행 중」 스터디를 고른다
     public static MyStudyRelation relation(
             ParticipantStatus status, Instant studyStartAt, Instant now) {
         return switch (status) {
@@ -168,7 +168,7 @@ public class MyStudyQueryService {
             // 없다 — 탈퇴한 계정은 로그인 자체가 안 된다. 그래도 switch 를 완전하게 두기 위해 WITHDRAWN 과
             // 같은 화면 표시로 묶어 둔다.
             case WITHDRAWN, DELETED -> MyStudyRelation.WITHDRAWN;
-            case ACTIVE, PAUSED ->
+            case ACTIVE ->
                     studyStartAt != null && now.isBefore(studyStartAt)
                             ? MyStudyRelation.UPCOMING
                             : MyStudyRelation.ONGOING;

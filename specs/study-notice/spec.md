@@ -6,6 +6,7 @@
 > 정책: [POL-0010](../../01-planning/_registry/policies/POL-0010-study-notice.md) · [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
 > 생성일: 2026-10-23
 > 상태: 구현완료
+> 갱신: 2026-12-06 — 받는 사람 후보는 참여 중(`ACTIVE`)뿐이다. 참여 상태 쉬는 중을 없앴다 (ZAPP #200)
 >
 > Story PRD:
 > - [네비게이터는 스터디별 공지를 등록할 수 있다. (ST-016)](../../01-planning/stories/navigator-study-notice/PRD.md)
@@ -90,7 +91,7 @@ sequenceDiagram
 | recipients[].participantId | Long | N | 보낼 때 `participantIds` 에 넣는 값 | STUDY_PARTICIPANT.ID |
 | recipients[].displayName | String | N | 화면 표시 이름. 이메일은 내려주지 않는다 | ACCOUNT.NICKNAME |
 | recipients[].participantRole | String | N | `MEMBER` · `LEADER` | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
-| recipients[].participantStatus | String | N | `ACTIVE` · `PAUSED`. 이 둘만 후보다 | STUDY_PARTICIPANT.STATUS |
+| recipients[].participantStatus | String | N | `ACTIVE`. 참여 중만 후보다 | STUDY_PARTICIPANT.STATUS |
 | recipients[].discordLinked | Boolean | N | 디스코드를 연동했는가. 아니면 멘션에서 빠진다 | 계산: `ACCOUNT.DISCORD_ID IS NOT NULL` |
 | discord.available | Boolean | N | 디스코드로 보낼 수 있는가 | 계산: 봇 설정 · `STUDY_DISCORD_LINK` 존재 · 보내는 사람의 `DISCORD_ID` 존재 |
 | discord.unavailableReason | String | Y | `BOT_NOT_CONFIGURED` · `NO_DISCORD_CHANNEL` · `SENDER_NOT_LINKED`(보내는 사람이 연동하지 않았고 봇 ID `DISCORD_BOT_ID` 도 없어 대신 보낼 수도 없을 때). 가능하면 null | 위 계산 |
@@ -99,7 +100,7 @@ sequenceDiagram
 | nextAvailableAt | String(ISO-8601) | Y | `COOLDOWN` 일 때 다시 보낼 수 있는 시각 | 계산: 직전 발송 + 1분 |
 | remainingToday | Integer | N | 오늘(KST) 남은 횟수 | 계산: 30 − 오늘 이 반이 보낸 수 |
 
-> `recipients` 는 보내는 본인을 포함한다. 후보 정렬은 이름순이고 쉬는 중(`PAUSED`)이 뒤로 간다.
+> `recipients` 는 보내는 본인을 포함한다. 후보 정렬은 이름순이다.
 
 ### Error Responses
 
@@ -137,7 +138,7 @@ sequenceDiagram
 | title | String | Y | 앞뒤 공백을 자른 뒤 1~60자 |
 | body | String | Y | 앞뒤 공백을 자른 뒤 1~1,500자. 줄바꿈 포함 |
 | channels | String[] | Y | `EMAIL` · `DISCORD` 중 1개 이상, 중복 없음 |
-| participantIds | Long[] | Y | 1명 이상, 중복 없음. **모두** 이 반의 `ACTIVE`·`PAUSED` 명부 행이어야 한다 |
+| participantIds | Long[] | Y | 1명 이상, 중복 없음. **모두** 이 반의 `ACTIVE` 명부 행이어야 한다 |
 
 ### Response — 201
 
@@ -156,7 +157,7 @@ sequenceDiagram
 
 1. 보낸 사람 계정 행을 잠근 뒤 반 행을 잠근다. 탈퇴와 같은 계정 → 반 순서라 교착이 없고, 반 행 락이 같은 반의 동시 발송을 줄 세운다
 2. `StudyNotice.sendBlock(studyEnded, lastSentAt, todayCount, now)` 로 판정한다. 끝난 스터디면 409, 한도에 막히면 429
-3. `participantIds` 가 모두 이 반의 `ACTIVE`·`PAUSED` 인지 확인한다. 하나라도 아니면 400 (일부만 보내지 않는다)
+3. `participantIds` 가 모두 이 반의 `ACTIVE` 인지 확인한다. 하나라도 아니면 400 (일부만 보내지 않는다)
 4. 공지와 수신자를 저장하고 `study_notice.sent` 를 발행한다
 5. `BEFORE_COMMIT` 리스너가 `EMAIL` 이 있으면 받는 사람마다, **`STUDY_NOTICE` 조건의 템플릿마다** `NOTIFICATION` 행(`STUDY_NOTICE`/`EMAIL`, `PENDING`)을 같은 트랜잭션에 만든다 — 템플릿이 둘이면 받는 사람 한 명에게 메일 두 통(행 두 개)이다. 템플릿이 하나도 없으면 예외 → 전체 롤백. ([notification 스펙](../notification/spec.md): 같은 조건에 템플릿 여럿)
    받는 사람의 **계정 행은 잠그지 않고** 읽는다 — 이미 반 행을 쥔 뒤라 받는 사람 계정까지 잠그면 반 → 계정 순서가 되어, 계정 → 반 순서로 잠그는 탈퇴와 교착이 난다. 이미 쥔 반 행 락이 같은 반 멤버의 탈퇴와 직렬화한다
@@ -166,7 +167,7 @@ sequenceDiagram
 
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
-| 400 | INVALID_INPUT | 제목·본문 길이 위반, 채널 없음·중복, 받는 사람 없음·중복·501명 이상, 받는 사람이 이 반의 `ACTIVE`·`PAUSED` 가 아님 |
+| 400 | INVALID_INPUT | 제목·본문 길이 위반, 채널 없음·중복, 받는 사람 없음·중복·501명 이상, 받는 사람이 이 반의 `ACTIVE` 가 아님 |
 | 401 | UNAUTHORIZED | 로그인 아님 |
 | 403 | FORBIDDEN | compose 와 같음 |
 | 404 | NOT_FOUND | 스터디·반 없음 |

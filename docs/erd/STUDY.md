@@ -24,7 +24,7 @@
 | APPLICATION_FORM | JSON | Y | 이 기수 신청 폼 질문 정의 |
 | CURRICULUM | JSON | Y | 주차별 커리큘럼. 구조는 프론트와 합의 |
 | START_AT | DATETIME | Y | 진행 시작 일시 |
-| END_AT | DATETIME | Y | 진행 종료 일시. NULL 허용 — 고정 종료 없는 클럽은 NULL |
+| END_AT | DATETIME | Y | 진행 종료 일시 — 이 순간부터 끝난 스터디다. NULL 이면 끝나지 않는다. 캡틴이 백오피스 등록 · 수정에서 넣는다. 날짜로 넣으면 그다음 날 0시(그날까지 진행, 클럽 기수의 「다음 달 1일 0시」와 같은 방식). 지금보다 이르거나 `START_AT` 보다 이른 값은 받지 않고, 끝난 기수의 값은 바꾸지 않는다 ([study 스펙 「종료일」](../../specs/study/spec.md#종료일-2026-12-06-zapp-195--199)) |
 | DISCORD_CHANNEL_URL | VARCHAR(2048) | Y | 참고용 채널 링크 하나(주로 로비·공지). 봇 연동의 근거로 쓰지 않는다 — 아래 [채널 삭제와 CLOSED](#채널-삭제와-closed) |
 | DRIVE_URL | VARCHAR(2048) | Y | 자료 드라이브 링크. DISCORD_CHANNEL_URL 과 같은 이유로 참고용이다 |
 | SCHEDULE | VARCHAR(255) | Y | 운영 일정 요약 |
@@ -51,8 +51,8 @@
 | 값 | 뜻 | 편집 |
 |---|---|---|
 | `DRAFT` | 작성 중 / 모집 전. 비공개 | 전부 가능 |
-| `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 기본 정보 일부 잠김 (기간) |
-| `ONGOING` | (미팅) 진행 중 | 기본 정보 일부 잠김 (기간) |
+| `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
+| `ONGOING` | (미팅) 진행 중 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
 | `ENDED` | 종료 — 종료일(`END_AT`)이 지나면 시스템이 저장한다 (2026-12-05) | 읽기 전용 |
 | `CLOSED` | 채널 삭제 완료 — 운영 종료 | 읽기 전용 |
 
@@ -77,12 +77,12 @@ stateDiagram-v2
 | 전이 | 주체 | 부수 효과 |
 |---|---|---|
 | 생성 → `DRAFT` | 캡틴 | |
-| `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작 | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
+| `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작. 종료일(`END_AT`)이 지났으면 막는다 — 공개하는 순간 끝나 명부가 완료로 바뀌므로 (2026-12-06) | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
 | `OPEN` → `ONGOING` | 네비게이터가 첫 미팅([STUDY_MEETING](./STUDY_MEETING.md))을 등록 — **지금은 일으키지 않는다** (아래 메모) | |
-| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다 | 같은 트랜잭션에서 명부의 `ACTIVE` · `PAUSED` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
-| `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 운영을 종료 (백오피스 「운영 종료」 버튼 — 아직 없음) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다 |
+| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다. 스케줄러가 돌기 전에 「운영 종료」를 누르면 그 API 가 닫기 전에 같은 전환을 먼저 불러 거기서 저장된다 (2026-12-06) | 같은 트랜잭션에서 명부의 `ACTIVE` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
+| `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 백오피스 스터디 상세의 「운영 종료」 버튼으로 운영을 종료한다 (`POST /api/admin/studies/{studyId}/close`, 2026-12-06). 그 프로그램의 최신 기수만 — 아래 [채널 삭제와 CLOSED](#채널-삭제와-closed) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다. 다만 닫기 전에 같은 트랜잭션에서 완료 전환을 한 번 돌려, 종료 뒤 남은 `ACTIVE` 행이 `CLOSED` 에 갇히지 않게 한다 ([study 스펙 「운영 종료」](../../specs/study/spec.md#스터디-운영-종료)) |
 
-`START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 의 「`END_AT` 은 상태를 바꾸지 않는다」와 어긋나며, 정책 문서는 기획이 고친다.
+`START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06).
 
 > **메모 (2026-10-02) — `OPEN → ONGOING` 은 아직 아무도 일으키지 않는다.** 회차 등록 API([study-meeting 스펙](../../specs/study-meeting/spec.md#결정-사항) 결정 5)는
 > 첫 회차를 등록해도 `STATUS` 를 바꾸지 않기로 했다. `Study.recruitStatus()` 가 `STATUS = OPEN` 일 때만 값을 주고 그 밖엔 null 이라,
@@ -115,8 +115,11 @@ stateDiagram-v2
   — 같은 라벨을 쓰지만 클럽에서는 프로그램 단위 사실을 최신 기수 행이 대신 짊어지는 것이다.
 - `STUDY` 종류는 프로그램에 기수가 늘 1개라 이 규칙이 저절로 만족된다 — 별도 분기 없이 같은 규칙 하나로
   두 종류를 다 설명한다.
-- 화면에서는 최신 기수가 아닌 행에 "운영 종료" 액션 자체를 보이지 않는다(또는 비활성화한다) — 캡틴이
-  실수로 지나간 기수를 닫아, "채널 삭제 완료"가 거짓이 되는 일을 막는다.
+- 화면에서는 최신 기수가 아닌 기수의 「운영 종료」 버튼을 잠그고 이유(「다음 기수가 있는 기수는 운영 종료할
+  수 없습니다.」)를 보인다 (2026-12-06) — 캡틴이 실수로 지나간 기수를 닫아, "채널 삭제 완료"가 거짓이 되는
+  일을 막는다. 서버도 같은 판정으로 409 `STUDY_NOT_LATEST_COHORT` 를 답한다.
+- 최신 기수는 **상태와 관계없이** `ID` 가 가장 큰 기수다. 다음 기수가 작성 중(`DRAFT`)으로만 있어도 지난 기수는
+  운영 종료할 수 없다.
 
 **"최신"의 기준은 `ID` 다 — 별도 컬럼(`SEQ`)을 두지 않는다.**
 
@@ -207,7 +210,7 @@ stateDiagram-v2
 
 ## 제약
 - 인덱스 `(PROGRAM_ID, STATUS)` — `idx_study_program_study_status`
-- `ENDED → CLOSED` 전이는 `PROGRAM_ID` 안에서 `ID` 가 가장 큰 행에서만 허용한다 — [채널 삭제와 CLOSED](#채널-삭제와-closed) 참고. DB 제약이 아니라 애플리케이션 규칙이다(여러 기수를 동시에 저장하는 테이블이라 DB CHECK 로 표현하기 어렵다)
+- `ENDED → CLOSED` 전이는 `PROGRAM_ID` 안에서 `ID` 가 가장 큰 행에서만 허용한다 — [채널 삭제와 CLOSED](#채널-삭제와-closed) 참고. DB 제약이 아니라 애플리케이션 규칙이다(여러 기수를 동시에 저장하는 테이블이라 DB CHECK 로 표현하기 어렵다). 판정은 `Study.closeBlockedReason` 한 곳, 최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`
 
 ## 미확정
 - `PARENT_STUDY_ID` — 기수 포크가 필요하다는 요구가 생기기 전까지는 추가하지 않는다.

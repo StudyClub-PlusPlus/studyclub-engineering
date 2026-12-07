@@ -109,7 +109,8 @@ public class StudyController {
             description =
                     "캡틴 또는 그 스터디의 네비게이터(LEADER)."
                             + " 백오피스는 PATCH /api/admin/studies/{studyId} 를 쓰고 캡틴만 통과한다."
-                            + " 날짜만 보낸 마감 · 시작일은 프로필 → displayTimeZone Query → 서울 기준으로 해석한다.")
+                            + " 날짜만 보낸 마감 · 시작일은 프로필 → displayTimeZone Query → 서울 기준으로 해석한다."
+                            + " 종료일(endAt)은 받지 않는다 (400) — 백오피스에서만 바꾼다.")
     @SecurityRequirement(name = "bearerAuth")
     @RequireCaptainOrNavigator
     @PatchMapping("/{studyId}")

@@ -19,7 +19,7 @@ export type ApiNoticeRecipient = {
   participantId: number;
   displayName: string;
   participantRole: 'MEMBER' | 'LEADER';
-  participantStatus: 'ACTIVE' | 'PAUSED';
+  participantStatus: 'ACTIVE';
   discordLinked: boolean;
 };
 
@@ -85,7 +85,7 @@ function discordLinkedForMe(): boolean {
   }
 }
 
-/** 이 반의 명단: 나(네비게이터) + 목 크루. 쉬는 중 한 명, 디스코드 별명이 있는 사람이 연동한 사람. */
+/** 이 반의 명단: 나(네비게이터) + 목 크루. 디스코드 별명이 있는 사람이 연동한 사람. */
 function roster(studyId: string, request: Request): ApiNoticeRecipient[] {
   const study = studies.find((s) => String(s.study_id) === studyId);
   const crew = study ? getStudyCrew(study).crew.slice(0, 14) : [];
@@ -101,15 +101,11 @@ function roster(studyId: string, request: Request): ApiNoticeRecipient[] {
       participantId: 100 + i,
       displayName: c.name,
       participantRole: 'MEMBER',
-      participantStatus: i === 6 ? 'PAUSED' : 'ACTIVE',
+      participantStatus: 'ACTIVE',
       discordLinked: Boolean(c.discordNickname),
     })),
   ];
-  return people.sort(
-    (a, b) =>
-      Number(a.participantStatus !== 'ACTIVE') - Number(b.participantStatus !== 'ACTIVE') ||
-      a.displayName.localeCompare(b.displayName, 'ko'),
-  );
+  return people.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko'));
 }
 
 /** KST 날짜(yyyy-MM-dd) — 하루 한도는 한국 시간 0시에 풀린다. */

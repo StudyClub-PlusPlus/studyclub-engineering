@@ -43,11 +43,11 @@
 | `EMAIL_REVEAL` | 백오피스 회원 목록 또는 행사 참가자 목록([event-participant](../../specs/event-participant/spec.md#이메일-보기))에서 한 명의 이메일 원본을 봤다. 어느 화면인지 · 행사 · 신청 ID 는 남기지 않고 이메일 원문도 넣지 않는다 (PR #479 P4). `TARGET_ACCOUNT_ID` = 그 회원(행사 화면이면 신청자) | NULL / NULL |
 | `DISCORD_REVEAL` | 백오피스 회원 목록에서 한 명의 디스코드 username을 봤다. 원문은 기록하지 않는다 | NULL / NULL |
 | `ROLE_CHANGE` | 계정 권한(`SYSTEM_ROLE`)을 바꿨다. 값이 실제로 바뀐 경우만 | `MEMBER` / `ADMIN` 등 |
-| `WITHDRAW` | 출석부에서 참여를 중단시켰다 ([study-participant](../../specs/study-participant/spec.md)). 이번에 중단된 행만. 행위자는 **네비게이터일 수도 있다** | 중단 직전 상태(`ACTIVE` · `PAUSED`) / 중단된 명부 행 ID — 한 사람이 스터디 여럿에 있어 계정 ID 만으로는 어느 행인지 모른다 |
+| `WITHDRAW` | 출석부에서 참여를 중단시켰다 ([study-participant](../../specs/study-participant/spec.md)). 이번에 중단된 행만. 행위자는 **네비게이터일 수도 있다** | 중단 직전 상태(`ACTIVE`) / 중단된 명부 행 ID — 한 사람이 스터디 여럿에 있어 계정 ID 만으로는 어느 행인지 모른다 |
 | `PARTICIPANT_ROLE` | 백오피스 신청자 탭에서 명부 행의 역할(네비게이터 지정 · 해제)을 바꿨다 ([study-group](../../specs/study-group/spec.md)). 역할이 실제로 바뀐 행만 | 변경 전 역할(`MEMBER` · `LEADER`) / 명부 행 ID — 역할은 둘뿐이라 변경 후 값은 BEFORE 의 반대다 |
 | `OWNER_CAPTAIN` | 백오피스 신청자 탭에서 스터디의 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID`)을 바꿨다 ([study-group](../../specs/study-group/spec.md#담당-캡틴-바꾸기)). 값이 실제로 바뀐 경우만. `TARGET_ACCOUNT_ID` = 새 담당 캡틴 (2026-11-16) | 옛 담당 캡틴 계정 ID(없었으면 NULL) / 스터디 ID |
 | `ACCOUNT_ROLE_REVOKE` | 캡틴 본인의 계정 탈퇴로 권한 말소 | ADMIN / NONE |
-| `PARTICIPANT_REVOKE` | ACTIVE/PAUSED/COMPLETED 네비게이터의 계정 탈퇴로 권한 말소(완료한 네비게이터도 권한이 남는다). 참여 행마다 1건 | LEADER / NONE |
+| `PARTICIPANT_REVOKE` | ACTIVE/COMPLETED 네비게이터의 계정 탈퇴로 권한 말소(완료한 네비게이터도 권한이 남는다). 참여 행마다 1건 | LEADER / NONE |
 | `EVENT_CANCEL` | 캡틴이 행사를 실제로 `CANCELLED` 로 바꿨다 — 함께 취소된 신청이 0건이어도 남긴다. 이미 취소된 행사 · 409 실패는 남기지 않는다 ([event-status](../../specs/event-status/spec.md#행사-취소-감사-기록-s4), PR #479 S4). `TARGET_ACCOUNT_ID` = NULL, `CLUB_EVENT_ID` = 행사. 이메일 · 답변 · 취소 안내 본문은 넣지 않는다 | 취소 직전 행사 상태(`PUBLISHED` · `CLOSED`) / 함께 취소된 신청 수(10진 문자열, `0` 포함) |
 
 ## 제약

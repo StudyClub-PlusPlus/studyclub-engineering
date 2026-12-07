@@ -26,8 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class StudyDiscordLinkService {
 
     private static final Logger log = LoggerFactory.getLogger(StudyDiscordLinkService.class);
-    private static final List<ParticipantStatus> HOLDS_ROLE =
-            List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED);
+    private static final List<ParticipantStatus> HOLDS_ROLE = List.of(ParticipantStatus.ACTIVE);
     private static final int ROLE_BATCH_SIZE = 100;
 
     private final DiscordBotClient discordBotClient;
@@ -161,8 +160,8 @@ public class StudyDiscordLinkService {
     }
 
     /**
-     * 연결 직후 이미 ACTIVE·PAUSED 인 참여자에게 디스코드 role 을 부여한다. 늦게 연결된 스터디에서 기존 참여자가 음성 채널에 들어가지 못하는 문제를
-     * 해소한다. 실패해도 던지지 않는다 — 연결은 이미 저장됐고, 어긋난 role 은 손으로 맞춘다.
+     * 연결 직후 이미 ACTIVE 인 참여자에게 디스코드 role 을 부여한다. 늦게 연결된 스터디에서 기존 참여자가 음성 채널에 들어가지 못하는 문제를 해소한다. 실패해도
+     * 던지지 않는다 — 연결은 이미 저장됐고, 어긋난 role 은 손으로 맞춘다.
      */
     private void syncExistingParticipants(
             Long studyId, String discordStudyId, String discordRoleId) {

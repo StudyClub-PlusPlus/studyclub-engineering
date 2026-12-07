@@ -152,8 +152,6 @@ function activityExamples(): ConsoleUser[] {
     { key: 'old-completed', name: '김해솔', facts: { rosterPeriods: [period(200)] } },
     { key: 'new', name: '박새별', facts: { joinedAt: daysAgo(7), lastLoginAt: daysAgo(7) } },
     { key: 'ongoing', name: '윤이든', facts: { rosterPeriods: [period(null, true)] } },
-    // PAUSED도 스터디가 끝나기 전에는 명부에 계속 속한 것으로 본다.
-    { key: 'paused', name: '서하람', facts: { rosterPeriods: [period(null, true)] } },
     { key: 'unknown-login', name: '오누리', facts: { lastLoginAt: null } },
     { key: 'unknown-end', name: '임라온', facts: { rosterPeriods: [period(null)] } },
   ];

@@ -175,7 +175,7 @@ public class AdminStudyParticipantService {
             Map<Long, StudyParticipant> byId) {
         for (var c : changes) {
             ParticipantStatus status = byId.get(c.participantId()).getStatus();
-            if (status != ParticipantStatus.ACTIVE && status != ParticipantStatus.PAUSED) {
+            if (status != ParticipantStatus.ACTIVE) {
                 throw new BusinessException(
                         ErrorCode.PARTICIPANT_NOT_ACTIVE,
                         "participantId " + c.participantId() + ": 활성 상태의 크루만 변경할 수 있습니다.");

@@ -13,7 +13,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -97,6 +104,8 @@ public class Study extends BaseEntity {
     private Long ownerCaptainId;
 
     private static final long CLOSING_SOON_DAYS = 3;
+    private static final DateTimeFormatter END_LABEL =
+            DateTimeFormatter.ofPattern("M/d(E) HH:mm z", Locale.KOREAN);
 
     public void update(
             String title,
@@ -111,9 +120,91 @@ public class Study extends BaseEntity {
         if (schedule != null) this.schedule = schedule;
     }
 
-    /** 진행 시작일. {@code null} 이면 미정. */
-    public void changeStartAt(Instant startAt) {
+    /**
+     * 진행 시작일과 종료일을 함께 바꾼다. 시작일 {@code null} 은 미정, 종료일 {@code null} 은 끝나지 않음이다. 한쪽만 바꿀 때도 다른 쪽의 지금
+     * 값을 넘긴다 — 시작일만 늦춰도 종료일과의 순서를 본다. 모집 마감일만 바꿀 때도 부른다 — 마감일과 종료일의 순서를 본다.
+     *
+     * <p>종료일은 {@link #canChangeEndAt} 일 때만 바뀐다. 나머지 규칙은 {@link #periodViolations} 이고, 어긴 필드를 모두 모아
+     * 400 으로 답한다.
+     *
+     * @param recruitDeadlineDayEnd 최신 모집 회차의 마감일이 끝나는 순간(마감일 다음 날 0시). {@code null} 이면 마감일과의 순서를 보지
+     *     않는다
+     * @param recruitDeadlineChanged 이 요청이 마감일을 바꾸는가 — 순서 오류를 어느 필드에 붙일지 정한다
+     */
+    public void changePeriod(
+            Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
+            boolean recruitDeadlineChanged,
+            Instant now) {
+        boolean startAtChanged = !Objects.equals(this.startAt, startAt);
+        boolean endAtChanged = !Objects.equals(this.endAt, endAt);
+        if (endAtChanged && !canChangeEndAt(now)) {
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "endAt: 끝난 스터디의 종료일은 바꿀 수 없습니다.");
+        }
+        List<String> violations =
+                periodViolations(
+                        startAt,
+                        endAt,
+                        recruitDeadlineDayEnd,
+                        startAtChanged,
+                        endAtChanged,
+                        recruitDeadlineChanged,
+                        now);
+        if (!violations.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
+        }
         this.startAt = startAt;
+        this.endAt = endAt;
+    }
+
+    /** 새 기수의 진행 기간 규칙 위반 — 등록이 저장 전에 다른 입력 검사와 함께 모아 한 번에 답한다. 모든 값을 새로 넣는 것으로 본다. */
+    public static List<String> newPeriodViolations(
+            Instant startAt, Instant endAt, Instant recruitDeadlineDayEnd, Instant now) {
+        return periodViolations(startAt, endAt, recruitDeadlineDayEnd, true, true, true, now);
+    }
+
+    /**
+     * 진행 기간 규칙을 어긴 필드를 「필드: 사유」로 모은다. 바꾸지 않은 값끼리의 순서는 보지 않는다 — 다른 칸만 고친 저장이 옛 데이터 때문에 막히지 않게.
+     *
+     * <ul>
+     *   <li>새 종료일은 지금보다 늦어야 한다 — 지난 날로 고치면 1분 안에 명부 전체가 완료로 바뀌고, 끝난 스터디라 되돌릴 수도 없다
+     *   <li>종료일은 진행 시작일보다 늦어야 한다
+     *   <li>마지막 진행일은 모집 마감일보다 뒤여야 한다 — 같은 날이면 거절한다. 모집 중에 끝나면 신청자까지 완료로 바뀐다 (2026-12-06 기획 결정)
+     * </ul>
+     */
+    private static List<String> periodViolations(
+            Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
+            boolean startAtChanged,
+            boolean endAtChanged,
+            boolean recruitDeadlineChanged,
+            Instant now) {
+        List<String> violations = new ArrayList<>();
+        if (endAt == null) {
+            return violations;
+        }
+        if (endAtChanged && !now.isBefore(endAt)) {
+            violations.add("endAt: 종료일은 지금보다 늦어야 합니다.");
+        }
+        if ((startAtChanged || endAtChanged) && startAt != null && !startAt.isBefore(endAt)) {
+            violations.add((endAtChanged ? "endAt" : "startAt") + ": 종료일은 진행 시작일보다 늦어야 합니다.");
+        }
+        if ((endAtChanged || recruitDeadlineChanged)
+                && recruitDeadlineDayEnd != null
+                && !recruitDeadlineDayEnd.isBefore(endAt)) {
+            violations.add(
+                    (endAtChanged ? "endAt" : "recruitDeadline") + ": 종료일은 모집 마감일보다 뒤여야 합니다.");
+        }
+        return violations;
+    }
+
+    /**
+     * 종료일을 바꿀 수 있는가 — 끝나지 않은 스터디만. 끝난 스터디의 종료일을 늦춰 다시 진행 중으로 되돌리면 완료로 바뀐 명부를 되돌려야 한다 (POL-0002).
+     */
+    public boolean canChangeEndAt(Instant asOf) {
+        return !isEnded(asOf);
     }
 
     public void changeDiscordChannelUrl(String discordChannelUrl) {
@@ -272,6 +363,37 @@ public class Study extends BaseEntity {
     }
 
     /**
+     * 끝난 스터디는 아직 오지 않은 회차도 만들거나 고치거나 지우지 않는다 (specs/study-meeting/spec.md 「끝난 스터디 · 종료일」). 출석 · 회고는
+     * 이 검사를 거치지 않는다 — 완료한 네비게이터도 끝난 뒤 출석을 고친다.
+     */
+    public void assertMeetingsChangeable(Instant now) {
+        if (isEnded(now)) {
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "끝난 스터디의 회차는 바꿀 수 없습니다.");
+        }
+    }
+
+    /**
+     * 회차는 종료일 전으로만 잡는다 — 종료일과 같은 시각도 막는다. 하나라도 걸리면 전부 거절한다: 일부만 만들면 무엇이 만들어졌는지 화면이 다시 맞춰야 한다.
+     *
+     * @param zone 메시지에 적는 종료 시각의 시간대 — 분반 시간대
+     */
+    public void assertMeetingsBeforeEnd(Collection<Instant> scheduledAts, ZoneId zone) {
+        if (endAt == null) {
+            return;
+        }
+        // 회차는 초로 잘라 저장된다 — 저장될 값으로 견준다
+        boolean late =
+                scheduledAts.stream()
+                        .map(MeetingSchedule::storable)
+                        .anyMatch(at -> !at.isBefore(endAt));
+        if (late) {
+            throw new BusinessException(
+                    ErrorCode.MEETING_AFTER_STUDY_END,
+                    "스터디 종료(" + endAt.atZone(zone).format(END_LABEL) + ") 전으로만 회차를 잡을 수 있습니다.");
+        }
+    }
+
+    /**
      * 종료일({@code END_AT})이 지난 공개 스터디({@code OPEN} · {@code ONGOING})를 종료({@code ENDED})로 저장한다. 부르는
      * 서비스가 같은 트랜잭션에서 명부를 완료로 바꾼다 (specs/study-participant/spec.md 「완료」). 작성 중({@code DRAFT}) · 운영
      * 종료({@code CLOSED}) · 이미 {@code ENDED} 인 스터디와 종료일이 없거나 남은 스터디는 그대로 둔다.
@@ -291,8 +413,15 @@ public class Study extends BaseEntity {
         this.applicationForm = applicationForm;
     }
 
-    /** DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. */
-    public void publish() {
+    /**
+     * DRAFT → OPEN. 선행 조건(폼·상태) 검사는 서비스에서 한다. 종료일이 지난 스터디는 공개하는 순간 끝나 1분 안에 명부가 완료로 바뀌므로 막는다 — 작성
+     * 중은 종료일이 지나도 끝나지 않으니({@link #statusAsOf}), 종료일을 먼저 늦추고 공개한다.
+     */
+    public void publish(Instant now) {
+        if (endAt != null && !now.isBefore(endAt)) {
+            throw new BusinessException(
+                    ErrorCode.CONFLICT, "종료일이 지나 공개할 수 없습니다. 정보 탭에서 종료일을 먼저 늦추세요.");
+        }
         this.status = StudyStatus.OPEN;
     }
 
@@ -306,5 +435,33 @@ public class Study extends BaseEntity {
             throw new BusinessException(ErrorCode.CONFLICT, "공개 중인 스터디만 공개 취소할 수 있습니다.");
         }
         this.status = StudyStatus.DRAFT;
+    }
+
+    /**
+     * 운영 종료(CLOSED)로 바꿀 수 없는 이유. 바꿀 수 있으면 {@code null}. 종료({@code ENDED})로 저장된 기수만 된다 — 종료일만 지나고 아직
+     * 저장되지 않은 기수는 명부가 완료로 바뀌기 전이다. 최신 기수가 아니면 종료돼도 풀리지 않아 종료 여부보다 먼저 본다.
+     *
+     * @param latestStudyIdInProgram 그 프로그램에서 {@code ID} 가 가장 큰 기수 — 상태와 관계없이 센다
+     */
+    public StudyCloseBlockedReason closeBlockedReason(Long latestStudyIdInProgram) {
+        if (status == StudyStatus.CLOSED) {
+            return StudyCloseBlockedReason.ALREADY_CLOSED;
+        }
+        if (!Objects.equals(id, latestStudyIdInProgram)) {
+            return StudyCloseBlockedReason.NOT_LATEST_COHORT;
+        }
+        if (status != StudyStatus.ENDED) {
+            return StudyCloseBlockedReason.NOT_ENDED;
+        }
+        return null;
+    }
+
+    /** ENDED → CLOSED. 되돌리는 길은 없다. 명부는 바꾸지 않는다 — 완료는 종료될 때 이미 정해졌다. */
+    public void close(Long latestStudyIdInProgram) {
+        StudyCloseBlockedReason blocked = closeBlockedReason(latestStudyIdInProgram);
+        if (blocked != null) {
+            throw new BusinessException(blocked.errorCode());
+        }
+        this.status = StudyStatus.CLOSED;
     }
 }

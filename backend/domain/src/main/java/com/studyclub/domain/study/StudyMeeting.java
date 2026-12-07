@@ -235,6 +235,11 @@ public class StudyMeeting extends BaseEntity {
         }
     }
 
+    /** 이 시각으로 고치면 저장된 시각이 바뀌는지 — 저장 정밀도(초)로 잘라 비교한다. 화면은 제목만 고쳐도 시각을 함께 보낸다. */
+    public boolean movesTo(Instant scheduledAt) {
+        return !MeetingSchedule.storable(scheduledAt).equals(this.scheduledAt);
+    }
+
     /**
      * 시작 전 회차의 시각·제목을 고친다. ID 가 그대로라 그 회차의 출석(휴가 포함)이 따라온다. 같은 날 중복은 {@link MeetingSchedule} 이 본다.
      */

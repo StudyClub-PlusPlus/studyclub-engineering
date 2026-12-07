@@ -66,7 +66,6 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | ACTIVE + MEMBER | O | 현재 참여 중 |
 | ACTIVE + LEADER | O | 네비게이터도 자리를 차지한다 |
 | WITHDRAWN (모든 역할) | X | 하차로 자리를 비웠다 |
-| PAUSED (모든 역할) | X | 휴식 중이므로 자리를 열어 둔다 |
 
 **표시(`currentApplicants`)와 정원 판정은 같은 수를 쓴다.** 프론트가 이 값을
 `seats: { total: capacity, taken: currentApplicants }` 로 그리고 있어
@@ -74,7 +73,7 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 "N명 참여 중" 표시와 "정원 도달" 판정은 같은 수여야 한다.
 
 **완료(COMPLETED)는 표시에만 더한다** (2026-12-05, [study-participant 「완료」](../study-participant/spec.md#완료-completed)).
-스터디가 종료(`ENDED`)되면 `ACTIVE` · `PAUSED` 가 `COMPLETED` 로 넘어가 정원을 차지하는 인원이 0 이 된다. 표시까지 0 이 되면 끝난 스터디가
+스터디가 종료(`ENDED`)되면 `ACTIVE` 가 `COMPLETED` 로 넘어가 정원을 차지하는 인원이 0 이 된다. 표시까지 0 이 되면 끝난 스터디가
 「0명」으로 보이고 백오피스 「인원」 정렬에서 맨 뒤로 밀린다. 그래서 둘을 가른다.
 
 | 수 | 기준 | 쓰는 곳 |

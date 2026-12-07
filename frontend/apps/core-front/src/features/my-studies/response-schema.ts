@@ -13,7 +13,6 @@ export const apiMyStudiesSchema = z.object({
       participantStatus: z
         .union([
           z.literal('ACTIVE'),
-          z.literal('PAUSED'),
           z.literal('COMPLETED'),
           z.literal('WITHDRAWN'),
           z.literal('DELETED'),

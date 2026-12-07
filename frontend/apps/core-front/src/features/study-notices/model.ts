@@ -1,36 +1,20 @@
 // 공지 탭의 순수 규칙 — 고르기 · 길이 · 안내 문구. 서버가 내려준 값을 읽어 그릴 문장만 만들고, 판정(보낼 수 있는가 · 한도)은 다시 하지 않는다.
 import { z } from 'zod';
 
-import type { ApiNoticeCompose, ApiNoticeItem, ApiNoticeList, ApiNoticeRecipient, DiscordSkipReason, NoticeChannel, NoticeParticipantStatus } from '@/features/study-notices/types';
+import type { ApiNoticeCompose, ApiNoticeItem, ApiNoticeList, ApiNoticeRecipient, DiscordSkipReason, NoticeChannel } from '@/features/study-notices/types';
 
 /** POL-0010. 서버가 같은 값으로 검증한다. */
 export const NOTICE_LIMITS = { title: 60, body: 1500 } as const;
 
-export type StatusFilter = 'ALL' | NoticeParticipantStatus;
-
-/** 처음에는 참여 중(ACTIVE) 전원이 골라져 있다. 쉬는 중은 비어 있다. */
+/** 처음에는 후보 전원이 골라져 있다. */
 export function defaultSelection(recipients: ApiNoticeRecipient[]): Set<number> {
-  return new Set(recipients.filter((r) => r.participantStatus === 'ACTIVE').map((r) => r.participantId));
+  return new Set(recipients.map((r) => r.participantId));
 }
 
-export function visibleRecipients(recipients: ApiNoticeRecipient[], filter: StatusFilter): ApiNoticeRecipient[] {
-  return filter === 'ALL' ? recipients : recipients.filter((r) => r.participantStatus === filter);
-}
-
-export function statusCounts(recipients: ApiNoticeRecipient[]): Record<StatusFilter, number> {
-  return {
-    ALL: recipients.length,
-    ACTIVE: recipients.filter((r) => r.participantStatus === 'ACTIVE').length,
-    PAUSED: recipients.filter((r) => r.participantStatus === 'PAUSED').length,
-  };
-}
-
-/**
- * 보이는(거른) 사람만 켜거나 끈다. 보이지 않는 사람의 선택은 건드리지 않는다. 거르기는 보이는 줄을 좁힐 뿐 이미 고른 사람을 지우지 않는다.
- */
-export function toggleVisible(selected: ReadonlySet<number>, visible: ApiNoticeRecipient[], on: boolean): Set<number> {
+/** 명단의 사람을 모두 켜거나 끈다. 원본 집합은 바꾸지 않는다. */
+export function toggleAll(selected: ReadonlySet<number>, recipients: ApiNoticeRecipient[], on: boolean): Set<number> {
   const next = new Set(selected);
-  for (const r of visible) {
+  for (const r of recipients) {
     if (on) next.add(r.participantId);
     else next.delete(r.participantId);
   }

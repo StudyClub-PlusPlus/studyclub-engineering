@@ -82,7 +82,7 @@ class StudyNoticeIntegrationTest {
 
     private static final Long LEADER_ID = 6101L;
     private static final Long MEMBER_ID = 6102L;
-    private static final Long PAUSED_ID = 6103L;
+    private static final Long SECOND_MEMBER_ID = 6103L;
     private static final Long WITHDRAWN_ID = 6104L;
     private static final Long COMPLETED_ID = 6105L;
     private static final Long OTHER_GROUP_LEADER_ID = 6106L;
@@ -121,7 +121,7 @@ class StudyNoticeIntegrationTest {
     private StudyGroup otherStudyGroup;
     private StudyParticipant leader;
     private StudyParticipant member;
-    private StudyParticipant paused;
+    private StudyParticipant secondMember;
     private StudyParticipant withdrawn;
     private StudyParticipant completed;
     private StudyParticipant otherGroupMember;
@@ -149,7 +149,7 @@ class StudyNoticeIntegrationTest {
 
         account(LEADER_ID, "네비게이터", "leader@notice-test.com");
         account(MEMBER_ID, "가나다크루", "member@notice-test.com");
-        account(PAUSED_ID, "쉬는크루", "paused@notice-test.com");
+        account(SECOND_MEMBER_ID, "다른크루", "second@notice-test.com");
         account(WITHDRAWN_ID, "하차크루", "withdrawn@notice-test.com");
         account(COMPLETED_ID, "완주크루", "completed@notice-test.com");
         account(OTHER_GROUP_LEADER_ID, "옆반장", "other-leader@notice-test.com");
@@ -183,9 +183,13 @@ class StudyNoticeIntegrationTest {
         member =
                 participant(
                         MEMBER_ID, study, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
-        paused =
+        secondMember =
                 participant(
-                        PAUSED_ID, study, group, ParticipantRole.MEMBER, ParticipantStatus.PAUSED);
+                        SECOND_MEMBER_ID,
+                        study,
+                        group,
+                        ParticipantRole.MEMBER,
+                        ParticipantStatus.ACTIVE);
         withdrawn =
                 participant(
                         WITHDRAWN_ID,
@@ -218,8 +222,8 @@ class StudyNoticeIntegrationTest {
     // ── 보내기 화면 값 ────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("성공 - compose 는 이 반의 참여 중·쉬는 중만, 참여 중이 먼저 이름순으로 준다. 하차·완주·옆반은 없다. 이메일은 싣지 않는다")
-    void composeListsActiveAndPausedOnly() {
+    @DisplayName("성공 - compose 는 이 반의 참여 중만 이름순으로 준다. 하차·완주·옆반은 없다. 이메일은 싣지 않는다")
+    void composeListsActiveOnly() {
         ResponseEntity<Map> response = get(compose(), LEADER_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -227,10 +231,10 @@ class StudyNoticeIntegrationTest {
                 (List<Map<String, Object>>) response.getBody().get("recipients");
         assertThat(recipients)
                 .extracting(r -> r.get("displayName"))
-                .containsExactly("가나다크루", "네비게이터", "쉬는크루");
+                .containsExactly("가나다크루", "네비게이터", "다른크루");
         assertThat(recipients)
                 .extracting(r -> r.get("participantStatus"))
-                .containsExactly("ACTIVE", "ACTIVE", "PAUSED");
+                .containsExactly("ACTIVE", "ACTIVE", "ACTIVE");
         assertThat(recipients)
                 .extracting(r -> r.get("discordLinked"))
                 .containsExactly(true, true, false);
@@ -278,7 +282,12 @@ class StudyNoticeIntegrationTest {
         ResponseEntity<Map> response =
                 post(
                         collection(),
-                        sendBody("이번 주 장소 변경", "수요일 20:30 온라인", List.of("EMAIL"), member, paused),
+                        sendBody(
+                                "이번 주 장소 변경",
+                                "수요일 20:30 온라인",
+                                List.of("EMAIL"),
+                                member,
+                                secondMember),
                         LEADER_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -290,7 +299,8 @@ class StudyNoticeIntegrationTest {
         assertThat(notice.getStudyGroupId()).isEqualTo(group.getId());
         assertThat(notice.getSenderAccountId()).isEqualTo(LEADER_ID);
         assertThat(notice.getDiscordStatus()).isEqualTo(DiscordDeliveryStatus.NOT_REQUESTED);
-        assertThat(recipientAccountIds(noticeId)).containsExactlyInAnyOrder(MEMBER_ID, PAUSED_ID);
+        assertThat(recipientAccountIds(noticeId))
+                .containsExactlyInAnyOrder(MEMBER_ID, SECOND_MEMBER_ID);
 
         List<Notification> mails = noticeMails();
         assertThat(mails).hasSize(2);
@@ -309,7 +319,7 @@ class StudyNoticeIntegrationTest {
                         });
         assertThat(mails)
                 .extracting(Notification::getRecipientValue)
-                .containsExactlyInAnyOrder("member@notice-test.com", "paused@notice-test.com");
+                .containsExactlyInAnyOrder("member@notice-test.com", "second@notice-test.com");
     }
 
     @Test
@@ -348,7 +358,7 @@ class StudyNoticeIntegrationTest {
         ResponseEntity<Map> response =
                 post(
                         collection(),
-                        sendBody("디스코드 공지", "본문", List.of("DISCORD"), member, paused),
+                        sendBody("디스코드 공지", "본문", List.of("DISCORD"), member, secondMember),
                         LEADER_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -523,7 +533,7 @@ class StudyNoticeIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 받는 사람이 이 반의 참여 중·쉬는 중이 아니면(하차·완주·옆반) 일부만 보내지 않고 전체를 거절한다")
+    @DisplayName("실패 - 받는 사람이 이 반의 참여 중이 아니면(하차·완주·옆반) 일부만 보내지 않고 전체를 거절한다")
     void recipientsMustBeRoster() {
         assertInvalid(sendBody("제목", "본문", List.of("EMAIL"), member, withdrawn));
         assertInvalid(sendBody("제목", "본문", List.of("EMAIL"), member, completed));
@@ -589,7 +599,10 @@ class StudyNoticeIntegrationTest {
     @Test
     @DisplayName("성공 - 보낸 사람이 탈퇴하면 받은 사람들의 메일 행에서 보낸 사람 이름만 「탈퇴한 회원」으로 바뀐다 (제목·본문은 그대로)")
     void senderDeletionRedactsSenderNameInMails() {
-        post(collection(), sendBody("공지 제목", "공지 본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(
+                collection(),
+                sendBody("공지 제목", "공지 본문", List.of("EMAIL"), member, secondMember),
+                LEADER_ID);
         assertThat(noticeMails())
                 .allSatisfy(n -> assertThat(n.getPayload()).containsEntry("senderName", "네비게이터"));
 
@@ -608,13 +621,16 @@ class StudyNoticeIntegrationTest {
         // 받는 사람의 주소는 그대로다 (받는 사람이 탈퇴한 것이 아니다)
         assertThat(mails)
                 .extracting(Notification::getRecipientValue)
-                .containsExactlyInAnyOrder("member@notice-test.com", "paused@notice-test.com");
+                .containsExactlyInAnyOrder("member@notice-test.com", "second@notice-test.com");
     }
 
     @Test
     @DisplayName("성공 - 메일 행에 보낸 사람 ID 가 실린다. 스터디가 지워져 공지가 사라진 뒤에 보낸 사람이 탈퇴해도 이름이 비식별화된다")
     void senderDeletionRedactsMailsEvenAfterStudyDeleted() {
-        post(collection(), sendBody("공지 제목", "공지 본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(
+                collection(),
+                sendBody("공지 제목", "공지 본문", List.of("EMAIL"), member, secondMember),
+                LEADER_ID);
         assertThat(noticeMails())
                 .allSatisfy(n -> assertThat(n.getSenderAccountId()).isEqualTo(LEADER_ID));
 
@@ -705,7 +721,7 @@ class StudyNoticeIntegrationTest {
     @Test
     @DisplayName("성공 - 받는 사람이 탈퇴하면 그 사람 행의 주소만 가려지고 공지 payload 에 빈 nickname 키가 생기지 않는다")
     void recipientDeletionRedactsOnlyAddress() {
-        post(collection(), sendBody("제목", "본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(collection(), sendBody("제목", "본문", List.of("EMAIL"), member, secondMember), LEADER_ID);
 
         accountDeletionService.deleteAccount(MEMBER_ID, LeaveReason.OTHER);
 
@@ -717,14 +733,14 @@ class StudyNoticeIntegrationTest {
                         .orElseThrow();
         Notification kept =
                 mails.stream()
-                        .filter(n -> PAUSED_ID.equals(n.getRecipientUserId()))
+                        .filter(n -> SECOND_MEMBER_ID.equals(n.getRecipientUserId()))
                         .findFirst()
                         .orElseThrow();
         assertThat(gone.getRecipientValue()).isEqualTo("[탈퇴한 계정]");
         assertThat(gone.getPayload())
                 .doesNotContainKey("nickname")
                 .containsEntry("senderName", "네비게이터");
-        assertThat(kept.getRecipientValue()).isEqualTo("paused@notice-test.com");
+        assertThat(kept.getRecipientValue()).isEqualTo("second@notice-test.com");
     }
 
     // ── 권한 ─────────────────────────────────────────────────────────────────────
@@ -808,7 +824,7 @@ class StudyNoticeIntegrationTest {
         var sent =
                 post(
                         collection(),
-                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused),
+                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
                         LEADER_ID);
         Long noticeId = ((Number) sent.getBody().get("noticeId")).longValue();
         List<Notification> mails = noticeMails();
@@ -850,7 +866,7 @@ class StudyNoticeIntegrationTest {
         var response =
                 post(
                         collection(),
-                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused),
+                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
                         LEADER_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -859,7 +875,8 @@ class StudyNoticeIntegrationTest {
         assertThat(mails).hasSize(4);
         assertThat(mails)
                 .extracting(Notification::getRecipientUserId)
-                .containsExactlyInAnyOrder(MEMBER_ID, MEMBER_ID, PAUSED_ID, PAUSED_ID);
+                .containsExactlyInAnyOrder(
+                        MEMBER_ID, MEMBER_ID, SECOND_MEMBER_ID, SECOND_MEMBER_ID);
         assertThat(mails.stream().map(Notification::getTemplateId).distinct().toList())
                 .hasSize(2)
                 .contains(second.getId());
@@ -871,14 +888,17 @@ class StudyNoticeIntegrationTest {
     @DisplayName("성공 - 기록의 메일 건수는 행 수가 아니라 받는 사람 수 기준이다 (한 명이 한 통 실패하면 실패 1명)")
     void listCountsRecipientsNotRows() {
         NotificationTemplate second = secondNoticeTemplate();
-        post(collection(), sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(
+                collection(),
+                sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
+                LEADER_ID);
         Long firstTemplateId = firstNoticeTemplateIdOtherThan(second.getId());
 
-        // member: 한 통 완료, 한 통 실패 → 실패 1명 / paused: 둘 다 완료 → 완료 1명
+        // member: 한 통 완료, 한 통 실패 → 실패 1명 / secondMember: 둘 다 완료 → 완료 1명
         markMail(MEMBER_ID, firstTemplateId, "SENT");
         markMail(MEMBER_ID, second.getId(), "FAILED");
-        markMail(PAUSED_ID, firstTemplateId, "SENT");
-        markMail(PAUSED_ID, second.getId(), "SENT");
+        markMail(SECOND_MEMBER_ID, firstTemplateId, "SENT");
+        markMail(SECOND_MEMBER_ID, second.getId(), "SENT");
 
         Map<String, Object> email = emailCountsOfFirstItem();
 
@@ -896,14 +916,14 @@ class StudyNoticeIntegrationTest {
         var sent =
                 post(
                         collection(),
-                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused),
+                        sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
                         LEADER_ID);
         assertThat(sent.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         Long firstTemplateId = firstNoticeTemplateIdOtherThan(second.getId());
 
         markMail(MEMBER_ID, firstTemplateId, "SENT"); // member 의 나머지 한 통은 PENDING
-        markMail(PAUSED_ID, firstTemplateId, "SENT");
-        markMail(PAUSED_ID, second.getId(), "SENT");
+        markMail(SECOND_MEMBER_ID, firstTemplateId, "SENT");
+        markMail(SECOND_MEMBER_ID, second.getId(), "SENT");
 
         Map<String, Object> email = emailCountsOfFirstItem();
 
@@ -917,13 +937,16 @@ class StudyNoticeIntegrationTest {
     @DisplayName("성공 - 한 통이 실패면 다른 한 통이 대기여도 실패로 센다 (실패가 먼저), 처리 중은 대기로 센다")
     void listPrefersFailedOverPendingAndCountsProcessingAsPending() {
         NotificationTemplate second = secondNoticeTemplate();
-        post(collection(), sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(
+                collection(),
+                sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
+                LEADER_ID);
         Long firstTemplateId = firstNoticeTemplateIdOtherThan(second.getId());
 
-        // member: 실패 + 대기 → 실패 1명 / paused: 처리 중 + 완료 → 대기 1명
+        // member: 실패 + 대기 → 실패 1명 / secondMember: 처리 중 + 완료 → 대기 1명
         markMail(MEMBER_ID, firstTemplateId, "FAILED");
-        markMail(PAUSED_ID, firstTemplateId, "PROCESSING");
-        markMail(PAUSED_ID, second.getId(), "SENT");
+        markMail(SECOND_MEMBER_ID, firstTemplateId, "PROCESSING");
+        markMail(SECOND_MEMBER_ID, second.getId(), "SENT");
 
         Map<String, Object> email = emailCountsOfFirstItem();
 
@@ -937,13 +960,16 @@ class StudyNoticeIntegrationTest {
     @DisplayName("성공 - 탈퇴로 취소된 사람은 템플릿이 둘이어도 세지 않는다")
     void listSkipsCancelledRecipients() {
         NotificationTemplate second = secondNoticeTemplate();
-        post(collection(), sendBody("첫 공지", "본문", List.of("EMAIL"), member, paused), LEADER_ID);
+        post(
+                collection(),
+                sendBody("첫 공지", "본문", List.of("EMAIL"), member, secondMember),
+                LEADER_ID);
         Long firstTemplateId = firstNoticeTemplateIdOtherThan(second.getId());
 
         markMail(MEMBER_ID, firstTemplateId, "CANCELLED");
         markMail(MEMBER_ID, second.getId(), "CANCELLED");
-        markMail(PAUSED_ID, firstTemplateId, "SENT");
-        markMail(PAUSED_ID, second.getId(), "SENT");
+        markMail(SECOND_MEMBER_ID, firstTemplateId, "SENT");
+        markMail(SECOND_MEMBER_ID, second.getId(), "SENT");
 
         Map<String, Object> email = emailCountsOfFirstItem();
 

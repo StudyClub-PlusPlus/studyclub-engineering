@@ -67,6 +67,14 @@ import { type ApiMeetingList } from '@/features/schedule/types';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
+/** 끝난 스터디 · 종료일 뒤 회차는 응답에 재료가 없어 화면이 미리 막지 못한다 — 이 거절은 서버 문구를 그대로 보인다. */
+const SERVER_ONLY_REJECTIONS = new Set(['STUDY_ENDED', 'MEETING_AFTER_STUDY_END']);
+
+function serverOnlyRejection(e: unknown): string | null {
+  if (!(e instanceof ApiError)) return null;
+  const code = (e.body as { errorCode?: string } | undefined)?.errorCode;
+  return code && SERVER_ONLY_REJECTIONS.has(code) ? e.message : null;
+}
 
 function PresenterCell({
   label,
@@ -635,8 +643,14 @@ export function ScheduleTab({
       setAnnounce(
         on ? `${meetingLabel(m)} ${which}로 신청했습니다.` : `${meetingLabel(m)} ${which} 신청을 취소했습니다.`,
       );
-    } catch {
-      setNotice(`방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`);
+    } catch (e) {
+      // 취소 실패는 남이 신청해서가 아니다 — 그사이 회차가 시작했거나 네비게이터가 칸을 바꿨을 수 있다
+      setNotice(
+        serverOnlyRejection(e) ??
+          (on
+            ? `방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`
+            : `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
+      );
     }
     await refetchMeetings();
   }
@@ -720,8 +734,9 @@ export function ScheduleTab({
     });
     try {
       if (pendingByTitle.size > 0) {
-        await Promise.all(
-          [...pendingByTitle.entries()].map(([title, rows]) =>
+        const batches = [...pendingByTitle.entries()];
+        const results = await Promise.allSettled(
+          batches.map(([title, rows]) =>
             createStudyMeetings(Number(study.id), {
               studyGroupId: groupId,
               scheduledAts: rows.map((r) => r.scheduledAt),
@@ -729,9 +744,14 @@ export function ScheduleTab({
             }),
           ),
         );
-        // 만든 회차는 바로 비운다 — 뒤의 수정이 실패해 다시 저장해도 같은 회차를 또 만들지 않게
-        setPendingAdds([]);
-        setDrafts((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !pendingIds.has(id))));
+        // 제목마다 따로 만든다 — 만든 묶음은 바로 비워, 다른 묶음이나 뒤의 수정이 실패해 다시 저장해도 같은 회차를 또 만들지 않게
+        const created = new Set(
+          batches.flatMap(([, rows], i) => (results[i]!.status === 'fulfilled' ? rows.map((r) => r.id) : [])),
+        );
+        setPendingAdds((cur) => cur.filter((m) => !created.has(m.id)));
+        setDrafts((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !created.has(id))));
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed) throw failed.reason;
       }
       await Promise.all(
         Object.entries(drafts)
@@ -745,9 +765,9 @@ export function ScheduleTab({
             }),
           ),
       );
-    } catch {
+    } catch (e) {
       // 고친 값은 그대로 두어 다시 저장할 수 있게 한다. 이미 반영된 것이 있을 수 있어 목록은 다시 읽는다
-      setNotice('일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+      setNotice(serverOnlyRejection(e) ?? '일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
       await refetchMeetings();
       setSaving(false);
       return;

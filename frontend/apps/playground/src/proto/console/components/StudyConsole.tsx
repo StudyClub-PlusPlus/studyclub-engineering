@@ -549,6 +549,8 @@ export function StudyConsole({ study }: { study: Study }) {
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
+            onSaveRule={saveRule}
+            defaultMeetingCount={classes[0] ? (meetings[classes[0].id] ?? []).length : 0}
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
             recruitment={recruitmentTimeZones(recruitStudy ?? study)}

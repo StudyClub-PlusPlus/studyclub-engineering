@@ -2,7 +2,7 @@
 
 연동 하나에서 스터디 회차 하나를 구글 일정 하나에 잇는 기록. 대조가 「Google 에 이미 보낸 것」을 알아 같은 내용이면 Google 을 부르지 않고, 빠진 회차의 일정을 지울 수 있게 한다.
 
-> 스펙: [calendar §동기화 규칙](../../specs/calendar/spec.md#동기화-규칙) · 마이그레이션 `V76__create_calendar_connection.sql` · 엔티티 `CalendarEventLink` ([CALENDAR_CONNECTION](./CALENDAR_CONNECTION.md) 애그리거트 안)
+> 스펙: [calendar §동기화 규칙](../../specs/calendar/spec.md#동기화-규칙) · 마이그레이션 `V77__create_calendar_connection.sql` · 엔티티 `CalendarEventLink` ([CALENDAR_CONNECTION](./CALENDAR_CONNECTION.md) 애그리거트 안)
 
 ## 컬럼
 

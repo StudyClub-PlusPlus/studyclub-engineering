@@ -36,17 +36,14 @@ class StudyParticipantTest {
     }
 
     @Test
-    @DisplayName("참여 중단 - ACTIVE·PAUSED 는 WITHDRAWN 이 되고 true")
-    void withdrawActiveOrPaused() {
+    @DisplayName("참여 중단 - ACTIVE 는 WITHDRAWN 이 되고 true")
+    void withdrawActive() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
-        for (ParticipantStatus status :
-                new ParticipantStatus[] {ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED}) {
-            StudyParticipant participant = participantWith(status, null);
+        StudyParticipant participant = participantWith(ParticipantStatus.ACTIVE, null);
 
-            assertThat(participant.withdraw(now)).isTrue();
-            assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
-            assertThat(participant.getLeftAt()).isEqualTo(now);
-        }
+        assertThat(participant.withdraw(now)).isTrue();
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
+        assertThat(participant.getLeftAt()).isEqualTo(now);
     }
 
     @Test
@@ -77,16 +74,13 @@ class StudyParticipantTest {
     }
 
     @Test
-    @DisplayName("완료 - ACTIVE · PAUSED 는 COMPLETED 가 되고 true, leftAt 은 비워 둔다")
-    void completeActiveAndPaused() {
-        for (ParticipantStatus status :
-                new ParticipantStatus[] {ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED}) {
-            StudyParticipant participant = participantWith(status, null);
+    @DisplayName("완료 - ACTIVE 는 COMPLETED 가 되고 true, leftAt 은 비워 둔다")
+    void completeActive() {
+        StudyParticipant participant = participantWith(ParticipantStatus.ACTIVE, null);
 
-            assertThat(participant.complete()).as(status.name()).isTrue();
-            assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
-            assertThat(participant.getLeftAt()).isNull();
-        }
+        assertThat(participant.complete()).isTrue();
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
+        assertThat(participant.getLeftAt()).isNull();
     }
 
     @Test

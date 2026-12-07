@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 백오피스의 스터디 — 목록·상세·등록·수정·삭제. 캡틴만 ({@code @RequireAdmin}).
+ * 백오피스의 스터디 — 목록·상세·등록·수정·삭제·공개·운영 종료. 캡틴만 ({@code @RequireAdmin}).
  *
  * <p>사용자 사이트는 {@link StudyController}({@code /api/studies})를 쓴다. 로직은 {@link StudyService} 를 같이 쓴다 —
  * specs/study/spec.md 「관객별 엔드포인트」 · specs/authz-guards/spec.md
@@ -61,16 +61,19 @@ public class AdminStudyController {
     private final StudyService studyService;
     private final StudyDiscordLinkService studyDiscordLinkService;
     private final DisplayTimeZoneResolver displayTimeZoneResolver;
+    private final AdminStudyCloseService adminStudyCloseService;
 
     public AdminStudyController(
             BackofficeStudyListService backofficeStudyListService,
             StudyService studyService,
             StudyDiscordLinkService studyDiscordLinkService,
-            DisplayTimeZoneResolver displayTimeZoneResolver) {
+            DisplayTimeZoneResolver displayTimeZoneResolver,
+            AdminStudyCloseService adminStudyCloseService) {
         this.backofficeStudyListService = backofficeStudyListService;
         this.studyService = studyService;
         this.studyDiscordLinkService = studyDiscordLinkService;
         this.displayTimeZoneResolver = displayTimeZoneResolver;
+        this.adminStudyCloseService = adminStudyCloseService;
     }
 
     @Operation(
@@ -156,8 +159,8 @@ public class AdminStudyController {
             summary = "스터디 등록",
             description =
                     "ADMIN만 호출 가능. 등록 후 STATUS=DRAFT 로 비공개. 디스코드 봇이 설정돼 있으면 등록 뒤"
-                            + " 디스코드 스터디를 만들어 연결한다 (실패해도 201). 날짜만 보낸 마감 · 시작일은 displayTimeZone(헤더)"
-                            + " 달력으로 해석한다.")
+                            + " 디스코드 스터디를 만들어 연결한다 (실패해도 201). 날짜만 보낸 마감 · 시작일 · 종료일은"
+                            + " displayTimeZone(헤더) 달력으로 해석한다 — 종료일은 그다음 날 0시에 끝난다.")
     @PostMapping
     public ResponseEntity<Void> create(
             @Valid @RequestBody StudyCreateRequest request,
@@ -176,7 +179,7 @@ public class AdminStudyController {
             summary = "스터디 수정 (백오피스)",
             description =
                     "ADMIN만 호출 가능 — 네비게이터는 PATCH /api/studies/{studyId} 를 쓴다 (POL-0001)."
-                            + " 보낸 필드만 반영한다.")
+                            + " 보낸 필드만 반영한다. 끝난 스터디의 종료일(endAt)은 바꿀 수 없다 (409 STUDY_ENDED).")
     @PatchMapping("/{studyId}")
     public ResponseEntity<Void> update(
             @PathVariable Long studyId,
@@ -212,6 +215,17 @@ public class AdminStudyController {
     public ResponseEntity<Void> unpublish(
             @PathVariable Long studyId, Authentication authentication) {
         studyService.unpublish((Long) authentication.getPrincipal(), studyId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "스터디 운영 종료",
+            description =
+                    "ADMIN만 호출 가능. ENDED → CLOSED, 되돌릴 수 없다. 그 프로그램의 최신(ID 최대) 기수만."
+                            + " 디스코드 채널 삭제는 확인하지 않는다. 완료된 명부는 바꾸지 않고, 남은 완료 전환만 닫기 전에 마친다.")
+    @PostMapping("/{studyId}/close")
+    public ResponseEntity<Void> close(@PathVariable Long studyId, Authentication authentication) {
+        adminStudyCloseService.close((Long) authentication.getPrincipal(), studyId);
         return ResponseEntity.noContent().build();
     }
 }
