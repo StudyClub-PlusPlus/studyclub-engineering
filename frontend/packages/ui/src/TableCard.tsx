@@ -43,6 +43,8 @@ export function TableCard({ children, top, tableClassName, fitScreen = false, cl
     const el = scrollRef.current;
     if (!el) return;
     measure();
+    // jsdom 처럼 ResizeObserver 가 없는 환경 — 처음 한 번만 잰다
+    if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     const table = el.firstElementChild;
