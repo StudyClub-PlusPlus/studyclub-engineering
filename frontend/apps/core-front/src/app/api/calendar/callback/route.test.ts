@@ -42,4 +42,10 @@ describe('구글 캘린더 OAuth 콜백', () => {
     expect(page).toContain('window.close()');
     expect(page).toContain('캘린더 연동 처리 중');
   });
+
+  it('code · state 가 담긴 응답은 캐시하지 않는다', async () => {
+    const response = await GET(new NextRequest('http://localhost/api/calendar/callback?code=c&state=s'));
+
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
 });

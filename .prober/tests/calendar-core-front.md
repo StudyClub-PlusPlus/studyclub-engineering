@@ -24,6 +24,7 @@
 | CALENDAR-CORE-16 | 해제 프리셋 「서버 오류 (500)」으로 바꾸고 「연동 해제」 | 「현재 연동은 유지돼요. 잠시 후 다시 시도해 주세요.」와 빨간 「다시 시도」(누르면 `DELETE` 재요청) |
 | CALENDAR-CORE-17 | `/en/my/joined` 에서 02 · 04 · 06 · 15 를 반복한다 | 버튼 「Connect Google Calendar」, 「3 studies to connect」, 「Your “StudyClub” calendar has been added」, 「Calendar disconnected」, 「We couldn’t confirm whether disconnection finished. Try again in a moment.」 등 영문 문구 |
 | CALENDAR-CORE-18 | 좁은 화면(390px)에서 주간 일정 머리와 팝업을 본다 | 버튼이 다음 줄로 내려가고 가로 넘침이 없다. 팝업은 바텀시트로 열린다 |
+| CALENDAR-CORE-19 | 조회 프리셋 「연동 중」으로 팝업을 열고, 해제 프리셋 「서버 오류 (500)」 · 조회 프리셋 「해제 처리 중」으로 바꾼 뒤 「연동 해제」 | 해제 실패 안내가 남지 않고, 다시 읽은 상태대로 「캘린더 연동을 해제하고 있어요」와 비활성 「해제 중…」이 보인다 |
 
 ## A. 행사 한 건 저장
 

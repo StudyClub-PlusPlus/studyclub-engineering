@@ -10,6 +10,7 @@ import {
   calendarErrorCode,
   connectCalendar,
   disconnectCalendar,
+  getCalendarConnection,
   startCalendarAuthorization,
 } from './repository';
 import type { CalendarConnection, CalendarStatus } from './response-schema';
@@ -77,6 +78,7 @@ export function useCalendarSubscription() {
   const openedAt = useRef(0);
   const seenStatus = useRef<CalendarStatus | null>(null);
   const deleting = useRef(false);
+  const authorizingRef = useRef(false);
   const stopWaiting = useRef<() => void>(() => {});
 
   useEffect(() => () => stopWaiting.current(), []);
@@ -130,6 +132,17 @@ export function useCalendarSubscription() {
   }
 
   async function connect() {
+    // authorizing 상태는 다시 그려지기 전의 재호출을 막지 못한다
+    if (authorizingRef.current) return;
+    authorizingRef.current = true;
+    try {
+      await authorize();
+    } finally {
+      authorizingRef.current = false;
+    }
+  }
+
+  async function authorize() {
     track({ name: 'Calendar Connect Clicked', props: { surface: 'my_joined' } });
     setDenied(false);
     const popup = openCalendarPopup();
@@ -147,10 +160,10 @@ export function useCalendarSubscription() {
         await failConnect(error);
         return;
       }
-      popup.location.href = authorizationUrl;
-
+      stopWaiting.current();
       const waiting = waitForCalendarCallback(popup);
       stopWaiting.current = waiting.cancel;
+      popup.location.href = authorizationUrl;
       let callback;
       try {
         callback = await waiting.result;
@@ -183,6 +196,20 @@ export function useCalendarSubscription() {
     }
   }
 
+  /** 다시 읽은 상태가 연동 중이 아니면 방금 띄운 해제 오류 안내를 걷고 서버 상태를 보인다 */
+  async function reloadAfterDisconnect() {
+    const queryKey = calendarKeys.connection();
+    try {
+      // 해제가 끝나기 전에 보낸 조회의 응답을 받아 쓰지 않는다
+      await queryClient.cancelQueries({ queryKey });
+      const latest = await queryClient.fetchQuery({ queryKey, queryFn: getCalendarConnection, staleTime: 0 });
+      if (latest.status === 'CONNECTED') return;
+      setOverlay((prev) => (prev === 'disconnectError' || prev === 'disconnectUnconfirmed' ? null : prev));
+    } catch {
+      // 다시 읽지 못하면 안내를 그대로 둔다
+    }
+  }
+
   async function disconnect() {
     deleting.current = true;
     setOverlay('disconnecting');
@@ -191,15 +218,16 @@ export function useCalendarSubscription() {
       queryClient.setQueryData<CalendarConnection>(calendarKeys.connection(), (prev) =>
         prev ? { ...prev, status: result.status } : prev,
       );
-      setOverlay(openRef.current ? 'disconnectedDone' : null);
+      setOverlay(result.status === 'NOT_CONNECTED' && openRef.current ? 'disconnectedDone' : null);
     } catch (error) {
       const code = calendarErrorCode(error);
-      if (code === 'CALENDAR_DISCONNECT_UNCONFIRMED') setOverlay('disconnectUnconfirmed');
+      // 응답을 못 받았으면 서버에서는 해제가 끝났을 수 있다
+      if (code === 'CALENDAR_DISCONNECT_UNCONFIRMED' || !(error instanceof ApiError)) setOverlay('disconnectUnconfirmed');
       else if (code === 'CALENDAR_OPERATION_IN_PROGRESS') setOverlay(null);
       else setOverlay('disconnectError');
     } finally {
       deleting.current = false;
-      await refresh();
+      await reloadAfterDisconnect();
     }
   }
 
