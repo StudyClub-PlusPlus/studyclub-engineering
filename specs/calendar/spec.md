@@ -1,6 +1,6 @@
 # 구글 캘린더 연동 API Spec: 내 스터디룸의 분반 일정을 Google 캘린더 ‘StudyClub’ 에 자동 반영한다
 
-> ERD: [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md). 새 테이블 `CALENDAR_CONNECTION` · `CALENDAR_EVENT_LINK` 는 아래 [데이터 모델](#데이터-모델-제안)에서 제안하고, ERD 문서는 구현 PR 에서 만든다
+> ERD: [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md). 새 테이블: [CALENDAR_CONNECTION](../../docs/erd/CALENDAR_CONNECTION.md) · [CALENDAR_EVENT_LINK](../../docs/erd/CALENDAR_EVENT_LINK.md) (초안은 아래 [데이터 모델](#데이터-모델-제안))
 > 생성일: 2026-11-29
 > 상태: 스펙작성중 — 미확정 1~9 · 11 은 결정됨(추천안 채택과 #578 리뷰 · #579 PRD). 남은 것: 10(구글 클라우드 설정과 구글 API 실제 호출 확인, 인프라) · 12(코드 교환 · 계정 확인 단계의 실패를 즉시 실패로 보여도 되는지, 기획). 이것이 닫히기 전에는 `스펙확정` 으로 올리지 않는다 ([미확정과 결정](#미확정과-결정))
 >

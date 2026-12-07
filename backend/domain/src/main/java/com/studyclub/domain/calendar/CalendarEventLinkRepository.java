@@ -10,11 +10,8 @@ public interface CalendarEventLinkRepository extends JpaRepository<CalendarEvent
 
     List<CalendarEventLink> findByCalendarConnectionId(Long calendarConnectionId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    // clearAutomatically 를 두지 않는다 — 탈퇴처럼 같은 트랜잭션에서 앞서 읽은 계정 · 연동 엔티티가 detach 된다
+    @Modifying(flushAutomatically = true)
     @Query("delete from CalendarEventLink l where l.calendarConnection.id = :connectionId")
-    void deleteByCalendarConnectionId(@Param("connectionId") Long connectionId);
-
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    void deleteByCalendarConnectionIdAndStudyMeetingId(
-            Long calendarConnectionId, Long studyMeetingId);
+    int deleteByCalendarConnectionId(@Param("connectionId") Long connectionId);
 }

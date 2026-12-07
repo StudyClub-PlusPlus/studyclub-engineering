@@ -35,7 +35,7 @@ public class CalendarReconcileScheduler {
                                         CalendarConnectionStoredStatus.PENDING)));
         for (CalendarConnection connection : targets) {
             try {
-                syncService.reconcileAsync(connection.getId());
+                syncService.reconcileQuietly(connection.getId());
             } catch (RuntimeException e) {
                 log.warn("calendar periodic reconcile failed id={}", connection.getId(), e);
             }

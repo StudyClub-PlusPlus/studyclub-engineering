@@ -1,10 +1,12 @@
 package com.studyclub.api.calendar;
 
-import com.studyclub.common.error.BusinessException;
-import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.calendar.CalendarGateway;
+import com.studyclub.domain.calendar.CalendarGatewayException;
+import com.studyclub.domain.calendar.CalendarGatewayException.Kind;
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -17,12 +19,22 @@ import tools.jackson.databind.node.ObjectNode;
 public class GoogleCalendarClient implements CalendarGateway {
 
     private static final String CAL_BASE = "https://www.googleapis.com/calendar/v3";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ISO_INSTANT;
 
-    private final RestClient restClient = RestClient.create();
+    private final String baseUrl;
+    private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
+    @Autowired
     public GoogleCalendarClient(ObjectMapper objectMapper) {
+        this(CAL_BASE, READ_TIMEOUT, objectMapper);
+    }
+
+    GoogleCalendarClient(String baseUrl, Duration readTimeout, ObjectMapper objectMapper) {
+        this.baseUrl = baseUrl;
+        this.restClient = GoogleHttp.restClient(CONNECT_TIMEOUT, readTimeout);
         this.objectMapper = objectMapper;
     }
 
@@ -31,84 +43,82 @@ public class GoogleCalendarClient implements CalendarGateway {
         try {
             restClient
                     .get()
-                    .uri(CAL_BASE + "/calendars/" + calendarId)
+                    .uri(baseUrl + "/calendars/{calendarId}", calendarId)
                     .header("Authorization", "Bearer " + accessToken)
                     .retrieve()
-                    .body(Map.class);
+                    .toBodilessEntity();
             return CalendarPresence.EXISTS;
-        } catch (RestClientResponseException e) {
-            if (e.getStatusCode().value() == 404 || e.getStatusCode().value() == 410) {
+        } catch (RestClientException e) {
+            CalendarGatewayException failure = classify("calendars.get", e);
+            if (failure.kind() == Kind.NOT_FOUND) {
                 return CalendarPresence.MISSING;
             }
-            throw map(e);
-        } catch (RestClientException e) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+            throw failure;
         }
     }
 
     @Override
     public String insertCalendar(String accessToken, String summary) {
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("summary", summary);
+        Map<?, ?> res;
         try {
-            ObjectNode body = objectMapper.createObjectNode();
-            body.put("summary", summary);
-            Map<?, ?> res =
+            res =
                     restClient
                             .post()
-                            .uri(CAL_BASE + "/calendars")
+                            .uri(baseUrl + "/calendars")
                             .header("Authorization", "Bearer " + accessToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .body(body)
                             .retrieve()
                             .body(Map.class);
-            if (res == null || res.get("id") == null) {
-                throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
-            }
-            return String.valueOf(res.get("id"));
-        } catch (RestClientResponseException e) {
-            throw map(e);
         } catch (RestClientException e) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+            throw classify("calendars.insert", e);
         }
+        if (res == null || res.get("id") == null) {
+            throw new CalendarGatewayException(Kind.NON_RETRYABLE, "calendars.insert: id 없음");
+        }
+        return String.valueOf(res.get("id"));
     }
 
     @Override
     public void insertEvent(String accessToken, String calendarId, EventPayload event) {
+        ObjectNode body = eventBody(event);
+        body.put("id", event.id());
         try {
             restClient
                     .post()
-                    .uri(CAL_BASE + "/calendars/" + calendarId + "/events?eventId=" + event.id())
+                    .uri(baseUrl + "/calendars/{calendarId}/events", calendarId)
                     .header("Authorization", "Bearer " + accessToken)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(eventBody(event))
+                    .body(body)
                     .retrieve()
                     .toBodilessEntity();
-        } catch (RestClientResponseException e) {
-            if (e.getStatusCode().value() == 409) {
-                patchEvent(accessToken, calendarId, event.id(), event);
+        } catch (RestClientException e) {
+            if (e instanceof RestClientResponseException r && r.getStatusCode().value() == 409) {
+                patchEvent(accessToken, calendarId, event);
                 return;
             }
-            throw map(e);
-        } catch (RestClientException e) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+            throw classify("events.insert", e);
         }
     }
 
     @Override
-    public void patchEvent(
-            String accessToken, String calendarId, String eventId, EventPayload event) {
+    public void patchEvent(String accessToken, String calendarId, EventPayload event) {
         try {
             restClient
                     .patch()
-                    .uri(CAL_BASE + "/calendars/" + calendarId + "/events/" + eventId)
+                    .uri(
+                            baseUrl + "/calendars/{calendarId}/events/{eventId}",
+                            calendarId,
+                            event.id())
                     .header("Authorization", "Bearer " + accessToken)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(eventBody(event))
                     .retrieve()
                     .toBodilessEntity();
-        } catch (RestClientResponseException e) {
-            throw map(e);
         } catch (RestClientException e) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+            throw classify("events.patch", e);
         }
     }
 
@@ -117,37 +127,16 @@ public class GoogleCalendarClient implements CalendarGateway {
         try {
             restClient
                     .delete()
-                    .uri(CAL_BASE + "/calendars/" + calendarId + "/events/" + eventId)
+                    .uri(baseUrl + "/calendars/{calendarId}/events/{eventId}", calendarId, eventId)
                     .header("Authorization", "Bearer " + accessToken)
                     .retrieve()
                     .toBodilessEntity();
-        } catch (RestClientResponseException e) {
-            int code = e.getStatusCode().value();
-            if (code == 404 || code == 410) {
-                return;
-            }
-            throw map(e);
         } catch (RestClientException e) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+            CalendarGatewayException failure = classify("events.delete", e);
+            if (failure.kind() != Kind.NOT_FOUND) {
+                throw failure;
+            }
         }
-    }
-
-    @Override
-    public boolean isRetryable(Throwable error) {
-        if (error instanceof RestClientResponseException r) {
-            int c = r.getStatusCode().value();
-            return c == 429 || c >= 500;
-        }
-        return error instanceof RestClientException;
-    }
-
-    @Override
-    public boolean isInvalidGrant(Throwable error) {
-        if (error instanceof RestClientResponseException r) {
-            String body = r.getResponseBodyAsString();
-            return body != null && body.contains("invalid_grant");
-        }
-        return false;
     }
 
     private ObjectNode eventBody(EventPayload event) {
@@ -163,7 +152,11 @@ public class GoogleCalendarClient implements CalendarGateway {
         return body;
     }
 
-    private RuntimeException map(RestClientResponseException e) {
-        return e;
+    /** 방금 갱신한 액세스 토큰이 401 이면 그 사이 권한이 철회된 것이다. */
+    private CalendarGatewayException classify(String operation, RestClientException e) {
+        if (e instanceof RestClientResponseException r && r.getStatusCode().value() == 401) {
+            return new CalendarGatewayException(Kind.INVALID_GRANT, operation + ": HTTP 401");
+        }
+        return GoogleHttp.classify(operation, e, objectMapper);
     }
 }

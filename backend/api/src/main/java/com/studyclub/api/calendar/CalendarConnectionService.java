@@ -1,5 +1,13 @@
 package com.studyclub.api.calendar;
 
+import com.studyclub.api.calendar.CalendarConnectionMutator.ConnectBase;
+import com.studyclub.api.calendar.CalendarConnectionMutator.ConnectGrant;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarActionsResponse;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarAuthorizationResponse;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarConnectAcceptedResponse;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarDisconnectResponse;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarStatusResponse;
+import com.studyclub.api.calendar.CalendarConnectionResponses.CalendarStudyResponse;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.event.EventMeta;
@@ -9,21 +17,25 @@ import com.studyclub.domain.calendar.CalendarConnectionRepository;
 import com.studyclub.domain.calendar.CalendarConnectionStoredStatus;
 import com.studyclub.domain.calendar.CalendarConnectionViewStatus;
 import com.studyclub.domain.calendar.CalendarDisconnectedEvent;
-import com.studyclub.domain.calendar.CalendarEventLinkRepository;
 import com.studyclub.domain.calendar.CalendarTargetReader;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+/**
+ * 연동 · 해제의 순서를 잡는다. 트랜잭션을 걸지 않는다 — Google 호출은 트랜잭션 밖에서 하고, 상태 저장은 {@link CalendarConnectionMutator}
+ * 의 짧은 트랜잭션으로 커밋한 뒤 다음 단계로 간다 (specs/calendar 결정 17 · 23).
+ */
 @Service
 public class CalendarConnectionService {
 
+    private static final int MAX_PARAM_LENGTH = 2000;
+
     private final CalendarConnectionRepository connectionRepository;
-    private final CalendarEventLinkRepository linkRepository;
     private final CalendarTargetReader targetReader;
     private final StateSigner stateSigner;
     private final TokenCipher tokenCipher;
@@ -34,7 +46,6 @@ public class CalendarConnectionService {
 
     public CalendarConnectionService(
             CalendarConnectionRepository connectionRepository,
-            CalendarEventLinkRepository linkRepository,
             CalendarTargetReader targetReader,
             StateSigner stateSigner,
             TokenCipher tokenCipher,
@@ -43,7 +54,6 @@ public class CalendarConnectionService {
             CalendarSyncService syncService,
             ApplicationEventPublisher eventPublisher) {
         this.connectionRepository = connectionRepository;
-        this.linkRepository = linkRepository;
         this.targetReader = targetReader;
         this.stateSigner = stateSigner;
         this.tokenCipher = tokenCipher;
@@ -53,86 +63,89 @@ public class CalendarConnectionService {
         this.eventPublisher = eventPublisher;
     }
 
-    @Transactional(readOnly = true)
     public CalendarStatusResponse status(long accountId) {
         Instant now = Instant.now();
         CalendarConnection connection =
                 connectionRepository.findByAccountId(accountId).orElse(null);
         CalendarTargetReader.Targets targets = targetReader.targetsForAccount(accountId, now);
         if (connection == null) {
-            return emptyStatus(targets);
+            return toResponse(
+                    CalendarConnectionViewStatus.NOT_CONNECTED,
+                    false,
+                    false,
+                    null,
+                    targets,
+                    new CalendarConnectionActions(true, false, false));
         }
-        return toResponse(connection, targets, now);
+        CalendarConnectionViewStatus view = connection.statusView(now);
+        return toResponse(
+                view,
+                connection.previouslyConnected(),
+                connection.isAttemptReconnect(),
+                view == CalendarConnectionViewStatus.CONNECTED ? connection.getGoogleEmail() : null,
+                targets,
+                connection.actions(now));
     }
 
     public CalendarAuthorizationResponse authorization(long accountId) {
-        if (!oauthClient.isConfigured()) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
-        }
-        if (!stateSigner.isConfigured()) {
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
-        }
+        requireConfigured();
         Instant now = Instant.now();
-        CalendarConnection connection = loadOrEmpty(accountId);
-        connection.assertCanStartAuthorization(now);
+        connectionRepository
+                .findByAccountId(accountId)
+                .ifPresent(c -> c.assertCanStartConnect(now));
         String state = stateSigner.sign(accountId, now);
         return new CalendarAuthorizationResponse(oauthClient.authorizationUrl(state));
     }
 
-    @Transactional
+    /**
+     * 처리 순서 1~4 (specs/calendar §연동하기): 상태를 읽고, Google 호출(코드 교환 · 스코프 · 계정 확인)은 DB 에 쓰지 않고 끝낸 뒤, 읽은
+     * 상태 조건부로 한 번에 저장한다. 커밋된 뒤에 대조 작업을 다른 스레드로 넘기고 202 로 답한다.
+     */
     public CalendarConnectAcceptedResponse connect(long accountId, String code, String state) {
         if (!StringUtils.hasText(code)
-                || code.length() > 2000
+                || code.length() > MAX_PARAM_LENGTH
                 || !StringUtils.hasText(state)
-                || state.length() > 2000) {
+                || state.length() > MAX_PARAM_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         stateSigner.verifyAccountId(state, accountId, Instant.now());
-        Instant now = Instant.now();
-        CalendarConnection connection = lockRow(accountId, now);
+        requireConfigured();
 
-        GoogleCalendarOAuthClient.TokenExchange tokens;
-        try {
-            tokens = oauthClient.exchangeCode(code);
-        } catch (BusinessException e) {
-            if (e.errorCode() == ErrorCode.CALENDAR_AUTHORIZATION_INVALID) {
-                throw e;
-            }
-            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+        CalendarConnection current = connectionRepository.findByAccountId(accountId).orElse(null);
+        if (current != null) {
+            current.assertCanStartConnect(Instant.now());
         }
+        ConnectBase base = ConnectBase.of(accountId, current);
+
+        GoogleCalendarOAuthClient.TokenExchange tokens = oauthClient.exchangeCode(code);
         if (!GoogleCalendarOAuthClient.hasCalendarScope(tokens.scope())) {
             throw new BusinessException(ErrorCode.CALENDAR_SCOPE_MISSING);
         }
         GoogleCalendarOAuthClient.GoogleUser user = oauthClient.userInfo(tokens.accessToken());
-        if (!tokenCipher.isConfigured()) {
-            throw new BusinessException(
-                    ErrorCode.EXTERNAL_SERVICE_ERROR, "캘린더 토큰 암호화 키가 설정되지 않았습니다.");
+        ConnectGrant grant =
+                new ConnectGrant(
+                        user.subject(),
+                        user.email(),
+                        tokenCipher.encrypt(tokens.refreshToken()),
+                        tokenCipher.defaultKeyId());
+
+        // 작업은 이 값을 DB 에서 다시 읽어 조건에 쓴다 — DATETIME(6) 이 버리는 자리를 미리 버려 둔다
+        Instant startedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        long connectionId;
+        try {
+            connectionId = mutator.startConnect(base, grant, startedAt);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
         }
-        boolean switched =
-                connection.getGoogleSubject() != null
-                        && !connection.getGoogleSubject().equals(user.subject());
-        boolean attemptReconnect = connection.reconnectedWith(user.subject());
-        if (switched) {
-            linkRepository.deleteByCalendarConnectionId(connection.getId());
-            connection.clearCalendarId();
-        }
-        byte[] enc = tokenCipher.encrypt(tokens.refreshToken());
-        Instant startedAt = now;
-        connection.applyPendingConnect(
-                user.subject(),
-                user.email(),
-                enc,
-                tokenCipher.defaultKeyId(),
-                startedAt,
-                attemptReconnect,
-                switched);
-        connectionRepository.save(connection);
-        long connectionId = connection.getId();
-        runReconcileAfterCommit(connectionId);
-        return new CalendarConnectAcceptedResponse("PENDING", attemptReconnect);
+        syncService.reconcileInBackground(connectionId);
+        return new CalendarConnectAcceptedResponse(
+                CalendarConnectionViewStatus.PENDING.name(), base.reconnects(user.subject()));
     }
 
-    @Transactional
+    /**
+     * 처리 1~5 (specs/calendar §연동 해제). {@code DISCONNECTING} 표시 · 결과 저장을 각각 커밋하므로, 503 을 돌려준 뒤에도
+     * {@code DISCONNECT_UNCONFIRMED} 가 남는다.
+     */
     public CalendarDisconnectResponse disconnect(long accountId) {
         Instant now = Instant.now();
         CalendarConnection connection =
@@ -142,136 +155,81 @@ public class CalendarConnectionService {
                     CalendarConnectionViewStatus.NOT_CONNECTED.name());
         }
         CalendarConnectionViewStatus view = connection.statusView(now);
-        if (view == CalendarConnectionViewStatus.PENDING
-                || view == CalendarConnectionViewStatus.DISCONNECTING) {
-            throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
+        switch (view) {
+            case PENDING, DISCONNECTING ->
+                    throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
+            case NOT_CONNECTED, REVOKED, FAILED -> {
+                return new CalendarDisconnectResponse(view.name());
+            }
+            case CONNECTED, DISCONNECT_UNCONFIRMED -> {
+                // 아래에서 해제한다
+            }
         }
-        if (view == CalendarConnectionViewStatus.NOT_CONNECTED
-                || view == CalendarConnectionViewStatus.REVOKED
-                || view == CalendarConnectionViewStatus.FAILED) {
-            return new CalendarDisconnectResponse(view.name());
-        }
+
         CalendarConnectionStoredStatus expected = connection.getStatus();
-        if (view == CalendarConnectionViewStatus.CONNECTED) {
-            expected = CalendarConnectionStoredStatus.CONNECTED;
-        } else if (view == CalendarConnectionViewStatus.DISCONNECT_UNCONFIRMED) {
+        if (expected == CalendarConnectionStoredStatus.DISCONNECTING) {
+            // 중단된 해제: DB 에서도 미확인으로 확정한 뒤 다시 시도 흐름을 탄다
+            mutator.expireStaleDisconnecting(
+                    connection.getId(), connection.getDisconnectingSince(), now);
             expected = CalendarConnectionStoredStatus.DISCONNECT_UNCONFIRMED;
         }
-        String refreshPlain = tokenCipher.decrypt(connection.getRefreshTokenEnc());
-        int marked = mutator.markDisconnecting(connection.getId(), expected);
-        if (marked == 0) {
+        String refreshToken = readToken(connection);
+        if (mutator.markDisconnecting(connection.getId(), expected, now) == 0) {
             throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
         }
+
         boolean revoked =
-                StringUtils.hasText(refreshPlain) && oauthClient.revokeWithinTimeout(refreshPlain);
-        if (revoked && mutator.finishDisconnected(connection.getId()) == 1) {
-            eventPublisher.publishEvent(
-                    new CalendarDisconnectedEvent(
-                            EventMeta.now(accountId), accountId, connection.getId()));
-            return new CalendarDisconnectResponse(
-                    CalendarConnectionViewStatus.NOT_CONNECTED.name());
+                StringUtils.hasText(refreshToken) && oauthClient.revokeWithinTimeout(refreshToken);
+        if (!revoked) {
+            mutator.markDisconnectUnconfirmed(connection.getId());
+            throw new BusinessException(ErrorCode.CALENDAR_DISCONNECT_UNCONFIRMED);
         }
-        mutator.markDisconnectUnconfirmed(connection.getId());
-        throw new BusinessException(ErrorCode.CALENDAR_DISCONNECT_UNCONFIRMED);
-    }
-
-    @Async
-    public void runReconcileAfterCommit(long connectionId) {
-        syncService.reconcileAsync(connectionId);
-    }
-
-    private CalendarConnection lockRow(long accountId, Instant now) {
-        CalendarConnection connection =
-                connectionRepository
-                        .findByAccountIdForUpdate(accountId)
-                        .orElseGet(
-                                () -> {
-                                    try {
-                                        return connectionRepository.save(
-                                                CalendarConnection.builder()
-                                                        .accountId(accountId)
-                                                        .status(
-                                                                CalendarConnectionStoredStatus
-                                                                        .DISCONNECTED)
-                                                        .connectCount(0)
-                                                        .attemptReconnect(false)
-                                                        .build());
-                                    } catch (DataIntegrityViolationException e) {
-                                        return connectionRepository
-                                                .findByAccountIdForUpdate(accountId)
-                                                .orElseThrow();
-                                    }
-                                });
-        if (!connection.canAcceptConnect(now)) {
+        if (mutator.finishDisconnected(connection.getId(), Instant.now()) == 0) {
             throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
         }
-        return connection;
+        eventPublisher.publishEvent(
+                new CalendarDisconnectedEvent(
+                        EventMeta.now(accountId), accountId, connection.getId()));
+        return new CalendarDisconnectResponse(CalendarConnectionViewStatus.NOT_CONNECTED.name());
     }
 
-    private CalendarConnection loadOrEmpty(long accountId) {
-        return connectionRepository
-                .findByAccountId(accountId)
-                .orElseGet(
-                        () ->
-                                CalendarConnection.builder()
-                                        .accountId(accountId)
-                                        .status(CalendarConnectionStoredStatus.DISCONNECTED)
-                                        .connectCount(0)
-                                        .attemptReconnect(false)
-                                        .build());
+    /** 키를 잃었거나 손상된 토큰은 폐기할 수 없어 결과 미확인으로 남는다. */
+    private String readToken(CalendarConnection connection) {
+        try {
+            return tokenCipher.decrypt(connection.getRefreshTokenEnc());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
-    private CalendarStatusResponse emptyStatus(CalendarTargetReader.Targets targets) {
-        return new CalendarStatusResponse(
-                CalendarConnectionViewStatus.NOT_CONNECTED.name(),
-                false,
-                false,
-                null,
-                targets.studies().size(),
-                targets.meetings().size(),
-                targets.studies().stream()
-                        .map(s -> new CalendarStudyResponse(s.studyId(), s.title()))
-                        .toList(),
-                new CalendarActionsResponse(true, false, false));
+    private void requireConfigured() {
+        if (!oauthClient.isConfigured()
+                || !stateSigner.isConfigured()
+                || !tokenCipher.isConfigured()) {
+            throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR);
+        }
     }
 
-    private CalendarStatusResponse toResponse(
-            CalendarConnection connection, CalendarTargetReader.Targets targets, Instant now) {
-        CalendarConnectionViewStatus view = connection.statusView(now);
-        CalendarConnectionActions actions = connection.actions(now);
-        String email =
-                view == CalendarConnectionViewStatus.CONNECTED ? connection.getGoogleEmail() : null;
-        return new CalendarStatusResponse(
-                view.name(),
-                connection.previouslyConnected(),
-                connection.isAttemptReconnect(),
-                email,
-                targets.studies().size(),
-                targets.meetings().size(),
-                targets.studies().stream()
-                        .map(s -> new CalendarStudyResponse(s.studyId(), s.title()))
-                        .toList(),
-                new CalendarActionsResponse(
-                        actions.connect(), actions.retry(), actions.disconnect()));
-    }
-
-    public record CalendarStatusResponse(
-            String status,
+    private static CalendarStatusResponse toResponse(
+            CalendarConnectionViewStatus view,
             boolean previouslyConnected,
             boolean reconnected,
             String googleEmail,
-            int studyCount,
-            int meetingCount,
-            java.util.List<CalendarStudyResponse> studies,
-            CalendarActionsResponse actions) {}
-
-    public record CalendarStudyResponse(long studyId, String title) {}
-
-    public record CalendarActionsResponse(boolean connect, boolean retry, boolean disconnect) {}
-
-    public record CalendarAuthorizationResponse(String authorizationUrl) {}
-
-    public record CalendarConnectAcceptedResponse(String status, boolean reconnected) {}
-
-    public record CalendarDisconnectResponse(String status) {}
+            CalendarTargetReader.Targets targets,
+            CalendarConnectionActions actions) {
+        List<CalendarStudyResponse> studies =
+                targets.studies().stream()
+                        .map(s -> new CalendarStudyResponse(s.studyId(), s.title()))
+                        .toList();
+        return new CalendarStatusResponse(
+                view.name(),
+                previouslyConnected,
+                reconnected,
+                googleEmail,
+                targets.studies().size(),
+                targets.meetings().size(),
+                studies,
+                new CalendarActionsResponse(
+                        actions.connect(), actions.retry(), actions.disconnect()));
+    }
 }

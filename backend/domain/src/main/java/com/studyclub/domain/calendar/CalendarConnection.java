@@ -126,66 +126,16 @@ public class CalendarConnection extends BaseEntity {
         };
     }
 
-    public boolean blocksNewAuthorization(Instant now) {
-        CalendarConnectionViewStatus view = statusView(now);
-        return view == CalendarConnectionViewStatus.CONNECTED
-                || view == CalendarConnectionViewStatus.PENDING
-                || view == CalendarConnectionViewStatus.DISCONNECTING
-                || view == CalendarConnectionViewStatus.DISCONNECT_UNCONFIRMED;
-    }
-
-    public boolean canAcceptConnect(Instant now) {
-        if (status == null || status == CalendarConnectionStoredStatus.DISCONNECTED) {
-            return true;
+    /**
+     * 새 인증 시작과 연동하기(콜백)가 같은 검사를 쓴다: {@code CONNECTED} 면 409 {@code CALENDAR_ALREADY_CONNECTED}, 진행
+     * 중이거나 해제 결과를 확인해야 하면 409 {@code CALENDAR_OPERATION_IN_PROGRESS} (specs/calendar 결정 9).
+     */
+    public void assertCanStartConnect(Instant now) {
+        switch (statusView(now)) {
+            case CONNECTED -> throw new BusinessException(ErrorCode.CALENDAR_ALREADY_CONNECTED);
+            case PENDING, DISCONNECTING, DISCONNECT_UNCONFIRMED ->
+                    throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
+            case NOT_CONNECTED, REVOKED, FAILED -> {}
         }
-        return status == CalendarConnectionStoredStatus.REVOKED
-                || status == CalendarConnectionStoredStatus.FAILED;
-    }
-
-    public void assertCanStartAuthorization(Instant now) {
-        CalendarConnectionViewStatus view = statusView(now);
-        if (view == CalendarConnectionViewStatus.CONNECTED) {
-            throw new BusinessException(ErrorCode.CALENDAR_ALREADY_CONNECTED);
-        }
-        if (blocksNewAuthorization(now)) {
-            throw new BusinessException(ErrorCode.CALENDAR_OPERATION_IN_PROGRESS);
-        }
-    }
-
-    public boolean reconnectedWith(String newGoogleSubject) {
-        return connectedAt != null
-                && googleSubject != null
-                && googleSubject.equals(newGoogleSubject);
-    }
-
-    public void applyPendingConnect(
-            String subject,
-            String email,
-            byte[] refreshEnc,
-            String keyId,
-            Instant startedAt,
-            boolean attemptReconnect,
-            boolean switchedAccount) {
-        this.googleSubject = subject;
-        this.googleEmail = email;
-        this.refreshTokenEnc = refreshEnc;
-        this.encKeyId = keyId;
-        this.connectStartedAt = startedAt;
-        this.attemptReconnect = attemptReconnect;
-        this.status = CalendarConnectionStoredStatus.PENDING;
-        this.disconnectingSince = null;
-        if (switchedAccount) {
-            this.calendarId = null;
-        }
-    }
-
-    public void clearCalendarId() {
-        this.calendarId = null;
-        this.calendarCreatingSince = null;
-    }
-
-    public void assignCalendarId(String calendarId) {
-        this.calendarId = calendarId;
-        this.calendarCreatingSince = null;
     }
 }

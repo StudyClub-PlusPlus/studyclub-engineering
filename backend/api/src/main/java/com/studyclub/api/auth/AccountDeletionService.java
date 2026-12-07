@@ -23,6 +23,7 @@ import com.studyclub.domain.application.StudyApplication;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.audit.AdminAuditLog;
 import com.studyclub.domain.bookmark.StudyBookmarkRepository;
+import com.studyclub.domain.calendar.CalendarConnection;
 import com.studyclub.domain.calendar.CalendarConnectionRepository;
 import com.studyclub.domain.calendar.CalendarEventLinkRepository;
 import com.studyclub.domain.event.ClubEventRepository;
@@ -56,6 +57,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -343,21 +346,46 @@ public class AccountDeletionService {
         }
     }
 
+    // 구글 토큰 폐기는 외부 호출이라 커밋 뒤에 한다 — 기다리는 동안 계정 · 행사 잠금을 잡지 않고, 롤백된 탈퇴가 토큰만 폐기하지 않게.
+    // 복호화 · 폐기가 실패해도 탈퇴는 계속한다 (specs/calendar §동기화 규칙 「탈퇴」, specs/user-leave/spec.md)
     private void deleteCalendarConnection(Long accountId) {
         calendarConnectionRepository
                 .findByAccountId(accountId)
                 .ifPresent(
                         connection -> {
-                            String refresh =
-                                    tokenCipher.isConfigured()
-                                            ? tokenCipher.decrypt(connection.getRefreshTokenEnc())
-                                            : null;
+                            String refreshToken = readCalendarToken(connection);
                             calendarEventLinkRepository.deleteByCalendarConnectionId(
                                     connection.getId());
                             calendarConnectionRepository.delete(connection);
-                            if (refresh != null) {
-                                googleCalendarOAuthClient.revokeWithinTimeout(refresh);
+                            if (refreshToken != null) {
+                                revokeCalendarTokenAfterCommit(refreshToken);
                             }
                         });
+    }
+
+    private String readCalendarToken(CalendarConnection connection) {
+        if (connection.getRefreshTokenEnc() == null || !tokenCipher.isConfigured()) {
+            return null;
+        }
+        try {
+            return tokenCipher.decrypt(connection.getRefreshTokenEnc());
+        } catch (RuntimeException e) {
+            log.warn("탈퇴: 캘린더 토큰을 복호화하지 못해 폐기를 건너뛴다 connectionId={}", connection.getId());
+            return null;
+        }
+    }
+
+    private void revokeCalendarTokenAfterCommit(String refreshToken) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            googleCalendarOAuthClient.revokeWithinTimeout(refreshToken);
+                        } catch (RuntimeException e) {
+                            log.warn("탈퇴: 캘린더 토큰 폐기 실패 ({})", e.getClass().getSimpleName());
+                        }
+                    }
+                });
     }
 }

@@ -34,20 +34,21 @@ public class CalendarConnectionController {
 
     @Operation(summary = "연동 상태 조회")
     @GetMapping
-    public CalendarConnectionService.CalendarStatusResponse status(Authentication authentication) {
+    public CalendarConnectionResponses.CalendarStatusResponse status(
+            Authentication authentication) {
         return connectionService.status(accountId(authentication));
     }
 
     @Operation(summary = "Google 동의 화면 주소")
     @PostMapping("/authorization")
-    public CalendarConnectionService.CalendarAuthorizationResponse authorization(
+    public CalendarConnectionResponses.CalendarAuthorizationResponse authorization(
             Authentication authentication) {
         return connectionService.authorization(accountId(authentication));
     }
 
     @Operation(summary = "연동 접수")
     @PostMapping
-    public ResponseEntity<CalendarConnectionService.CalendarConnectAcceptedResponse> connect(
+    public ResponseEntity<CalendarConnectionResponses.CalendarConnectAcceptedResponse> connect(
             Authentication authentication, @Valid @RequestBody ConnectRequest request) {
         var body =
                 connectionService.connect(
@@ -57,7 +58,7 @@ public class CalendarConnectionController {
 
     @Operation(summary = "연동 해제")
     @DeleteMapping
-    public CalendarConnectionService.CalendarDisconnectResponse disconnect(
+    public CalendarConnectionResponses.CalendarDisconnectResponse disconnect(
             Authentication authentication) {
         return connectionService.disconnect(accountId(authentication));
     }

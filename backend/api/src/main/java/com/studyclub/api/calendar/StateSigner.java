@@ -3,6 +3,7 @@ package com.studyclub.api.calendar;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -59,7 +60,9 @@ public class StateSigner {
         }
         String body = state.substring(0, dot);
         String sig = state.substring(dot + 1);
-        if (!hmac(body).equals(sig)) {
+        if (!MessageDigest.isEqual(
+                hmac(body).getBytes(StandardCharsets.US_ASCII),
+                sig.getBytes(StandardCharsets.US_ASCII))) {
             throw new BusinessException(ErrorCode.CALENDAR_AUTHORIZATION_INVALID);
         }
         try {

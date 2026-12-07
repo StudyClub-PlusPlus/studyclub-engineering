@@ -244,7 +244,8 @@ public class StudyMeetingService {
     /** 백오피스 회차 추가 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
     public void adminCreate(Long studyId, Long groupId, StudyMeetingRequests.AdminCreate request) {
-        createMeetings(studyId, groupId, request.scheduledAts(), request.title(), adminAccess, 0L);
+        createMeetings(
+                studyId, groupId, request.scheduledAts(), request.title(), adminAccess, null);
     }
 
     private void createMeetings(
@@ -324,7 +325,10 @@ public class StudyMeetingService {
     public void adminUpdate(
             Long studyId, Long groupId, Long meetingId, StudyMeetingRequests.Update request) {
         updateMeeting(
-                studyId, lockMeetingForEdit(studyId, groupId, meetingId, adminAccess), request, 0L);
+                studyId,
+                lockMeetingForEdit(studyId, groupId, meetingId, adminAccess),
+                request,
+                null);
     }
 
     private void updateMeeting(
@@ -367,17 +371,22 @@ public class StudyMeetingService {
                 studyId,
                 studyGroupId,
                 meetingIds,
-                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound));
+                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound),
+                accountId);
     }
 
     /** 백오피스 회차 일괄 삭제 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
     public void adminDeleteAll(Long studyId, Long groupId, Collection<Long> meetingIds) {
-        deleteMeetings(studyId, groupId, meetingIds, adminAccess);
+        deleteMeetings(studyId, groupId, meetingIds, adminAccess, null);
     }
 
     private void deleteMeetings(
-            Long studyId, Long studyGroupId, Collection<Long> meetingIds, EditAccess access) {
+            Long studyId,
+            Long studyGroupId,
+            Collection<Long> meetingIds,
+            EditAccess access,
+            Long actorAccountId) {
         if (meetingIds == null || meetingIds.isEmpty() || meetingIds.contains(null)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "지울 회차를 골라 주세요.");
         }
@@ -403,7 +412,7 @@ public class StudyMeetingService {
         // 일괄 DELETE 가 영속성 컨텍스트를 비우므로 회차를 먼저 지운다 (DELETE 전에 flush 된다)
         studyMeetingRepository.deleteAll(targets);
         studyAttendanceRepository.deleteByStudyMeetingIdIn(ids);
-        eventPublisher.publishEvent(StudyMeetingChanged.of(0L, studyId, studyGroupId));
+        eventPublisher.publishEvent(StudyMeetingChanged.of(actorAccountId, studyId, studyGroupId));
     }
 
     /** 크루가 빈 발표자 칸에 자기를 넣는다. 같은 칸에 동시에 신청하면 회차 잠금을 먼저 쥔 쪽이 이긴다. */

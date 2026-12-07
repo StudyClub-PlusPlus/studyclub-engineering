@@ -42,7 +42,7 @@ UI 시나리오 번호 **CALENDAR-CORE-xx** 는 [calendar-core-front.md](./calen
 
 | ID | 절차 | 기대 결과 | 대응 CORE |
 |----|------|-----------|-----------|
-| E2E-A01 | `GET /api/me/calendar-connection` (로그인 후 Scalar 또는 네트워크) | `status=NOT_CONNECTED`, `studyCount`·`eventCount` 가 데이터와 맞음 | CORE-02 |
+| E2E-A01 | `GET /api/me/calendar-connection` (로그인 후 Scalar 또는 네트워크) | `status=NOT_CONNECTED`, `studyCount`·`meetingCount` 가 데이터와 맞음 | CORE-02 |
 | E2E-A02 | `/ko/my/joined` → 「구글 캘린더 연동」→ 「연동하기」 | 캘린더용 Google 동의(스코프 `calendar.app.created`). 로그인 OAuth 팝업과 **다른** client | CORE-03 |
 | E2E-A03 | 동의 완료 | `4700/api/calendar/callback` → 팝업 닫힘 → `POST /api/me/calendar-connection` **202**, body `status=PENDING` | CORE-03 |
 | E2E-A04 | 처리 중 UI | 「캘린더를 연동하고 있어요」, ~3초 간격 `GET` 폴링 | CORE-03 |
