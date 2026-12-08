@@ -79,13 +79,13 @@ export type GroupSuggestion = {
   /** 크루 id → 반 key. 없으면 미배정 */
   placement: Record<string, string>;
   unassigned: { id: string; reason: UnassignedReason }[];
-  /** 권장 반 개수 — 시각이 정해진 기존 반을 포함한 전체 */
+  /** 자동이 처음 잡는 반 개수 — 시각이 정해진 기존 반을 포함한 전체. 화면의 추천 안(`recommendedPlan`)과 다르다 */
   recommended: number;
   /** 반 개수를 정할 때 센 크루 수 — 편성 대상 + 기존 반의 다른 크루 */
   population: number;
 };
 
-/** 권장 반 개수 = ⌊크루 수 ÷ 5⌋, 최소 1 */
+/** 자동이 처음 잡는 반 개수 = ⌊크루 수 ÷ 5⌋, 최소 1 */
 export function recommendedGroupCount(crewCount: number): number {
   return Math.max(1, Math.floor(crewCount / MIN_GROUP_SIZE));
 }
@@ -634,10 +634,10 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
   return { groups: live, placement, unassigned, recommended, population };
 }
 
-/** 반 개수 칸에 펼치는 최대 수 — 권장 개수가 더 크면 권장 개수까지 */
+/** 다른 개수 칸(2-3)에 펼치는 최대 수 — 자동이 처음 잡는 개수(⌊인원 ÷ 5⌋)가 더 크면 그 개수까지 */
 export const SUGGEST_MAX_GROUP_COUNT = 10;
 
-/** 반 개수 칸(2-1)이 고르게 하는 범위 — 시각이 정해진 기존 반 수(최소 1) ~ 권장 개수와 min(10, 인원) 중 큰 수 */
+/** 다른 개수 칸(2-3)이 고르게 하는 범위 — 시각이 정해진 기존 반 수(최소 1) ~ 자동이 처음 잡는 개수와 min(10, 인원) 중 큰 수 */
 export function groupCountRange(
   suggestion: Pick<GroupSuggestion, 'recommended' | 'population'>,
   existingCount: number,
@@ -729,7 +729,7 @@ export type CountPlan = {
 };
 
 /**
- * 자동과 반 개수 칸이 고르게 하는 모든 개수(2-1)마다 편성안을 만든다 — [자동, min, …, max].
+ * 자동과 다른 개수 칸이 고르게 하는 모든 개수(2-3)마다 편성안을 만든다 — [자동, min, …, max].
  * 판정 캐시를 실행 사이에 나눠 써서, 결과는 개수마다 `suggestGroups` 를 따로 부른 것과 같다.
  */
 export function suggestGroupsByCount(input: Omit<SuggestGroupsInput, 'count'>): {
@@ -761,65 +761,76 @@ export function suggestGroupsByCount(input: Omit<SuggestGroupsInput, 'count'>): 
 }
 
 /**
- * 지금 편성안보다 시간이 맞는 크루가 많은 반 개수 — 많아야 둘(2-1).
- * ① 5명 미만 반이 가장 적은 개수 ② 시간이 맞는 크루가 가장 많은 개수. 둘이 같으면 하나, 그런 개수가 없으면 빈 배열.
- * 두 지표를 한 점수로 합치지 않는다 — 하나로 합치면 그 사이의 안(23명 중 21명이 맞고 5명 미만 반이 하나뿐인 안)이 숨는다.
- * 같은 편성안(`sameAs`)은 한 번만 견주고, 같으면 앞(자동 → 작은 개수)이 남는다.
+ * 추천 규칙(2-1) — 추천할 수 있는 안의 한도. 5명 미만 반은 `maxSmall` 개까지, 그 반도 `minSmallSize` 명 이상이어야 한다.
+ * 추천 순서는 `recommendedPlan` 이 정한다. 규칙을 바꿀 때는 이 값과 그 순서만 고친다
  */
-export function betterGroupCounts(plans: readonly CountPlan[], current: number | 'auto'): CountPlan[] {
-  const now = plans.find((p) => p.count === current);
-  if (!now) return [];
-  const same = now.sameAs ?? now.count;
-  const better = plans
-    .map((plan, order) => ({ plan, order }))
-    .filter(
-      ({ plan }) => plan.sameAs === undefined && plan.count !== same && plan.summary.fitting > now.summary.fitting,
-    );
-  if (better.length === 0) return [];
-  const sum = (sizes: number[]) => sizes.reduce((a, b) => a + b, 0);
-  const pick = (key: (p: CountPlan) => number[]) =>
-    better.reduce((best, cur) => {
-      const a = [...key(cur.plan), cur.order];
-      const b = [...key(best.plan), best.order];
-      return greater(b, a) ? cur : best;
-    }).plan;
-  const fewestSmall = pick((p) => [
-    p.summary.smallSizes.length,
-    -p.summary.fitting,
-    sum(p.summary.smallSizes),
-    p.summary.groupCount,
-  ]);
-  const mostFitting = pick((p) => [
-    -p.summary.fitting,
-    p.summary.smallSizes.length,
-    sum(p.summary.smallSizes),
-    p.summary.groupCount,
-  ]);
-  return fewestSmall === mostFitting ? [fewestSmall] : [fewestSmall, mostFitting];
-}
+export const RECOMMEND_LIMITS = { maxSmall: 1, minSmallSize: MIN_GROUP_SIZE - 1 } as const;
+
+const smallCount = (p: CountPlan) => p.summary.smallSizes.length;
+/** 5명 미만 반이 5명이 되려면 모자란 인원 합 — 4명 반 하나면 1, 1명 반 둘이면 8 */
+const shortfall = (p: CountPlan) => p.summary.smallSizes.reduce((sum, size) => sum + MIN_GROUP_SIZE - size, 0);
+const recommendable = (p: CountPlan) =>
+  smallCount(p) <= RECOMMEND_LIMITS.maxSmall && p.summary.smallSizes.every((s) => s >= RECOMMEND_LIMITS.minSmallSize);
 
 /**
- * 반 개수 비교 표(2-4)의 줄 — 지금 개수와, 다른 개수에 밀리지 않는 개수.
- * 밀린다 = 다른 개수가 시간이 맞는 크루도 적지 않고 5명 미만 반도 많지 않으면서, 둘 중 하나는 낫다.
- * 같은 편성안(`sameAs`)은 앞의 개수 한 줄로, 두 지표가 똑같으면 앞(자동 → 작은 개수)만 남긴다
+ * 다른 개수에 밀리지 않는 편성안 — 밀린다 = 다른 안이 시간이 맞는 크루도 적지 않고 5명 미만 반에 모자란 인원도 많지 않으면서,
+ * 둘 중 하나는 낫다. 같은 편성안(`sameAs`)은 앞의 개수 하나로, 두 값이 똑같으면 앞(자동 → 작은 개수)만 남긴다
  */
-export function comparableGroupCounts(plans: readonly CountPlan[], current: number | 'auto'): CountPlan[] {
-  const cur = plans.find((p) => p.count === current);
-  const curRef = cur?.sameAs ?? cur?.count;
+function undominated(plans: readonly CountPlan[], keep: readonly (number | 'auto' | undefined)[]): CountPlan[] {
   const distinct = plans.filter((p) => p.sameAs === undefined);
-  const small = (p: CountPlan) => p.summary.smallSizes.length;
   const dominated = (p: CountPlan, i: number) =>
     distinct.some((q, j) => {
       if (q === p) return false;
-      const noWorse = q.summary.fitting >= p.summary.fitting && small(q) <= small(p);
-      const better = q.summary.fitting > p.summary.fitting || small(q) < small(p);
+      const noWorse = q.summary.fitting >= p.summary.fitting && shortfall(q) <= shortfall(p);
+      const better = q.summary.fitting > p.summary.fitting || shortfall(q) < shortfall(p);
       return noWorse && (better || j < i);
     });
-  return distinct.filter((p, i) => p.count === curRef || !dominated(p, i));
+  return distinct.filter((p, i) => keep.includes(p.count) || !dominated(p, i));
 }
 
 /**
- * 캡틴이 고친 편성안을 지금 개수의 안으로 넣은 목록 — 비교 표(2-4)가 고친 숫자로 견주게 한다.
+ * 추천 편성안 — 창을 열 때 골라 두는 안(2-1).
+ * 추천할 수 있는 안(`RECOMMEND_LIMITS`) 중 시간이 맞는 크루가 가장 많은 안 → 5명 미만 반이 적은 안 → 앞(자동 → 작은 개수).
+ * 추천할 수 있는 안이 없으면(크루가 적거나 작은 기존 반이 있을 때) 5명 미만 반에 모자란 인원이 가장 적은 안 →
+ * 시간이 맞는 크루가 많은 안 → 앞
+ */
+export function recommendedPlan(plans: readonly CountPlan[]): CountPlan {
+  const distinct = plans.filter((p) => p.sameAs === undefined);
+  const pool = distinct.filter(recommendable);
+  const key = (p: CountPlan) =>
+    pool.length > 0 ? [-p.summary.fitting, smallCount(p)] : [shortfall(p), -p.summary.fitting];
+  const candidates = pool.length > 0 ? pool : distinct;
+  return candidates.reduce((best, cur) => (greater(key(best), key(cur)) ? cur : best), candidates[0] ?? plans[0]!);
+}
+
+/**
+ * 반 개수 표(2-1)의 줄 — 지금 개수 · 추천 개수와, 다른 개수에 밀리지 않는 개수. 지금 개수 · 추천 개수는 밀려도 남는다.
+ * 같은 편성안(`sameAs`)은 앞의 개수 한 줄로 선다
+ */
+export function comparableGroupCounts(
+  plans: readonly CountPlan[],
+  current: number | 'auto',
+  recommended?: number | 'auto',
+): CountPlan[] {
+  const cur = plans.find((p) => p.count === current);
+  return undominated(plans, [cur?.sameAs ?? cur?.count, recommended]);
+}
+
+/**
+ * 고친 뒤 추천 안이 서는 줄(2-1) — `withEditedPlan` 과 짝이다. 고친 지금 안은 추천 안이 아니다.
+ * 지금 안이 추천 안이었으면 같은 편성안이던 첫 개수가 추천 안을 이어받고, 그런 개수가 없으면 추천 줄은 없다
+ */
+export function recommendedAfterEdit(
+  plans: readonly CountPlan[],
+  recommended: number | 'auto',
+  current: number | 'auto',
+): number | 'auto' | undefined {
+  if (current !== recommended) return recommended;
+  return plans.find((p) => p.count !== current && p.sameAs === recommended)?.count;
+}
+
+/**
+ * 캡틴이 고친 편성안을 지금 개수의 안으로 넣은 목록 — 반 개수 표(2-1)가 고친 숫자로 견주게 한다.
  * 고치기 전 지금 안과 같던 다른 개수는 이제 고친 안과 같지 않으므로, 그중 첫 개수를 따로 세우고 나머지는 그 개수를 가리킨다
  */
 export function withEditedPlan(

@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  betterGroupCounts,
   comparableGroupCounts,
   groupCountRange,
   groupFitStatus,
   groupZones,
   fitsGroup,
   recommendedGroupCount,
+  recommendedAfterEdit,
+  recommendedPlan,
   remainingGroupSizes,
   suggestGroups,
   suggestGroupsByCount,
   summarizeSuggestion,
   withEditedPlan,
+  type CountPlan,
   type GroupSuggestion,
   type SuggestCrew,
 } from './group-suggest';
@@ -586,7 +588,7 @@ describe('suggestGroups', () => {
   });
 });
 
-describe('반 개수마다 편성안 — suggestGroupsByCount · betterGroupCounts', () => {
+describe('반 개수마다 편성안 — suggestGroupsByCount · recommendedPlan', () => {
   // 월 6 · 수 4 · 토 3 — 자동은 5명 미만 반을 합쳐 한 반(13명 중 6명만 맞음)
   const mixed = [...crew('m', 6, ['mon']), ...crew('w', 4, ['wed']), ...crew('s', 3, ['sat'])];
   const byCount = (people: SuggestCrew[], opts: Partial<Parameters<typeof suggestGroupsByCount>[0]> = {}) =>
@@ -627,27 +629,94 @@ describe('반 개수마다 편성안 — suggestGroupsByCount · betterGroupCoun
     expect(plans.find((p) => p.count === 1)?.sameAs).toBe('auto');
   });
 
-  it('지금 안보다 시간이 맞는 크루가 많은 개수 — 5명 미만 반이 가장 적은 개수와 가장 많이 맞는 개수', () => {
-    const { plans } = byCount(mixed);
-    expect(betterGroupCounts(plans, 'auto').map((p) => p.count)).toEqual([2, 3]);
-    // 2개를 골랐으면 3개만, 3개면 더 나은 개수가 없다
-    expect(betterGroupCounts(plans, 2).map((p) => p.count)).toEqual([3]);
-    expect(betterGroupCounts(plans, 3)).toEqual([]);
+  it('추천 편성안 — 5명 미만 반이 4명 반 하나까지인 안 중 시간이 맞는 크루가 가장 많은 안', () => {
+    const rec = (people: SuggestCrew[]) => {
+      const p = recommendedPlan(byCount(people).plans);
+      return [p.count, p.summary.fitting, p.summary.smallSizes];
+    };
+    // 월 4 · 화 5 — 자동(한 반, 9명 중 5명)보다 4명 반 하나인 2개(9명 모두)
+    expect(rec([...crew('m', 4, ['mon']), ...crew('t', 5, ['tue'])])).toEqual([2, 9, [4]]);
+    // 월 6 · 수 4 · 토 3 — 3개(13명 모두)는 3명 반이 있어 추천하지 않는다
+    expect(rec(mixed)).toEqual([2, 10, [4]]);
+    // 월 6 · 토 6 · 화 4 · 목 4 — 4개(20명 모두)는 4명 반이 둘이라 3개
+    const people = [
+      ...crew('m', 6, ['mon']),
+      ...crew('s', 6, ['sat']),
+      ...crew('t', 4, ['tue']),
+      ...crew('h', 4, ['thu']),
+    ];
+    expect(rec(people)).toEqual([3, 16, []]);
+    // 이미 모두 맞으면 자동
+    expect(rec([...crew('m', 6, ['mon']), ...crew('s', 6, ['sat'])])).toEqual(['auto', 12, []]);
+    // 평일마다 2명 — 추천할 수 있는 안 중 더 맞는 안이 없어 자동
+    expect(rec(['mon', 'tue', 'wed', 'thu', 'fri'].flatMap((d) => crew(d, 2, [d])))[0]).toBe('auto');
   });
 
-  it('이미 모두 맞으면 보이지 않는다 — 월 6 · 토 6', () => {
-    const { plans } = byCount([...crew('m', 6, ['mon']), ...crew('s', 6, ['sat'])]);
-    expect(betterGroupCounts(plans, 'auto')).toEqual([]);
+  // 요약만 있는 편성안 — 추천 · 표 규칙은 요약만 본다
+  const plan = (
+    count: number | 'auto',
+    fitting: number,
+    smallSizes: number[],
+    sameAs?: number | 'auto',
+  ): CountPlan => ({
+    count,
+    sameAs,
+    suggestion: undefined as unknown as GroupSuggestion,
+    summary: { groupCount: smallSizes.length + 1, fitting, withDays: 20, smallSizes },
+  });
+  const counts = (list: CountPlan[]) => list.map((p) => p.count);
+
+  it('추천 순서 — 추천할 수 있는 안끼리는 시간 맞음 → 5명 미만 반이 적은 안 → 앞', () => {
+    // 4명 반 둘(2개 초과) · 3명 반(4명 미만)은 시간이 더 맞아도 후보가 아니다
+    expect(recommendedPlan([plan('auto', 12, []), plan(3, 18, [4, 4]), plan(4, 19, [3]), plan(5, 14, [4])]).count).toBe(
+      5,
+    );
+    // 시간 맞음이 같으면 5명 미만 반이 적은 안, 그것도 같으면 앞
+    expect(recommendedPlan([plan('auto', 12, [4]), plan(3, 12, [])]).count).toBe(3);
+    expect(recommendedPlan([plan('auto', 12, []), plan(3, 12, [])]).count).toBe('auto');
+    // 같은 편성안(sameAs)은 후보로 세지 않는다
+    expect(recommendedPlan([plan('auto', 12, []), plan(2, 20, [], 'auto')]).count).toBe('auto');
   });
 
-  it('시간이 맞는 크루 수가 같으면 5명 미만 반이 적고 반이 적은 개수가 먼저다', () => {
-    // 평일마다 2명 — 어느 개수도 좋지 않다. 5명 미만 반이 가장 적은 개수와 가장 많이 맞는 개수가 함께 나온다
-    const spread = ['mon', 'tue', 'wed', 'thu', 'fri'].flatMap((d) => crew(d, 2, [d]));
-    const { plans } = byCount(spread);
-    const shown = betterGroupCounts(plans, 'auto');
-    expect(shown).toHaveLength(2);
-    expect(shown[0]!.summary.smallSizes.length).toBeLessThan(shown[1]!.summary.smallSizes.length);
-    expect(shown[1]!.summary.fitting).toBe(10);
+  it('추천할 수 있는 안이 없으면 모자란 인원 → 시간 맞음 → 앞', () => {
+    // 모자란 인원 자동 8 · 3개 4 · 4개 3 — 자동도, 5명 미만 반이 가장 적은 안도 아닌 4개
+    expect(recommendedPlan([plan('auto', 10, [1, 1]), plan(3, 10, [3, 3]), plan(4, 10, [4, 4, 4])]).count).toBe(4);
+    expect(recommendedPlan([plan('auto', 10, [3, 3]), plan(3, 12, [2, 4])]).count).toBe(3);
+    expect(recommendedPlan([plan('auto', 10, [3, 3]), plan(3, 10, [2, 4])]).count).toBe('auto');
+  });
+
+  it('표는 지금 개수 · 추천 개수를 밀려도 남긴다', () => {
+    const plans = [plan('auto', 12, []), plan(3, 16, []), plan(4, 20, [4, 4]), plan(5, 16, [4])];
+    expect(counts(comparableGroupCounts(plans, 'auto'))).toEqual(['auto', 3, 4]);
+    // 5개는 3개에 밀리지만 추천 개수로 넘기면 남는다
+    expect(counts(comparableGroupCounts(plans, 'auto', 5))).toEqual(['auto', 3, 4, 5]);
+    expect(counts(comparableGroupCounts(plans, 5, 3))).toEqual([3, 4, 5]);
+  });
+
+  it('고친 뒤 추천 줄 — 지금 안이 추천 안이었으면 같던 첫 개수가 잇고, 없으면 없다', () => {
+    const plans = [plan('auto', 12, []), plan(2, 12, [], 'auto'), plan(3, 16, [])];
+    expect(recommendedAfterEdit(plans, 'auto', 'auto')).toBe(2);
+    expect(recommendedAfterEdit(plans, 3, 3)).toBeUndefined();
+    // 지금 안이 추천 안이 아니면 추천 줄은 그대로
+    expect(recommendedAfterEdit(plans, 3, 'auto')).toBe(3);
+    expect(recommendedAfterEdit(plans, 'auto', 2)).toBe('auto');
+  });
+
+  it('실제 명단 — 크루 1명인 기존 반 둘이면 추천할 수 있는 안이 없다', () => {
+    // 크루 1명인 기존 반 둘(화 · 수) — 어느 안도 5명 미만 반이 둘 이상이다. 3개 · 4개가 더 맞아도 자동([1, 3], 6명 모자람)
+    const ex = (id: string, day: number) => ({ id, title: id, days: [day], time: '20:00', zone: KST, memberCount: 1 });
+    const { plans } = byCount(crew('m', 2, ['mon']), {
+      existing: [ex('A반', 2), ex('B반', 3)],
+      takenTitles: ['기본반', 'A반', 'B반'],
+    });
+    expect(
+      plans.filter((p) => p.sameAs === undefined).map((p) => [p.count, p.summary.fitting, p.summary.smallSizes]),
+    ).toEqual([
+      ['auto', 0, [1, 3]],
+      [3, 2, [1, 1, 2]],
+      [4, 2, [1, 1, 1, 1]],
+    ]);
+    expect(recommendedPlan(plans).count).toBe('auto');
   });
 
   it('요약은 적용하면 남는 반으로 센다 — 시각이 정해진 기존 반은 늘, 요일 없는 크루는 분모에서 뺀다', () => {
@@ -663,7 +732,7 @@ describe('반 개수마다 편성안 — suggestGroupsByCount · betterGroupCoun
     expect(summary.smallSizes).toEqual([3]);
   });
 
-  it('비교 표 — 지금 개수와 다른 개수에 밀리지 않는 개수만, 같은 편성안은 앞의 개수 한 줄', () => {
+  it('반 개수 표 — 지금 개수와 다른 개수에 밀리지 않는 개수만, 같은 편성안은 앞의 개수 한 줄', () => {
     // 월 6 · 토 6 · 화 4 · 목 4 — 자동은 같은 시각의 반 넷(20명 중 12명), 3개는 16명 · 5명 미만 없음, 4개는 20명 · 5명 미만 둘
     const people = [
       ...crew('m', 6, ['mon']),

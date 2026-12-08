@@ -9,6 +9,7 @@ import {
   MIN_GROUP_SIZE,
   NAVIGATORS_PER_GROUP,
   NIGHT_END_HOUR,
+  RECOMMEND_LIMITS,
   SUGGEST_DEFAULT_TIME,
   WEEKDAY_KEYS,
   WEEKDAY_LABELS_KO,
@@ -17,6 +18,8 @@ import {
   groupLocalSlot,
   groupZones,
   instantZoneLabel,
+  recommendedAfterEdit,
+  recommendedPlan,
   suggestGroupsByCount,
   summarizeSuggestion,
   withEditedPlan,
@@ -38,13 +41,7 @@ import {
   suggestInput,
   type SuggestPlan,
 } from '@/features/participants/group-suggest';
-import {
-  CompareTable,
-  PlanPicker,
-  countLabel,
-  fitText,
-  hasBetterCounts,
-} from '@/features/participants/GroupSuggestCompare';
+import { CompareTable, countLabel, fitText } from '@/features/participants/GroupSuggestCompare';
 import { participantKeys } from '@/features/participants/queries';
 import { participants } from '@/features/participants/repository';
 import type { ParticipantsResponse } from '@/features/participants/types';
@@ -67,7 +64,7 @@ const FIT_LABEL = {
 
 const FAIL_PARTIAL =
   '적용하지 못했습니다. 만든 반은 반 목록에 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.';
-const FAIL_ROSTER = '명단이 바뀌었습니다. 편성안을 다시 만들어 주세요.';
+const FAIL_ROSTER = '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만들어 주세요.';
 const FAIL_OTHER = '적용하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 const dayLabel = (day: number) => WEEKDAY_LABELS_KO[WEEKDAY_KEYS[day]!];
@@ -91,7 +88,7 @@ function Caution({ children }: { children: string }) {
 /** 편성안 + 반마다 이번에 고른 네비게이터(빈 값 = 고르지 않음) */
 type Draft = GroupSuggestion & { navigators: Record<string, string[]> };
 
-/** 창을 열 때 · 다시 만들 때 받은 명단과 그때 계산한 편성 입력 */
+/** 창을 열 때 · 다시 불러올 때 받은 명단과 그때 계산한 편성 입력 */
 type Snapshot = {
   data: ParticipantsResponse;
   input: ReturnType<typeof suggestInput>;
@@ -104,9 +101,9 @@ type Snapshot = {
 
 /**
  * 반 편성안 — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고, 고친 뒤 적용한다 (captain-suggest-classes PRD §2).
- * 계산은 `suggestGroupsByCount`(규칙만). 창을 열 때와 「다시 만들기」 때 명단을 새로 받아 모든 반 개수의 안을 계산해 두고,
- * 반 개수를 바꾸면 계산해 둔 안을 꺼낸다 — 비교 표에 적힌 숫자와 바뀐 편성안이 늘 같다. 적용 전까지 아무것도 저장하지 않는다.
- * 자동보다 시간 맞는 크루가 많은 개수가 있으면 편성안부터 고른다(2-3). 부모는 열 때만 그린다 — 그릴 때 명단을 받는다.
+ * 계산은 `suggestGroupsByCount`(규칙만). 창을 열 때 명단을 받아 모든 반 개수의 안을 계산해 두고 추천 안(`recommendedPlan`)으로 연다.
+ * 반 개수를 바꾸면 계산해 둔 안을 꺼낸다 — 반 개수 표에 적힌 숫자와 바뀐 편성안이 늘 같다. 적용 전까지 아무것도 저장하지 않는다.
+ * 명단은 못 받았을 때 · 적용이 명단 변경으로 거절됐을 때 「다시 불러오기」로 다시 받는다. 부모는 열 때만 그린다 — 그릴 때 명단을 받는다.
  */
 export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onClose: () => void }) {
   const client = useQueryClient();
@@ -118,13 +115,11 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const [loadState, setLoadState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [count, setCount] = useState<'auto' | number>('auto');
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [step, setStep] = useState<'pick' | 'edit' | 'confirm'>('edit');
-  // 편성안 고르기(2-3)에서 고른 개수
-  const [pickCount, setPickCount] = useState<'auto' | number>('auto');
+  const [step, setStep] = useState<'edit' | 'confirm'>('edit');
   const [touched, setTouched] = useState(false);
   // 캡틴이 편성안을 고쳤는지 — 반 개수를 바꾸면 버려진다고 알린다
   const [edited, setEdited] = useState(false);
-  // 스크린리더에 알릴 말 — 크루를 옮겼을 때 · 비교 표에서 개수를 골랐을 때
+  // 스크린리더에 알릴 말 — 크루를 옮겼을 때 · 반 개수 표에서 개수를 골랐을 때
   const [announce, setAnnounce] = useState('');
   // 같은 말을 다시 알릴 때도 내용이 바뀌어야 스크린리더가 읽는다 — 끝의 빈칸을 번갈아 붙인다
   const say = (text: string) => setAnnounce((prev) => (prev === text ? `${text}\u00a0` : text));
@@ -138,14 +133,17 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const applyRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const [focusTarget, setFocusTarget] = useState<{
-    kind: 'invalid' | 'move' | 'count';
+    kind: 'invalid' | 'move' | 'count' | 'reload';
     id?: string;
     n: number;
   } | null>(null);
 
-  /** 명단을 새로 받아 모든 반 개수의 편성안을 계산하고 `c` 개수의 안을 연다. `pick` 이면 더 나은 개수가 있을 때 고르기(2-3)부터 */
+  /**
+   * 명단을 새로 받아 모든 반 개수의 편성안을 계산하고 `c` 개수의 안을 연다. `c` 가 없으면 추천 안.
+   * `refocus` — 누른 버튼이 사라지므로 끝나면 포커스를 다른 개수 칸(실패면 「다시 불러오기」)으로 옮긴다. 창을 열 때는 옮기지 않는다
+   */
   const load = useCallback(
-    async (c: 'auto' | number, pick: boolean) => {
+    async (c?: 'auto' | number, refocus = false) => {
       const seq = ++loadSeq.current;
       setLoadState('loading');
       try {
@@ -186,28 +184,32 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           now,
           unscheduledDefault: input.unscheduledDefault,
         });
-        // 명단이 바뀌어 고르던 개수가 범위 밖이면 자동으로
-        const found = plans.find((p) => p.count === c) ?? plans[0]!;
+        // 명단이 바뀌어 고르던 개수가 범위 밖이면 추천 안으로
+        const found = plans.find((p) => p.count === c) ?? recommendedPlan(plans);
         setSnap({ data, input, zones, plans, meetingCount });
         setDraft({ ...found.suggestion, navigators: {} });
         setCount(found.count);
-        setPickCount('auto');
         setTouched(false);
         setEdited(false);
-        setStep(pick && hasBetterCounts(plans) ? 'pick' : 'edit');
+        setStep('edit');
         setFailure(null);
         setRejectedTitles([]);
         progress.current = emptyProgress();
         setLoadState('ready');
+        // 지난 알림이 다시 읽히지 않게 비운다
+        setAnnounce(refocus ? '명단을 다시 불러왔습니다.' : '');
+        if (refocus) setFocusTarget({ kind: 'count', n: Date.now() });
       } catch {
-        if (seq === loadSeq.current) setLoadState('error');
+        if (seq !== loadSeq.current) return;
+        setLoadState('error');
+        if (refocus) setFocusTarget({ kind: 'reload', n: Date.now() });
       }
     },
     [client, studyId, now],
   );
 
   useEffect(() => {
-    void load('auto', true);
+    void load();
   }, [load]);
 
   const mutation = useMutation({
@@ -247,8 +249,6 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   // 시각이 없던 기본반이 맡은 반 — 남는 크루가 있어야 시각을 저장한다(크루가 없는 새 반을 만들지 않는 것과 같다)
   const defaultSlot = defaultGroup?.setsSchedule && membersOf(defaultGroup.key).length > 0 ? defaultGroup : undefined;
   const moved = targets.filter((c) => placement[c.id] && placement[c.id] !== defaultGroup?.key).length;
-  // 적용하면 시각이 정해진 반 수 — 기존 반 · 기본반과 크루가 든 새 반. 시각을 새로 받는 기본반은 크루가 남을 때만
-  const resultCount = groups.filter((g) => (g.existingId && !g.setsSchedule) || membersOf(g.key).length > 0).length;
 
   /**
    * 지금 그 반의 네비게이터 닉네임 — 기존 반의 다른 네비게이터와, 이 반에 든 편성 대상 네비게이터(옮기면 역할이 따라간다).
@@ -276,7 +276,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
    */
   function regenerate(c: 'auto' | number) {
     if (applyStarted()) {
-      void load(c, false);
+      void load(c, true);
       return;
     }
     const found = snap?.plans.find((p) => p.count === c);
@@ -286,10 +286,10 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
     setTouched(false);
     setEdited(false);
   }
-  /** 비교 표에서 고른 개수 — 누른 버튼이 사라지므로 포커스를 반 개수 칸으로 옮기고 알린다 */
+  /** 반 개수 표에서 고른 개수 — 누른 버튼이 사라지므로 포커스를 다른 개수 칸으로 옮기고 알린다 */
   function pickFromCompare(c: 'auto' | number) {
     if (applyStarted()) {
-      void load(c, false);
+      void load(c, true);
       return;
     }
     regenerate(c);
@@ -359,10 +359,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const lastStep = useRef(step);
   useEffect(() => {
     if (step === 'confirm' && lastStep.current === 'edit') backRef.current?.focus();
-    // 편성안을 고르고 오면 반 개수 칸에서 시작한다
-    if (step === 'edit' && lastStep.current === 'pick')
-      bodyRef.current?.querySelector<HTMLElement>('[data-count-select]')?.focus();
-    else if (step === 'edit' && lastStep.current !== 'edit') applyRef.current?.focus();
+    if (step === 'edit' && lastStep.current !== 'edit') applyRef.current?.focus();
     lastStep.current = step;
   }, [step]);
 
@@ -374,19 +371,23 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
         ? root?.querySelector<HTMLElement>('[aria-invalid="true"]')
         : focusTarget.kind === 'count'
           ? root?.querySelector<HTMLElement>('[data-count-select]')
-          : root?.querySelector<HTMLElement>(`[data-move-crew="${focusTarget.id}"]`);
+          : focusTarget.kind === 'reload'
+            ? root?.querySelector<HTMLElement>('[data-reload]')
+            : root?.querySelector<HTMLElement>(`[data-move-crew="${focusTarget.id}"]`);
     el?.focus();
   }, [focusTarget]);
 
   const plans = snap?.plans ?? [];
-  // 비교 표가 견주는 지금 안 — 고쳤으면 고친 안으로
+  // 추천 안 — 창을 열 때(다시 불러왔으면 그때) 골라 둔 안
+  const recommended = useMemo(() => (snap ? recommendedPlan(snap.plans).count : 'auto'), [snap]);
+  // 반 개수 표가 견주는 지금 안 — 고쳤으면 고친 안으로. 추천 줄도 고친 안을 비켜 선다
   const comparePlans =
     edited && draft ? withEditedPlan(plans, count, draft, summarizeSuggestion(draft, targets, now)) : plans;
-  // 고를 수 있는 개수 = 계산해 둔 안의 개수(groupCountRange)
-  const countOptions = [
-    { value: 'auto', label: count === 'auto' ? `자동 (${resultCount}개)` : '자동' },
-    ...plans.filter((p) => p.count !== 'auto').map((p) => ({ value: String(p.count), label: `${p.count}개` })),
-  ];
+  const recommendedRow = edited ? recommendedAfterEdit(plans, recommended, count) : recommended;
+  // 다른 개수 칸 — 계산해 둔 개수(groupCountRange). 자동 안이면 비워 둔다
+  const countOptions = plans
+    .filter((p) => p.count !== 'auto')
+    .map((p) => ({ value: String(p.count), label: `${p.count}개` }));
   const groupOptions = [
     ...groups.map((g) => ({ value: g.key, label: g.isDefault ? `${nameOf(g)} (기본반)` : nameOf(g) })),
     { value: UNASSIGNED, label: '배정 안 함' },
@@ -545,31 +546,19 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
 
   const ready = draft !== null;
   const reloading = loadState === 'loading';
+  // 명단을 다시 받는다 — 고치던 편성안이 있으면 그 개수로, 없으면 추천 안으로
+  const reload = () => void load(draft ? count : undefined, true);
   const loadError = (
-    <p role='alert' className='type-body-md text-danger-fg'>
-      명단을 불러오지 못했습니다. 「다시 만들기」를 눌러 주세요.
-    </p>
+    <div role='alert' className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+      <p className='type-body-md text-danger-fg'>명단을 불러오지 못했습니다.</p>
+      <Button variant='secondary' size='sm' data-reload disabled={reloading} onClick={reload}>
+        다시 불러오기
+      </Button>
+    </div>
   );
   const footer =
-    step === 'pick' ? (
-      <div key='pick' className='flex w-full justify-end gap-2'>
-        <Button variant='secondary' onClick={onClose}>
-          취소
-        </Button>
-        <Button
-          onClick={() => {
-            regenerate(pickCount);
-            setStep('edit');
-          }}
-        >
-          이 안으로 고치기
-        </Button>
-      </div>
-    ) : step === 'edit' ? (
+    step === 'edit' ? (
       <div key='edit' className='flex w-full flex-wrap items-center gap-2'>
-        <Button variant='tertiary' size='md' disabled={reloading} onClick={() => void load(count, !draft)}>
-          다시 만들기
-        </Button>
         <span className='ml-auto flex gap-2'>
           <Button variant='secondary' onClick={onClose}>
             취소
@@ -603,10 +592,10 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
       </div>
     ) : (
       <div key='confirm' className='flex w-full justify-end gap-2'>
-        <Button ref={backRef} variant='secondary' disabled={applying} onClick={() => setStep('edit')}>
+        <Button ref={backRef} variant='secondary' disabled={applying || reloading} onClick={() => setStep('edit')}>
           돌아가기
         </Button>
-        <Button loading={applying} onClick={apply}>
+        <Button loading={applying} disabled={reloading} onClick={apply}>
           {applying ? '적용하는 중…' : '적용'}
         </Button>
       </div>
@@ -618,15 +607,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
       busy={applying}
       onClose={onClose}
       title={step === 'confirm' ? '반 편성안 적용' : '반 편성안'}
-      description={
-        !ready
-          ? undefined
-          : step === 'pick'
-            ? `편성 대상 ${targets.length}명 · 편성안 고르기`
-            : step === 'edit'
-              ? `편성 대상 ${targets.length}명`
-              : undefined
-      }
+      description={ready && step === 'edit' ? `편성 대상 ${targets.length}명` : undefined}
       size='lg'
       footer={footer}
     >
@@ -640,47 +621,51 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           ) : (
             <p className='py-6 text-center type-body-md text-fg-muted'>명단을 불러오는 중</p>
           )
-        ) : step === 'pick' ? (
-          <PlanPicker plans={plans} value={pickCount} onChange={setPickCount} total={targets.length} />
         ) : step === 'edit' ? (
           <div className='flex flex-col gap-4'>
             {loadState === 'error' && loadError}
-            <div className='flex flex-wrap items-end gap-x-3 gap-y-2'>
-              <div className='w-44'>
-                <Select
-                  size='sm'
-                  label='반 개수'
-                  data-count-select
-                  value={String(count)}
-                  disabled={reloading}
-                  onChange={(ev) => regenerate(ev.target.value === 'auto' ? 'auto' : Number(ev.target.value))}
-                >
-                  {countOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <span className='tnum pb-2 type-body-sm text-fg-muted'>권장 {draft.recommended}개</span>
-              <span className='pb-1.5'>
-                <HelpPopover label='편성 기준 설명'>
-                  {AVAILABILITY_ASSUMPTION} 편성안은 크루 현지 새벽(0~{NIGHT_END_HOUR}시)을 제외합니다. 반 시간대는{' '}
-                  {zones.map(zoneSymbol).join(' · ')}입니다. 권장 개수는 기존 반 크루까지 세어 {MIN_GROUP_SIZE}명당
-                  1개입니다.
-                  {existing.length > 0 &&
-                    ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
-                  {defaultGroup?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
-                </HelpPopover>
-              </span>
-            </div>
-            <CompareTable
-              plans={comparePlans}
-              current={count}
-              edited={edited}
-              disabled={reloading}
-              onPick={pickFromCompare}
-            />
+            {groups.length > 0 && (
+              <CompareTable
+                plans={comparePlans}
+                current={count}
+                recommended={recommendedRow}
+                edited={edited}
+                disabled={reloading}
+                onPick={pickFromCompare}
+                help={
+                  <HelpPopover label='편성 기준 설명'>
+                    {AVAILABILITY_ASSUMPTION} 편성안은 크루 현지 새벽(0~{NIGHT_END_HOUR}시)을 제외합니다. 반 시간대는{' '}
+                    {zones.map(zoneSymbol).join(' · ')}입니다. 추천 안은 {MIN_GROUP_SIZE}명 미만 반이{' '}
+                    {RECOMMEND_LIMITS.minSmallSize}명 반 {RECOMMEND_LIMITS.maxSmall}개까지인 안 중 시간이 맞는 크루가
+                    가장 많은 안입니다.
+                    {existing.length > 0 &&
+                      ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
+                    {defaultGroup?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
+                  </HelpPopover>
+                }
+                picker={
+                  <div className='w-36'>
+                    <Select
+                      size='sm'
+                      aria-label='다른 반 개수'
+                      data-count-select
+                      value={count === 'auto' ? '' : String(count)}
+                      disabled={reloading}
+                      onChange={(ev) => regenerate(Number(ev.target.value))}
+                    >
+                      <option value='' disabled>
+                        다른 개수
+                      </option>
+                      {countOptions.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                }
+              />
+            )}
 
             {groups.length === 0 ? (
               <p className='type-body-md text-fg-secondary'>
@@ -858,11 +843,19 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
               )}
             </ul>
             {failure && (
-              <p role='alert' className='inline-flex items-start gap-1 type-body-sm text-danger-fg'>
-                <TriangleAlert size={14} aria-hidden className='mt-0.5 shrink-0' />
-                {failure}
-              </p>
+              <div role='alert' className='flex flex-col items-start gap-2'>
+                <p className='inline-flex items-start gap-1 type-body-sm text-danger-fg'>
+                  <TriangleAlert size={14} aria-hidden className='mt-0.5 shrink-0' />
+                  {failure}
+                </p>
+                {failure === FAIL_ROSTER && loadState !== 'error' && (
+                  <Button variant='secondary' size='sm' disabled={reloading} onClick={reload}>
+                    다시 불러오기
+                  </Button>
+                )}
+              </div>
             )}
+            {loadState === 'error' && loadError}
           </div>
         )}
       </div>
