@@ -290,13 +290,11 @@ test('반 편성안: 기본반 크루를 요일로 나눈 안을 적용하고 �
 
   await page.getByRole('button', { name: '반 편성안 만들기' }).click();
   const dialog = page.getByRole('dialog', { name: '반 편성안' });
-  // 월요일 크루 둘(서울 · 뉴욕)까지 맞는 3개 · 4개가 있어 편성안부터 고른다 — 자동 그대로 고친다
-  await expect(dialog.getByText('편성 대상 12명 · 편성안 고르기')).toBeVisible();
-  await expect(dialog.getByRole('radio', { name: /^자동 \(2개\) 12명 중 10명 시간 맞음/ })).toBeChecked();
-  await page.screenshot({ path: 'test-results/participants-suggest-pick.png' });
-  await dialog.getByRole('button', { name: '이 안으로 고치기' }).click();
+  // 추천 안(자동, 2개)으로 연다 — 월요일 크루까지 맞는 3개 · 4개는 1명 반이 생겨 표에만 있다
   await expect(dialog.getByText('편성 대상 12명', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('table', { name: '반 개수 비교' })).toBeVisible();
+  const table = dialog.getByRole('table', { name: '반 개수' });
+  await expect(table.getByRole('row').nth(1)).toHaveText('2개추천10 / 12명없음6 · 6지금 안');
+  await expect(table.getByRole('row')).toHaveCount(4);
   await expect(dialog.getByRole('textbox', { name: '새 반 1 제목' })).toHaveValue('A반');
   await page.screenshot({ path: 'test-results/participants-suggest.png', fullPage: true });
 
