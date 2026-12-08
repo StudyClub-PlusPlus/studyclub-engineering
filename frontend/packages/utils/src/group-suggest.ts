@@ -671,6 +671,15 @@ function remainingGroups(suggestion: GroupSuggestion, members: Map<string, strin
   return suggestion.groups.filter((g) => (g.existingId && !g.setsSchedule) || (members.get(g.key)?.length ?? 0) > 0);
 }
 
+/** 적용하면 남는 반과 그 인원(기존 반 크루 포함) — 요약(`summarizeSuggestion`)과 같은 셈 */
+export function remainingGroupSizes(suggestion: GroupSuggestion): { group: DraftGroup; size: number }[] {
+  const members = membersByGroup(suggestion);
+  return remainingGroups(suggestion, members).map((group) => ({
+    group,
+    size: group.baseCount + (members.get(group.key)?.length ?? 0),
+  }));
+}
+
 export function summarizeSuggestion(
   suggestion: GroupSuggestion,
   crew: readonly SuggestCrew[],
@@ -787,4 +796,45 @@ export function betterGroupCounts(plans: readonly CountPlan[], current: number |
     p.summary.groupCount,
   ]);
   return fewestSmall === mostFitting ? [fewestSmall] : [fewestSmall, mostFitting];
+}
+
+/**
+ * 반 개수 비교 표(2-4)의 줄 — 지금 개수와, 다른 개수에 밀리지 않는 개수.
+ * 밀린다 = 다른 개수가 시간이 맞는 크루도 적지 않고 5명 미만 반도 많지 않으면서, 둘 중 하나는 낫다.
+ * 같은 편성안(`sameAs`)은 앞의 개수 한 줄로, 두 지표가 똑같으면 앞(자동 → 작은 개수)만 남긴다
+ */
+export function comparableGroupCounts(plans: readonly CountPlan[], current: number | 'auto'): CountPlan[] {
+  const cur = plans.find((p) => p.count === current);
+  const curRef = cur?.sameAs ?? cur?.count;
+  const distinct = plans.filter((p) => p.sameAs === undefined);
+  const small = (p: CountPlan) => p.summary.smallSizes.length;
+  const dominated = (p: CountPlan, i: number) =>
+    distinct.some((q, j) => {
+      if (q === p) return false;
+      const noWorse = q.summary.fitting >= p.summary.fitting && small(q) <= small(p);
+      const better = q.summary.fitting > p.summary.fitting || small(q) < small(p);
+      return noWorse && (better || j < i);
+    });
+  return distinct.filter((p, i) => p.count === curRef || !dominated(p, i));
+}
+
+/**
+ * 캡틴이 고친 편성안을 지금 개수의 안으로 넣은 목록 — 비교 표(2-4)가 고친 숫자로 견주게 한다.
+ * 고치기 전 지금 안과 같던 다른 개수는 이제 고친 안과 같지 않으므로, 그중 첫 개수를 따로 세우고 나머지는 그 개수를 가리킨다
+ */
+export function withEditedPlan(
+  plans: readonly CountPlan[],
+  current: number | 'auto',
+  suggestion: GroupSuggestion,
+  summary: SuggestionSummary,
+): CountPlan[] {
+  const cur = plans.find((p) => p.count === current);
+  if (!cur) return [...plans];
+  const ref = cur.sameAs ?? cur.count;
+  const lead = plans.find((p) => p !== cur && (p.sameAs ?? p.count) === ref)?.count;
+  return plans.map((p) => {
+    if (p === cur) return { ...p, suggestion, summary, sameAs: undefined };
+    if ((p.sameAs ?? p.count) !== ref) return p;
+    return p.count === lead ? { ...p, sameAs: undefined } : { ...p, sameAs: lead };
+  });
 }

@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   betterGroupCounts,
+  comparableGroupCounts,
   groupCountRange,
   groupFitStatus,
   groupZones,
   fitsGroup,
   recommendedGroupCount,
+  remainingGroupSizes,
   suggestGroups,
   suggestGroupsByCount,
   summarizeSuggestion,
+  withEditedPlan,
   type GroupSuggestion,
   type SuggestCrew,
 } from './group-suggest';
@@ -658,6 +661,78 @@ describe('반 개수마다 편성안 — suggestGroupsByCount · betterGroupCoun
     expect(summary.fitting).toBe(6);
     expect(summary.groupCount).toBe(2);
     expect(summary.smallSizes).toEqual([3]);
+  });
+
+  it('비교 표 — 지금 개수와 다른 개수에 밀리지 않는 개수만, 같은 편성안은 앞의 개수 한 줄', () => {
+    // 월 6 · 토 6 · 화 4 · 목 4 — 자동은 같은 시각의 반 넷(20명 중 12명), 3개는 16명 · 5명 미만 없음, 4개는 20명 · 5명 미만 둘
+    const people = [
+      ...crew('m', 6, ['mon']),
+      ...crew('s', 6, ['sat']),
+      ...crew('t', 4, ['tue']),
+      ...crew('h', 4, ['thu']),
+    ];
+    const { plans } = byCount(people);
+    const rows = (current: number | 'auto') =>
+      comparableGroupCounts(plans, current).map((p) => [p.count, p.summary.fitting, p.summary.smallSizes.length]);
+    expect(rows('auto')).toEqual([
+      ['auto', 12, 0],
+      [3, 16, 0],
+      [4, 20, 2],
+    ]);
+    // 지금 개수는 밀려도 남는다 — 1개(12명 중 … 맞음)를 골랐으면 그 줄과 밀리지 않는 줄
+    const one = comparableGroupCounts(plans, 1);
+    expect(one[0]!.count).toBe(1);
+    expect(one.slice(1).map((p) => p.count)).toEqual([3, 4]);
+    // 같은 편성안을 고른 개수는 앞의 개수 줄로 선다
+    const same = plans.find((p) => p.sameAs !== undefined)!;
+    expect(comparableGroupCounts(plans, same.count).map((p) => p.count)).toContain(same.sameAs);
+  });
+
+  it('고친 안을 지금 줄로 넣으면 고치기 전 안과 같던 개수가 따로 선다 — 월 5 · 토 5', () => {
+    const people = [...crew('m', 5, ['mon']), ...crew('s', 5, ['sat'])];
+    const { plans } = byCount(people);
+    expect(plans.find((p) => p.count === 2)?.sameAs).toBe('auto');
+    // 자동 안에서 월요일 크루 한 명을 배정 안 함으로 — 9 / 10명
+    const auto = plans[0]!.suggestion;
+    const placement = { ...auto.placement };
+    delete placement[people[0]!.id];
+    const edited = { ...auto, placement };
+    const summary = summarizeSuggestion(edited, people, now);
+    expect(summary.fitting).toBe(9);
+    const rows = comparableGroupCounts(withEditedPlan(plans, 'auto', edited, summary), 'auto');
+    // 2개(10명 · 5명 미만 없음)가 따로 서고, 그 2개에 밀리는 개수는 빠진다
+    expect(rows.map((p) => [p.count, p.summary.fitting])).toEqual([
+      ['auto', 9],
+      [2, 10],
+    ]);
+    // 같던 개수가 여럿이면 첫 개수만 서고 나머지는 그 개수를 가리킨다
+    const merged = withEditedPlan(
+      plans.map((p) => (p.count === 3 ? { ...p, sameAs: 'auto' as const } : p)),
+      'auto',
+      edited,
+      summary,
+    );
+    expect(merged.find((p) => p.count === 2)?.sameAs).toBeUndefined();
+    expect(merged.find((p) => p.count === 3)?.sameAs).toBe(2);
+  });
+
+  it('남는 반과 인원 — 기존 반은 크루가 없어도 남고 기존 크루까지 센다, 크루 없는 새 반은 빠진다', () => {
+    const r = run([...crew('k', 6, ['tue'])], {
+      existing: [{ id: 'x', title: 'A반', days: [3], time: '20:00', zone: KST, memberCount: 3 }],
+      takenTitles: ['기본반', 'A반'],
+      count: 3,
+    });
+    const created = r.groups.filter((g) => !g.existingId);
+    expect(created).toHaveLength(2);
+    // 새 반 둘의 크루를 첫 새 반으로 모은다 — 둘째 새 반은 크루가 없어 만들지 않는다
+    const merged = {
+      ...r,
+      placement: Object.fromEntries(Object.keys(r.placement).map((id) => [id, created[0]!.key])),
+    };
+    expect(remainingGroupSizes(merged).map((x) => [x.group.existingId ?? x.group.key, x.size])).toEqual([
+      ['x', 3],
+      [created[0]!.key, 6],
+    ]);
   });
 
   it('반 개수 범위 — 기존 반 수 ~ 권장 개수와 min(10, 인원) 중 큰 수', () => {
