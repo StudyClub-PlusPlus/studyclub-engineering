@@ -358,3 +358,181 @@ describe('반 편성안 창', () => {
     expect(screen.getByRole('dialog', { name: '반 편성안' })).toBeInTheDocument();
   });
 });
+
+describe('반 개수 견주기', () => {
+  /** 월 6 · 토 6 · 화 4 · 목 4 — 자동은 같은 시각의 반 넷(20명 중 12명), 3개는 16명, 4개는 20명 모두 · 5명 미만 반 둘 */
+  const spread: ParticipantsResponse = {
+    ...roster,
+    participantCount: 20,
+    participants: [
+      ...[1, 2, 3, 4, 5, 6].map((i) => crew(200 + i, ['mon'])),
+      ...[1, 2, 3, 4, 5, 6].map((i) => crew(210 + i, ['sat'])),
+      ...[1, 2, 3, 4].map((i) => crew(220 + i, ['tue'])),
+      ...[1, 2, 3, 4].map((i) => crew(230 + i, ['thu'])),
+    ],
+  };
+  const rosterGets = () =>
+    vi
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(
+        ([url, init]) =>
+          new URL(String(url), 'http://localhost').pathname === '/api/admin/studies/20/participants' &&
+          (init?.method ?? 'GET') === 'GET',
+      ).length;
+
+  async function openSpread(options?: Parameters<typeof serve>[1]) {
+    const writes = serve(spread, options);
+    mount(spread);
+    await userEvent.click(screen.getByRole('button', { name: '반 편성안 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '반 편성안' });
+    await within(dialog).findByText('편성 대상 20명 · 편성안 고르기');
+    return Object.assign(dialog, { writes });
+  }
+
+  it('자동보다 시간 맞는 크루가 많은 개수가 있으면 편성안부터 고르고, 고른 안의 반 개수 칸에서 시작한다', async () => {
+    const dialog = await openSpread();
+    expect(within(dialog).getByRole('radio', { name: /^자동 \(4개\)/ })).toBeChecked();
+    expect(within(dialog).getByText(/20명 중 12명 시간 맞음 · 5명 미만 반 없음/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: /^3개/ })).toBeInTheDocument();
+    expect(within(dialog).getByText(/20명 모두 시간 맞음 · 5명 미만 반 2개 \(4명 · 4명\)/)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^3개/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    const select = within(dialog).getByLabelText('반 개수');
+    expect(select).toHaveValue('3');
+    await waitFor(() => expect(select).toHaveFocus());
+    expect(within(dialog).getByText('편성 대상 20명')).toBeInTheDocument();
+    const table = within(dialog).getByRole('table', { name: '반 개수 비교' });
+    // 자동(12명 · 5명 미만 없음)은 3개(16명 · 5명 미만 없음)에 밀려 빠진다
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .map((r) => r.textContent),
+    ).toEqual([
+      expect.stringContaining('반 개수'),
+      '3개16 / 20명없음7 · 7 · 6지금 안',
+      '4개20 / 20명2개 (4 · 4명)6 · 6 · 4 · 4이 안으로 · 4개',
+    ]);
+  });
+
+  it('반 개수를 바꾸면 명단을 다시 받지 않고 계산해 둔 안을 연다 — 표의 「이 안으로」도 같다', async () => {
+    const dialog = await openSpread();
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    const select = within(dialog).getByLabelText('반 개수');
+    expect(select).toHaveValue('auto');
+    const gets = rosterGets();
+
+    await userEvent.selectOptions(select, '4');
+    expect(select).toHaveValue('4');
+    expect(within(dialog).getAllByText('5명 미만', { exact: true })).toHaveLength(2);
+
+    await userEvent.click(within(dialog).getAllByRole('button', { name: '이 안으로 · 3개' })[0]!);
+    expect(select).toHaveValue('3');
+    await waitFor(() => expect(select).toHaveFocus());
+    expect(within(dialog).getByText('3개 편성안입니다. 20명 중 16명 시간 맞음.')).toBeInTheDocument();
+    expect(rosterGets()).toBe(gets);
+  });
+
+  it('고친 뒤에는 개수를 바꾸면 고친 내용이 버려진다고 알리고, 바꾸면 계산해 둔 안으로 돌아간다', async () => {
+    const dialog = await openSpread();
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    const title = within(dialog).getByLabelText('새 반 1 제목');
+    await userEvent.clear(title);
+    await userEvent.type(title, '월요반');
+    const note = within(dialog).getByText('개수를 바꾸면 고친 내용은 버려집니다.');
+    expect(within(dialog).getAllByRole('button', { name: '이 안으로 · 3개' })[0]).toHaveAccessibleDescription(
+      note.textContent!,
+    );
+
+    await userEvent.click(within(dialog).getAllByRole('button', { name: '이 안으로 · 3개' })[0]!);
+    await userEvent.selectOptions(within(dialog).getByLabelText('반 개수'), 'auto');
+    expect(within(dialog).getByLabelText('새 반 1 제목')).toHaveValue('A반');
+    expect(within(dialog).queryByText('개수를 바꾸면 고친 내용은 버려집니다.')).not.toBeInTheDocument();
+  });
+
+  it('편집 중 「다시 만들기」는 명단을 새로 받아 고르기 없이 같은 개수로 연다', async () => {
+    const dialog = await openSpread();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^3개/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    const gets = rosterGets();
+    await userEvent.click(within(dialog).getByRole('button', { name: '다시 만들기' }));
+    await waitFor(() => expect(rosterGets()).toBe(gets + 1));
+    await waitFor(() => expect(within(dialog).getByLabelText('반 개수')).toBeEnabled());
+    expect(within(dialog).getByLabelText('반 개수')).toHaveValue('3');
+    expect(within(dialog).getByText('편성 대상 20명')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('다시 받은 명단에서 고르던 개수를 고를 수 없으면 자동으로 연다', async () => {
+    const small = { ...spread, participants: spread.participants.slice(0, 4) };
+    let calls = 0;
+    const dialog = await openSpread({
+      override: ({ method, path }) =>
+        method === 'GET' && path === '/api/admin/studies/20/participants' && ++calls > 1 ? reply(small) : undefined,
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    await userEvent.selectOptions(within(dialog).getByLabelText('반 개수'), '10');
+    await userEvent.click(within(dialog).getByRole('button', { name: '다시 만들기' }));
+    expect(await within(dialog).findByText('편성 대상 4명')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('반 개수')).toHaveValue('auto');
+  });
+
+  it('창을 열 때 명단을 못 받았으면 「다시 만들기」가 처음 여는 것처럼 고르기부터 연다', async () => {
+    let failed = false;
+    serve(spread, {
+      override: ({ method, path }) =>
+        method === 'GET' && path === '/api/admin/studies/20/participants' && !failed
+          ? ((failed = true), reply({ errorMessage: 'boom' }, 500))
+          : undefined,
+    });
+    mount(spread);
+    await userEvent.click(screen.getByRole('button', { name: '반 편성안 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '반 편성안' });
+    expect(
+      await within(dialog).findByText('명단을 불러오지 못했습니다. 「다시 만들기」를 눌러 주세요.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: '다시 만들기' }));
+    expect(await within(dialog).findByText('편성 대상 20명 · 편성안 고르기')).toBeInTheDocument();
+  });
+
+  it('고친 안은 표의 지금 줄에 고친 숫자로 선다', async () => {
+    const dialog = await openSpread();
+    await userEvent.click(within(dialog).getByRole('button', { name: '이 안으로 고치기' }));
+    const table = within(dialog).getByRole('table', { name: '반 개수 비교' });
+    const nowRow = () => within(table).getByText('지금 안').closest('tr')!.textContent;
+    expect(nowRow()).toMatch(/^자동 \(4개\)12 \/ 20명/);
+    // 시간이 맞는 월요일 크루 한 명을 배정 안 함으로 — 11명
+    await userEvent.selectOptions(within(dialog).getByLabelText('크루201 바꿀 반'), '');
+    expect(nowRow()).toMatch(/^자동 \(4개\)11 \/ 20명/);
+  });
+
+  it('적용이 중간에 멈춘 뒤 반 개수를 바꾸면 계산해 둔 안 대신 명단을 다시 받는다', async () => {
+    let failTime = true;
+    const { writes, dialog } = await open(roster, {
+      override: ({ method, path }) =>
+        method === 'PATCH' && path === '/api/admin/studies/20/groups/50' && failTime
+          ? ((failTime = false), reply({ errorMessage: 'boom' }, 500))
+          : undefined,
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await within(confirm).findByRole('alert');
+    expect(writes.filter((w) => w.method === 'POST')).toHaveLength(1);
+    await userEvent.click(within(confirm).getByRole('button', { name: '돌아가기' }));
+    const edit = await screen.findByRole('dialog', { name: '반 편성안' });
+    const gets = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(([url]) => new URL(String(url), 'http://localhost').pathname.endsWith('/participants')).length;
+    await userEvent.selectOptions(within(edit).getByLabelText('반 개수'), '1');
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(globalThis.fetch)
+          .mock.calls.filter(([url]) => new URL(String(url), 'http://localhost').pathname.endsWith('/participants'))
+          .length,
+      ).toBe(gets + 1),
+    );
+    await waitFor(() => expect(within(edit).getByLabelText('반 개수')).toHaveValue('1'));
+  });
+});

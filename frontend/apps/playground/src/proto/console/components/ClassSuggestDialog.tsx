@@ -1,20 +1,17 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { CompareTable, OtherCountsBox, PlanPicker, SuggestReviewBar } from '@console/components/ClassSuggestCompare';
 import {
+  CompareTable,
+  PlanPicker,
   countLabel,
-  crewSlotChanges,
   fitText,
-  initialReview,
-  sampleInput,
-  smallText,
-  type SuggestSampleRoster,
-} from '@console/lib/class-suggest-review';
+  hasBetterCounts,
+} from '@console/components/ClassSuggestCompare';
 import { CLASS_TITLE_MAX } from '@console/lib/classes';
 import { zoneAbbreviation, zoneSymbol } from '@core/lib/schedule-timezone';
-import { Badge, Button, Checkbox, HelpPopover, Input, Modal, Select, TimePicker } from '@studyclub/ui';
+import { Badge, Button, HelpPopover, Input, Modal, Select, TimePicker } from '@studyclub/ui';
 import {
   AVAILABILITY_ASSUMPTION,
   MIN_GROUP_SIZE,
@@ -28,6 +25,7 @@ import {
   groupLocalSlot,
   suggestGroupsByCount,
   summarizeSuggestion,
+  withEditedPlan,
   type CountPlan,
   type DraftGroup,
   type ExistingGroup,
@@ -35,7 +33,7 @@ import {
   type SuggestCrew,
   type UnassignedReason,
 } from '@studyclub/utils';
-import { ArrowRightLeft, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 
 /** 적용할 편성 — 부모가 반을 만들고(새 반), 크루를 옮기고, 네비게이터를 지정한다. 요일은 0 = 월 … 6 = 일 */
 export type SuggestPlan = {
@@ -83,18 +81,18 @@ type Draft = GroupSuggestion & { navigators: Record<string, string[]> };
 
 /**
  * 반 편성안 — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고, 고친 뒤 적용한다 (ST-046).
- * 계산은 `suggestGroupsByCount`(규칙만) — 창을 열 때 모든 반 개수의 안을 계산해 두고 견준다. 적용 전까지 아무것도 저장하지 않는다.
- * 검토용: 비교 UI 시안 네 가지(요약 + 상자 · 비교 표 · 먼저 고르기 · 크루 diff)와 검토용 명단을 창 위에서 바꿔 본다. 고른 안만 남긴다.
+ * 계산은 `suggestGroupsByCount`(규칙만) — 창을 열 때 모든 반 개수의 안을 계산해 둔다. 적용 전까지 아무것도 저장하지 않는다.
+ * 자동보다 시간 맞는 크루가 많은 개수가 있으면 편성안부터 고르고(2-3), 고치는 화면에서 반 개수를 견준다(2-4).
  */
 export function ClassSuggestDialog({
   open,
   onClose,
-  targets: studyTargets,
-  targetNavigators: studyNavigators,
-  existing: studyExisting,
-  takenTitles: studyTitles,
-  zones: studyZones,
-  unscheduledDefault: studyDefault,
+  targets,
+  targetNavigators,
+  existing,
+  takenTitles,
+  zones,
+  unscheduledDefault,
   onApply,
 }: {
   open: boolean;
@@ -114,37 +112,11 @@ export function ClassSuggestDialog({
   onApply: (plan: SuggestPlan) => void;
 }) {
   const now = useMemo(() => new Date(), []);
-  // 검토용 — 비교 UI 시안과 명단. 주소 `?suggestUi=table&suggestRoster=r13` 로도 연다
-  const [review, setReview] = useState(initialReview);
-  const inputFor = (roster: SuggestSampleRoster) =>
-    roster === 'study'
-      ? {
-          targets: studyTargets,
-          targetNavigators: studyNavigators,
-          existing: studyExisting,
-          takenTitles: studyTitles,
-          zones: studyZones,
-          unscheduledDefault: studyDefault,
-        }
-      : sampleInput(roster);
-  const { targets, targetNavigators, existing, takenTitles, zones, unscheduledDefault } = inputFor(review.roster);
-  const sample = review.roster !== 'study';
-  const ui = review.ui;
   // TODO(api): 창을 열 때와 「다시 만들기」 때 GET …/participants 로 명단을 새로 받아 모든 반 개수의 안을 계산한다.
-  //            반 개수를 바꾸면(칸 · 「N개로 보기」) 계산해 둔 안을 꺼낸다 — 상자에 적힌 숫자와 바뀐 편성안이 늘 같다.
-  //            검토 시안 전용: PRD 7 · 2-1 · 비고는 아직 「반 개수를 바꾸면 새로 계산」이다. 시안을 정하면 함께 고친다
-  const computePlans = (roster: SuggestSampleRoster): CountPlan[] => {
-    const input = inputFor(roster);
-    return suggestGroupsByCount({
-      crew: input.targets,
-      zones: input.zones,
-      existing: input.existing,
-      takenTitles: input.takenTitles,
-      now,
-      unscheduledDefault: input.unscheduledDefault,
-    }).plans;
-  };
-  const [plans, setPlans] = useState<CountPlan[]>(() => computePlans(review.roster));
+  //            반 개수를 바꾸면(칸 · 비교 표 「이 안으로」) 계산해 둔 안을 꺼낸다 — 표에 적힌 숫자와 바뀐 편성안이 늘 같다
+  const computePlans = (): CountPlan[] =>
+    suggestGroupsByCount({ crew: targets, zones, existing, takenTitles, now, unscheduledDefault }).plans;
+  const [plans, setPlans] = useState<CountPlan[]>(computePlans);
   const fromPlans = (list: CountPlan[], c: 'auto' | number): Draft => ({
     ...(list.find((p) => p.count === c) ?? list[0]!).suggestion,
     navigators: {},
@@ -152,17 +124,13 @@ export function ClassSuggestDialog({
   const [count, setCount] = useState<'auto' | number>('auto');
   const [draft, setDraft] = useState<Draft>(() => fromPlans(plans, 'auto'));
   const [step, setStep] = useState<'pick' | 'edit' | 'confirm' | 'applying'>(() =>
-    review.ui === 'cards' ? 'pick' : 'edit',
+    hasBetterCounts(plans) ? 'pick' : 'edit',
   );
-  // 먼저 고르기 시안 — 고르는 중인 개수, 고치던 안에서 다시 고르러 왔는지
+  // 편성안 고르기(2-3)에서 고른 개수
   const [pickCount, setPickCount] = useState<'auto' | number>('auto');
-  const [repicking, setRepicking] = useState(false);
   const [touched, setTouched] = useState(false);
   // 캡틴이 편성안을 고쳤는지 — 개수를 바꾸면 버려진다고 알린다
   const [edited, setEdited] = useState(false);
-  // 크루 diff 시안 — 「바뀐 크루만 보기」를 켰을 때의 크루. 켠 뒤 되돌린 크루도 줄이 갑자기 빠지지 않게 남긴다
-  const [onlyIds, setOnlyIds] = useState<ReadonlySet<string> | null>(null);
-  const summaryId = useId();
   // 스크린리더에 알릴 말 — 크루를 옮겼을 때
   const [announce, setAnnounce] = useState('');
   // 같은 말을 다시 알릴 때도 내용이 바뀌어야 스크린리더가 읽는다 — 끝의 빈칸을 번갈아 붙인다
@@ -214,14 +182,9 @@ export function ClassSuggestDialog({
     membersOf(cls.key).some((m) => isTargetNav(m.id)) &&
     fixedNavs(cls).length + picksOf(cls.key).filter(Boolean).length > NAVIGATORS_PER_GROUP;
 
-  const plan = plans.find((p) => p.count === count) ?? plans[0]!;
   const summary = summarizeSuggestion(draft, targets, now);
-  // 상자 · 표가 견주는 지금 안 — 고쳤으면 고친 안으로(위의 「지금 편성안」 줄과 같은 숫자)
-  const comparePlans = edited
-    ? plans.map((p) => (p === plan ? { ...p, suggestion: draft, summary, sameAs: undefined } : p))
-    : plans;
-  // 크루 diff 시안 — 자동 안과 반 시간이 달라진 크루
-  const changes = ui === 'diff' && count !== 'auto' ? crewSlotChanges(plans[0]!.suggestion, draft) : null;
+  // 비교 표가 견주는 지금 안 — 고쳤으면 고친 안으로
+  const comparePlans = edited ? withEditedPlan(plans, count, draft, summary) : plans;
 
   function regenerate(c: 'auto' | number, list = plans) {
     const found = list.find((p) => p.count === c) ?? list[0]!;
@@ -229,39 +192,19 @@ export function ClassSuggestDialog({
     setDraft(fromPlans(list, found.count));
     setTouched(false);
     setEdited(false);
-    setOnlyIds(null);
   }
   /** 「다시 만들기」 — 명단을 새로 받아 모든 개수를 다시 계산한다 */
   function rebuild() {
-    const list = computePlans(review.roster);
+    const list = computePlans();
     setPlans(list);
     regenerate(count, list);
   }
-  /** 상자 · 표에서 고른 개수 — 누른 버튼이 사라지므로 포커스를 반 개수 칸으로 옮기고 알린다 */
+  /** 비교 표에서 고른 개수 — 누른 버튼이 사라지므로 포커스를 반 개수 칸으로 옮기고 알린다 */
   function pickFromCompare(c: 'auto' | number) {
     regenerate(c);
     const p = plans.find((x) => x.count === c);
     if (p) say(`${countLabel(p)} 편성안입니다. ${fitText(p.summary, targets.length)}.`);
     setFocusTarget({ kind: 'count', n: Date.now() });
-  }
-  function changeReview(next: { ui?: typeof review.ui; roster?: SuggestSampleRoster }) {
-    const r = { ...review, ...next };
-    if (r.ui === review.ui && r.roster === review.roster) return;
-    setReview(r);
-    setOnlyIds(null);
-    setAnnounce('');
-    // 시안만 바꾸면 보던 안 · 고친 내용을 그대로 둔다
-    if (r.roster === review.roster) {
-      if (step === 'pick' && r.ui !== 'cards') setStep('edit');
-      setRepicking(false);
-      return;
-    }
-    const list = computePlans(r.roster);
-    setPlans(list);
-    regenerate('auto', list);
-    setPickCount('auto');
-    setRepicking(false);
-    setStep(r.ui === 'cards' ? 'pick' : 'edit');
   }
   function patchClass(key: string, patch: Partial<DraftGroup>) {
     setEdited(true);
@@ -321,12 +264,10 @@ export function ClassSuggestDialog({
   const lastStep = useRef(step);
   useEffect(() => {
     if (step === 'confirm' && lastStep.current === 'edit') backRef.current?.focus();
+    // 편성안을 고르고 오면 반 개수 칸에서 시작한다
     if (step === 'edit' && lastStep.current === 'pick')
-      bodyRef.current?.querySelector<HTMLElement>('[data-repick]')?.focus();
+      bodyRef.current?.querySelector<HTMLElement>('[data-count-select]')?.focus();
     else if (step === 'edit' && lastStep.current !== 'edit') applyRef.current?.focus();
-    if (step === 'pick' && lastStep.current === 'edit') {
-      bodyRef.current?.querySelector<HTMLElement>('input[name="suggest-plan"]:checked')?.focus();
-    }
     lastStep.current = step;
   }, [step]);
 
@@ -393,7 +334,6 @@ export function ClassSuggestDialog({
           가능 요일 {availableDaysText(c.days) || '-'}
         </span>
         {status !== 'fits' && <Caution anno='suggest:3-7'>{FIT_LABEL[status]}</Caution>}
-        {changes?.has(c.id) && <ChangedMark before={changes.get(c.id)!} />}
         <div data-anno='suggest:3-8' className='ml-auto w-44'>
           <Select
             size='sm'
@@ -472,27 +412,18 @@ export function ClassSuggestDialog({
 
   const footer =
     step === 'pick' ? (
-      <div key='pick' className='flex w-full flex-wrap items-center gap-2'>
-        {repicking && (
-          <Button variant='tertiary' size='md' onClick={() => setStep('edit')}>
-            고치던 안으로
-          </Button>
-        )}
-        <span className='ml-auto flex gap-2'>
-          <Button variant='secondary' onClick={onClose}>
-            취소
-          </Button>
-          <Button
-            onClick={() => {
-              // 고치던 안을 그대로 골랐으면 고친 내용을 둔다
-              if (!(repicking && pickCount === count)) regenerate(pickCount);
-              setRepicking(false);
-              setStep('edit');
-            }}
-          >
-            이 안으로 고치기
-          </Button>
-        </span>
+      <div key='pick' className='flex w-full justify-end gap-2'>
+        <Button variant='secondary' onClick={onClose}>
+          취소
+        </Button>
+        <Button
+          onClick={() => {
+            regenerate(pickCount);
+            setStep('edit');
+          }}
+        >
+          이 안으로 고치기
+        </Button>
       </div>
     ) : step === 'edit' ? (
       <div key='edit' data-anno='suggest:5' className='flex w-full flex-wrap items-center gap-2'>
@@ -507,11 +438,10 @@ export function ClassSuggestDialog({
             ref={applyRef}
             data-anno='suggest:5-2'
             disabled={
-              sample ||
-              (created.length === 0 &&
-                moved === 0 &&
-                !defaultSlot &&
-                Object.values(draft.navigators).every((p) => !p.some(Boolean)))
+              created.length === 0 &&
+              moved === 0 &&
+              !defaultSlot &&
+              Object.values(draft.navigators).every((p) => !p.some(Boolean))
             }
             onClick={() => {
               setTouched(true);
@@ -558,105 +488,39 @@ export function ClassSuggestDialog({
         <p role='status' className='sr-only'>
           {step === 'applying' ? '적용하는 중입니다.' : announce}
         </p>
-        {(step === 'edit' || step === 'pick') && (
-          <SuggestReviewBar ui={ui} roster={review.roster} onChange={changeReview} />
-        )}
         {step === 'pick' ? (
-          <div className='flex flex-col gap-3'>
-            <PlanPicker
-              plans={plans}
-              value={pickCount}
-              onChange={setPickCount}
-              total={targets.length}
-              recommended={plan.suggestion.recommended}
-            />
-            {repicking && edited && (
-              <p className='type-body-sm text-fg-muted'>다른 안으로 고치면 고친 내용은 버려집니다.</p>
-            )}
-          </div>
+          <PlanPicker plans={plans} value={pickCount} onChange={setPickCount} total={targets.length} />
         ) : step === 'edit' ? (
           <div data-anno='suggest:2' className='flex flex-col gap-4'>
-            <div className='flex flex-col gap-2'>
-              <div className='flex flex-wrap items-end gap-x-3 gap-y-2'>
-                {ui === 'cards' ? (
-                  <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                    <span className='tnum type-body-sm text-fg'>
-                      {count === 'auto' ? `자동 (${resultCount}개)` : `${count}개`} 편성안 ·{' '}
-                      {fitText(summary, targets.length)} · {smallText(summary)}
-                    </span>
-                    <Button
-                      variant='tertiary'
-                      size='sm'
-                      data-repick
-                      onClick={() => {
-                        setPickCount(count);
-                        setRepicking(true);
-                        setStep('pick');
-                      }}
-                    >
-                      편성안 다시 고르기
-                    </Button>
-                  </div>
-                ) : (
-                  <div data-anno='suggest:2-1' className='w-44'>
-                    <Select
-                      size='sm'
-                      label='반 개수'
-                      data-count-select
-                      aria-describedby={ui === 'summary' || ui === 'diff' ? summaryId : undefined}
-                      value={String(count)}
-                      onChange={(ev) => regenerate(ev.target.value === 'auto' ? 'auto' : Number(ev.target.value))}
-                    >
-                      {countOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                )}
-                <span className='tnum pb-2 type-body-sm text-fg-muted'>권장 {draft.recommended}개</span>
-                <span data-anno='suggest:2-2' className='pb-1.5'>
-                  <HelpPopover label='편성 기준 설명'>
-                    {AVAILABILITY_ASSUMPTION} 편성안은 크루 현지 새벽(0~{NIGHT_END_HOUR}시)을 제외합니다. 반 시간대는{' '}
-                    {zones.map(zoneSymbol).join(' · ')}입니다. 권장 개수는 기존 반 크루까지 세어 {MIN_GROUP_SIZE}명당
-                    1개입니다.
-                    {existing.length > 0 &&
-                      ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
-                    {defaultClass?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
-                  </HelpPopover>
-                </span>
+            <div className='flex flex-wrap items-end gap-x-3 gap-y-2'>
+              <div data-anno='suggest:2-1' className='w-44'>
+                <Select
+                  size='sm'
+                  label='반 개수'
+                  data-count-select
+                  value={String(count)}
+                  onChange={(ev) => regenerate(ev.target.value === 'auto' ? 'auto' : Number(ev.target.value))}
+                >
+                  {countOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
-              {(ui === 'summary' || ui === 'diff') && (
-                <p id={summaryId} className='tnum type-body-sm text-fg-secondary'>
-                  지금 편성안 · {fitText(summary, targets.length)} · {smallText(summary)}
-                </p>
-              )}
-              {changes && (changes.size > 0 || onlyIds) && (
-                <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
-                  <span className='tnum type-body-sm text-fg-secondary'>
-                    {countLabel(plans[0]!)}에서 반 시간이 바뀐 크루 {changes.size}명
-                  </span>
-                  <Checkbox
-                    label='바뀐 크루만 보기'
-                    checked={onlyIds !== null}
-                    onChange={(ev) => setOnlyIds(ev.target.checked ? new Set(changes.keys()) : null)}
-                  />
-                </div>
-              )}
+              <span className='tnum pb-2 type-body-sm text-fg-muted'>권장 {draft.recommended}개</span>
+              <span data-anno='suggest:2-2' className='pb-1.5'>
+                <HelpPopover label='편성 기준 설명'>
+                  {AVAILABILITY_ASSUMPTION} 편성안은 크루 현지 새벽(0~{NIGHT_END_HOUR}시)을 제외합니다. 반 시간대는{' '}
+                  {zones.map(zoneSymbol).join(' · ')}입니다. 권장 개수는 기존 반 크루까지 세어 {MIN_GROUP_SIZE}명당
+                  1개입니다.
+                  {existing.length > 0 &&
+                    ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
+                  {defaultClass?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
+                </HelpPopover>
+              </span>
             </div>
-            {(ui === 'summary' || ui === 'diff') && (
-              <OtherCountsBox
-                plans={comparePlans}
-                current={count}
-                total={targets.length}
-                edited={edited}
-                onPick={pickFromCompare}
-              />
-            )}
-            {ui === 'table' && (
-              <CompareTable plans={comparePlans} current={count} edited={edited} onPick={pickFromCompare} />
-            )}
+            <CompareTable plans={comparePlans} current={count} edited={edited} onPick={pickFromCompare} />
 
             {draft.groups.length === 0 ? (
               <p className='type-body-md text-fg-secondary'>
@@ -764,9 +628,7 @@ export function ClassSuggestDialog({
                       </div>
                       {navigatorRow(cls, members)}
                       {members.length > 0 && (
-                        <ul className='mt-1 divide-y divide-border'>
-                          {members.filter((c) => !onlyIds || onlyIds.has(c.id)).map((c) => crewRow(c, cls))}
-                        </ul>
+                        <ul className='mt-1 divide-y divide-border'>{members.map((c) => crewRow(c, cls))}</ul>
                       )}
                     </li>
                   );
@@ -788,7 +650,6 @@ export function ClassSuggestDialog({
                         {isTargetNav(c.id) && ' (네비게이터)'}
                       </span>
                       <span className='type-body-sm text-fg-muted'>{reasonOf(c.id)}</span>
-                      {changes?.has(c.id) && <ChangedMark before={changes.get(c.id)!} />}
                       <div className='ml-auto w-44'>
                         <Select
                           size='sm'
@@ -843,15 +704,5 @@ export function ClassSuggestDialog({
         )}
       </div>
     </Modal>
-  );
-}
-
-/** 크루 diff 시안 — 자동 안과 반 시간이 달라진 크루 표시. 아이콘과 글자를 함께 써 색에만 기대지 않는다 */
-function ChangedMark({ before }: { before: string }) {
-  return (
-    <span className='inline-flex items-center gap-1 type-label-sm text-info-fg'>
-      <ArrowRightLeft size={14} aria-hidden />
-      바뀜 · 전 {before}
-    </span>
   );
 }
