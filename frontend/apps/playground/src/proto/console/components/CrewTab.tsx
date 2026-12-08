@@ -7,7 +7,6 @@ import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/co
 import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
 import { DiscordCell } from '@console/components/DiscordCell';
 import { dummyDays } from '@console/lib/availability';
-import { classZones, toMonFirst, toSunFirst, type ExistingClass, type SuggestCrew } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { EMPTY_RULE, type ScheduleRule } from '@console/lib/schedule';
@@ -28,7 +27,7 @@ import {
   toast,
   TableCard,
 } from '@studyclub/ui';
-import { availableDaysText } from '@studyclub/utils';
+import { availableDaysText, groupZones, type ExistingGroup, type SuggestCrew } from '@studyclub/utils';
 import { Loader2, Plus, X } from 'lucide-react';
 
 /**
@@ -45,6 +44,10 @@ import { Loader2, Plus, X } from 'lucide-react';
  *
  * **담당 캡틴은 명부와 따로 선다.** 맨 위 「담당 캡틴」 칸은 스터디당 한 명이고, 참여하지 않는 캡틴도 고를 수 있다.
  */
+
+/** 일정 규칙의 요일(0 = 일 … 6 = 토) ↔ 편성안 요일(0 = 월 … 6 = 일) */
+const toMonFirst = (sunFirst: number) => (sunFirst + 6) % 7;
+const toSunFirst = (monFirst: number) => (monFirst + 1) % 7;
 
 export function CrewTab({
   crew,
@@ -144,7 +147,7 @@ export function CrewTab({
     .filter((c) => defaultClass && assign[c.id] === defaultClass.id)
     .map((c) => ({ id: c.id, name: c.name, days: dummyDays(c), timeZone: crewTimeZone(c) }));
   // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
-  const suggestExisting: ExistingClass[] = classes
+  const suggestExisting: ExistingGroup[] = classes
     .filter((cls) => hasSchedule(cls) && cls.rule.time)
     .map((cls) => ({
       id: cls.id,
@@ -165,7 +168,7 @@ export function CrewTab({
     defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
       ? { id: defaultClass.id, title: classLabel(defaultClass), meetingCount: defaultMeetingCount }
       : undefined;
-  const suggestZones = classZones(
+  const suggestZones = groupZones(
     recruitment ?? { mode: 'unset', zones: [] },
     suggestTargets.map((c) => c.timeZone),
   );

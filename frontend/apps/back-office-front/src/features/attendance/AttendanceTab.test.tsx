@@ -9,6 +9,9 @@ import type { Participant, ParticipantsResponse } from '@/features/participants/
 import { fakeServer, type FakeMeeting } from '@/features/schedule/fake-server';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
+/** 반별 스터디 시간을 정하지 않은 반 */
+const NO_SCHEDULE = { daysOfWeek: [], startTime: null, timezone: 'Asia/Seoul' };
+
 const detail = { id: 107, title: 'DDIA 2판', discordChannelUrl: null, driveUrl: null } as ApiStudyDetail;
 
 const participant = (
@@ -36,7 +39,7 @@ const participants: ParticipantsResponse = {
   participantCount: 2,
   recruitmentCapacity: null,
   ownerCaptain: null,
-  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false }],
+  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE }],
   participants: [
     participant(1, '김크루', 'ACTIVE', 'kim_dev'),
     participant(2, '이크루', 'ACTIVE', null, 'LEADER'),

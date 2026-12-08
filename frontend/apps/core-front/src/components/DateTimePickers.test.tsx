@@ -184,7 +184,7 @@ describe('TimePicker', () => {
 
   it('시를 고르면 분 목록으로 넘어가고, 분을 고르면 닫힌다', async () => {
     render(<Time_ initial='09:00' minuteStep={15} />);
-    await userEvent.click(screen.getByRole('button', { name: '시작 시각 시각 목록 열기' }));
+    await userEvent.click(screen.getByRole('button', { name: '시작 시각 목록 열기' }));
     const hours = screen.getByRole('listbox', { name: '시작 시각 시' });
     expect(within(hours).getByRole('option', { name: '09' })).toHaveFocus();
     await userEvent.click(within(hours).getByRole('option', { name: '20' }));
@@ -200,9 +200,21 @@ describe('TimePicker', () => {
     expect(screen.getByLabelText('시작 시각')).toHaveValue('20:45');
   });
 
+  it('칸 이름이 「시각」으로 끝나면(괄호 속 시간대 포함) 단추 · 창 이름에 「시각」을 겹쳐 붙이지 않는다', async () => {
+    render(
+      <>
+        <TimePicker label='시작 시각 (KST)' value='20:00' onChange={() => {}} />
+        <TimePicker label='모임' value='20:00' onChange={() => {}} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: '모임 시각 목록 열기' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '시작 시각 (KST) 목록 열기' }));
+    expect(screen.getByRole('dialog', { name: '시작 시각 (KST) 고르기' })).toBeInTheDocument();
+  });
+
   it('간격에 안 맞는 지금 분도 목록에 남긴다', async () => {
     render(<Time_ initial='19:07' minuteStep={15} />);
-    await userEvent.click(screen.getByRole('button', { name: '시작 시각 시각 목록 열기' }));
+    await userEvent.click(screen.getByRole('button', { name: '시작 시각 목록 열기' }));
     const minutes = screen.getByRole('listbox', { name: '시작 시각 분' });
     expect(within(minutes).getByRole('option', { name: '07' })).toHaveAttribute('aria-selected', 'true');
   });
