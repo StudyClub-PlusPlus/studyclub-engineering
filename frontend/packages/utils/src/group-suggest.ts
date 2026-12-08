@@ -54,8 +54,16 @@ export type DraftGroup = GroupSlot & {
   existingId?: string;
   /** 기본반이면 true — 이 반에 배정된 크루는 옮기지 않고 남는다 */
   isDefault?: boolean;
-  /** 시각이 없던 기본반이 이 편성안의 반을 맡았다 — 반별 스터디 시간을 새 반처럼 고치고, 적용하면 기본반에 저장한다 */
+  /**
+   * 편성안이 반별 스터디 시간을 정한다 — 새 반처럼 고치고, 적용하면 그 반에 저장한다.
+   * 시각이 없던 기본반이 편성안의 반을 맡았거나, 시간이 없던 기존 반(`unscheduled`)의 시간을 그 반 크루로 골랐을 때
+   */
   setsSchedule?: boolean;
+  /**
+   * 시간이 없던 기존 반(기본반 아님) — 손으로 나눈 반이라 그 크루는 옮기지 않는다. 그 크루가 어느 후보 시각에도 맞지 않으면
+   * 시간 없이 남고(`time` 빈 값, `setsSchedule` 없음) 편성 대상을 받지 않는다
+   */
+  unscheduled?: boolean;
   title: string;
   /** 기존 반에 이미 있는 크루 수 — 편성 대상이 아니다 */
   baseCount: number;
@@ -72,6 +80,19 @@ export type ExistingGroup = GroupSlot & {
   navigators?: string[];
 };
 
+/**
+ * 반별 스터디 시간이 없는 기존 반(기본반 아님) — 「반 추가」로 손수 나눈 반. 반은 제목만으로 만들고 시간은 일정 탭에서 따로 정하므로
+ * 「나눴지만 시간은 아직」인 반이다. 그 크루는 옮기지 않고, 그 크루의 가능 시간으로 반 시간을 고른다
+ */
+export type UnscheduledGroup = {
+  id: string;
+  title: string;
+  /** 이 반의 참여 중 크루 — 편성 대상이 아니다. 크루가 없는 반은 넣지 않는다 */
+  members: readonly SuggestCrew[];
+  /** 그중 네비게이터 닉네임 — 화면 표시와 반당 최대 인원 계산에만 쓴다 */
+  navigators?: string[];
+};
+
 export type UnassignedReason = 'noDays' | 'noGroup';
 
 export type GroupSuggestion = {
@@ -79,9 +100,9 @@ export type GroupSuggestion = {
   /** 크루 id → 반 key. 없으면 미배정 */
   placement: Record<string, string>;
   unassigned: { id: string; reason: UnassignedReason }[];
-  /** 자동이 처음 잡는 반 개수 — 시각이 정해진 기존 반을 포함한 전체. 화면의 추천 안(`recommendedPlan`)과 다르다 */
+  /** 자동이 처음 잡는 반 개수 — 기존 반(시간이 없던 반 포함)을 포함한 전체. 화면의 추천 안(`recommendedPlan`)과 다르다 */
   recommended: number;
-  /** 반 개수를 정할 때 센 크루 수 — 편성 대상 + 기존 반의 다른 크루 */
+  /** 반 개수를 정할 때 센 크루 수 — 편성 대상 + 기존 반(시간이 없던 반 포함)의 다른 크루 */
   population: number;
 };
 
@@ -95,19 +116,23 @@ export function recommendedGroupCount(crewCount: number): number {
  * 프로필 시간대가 없거나 알 수 없는 값인 크루는 KST 로 센다.
  * 5명 기준은 여기서 보지 않는다 — 반을 고르고 합치는 단계(`suggestGroups` 2 · 5단계)에서만 본다. 여기서 시간대를 버리면
  * 그 시간대 크루는 참여할 수 있는 후보가 처음부터 없어져 현지 새벽 반으로 흩어진다(KST 로 모집했는데 서부 크루 5명이 신청한 경우도).
+ * `keptZones` 는 시간이 없던 기존 반 크루의 시간대 — 그 뒤에 같은 순서로 붙인다. 빠지면 그 반은 크루에게 맞는 후보가 없어 시간 없이 남는다.
  */
 export function groupZones(
   recruitment: { mode: string; zones: readonly string[] },
   crewZones: readonly (string | null)[],
+  keptZones: readonly (string | null)[] = [],
 ): string[] {
   const chosen = recruitment.mode === 'selected' ? recruitment.zones : [];
-  const counts = new Map<string, number>();
-  for (const z of crewZones) {
-    const zone = isValidTimeZone(z) ? z : DEFAULT_AVAILABILITY_ZONE;
-    counts.set(zone, (counts.get(zone) ?? 0) + 1);
-  }
-  const ranked = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([z]) => z);
-  const zones = [...new Set([...chosen, ...ranked])];
+  const ranked = (list: readonly (string | null)[]) => {
+    const counts = new Map<string, number>();
+    for (const z of list) {
+      const zone = isValidTimeZone(z) ? z : DEFAULT_AVAILABILITY_ZONE;
+      counts.set(zone, (counts.get(zone) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([z]) => z);
+  };
+  const zones = [...new Set([...chosen, ...ranked(crewZones), ...ranked(keptZones)])];
   return zones.length > 0 ? zones : [DEFAULT_AVAILABILITY_ZONE];
 }
 
@@ -235,6 +260,8 @@ export type SuggestGroupsInput = {
   now?: Date;
   /** 시각이 정해지지 않은 기본반 — 있으면 7단계에서 새 반 하나를 맡는다 */
   unscheduledDefault?: { id: string; title: string };
+  /** 반별 스터디 시간이 없고 크루가 있는 기존 반 — 1-1단계에서 시간을 고르고, 반 개수에 든다 */
+  unscheduledExisting?: readonly UnscheduledGroup[];
 };
 
 /** 실행 사이에 나눠 쓰는 판정 캐시 — 반 개수만 다른 실행끼리 넘긴다. 키에 `now` 가 들어 있어 기준 시각이 달라도 틀린 값을 주지 않는다 */
@@ -245,7 +272,10 @@ export const newSuggestCache = (): SuggestCache => ({ fits: new Map() });
  * 편성안을 만든다.
  *
  * 1. 반별 스터디 시간 후보 — 반 시간대마다 평일(월~금) 17 ~ 22시, 주말(토 · 일) 10시
- * 2. 반 개수 = 시각이 정해진 기존 반(기본반 포함)을 포함한 전체. 모자란 만큼 새 반을 고른다 —
+ *    1-1. 시간이 없던 기존 반은 그 반 크루가 가장 많이 맞는 후보를 반 시간으로 고른다 — 같으면 시각이 정해진 반에 아직 맞지 않는
+ *         편성 대상이 많이 맞는 후보 → 편성 대상이 많이 맞는 후보 → 그 반 크루 현지 시각이 기본 시각에 가까운 후보. 크루 한 명뿐인
+ *         반도 다른 크루가 들어올 수 있는 시간을 고른다. 그 크루가 어느 후보에도 맞지 않으면 시간 없이 남는다
+ * 2. 반 개수 = 기존 반(시각이 정해진 기본반 · 시간이 없던 반 포함)을 포함한 전체. 모자란 만큼 새 반을 고른다 —
  *    참여 가능한 반이 아직 없는 크루가 가장 많이 참여할 수 있는 후보부터
  * 3. 참여 가능한 반이 적은 크루부터, 참여 가능한 반 중 인원이 가장 적은 반에 배정한다
  * 4. 참여 가능한 반이 없는 크루는 가까운 반에 배정한다 — 시간이 안 맞아도 배정하고, 화면에 「시간 확인 필요」를 단다. 반을 더 만들지 않는다
@@ -273,9 +303,31 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     return hit;
   };
   const auto = input.count === 'auto';
-  const population = input.crew.length + input.existing.reduce((n, e) => n + e.memberCount, 0);
+  const unscheduled = input.unscheduledExisting ?? [];
+  const population =
+    input.crew.length +
+    input.existing.reduce((n, e) => n + e.memberCount, 0) +
+    unscheduled.reduce((n, u) => n + u.members.length, 0);
   const recommended = recommendedGroupCount(population);
-  const want = auto ? recommended : Math.max(1, input.count as number);
+  const zones = input.zones.length > 0 ? input.zones : [DEFAULT_AVAILABILITY_ZONE];
+  const candidates: GroupSlot[] = zones.flatMap((zone) =>
+    [0, 1, 2, 3, 4, 5, 6].flatMap((day) =>
+      day >= 5
+        ? [{ days: [day], time: SUGGEST_DEFAULT_TIME.weekend, zone }]
+        : WEEKDAY_HOURS.map((h) => ({
+            days: [day],
+            time: `${String(h).padStart(2, '0')}:00`,
+            zone,
+          })),
+    ),
+  );
+  // 시간이 없던 기존 반 중 그 반 크루가 어느 후보에도 맞지 않아 시간 없이 남을 반 — 편성 대상을 받지 못한다.
+  // 자동 개수는 그 반과 그 크루를 빼고 세어 그 반 수만큼 더한다(1명이 든 그런 반이 새 반 하나를 지우지 않게)
+  const stuck = unscheduled.filter((u) => !candidates.some((cand) => u.members.some((m) => fits(m, cand))));
+  const stuckMembers = stuck.reduce((n, u) => n + u.members.length, 0);
+  const want = auto
+    ? recommendedGroupCount(population - stuckMembers) + stuck.length
+    : Math.max(1, input.count as number);
   const withDays = input.crew.filter((c) => c.days.some((d) => dayIndex(d) >= 0));
   const unassigned: GroupSuggestion['unassigned'] = input.crew
     .filter((c) => !withDays.includes(c))
@@ -310,7 +362,7 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     .map(([b]) => b)
     .sort((a, b) => a - b);
   // 반 개수가 큰 묶음 수보다 적으면 묶음마다 반을 줄 수 없다 — 나누지 않고 모두가 맞는 시각을 고른다(PT 5 · ET 5 를 1개로 하면 PT 19시 한 반)
-  const split = bigBands.length >= 2 && want >= bigBands.length;
+  const split = bigBands.length >= 2 && want - stuck.length >= bigBands.length;
   const bigOf = (c: SuggestCrew): number | undefined => {
     const b = bands.get(c.id);
     return split && b !== undefined && bigBands.includes(b) ? b : undefined;
@@ -321,18 +373,6 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     return big === undefined || owner === undefined || big === owner;
   };
 
-  const zones = input.zones.length > 0 ? input.zones : [DEFAULT_AVAILABILITY_ZONE];
-  const candidates: GroupSlot[] = zones.flatMap((zone) =>
-    [0, 1, 2, 3, 4, 5, 6].flatMap((day) =>
-      day >= 5
-        ? [{ days: [day], time: SUGGEST_DEFAULT_TIME.weekend, zone }]
-        : WEEKDAY_HOURS.map((h) => ({
-            days: [day],
-            time: `${String(h).padStart(2, '0')}:00`,
-            zone,
-          })),
-    ),
-  );
   const existing: DraftGroup[] = input.existing.map((e) => ({
     key: `existing-${e.id}`,
     existingId: e.id,
@@ -362,9 +402,37 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
   const ownedBy = (members: readonly SuggestCrew[], owner: number | undefined) =>
     owner === undefined || members.some((c) => bigOf(c) === owner);
 
-  // 2. 새 반 후보 고르기. 묶음을 나눴으면 기존 반은 큰 묶음 하나를 맡는다고 보고 센다(참여 가능한 크루가 많은 묶음 → 현지 시각이 기본 시각에 가까운 묶음)
-  const newWant = Math.max(0, want - existing.length);
   const fitsCand = candidates.map((cand) => withDays.filter((c) => fits(c, cand)));
+
+  // 1-1. 시간이 없던 기존 반의 시간 — 그 반 크루 → 아직 반이 없는 편성 대상 → 편성 대상 → 그 반 크루 현지 시각 순으로 견준다
+  const reached = new Set(withDays.filter((c) => existing.some((e) => fits(c, e))).map((c) => c.id));
+  for (const u of unscheduled) {
+    let best: { idx: number; key: number[] } | null = null;
+    for (let idx = 0; idx < candidates.length; idx++) {
+      const cand = candidates[idx]!;
+      const own = u.members.filter((m) => fits(m, cand));
+      if (own.length === 0) continue;
+      const joiners = fitsCand[idx]!;
+      const key = [own.length, joiners.filter((c) => !reached.has(c.id)).length, joiners.length, -localDist(cand, own)];
+      if (!best || greater(key, best.key)) best = { idx, key };
+    }
+    const slot: GroupSlot = best ? candidates[best.idx]! : { days: [], time: '', zone: zones[0]! };
+    existing.push({
+      key: `existing-${u.id}`,
+      existingId: u.id,
+      unscheduled: true,
+      ...(best ? { setsSchedule: true } : {}),
+      title: u.title,
+      ...slot,
+      baseCount: u.members.length,
+    });
+    if (best) for (const c of fitsCand[best.idx]!) reached.add(c.id);
+  }
+
+  // 2. 새 반 후보 고르기. 묶음을 나눴으면 기존 반은 큰 묶음 하나를 맡는다고 보고 센다(참여 가능한 크루가 많은 묶음 → 현지 시각이 기본 시각에 가까운 묶음)
+  // 시간 없이 남은 기존 반은 편성 대상을 받지 못한다 — 받을 수 있는 반이 하나도 없으면 새 반 하나는 고른다
+  const canReceive = existing.some((e) => e.time) || withDays.length === 0;
+  const newWant = Math.max(canReceive ? 0 : 1, want - existing.length);
   const covered = new Set<string>();
   const presetOwner = new Map<string, number>();
   for (const e of existing) {
@@ -424,7 +492,7 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     return { key: `new-${i}`, title: '', ...candidates[idx]!, baseCount: 0 };
   });
   // 아무도 참여할 수 없는 후보뿐이어도 크루가 있으면 반 하나는 둔다 — 가까운 반으로 배정할 곳
-  if (fresh.length === 0 && existing.length === 0 && withDays.length > 0) {
+  if (fresh.length === 0 && !canReceive) {
     fresh.push({ key: 'new-0', title: '', ...candidates[0]!, baseCount: 0 });
   }
 
@@ -533,7 +601,8 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     while (live.length < want) {
       let best: { siblings: DraftGroup[]; per: number } | null = null;
       for (const g of live) {
-        if (tried.has(slotKey(g))) continue;
+        // 시간 없이 남은 기존 반은 같은 시각의 반을 둘 수 없다
+        if (!g.time || tried.has(slotKey(g))) continue;
         const siblings = live.filter((h) => slotKey(h) === slotKey(g));
         if (siblings[0] !== g) continue;
         const per = siblings.reduce((n, h) => n + size(h.key), 0) / (siblings.length + 1);
@@ -592,17 +661,25 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
     const owner = String(ownerOf(g));
     sameOwner.set(owner, [...(sameOwner.get(owner) ?? []), g]);
   }
+  // 가장 큰 반에서 옮길 크루가 없으면(그 반 인원이 대개 옮기지 않는 기존 크루) 다음으로 큰 반 · 다음으로 작은 반을 본다
   for (const part of sameOwner.values()) {
     for (let guard = 0; guard < 200; guard++) {
       const bySize = [...part].sort((a, b) => size(b.key) - size(a.key));
-      const big = bySize[0];
-      const small = bySize[bySize.length - 1];
-      if (!big || !small || size(big.key) - size(small.key) < 2) break;
-      const mover = withDays
-        .filter((c) => placement[c.id] === big.key && fits(c, big) && fits(c, small))
-        .sort((a, b) => a.name.localeCompare(b.name, 'ko'))[0];
-      if (!mover) break;
-      placement[mover.id] = small.key;
+      let moved = false;
+      for (const big of bySize) {
+        for (const small of [...bySize].reverse()) {
+          if (size(big.key) - size(small.key) < 2) break;
+          const mover = withDays
+            .filter((c) => placement[c.id] === big.key && fits(c, big) && fits(c, small))
+            .sort((a, b) => a.name.localeCompare(b.name, 'ko'))[0];
+          if (!mover) continue;
+          placement[mover.id] = small.key;
+          moved = true;
+          break;
+        }
+        if (moved) break;
+      }
+      if (!moved) break;
     }
   }
 
@@ -637,7 +714,7 @@ export function suggestGroups(input: SuggestGroupsInput, cache: SuggestCache = n
 /** 다른 개수 칸(2-3)에 펼치는 최대 수 — 자동이 처음 잡는 개수(⌊인원 ÷ 5⌋)가 더 크면 그 개수까지 */
 export const SUGGEST_MAX_GROUP_COUNT = 10;
 
-/** 다른 개수 칸(2-3)이 고르게 하는 범위 — 시각이 정해진 기존 반 수(최소 1) ~ 자동이 처음 잡는 개수와 min(10, 인원) 중 큰 수 */
+/** 다른 개수 칸(2-3)이 고르게 하는 범위 — 기존 반 수(시간이 없던 반 포함, 최소 1) ~ 자동이 처음 잡는 개수와 min(10, 인원) 중 큰 수 */
 export function groupCountRange(
   suggestion: Pick<GroupSuggestion, 'recommended' | 'population'>,
   existingCount: number,
@@ -655,7 +732,11 @@ export type SuggestionSummary = {
   fitting: number;
   /** 참여 가능 요일을 고른 편성 대상 수 — `fitting` 의 분모 */
   withDays: number;
-  /** 남는 반 중 1 ~ 4명인 반의 인원, 작은 순 — 3-4 「5명 미만」과 같은 셈(기존 반 크루 포함) */
+  /**
+   * 남는 반 중 1 ~ 4명인 반의 인원, 작은 순(기존 반 크루 포함) — 새 반과 편성 대상이 든 기존 반만 센다.
+   * 편성 대상이 들지 않는 기존 반은 모든 안에 똑같이 남아 견주는 값이 아니고, 세면 시간이 안 맞는 크루를 그 반에 몰아넣은 안이
+   * 「5명 미만 반 없음」으로 앞선다. 반 카드의 「5명 미만」 표시는 이 셈과 달리 모든 반에 단다
+   */
   smallSizes: number[];
 };
 
@@ -666,9 +747,11 @@ function membersByGroup(suggestion: GroupSuggestion): Map<string, string[]> {
   return members;
 }
 
-/** 적용하면 남는 반 — 기존 반은 늘 남고, 새 반 · 시각을 새로 받는 기본반은 크루가 있을 때만 */
+/** 적용하면 남는 반 — 기존 반은 늘 남고(시간이 없던 반 포함), 새 반 · 시각을 새로 받는 기본반은 크루가 있을 때만 */
 function remainingGroups(suggestion: GroupSuggestion, members: Map<string, string[]>): DraftGroup[] {
-  return suggestion.groups.filter((g) => (g.existingId && !g.setsSchedule) || (members.get(g.key)?.length ?? 0) > 0);
+  return suggestion.groups.filter(
+    (g) => (g.existingId && (!g.setsSchedule || g.baseCount > 0)) || (members.get(g.key)?.length ?? 0) > 0,
+  );
 }
 
 /** 적용하면 남는 반과 그 인원(기존 반 크루 포함) — 요약(`summarizeSuggestion`)과 같은 셈 */
@@ -696,6 +779,7 @@ export function summarizeSuggestion(
     }
   }
   const smallSizes = remaining
+    .filter((g) => !g.existingId || (members.get(g.key)?.length ?? 0) > 0)
     .map((g) => g.baseCount + (members.get(g.key)?.length ?? 0))
     .filter((n) => n > 0 && n < MIN_GROUP_SIZE)
     .sort((a, b) => a - b);
@@ -755,7 +839,7 @@ export function suggestGroupsByCount(input: Omit<SuggestGroupsInput, 'count'>): 
     return suggestion;
   };
   const auto = add('auto');
-  const { min, max } = groupCountRange(auto, input.existing.length);
+  const { min, max } = groupCountRange(auto, input.existing.length + (input.unscheduledExisting?.length ?? 0));
   for (let n = min; n <= max; n++) add(n);
   return { plans, min, max };
 }

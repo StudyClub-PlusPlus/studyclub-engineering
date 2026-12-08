@@ -613,3 +613,205 @@ describe('반 개수 표', () => {
     await waitFor(() => expect(within(edit).getByLabelText('다른 반 개수')).toHaveValue('1'));
   });
 });
+
+describe('반별 스터디 시간이 없는 기존 반 — 「반 추가」로 손수 나눈 반', () => {
+  const rowsOf = (dialog: HTMLElement) =>
+    within(dialog)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent);
+  const LEADER = { participantRole: 'LEADER' } as const;
+  const NY = 'America/New_York';
+  const LA = 'America/Los_Angeles';
+
+  async function openWith(data: ParticipantsResponse, targets: number) {
+    const writes = serve(data);
+    mount(data);
+    await userEvent.click(screen.getByRole('button', { name: '반 편성안 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '반 편성안' });
+    await within(dialog).findByText(`편성 대상 ${targets}명`);
+    return { writes, dialog };
+  }
+
+  /** stage 머신러닝 스터디 모양 — 기본반 3명, 시간 없는 토론토반 3명 */
+  const toronto: ParticipantsResponse = {
+    ...roster,
+    participantCount: 6,
+    groups: [
+      { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+      { groupId: 2, name: '토론토반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+    ],
+    participants: [
+      crew(201, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
+      crew(202, ['fri', 'sat', 'sun']),
+      crew(203, ['sat'], { timeZone: NY, ...LEADER }),
+      crew(211, ['sat', 'sun'], { groupId: 2, ...LEADER }),
+      crew(212, ['tue', 'mon', 'wed', 'sat'], { groupId: 2 }),
+      crew(213, ['tue', 'fri'], { groupId: 2 }),
+    ],
+  };
+
+  /** stage 2조 스터디 모양 — 기본반 1명, 시간 없는 반 둘(2명 · 2명) */
+  const twoManual: ParticipantsResponse = {
+    ...roster,
+    participantCount: 5,
+    groups: [
+      { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+      { groupId: 2, name: '추가 2반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+      { groupId: 3, name: '추추추가', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+    ],
+    participants: [
+      crew(301, ['mon', 'wed', 'sat', 'sun']),
+      crew(311, ['mon'], { groupId: 2 }),
+      crew(312, ['mon', 'wed', 'fri', 'sat'], { groupId: 2, timeZone: LA }),
+      crew(321, ['wed', 'thu'], { groupId: 3, ...LEADER }),
+      crew(322, ['fri', 'sat', 'sun', 'wed'], { groupId: 3 }),
+    ],
+  };
+  /** 크루 1명인 수요일반 — 월요일 크루 5명은 그 반에 맞지 않는다 */
+  const lonely: ParticipantsResponse = {
+    ...roster,
+    participantCount: 6,
+    groups: [
+      { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+      { groupId: 2, name: '수요일반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+    ],
+    participants: [...[401, 402, 403, 404, 405].map((id) => crew(id, ['mon'])), crew(411, ['wed'], { groupId: 2 })],
+  };
+
+  /** 기존 크루가 요일을 고르지 않은 반 — 시간을 정할 수 없다 */
+  const noDays: ParticipantsResponse = {
+    ...lonely,
+    groups: [
+      { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+      { groupId: 2, name: '빈칸반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+    ],
+    participants: [...[401, 402, 403, 404, 405].map((id) => crew(id, ['mon'])), crew(411, [], { groupId: 2 })],
+  };
+  const card = (dialog: HTMLElement, title: string) =>
+    within(dialog)
+      .getAllByRole('listitem')
+      .find((li) => li.querySelector('.type-label-lg')?.textContent === title)!;
+
+  it('크루는 그대로 두고 그 반 크루의 가능 시간으로 반 시간을 고른다 — 기본반 3명 · 토론토반 3명이면 6명 한 반', async () => {
+    const { writes, dialog } = await openWith(toronto, 3);
+    // 2개는 3명 반 둘 — 시간은 모두 맞지만 3명 반이 있어 6명 한 반(1명은 토요일 밤 EST 라 안 맞음)을 추천한다
+    expect(rowsOf(dialog)).toEqual(['1개추천2 / 3명없음6지금 안', '2개3 / 3명1개 (3명)3 · 3이 안으로 · 2개']);
+    const toronto2 = card(dialog, '토론토반');
+    expect(toronto2).toHaveTextContent('6명 (기존 3 + 새로 3)');
+    expect(toronto2).toHaveTextContent(
+      '이 반 크루의 가능 시간으로 정했습니다. 기존 크루 3명 중 2명이 이 시간에 맞습니다.',
+    );
+    // 편성안이 고른 시간은 새 반처럼 고칠 수 있다
+    expect(within(dialog).getByLabelText('토론토반 요일')).toHaveValue('5');
+    expect(within(dialog).getByLabelText('토론토반 시각')).toHaveValue('10:00');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    expect(
+      within(confirm).getByText(
+        /토론토반 · 매주 토 10:00 KST · 새로 3명 · 반별 스터디 시간 저장 · 네비게이터 크루211 · 크루203/,
+      ),
+    ).toBeInTheDocument();
+    expect(within(confirm).getByText(/토론토반에 이미 회차가 있으면 옮기지 않습니다/)).toBeInTheDocument();
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        path: '/api/admin/studies/20/groups/2',
+        body: { daysOfWeek: ['sat'], startTime: '10:00', timezone: 'Asia/Seoul', moveUpcomingMeetings: false },
+      },
+      {
+        method: 'PATCH',
+        path: '/api/admin/studies/20/participants',
+        body: { changes: [201, 202, 203].map((participantId) => ({ participantId, groupId: 2 })) },
+      },
+    ]);
+  });
+
+  it('시간 없는 반 둘 — 반 개수는 그 반들부터 세고, 맞는 크루가 다른 반으로 갔으면 「들어갈 크루 없음」을 달지 않는다', async () => {
+    const { dialog } = await openWith(twoManual, 1);
+    expect(rowsOf(dialog)).toEqual(['2개추천1 / 1명1개 (3명)3 · 2지금 안']);
+    expect(card(dialog, '추가 2반')).toHaveTextContent('3명 (기존 2 + 새로 1)');
+    expect(card(dialog, '추가 2반')).toHaveTextContent('기존 크루 2명 중 1명이 이 시간에 맞습니다.');
+    // 추추추가(수 20:00)에도 크루301 이 맞는다 — 같은 크기의 앞 반으로 갔을 뿐이다
+    expect(card(dialog, '추추추가')).not.toHaveTextContent('들어갈 크루가 없어');
+    await userEvent.click(within(dialog).getByRole('button', { name: '편성 기준 설명' }));
+    expect(
+      await within(dialog).findByText(
+        /반별 스터디 시간이 없는 기존 반 2개도 반 개수에 들고, 그 반 크루는 옮기지 않으며/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('맞는 편성 대상이 없는 1명 반 — 그대로 두고 기본반으로 옮겨 다시 만드는 길을 알린다', async () => {
+    const { writes, dialog } = await openWith(lonely, 5);
+    // 자동(6명 ÷ 5 = 1개)은 월요일 크루를 수요일반에 몰아넣어 아무도 안 맞는다 — 크루가 들지 않는 1명 반은 세지 않아 2개를 추천
+    expect(rowsOf(dialog)).toEqual(['2개추천5 / 5명없음5 · 1지금 안']);
+    expect(card(dialog, '수요일반')).toHaveTextContent(
+      '편성 대상 중 이 반에 들어갈 크루가 없어 1명 반으로 남습니다. 이 반 크루를 기본반으로 옮기고 다시 만들면 다른 반에 넣을 수 있습니다.',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: '반 편성안 적용' })).getByRole('button', { name: '적용' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // 기본반이 월요일 반을 맡아 크루는 옮기지 않는다 — 시간만 저장한다
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'PATCH /api/admin/studies/20/groups/1',
+      'PATCH /api/admin/studies/20/groups/2',
+    ]);
+    expect(writes[1]!.body).toEqual({
+      daysOfWeek: ['wed'],
+      startTime: '20:00',
+      timezone: 'Asia/Seoul',
+      moveUpcomingMeetings: false,
+    });
+  });
+
+  it('기존 크루에게 맞는 시간이 없으면 시간 없이 두고, 크루를 그 반으로 옮기는 칸에도 보이지 않는다', async () => {
+    const { dialog } = await openWith(noDays, 5);
+    const kept = card(dialog, '빈칸반');
+    expect(kept).toHaveTextContent('반별 스터디 시간 없음');
+    expect(kept).toHaveTextContent(
+      '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정해 주세요.',
+    );
+    expect(within(kept).queryByLabelText('빈칸반 요일')).not.toBeInTheDocument();
+    const options = within(within(dialog).getByLabelText('크루401 바꿀 반'))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(options).not.toContain('빈칸반');
+  });
+
+  it('그 반 크루의 시간대도 반 시간대 후보에 든다 — 편성 대상이 모두 서울이어도 뉴욕 크루의 반은 ET 시각', async () => {
+    const newYork: ParticipantsResponse = {
+      ...lonely,
+      groups: [
+        { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+        { groupId: 2, name: '뉴욕반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+      ],
+      participants: [
+        ...[501, 502, 503, 504, 505].map((id) => crew(id, ['mon'])),
+        ...[511, 512, 513].map((id) => crew(id, ['mon'], { groupId: 2, timeZone: NY })),
+      ],
+    };
+    const { dialog } = await openWith(newYork, 5);
+    const kept = card(dialog, '뉴욕반');
+    expect(kept).toHaveTextContent('기존 크루 3명 중 3명이 이 시간에 맞습니다.');
+    expect(within(dialog).getByLabelText('뉴욕반 반 시간대')).toHaveValue(NY);
+    expect(within(dialog).getByLabelText('뉴욕반 요일')).toHaveValue('0');
+  });
+
+  it('시각 칸을 비운 반도 바꿀 반에 남는다 — 그 반 크루 칸이 다른 반 이름을 보이지 않는다', async () => {
+    const { dialog } = await openWith(toronto, 3);
+    await userEvent.clear(within(dialog).getByLabelText('토론토반 시각'));
+    const select = within(dialog).getByLabelText('크루201 바꿀 반');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toContain('토론토반');
+    expect(select).toHaveDisplayValue('토론토반');
+  });
+});

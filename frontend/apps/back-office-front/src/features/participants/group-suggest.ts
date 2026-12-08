@@ -1,7 +1,13 @@
-import { WEEKDAY_KEYS, type ExistingGroup, type SuggestCrew, type WeekdayKey } from '@studyclub/utils';
+import {
+  WEEKDAY_KEYS,
+  type ExistingGroup,
+  type SuggestCrew,
+  type UnscheduledGroup,
+  type WeekdayKey,
+} from '@studyclub/utils';
 
 import { editGroup, saveGroupAssignments } from '@/features/participants/repository';
-import type { GroupChange, ParticipantsResponse, StudyGroup } from '@/features/participants/types';
+import type { GroupChange, Participant, ParticipantsResponse, StudyGroup } from '@/features/participants/types';
 import scheduleRepository from '@/features/schedule/repository';
 
 /**
@@ -21,12 +27,13 @@ export function suggestInput(data: ParticipantsResponse) {
   const active = data.participants.filter((p) => p.status === 'ACTIVE');
   const defaultGroup = data.groups.find((g) => g.isDefault);
   const targets = active.filter((p) => defaultGroup && p.groupId === defaultGroup.groupId);
-  const crew: SuggestCrew[] = targets.map((p) => ({
+  const toCrew = (p: Participant): SuggestCrew => ({
     id: String(p.participantId),
     name: p.nickname,
     days: p.availableDays,
     timeZone: p.timeZone,
-  }));
+  });
+  const crew = targets.map(toCrew);
   // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
   const existing: ExistingGroup[] = data.groups.filter(hasGroupSchedule).map((g) => {
     const members = g.isDefault ? [] : active.filter((p) => p.groupId === g.groupId);
@@ -41,8 +48,25 @@ export function suggestInput(data: ParticipantsResponse) {
       navigators: members.filter((p) => p.participantRole === 'LEADER').map((p) => p.nickname),
     };
   });
+  // 반별 스터디 시간이 없는 다른 반 — 「반 추가」로 손수 나눈 반. 크루가 있으면 그 크루는 두고 편성안이 시간을 고른다
+  const unscheduledGroups = data.groups.filter((g) => !g.isDefault && !hasGroupSchedule(g));
+  const unscheduledExisting: UnscheduledGroup[] = unscheduledGroups.flatMap((g) => {
+    const members = active.filter((p) => p.groupId === g.groupId);
+    if (members.length === 0) return [];
+    return [
+      {
+        id: String(g.groupId),
+        title: g.name,
+        members: members.map(toCrew),
+        navigators: members.filter((p) => p.participantRole === 'LEADER').map((p) => p.nickname),
+      },
+    ];
+  });
   return {
     crew,
+    unscheduledExisting,
+    /** 시간도 크루도 없는 반 — 편성에 쓰지 않는다(설명에 이름만 보인다) */
+    emptyUnscheduled: unscheduledGroups.filter((g) => !active.some((p) => p.groupId === g.groupId)).map((g) => g.name),
     targetNavigators: targets.filter((p) => p.participantRole === 'LEADER').map((p) => String(p.participantId)),
     existing,
     takenTitles: data.groups.map((g) => g.name),
@@ -68,6 +92,8 @@ export type SuggestPlan = {
   navigators: Record<string, string[]>;
   /** 시각이 없던 기본반에 저장할 반별 스터디 시간 — 기본반이 편성안의 반을 맡고 남는 크루가 있을 때만 */
   defaultSchedule?: SuggestSlot;
+  /** 시간이 없던 기존 반에 저장할 반별 스터디 시간 — 편성안이 그 반 크루로 시간을 골랐을 때 */
+  existingSchedules?: (SuggestSlot & { groupId: number })[];
 };
 
 /** 크루 이동 · 네비게이터 지정을 한 요청의 줄로 — 같은 크루는 한 줄에 반과 역할을 함께 싣는다 */
@@ -124,7 +150,8 @@ function saveSlot(studyId: number, groupId: number, slot: SuggestSlot) {
 }
 
 /**
- * 적용 — 새 반마다 만들기 → 반별 스터디 시간 저장, 시각을 새로 받는 기본반은 시간 저장만, 그다음 크루 이동 · 네비게이터 지정 한 번.
+ * 적용 — 새 반마다 만들기 → 반별 스터디 시간 저장, 시각을 새로 받는 기본반 · 시간이 없던 기존 반은 시간 저장만, 그다음 크루 이동 ·
+ * 네비게이터 지정 한 번.
  * `progress` 에 해낸 단계를 적어 둔다. 실패한 뒤 다시 부르면 만든 반을 다시 만들지 않고 이어서 진행한다.
  */
 export async function applySuggestPlan(
@@ -166,6 +193,16 @@ export async function applySuggestPlan(
       }
       progress.timed[DEFAULT_KEY] = slotSignature(plan.defaultSchedule);
     }
+  }
+  for (const schedule of plan.existingSchedules ?? []) {
+    const key = `existing-${schedule.groupId}`;
+    if (progress.timed[key] === slotSignature(schedule)) continue;
+    try {
+      await saveSlot(studyId, schedule.groupId, schedule);
+    } catch (error) {
+      throw new SuggestApplyError('time', error);
+    }
+    progress.timed[key] = slotSignature(schedule);
   }
   const changes = assignmentChanges(plan, (key) =>
     key.startsWith('existing-') ? Number(key.slice('existing-'.length)) : progress.created[key]?.groupId,

@@ -290,10 +290,11 @@ test('반 편성안: 기본반 크루를 요일로 나눈 안을 적용하고 �
 
   await page.getByRole('button', { name: '반 편성안 만들기' }).click();
   const dialog = page.getByRole('dialog', { name: '반 편성안' });
-  // 추천 안(자동, 2개)으로 연다 — 월요일 크루까지 맞는 3개 · 4개는 1명 반이 생겨 표에만 있다
+  // 추천 안(자동)으로 연다 — 월요일 크루까지 맞는 안은 1명 반이 생겨 표에만 있다.
+  // 목요일반(시각 없음)의 박캡틴은 요일을 고르지 않아 목요일반은 시간 없이 남고, 남는 반이라 개수 · 인원에 든다
   await expect(dialog.getByText('편성 대상 12명', { exact: true })).toBeVisible();
   const table = dialog.getByRole('table', { name: '반 개수' });
-  await expect(table.getByRole('row').nth(1)).toHaveText('2개추천10 / 12명없음6 · 6지금 안');
+  await expect(table.getByRole('row').nth(1)).toHaveText('3개추천10 / 12명없음6 · 6 · 1지금 안');
   await expect(table.getByRole('row')).toHaveCount(4);
   await expect(dialog.getByRole('textbox', { name: '새 반 1 제목' })).toHaveValue('A반');
   await page.screenshot({ path: 'test-results/participants-suggest.png', fullPage: true });
