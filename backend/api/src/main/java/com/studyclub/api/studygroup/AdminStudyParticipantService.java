@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -32,11 +33,15 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 백오피스 참여자 역할·반 일괄 변경 (specs/study-group/spec.md 「반 · 역할 한 번에 바꾸기」). */
 @Service
 public class AdminStudyParticipantService {
+
+    /** 반마다 네비게이터(LEADER) 최대 인원 (스펙 서버 동작 4) */
+    static final int NAVIGATORS_PER_GROUP = 2;
 
     private final StudyRepository studyRepository;
     private final StudyParticipantRepository studyParticipantRepository;
@@ -76,9 +81,12 @@ public class AdminStudyParticipantService {
      * @throws BusinessException INVALID_INPUT — 중복 participantId · 변경 필드 없음 · 다른 스터디의 반 · 반 없는 행을
      *     LEADER 로
      * @throws BusinessException PARTICIPANT_NOT_ACTIVE — 하차 · 탈퇴 · 완주 행
+     * @throws BusinessException NAVIGATOR_LIMIT_EXCEEDED — 바뀐 뒤 네비게이터가 2명을 넘는 반
      * @throws BusinessException NOT_FOUND — 없는 스터디 · 명부 행 · 반
      */
-    @Transactional
+    // 네비게이터 수는 분반 잠금 뒤 일반 조회로 센다. REPEATABLE READ 면 잠금 전에 일반 조회가 끼는 순간 스냅샷이 고정돼
+    // 앞 요청이 커밋한 네비게이터를 못 보고 둘 다 통과한다 (StudyApplicationService.apply 와 같은 이유)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BulkUpdateParticipantResponse bulkUpdate(
             Long studyId, BulkUpdateParticipantRequest request, Long actorAccountId) {
         List<BulkUpdateParticipantRequest.ParticipantChange> changes = request.changes();
@@ -92,6 +100,7 @@ public class AdminStudyParticipantService {
         Map<Long, StudyParticipant> byId = lockParticipants(changes, studyId);
         assertAllActive(changes, byId);
         assertLeadersHaveGroup(changes, byId);
+        assertNavigatorLimit(studyId, changes, byId);
 
         List<GroupMove> moves = groupMoves(changes, byId);
         Map<Long, List<StudyMeeting>> meetingsByGroup = lockMeetings(moves);
@@ -201,6 +210,82 @@ public class AdminStudyParticipantService {
                         "participantId " + c.participantId() + ": 반이 없는 크루는 네비게이터가 될 수 없습니다.");
             }
         }
+    }
+
+    /**
+     * 반마다 네비게이터는 {@value #NAVIGATORS_PER_GROUP}명까지 — 이번 요청으로 LEADER 가 새로 들어가는 반(역할을 LEADER 로 바꾸거나
+     * LEADER 가 옮겨 오는 반)만 센다. 원래 넘어 있던 반의 다른 변경은 막지 않는다 (스펙 서버 동작 4). 분반을 잠근 뒤라 같은 반에 네비게이터를 동시에
+     * 지정하는 두 요청이 둘 다 통과하지 않는다.
+     */
+    private void assertNavigatorLimit(
+            Long studyId,
+            List<BulkUpdateParticipantRequest.ParticipantChange> changes,
+            Map<Long, StudyParticipant> byId) {
+        Map<Long, BulkUpdateParticipantRequest.ParticipantChange> changeOf =
+                changes.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        BulkUpdateParticipantRequest.ParticipantChange
+                                                ::participantId,
+                                        Function.identity()));
+        Set<Long> entered = new TreeSet<>();
+        for (var c : changes) {
+            StudyParticipant p = byId.get(c.participantId());
+            Long groupAfter = groupAfter(p, c);
+            boolean alreadyLeaderThere =
+                    p.getParticipantRole() == ParticipantRole.LEADER
+                            && Objects.equals(groupAfter, p.getStudyGroupId());
+            if (roleAfter(p, c) == ParticipantRole.LEADER
+                    && groupAfter != null
+                    && !alreadyLeaderThere) {
+                entered.add(groupAfter);
+            }
+        }
+        if (entered.isEmpty()) {
+            return;
+        }
+        Map<Long, List<Long>> leaders = new TreeMap<>();
+        for (StudyParticipant p :
+                studyParticipantRepository.findByStudyIdAndStatusIn(
+                        studyId, List.of(ParticipantStatus.ACTIVE))) {
+            var c = changeOf.get(p.getId());
+            Long groupAfter = groupAfter(p, c);
+            if (roleAfter(p, c) == ParticipantRole.LEADER && entered.contains(groupAfter)) {
+                leaders.computeIfAbsent(groupAfter, g -> new ArrayList<>()).add(p.getId());
+            }
+        }
+        for (var e : leaders.entrySet()) {
+            if (e.getValue().size() > NAVIGATORS_PER_GROUP) {
+                // 화면이 participantId 마다 그 줄을 짚는다
+                String ids =
+                        e.getValue().stream()
+                                .sorted()
+                                .map(id -> "participantId " + id)
+                                .collect(Collectors.joining(", "));
+                throw new BusinessException(
+                        ErrorCode.NAVIGATOR_LIMIT_EXCEEDED,
+                        "groupId "
+                                + e.getKey()
+                                + ": 네비게이터는 반마다 "
+                                + NAVIGATORS_PER_GROUP
+                                + "명까지입니다 ("
+                                + ids
+                                + ").");
+            }
+        }
+    }
+
+    /** 바뀐 뒤 반 — 이 줄에 반이 없으면 지금 반. {@code c} 가 null 이면 이번 요청에 없는 행. */
+    private static Long groupAfter(
+            StudyParticipant p, BulkUpdateParticipantRequest.ParticipantChange c) {
+        return c != null && c.groupId() != null ? c.groupId() : p.getStudyGroupId();
+    }
+
+    private static ParticipantRole roleAfter(
+            StudyParticipant p, BulkUpdateParticipantRequest.ParticipantChange c) {
+        return c != null && c.participantRole() != null
+                ? c.participantRole()
+                : p.getParticipantRole();
     }
 
     // ── 잠금 ─────────────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -66,6 +67,8 @@ class AdminStudyParticipantBulkIntegrationTest {
     private static final Long CREW1_ID = Long.MAX_VALUE - 102;
     private static final Long CREW2_ID = Long.MAX_VALUE - 103;
     private static final Long WITHDRAWN_ID = Long.MAX_VALUE - 104;
+    private static final Long CREW3_ID = Long.MAX_VALUE - 105;
+    private static final Long CREW4_ID = Long.MAX_VALUE - 106;
     private static final long MISSING_ID = 999_999_994L;
     private static final String URL = "/api/admin/studies/{studyId}/participants";
 
@@ -90,6 +93,9 @@ class AdminStudyParticipantBulkIntegrationTest {
     private StudyParticipant crew2;
     private StudyParticipant withdrawnCrew;
 
+    /** 테스트가 더 만든 명부 행 — tearDown 이 지운다 */
+    private final List<StudyParticipant> extras = new ArrayList<>();
+
     @BeforeEach
     void setUp() {
         rest.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
@@ -99,6 +105,9 @@ class AdminStudyParticipantBulkIntegrationTest {
         insertAccountIfAbsent(CREW1_ID, "벌크크루1", "crew1@bulk-test.com", SystemRole.MEMBER);
         insertAccountIfAbsent(CREW2_ID, "벌크크루2", "crew2@bulk-test.com", SystemRole.MEMBER);
         insertAccountIfAbsent(WITHDRAWN_ID, "벌크하차크루", "withdrawn@bulk-test.com", SystemRole.MEMBER);
+        insertAccountIfAbsent(CREW3_ID, "벌크크루3", "crew3@bulk-test.com", SystemRole.MEMBER);
+        insertAccountIfAbsent(CREW4_ID, "벌크크루4", "crew4@bulk-test.com", SystemRole.MEMBER);
+        extras.clear();
 
         program =
                 studyProgramRepo.save(
@@ -157,14 +166,17 @@ class AdminStudyParticipantBulkIntegrationTest {
         jdbcTemplate.update(
                 "DELETE FROM STUDY_PARTICIPANT_GROUP_MOVE WHERE STUDY_ID = ?", study.getId());
         jdbcTemplate.update(
-                "DELETE FROM ADMIN_AUDIT_LOG WHERE TARGET_ACCOUNT_ID IN (?, ?)",
+                "DELETE FROM ADMIN_AUDIT_LOG WHERE TARGET_ACCOUNT_ID IN (?, ?, ?, ?)",
                 CREW1_ID,
-                CREW2_ID);
+                CREW2_ID,
+                CREW3_ID,
+                CREW4_ID);
         // STUDY_GROUP_ID 직접 지정 대신 서브쿼리로 — 이 study 에 속한 모든 반의 회차를 커버한다.
         jdbcTemplate.update(
                 "DELETE FROM STUDY_MEETING WHERE STUDY_GROUP_ID IN"
                         + " (SELECT ID FROM STUDY_GROUP WHERE STUDY_ID = ?)",
                 study.getId());
+        studyParticipantRepo.deleteAll(extras);
         studyParticipantRepo.deleteAll(List.of(crew1, crew2, withdrawnCrew));
         studyGroupRepo.deleteAll(List.of(group, group2));
         studyRepo.delete(study);
@@ -737,6 +749,202 @@ class AdminStudyParticipantBulkIntegrationTest {
         assertThat(roleChangedEvents.received).isEmpty();
     }
 
+    // ── 네비게이터 인원 ───────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName(
+            "실패 - 네비게이터가 2명인 반에 세 번째를 지정하면 409 NAVIGATOR_LIMIT_EXCEEDED, 반과 그 반 네비게이터를 적고 아무것도 바꾸지 않는다")
+    void thirdNavigatorRejected() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        StudyParticipant crew3 =
+                saveCrew(CREW3_ID, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+        StudyParticipant crew4 =
+                saveCrew(CREW4_ID, group2, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew4.getId(),
+                                                "groupId",
+                                                group.getId()),
+                                        Map.of(
+                                                "participantId",
+                                                crew3.getId(),
+                                                "participantRole",
+                                                "LEADER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().get("errorCode")).isEqualTo("NAVIGATOR_LIMIT_EXCEEDED");
+        assertThat((String) response.getBody().get("errorMessage"))
+                .contains("groupId " + group.getId())
+                .contains("participantId " + crew1.getId())
+                .contains("participantId " + crew2.getId())
+                .contains("participantId " + crew3.getId())
+                .doesNotContain("participantId " + crew4.getId());
+        assertThat(studyParticipantRepo.findById(crew3.getId()).orElseThrow().getParticipantRole())
+                .isEqualTo(ParticipantRole.MEMBER);
+        assertThat(studyParticipantRepo.findById(crew4.getId()).orElseThrow().getStudyGroupId())
+                .isEqualTo(group2.getId());
+        assertThat(roleChangedEvents.received).isEmpty();
+    }
+
+    @Test
+    @DisplayName("실패 - 네비게이터를 옮겨 와 한 반에 3명이 되어도 409 NAVIGATOR_LIMIT_EXCEEDED")
+    void movingNavigatorInCounts() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        StudyParticipant navigator2 =
+                saveCrew(CREW3_ID, group2, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                navigator2.getId(),
+                                                "groupId",
+                                                group.getId()))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().get("errorCode")).isEqualTo("NAVIGATOR_LIMIT_EXCEEDED");
+        assertThat(
+                        studyParticipantRepo
+                                .findById(navigator2.getId())
+                                .orElseThrow()
+                                .getStudyGroupId())
+                .isEqualTo(group2.getId());
+    }
+
+    @Test
+    @DisplayName("성공 - 같은 요청에서 한 명을 내리고 다른 한 명을 올리면 바뀐 뒤 2명이라 통과한다")
+    void swapNavigatorWithinLimit() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        StudyParticipant crew3 =
+                saveCrew(CREW3_ID, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew1.getId(),
+                                                "participantRole",
+                                                "MEMBER"),
+                                        Map.of(
+                                                "participantId",
+                                                crew3.getId(),
+                                                "participantRole",
+                                                "LEADER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyParticipantRepo.findById(crew3.getId()).orElseThrow().getParticipantRole())
+                .isEqualTo(ParticipantRole.LEADER);
+    }
+
+    @Test
+    @DisplayName("성공 - 활성이 아닌 네비게이터는 세지 않는다")
+    void inactiveNavigatorNotCounted() {
+        makeLeader(crew1);
+        saveCrew(CREW3_ID, group, ParticipantRole.LEADER, ParticipantStatus.WITHDRAWN);
+        saveCrew(CREW4_ID, group, ParticipantRole.LEADER, ParticipantStatus.COMPLETED);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew2.getId(),
+                                                "participantRole",
+                                                "LEADER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    @DisplayName("성공 - 원래 네비게이터가 2명을 넘던 반도 네비게이터가 새로 들어가지 않는 변경은 막지 않는다")
+    void overLimitGroupOtherChangesAllowed() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        StudyParticipant navigator3 =
+                saveCrew(CREW3_ID, group, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+        StudyParticipant member =
+                saveCrew(CREW4_ID, group2, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                member.getId(),
+                                                "groupId",
+                                                group.getId()),
+                                        Map.of(
+                                                "participantId",
+                                                navigator3.getId(),
+                                                "participantRole",
+                                                "LEADER",
+                                                "groupId",
+                                                group.getId()))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyParticipantRepo.findById(member.getId()).orElseThrow().getStudyGroupId())
+                .isEqualTo(group.getId());
+    }
+
+    @Test
+    @DisplayName("성공 - 네비게이터를 크루로 바꾸며 넘쳐 있던 반으로 옮기면 그 반을 세지 않는다")
+    void demotedNavigatorMovingIntoOverLimitGroupAllowed() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        saveCrew(CREW3_ID, group, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+        StudyParticipant navigator =
+                saveCrew(CREW4_ID, group2, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                navigator.getId(),
+                                                "groupId",
+                                                group.getId(),
+                                                "participantRole",
+                                                "MEMBER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        StudyParticipant moved = studyParticipantRepo.findById(navigator.getId()).orElseThrow();
+        assertThat(moved.getStudyGroupId()).isEqualTo(group.getId());
+        assertThat(moved.getParticipantRole()).isEqualTo(ParticipantRole.MEMBER);
+    }
+
     @Test
     @DisplayName("성공 - 역할이 바뀐 행만 감사 로그 한 줄과 role_changed 하나")
     void roleChangeWritesAuditLogAndEvent() {
@@ -978,6 +1186,27 @@ class AdminStudyParticipantBulkIntegrationTest {
         String email = accountRepository.findById(ADMIN_ID).orElseThrow().getEmail();
         headers.setBearerAuth(jwt.issueAccess(String.valueOf(ADMIN_ID), email));
         return rest.exchange(url, method, new HttpEntity<>(headers), Map.class, uriVariables);
+    }
+
+    private void makeLeader(StudyParticipant p) {
+        p.changeRole(ParticipantRole.LEADER);
+        studyParticipantRepo.save(p);
+    }
+
+    private StudyParticipant saveCrew(
+            Long accountId, StudyGroup g, ParticipantRole role, ParticipantStatus status) {
+        StudyParticipant p =
+                studyParticipantRepo.save(
+                        StudyParticipant.builder()
+                                .accountId(accountId)
+                                .studyGroupId(g.getId())
+                                .studyId(study.getId())
+                                .status(status)
+                                .participantRole(role)
+                                .joinedAt(Instant.now())
+                                .build());
+        extras.add(p);
+        return p;
     }
 
     private void saveAttendance(StudyMeeting meeting, Long accountId, AttendanceStatus status) {
