@@ -176,6 +176,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
         const zones = groupZones(
           detail?.recruitmentTimeZones ?? { mode: 'unset', zones: [] },
           input.crew.map((c) => c.timeZone),
+          input.unscheduledExisting.flatMap((u) => u.members.map((m) => m.timeZone)),
         );
         const { plans } = suggestGroupsByCount({
           crew: input.crew,
@@ -184,6 +185,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           takenTitles: input.takenTitles,
           now,
           unscheduledDefault: input.unscheduledDefault,
+          unscheduledExisting: input.unscheduledExisting,
         });
         // 명단이 바뀌어 고르던 개수가 범위 밖이면 추천 안으로
         const found = plans.find((p) => p.count === c) ?? recommendedPlan(plans);
@@ -226,6 +228,8 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const targets: SuggestCrew[] = snap?.input.crew ?? [];
   const targetNavigators = snap?.input.targetNavigators ?? [];
   const existing = snap?.input.existing ?? [];
+  const unscheduledInput = snap?.input.unscheduledExisting ?? [];
+  const emptyUnscheduled = snap?.input.emptyUnscheduled ?? [];
   const takenTitles = [...(snap?.input.takenTitles ?? []), ...rejectedTitles];
   const zones = snap?.zones ?? [];
   const groups = draft?.groups ?? [];
@@ -250,13 +254,19 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   // 시각이 없던 기본반이 맡은 반 — 남는 크루가 있어야 시각을 저장한다(크루가 없는 새 반을 만들지 않는 것과 같다)
   const defaultSlot = defaultGroup?.setsSchedule && membersOf(defaultGroup.key).length > 0 ? defaultGroup : undefined;
   const moved = targets.filter((c) => placement[c.id] && placement[c.id] !== defaultGroup?.key).length;
+  // 시간이 없던 기존 반 중 편성안이 그 반 크루로 시간을 고른 반 — 적용하면 그 반에 시간을 저장한다
+  const timedManual = groups.filter((g) => g.unscheduled && g.setsSchedule);
+  /** 손으로 나눈 반의 크루(편성 대상 아님) */
+  const manualMembers = (g: DraftGroup) => unscheduledInput.find((u) => u.id === g.existingId)?.members ?? [];
 
   /**
    * 지금 그 반의 네비게이터 닉네임 — 기존 반의 다른 네비게이터와, 이 반에 든 편성 대상 네비게이터(옮기면 역할이 따라간다).
    * 기본반은 「배정 안 함」으로 남는 네비게이터도 그 반 네비게이터다 — 서버가 같이 센다
    */
   const fixedNavs = (g: DraftGroup, at = placement) => [
-    ...(existing.find((e) => e.id === g.existingId)?.navigators ?? []),
+    ...(existing.find((e) => e.id === g.existingId)?.navigators ??
+      unscheduledInput.find((u) => u.id === g.existingId)?.navigators ??
+      []),
     ...targets
       .filter((m) => isTargetNav(m.id) && (at[m.id] === g.key || (g.isDefault && !at[m.id])))
       .map((m) => m.name),
@@ -353,7 +363,10 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
     if (others.includes(title.toLowerCase())) return '같은 이름의 반이 있습니다.';
     return undefined;
   }
-  const invalid = created.some((g) => titleError(g) || !g.time) || (defaultSlot !== undefined && !defaultSlot.time);
+  const invalid =
+    created.some((g) => titleError(g) || !g.time) ||
+    (defaultSlot !== undefined && !defaultSlot.time) ||
+    timedManual.some((g) => !g.time);
   const navOverflow = groups.find(overNavs);
 
   // 단계가 바뀌면 포커스를 옮긴다 — 확인 단계는 「돌아가기」(묻는 창은 취소 쪽에 먼저 선다, POL-0008), 돌아오면 「적용」
@@ -390,8 +403,11 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const countOptions = plans
     .filter((p) => p.count !== 'auto')
     .map((p) => ({ value: String(p.count), label: `${p.count}개` }));
+  // 시간 없이 남은 기존 반으로는 옮기지 않는다 — 시간이 맞는지 볼 수 없다
   const groupOptions = [
-    ...groups.map((g) => ({ value: g.key, label: g.isDefault ? `${nameOf(g)} (기본반)` : nameOf(g) })),
+    ...groups
+      .filter((g) => !(g.unscheduled && !g.setsSchedule))
+      .map((g) => ({ value: g.key, label: g.isDefault ? `${nameOf(g)} (기본반)` : nameOf(g) })),
     { value: UNASSIGNED, label: '배정 안 함' },
   ];
 
@@ -407,6 +423,12 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           .filter(([, picks]) => picks.length > 0),
       ),
       defaultSchedule: defaultSlot && { days: defaultSlot.days, time: defaultSlot.time, zone: defaultSlot.zone },
+      existingSchedules: timedManual.map((g) => ({
+        groupId: Number(g.existingId),
+        days: g.days,
+        time: g.time,
+        zone: g.zone,
+      })),
     };
     mutation.mutate(
       { plan, defaultGroupId: snap.input.defaultGroup?.groupId },
@@ -573,6 +595,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
               (created.length === 0 &&
                 moved === 0 &&
                 !defaultSlot &&
+                timedManual.length === 0 &&
                 Object.values(pickedNavigators).every((p) => !p.some(Boolean)))
             }
             onClick={() => {
@@ -645,6 +668,12 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                       ' 이번 명단에는 그런 안이 없어, 시간이 안 맞는 크루와 5명에 모자란 인원을 합해 가장 적은 안을 추천합니다.'}
                     {existing.length > 0 &&
                       ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
+                    {unscheduledInput.length > 0 &&
+                      ` 반별 스터디 시간이 없는 기존 반 ${unscheduledInput.length}개도 반 개수에 들고, 그 반 크루는 옮기지 않으며 그 크루의 가능 시간으로 반 시간을 정합니다.`}
+                    {(existing.some((e) => !e.isDefault) || unscheduledInput.length > 0) &&
+                      ` 편성 대상이 들지 않는 기존 반은 ${MIN_GROUP_SIZE}명 미만 반에 세지 않습니다.`}
+                    {emptyUnscheduled.length > 0 &&
+                      ` 크루도 반별 스터디 시간도 없는 반(${emptyUnscheduled.join(' · ')})은 편성에 쓰지 않습니다.`}
                     {defaultGroup?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
                   </HelpPopover>
                 }
@@ -687,8 +716,9 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                   const slotName = isNew ? `새 반 ${n}` : g.title;
                   const size = sizeOf(g);
                   const titleErr = touched && isNew && members.length > 0 ? titleError(g) : undefined;
-                  const timeErr =
-                    touched && editSlot && members.length > 0 && !g.time ? '시각을 입력해 주세요.' : undefined;
+                  const timeErr = touched && editSlot && size > 0 && !g.time ? '시각을 입력해 주세요.' : undefined;
+                  const own = g.unscheduled ? manualMembers(g) : [];
+                  const ownFit = own.filter((c) => groupFitStatus(c, g, now) === 'fits').length;
                   return (
                     <li key={g.key} className='card px-4 py-3'>
                       <div className='flex flex-wrap items-start gap-x-3 gap-y-2'>
@@ -761,15 +791,37 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                             </div>
                           </div>
                         ) : (
-                          <span className='pt-1.5 type-body-sm text-fg-secondary'>{slotText(g)}</span>
+                          <span className='pt-1.5 type-body-sm text-fg-secondary'>
+                            {g.time ? slotText(g) : '반별 스터디 시간 없음'}
+                          </span>
                         )}
                         <span className='tnum ml-auto inline-flex flex-wrap items-center gap-x-2 pt-1.5 type-body-sm text-fg-secondary'>
                           {size}명{g.baseCount > 0 && ` (기존 ${g.baseCount} + 새로 ${members.length})`}
                           {isNew && members.length === 0 && ' (만들지 않음)'}
-                          {g.setsSchedule && members.length === 0 && ' (시각 정하지 않음)'}
+                          {g.setsSchedule && size === 0 && ' (시각 정하지 않음)'}
                           {size > 0 && size < MIN_GROUP_SIZE && <Caution>{`${MIN_GROUP_SIZE}명 미만`}</Caution>}
                         </span>
                       </div>
+                      {g.unscheduled && (
+                        <p className='mt-1 type-body-sm text-fg-muted'>
+                          {g.setsSchedule
+                            ? `반별 스터디 시간이 없던 반이라 이 반 크루의 가능 시간으로 정했습니다. 기존 크루 ${own.length}명 중 ${ownFit}명이 이 시간에 맞습니다.`
+                            : '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정해 주세요.'}
+                        </p>
+                      )}
+                      {g.existingId &&
+                        !g.isDefault &&
+                        g.time &&
+                        members.length === 0 &&
+                        size > 0 &&
+                        size < MIN_GROUP_SIZE &&
+                        // 맞는 편성 대상이 다른 반으로 갔으면 「들어갈 크루가 없다」가 아니다
+                        !targets.some((c) => groupFitStatus(c, g, now) === 'fits') && (
+                          <p className='mt-1 type-body-sm text-fg-muted'>
+                            편성 대상 중 이 반에 들어갈 크루가 없어 {size}명 반으로 남습니다. 이 반 크루를 기본반으로
+                            옮기고 다시 만들면 다른 반에 넣을 수 있습니다.
+                          </p>
+                        )}
                       {navigatorRow(g, members)}
                       {members.length > 0 && (
                         <ul className='mt-1 divide-y divide-border'>{members.map((c) => crewRow(c, g))}</ul>
@@ -819,7 +871,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           <div className='flex flex-col gap-3'>
             <ul className='flex flex-col gap-1'>
               {groups
-                .filter((g) => membersOf(g.key).length > 0)
+                .filter((g) => membersOf(g.key).length > 0 || (g.unscheduled && g.setsSchedule))
                 .map((g) => {
                   const navs = [
                     ...fixedNavs(g),
@@ -832,6 +884,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                     <li key={g.key} className='type-body-sm text-fg'>
                       {nameOf(g)} · {slotText(g)} ·{' '}
                       {g.isDefault ? `남는 크루 ${n}명` : g.existingId ? `새로 ${n}명` : `${n}명`}
+                      {g.unscheduled && ' · 반별 스터디 시간 저장'}
                       {navs.length > 0 && ` · 네비게이터 ${navs.join(' · ')}`}
                     </li>
                   );
@@ -844,6 +897,12 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                   {defaultSlot.title}에 이미 있는 회차
                   {snap?.meetingCount == null ? '' : ` ${snap.meetingCount}개`}는 옮기지 않습니다. 시각을 맞추려면 일정
                   탭에서 고쳐 주세요.
+                </li>
+              )}
+              {timedManual.length > 0 && (
+                <li className='type-body-sm text-fg-muted'>
+                  {timedManual.map((g) => g.title).join(' · ')}에 이미 회차가 있으면 옮기지 않습니다. 시각을 맞추려면
+                  일정 탭에서 고쳐 주세요.
                 </li>
               )}
             </ul>
