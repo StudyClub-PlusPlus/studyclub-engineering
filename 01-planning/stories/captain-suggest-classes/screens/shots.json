@@ -24,13 +24,40 @@
     },
     {
       "story": "captain-suggest-classes",
+      "name": "suggest-pick",
+      "title": "편성안 고르기 — 자동(9명 중 4명 시간 맞음)보다 시간 맞는 크루가 많은 2개가 있어 먼저 고른다",
+      "path": "/proto/console/studies/3",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-compare",
+      "title": "2개로 고치는 화면 — 반 개수 비교 표에 지금 안(2개)과 자동, 「이 안으로」",
+      "path": "/proto/console/studies/3",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기",
+        "이 안으로 고치기"
+      ],
+      "select": {
+        "반 개수": "2"
+      }
+    },
+    {
+      "story": "captain-suggest-classes",
       "name": "suggest-unscheduled-default",
       "title": "기본반에 시각이 없을 때 — 주에서 가장 이른 반을 기본반이 맡고, 기본반 줄에서 요일 · 시각 · 반 시간대를 고친다",
       "path": "/proto/console/studies/2",
       "viewport": "desktop",
       "click": [
         "신청자",
-        "반 편성안 만들기"
+        "반 편성안 만들기",
+        "이 안으로 고치기"
       ]
     },
     {
