@@ -467,6 +467,47 @@ describe('반 개수 표', () => {
     expect(rows(dialog)).toEqual(['2개11 / 12명없음6 · 5지금 안', '2개추천12 / 12명없음6 · 6이 안으로 · 2개']);
   });
 
+  it('추천할 수 있는 안이 없으면 5명 미만 반이 적은 안 중 시간이 맞는 안 — 기본반에 맞는 크루가 하나인 stage 명단', async () => {
+    // 기본반 A(목 17:00 KST)에 편성 대상 6명, B(금 17:00 KST)에 다른 크루 5명. 어느 안도 1 ~ 3명 반이 생긴다
+    const LA = 'America/Los_Angeles';
+    const SEOUL = 'Asia/Seoul';
+    const timed = (day: string) => ({ daysOfWeek: [day], startTime: '17:00', timezone: SEOUL });
+    const lonely: ParticipantsResponse = {
+      ...roster,
+      participantCount: 11,
+      groups: [
+        { groupId: 1, name: 'A', isDefault: true, canDelete: false, ...timed('thu') },
+        { groupId: 2, name: 'B', isDefault: false, canDelete: false, ...timed('fri') },
+      ],
+      participants: [
+        crew(301, ['mon', 'tue', 'thu'], { timeZone: LA, participantRole: 'LEADER' }),
+        crew(302, ['mon', 'wed', 'fri'], { timeZone: 'America/New_York', participantRole: 'LEADER' }),
+        crew(303, ['mon', 'sat', 'fri'], { participantRole: 'LEADER' }),
+        crew(304, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
+        crew(305, ['wed', 'fri', 'sat'], { timeZone: LA }),
+        crew(306, ['mon', 'sat']),
+        ...[311, 312, 313, 314, 315].map((id) => crew(id, ['fri'], { groupId: 2 })),
+      ],
+    };
+    serve(lonely);
+    mount(lonely);
+    await userEvent.click(screen.getByRole('button', { name: '반 편성안 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '반 편성안' });
+    await within(dialog).findByText('편성 대상 6명');
+    // 모자란 인원이 가장 적은 9 · 2(2명 맞음)가 아니라, 5명 미만 반이 같은 하나인 3개 중 시간이 더 맞는 안
+    expect(within(dialog).getByLabelText('다른 반 개수')).toHaveValue('3');
+    expect(rows(dialog)).toEqual([
+      '2개2 / 6명1개 (2명)9 · 2이 안으로 · 2개',
+      '3개추천5 / 6명1개 (1명)5 · 5 · 1지금 안',
+      '4개6 / 6명3개 (1 · 2 · 3명)5 · 3 · 2 · 1이 안으로 · 4개',
+    ]);
+    // 한도를 맞추는 안이 없었다는 것을 「?」 설명에서 밝힌다
+    await userEvent.click(within(dialog).getByRole('button', { name: '편성 기준 설명' }));
+    expect(
+      await within(dialog).findByText(/이번 명단에는 그런 안이 없어, 시간이 안 맞는 크루와 5명에 모자란 인원을 합해/),
+    ).toBeInTheDocument();
+  });
+
   it('창을 열 때 명단을 못 받았으면 「다시 불러오기」로 추천 안을 연다', async () => {
     let failed = false;
     serve(spread, {

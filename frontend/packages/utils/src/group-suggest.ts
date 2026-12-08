@@ -769,7 +769,8 @@ export const RECOMMEND_LIMITS = { maxSmall: 1, minSmallSize: MIN_GROUP_SIZE - 1 
 const smallCount = (p: CountPlan) => p.summary.smallSizes.length;
 /** 5명 미만 반이 5명이 되려면 모자란 인원 합 — 4명 반 하나면 1, 1명 반 둘이면 8 */
 const shortfall = (p: CountPlan) => p.summary.smallSizes.reduce((sum, size) => sum + MIN_GROUP_SIZE - size, 0);
-const recommendable = (p: CountPlan) =>
+/** 추천 한도(`RECOMMEND_LIMITS`)를 맞추는 안인지 — 추천 안이 이 한도를 못 맞추면 대체 규칙으로 고른 안이다 */
+export const meetsRecommendLimits = (p: CountPlan) =>
   smallCount(p) <= RECOMMEND_LIMITS.maxSmall && p.summary.smallSizes.every((s) => s >= RECOMMEND_LIMITS.minSmallSize);
 
 /**
@@ -791,14 +792,16 @@ function undominated(plans: readonly CountPlan[], keep: readonly (number | 'auto
 /**
  * 추천 편성안 — 창을 열 때 골라 두는 안(2-1).
  * 추천할 수 있는 안(`RECOMMEND_LIMITS`) 중 시간이 맞는 크루가 가장 많은 안 → 5명 미만 반이 적은 안 → 앞(자동 → 작은 개수).
- * 추천할 수 있는 안이 없으면(크루가 적거나 작은 기존 반이 있을 때) 5명 미만 반에 모자란 인원이 가장 적은 안 →
- * 시간이 맞는 크루가 많은 안 → 앞
+ * 한도를 맞추는 안이 없으면(크루가 적거나, 기존 반에 맞는 크루가 적을 때) 시간이 안 맞는 크루 수와 5명 미만 반에 모자란
+ * 인원의 합이 가장 적은 안 → 5명 미만 반이 적은 안 → 앞. 한 값만 앞세우면 다른 값이 크게 나빠진다 — 모자란 인원이 먼저면
+ * 6명 중 2명만 맞는 9 · 2 를, 5명 미만 반 수가 먼저면 8명 맞는 4 · 4 대신 5명 맞는 1명 반 하나를 고른다
  */
 export function recommendedPlan(plans: readonly CountPlan[]): CountPlan {
   const distinct = plans.filter((p) => p.sameAs === undefined);
-  const pool = distinct.filter(recommendable);
+  const pool = distinct.filter(meetsRecommendLimits);
+  // 시간이 안 맞는 크루 수(withDays - fitting)는 분모가 같아 순서만 보면 - fitting 과 같다
   const key = (p: CountPlan) =>
-    pool.length > 0 ? [-p.summary.fitting, smallCount(p)] : [shortfall(p), -p.summary.fitting];
+    pool.length > 0 ? [-p.summary.fitting, smallCount(p)] : [shortfall(p) - p.summary.fitting, smallCount(p)];
   const candidates = pool.length > 0 ? pool : distinct;
   return candidates.reduce((best, cur) => (greater(key(best), key(cur)) ? cur : best), candidates[0] ?? plans[0]!);
 }

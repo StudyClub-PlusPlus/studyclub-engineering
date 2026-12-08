@@ -6,6 +6,7 @@ import {
   groupFitStatus,
   groupZones,
   fitsGroup,
+  meetsRecommendLimits,
   recommendedGroupCount,
   recommendedAfterEdit,
   recommendedPlan,
@@ -678,11 +679,16 @@ describe('반 개수마다 편성안 — suggestGroupsByCount · recommendedPlan
     expect(recommendedPlan([plan('auto', 12, []), plan(2, 20, [], 'auto')]).count).toBe('auto');
   });
 
-  it('추천할 수 있는 안이 없으면 모자란 인원 → 시간 맞음 → 앞', () => {
-    // 모자란 인원 자동 8 · 3개 4 · 4개 3 — 자동도, 5명 미만 반이 가장 적은 안도 아닌 4개
-    expect(recommendedPlan([plan('auto', 10, [1, 1]), plan(3, 10, [3, 3]), plan(4, 10, [4, 4, 4])]).count).toBe(4);
-    expect(recommendedPlan([plan('auto', 10, [3, 3]), plan(3, 12, [2, 4])]).count).toBe(3);
-    expect(recommendedPlan([plan('auto', 10, [3, 3]), plan(3, 10, [2, 4])]).count).toBe('auto');
+  it('추천할 수 있는 안이 없으면 안 맞는 크루 + 모자란 인원이 가장 적은 안 → 5명 미만 반이 적은 안 → 앞', () => {
+    // stage 스터디 모양 — 모자란 인원만 보면 9 · 2(2명 맞음, 1 + 3 … 합 7)지만 3개(합 5)
+    expect(recommendedPlan([plan('auto', 2, [2]), plan(3, 5, [1]), plan(4, 6, [1, 2, 3])]).count).toBe(3);
+    // 5명 미만 반 수만 보면 1명 반 하나(5명 맞음)지만 4 · 4(8명 맞음)
+    expect(recommendedPlan([plan('auto', 8, [4, 4]), plan(3, 5, [1])]).count).toBe('auto');
+    // 합이 같으면 5명 미만 반이 적은 안, 그것도 같으면 앞
+    expect(recommendedPlan([plan('auto', 10, [3, 3]), plan(3, 9, [2])]).count).toBe(3);
+    expect(recommendedPlan([plan('auto', 10, [3]), plan(3, 11, [2])]).count).toBe('auto');
+    expect(meetsRecommendLimits(plan(3, 5, [1]))).toBe(false);
+    expect(meetsRecommendLimits(plan(3, 5, [4]))).toBe(true);
   });
 
   it('표는 지금 개수 · 추천 개수를 밀려도 남긴다', () => {

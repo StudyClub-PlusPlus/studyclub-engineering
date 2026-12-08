@@ -18,6 +18,7 @@ import {
   groupLocalSlot,
   groupZones,
   instantZoneLabel,
+  meetsRecommendLimits,
   recommendedAfterEdit,
   recommendedPlan,
   suggestGroupsByCount,
@@ -379,7 +380,8 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
 
   const plans = snap?.plans ?? [];
   // 추천 안 — 창을 열 때(다시 불러왔으면 그때) 골라 둔 안
-  const recommended = useMemo(() => (snap ? recommendedPlan(snap.plans).count : 'auto'), [snap]);
+  const recommendedOne = useMemo(() => (snap ? recommendedPlan(snap.plans) : undefined), [snap]);
+  const recommended = recommendedOne?.count ?? 'auto';
   // 반 개수 표가 견주는 지금 안 — 고쳤으면 고친 안으로. 추천 줄도 고친 안을 비켜 선다
   const comparePlans =
     edited && draft ? withEditedPlan(plans, count, draft, summarizeSuggestion(draft, targets, now)) : plans;
@@ -638,6 +640,9 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                     {zones.map(zoneSymbol).join(' · ')}입니다. 추천 안은 {MIN_GROUP_SIZE}명 미만 반이{' '}
                     {RECOMMEND_LIMITS.minSmallSize}명 반 {RECOMMEND_LIMITS.maxSmall}개까지인 안 중 시간이 맞는 크루가
                     가장 많은 안입니다.
+                    {recommendedOne &&
+                      !meetsRecommendLimits(recommendedOne) &&
+                      ' 이번 명단에는 그런 안이 없어, 시간이 안 맞는 크루와 5명에 모자란 인원을 합해 가장 적은 안을 추천합니다.'}
                     {existing.length > 0 &&
                       ` 반 개수에는 시각이 정해진 기본반 · 기존 반 ${existing.length}개가 포함됩니다.`}
                     {defaultGroup?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
