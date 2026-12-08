@@ -63,18 +63,21 @@ export function HelpPopover({ label, children, icon = <CircleHelp />, align = 's
     const onOutside = (event: Event) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
+    // 창(Modal) 안의 말풍선 — Esc 는 말풍선만 닫는다. 캡처 단계에서 먼저 받아 defaultPrevented 로 Modal 에 알린다
+    // (Modal 은 document 버블 단계에서 Esc 를 받아, 말풍선이 나중에 열려도 Modal 이 먼저 닫혔다)
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      event.preventDefault();
       setOpen(false);
       buttonRef.current?.focus();
     };
     document.addEventListener('pointerdown', onOutside);
     document.addEventListener('focusin', onOutside);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('pointerdown', onOutside);
       document.removeEventListener('focusin', onOutside);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
 

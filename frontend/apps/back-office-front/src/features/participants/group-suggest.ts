@@ -1,0 +1,179 @@
+import { WEEKDAY_KEYS, type ExistingGroup, type SuggestCrew, type WeekdayKey } from '@studyclub/utils';
+
+import { editGroup, saveGroupAssignments } from '@/features/participants/repository';
+import type { GroupChange, ParticipantsResponse, StudyGroup } from '@/features/participants/types';
+import scheduleRepository from '@/features/schedule/repository';
+
+/**
+ * 반 편성안 (captain-suggest-classes PRD) — 명단을 편성 계산(`suggestGroups`)의 입력으로 옮기고, 고친 편성안을 서버에 적용한다.
+ * 요일은 0 = 월 … 6 = 일 (편성 계산과 같다).
+ */
+
+/** 반별 스터디 시간이 정해진 반 — 요일과 시각이 모두 있다. 요일만 있는 반은 시각이 없는 반으로 본다 */
+export const hasGroupSchedule = (g: Pick<StudyGroup, 'daysOfWeek' | 'startTime'>) =>
+  g.daysOfWeek.length > 0 && !!g.startTime;
+
+const dayIndexes = (days: readonly string[]) =>
+  days.map((d) => WEEKDAY_KEYS.indexOf(d as WeekdayKey)).filter((i) => i >= 0);
+
+/** 명단 → 편성 계산 입력. 편성 대상은 기본반에 있고 참여 중(ACTIVE)인 크루다 */
+export function suggestInput(data: ParticipantsResponse) {
+  const active = data.participants.filter((p) => p.status === 'ACTIVE');
+  const defaultGroup = data.groups.find((g) => g.isDefault);
+  const targets = active.filter((p) => defaultGroup && p.groupId === defaultGroup.groupId);
+  const crew: SuggestCrew[] = targets.map((p) => ({
+    id: String(p.participantId),
+    name: p.nickname,
+    days: p.availableDays,
+    timeZone: p.timeZone,
+  }));
+  // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
+  const existing: ExistingGroup[] = data.groups.filter(hasGroupSchedule).map((g) => {
+    const members = g.isDefault ? [] : active.filter((p) => p.groupId === g.groupId);
+    return {
+      id: String(g.groupId),
+      title: g.name,
+      isDefault: g.isDefault,
+      days: dayIndexes(g.daysOfWeek),
+      time: g.startTime!,
+      zone: g.timezone,
+      memberCount: members.length,
+      navigators: members.filter((p) => p.participantRole === 'LEADER').map((p) => p.nickname),
+    };
+  });
+  return {
+    crew,
+    targetNavigators: targets.filter((p) => p.participantRole === 'LEADER').map((p) => String(p.participantId)),
+    existing,
+    takenTitles: data.groups.map((g) => g.name),
+    defaultGroup,
+    /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다 */
+    unscheduledDefault:
+      defaultGroup && !hasGroupSchedule(defaultGroup)
+        ? { id: String(defaultGroup.groupId), title: defaultGroup.name }
+        : undefined,
+  };
+}
+
+/** 반별 스터디 시간 — 요일(0 = 월) · 시각 · 반 시간대 */
+export type SuggestSlot = { days: number[]; time: string; zone: string };
+
+/** 적용할 편성 */
+export type SuggestPlan = {
+  /** 만들 새 반 — 크루가 한 명 이상인 반만 */
+  newGroups: (SuggestSlot & { key: string; title: string })[];
+  /** 크루 id → 반 key (새 반 key 또는 `existing-{groupId}`). 기본반에 남는 크루는 들지 않는다 */
+  moves: Record<string, string>;
+  /** 반 key → 이번에 고른 네비게이터 크루 id. 이미 네비게이터인 크루는 들지 않는다 */
+  navigators: Record<string, string[]>;
+  /** 시각이 없던 기본반에 저장할 반별 스터디 시간 — 기본반이 편성안의 반을 맡고 남는 크루가 있을 때만 */
+  defaultSchedule?: SuggestSlot;
+};
+
+/** 크루 이동 · 네비게이터 지정을 한 요청의 줄로 — 같은 크루는 한 줄에 반과 역할을 함께 싣는다 */
+export function assignmentChanges(
+  plan: Pick<SuggestPlan, 'moves' | 'navigators'>,
+  groupIdOf: (key: string) => number | undefined,
+): GroupChange[] {
+  const lines = new Map<number, GroupChange>();
+  for (const [crewId, key] of Object.entries(plan.moves)) {
+    const groupId = groupIdOf(key);
+    if (groupId !== undefined) lines.set(Number(crewId), { participantId: Number(crewId), groupId });
+  }
+  for (const ids of Object.values(plan.navigators)) {
+    for (const id of ids) {
+      const participantId = Number(id);
+      lines.set(participantId, { ...(lines.get(participantId) ?? { participantId }), participantRole: 'LEADER' });
+    }
+  }
+  return [...lines.values()];
+}
+
+/** 다시 적용할 때 이어 갈 자리 — 새 반 key → 만든 반, 반 key → 저장한 반별 스터디 시간 */
+export type ApplyProgress = {
+  created: Record<string, { groupId: number; title: string }>;
+  timed: Record<string, string>;
+};
+
+export const emptyProgress = (): ApplyProgress => ({ created: {}, timed: {} });
+
+/** 어느 단계에서 멈췄나 — 화면이 단계마다 다른 안내를 보인다 */
+export class SuggestApplyError extends Error {
+  constructor(
+    readonly stage: 'create' | 'time' | 'assign',
+    readonly cause: unknown,
+    /** 반 만들기에서 멈췄으면 그 새 반 key */
+    readonly key?: string,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'SuggestApplyError';
+  }
+}
+
+const DEFAULT_KEY = 'default';
+const slotSignature = (slot: SuggestSlot) => `${slot.days.join(',')}|${slot.time}|${slot.zone}`;
+
+/** 반별 스터디 시간 저장 — 이미 깔린 회차는 옮기지 않는다(일정 탭과 달리 묻지 않는다) */
+function saveSlot(studyId: number, groupId: number, slot: SuggestSlot) {
+  return scheduleRepository.updateGroupTime(studyId, groupId, {
+    daysOfWeek: slot.days.map((d) => WEEKDAY_KEYS[d]!),
+    startTime: slot.time,
+    timezone: slot.zone,
+    moveUpcomingMeetings: false,
+  });
+}
+
+/**
+ * 적용 — 새 반마다 만들기 → 반별 스터디 시간 저장, 시각을 새로 받는 기본반은 시간 저장만, 그다음 크루 이동 · 네비게이터 지정 한 번.
+ * `progress` 에 해낸 단계를 적어 둔다. 실패한 뒤 다시 부르면 만든 반을 다시 만들지 않고 이어서 진행한다.
+ */
+export async function applySuggestPlan(
+  studyId: number,
+  plan: SuggestPlan,
+  defaultGroupId: number | undefined,
+  progress: ApplyProgress,
+): Promise<void> {
+  for (const group of plan.newGroups) {
+    let made = progress.created[group.key];
+    try {
+      if (!made) {
+        const res = await editGroup(studyId, undefined, group.title);
+        made = { groupId: res.groupId, title: group.title };
+        progress.created[group.key] = made;
+      } else if (made.title !== group.title) {
+        // 멈춘 뒤 제목을 고쳤으면 만든 반의 제목도 맞춘다
+        await editGroup(studyId, made.groupId, group.title);
+        made.title = group.title;
+      }
+    } catch (error) {
+      throw new SuggestApplyError('create', error, group.key);
+    }
+    if (progress.timed[group.key] !== slotSignature(group)) {
+      try {
+        await saveSlot(studyId, made.groupId, group);
+      } catch (error) {
+        throw new SuggestApplyError('time', error);
+      }
+      progress.timed[group.key] = slotSignature(group);
+    }
+  }
+  if (plan.defaultSchedule && defaultGroupId !== undefined) {
+    if (progress.timed[DEFAULT_KEY] !== slotSignature(plan.defaultSchedule)) {
+      try {
+        await saveSlot(studyId, defaultGroupId, plan.defaultSchedule);
+      } catch (error) {
+        throw new SuggestApplyError('time', error);
+      }
+      progress.timed[DEFAULT_KEY] = slotSignature(plan.defaultSchedule);
+    }
+  }
+  const changes = assignmentChanges(plan, (key) =>
+    key.startsWith('existing-') ? Number(key.slice('existing-'.length)) : progress.created[key]?.groupId,
+  );
+  if (changes.length === 0) return;
+  try {
+    await saveGroupAssignments(studyId, changes);
+  } catch (error) {
+    throw new SuggestApplyError('assign', error);
+  }
+}

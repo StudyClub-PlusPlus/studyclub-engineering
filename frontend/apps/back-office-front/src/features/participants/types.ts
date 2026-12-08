@@ -3,6 +3,12 @@ export interface StudyGroup {
   name: string;
   isDefault: boolean;
   canDelete: boolean;
+  /** 반별 스터디 시간의 요일 키(`mon` … `sun`, 월 → 일). 정하지 않았으면 빈 배열 */
+  daysOfWeek: string[];
+  /** `timezone` 기준 `HH:mm`. 정하지 않았으면 null */
+  startTime: string | null;
+  /** IANA 시간대. 정하지 않았으면 `Asia/Seoul` */
+  timezone: string;
 }
 
 export interface Participant {

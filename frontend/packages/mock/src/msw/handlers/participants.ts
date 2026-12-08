@@ -23,9 +23,26 @@ const DAY_SETS = [
   ["fri", "sat", "sun"],
 ];
 
+/** 반별 스터디 시간 — 기본반은 아직 시각이 없고, 목요일반은 매주 목 20:00 KST. 반 편성안이 기존 반 · 시각 없는 기본반을 가른다 */
 const GROUPS = [
-  { groupId: 1, name: "기본반", isDefault: true, canDelete: false },
-  { groupId: 2, name: "목요일반", isDefault: false, canDelete: false },
+  {
+    groupId: 1,
+    name: "기본반",
+    isDefault: true,
+    canDelete: false,
+    daysOfWeek: [],
+    startTime: null,
+    timezone: "Asia/Seoul",
+  },
+  {
+    groupId: 2,
+    name: "목요일반",
+    isDefault: false,
+    canDelete: false,
+    daysOfWeek: ["thu"],
+    startTime: "20:00",
+    timezone: "Asia/Seoul",
+  },
 ];
 
 const person = (
@@ -204,6 +221,15 @@ export const adminParticipantsHandlers = mockClient.createHandlerGroup(
           response: {
             errorCode: "PARTICIPANT_NOT_ACTIVE",
             errorMessage: "participantId 4: 활성 상태의 크루만 변경할 수 있습니다.",
+          },
+        },
+        {
+          label: "네비게이터 초과 거절",
+          status: 409,
+          response: {
+            errorCode: "NAVIGATOR_LIMIT_EXCEEDED",
+            errorMessage:
+              "groupId 2: 네비게이터는 반마다 2명까지입니다 (participantId 1, participantId 2, participantId 3).",
           },
         },
       ],

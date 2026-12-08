@@ -1,0 +1,668 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  betterGroupCounts,
+  groupCountRange,
+  groupFitStatus,
+  groupZones,
+  fitsGroup,
+  recommendedGroupCount,
+  suggestGroups,
+  suggestGroupsByCount,
+  summarizeSuggestion,
+  type GroupSuggestion,
+  type SuggestCrew,
+} from './group-suggest';
+
+// 2026-11-18(수) 정오 KST — 기준 주는 11-16(월) ~ 11-22(일). 북미는 서머타임이 끝난 뒤(PST = UTC-8)
+const now = new Date('2026-11-18T03:00:00Z');
+const KST = 'Asia/Seoul';
+const PT = 'America/Los_Angeles';
+const ET = 'America/New_York';
+const CT = 'America/Chicago';
+// 2026-03-08 부터 UTC-7 고정 (PCT) — 겨울에는 PT 와 1시간 차이
+const VANCOUVER = 'America/Vancouver';
+
+const crew = (prefix: string, n: number, days: string[], timeZone: string | null = KST): SuggestCrew[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i + 1}`, name: `${prefix}${i + 1}`, days, timeZone }));
+
+const run = (people: SuggestCrew[], opts: Partial<Parameters<typeof suggestGroups>[0]> = {}) =>
+  suggestGroups({ crew: people, zones: [KST], existing: [], takenTitles: ['기본반'], count: 'auto', now, ...opts });
+
+const sizes = (r: GroupSuggestion) =>
+  r.groups.map((g) => Object.values(r.placement).filter((k) => k === g.key).length + g.baseCount);
+
+/** 반마다 배정된 크루 id 의 머리글자(p · e …) — 반에 어느 묶음이 섞였는지 본다 */
+const prefixes = (r: GroupSuggestion) =>
+  r.groups.map((g) => [
+    ...new Set(
+      Object.entries(r.placement)
+        .filter(([, k]) => k === g.key)
+        .map(([id]) => id.replace(/\d+$/, '')),
+    ),
+  ]);
+
+describe('recommendedGroupCount', () => {
+  it('권장 반 개수는 ⌊인원 ÷ 5⌋, 최소 1', () => {
+    expect(recommendedGroupCount(3)).toBe(1);
+    expect(recommendedGroupCount(12)).toBe(2);
+    expect(recommendedGroupCount(25)).toBe(5);
+  });
+});
+
+describe('groupZones', () => {
+  const zonesOf = (counts: [string | null, number][]) => counts.flatMap(([z, n]) => Array<string | null>(n).fill(z));
+
+  it('반 시간대 후보 — 모집 지역(골랐으면) 다음에 크루 시간대(인원 순, 같으면 이름순)', () => {
+    expect(groupZones({ mode: 'selected', zones: [PT, KST] }, [KST])).toEqual([PT, KST]);
+    // 모집 지역이 KST 여도 서부 크루의 시간대가 뒤에 붙는다
+    expect(
+      groupZones(
+        { mode: 'selected', zones: [KST] },
+        zonesOf([
+          [PT, 5],
+          [KST, 3],
+        ]),
+      ),
+    ).toEqual([KST, PT]);
+    expect(
+      groupZones(
+        { mode: 'all', zones: [] },
+        zonesOf([
+          [PT, 5],
+          [KST, 6],
+          ['Europe/London', 2],
+        ]),
+      ),
+    ).toEqual([KST, PT, 'Europe/London']);
+    // 시간대가 없는 크루는 KST 로 센다 — KST 1 + 없음 2 = 3 > PT 2
+    expect(
+      groupZones(
+        { mode: 'all', zones: [] },
+        zonesOf([
+          [KST, 1],
+          [null, 2],
+          [PT, 2],
+        ]),
+      ),
+    ).toEqual([KST, PT]);
+    expect(groupZones({ mode: 'unset', zones: [] }, [])).toEqual([KST]);
+  });
+});
+
+describe('groupZones — 잘못된 시간대', () => {
+  it('알 수 없는 시간대 문자열 · 빈 문자열은 KST 로 센다 — 편성 계산이 멈추지 않는다', () => {
+    const zones = groupZones({ mode: 'unset', zones: [] }, [...Array<string>(5).fill('Mars/Base'), '', '']);
+    expect(zones).toEqual([KST]);
+    expect(() => run(crew('x', 5, ['mon'], 'Mars/Base'), { zones })).not.toThrow();
+  });
+});
+
+describe('fitsGroup · groupFitStatus', () => {
+  it('반별 스터디 시간에 맞는지 — PT 화요일 크루는 KST 화 20시 반에 맞지 않는다(현지 새벽 3시)', () => {
+    const pt = crew('p', 1, ['tue'], PT)[0]!;
+    expect(fitsGroup(pt, { days: [1], time: '20:00', zone: KST }, now)).toBe(false);
+    expect(fitsGroup(pt, { days: [1], time: '20:00', zone: PT }, now)).toBe(true);
+  });
+
+  it('반별 스터디 시간 표시 — 가능 요일이 아닌 날 · 가능 요일이지만 가능 시간 밖 · 현지 새벽을 나눈다', () => {
+    const kr = crew('k', 1, ['tue'])[0]!;
+    expect(groupFitStatus(kr, { days: [1], time: '20:00', zone: KST }, now)).toBe('fits');
+    expect(groupFitStatus(kr, { days: [2], time: '20:00', zone: KST }, now)).toBe('otherDay');
+    expect(groupFitStatus(kr, { days: [1], time: '10:00', zone: KST }, now)).toBe('outsideHours');
+    // PT 화요일 크루에게 KST 화 20시는 현지 월 새벽 3시
+    const pt = crew('p', 1, ['tue'], PT)[0]!;
+    expect(groupFitStatus(pt, { days: [1], time: '20:00', zone: KST }, now)).toBe('unreachable');
+  });
+
+  it('프로필 시간대가 잘못된 값이면 KST 로 본다', () => {
+    const odd = { id: 'x', name: 'x', days: ['tue'], timeZone: 'Mars/Base' };
+    expect(fitsGroup(odd, { days: [1], time: '20:00', zone: KST }, now)).toBe(true);
+  });
+});
+
+describe('suggestGroups', () => {
+  it('12명이 모두 월요일이면 월 20시 반 두 개에 6명씩 고르게 나눈다', () => {
+    const r = run(crew('k', 12, ['mon']));
+    expect(r.groups).toHaveLength(2);
+    expect(sizes(r)).toEqual([6, 6]);
+    expect(r.groups.map((g) => [g.days, g.time, g.zone, g.title])).toEqual([
+      [[0], '20:00', KST, 'A반'],
+      [[0], '20:00', KST, 'B반'],
+    ]);
+  });
+
+  it('주말반 기본 시각은 10시', () => {
+    const r = run(crew('k', 5, ['sat']));
+    expect(r.groups.map((g) => [g.days, g.time])).toEqual([[[5], '10:00']]);
+  });
+
+  it('5명이 안 되는 참여 가능 요일 묶음은 가까운 반에 합친다 — 그 크루는 반별 스터디 시간에 맞지 않는다', () => {
+    const r = run([...crew('m', 7, ['mon']), ...crew('s', 2, ['sat'])]);
+    expect(r.groups).toHaveLength(1);
+    expect(sizes(r)).toEqual([9]);
+    expect(fitsGroup(crew('s', 1, ['sat'])[0]!, r.groups[0]!, now)).toBe(false);
+    expect(r.unassigned).toHaveLength(0);
+  });
+
+  it('합친 뒤 반이 권장 개수보다 적으면 같은 시각의 반을 더 둔다 — 나눈 반마다 5명 이상이고 그 시각에 맞는 크루가 절반 이상일 때만', () => {
+    // 월 10 · 토 2 — 토요일 반을 합치면 반 하나. 월요일 10명이면 두 반에 5명씩 넘으니 월 20시 반을 하나 더 둔다
+    const r = run([...crew('m', 10, ['mon']), ...crew('s', 2, ['sat'])]);
+    expect(r.groups.map((g) => [g.days, g.time])).toEqual([
+      [[0], '20:00'],
+      [[0], '20:00'],
+    ]);
+    expect(sizes(r)).toEqual([6, 6]);
+    // 월 15 · 토 2 · 수 1 · 금 1 (권장 3) — 소수 크루의 반이 뽑혔다가 지워져도 19명 한 반이 아니라 월요일 세 반
+    const many = run([
+      ...crew('m', 15, ['mon']),
+      ...crew('s', 2, ['sat']),
+      ...crew('w', 1, ['wed']),
+      ...crew('f', 1, ['fri']),
+    ]);
+    expect(many.groups.map((g) => g.days[0])).toEqual([0, 0, 0]);
+    expect(sizes(many).sort()).toEqual([6, 6, 7]);
+    // 시간이 맞지 않는 크루는 두 반에 고르게 나뉜다 — 서부 4 · 동부 4 · 한국 4 는 미국 반 둘(서부 · 동부), 반마다 한국 크루 2명
+    const mixed = [...crew('p', 4, ['tue'], PT), ...crew('e', 4, ['tue'], ET), ...crew('k', 4, ['tue'])];
+    const spread = run(mixed, {
+      zones: groupZones(
+        { mode: 'unset', zones: [] },
+        mixed.map((c) => c.timeZone),
+      ),
+    });
+    expect(spread.groups.map((g) => [g.time, g.zone])).toEqual([
+      ['19:00', PT],
+      ['19:00', PT],
+    ]);
+    expect(prefixes(spread).map((p) => [...p].sort().join())).toEqual(['k,p', 'e,k']);
+    expect(
+      spread.groups.map((g) => mixed.filter((c) => spread.placement[c.id] === g.key && c.timeZone === KST).length),
+    ).toEqual([2, 2]);
+    // 나눈 반마다 그 시각에 맞는 크루가 절반이 안 되면 더 두지 않는다 — 월 6 · 수 4 · 토 3 은 월 20시 한 반
+    expect(run([...crew('m', 6, ['mon']), ...crew('w', 4, ['wed']), ...crew('s', 3, ['sat'])]).groups).toHaveLength(1);
+    // 개수를 직접 고르면 합치지도 더 두지도 않는다
+    expect(
+      run([...crew('m', 10, ['mon']), ...crew('s', 2, ['sat'])], { count: 2 }).groups.map((g) => g.days[0]),
+    ).toEqual([0, 5]);
+  });
+
+  it('같은 시각의 반을 더 둘 때 다른 크루가 있는 기존 반도 나눈다 — 옮길 크루가 떨어지면 다른 쪽 크루를 옮긴다', () => {
+    const existing = (memberCount: number) => [
+      { id: 'g1', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount },
+    ];
+    // 기존 월 20시 반(다른 크루 6명) + 월 4 · 토 1 — 토요일 반을 합친 뒤 기존 반 11명을 6 · 5 로 나눈다
+    const r = run([...crew('m', 4, ['mon']), ...crew('s', 1, ['sat'])], {
+      existing: existing(6),
+      takenTitles: ['기본반', 'A반'],
+    });
+    expect(r.groups.map((g) => [g.existingId, g.days, g.time])).toEqual([
+      ['g1', [0], '20:00'],
+      [undefined, [0], '20:00'],
+    ]);
+    expect(sizes(r)).toEqual([6, 5]);
+    // 기존 반(다른 크루 2명)에 그 시각에 맞는 크루가 없으면 나눴다가 되돌린다 — 토 4 · 수 4 는 그 반에 그대로
+    const none = run([...crew('s', 4, ['sat']), ...crew('w', 4, ['wed'])], {
+      existing: existing(2),
+      takenTitles: ['기본반', 'A반'],
+    });
+    expect(none.groups.map((g) => g.existingId)).toEqual(['g1']);
+    expect(sizes(none)).toEqual([10]);
+  });
+
+  it('같은 시각의 반을 더 둘 때도 묶음이 같은 반끼리만 — 서부 · 동부가 둘 다 토 10:00 PT 여도 섞지 않는다', () => {
+    const r = run(
+      [...crew('p', 7, ['sat'], PT), ...crew('e', 7, ['sat'], ET), ...crew('l', 2, ['mon'], 'Europe/London')],
+      { zones: [PT] },
+    );
+    expect(r.groups.map((g) => [g.days[0], g.time, g.zone])).toEqual([
+      [5, '10:00', PT],
+      [5, '10:00', PT],
+    ]);
+    expect(prefixes(r).map((p) => p.filter((x) => x !== 'l').join())).toEqual(['p', 'e']);
+  });
+
+  it('다른 반 시간대의 반은 요일 번호가 같아도 다른 요일로 본다 — 서부 토 10:00 PT 를 골라도 동부 반은 토 10:00 ET', () => {
+    const people = [...crew('p', 8, ['sat'], PT), ...crew('e', 7, ['sat'], ET), ...crew('k', 3, ['mon'])];
+    const r = run(people, {
+      zones: groupZones(
+        { mode: 'selected', zones: [PT, ET] },
+        people.map((c) => c.timeZone),
+      ),
+    });
+    expect(r.groups.map((g) => [g.days[0], g.time, g.zone])).toEqual([
+      [5, '10:00', PT],
+      [5, '10:00', ET],
+    ]);
+    expect(prefixes(r).map((p) => p.filter((x) => x !== 'k').join())).toEqual(['p', 'e']);
+  });
+
+  it('모집 지역이 KST 여도 서부 크루 5명은 PT 반을 받는다', () => {
+    const people = [...crew('p', 5, ['tue'], PT), ...crew('k', 3, ['tue'])];
+    const r = run(people, {
+      zones: groupZones(
+        { mode: 'selected', zones: [KST] },
+        people.map((c) => c.timeZone),
+      ),
+    });
+    expect(r.groups.map((g) => [g.days[0], g.time, g.zone])).toEqual([[1, '20:00', PT]]);
+  });
+
+  it('캡틴이 반 개수를 정하면 5명 미만이어도 합치지 않는다', () => {
+    const r = run(crew('k', 12, ['mon']), { count: 4 });
+    expect(r.groups).toHaveLength(4);
+    expect(sizes(r)).toEqual([3, 3, 3, 3]);
+  });
+
+  it('신청자가 5명 미만이면 반 하나로 편성한다', () => {
+    const r = run(crew('k', 3, ['tue']));
+    expect(r.groups).toHaveLength(1);
+    expect(sizes(r)).toEqual([3]);
+  });
+
+  it('요일을 고르지 않은 크루는 미배정 — 이유 noDays', () => {
+    const r = run([...crew('k', 5, ['mon']), { id: 'x', name: 'x', days: [], timeZone: KST }]);
+    expect(r.unassigned).toEqual([{ id: 'x', reason: 'noDays' }]);
+  });
+
+  it('동시 스터디 — 평일 저녁은 한국 · 미국이 겹치지 않아 나라별 반으로 나뉜다', () => {
+    const r = run([...crew('k', 5, ['tue']), ...crew('p', 5, ['tue'], PT)], { zones: [KST, PT] });
+    expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([
+      [[1], '20:00', KST],
+      [[1], '20:00', PT],
+    ]);
+    const krGroup = r.groups[0]!.key;
+    expect(['k1', 'k2', 'k3', 'k4', 'k5'].every((id) => r.placement[id] === krGroup)).toBe(true);
+  });
+
+  it('동시 스터디 — 한국 토요일과 미국 서부 금요일 저녁은 KST 토 10시 한 반에 묶인다', () => {
+    const people = [...crew('k', 3, ['sat']), ...crew('p', 3, ['fri'], PT)];
+    const r = run(people, { zones: [KST, PT] });
+    expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([[[5], '10:00', KST]]);
+    expect(people.every((c) => fitsGroup(c, r.groups[0]!, now))).toBe(true);
+  });
+
+  it('다시 돌릴 때 — 시각이 맞는 기존 반에 넣고, 새 반은 5명이 안 되면 만들지 않는다', () => {
+    const r = run(crew('w', 2, ['wed']), {
+      existing: [{ id: 'g1', title: 'A반', days: [2], time: '20:00', zone: KST, memberCount: 4 }],
+      takenTitles: ['기본반', 'A반'],
+    });
+    expect(r.groups.map((g) => g.existingId)).toEqual(['g1']);
+    expect(sizes(r)).toEqual([6]);
+  });
+
+  it('새 반 임시 이름은 이미 있는 이름을 건너뛴다', () => {
+    const r = run(crew('k', 10, ['mon']), { takenTitles: ['기본반', 'a반'] });
+    expect(r.groups.map((g) => g.title)).toEqual(['B반', 'C반']);
+  });
+
+  it('시각이 정해진 기본반은 후보 반이다 — 맞는 크루는 기본반에 남고, 나머지로 새 반을 만든다', () => {
+    const r = run([...crew('t', 10, ['thu']), ...crew('s', 5, ['sat'])], {
+      existing: [{ id: 'g0', title: '목요일반', isDefault: true, days: [3], time: '20:00', zone: KST, memberCount: 0 }],
+      takenTitles: ['목요일반'],
+    });
+    const def = r.groups.find((g) => g.isDefault)!;
+    expect(def).toBeDefined();
+    expect(Object.values(r.placement).filter((k) => k === def.key).length).toBeGreaterThanOrEqual(5);
+    expect(r.groups.some((g) => !g.existingId && g.days[0] === 5 && g.time === '10:00')).toBe(true);
+    expect(r.unassigned).toHaveLength(0);
+  });
+
+  it('자동이면 갈 반이 없는 크루의 5명 미만 반도 합친다 — 동시 스터디의 미국 크루 4명은 한국 반에, 「시간 확인 필요」', () => {
+    const people = [...crew('k', 6, ['tue']), ...crew('p', 3, ['tue'], PT)];
+    const r = run(people, { zones: [KST, PT] });
+    expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([[[1], '20:00', KST]]);
+    expect(sizes(r)).toEqual([9]);
+    expect(r.unassigned).toHaveLength(0);
+    expect(
+      groupFitStatus(
+        people.find((c) => c.id === 'p1')!,
+        r.groups[0]!,
+        now,
+      ),
+    ).toBe('unreachable');
+    // 캡틴이 반 개수를 2개로 정하면 합치지 않는다
+    const two = run(people, { zones: [KST, PT], count: 2 });
+    expect(two.groups.map((g) => g.zone)).toEqual([KST, PT]);
+    expect(sizes(two)).toEqual([6, 3]);
+  });
+
+  it('반을 못 받은 크루를 먼저 가까운 반에 붙인 뒤 5명 미만 반을 합친다 — 남은 새 반은 A반부터', () => {
+    const r = run([...crew('m', 4, ['mon']), ...crew('s', 4, ['sat']), ...crew('t', 2, ['tue'])]);
+    expect(r.groups.map((g) => [g.title, g.days, g.time])).toEqual([['A반', [0], '20:00']]);
+    expect(sizes(r)).toEqual([10]);
+  });
+
+  it('다시 돌릴 때 — 반 개수는 기존 반을 포함해 세서, 같은 시각의 반을 겹쳐 만들지 않는다', () => {
+    const r = run(crew('m', 12, ['mon']), {
+      existing: [
+        { id: 'a', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount: 0 },
+        { id: 'b', title: 'B반', days: [0], time: '20:00', zone: KST, memberCount: 0 },
+      ],
+      takenTitles: ['기본반', 'A반', 'B반'],
+    });
+    expect(r.groups.map((g) => g.existingId)).toEqual(['a', 'b']);
+    expect(sizes(r)).toEqual([6, 6]);
+    expect(r.recommended).toBe(2);
+  });
+
+  it('갈 반이 없는 소수 크루에게 반을 더 만들지 않는다 — 동시 스터디 한국 10 + 미국 1명이면 미국 크루도 한국 반에', () => {
+    const people = [...crew('k', 10, ['tue']), ...crew('p', 1, ['tue'], PT)];
+    const r = run(people, { zones: [KST, PT] });
+    expect(r.unassigned).toHaveLength(0);
+    expect(r.groups.every((g) => g.zone === KST)).toBe(true);
+    const us = people.at(-1)!;
+    const home = r.groups.find((g) => g.key === r.placement[us.id])!;
+    expect(groupFitStatus(us, home, now)).toBe('unreachable');
+  });
+
+  it('다시 돌릴 때도 반을 더 만들지 않는다 — 기존 KST 반에 못 가는 미국 크루 3명도 그 반에', () => {
+    const r = run(crew('p', 3, ['wed'], PT), {
+      zones: [KST, PT],
+      existing: [{ id: 'g1', title: 'A반', days: [2], time: '20:00', zone: KST, memberCount: 6 }],
+      takenTitles: ['기본반', 'A반'],
+    });
+    expect(r.unassigned).toHaveLength(0);
+    expect(r.groups.map((g) => g.existingId)).toEqual(['g1']);
+    expect(sizes(r)).toEqual([9]);
+  });
+
+  it('미국 스터디의 동부 크루만 있는 반은 동부 현지 20시에 가까운 시각 — PT 17시(= ET 20시)', () => {
+    const r = run(crew('e', 6, ['tue'], ET), { zones: [PT] });
+    expect(r.groups.map((g) => [g.time, g.zone])).toEqual([['17:00', PT]]);
+  });
+
+  describe('시각이 없는 기본반', () => {
+    it('주에서 가장 이른 새 반을 맡는다 — 그 반 크루는 기본반에 남고, 남은 새 반이 A반부터', () => {
+      const r = run([...crew('s', 6, ['sat']), ...crew('m', 6, ['mon'])], {
+        unscheduledDefault: { id: 'g0', title: '목요일반' },
+        takenTitles: ['목요일반'],
+      });
+      expect(
+        r.groups.map((g) => [g.key, g.title, g.days, g.time, Boolean(g.isDefault), Boolean(g.setsSchedule)]),
+      ).toEqual([
+        ['existing-g0', '목요일반', [0], '20:00', true, true],
+        ['new-1', 'A반', [5], '10:00', false, false],
+      ]);
+      expect(crew('m', 6, ['mon']).every((c) => r.placement[c.id] === 'existing-g0')).toBe(true);
+      expect(sizes(r)).toEqual([6, 6]);
+    });
+
+    it('요일 · 시각이 같으면 인원이 많은 반을 맡는다', () => {
+      const r = run(crew('m', 11, ['mon']), { count: 2, unscheduledDefault: { id: 'g0', title: '기본반' } });
+      const def = r.groups.find((g) => g.isDefault)!;
+      expect(def.existingId).toBe('g0');
+      expect(r.groups[0]).toBe(def);
+      expect(sizes(r)).toEqual([6, 5]);
+    });
+
+    it('새 반이 없으면 편성안에 들지 않는다(시각을 정하지 않는다)', () => {
+      const r = run(crew('m', 3, ['mon']), {
+        unscheduledDefault: { id: 'g0', title: '기본반' },
+        existing: [{ id: 'a', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount: 6 }],
+        takenTitles: ['기본반', 'A반'],
+      });
+      expect(r.groups.map((g) => g.existingId)).toEqual(['a']);
+    });
+
+    it('자동 개수여도 기본반이 맡을 마지막 새 반은 5명 미만이라고 없애지 않는다', () => {
+      // A반(월)에 맞지 않는 토요일 4명 — 그 새 반을 없애면 기본반은 비고, 토요일 크루는 월요일 A반으로 밀린다
+      const r = run([...crew('m', 4, ['mon']), ...crew('s', 4, ['sat'])], {
+        unscheduledDefault: { id: 'g0', title: '목요일반' },
+        existing: [{ id: 'a', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount: 6 }],
+        takenTitles: ['목요일반', 'A반'],
+      });
+      expect(r.groups.map((g) => [g.key, g.days, g.time, !!g.setsSchedule])).toEqual([
+        ['existing-g0', [5], '10:00', true],
+        ['existing-a', [0], '20:00', false],
+      ]);
+      expect(sizes(r)).toEqual([4, 10]);
+    });
+
+    it('요일이 같으면 시각이 이른 반을 맡는다(인원보다 시각이 먼저)', () => {
+      const r = run(
+        [
+          ...crew('k', 7, ['mon'], 'Asia/Karachi'),
+          ...crew('y', 3, ['mon'], 'Australia/Sydney'),
+          ...crew('s', 2, ['mon']),
+        ],
+        { unscheduledDefault: { id: 'g0', title: '목요일반' }, count: 2 },
+      );
+      // 월 18:00 KST 반은 시드니 · 서울 크루, 월 22:00 KST 반은 카라치 크루 — 인원이 많은 22:00 반이 아니라 18:00 반을 맡는다
+      expect(r.groups.map((g) => [g.key, g.title, g.days, g.time])).toEqual([
+        ['existing-g0', '목요일반', [0], '18:00'],
+        ['new-0', 'A반', [0], '22:00'],
+      ]);
+      expect(sizes(r)).toEqual([5, 7]);
+    });
+  });
+
+  describe('서부 · 동부 나누기 — 5명 이상인 시간대 묶음이 둘 이상이면 반을 따로', () => {
+    it('미국 스터디 서부 5 · 동부 5 — 둘 다 되는 PT 19시 한 시각에 섞지 않고, 묶음마다 현지 20시 반을 만든다', () => {
+      const r = run([...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET)], { zones: [PT] });
+      expect(r.unassigned).toHaveLength(0);
+      expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([
+        [[1], '20:00', PT],
+        [[1], '17:00', PT],
+      ]);
+      expect(prefixes(r)).toEqual([['p'], ['e']]);
+      expect(sizes(r)).toEqual([5, 5]);
+    });
+
+    it('모집 지역에 ET 가 있으면 동부 반은 ET 로 적는다', () => {
+      const r = run([...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET)], { zones: [PT, ET] });
+      expect(r.groups.map((g) => [g.time, g.zone])).toEqual([
+        ['20:00', PT],
+        ['20:00', ET],
+      ]);
+      expect(prefixes(r)).toEqual([['p'], ['e']]);
+    });
+
+    it('한쪽이 5명 미만이면 나누지 않는다 — 동부 4명은 둘 다 되는 PT 19시(= ET 22시) 반에', () => {
+      const r = run([...crew('p', 5, ['tue'], PT), ...crew('e', 4, ['tue'], ET)], { zones: [PT] });
+      expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([[[1], '19:00', PT]]);
+      expect(sizes(r)).toEqual([9]);
+    });
+
+    it('인원 고르기도 같은 묶음의 반끼리만 — 서부 7 · 동부 5 는 7 · 5 그대로', () => {
+      const r = run([...crew('p', 7, ['tue'], PT), ...crew('e', 5, ['tue'], ET)], { zones: [PT] });
+      expect(prefixes(r)).toEqual([['p'], ['e']]);
+      expect(sizes(r)).toEqual([7, 5]);
+    });
+
+    it('오프셋이 1시간 안이면 한 묶음 — 겨울의 밴쿠버(UTC−7) · LA(UTC−8)는 나누지 않는다', () => {
+      const r = run([...crew('l', 5, ['tue'], PT), ...crew('v', 5, ['tue'], VANCOUVER)], { zones: [PT] });
+      expect(r.groups).toHaveLength(2);
+      expect(prefixes(r).every((p) => p.length === 2)).toBe(true);
+    });
+
+    it('모집 지역에 없는 중부(CT)는 1시간 차이인 동부와 한 묶음 — 동부 반에 들어간다', () => {
+      const r = run([...crew('p', 5, ['tue'], PT), ...crew('e', 4, ['tue'], ET), ...crew('c', 2, ['tue'], CT)], {
+        zones: [PT, ET],
+      });
+      // 동부 묶음(중부 2 + 동부 4 = 6명)이 더 커서 먼저 고른다
+      expect(r.groups.map((g) => g.zone)).toEqual([ET, PT]);
+      expect(prefixes(r)).toEqual([['c', 'e'], ['p']]);
+    });
+
+    it('5명 미만인 다른 묶음은 나누지 않고 가까운 반에 — 서부 5 · 동부 5 · 한국 2', () => {
+      const people = [...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET), ...crew('k', 2, ['tue'])];
+      const r = run(people, { zones: [PT, ET] });
+      expect(r.groups).toHaveLength(2);
+      expect(r.unassigned).toHaveLength(0);
+      const placed = (prefix: string) => people.filter((c) => c.id.startsWith(prefix)).map((c) => r.placement[c.id]);
+      expect(new Set(placed('p')).size).toBe(1);
+      expect(new Set(placed('e')).size).toBe(1);
+      expect(placed('p')[0]).not.toBe(placed('e')[0]);
+      expect(placed('k').every(Boolean)).toBe(true);
+    });
+
+    it('다시 돌릴 때 — 서부 크루가 맞는 기존 반은 서부 반으로 보고, 동부 크루는 새 반으로', () => {
+      const r = run([...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET)], {
+        zones: [PT],
+        existing: [{ id: 'w', title: 'A반', days: [1], time: '20:00', zone: PT, memberCount: 0 }],
+        takenTitles: ['기본반', 'A반'],
+      });
+      expect(r.groups.map((g) => [g.existingId ?? 'new', g.time])).toEqual([
+        ['w', '20:00'],
+        ['new', '17:00'],
+      ]);
+      expect(prefixes(r)).toEqual([['p'], ['e']]);
+    });
+
+    it('한국 크루만 맞는 기존 반은 큰 묶음이 맡지 않는다 — 명단 순서를 바꿔도 결과가 같고 서부 · 동부가 섞이지 않는다', () => {
+      const k = crew('k', 4, ['tue']);
+      const p = crew('p', 5, ['tue'], PT);
+      const e = crew('e', 5, ['tue'], ET);
+      const opts = {
+        zones: [KST, PT, ET],
+        existing: [{ id: 'x', title: 'A반', days: [1], time: '20:00', zone: KST, memberCount: 0 }],
+        takenTitles: ['기본반', 'A반'],
+      };
+      const one = run([...k, ...p, ...e], opts);
+      const two = run([...k, ...e, ...p], opts);
+      expect(two.groups).toEqual(one.groups);
+      expect(two.placement).toEqual(one.placement);
+      for (const mixed of prefixes(one)) expect(mixed.includes('p') && mixed.includes('e')).toBe(false);
+    });
+
+    it('한국 크루만 든 반은 한국 시각으로 적는다 — 서부 · 동부 반을 맡기지 않는다', () => {
+      const r = run([...crew('k', 4, ['sat']), ...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET)], {
+        zones: [KST, PT, ET],
+        count: 3,
+      });
+      const korean = r.groups.find((g) => prefixes(r)[r.groups.indexOf(g)]!.includes('k'))!;
+      expect([korean.days, korean.time, korean.zone]).toEqual([[5], '10:00', KST]);
+      expect(prefixes(r).map((p) => p.join())).toEqual(expect.arrayContaining(['k', 'p', 'e']));
+    });
+
+    it('반 개수가 큰 묶음 수보다 적으면 나누지 않는다 — 서부 5 · 동부 5 를 1개로 하면 둘 다 맞는 PT 19시 한 반', () => {
+      const people = [...crew('p', 5, ['tue'], PT), ...crew('e', 5, ['tue'], ET)];
+      const r = run(people, { zones: [PT, ET], count: 1 });
+      expect(r.groups.map((g) => [g.days, g.time, g.zone])).toEqual([[[1], '19:00', PT]]);
+      expect(people.every((c) => fitsGroup(c, r.groups[0]!, now))).toBe(true);
+    });
+
+    it('모집 지역이 없으면 소수 시간대도 반 시간대 후보 — 한국 5 · 서부 3 · 동부 2 는 한국 반과 미국 반으로, 모두 시간이 맞는다', () => {
+      const people = [...crew('k', 5, ['tue']), ...crew('p', 3, ['tue'], PT), ...crew('e', 2, ['tue'], ET)];
+      const zones = groupZones(
+        { mode: 'unset', zones: [] },
+        people.map((c) => c.timeZone),
+      );
+      const r = run(people, { zones });
+      expect(prefixes(r).map((p) => [...p].sort().join())).toEqual(['k', 'e,p']);
+      expect(summarizeSuggestion(r, people, now).fitting).toBe(10);
+    });
+
+    it('외톨이 크루의 시간대가 후보에 들어도 반이 줄지 않는다 — 한국 10 · 런던 1 은 한국 반 둘, 런던 크루는 가까운 반에', () => {
+      const people = [...crew('k', 10, ['mon']), ...crew('l', 1, ['mon'], 'Europe/London')];
+      const zones = groupZones(
+        { mode: 'unset', zones: [] },
+        people.map((c) => c.timeZone),
+      );
+      expect(zones).toEqual([KST, 'Europe/London']);
+      const r = run(people, { zones });
+      expect(r.groups.map((g) => g.zone)).toEqual([KST, KST]);
+      expect(sizes(r).sort()).toEqual([5, 6]);
+    });
+
+    it('떨어진 시간대 크루 한두 명이 묶음 경계를 옮기지 않는다 — 앵커리지 · 덴버가 끼어도 중부는 동부와 한 묶음', () => {
+      const r = run(
+        [
+          ...crew('p', 5, ['tue'], PT),
+          ...crew('e', 4, ['tue'], ET),
+          ...crew('c', 2, ['tue'], CT),
+          ...crew('a', 1, ['tue'], 'America/Anchorage'),
+          ...crew('m', 1, ['tue'], 'America/Denver'),
+        ],
+        { zones: [PT, ET] },
+      );
+      const groups = prefixes(r).map((p) => [...p].sort().join());
+      expect(groups).toContain('c,e');
+      for (const g of groups) expect(g.includes('p') && g.includes('e')).toBe(false);
+    });
+  });
+});
+
+describe('반 개수마다 편성안 — suggestGroupsByCount · betterGroupCounts', () => {
+  // 월 6 · 수 4 · 토 3 — 자동은 5명 미만 반을 합쳐 한 반(13명 중 6명만 맞음)
+  const mixed = [...crew('m', 6, ['mon']), ...crew('w', 4, ['wed']), ...crew('s', 3, ['sat'])];
+  const byCount = (people: SuggestCrew[], opts: Partial<Parameters<typeof suggestGroupsByCount>[0]> = {}) =>
+    suggestGroupsByCount({ crew: people, zones: [KST], existing: [], takenTitles: ['기본반'], now, ...opts });
+
+  it('자동과 고를 수 있는 개수마다 편성안을 만들고, 따로 부른 suggestGroups 와 결과가 같다', () => {
+    const { plans, min, max } = byCount(mixed);
+    expect([min, max]).toEqual([1, 10]);
+    expect(plans.map((p) => p.count)).toEqual(['auto', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (const p of plans) {
+      const direct = suggestGroups({
+        crew: mixed,
+        zones: [KST],
+        existing: [],
+        takenTitles: ['기본반'],
+        count: p.count,
+        now,
+      });
+      expect(p.suggestion).toEqual(direct);
+    }
+    // 다른 크루가 있는 기존 반 — 개수마다 따로 부른 결과와 같다
+    const existing = [{ id: 'g1', title: 'A반', days: [0], time: '20:00', zone: KST, memberCount: 6 }];
+    const people = [...crew('m', 4, ['mon']), ...crew('s', 1, ['sat'])];
+    for (const p of byCount(people, { existing, takenTitles: ['기본반', 'A반'] }).plans) {
+      expect(p.suggestion).toEqual(
+        suggestGroups({ crew: people, zones: [KST], existing, takenTitles: ['기본반', 'A반'], count: p.count, now }),
+      );
+    }
+    expect(
+      plans.map((p) => [p.count, p.summary.groupCount, p.summary.fitting, p.summary.smallSizes]).slice(0, 4),
+    ).toEqual([
+      ['auto', 1, 6, []],
+      [1, 1, 6, []],
+      [2, 2, 10, [4]],
+      [3, 3, 13, [3, 4]],
+    ]);
+    // 반 · 크루가 같은 편성안은 앞의 개수를 가리킨다
+    expect(plans.find((p) => p.count === 1)?.sameAs).toBe('auto');
+  });
+
+  it('지금 안보다 시간이 맞는 크루가 많은 개수 — 5명 미만 반이 가장 적은 개수와 가장 많이 맞는 개수', () => {
+    const { plans } = byCount(mixed);
+    expect(betterGroupCounts(plans, 'auto').map((p) => p.count)).toEqual([2, 3]);
+    // 2개를 골랐으면 3개만, 3개면 더 나은 개수가 없다
+    expect(betterGroupCounts(plans, 2).map((p) => p.count)).toEqual([3]);
+    expect(betterGroupCounts(plans, 3)).toEqual([]);
+  });
+
+  it('이미 모두 맞으면 보이지 않는다 — 월 6 · 토 6', () => {
+    const { plans } = byCount([...crew('m', 6, ['mon']), ...crew('s', 6, ['sat'])]);
+    expect(betterGroupCounts(plans, 'auto')).toEqual([]);
+  });
+
+  it('시간이 맞는 크루 수가 같으면 5명 미만 반이 적고 반이 적은 개수가 먼저다', () => {
+    // 평일마다 2명 — 어느 개수도 좋지 않다. 5명 미만 반이 가장 적은 개수와 가장 많이 맞는 개수가 함께 나온다
+    const spread = ['mon', 'tue', 'wed', 'thu', 'fri'].flatMap((d) => crew(d, 2, [d]));
+    const { plans } = byCount(spread);
+    const shown = betterGroupCounts(plans, 'auto');
+    expect(shown).toHaveLength(2);
+    expect(shown[0]!.summary.smallSizes.length).toBeLessThan(shown[1]!.summary.smallSizes.length);
+    expect(shown[1]!.summary.fitting).toBe(10);
+  });
+
+  it('요약은 적용하면 남는 반으로 센다 — 시각이 정해진 기존 반은 늘, 요일 없는 크루는 분모에서 뺀다', () => {
+    const people = [...crew('k', 6, ['tue']), ...crew('z', 2, [])];
+    const r = run(people, {
+      existing: [{ id: 'x', title: 'A반', days: [3], time: '20:00', zone: KST, memberCount: 3 }],
+      takenTitles: ['기본반', 'A반'],
+    });
+    const summary = summarizeSuggestion(r, people, now);
+    expect(summary.withDays).toBe(6);
+    expect(summary.fitting).toBe(6);
+    expect(summary.groupCount).toBe(2);
+    expect(summary.smallSizes).toEqual([3]);
+  });
+
+  it('반 개수 범위 — 기존 반 수 ~ 권장 개수와 min(10, 인원) 중 큰 수', () => {
+    expect(groupCountRange({ recommended: 2, population: 13 }, 0)).toEqual({ min: 1, max: 10 });
+    expect(groupCountRange({ recommended: 30, population: 150 }, 2)).toEqual({ min: 2, max: 30 });
+    expect(groupCountRange({ recommended: 1, population: 2 }, 3)).toEqual({ min: 3, max: 3 });
+  });
+});

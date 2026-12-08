@@ -12,6 +12,7 @@ import { cx } from './cx';
  * 모바일은 바텀시트(상단 radius 24).
  *
  * 접근성: Esc 닫기 · 배경 스크롤 잠금 · 열릴 때 첫 포커스 이동 · Tab 순환 가둠.
+ * `busy` 로 누른 버튼이 잠기면 포커스를 창 제목으로 옮겨, 창 밖으로 빠지지 않게 한다.
  */
 export interface ModalProps {
   open: boolean;
@@ -44,6 +45,9 @@ export function Modal({
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // 처리 중에 잠긴 버튼 대신 포커스를 받는 자리. 패널에 tabIndex 를 달면 창 안 팝오버의 빈 곳을 눌러도
+  // 패널이 포커스를 받아 팝오버가 「바깥을 눌렀다」고 닫힌다 — 그래서 제목에 단다
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // onClose 는 부모가 매 렌더마다 새로 만드는 경우가 많다. 의존성에 그대로 두면
   // 입력 한 글자마다 아래 효과가 재실행돼 **포커스가 첫 요소로 튄다.** ref 로 최신 값만 참조한다.
@@ -82,13 +86,23 @@ export function Modal({
       }
       if (e.key !== 'Tab') return;
       const items = focusables();
-      if (items.length === 0) return;
+      // 처리 중이라 버튼이 모두 잠기면 Tab 이 창 밖으로 나가지 않게 창(제목)에 머문다
+      if (items.length === 0) {
+        e.preventDefault();
+        titleRef.current?.focus();
+        return;
+      }
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      // 포커스가 제목에 있거나 창 밖으로 빠졌으면 Tab 은 첫 칸, Shift+Tab 은 마지막 칸으로 — 그냥 두면 창 밖 이전 칸으로 간다
+      if (active === titleRef.current || !panelRef.current?.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
@@ -101,6 +115,14 @@ export function Modal({
       prevFocus?.focus();
     };
   }, [open]);
+
+  // 처리 중으로 바뀌며 누른 버튼이 잠기면 포커스가 문서 밖(body)으로 빠진다 — 창 제목으로 돌려 둔다
+  useEffect(() => {
+    if (!open || !busy) return;
+    const panel = panelRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (panel && (!active || !panel.contains(active) || active.matches(':disabled'))) titleRef.current?.focus();
+  }, [open, busy]);
 
   if (!open) return null;
 
@@ -130,7 +152,10 @@ export function Modal({
       >
         <header className='flex items-start gap-3 border-b border-border px-6 py-4'>
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
-            <h2 className='type-title-md text-ink'>{title}</h2>
+            {/* tabIndex=-1 — 처리 중에만 스크립트가 포커스를 준다. Tab 순서에는 들지 않는다 */}
+            <h2 ref={titleRef} tabIndex={-1} className='type-title-md text-ink outline-none'>
+              {title}
+            </h2>
             {description && <p className='type-body-sm text-fg-muted'>{description}</p>}
           </div>
           {headerEnd}
