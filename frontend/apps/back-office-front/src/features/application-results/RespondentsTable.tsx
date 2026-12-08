@@ -1,4 +1,5 @@
-import { TableCard } from '@/components/ui';
+import { TableCard } from '@studyclub/ui';
+
 import { answerText, notAskedLabel, resultColumns } from '@/features/application-results/answers';
 import type { ApplicationResultsResponse } from '@/features/application-results/types';
 

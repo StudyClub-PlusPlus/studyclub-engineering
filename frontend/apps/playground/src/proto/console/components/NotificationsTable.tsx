@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { TableCard } from '@console/components/ui';
 import { formatConsoleTimestamp } from '@console/lib/display-timezone';
 import {
   EVENT_FILTERS,
@@ -20,7 +19,7 @@ import {
   type NotificationStatus,
 } from '@console/lib/notifications';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
-import { Badge, Button, Modal, Pagination, Select, cx, toast, IconButton } from '@studyclub/ui';
+import { Badge, Button, Modal, Pagination, Select, cx, toast, IconButton, TableCard } from '@studyclub/ui';
 import { Loader2, RotateCw } from 'lucide-react';
 
 type Filter = 'all' | NotificationStatus;
@@ -212,7 +211,7 @@ export function NotificationsTable() {
         </div>
       </div>
 
-      <TableCard anno='history:2'>
+      <TableCard data-anno='history:2'>
         <thead>
           <tr>
             <th className='w-[200px] whitespace-nowrap'>요청 시각</th>

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 
-import { TableCard } from '@/components/ui';
+import { TableCard } from '@studyclub/ui';
+
 import { FeedbackStatusBadge, FeedbackTypeBadge } from '@/features/feedbacks/components/FeedbackBadges';
 import { EMPTY_VALUE, formatStamp, personLabel } from '@/features/feedbacks/labels';
 import { FEEDBACK_PAGE_SIZE, type ApiAdminFeedback } from '@/features/feedbacks/types';

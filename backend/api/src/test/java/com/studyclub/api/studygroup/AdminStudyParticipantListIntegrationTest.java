@@ -238,12 +238,12 @@ class AdminStudyParticipantListIntegrationTest {
         assertThat(a)
                 .containsEntry("nickname", "명단다")
                 .containsEntry("discordNickname", "다/BE/서울")
-                .containsEntry("email", "crew-a@list-test.com")
                 .containsEntry("regionGroup", "KR")
                 .containsEntry("timeZone", "America/Vancouver")
                 .containsEntry("participantRole", "MEMBER")
                 .containsEntry("status", "ACTIVE")
-                .containsEntry("captain", false);
+                .containsEntry("captain", false)
+                .doesNotContainKey("email");
         assertThat(((Number) a.get("groupId")).longValue()).isEqualTo(defaultGroup.getId());
         assertThat(Instant.parse((String) a.get("joinedAt"))).isEqualTo(joinedAt);
 

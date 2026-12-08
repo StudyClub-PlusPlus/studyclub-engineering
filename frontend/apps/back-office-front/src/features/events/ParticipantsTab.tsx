@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, IconButton, Modal, Pagination } from '@studyclub/ui';
+import { Badge, Button, IconButton, Modal, Pagination, TableCard } from '@studyclub/ui';
 import { Eye, EyeOff, Mail } from 'lucide-react';
 
-import { TableCard } from '@/components/ui';
 import { useDecideRegistration, useEventRegistrations, useRevealRegistrationEmail } from '@/features/events/queries';
 import { RegistrationAnswerDialog } from '@/features/events/RegistrationAnswerDialog';
 import {

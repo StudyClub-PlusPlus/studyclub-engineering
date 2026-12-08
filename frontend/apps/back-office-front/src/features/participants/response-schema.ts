@@ -21,7 +21,6 @@ export const participantsResponseSchema = z.union([
         accountId: z.number(),
         nickname: z.string(),
         discordNickname: z.union([z.null(), z.string()]),
-        email: z.string(),
         timeZone: z.union([z.null(), z.string()]),
         // 서버 배포 전 응답에는 이 칸이 없다 — 빈 배열로 읽는다
         availableDays: z.array(z.string()).optional().default([]),

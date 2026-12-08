@@ -23,7 +23,6 @@ const participant = (
   availableDays: [],
   nickname,
   discordNickname,
-  email: `${id}@example.com`,
   timeZone: 'Asia/Seoul',
   groupId: 1,
   participantRole,

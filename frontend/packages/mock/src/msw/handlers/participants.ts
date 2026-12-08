@@ -45,7 +45,6 @@ const person = (
   accountId: extra.accountId ?? 1000 + id,
   nickname,
   discordNickname: extra.discordNickname ?? null,
-  email: `crew${id}@example.com`,
   regionGroup: null,
   timeZone: extra.timeZone === undefined ? "Asia/Seoul" : extra.timeZone,
   availableDays: extra.availableDays ?? DAY_SETS[id % DAY_SETS.length]!,

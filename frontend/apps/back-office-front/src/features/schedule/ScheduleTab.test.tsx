@@ -22,7 +22,6 @@ const participant = (id: number, nickname: string, status: Participant['status']
   availableDays: [],
   nickname,
   discordNickname: null,
-  email: `${id}@example.com`,
   timeZone: 'Asia/Seoul',
   groupId: 1,
   participantRole: 'MEMBER',

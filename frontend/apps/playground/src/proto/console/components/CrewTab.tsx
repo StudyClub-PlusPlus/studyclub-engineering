@@ -6,7 +6,6 @@ import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/components/AvailabilityBoard';
 import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
 import { DiscordCell } from '@console/components/DiscordCell';
-import { TableCard } from '@console/components/ui';
 import { dummyDays } from '@console/lib/availability';
 import { classZones, toMonFirst, toSunFirst, type ExistingClass, type SuggestCrew } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
@@ -27,6 +26,7 @@ import {
   TimeZonePicker,
   cx,
   toast,
+  TableCard,
 } from '@studyclub/ui';
 import { availableDaysText } from '@studyclub/utils';
 import { Loader2, Plus, X } from 'lucide-react';
@@ -475,8 +475,8 @@ export function CrewTab({
         )}
         <div className='mt-2'>
           <TableCard
-            // 칸이 많아 좁은 화면에서 줄이지 않고 가로로 민다
-            tableClassName='min-w-[64rem]'
+            // 명단이 길어도 작업 바와 가로 스크롤 막대가 화면 안에 있게 — 여러 줄을 한 번에 고르는 표라 페이지로 나누지 않는다
+            fitScreen
             top={
               // 표 맨 위 작업 바 — 한 줄. 왼쪽은 고른 크루에 하는 일, 오른쪽은 저장 (POL-0008). 일정 · 출석 표와 같은 자리 · 같은 모양
               active.length > 0 ? (
@@ -546,19 +546,19 @@ export function CrewTab({
                   />
                 </th>
                 <th className='whitespace-nowrap'>닉네임</th>
-                <th className='whitespace-nowrap'>디스코드 닉네임</th>
-                <th className='whitespace-nowrap'>디스코드</th>
-                <th>이메일</th>
-                <th className='whitespace-nowrap'>시간대</th>
+                {/* 고치는 칸(반 · 역할)을 왼쪽에 — 좁은 화면에서 넘쳐 가려지는 것이 디스코드 칸이 되게 한다 */}
                 {grouping && (
                   <>
+                    <th className='whitespace-nowrap'>반</th>
+                    <th className='whitespace-nowrap'>역할</th>
                     <th data-anno='class:5' className='whitespace-nowrap'>
                       참여 가능 요일
                     </th>
-                    <th className='whitespace-nowrap'>반</th>
-                    <th className='whitespace-nowrap'>역할</th>
                   </>
                 )}
+                <th className='whitespace-nowrap'>시간대</th>
+                <th className='whitespace-nowrap'>디스코드 닉네임</th>
+                <th className='whitespace-nowrap'>디스코드</th>
               </tr>
             </thead>
             <tbody>
@@ -574,23 +574,8 @@ export function CrewTab({
                     />
                   </td>
                   <td className='whitespace-nowrap font-semibold'>{c.name}</td>
-                  {/* 디스코드에서 이 사람을 찾을 때 쓰는 이름 — 신청할 때 받은 서버 별명 */}
-                  <td data-anno='attendee:3-4' className='whitespace-nowrap text-fg-secondary'>
-                    {c.discordNickname || '-'}
-                  </td>
-                  {/*
-                    별명은 **신청서에 적어 낸 이름**이고 이쪽은 **계정 그 자체**다. 둘은 다를 수 있다.
-                    아이디는 가린 채로 두고 필요한 줄만 펼친다 — 유저 목록과 같은 규칙 (POL-0007).
-                  */}
-                  <DiscordCell email={c.email} />
-                  <td className='whitespace-nowrap text-fg-secondary'>{c.email}</td>
-                  <td className='whitespace-nowrap text-fg-secondary'>
-                    {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
-                  </td>
-                  {/* 본인이 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
                   {grouping && (
                     <>
-                      <td className='whitespace-nowrap text-fg-secondary'>{availableDaysText(dummyDays(c)) || '-'}</td>
                       <td data-anno='class:2' className='whitespace-nowrap'>
                         {/* 반 이동 = 이 값 변경. 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다 */}
                         <div className='inline-flex'>
@@ -606,13 +591,31 @@ export function CrewTab({
                           />
                         </div>
                       </td>
+                      {/* 본인이 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
+                      <td className='whitespace-nowrap text-fg-secondary'>{availableDaysText(dummyDays(c)) || '-'}</td>
                     </>
                   )}
+                  <td className='whitespace-nowrap text-fg-secondary'>
+                    {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
+                  </td>
+                  {/* 디스코드에서 이 사람을 찾을 때 쓰는 이름 — 신청할 때 받은 서버 별명 */}
+                  <td
+                    data-anno='attendee:3-4'
+                    className='max-w-64 truncate text-fg-secondary'
+                    title={c.discordNickname || undefined}
+                  >
+                    {c.discordNickname || '-'}
+                  </td>
+                  {/*
+                    별명은 **신청서에 적어 낸 이름**이고 이쪽은 **계정 그 자체**다. 둘은 다를 수 있다.
+                    아이디는 가린 채로 두고 필요한 줄만 펼친다 — 유저 목록과 같은 규칙 (POL-0007).
+                  */}
+                  <DiscordCell email={c.email} />
                 </tr>
               ))}
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={grouping ? 9 : 6} className='text-center text-fg-muted'>
+                  <td colSpan={grouping ? 8 : 5} className='text-center text-fg-muted'>
                     {active.length === 0 ? '아직 크루가 없습니다.' : '조건에 맞는 크루가 없습니다.'}
                   </td>
                 </tr>
