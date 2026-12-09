@@ -29,8 +29,8 @@ export function calendarSummary(connection: CalendarConnection, locale: Locale, 
   };
 }
 
-export function CalendarSubscription({ locale }: { locale: Locale }) {
-  const calendar = useCalendarSubscription();
+export function CalendarSubscription({ locale, accountId }: { locale: Locale; accountId: number | undefined }) {
+  const calendar = useCalendarSubscription(accountId);
   const { screen, connection, actions } = calendar;
   const en = locale === 'en';
   const title = en ? 'Connect Google Calendar' : '구글 캘린더 연동';

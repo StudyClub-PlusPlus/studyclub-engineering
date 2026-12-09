@@ -6,10 +6,12 @@ import { CalendarSubscription } from './CalendarSubscription';
 import { CALENDAR_OAUTH_SOURCE } from './oauth-popup';
 import { connectCalendar, disconnectCalendar, getCalendarConnection, startCalendarAuthorization } from './repository';
 import type { CalendarConnection, CalendarStatus } from './response-schema';
+import { clearSession } from '@/features/auth/auth';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
+vi.mock('@/features/auth/auth', () => ({ clearSession: vi.fn() }));
 vi.mock('./repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./repository')>()),
   getCalendarConnection: vi.fn(),
@@ -49,13 +51,15 @@ function apiError(status: number, errorCode: string) {
 type FakePopup = { closed: boolean; close: () => void; location: { href: string } };
 let popup: FakePopup;
 
-function renderCalendar(locale: 'ko' | 'en' = 'ko') {
+function renderCalendar(locale: 'ko' | 'en' = 'ko', accountId = 1) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = (id: number) => (
     <QueryClientProvider client={client}>
-      <CalendarSubscription locale={locale} />
-    </QueryClientProvider>,
+      <CalendarSubscription locale={locale} accountId={id} />
+    </QueryClientProvider>
   );
+  const view = render(tree(accountId));
+  return { client, switchAccount: (id: number) => view.rerender(tree(id)) };
 }
 
 async function openDialog(name = '구글 캘린더 연동') {
@@ -436,6 +440,76 @@ describe('연동하기', () => {
     },
   );
 
+  it.each([
+    ['네트워크 오류', () => new TypeError('Failed to fetch')],
+    ['504', () => apiError(504, 'GATEWAY_TIMEOUT')],
+  ])('연동 요청이 %s 로 끝나도 서버가 처리 중이면 실패 안내와 계측 없이 처리 중 화면을 보인다', async (_name, failure) => {
+    vi.mocked(connectCalendar).mockRejectedValue(failure());
+    renderCalendar();
+    await openDialog();
+    await startConnect();
+    vi.mocked(getCalendarConnection).mockResolvedValue(connection('PENDING'));
+    postFromPopup({ source: CALENDAR_OAUTH_SOURCE, code: 'c', state: 's', error: '' });
+    expect(await screen.findByText('캘린더를 연동하고 있어요')).toBeInTheDocument();
+    expect(screen.queryByText('캘린더를 연동하지 못했어요')).not.toBeInTheDocument();
+    expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Calendar Connect Failed' }));
+  });
+
+  it('연동 요청이 504 로 끝나도 서버가 이미 연동 중이면 실패 안내와 계측 없이 연동 중 화면을 보인다', async () => {
+    vi.mocked(connectCalendar).mockRejectedValue(apiError(504, 'GATEWAY_TIMEOUT'));
+    renderCalendar();
+    await openDialog();
+    await startConnect();
+    vi.mocked(getCalendarConnection).mockResolvedValue(connection('CONNECTED'));
+    postFromPopup({ source: CALENDAR_OAUTH_SOURCE, code: 'c', state: 's', error: '' });
+    expect(await screen.findByText('스터디 3개 연동 중')).toBeInTheDocument();
+    expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Calendar Connect Failed' }));
+  });
+
+  it('네트워크 오류 뒤 서버도 연동 전이면 실패로 안내하고 계측한다', async () => {
+    vi.mocked(connectCalendar).mockRejectedValue(new TypeError('Failed to fetch'));
+    renderCalendar();
+    await openDialog();
+    await startConnect();
+    postFromPopup({ source: CALENDAR_OAUTH_SOURCE, code: 'c', state: 's', error: '' });
+    expect(await screen.findByText('캘린더를 연동하지 못했어요')).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith({ name: 'Calendar Connect Failed', props: { reason: 'error' } });
+  });
+
+  it('동의 화면 주소를 받을 때 401 이면 세션을 비우고 연동 실패로 계측하지 않는다', async () => {
+    vi.mocked(startCalendarAuthorization).mockRejectedValue(apiError(401, 'UNAUTHORIZED'));
+    renderCalendar();
+    await openDialog();
+    fireEvent.click(await screen.findByRole('button', { name: '연동하기' }));
+    await waitFor(() => expect(clearSession).toHaveBeenCalled());
+    expect(popup.closed).toBe(true);
+    expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Calendar Connect Failed' }));
+  });
+
+  it('연동 요청이 401 이면 세션을 비우고 연동 실패로 계측하지 않는다', async () => {
+    vi.mocked(connectCalendar).mockRejectedValue(apiError(401, 'UNAUTHORIZED'));
+    renderCalendar();
+    await openDialog();
+    await startConnect();
+    postFromPopup({ source: CALENDAR_OAUTH_SOURCE, code: 'c', state: 's', error: '' });
+    await waitFor(() => expect(clearSession).toHaveBeenCalled());
+    expect(screen.queryByText('캘린더를 연동하지 못했어요')).not.toBeInTheDocument();
+    expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Calendar Connect Failed' }));
+  });
+
+  it('계정이 바뀌면 다른 키로 읽어 앞 계정의 이메일과 스터디가 보이지 않는다', async () => {
+    vi.mocked(getCalendarConnection).mockResolvedValueOnce(connection('CONNECTED'));
+    const { switchAccount } = renderCalendar('ko', 1);
+    await openDialog();
+    expect(await screen.findByText('study@example.com')).toBeInTheDocument();
+
+    vi.mocked(getCalendarConnection).mockReturnValue(new Promise(() => {}));
+    switchAccount(2);
+    expect(await screen.findByText('불러오는 중…')).toBeInTheDocument();
+    expect(screen.queryByText('study@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByText('DDIA 2판 수요일반, 알고리즘 토요일반 외 1개')).not.toBeInTheDocument();
+  });
+
   it('진행 중에 다시 눌려도 한 번만 실행하고, 콜백 대기의 리스너와 타이머를 남기지 않는다', async () => {
     vi.mocked(connectCalendar).mockResolvedValue({ status: 'PENDING', reconnected: false });
     renderCalendar();
@@ -656,5 +730,69 @@ describe('연동 해제', () => {
     expect(await screen.findByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
     expect(screen.getByText('Google 캘린더 연결이 끊어졌어요.')).toBeInTheDocument();
     expect(screen.queryByText('캘린더 연동을 해제했어요')).not.toBeInTheDocument();
+  });
+
+  it.each([502, 504])('%i 로 끝나고 재조회도 실패하면 연동 유지를 단정하지 않고 결과 미확인 안내를 보인다', async (status) => {
+    await disconnectThenReload(apiError(status, 'BAD_GATEWAY'), () => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(STILL_CONNECTED)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
+  it('해제 요청과 첫 재조회가 실패한 뒤 나중의 재조회가 연동 전을 주면 오류 안내를 걷고 「연동하기」를 보인다', async () => {
+    vi.mocked(disconnectCalendar).mockRejectedValue(new TypeError('Failed to fetch'));
+    const { client } = renderCalendar();
+    await openDialog();
+    const button = await screen.findByRole('button', { name: '연동 해제' });
+    vi.mocked(getCalendarConnection).mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(button);
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
+    await waitFor(() => expect(getCalendarConnection).toHaveBeenCalledTimes(2));
+
+    vi.mocked(getCalendarConnection).mockResolvedValue(
+      connection('NOT_CONNECTED', { actions: { connect: true, retry: false, disconnect: false } }),
+    );
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(await screen.findByRole('button', { name: '연동하기' })).toBeInTheDocument();
+    expect(screen.queryByText(UNCONFIRMED)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
+  it('200 REVOKED 뒤 재조회가 실패하면 버튼 없는 화면 대신 조회 실패 안내와 「다시 시도」를 보이고, 다시 시도로 복구한다', async () => {
+    vi.mocked(disconnectCalendar).mockResolvedValue({ status: 'REVOKED' });
+    renderCalendar();
+    await openDialog();
+    const button = await screen.findByRole('button', { name: '연동 해제' });
+    vi.mocked(getCalendarConnection).mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(button);
+    expect(await screen.findByText('연동 상태를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+    expect(screen.queryByText('Google 캘린더 연결이 끊어졌어요.')).not.toBeInTheDocument();
+
+    vi.mocked(getCalendarConnection).mockResolvedValue(connection('REVOKED'));
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
+    expect(screen.getByText('Google 캘린더 연결이 끊어졌어요.')).toBeInTheDocument();
+  });
+
+  it('연달아 두 번 눌러도 해제 요청은 한 번만 보낸다', async () => {
+    vi.mocked(disconnectCalendar).mockReturnValue(new Promise(() => {}));
+    renderCalendar();
+    await openDialog();
+    const button = await screen.findByRole('button', { name: '연동 해제' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(disconnectCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it('401 이면 세션을 비우고 일반 오류 안내는 띄우지 않는다', async () => {
+    vi.mocked(disconnectCalendar).mockRejectedValue(apiError(401, 'UNAUTHORIZED'));
+    renderCalendar();
+    await openDialog();
+    fireEvent.click(await screen.findByRole('button', { name: '연동 해제' }));
+    await waitFor(() => expect(clearSession).toHaveBeenCalled());
+    expect(screen.queryByText(STILL_CONNECTED)).not.toBeInTheDocument();
+    expect(screen.queryByText(UNCONFIRMED)).not.toBeInTheDocument();
   });
 });

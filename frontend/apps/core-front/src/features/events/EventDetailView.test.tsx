@@ -149,6 +149,6 @@ describe('구글 캘린더에 추가', () => {
   it('누르면 행사 번호와 함께 계측한다', () => {
     render(<EventDetailView eventId={1} locale='ko' initial={addable} />);
     fireEvent.click(screen.getByRole('link', { name: '구글 캘린더에 추가' }));
-    expect(track).toHaveBeenCalledWith({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: 1 } });
+    expect(track).toHaveBeenCalledWith({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: '1' } });
   });
 });

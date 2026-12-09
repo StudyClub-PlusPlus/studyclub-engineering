@@ -409,7 +409,7 @@ export function EventDetailView({
                     leadingIcon={<CalendarPlus />}
                     href={calendarUrl}
                     onClick={() =>
-                      track({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: event.eventId } })
+                      track({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: String(event.eventId) } })
                     }
                   >
                     {locale === 'ko' ? '구글 캘린더에 추가' : 'Add to Google Calendar'}

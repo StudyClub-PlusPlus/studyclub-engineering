@@ -149,6 +149,7 @@ function WeekStrip({
   locale,
   wallTz,
   studies,
+  accountId,
   onPrev,
   onNext,
 }: {
@@ -157,6 +158,7 @@ function WeekStrip({
   locale: Locale;
   wallTz: WallTz;
   studies: JoinedStudy[];
+  accountId: number | undefined;
   onPrev: () => void;
   onNext: () => void;
 }) {
@@ -172,7 +174,7 @@ function WeekStrip({
         </h2>
         <div className='flex max-w-full flex-wrap items-center gap-x-2 gap-y-1'>
           <span className='type-label-sm text-fg-muted'>내 시간대: {scheduleZoneTitle(wallTz, locale)}</span>
-          <CalendarSubscription locale={locale} />
+          <CalendarSubscription locale={locale} accountId={accountId} />
           <div className='flex items-center gap-3'>
             <IconButton variant='tertiary' size='sm' aria-label='이전 주' onClick={onPrev} icon={<ChevronLeft />} />
             <IconButton variant='tertiary' size='sm' aria-label='다음 주' onClick={onNext} icon={<ChevronRight />} />
@@ -447,6 +449,7 @@ function MyJoinedPageContent() {
         locale={locale}
         wallTz={wallTz}
         studies={mine}
+        accountId={accountId}
         onPrev={() => setWeekOffset((offset) => offset - 1)}
         onNext={() => setWeekOffset((offset) => offset + 1)}
       />

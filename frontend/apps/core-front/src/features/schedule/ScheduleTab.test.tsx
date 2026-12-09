@@ -207,7 +207,7 @@ describe('google calendar link', () => {
     fireEvent.click(screen.getByRole('link', { name: '다음 회차 구글 캘린더에 추가' }));
     expect(track).toHaveBeenCalledWith({
       name: 'Calendar Event Add Clicked',
-      props: { surface: 'study_next_meeting', study_id: 20 },
+      props: { surface: 'study_next_meeting', study_id: '20' },
     });
   });
 

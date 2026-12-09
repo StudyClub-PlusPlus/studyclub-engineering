@@ -14,6 +14,7 @@ import {
   startCalendarAuthorization,
 } from './repository';
 import type { CalendarConnection, CalendarStatus } from './response-schema';
+import { clearSession } from '@/features/auth/auth';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
@@ -54,6 +55,18 @@ const SCREEN_OF_STATUS: Record<CalendarStatus, CalendarScreen> = {
 
 const NO_ACTIONS = { connect: false, retry: false, disconnect: false };
 
+/** 응답을 받았는지 알 수 없는 실패 — 서버에서는 요청이 끝났을 수 있다 */
+function isUnconfirmed(error: unknown) {
+  return !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
+}
+
+/** 401 은 세션이 끊긴 것. QueryCache 를 거치지 않는 요청이라 여기서 직접 비운다 */
+function endSessionIfExpired(error: unknown) {
+  if (!(error instanceof ApiError) || error.status !== 401) return false;
+  clearSession();
+  return true;
+}
+
 function trackConnectFailed(reason: 'cancelled' | 'denied' | 'error', error?: unknown) {
   track({
     name: 'Calendar Connect Failed',
@@ -61,15 +74,18 @@ function trackConnectFailed(reason: 'cancelled' | 'denied' | 'error', error?: un
   });
 }
 
-export function useCalendarSubscription() {
+export function useCalendarSubscription(accountId: number | undefined) {
   const queryClient = useQueryClient();
+  const connectionKey = calendarKeys.connection(accountId ?? 0);
   const [open, setOpen] = useState(false);
-  const query = useCalendarConnection(open);
+  const query = useCalendarConnection(open, accountId);
   const connection = query.data;
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [reconnectedDone, setReconnectedDone] = useState(false);
   const [denied, setDenied] = useState(false);
   const [authorizing, setAuthorizing] = useState(false);
+  // 해제 응답이 status 만 줘서 이전 actions 를 쓸 수 없을 때, 전체 상태를 다시 읽을 때까지의 화면
+  const [stale, setStale] = useState<false | 'loading' | 'failed'>(false);
 
   const openRef = useRef(open);
   openRef.current = open;
@@ -78,6 +94,7 @@ export function useCalendarSubscription() {
   const openedAt = useRef(0);
   const seenStatus = useRef<CalendarStatus | null>(null);
   const deleting = useRef(false);
+  const disconnectSettledAt = useRef(0);
   const authorizingRef = useRef(false);
   const stopWaiting = useRef<() => void>(() => {});
 
@@ -98,8 +115,28 @@ export function useCalendarSubscription() {
     }
   }, [open, connection, query.dataUpdatedAt]);
 
+  // 해제 요청이 끝난 뒤 새로 받은 상태가 연동 중이 아니면 해제 오류 안내와 이전 상태 가림을 걷는다.
+  // 첫 재조회가 실패해도 나중의 재조회·복구 조회 어느 쪽이든 같다
+  useEffect(() => {
+    if (!connection || !disconnectSettledAt.current || query.dataUpdatedAt < disconnectSettledAt.current) return;
+    setStale(false);
+    if (connection.status !== 'CONNECTED') {
+      setOverlay((prev) => (prev === 'disconnectError' || prev === 'disconnectUnconfirmed' ? null : prev));
+    }
+  }, [connection, query.dataUpdatedAt]);
+
   function refresh() {
-    return queryClient.invalidateQueries({ queryKey: calendarKeys.connection() });
+    return queryClient.invalidateQueries({ queryKey: connectionKey });
+  }
+
+  /** 진행 중인 조회를 버리고 서버 상태를 새로 읽는다. 읽지 못하면 null */
+  async function readLatest() {
+    try {
+      await queryClient.cancelQueries({ queryKey: connectionKey });
+      return await queryClient.fetchQuery({ queryKey: connectionKey, queryFn: getCalendarConnection, staleTime: 0 });
+    } catch {
+      return null;
+    }
   }
 
   function show() {
@@ -157,6 +194,7 @@ export function useCalendarSubscription() {
         ({ authorizationUrl } = await startCalendarAuthorization());
       } catch (error) {
         popup.close();
+        if (endSessionIfExpired(error)) return;
         await failConnect(error);
         return;
       }
@@ -183,12 +221,21 @@ export function useCalendarSubscription() {
 
       try {
         const accepted = await connectCalendar({ code: callback.code, state: callback.state });
-        queryClient.setQueryData<CalendarConnection>(calendarKeys.connection(), (prev) =>
+        queryClient.setQueryData<CalendarConnection>(connectionKey, (prev) =>
           prev ? { ...prev, status: accepted.status, reconnected: accepted.reconnected, actions: NO_ACTIONS } : prev,
         );
         setOverlay(null);
-        if (!queryClient.getQueryData(calendarKeys.connection())) await refresh();
+        if (!queryClient.getQueryData(connectionKey)) await refresh();
       } catch (error) {
+        if (endSessionIfExpired(error)) return;
+        // 응답만 유실됐다면 서버에서는 이미 접수됐을 수 있다. 서버 상태가 말해 주면 실패로 치지 않는다
+        if (isUnconfirmed(error)) {
+          const latest = await readLatest();
+          if (latest?.status === 'PENDING' || latest?.status === 'CONNECTED') {
+            setOverlay(null);
+            return;
+          }
+        }
         await failConnect(error);
       }
     } finally {
@@ -196,39 +243,44 @@ export function useCalendarSubscription() {
     }
   }
 
-  /** 다시 읽은 상태가 연동 중이 아니면 방금 띄운 해제 오류 안내를 걷고 서버 상태를 보인다 */
-  async function reloadAfterDisconnect() {
-    const queryKey = calendarKeys.connection();
-    try {
-      // 해제가 끝나기 전에 보낸 조회의 응답을 받아 쓰지 않는다
-      await queryClient.cancelQueries({ queryKey });
-      const latest = await queryClient.fetchQuery({ queryKey, queryFn: getCalendarConnection, staleTime: 0 });
-      if (latest.status === 'CONNECTED') return;
-      setOverlay((prev) => (prev === 'disconnectError' || prev === 'disconnectUnconfirmed' ? null : prev));
-    } catch {
-      // 다시 읽지 못하면 안내를 그대로 둔다
-    }
-  }
-
   async function disconnect() {
+    if (deleting.current) return;
     deleting.current = true;
     setOverlay('disconnecting');
     try {
       const result = await disconnectCalendar();
-      queryClient.setQueryData<CalendarConnection>(calendarKeys.connection(), (prev) =>
-        prev ? { ...prev, status: result.status } : prev,
-      );
-      setOverlay(result.status === 'NOT_CONNECTED' && openRef.current ? 'disconnectedDone' : null);
+      if (result.status === 'NOT_CONNECTED') {
+        queryClient.setQueryData<CalendarConnection>(connectionKey, (prev) =>
+          prev ? { ...prev, status: result.status } : prev,
+        );
+        setOverlay(openRef.current ? 'disconnectedDone' : null);
+      } else {
+        // 응답은 status 만 준다. 이전 CONNECTED 의 actions 와 섞지 않고 전체 상태를 다시 읽을 때까지 가린다
+        setStale('loading');
+        setOverlay(null);
+      }
     } catch (error) {
-      const code = calendarErrorCode(error);
-      // 응답을 못 받았으면 서버에서는 해제가 끝났을 수 있다
-      if (code === 'CALENDAR_DISCONNECT_UNCONFIRMED' || !(error instanceof ApiError)) setOverlay('disconnectUnconfirmed');
-      else if (code === 'CALENDAR_OPERATION_IN_PROGRESS') setOverlay(null);
-      else setOverlay('disconnectError');
+      if (endSessionIfExpired(error)) {
+        setOverlay(null);
+      } else if (calendarErrorCode(error) === 'CALENDAR_OPERATION_IN_PROGRESS') {
+        setOverlay(null);
+      } else if (calendarErrorCode(error) === 'CALENDAR_DISCONNECT_UNCONFIRMED' || isUnconfirmed(error)) {
+        // 응답을 못 받았으면 서버에서는 해제가 끝났을 수 있다
+        setOverlay('disconnectUnconfirmed');
+      } else {
+        setOverlay('disconnectError');
+      }
     } finally {
       deleting.current = false;
-      await reloadAfterDisconnect();
+      disconnectSettledAt.current = Date.now();
+      if (!(await readLatest())) setStale((prev) => (prev ? 'failed' : prev));
     }
+  }
+
+  async function reload() {
+    if (stale) setStale('loading');
+    const result = await query.refetch();
+    if (result.isError) setStale((prev) => (prev ? 'failed' : prev));
   }
 
   /** 연동 실패 안내의 「다시 시도」: 서버를 부르지 않고 연동 전 화면으로 돌아간다 */
@@ -239,6 +291,7 @@ export function useCalendarSubscription() {
   let screen: CalendarScreen;
   if (overlay === 'retryConnect') screen = 'review';
   else if (overlay) screen = overlay;
+  else if (stale) screen = stale === 'failed' ? 'loadError' : 'loading';
   else if (connection) screen = SCREEN_OF_STATUS[connection.status];
   else screen = query.isError ? 'loadError' : 'loading';
 
@@ -257,6 +310,6 @@ export function useCalendarSubscription() {
     connect,
     disconnect,
     retryConnect,
-    reload: () => void query.refetch(),
+    reload: () => void reload(),
   };
 }

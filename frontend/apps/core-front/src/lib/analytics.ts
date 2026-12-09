@@ -157,7 +157,7 @@ export type AnalyticsEvent =
   | { name: 'Calendar Connect Failed'; props: { reason: 'cancelled' | 'denied' | 'error'; http_status?: number } }
   | {
       name: 'Calendar Event Add Clicked';
-      props: { surface: 'event'; event_id: number } | { surface: 'study_next_meeting'; study_id: number };
+      props: { surface: 'event'; event_id: string } | { surface: 'study_next_meeting'; study_id: string };
     }
 
   // ── My page ──────────────────────────────────────────────────────────────────

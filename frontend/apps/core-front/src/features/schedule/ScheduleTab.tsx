@@ -810,7 +810,7 @@ export function ScheduleTab({
               onClick={() =>
                 track({
                   name: 'Calendar Event Add Clicked',
-                  props: { surface: 'study_next_meeting', study_id: study.study_id },
+                  props: { surface: 'study_next_meeting', study_id: String(study.study_id) },
                 })
               }
             >
