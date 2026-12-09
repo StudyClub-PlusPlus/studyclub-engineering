@@ -43,6 +43,8 @@ export type ApplicationQuestion = {
   allowOther?: boolean;
   placeholder?: string;
   description?: string;
+  /** 클럽 기수 전용 — 이 질문의 답을 출석부 닉네임 옆에 보인다. 폼에 2개까지 고를 수 있다 (specs/club-cohort) */
+  showInRoster?: boolean;
 };
 
 export type StudyWeek = { label: L10n; title: L10n };

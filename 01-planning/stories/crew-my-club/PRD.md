@@ -93,7 +93,7 @@ flowchart LR
 
 #### 3-2 — 신청 답 열
 
-- **조건**: 신청 폼에 「명단에 보이기」 질문이 있을 때
+- **조건**: 신청 폼에 「출석부 표시」 질문이 있을 때
 - **내용**: 얼리버드 목표 시간
 
 #### 3-3 — 날짜 머리
@@ -126,7 +126,7 @@ flowchart LR
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | core-front 스터디 일정 — 클럽 기수면 탭 「출석 · 공지」, 첫 탭이 출석 판 | 스터디 탭만 | 프로토대로 — 판은 back-office-front 클럽 출석부(ST-043)와 같은 부품 |
-| BE | `GET /api/me/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 크루 조회 — 클럽 기수는 멤버 전원 · `date` · `rosterAnswer` |
+| BE | `GET /api/me/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 크루 조회 — 클럽 기수는 멤버 전원 · `date` · `rosterAnswers` |
 
 ---
 

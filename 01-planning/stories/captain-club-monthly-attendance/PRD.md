@@ -92,7 +92,7 @@ flowchart LR
 - **조건**: 클럽 기수(STUDY_PROGRAM.KIND = CLUB)
 - **내용**: 줄은 멤버, 열은 그 달의 날짜
 - **정책**: 참여 중단한 사람은 맨 아래
-- **데이터**: `GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswer`
+- **데이터**: `GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답)
 
 #### 3-1 — 닉네임
 
@@ -101,7 +101,7 @@ flowchart LR
 
 #### 3-2 — 신청 답 열
 
-- **조건**: 신청 폼에 「명단에 보이기」 질문이 있을 때
+- **조건**: 신청 폼에 「출석부 표시」 질문이 있을 때
 - **내용**: 그 질문의 답 — 얼리버드는 목표 시간. 인증 시각을 확인할 때 대조한다
 
 #### 3-3 — 날짜 머리
@@ -191,7 +191,7 @@ flowchart LR
 |---|---|---|---|
 | FE | back-office-front 스터디 상세 › 출석 탭 — 클럽 기수면 날짜 판 | 회차 출석부만 | 프로토대로 만든다 — 판은 core-front 출석 판(ST-044)과 같은 부품으로 |
 | FE | core-front 스터디 일정(클럽) › 출석 — 캡틴이면 같은 편집 판 | 없음 | 프로토대로 — 저장은 같은 `POST /api/admin/studies/{studyId}/attendances` |
-| BE | `GET · POST /api/admin/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 클럽 차이 — 회차 `date` · `rosterAnswer` · 오늘 뒤 400 |
+| BE | `GET · POST /api/admin/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 클럽 차이 — 회차 `date` · `rosterAnswers` · 오늘 뒤 400 |
 | BE | 같은 API 의 `undoWithdrawals[]` (참여 중단 취소) | 스펙작성중 | 추가 |
 | BE | 클럽 회차를 회차 상태 판정(`MISSED`) · 회차 알림에서 빼기 | 스펙작성중 | 추가 |
 
