@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { zoneName, Badge, Button, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
+import { zoneName, Badge, Button, ButtonLink, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
+import { ArrowLeft, CalendarDays, CalendarPlus, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
 
 import { getUser } from '@/features/auth/auth';
 import {
@@ -20,6 +20,7 @@ import {
 import { TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@/features/events/answers';
 import { eventChannels } from '@/features/events/channels';
 import { formatScheduleTime } from '@/features/events/format';
+import { eventGoogleCalendarUrl } from '@/features/events/google-calendar';
 import {
   applyBlockedMessage,
   CHANNEL_LABEL,
@@ -73,8 +74,15 @@ export function EventDetailView({
   const idempotencyRef = useRef<string | null>(null);
   const receiptRef = useRef<HTMLHeadingElement>(null);
   const [focusReceipt, setFocusReceipt] = useState(0);
+  // 서버 렌더에는 주소창이 없다. 마운트 뒤에 읽어 캘린더 링크 설명에 넣는다
+  const [pageUrl, setPageUrl] = useState('');
+  useEffect(() => setPageUrl(window.location.origin + window.location.pathname), []);
 
   const myRegistration = event.myRegistration;
+  const calendarUrl =
+    myRegistration?.canAddToCalendar && pageUrl
+      ? eventGoogleCalendarUrl(event, myRegistration, locale, pageUrl)
+      : null;
   const onlineGuidance =
     myRegistration?.status === 'CONFIRMED' && myRegistration.channel === 'ONLINE'
       ? myRegistration.onlineLinkVisible && myRegistration.onlineUrl
@@ -386,11 +394,27 @@ export function EventDetailView({
 
           {myRegistration && (
             <section aria-live='polite' className='card p-5 sm:p-6'>
-              <div className='mb-3 flex items-center gap-2 text-brand'>
-                {myRegistration.status === 'CONFIRMED' ? <CheckCircle2 size={19} /> : <Clock3 size={19} />}
-                <h2 ref={receiptRef} tabIndex={-1} className='type-title-sm'>
-                  {locale === 'ko' ? '내 신청 내역' : 'My application'}
-                </h2>
+              <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex items-center gap-2 text-brand'>
+                  {myRegistration.status === 'CONFIRMED' ? <CheckCircle2 size={19} /> : <Clock3 size={19} />}
+                  <h2 ref={receiptRef} tabIndex={-1} className='type-title-sm'>
+                    {locale === 'ko' ? '내 신청 내역' : 'My application'}
+                  </h2>
+                </div>
+                {calendarUrl && (
+                  <ButtonLink
+                    external
+                    variant='secondary'
+                    size='sm'
+                    leadingIcon={<CalendarPlus />}
+                    href={calendarUrl}
+                    onClick={() =>
+                      track({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: String(event.eventId) } })
+                    }
+                  >
+                    {locale === 'ko' ? '구글 캘린더에 추가' : 'Add to Google Calendar'}
+                  </ButtonLink>
+                )}
               </div>
               <Badge tone={registrationTone(myRegistration.status)} dot>
                 {REGISTRATION_STATUS_LABEL[myRegistration.status]?.[locale]}

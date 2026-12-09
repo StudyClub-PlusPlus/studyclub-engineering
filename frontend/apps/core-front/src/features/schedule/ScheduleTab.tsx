@@ -787,6 +787,12 @@ export function ScheduleTab({
                 start: new Date(nextMeeting.scheduledAt!),
                 details: meetingData?.study.discordChannelUrl,
               })}
+              onClick={() =>
+                track({
+                  name: 'Calendar Event Add Clicked',
+                  props: { surface: 'study_next_meeting', study_id: String(study.study_id) },
+                })
+              }
             >
               다음 회차 구글 캘린더에 추가
             </ButtonLink>

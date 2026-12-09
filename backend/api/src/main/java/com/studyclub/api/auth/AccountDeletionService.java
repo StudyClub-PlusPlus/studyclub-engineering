@@ -2,6 +2,8 @@ package com.studyclub.api.auth;
 
 import com.studyclub.api.analytics.AnalyticsPrivacyService;
 import com.studyclub.api.audit.AdminAuditRecorder;
+import com.studyclub.api.calendar.GoogleCalendarOAuthClient;
+import com.studyclub.api.calendar.TokenCipher;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
@@ -21,6 +23,9 @@ import com.studyclub.domain.application.StudyApplication;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.audit.AdminAuditLog;
 import com.studyclub.domain.bookmark.StudyBookmarkRepository;
+import com.studyclub.domain.calendar.CalendarConnection;
+import com.studyclub.domain.calendar.CalendarConnectionRepository;
+import com.studyclub.domain.calendar.CalendarEventLinkRepository;
 import com.studyclub.domain.event.ClubEventRepository;
 import com.studyclub.domain.event.registration.ClubEventRegistrationRepository;
 import com.studyclub.domain.feedback.FeedbackImageRepository;
@@ -53,6 +58,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -107,6 +114,10 @@ public class AccountDeletionService {
     private final AnalyticsPrivacyService analyticsPrivacy;
     private final ClubEventRepository clubEventRepository;
     private final ClubEventRegistrationRepository clubEventRegistrationRepository;
+    private final CalendarConnectionRepository calendarConnectionRepository;
+    private final CalendarEventLinkRepository calendarEventLinkRepository;
+    private final TokenCipher tokenCipher;
+    private final GoogleCalendarOAuthClient googleCalendarOAuthClient;
 
     @Transactional
     public void deleteAccount(Long accountId, LeaveReason reason) {
@@ -132,6 +143,8 @@ public class AccountDeletionService {
         // 취소한다. 외부 호출 동안 CLUB_EVENT 행 잠금을 잡고 있으면 같은 행사의 다른 회원 신청이 기다린다. 계정 잠금이 이미 앞에 있어
         // 잠금 순서(계정 → 행사)는 그대로다 (specs/event-registration/spec.md 「탈퇴할 때」, P3, PR #516 리뷰).
         cancelEventRegistrations(accountId);
+
+        deleteCalendarConnection(accountId);
 
         // 로그인 수단 파기 — 이 삭제가 빠지면 재가입 시 UNIQUE(ISSUER, PROVIDER_ACCOUNT_ID) 에 걸린다.
         accountIdentityRepository.deleteByAccountId(accountId);
@@ -336,5 +349,49 @@ public class AccountDeletionService {
                 notification.cancel();
             }
         }
+    }
+
+    // 구글 토큰 폐기는 외부 호출이라 커밋 뒤에 한다 — 기다리는 동안 계정 · 행사 잠금을 잡지 않고, 롤백된 탈퇴가 토큰만 폐기하지 않게.
+    // 복호화 · 폐기가 실패해도 탈퇴는 계속한다 (specs/calendar §동기화 규칙 「탈퇴」, specs/user-leave/spec.md)
+    // 잠금 순서: 계정 → 행사 → 캘린더 연동. 동기화 쪽은 계정 · 행사를 잠그지 않아 교착이 없다
+    private void deleteCalendarConnection(Long accountId) {
+        calendarConnectionRepository
+                .findByAccountIdForUpdate(accountId)
+                .ifPresent(
+                        connection -> {
+                            String refreshToken = readCalendarToken(connection);
+                            calendarEventLinkRepository.deleteByCalendarConnectionId(
+                                    connection.getId());
+                            calendarConnectionRepository.delete(connection);
+                            if (refreshToken != null) {
+                                revokeCalendarTokenAfterCommit(refreshToken);
+                            }
+                        });
+    }
+
+    private String readCalendarToken(CalendarConnection connection) {
+        if (connection.getRefreshTokenEnc() == null || !tokenCipher.isConfigured()) {
+            return null;
+        }
+        try {
+            return tokenCipher.decrypt(connection.getRefreshTokenEnc());
+        } catch (RuntimeException e) {
+            log.warn("탈퇴: 캘린더 토큰을 복호화하지 못해 폐기를 건너뛴다 connectionId={}", connection.getId());
+            return null;
+        }
+    }
+
+    private void revokeCalendarTokenAfterCommit(String refreshToken) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            googleCalendarOAuthClient.revokeWithinTimeout(refreshToken);
+                        } catch (RuntimeException e) {
+                            log.warn("탈퇴: 캘린더 토큰 폐기 실패 ({})", e.getClass().getSimpleName());
+                        }
+                    }
+                });
     }
 }

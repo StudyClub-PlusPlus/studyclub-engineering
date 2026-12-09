@@ -37,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -48,6 +49,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
+@Import(MeetingChangedCapture.class)
 class StudyMeetingIntegrationTest {
 
     private static final Long LEADER_ID = 5101L;
@@ -72,6 +74,7 @@ class StudyMeetingIntegrationTest {
     @Autowired StudyMeetingRepository studyMeetingRepo;
     @Autowired StudyParticipantRepository studyParticipantRepo;
     @Autowired StudyAttendanceRepository studyAttendanceRepo;
+    @Autowired MeetingChangedCapture.Received meetingChanged;
 
     private Study study;
     private StudyGroup group;
@@ -949,6 +952,10 @@ class StudyMeetingIntegrationTest {
                                 List.of(futureMeeting.getId(), another.getId())))
                 .isEmpty();
         assertThat(studyMeetingRepo.findById(pastMeeting.getId())).isPresent();
+        // 사이트에서 지운 사람이 행위자다 — 0 같은 가짜 계정 번호를 싣지 않는다
+        assertThat(meetingChanged.forGroup(group.getId()))
+                .extracting(e -> e.meta().actorId())
+                .containsExactly(String.valueOf(LEADER_ID));
     }
 
     @Test

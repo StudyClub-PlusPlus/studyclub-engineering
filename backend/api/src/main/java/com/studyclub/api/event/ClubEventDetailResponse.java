@@ -62,5 +62,6 @@ public record ClubEventDetailResponse(
             boolean canCancel,
             SelfCancelBlockedReason cancelBlockedReason,
             boolean onlineLinkVisible,
-            String onlineUrl) {}
+            String onlineUrl,
+            boolean canAddToCalendar) {}
 }
