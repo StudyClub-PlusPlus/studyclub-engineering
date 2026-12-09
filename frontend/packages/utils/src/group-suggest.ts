@@ -87,11 +87,23 @@ export type ExistingGroup = GroupSlot & {
 export type UnscheduledGroup = {
   id: string;
   title: string;
+  /** 시각 없이 정해 둔 요일 — 편성 계산에는 쓰지 않는다. 편성안이 시간을 고르면 바뀌므로 적용 확인에 알린다 */
+  presetDays?: PresetDays;
   /** 이 반의 참여 중 크루 — 편성 대상이 아니다. 크루가 없는 반은 넣지 않는다 */
   members: readonly SuggestCrew[];
   /** 그중 네비게이터 닉네임 — 화면 표시와 반당 최대 인원 계산에만 쓴다 */
   navigators?: string[];
 };
+
+/** 일정 탭에서 시각 없이 정해 둔 요일(0 = 월)과 그 반 시간대 */
+export type PresetDays = { days: readonly number[]; zone: string };
+
+/** 편성안이 고른 반별 스터디 시간이 정해 둔 요일을 지우는가 — 요일이나 시간대가 다르면 적용 확인에 알린다 */
+export function replacesPresetDays(preset: PresetDays | undefined, slot: GroupSlot): boolean {
+  if (!preset || preset.days.length === 0) return false;
+  const key = (days: readonly number[]) => [...days].sort((a, b) => a - b).join(',');
+  return preset.zone !== slot.zone || key(preset.days) !== key(slot.days);
+}
 
 export type UnassignedReason = 'noDays' | 'noGroup';
 
@@ -259,7 +271,7 @@ export type SuggestGroupsInput = {
   count: number | 'auto';
   now?: Date;
   /** 시각이 정해지지 않은 기본반 — 있으면 7단계에서 새 반 하나를 맡는다 */
-  unscheduledDefault?: { id: string; title: string };
+  unscheduledDefault?: { id: string; title: string; presetDays?: PresetDays };
   /** 반별 스터디 시간이 없고 크루가 있는 기존 반 — 1-1단계에서 시간을 고르고, 반 개수에 든다 */
   unscheduledExisting?: readonly UnscheduledGroup[];
 };

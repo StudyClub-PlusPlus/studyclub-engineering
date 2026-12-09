@@ -31,6 +31,7 @@ import {
   availableDaysText,
   groupZones,
   type ExistingGroup,
+  type PresetDays,
   type SuggestCrew,
   type UnscheduledGroup,
 } from '@studyclub/utils';
@@ -175,6 +176,11 @@ export function CrewTab({
           ? []
           : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
     }));
+  /** 일정 탭에서 시각 없이 정해 둔 요일 — 편성안이 시간을 고르면 바뀌므로 적용 확인에 알린다 */
+  const presetOf = (cls: StudyClass): { presetDays?: PresetDays } =>
+    cls.rule.weekdays.length > 0
+      ? { presetDays: { days: cls.rule.weekdays.map(toMonFirst).sort((a, b) => a - b), zone: cls.rule.tz } }
+      : {};
   // 반별 스터디 시간이 없는 다른 반 — 「반 추가」로 손수 나눈 반. 크루가 있으면 그 크루는 두고 편성안이 시간을 고른다
   const unscheduledClasses = classes.filter(
     (cls) => cls.id !== defaultClass?.id && !(hasSchedule(cls) && cls.rule.time),
@@ -186,6 +192,7 @@ export function CrewTab({
       {
         id: cls.id,
         title: classLabel(cls),
+        ...presetOf(cls),
         members: members.map(toSuggestCrew),
         navigators: members.filter((c) => navigators.includes(c.id)).map((c) => c.name),
       },
@@ -197,7 +204,12 @@ export function CrewTab({
   // 시각이 없는 기본반은 후보 반이 아니다 — 편성안이 반 하나를 맡겨 시각을 정한다
   const unscheduledDefault =
     defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
-      ? { id: defaultClass.id, title: classLabel(defaultClass), meetingCount: defaultMeetingCount }
+      ? {
+          id: defaultClass.id,
+          title: classLabel(defaultClass),
+          meetingCount: defaultMeetingCount,
+          ...presetOf(defaultClass),
+        }
       : undefined;
   const suggestZones = groupZones(
     recruitment ?? { mode: 'unset', zones: [] },

@@ -21,6 +21,7 @@ import {
   meetsRecommendLimits,
   recommendedAfterEdit,
   recommendedPlan,
+  replacesPresetDays,
   suggestGroupsByCount,
   summarizeSuggestion,
   withEditedPlan,
@@ -28,6 +29,7 @@ import {
   type DraftGroup,
   type ExistingGroup,
   type GroupSuggestion,
+  type PresetDays,
   type SuggestCrew,
   type UnassignedReason,
   type UnscheduledGroup,
@@ -111,7 +113,7 @@ export function ClassSuggestDialog({
   /** 반 시간대 후보 */
   zones: string[];
   /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다. `meetingCount` 는 그 반에 이미 있는 회차 수 */
-  unscheduledDefault?: { id: string; title: string; meetingCount: number };
+  unscheduledDefault?: { id: string; title: string; meetingCount: number; presetDays?: PresetDays };
   /** 반별 스터디 시간이 없고 크루가 있는 다른 반 — 그 크루는 두고 편성안이 시간을 고른다 */
   unscheduledExisting?: UnscheduledGroup[];
   /** 시간도 크루도 없는 반의 이름 — 편성에 쓰지 않는다 */
@@ -176,6 +178,14 @@ export function ClassSuggestDialog({
   const moved = targets.filter((c) => draft.placement[c.id] && draft.placement[c.id] !== defaultClass?.key).length;
   // 시간이 없던 기존 반 중 편성안이 그 반 크루로 시간을 고른 반 — 적용하면 그 반에 시간을 저장한다
   const timedManual = draft.groups.filter((cls) => cls.unscheduled && cls.setsSchedule);
+  // 일정 탭에서 시각 없이 정해 둔 요일이 편성안 시간으로 바뀌는 반 — 적용하면 그 요일이 지워지므로 적용 확인에 알린다
+  const replacedPresets = [
+    ...(defaultSlot ? [{ cls: defaultSlot, preset: unscheduledDefault?.presetDays }] : []),
+    ...timedManual.map((cls) => ({
+      cls,
+      preset: unscheduledExisting.find((u) => u.id === cls.existingId)?.presetDays,
+    })),
+  ].flatMap(({ cls, preset }) => (preset && replacesPresetDays(preset, cls) ? [{ cls, preset }] : []));
   /** 손으로 나눈 반의 크루(편성 대상 아님) */
   const manualMembers = (cls: DraftGroup) => unscheduledExisting.find((u) => u.id === cls.existingId)?.members ?? [];
 
@@ -730,6 +740,12 @@ export function ClassSuggestDialog({
             {unplaced.length > 0 && (
               <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
             )}
+            {replacedPresets.map(({ cls, preset }) => (
+              <li key={`preset-${cls.key}`} className='type-body-sm text-fg-muted'>
+                {nameOf(cls)}에 정해 둔 요일(매주 {preset.days.map(dayLabel).join(' · ')} {zoneSymbol(preset.zone)})은
+                편성안 시간으로 바뀝니다.
+              </li>
+            ))}
             {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
               <li className='type-body-sm text-fg-muted'>
                 {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
