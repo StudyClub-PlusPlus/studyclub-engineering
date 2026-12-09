@@ -9,6 +9,9 @@ import { fakeServer } from '@/features/schedule/fake-server';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
+/** 반별 스터디 시간을 정하지 않은 반 */
+const NO_SCHEDULE = { daysOfWeek: [], startTime: null, timezone: 'Asia/Seoul' };
+
 const detail = {
   id: 107,
   title: 'DDIA 2판',
@@ -35,7 +38,7 @@ const participants: ParticipantsResponse = {
   participantCount: 2,
   recruitmentCapacity: null,
   ownerCaptain: null,
-  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false }],
+  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE }],
   participants: [
     participant(1, '김크루', 'ACTIVE'),
     participant(2, '이크루', 'ACTIVE'),
@@ -347,8 +350,8 @@ describe('일정 탭', () => {
     const twoGroups: ParticipantsResponse = {
       ...participants,
       groups: [
-        { groupId: 1, name: '목요일반', isDefault: true, canDelete: false },
-        { groupId: 2, name: '금요일반', isDefault: false, canDelete: false },
+        { groupId: 1, name: '목요일반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+        { groupId: 2, name: '금요일반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
       ],
       participants: [participant(1, '김크루', 'ACTIVE'), { ...participant(2, '이크루', 'ACTIVE'), groupId: 2 }],
     };

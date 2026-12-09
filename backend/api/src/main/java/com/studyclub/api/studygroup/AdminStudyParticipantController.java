@@ -47,7 +47,8 @@ public class AdminStudyParticipantController {
             summary = "역할·반 한 번에 바꾸기",
             description =
                     "ADMIN만 호출 가능. 신청자 탭 「저장」. all-or-nothing 트랜잭션."
-                            + " 반 이동 시 옛 반 예정 회차 발표자 칸 비우기 + 새 반 예정 회차 ABSENT 생성.")
+                            + " 반 이동 시 옛 반 예정 회차 발표자 칸 비우기 + 새 반 예정 회차 ABSENT 생성."
+                            + " 반마다 네비게이터는 2명까지 — 넘으면 409 NAVIGATOR_LIMIT_EXCEEDED.")
     @PatchMapping
     public BulkUpdateParticipantResponse bulkUpdate(
             @PathVariable Long studyId,

@@ -2,13 +2,13 @@
 상태: 결정됨
 물어볼 사람: 기획
 반영:
-  - 01-planning/stories/captain-suggest-classes/PRD.md — 됨 (이 브랜치)
-  - 01-planning/stories/captain-assign-classes/PRD.md — 됨 (이 브랜치)
-  - playground 신청자 탭 참여 가능 시간 표 · 반 편성안 프로토 — 됨 (이 브랜치)
-  - "@studyclub/utils 가능 시간 규칙 — 됨 (이 브랜치, 백오피스는 아직 넘기지 않음)"
-  - specs/study-group/spec.md 참여 명단 반별 스터디 시간 필드 — 스펙작성중 (이 브랜치)
-  - back-office-front 신청자 탭 참여 가능 시간 표 · 반 편성안 — 안 됨 (R2)
-  - 백엔드 참여 명단 `groups[]` 반별 스터디 시간 — 안 됨 (R2)
+  - 01-planning/stories/captain-suggest-classes/PRD.md — 됨 (#582)
+  - 01-planning/stories/captain-assign-classes/PRD.md — 됨 (#582)
+  - playground 신청자 탭 참여 가능 시간 표 · 반 편성안 프로토 — 됨 (#582)
+  - "@studyclub/utils 가능 시간 규칙 · 편성 계산 suggestGroups — 됨 (#582 · ST-046 구현 PR)"
+  - specs/study-group/spec.md 참여 명단 반별 스터디 시간 필드 — 구현완료 (ST-046 구현 PR)
+  - back-office-front 신청자 탭 참여 가능 시간 표 · 반 편성안 — 됨 (ST-046 구현 PR)
+  - 백엔드 참여 명단 `groups[]` 반별 스터디 시간 — 됨 (ST-046 구현 PR)
 ---
 
 # 참여 가능 요일은 「평일 저녁 · 주말 종일」로 본다: 참여 가능 시간 표와 반 편성안이 같은 가정을 쓴다
@@ -43,5 +43,5 @@
 ## 그래서 나는 뭘 해야 하나
 
 - **기획**: 직장인 가정이 맞지 않는 크루(학생, 교대 근무 등)는 캡틴이 편성안에서 다른 반으로 옮깁니다. 스터디마다 다른 가정이 필요해지면 알려 주세요.
-- **개발 (R2)**: back-office-front `AvailabilitySection`이 `availabilityOverlap`에 `WORKDAY_EVENING_WINDOW`를 넘기고 「?」 설명 문구를 바꿉니다. 반 편성 계산은 `suggestGroups`로 `@studyclub/utils`에 둡니다. 프로토 구현은 `frontend/apps/playground/src/proto/console/lib/class-suggest.ts`입니다.
+- **개발 (R2)**: back-office-front `AvailabilitySection`이 `availabilityOverlap`에 `WORKDAY_EVENING_WINDOW`를 넘기고 「?」 설명 문구를 바꿉니다. 반 편성 계산은 `suggestGroups`로 `@studyclub/utils`에 둡니다(`frontend/packages/utils/src/group-suggest.ts`, 2026-12-08 구현). playground 프로토도 이 함수를 씁니다.
 - **캡틴**: 참여 가능 시간 표에서 평일 낮 칸이 비어 보이는 것은 이 가정 때문입니다. 표 제목 옆 「?」 설명에 적혀 있습니다.
