@@ -1,14 +1,16 @@
 import {
   WEEKDAY_KEYS,
   type ExistingGroup,
+  type PresetDays,
   type SuggestCrew,
   type UnscheduledGroup,
   type WeekdayKey,
 } from '@studyclub/utils';
 
-import { editGroup, saveGroupAssignments } from '@/features/participants/repository';
+import { deleteGroup, editGroup, saveGroupAssignments } from '@/features/participants/repository';
 import type { GroupChange, Participant, ParticipantsResponse, StudyGroup } from '@/features/participants/types';
 import scheduleRepository from '@/features/schedule/repository';
+import { ApiError } from '@/lib/http';
 
 /**
  * 반 편성안 (captain-suggest-classes PRD) — 명단을 편성 계산(`suggestGroups`)의 입력으로 옮기고, 고친 편성안을 서버에 적용한다.
@@ -21,6 +23,12 @@ export const hasGroupSchedule = (g: Pick<StudyGroup, 'daysOfWeek' | 'startTime'>
 
 const dayIndexes = (days: readonly string[]) =>
   days.map((d) => WEEKDAY_KEYS.indexOf(d as WeekdayKey)).filter((i) => i >= 0);
+
+/** 일정 탭에서 시각 없이 정해 둔 요일 — 편성안이 시간을 고르면 바뀌므로 적용 확인에 알린다 */
+const presetOf = (g: StudyGroup): { presetDays?: PresetDays } =>
+  g.daysOfWeek.length > 0
+    ? { presetDays: { days: dayIndexes(g.daysOfWeek).sort((a, b) => a - b), zone: g.timezone } }
+    : {};
 
 /** 명단 → 편성 계산 입력. 편성 대상은 기본반에 있고 참여 중(ACTIVE)인 크루다 */
 export function suggestInput(data: ParticipantsResponse) {
@@ -57,6 +65,7 @@ export function suggestInput(data: ParticipantsResponse) {
       {
         id: String(g.groupId),
         title: g.name,
+        ...presetOf(g),
         members: members.map(toCrew),
         navigators: members.filter((p) => p.participantRole === 'LEADER').map((p) => p.nickname),
       },
@@ -74,7 +83,7 @@ export function suggestInput(data: ParticipantsResponse) {
     /** 시각이 정해지지 않은 기본반 — 편성안의 반 하나를 맡는다 */
     unscheduledDefault:
       defaultGroup && !hasGroupSchedule(defaultGroup)
-        ? { id: String(defaultGroup.groupId), title: defaultGroup.name }
+        ? { id: String(defaultGroup.groupId), title: defaultGroup.name, ...presetOf(defaultGroup) }
         : undefined,
   };
 }
@@ -126,7 +135,7 @@ export const emptyProgress = (): ApplyProgress => ({ created: {}, timed: {} });
 /** 어느 단계에서 멈췄나 — 화면이 단계마다 다른 안내를 보인다 */
 export class SuggestApplyError extends Error {
   constructor(
-    readonly stage: 'create' | 'time' | 'assign',
+    readonly stage: 'remove' | 'create' | 'time' | 'assign',
     readonly cause: unknown,
     /** 반 만들기에서 멈췄으면 그 새 반 key */
     readonly key?: string,
@@ -138,6 +147,22 @@ export class SuggestApplyError extends Error {
 
 const DEFAULT_KEY = 'default';
 const slotSignature = (slot: SuggestSlot) => `${slot.days.join(',')}|${slot.time}|${slot.zone}`;
+
+/**
+ * 시간 저장 전에 멈춘 새 반을 지운다 — 명단을 다시 받기 전에 부른다. 다시 받으면 크루도 시간도 없는 반이라 편성에 쓰이지 않고 남는다.
+ * 시간을 저장한 반은 다시 받으면 후보 반이 되므로 둔다. 못 지우면 그대로 둔다(반 목록에서 지울 수 있다)
+ */
+export async function removeUntimedGroups(studyId: number, progress: ApplyProgress): Promise<void> {
+  for (const [key, made] of Object.entries(progress.created)) {
+    if (progress.timed[key]) continue;
+    try {
+      await deleteGroup(studyId, made.groupId);
+      delete progress.created[key];
+    } catch {
+      // 명단 다시 받기를 막지 않는다
+    }
+  }
+}
 
 /** 반별 스터디 시간 저장 — 이미 깔린 회차는 옮기지 않는다(일정 탭과 달리 묻지 않는다) */
 function saveSlot(studyId: number, groupId: number, slot: SuggestSlot) {
@@ -153,6 +178,7 @@ function saveSlot(studyId: number, groupId: number, slot: SuggestSlot) {
  * 적용 — 새 반마다 만들기 → 반별 스터디 시간 저장, 시각을 새로 받는 기본반 · 시간이 없던 기존 반은 시간 저장만, 그다음 크루 이동 ·
  * 네비게이터 지정 한 번.
  * `progress` 에 해낸 단계를 적어 둔다. 실패한 뒤 다시 부르면 만든 반을 다시 만들지 않고 이어서 진행한다.
+ * 멈춘 뒤 편성안에서 크루를 모두 빼 이번 안에 없는 새 반은 먼저 지운다 — 배정 전이라 크루 · 출석 기록이 없어 지울 수 있다.
  */
 export async function applySuggestPlan(
   studyId: number,
@@ -160,6 +186,18 @@ export async function applySuggestPlan(
   defaultGroupId: number | undefined,
   progress: ApplyProgress,
 ): Promise<void> {
+  const planned = new Set(plan.newGroups.map((g) => g.key));
+  for (const [key, made] of Object.entries(progress.created)) {
+    if (planned.has(key)) continue;
+    try {
+      await deleteGroup(studyId, made.groupId);
+    } catch (error) {
+      // 404 — 지난번 삭제가 서버에 반영된 뒤 응답만 놓쳤다
+      if (!(error instanceof ApiError && error.status === 404)) throw new SuggestApplyError('remove', error);
+    }
+    delete progress.created[key];
+    delete progress.timed[key];
+  }
   for (const group of plan.newGroups) {
     let made = progress.created[group.key];
     try {

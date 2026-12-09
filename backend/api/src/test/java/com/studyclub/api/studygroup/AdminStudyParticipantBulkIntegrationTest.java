@@ -916,6 +916,68 @@ class AdminStudyParticipantBulkIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 네비게이터가 3명인 반에서 한 명을 내리고 한 명을 올리면 바뀐 뒤 인원이 늘지 않아 통과한다")
+    void swapNavigatorInOverLimitGroup() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        saveCrew(CREW3_ID, group, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+        StudyParticipant crew4 =
+                saveCrew(CREW4_ID, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew1.getId(),
+                                                "participantRole",
+                                                "MEMBER"),
+                                        Map.of(
+                                                "participantId",
+                                                crew4.getId(),
+                                                "participantRole",
+                                                "LEADER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyParticipantRepo.findById(crew1.getId()).orElseThrow().getParticipantRole())
+                .isEqualTo(ParticipantRole.MEMBER);
+        assertThat(studyParticipantRepo.findById(crew4.getId()).orElseThrow().getParticipantRole())
+                .isEqualTo(ParticipantRole.LEADER);
+    }
+
+    @Test
+    @DisplayName("실패 - 네비게이터가 3명인 반에 한 명을 더 올리면 바뀐 뒤 인원이 늘어 409 NAVIGATOR_LIMIT_EXCEEDED")
+    void addNavigatorToOverLimitGroupRejected() {
+        makeLeader(crew1);
+        makeLeader(crew2);
+        saveCrew(CREW3_ID, group, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
+        StudyParticipant crew4 =
+                saveCrew(CREW4_ID, group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew4.getId(),
+                                                "participantRole",
+                                                "LEADER"))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().get("errorCode")).isEqualTo("NAVIGATOR_LIMIT_EXCEEDED");
+        assertThat(studyParticipantRepo.findById(crew4.getId()).orElseThrow().getParticipantRole())
+                .isEqualTo(ParticipantRole.MEMBER);
+    }
+
+    @Test
     @DisplayName("성공 - 네비게이터를 크루로 바꾸며 넘쳐 있던 반으로 옮기면 그 반을 세지 않는다")
     void demotedNavigatorMovingIntoOverLimitGroupAllowed() {
         makeLeader(crew1);

@@ -21,6 +21,7 @@ import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -214,8 +215,9 @@ public class AdminStudyParticipantService {
 
     /**
      * 반마다 네비게이터는 {@value #NAVIGATORS_PER_GROUP}명까지 — 이번 요청으로 LEADER 가 새로 들어가는 반(역할을 LEADER 로 바꾸거나
-     * LEADER 가 옮겨 오는 반)만 센다. 원래 넘어 있던 반의 다른 변경은 막지 않는다 (스펙 서버 동작 4). 분반을 잠근 뒤라 같은 반에 네비게이터를 동시에
-     * 지정하는 두 요청이 둘 다 통과하지 않는다.
+     * LEADER 가 옮겨 오는 반)만 센다. 원래 넘어 있던 반의 다른 변경은 막지 않는다 (스펙 서버 동작 4). 그런 반은 바뀐 뒤 인원이 바뀌기 전보다 늘 때만
+     * 막는다 — 3명인 반에서 한 명을 내리고 한 명을 올리는 맞바꾸기는 통과한다. 분반을 잠근 뒤라 같은 반에 네비게이터를 동시에 지정하는 두 요청이 둘 다 통과하지
+     * 않는다.
      */
     private void assertNavigatorLimit(
             Long studyId,
@@ -245,9 +247,14 @@ public class AdminStudyParticipantService {
             return;
         }
         Map<Long, List<Long>> leaders = new TreeMap<>();
+        Map<Long, Integer> leadersBefore = new HashMap<>();
         for (StudyParticipant p :
                 studyParticipantRepository.findByStudyIdAndStatusIn(
                         studyId, List.of(ParticipantStatus.ACTIVE))) {
+            if (p.getParticipantRole() == ParticipantRole.LEADER
+                    && entered.contains(p.getStudyGroupId())) {
+                leadersBefore.merge(p.getStudyGroupId(), 1, Integer::sum);
+            }
             var c = changeOf.get(p.getId());
             Long groupAfter = groupAfter(p, c);
             if (roleAfter(p, c) == ParticipantRole.LEADER && entered.contains(groupAfter)) {
@@ -255,7 +262,8 @@ public class AdminStudyParticipantService {
             }
         }
         for (var e : leaders.entrySet()) {
-            if (e.getValue().size() > NAVIGATORS_PER_GROUP) {
+            int after = e.getValue().size();
+            if (after > NAVIGATORS_PER_GROUP && after > leadersBefore.getOrDefault(e.getKey(), 0)) {
                 // 화면이 participantId 마다 그 줄을 짚는다
                 String ids =
                         e.getValue().stream()

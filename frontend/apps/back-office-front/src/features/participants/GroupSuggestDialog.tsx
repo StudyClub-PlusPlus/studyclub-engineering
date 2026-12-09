@@ -21,6 +21,7 @@ import {
   meetsRecommendLimits,
   recommendedAfterEdit,
   recommendedPlan,
+  replacesPresetDays,
   suggestGroupsByCount,
   summarizeSuggestion,
   withEditedPlan,
@@ -39,6 +40,7 @@ import {
   SuggestApplyError,
   applySuggestPlan,
   emptyProgress,
+  removeUntimedGroups,
   suggestInput,
   type SuggestPlan,
 } from '@/features/participants/group-suggest';
@@ -65,6 +67,8 @@ const FIT_LABEL = {
 
 const FAIL_PARTIAL =
   '적용하지 못했습니다. 만든 반은 반 목록에 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.';
+const FAIL_TIMED =
+  '적용하지 못했습니다. 저장한 반별 스터디 시간은 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.';
 const FAIL_ROSTER = '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만들어 주세요.';
 const FAIL_OTHER = '적용하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
@@ -148,6 +152,8 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
       const seq = ++loadSeq.current;
       setLoadState('loading');
       try {
+        // 적용이 멈춘 뒤 다시 받으면 — 시간 저장 전에 멈춘 새 반은 크루도 시간도 없이 남으므로 먼저 지운다
+        await removeUntimedGroups(studyId, progress.current);
         const [data, detail] = await Promise.all([
           client.fetchQuery({
             queryKey: participantKeys.list(studyId),
@@ -256,6 +262,11 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   const moved = targets.filter((c) => placement[c.id] && placement[c.id] !== defaultGroup?.key).length;
   // 시간이 없던 기존 반 중 편성안이 그 반 크루로 시간을 고른 반 — 적용하면 그 반에 시간을 저장한다
   const timedManual = groups.filter((g) => g.unscheduled && g.setsSchedule);
+  // 일정 탭에서 시각 없이 정해 둔 요일이 편성안 시간으로 바뀌는 반 — 적용하면 그 요일이 지워지므로 적용 확인에 알린다
+  const replacedPresets = [
+    ...(defaultSlot ? [{ g: defaultSlot, preset: snap?.input.unscheduledDefault?.presetDays }] : []),
+    ...timedManual.map((g) => ({ g, preset: unscheduledInput.find((u) => u.id === g.existingId)?.presetDays })),
+  ].flatMap(({ g, preset }) => (preset && replacesPresetDays(preset, g) ? [{ g, preset }] : []));
   /** 손으로 나눈 반의 크루(편성 대상 아님) */
   const manualMembers = (g: DraftGroup) => unscheduledInput.find((u) => u.id === g.existingId)?.members ?? [];
 
@@ -465,7 +476,15 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
             setFocusTarget({ kind: 'invalid', n: Date.now() });
             return;
           }
-          if (stage !== 'assign') setFailure(FAIL_PARTIAL);
+          // 멈추기 전까지 해낸 단계에 맞춰 알린다 — 만든 반이 없으면 「만든 반은 남아 있습니다」라고 하지 않는다
+          if (stage !== 'assign')
+            setFailure(
+              Object.keys(progress.current.created).length > 0
+                ? FAIL_PARTIAL
+                : Object.keys(progress.current.timed).length > 0
+                  ? FAIL_TIMED
+                  : FAIL_OTHER,
+            );
           else if (
             cause instanceof ApiError &&
             (cause.code === 'PARTICIPANT_NOT_ACTIVE' || cause.code === 'NAVIGATOR_LIMIT_EXCEEDED')
@@ -892,6 +911,12 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
               {unplaced.length > 0 && (
                 <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
               )}
+              {replacedPresets.map(({ g, preset }) => (
+                <li key={`preset-${g.key}`} className='type-body-sm text-fg-muted'>
+                  {nameOf(g)}에 정해 둔 요일(매주 {preset.days.map(dayLabel).join(' · ')} {zoneSymbol(preset.zone)})은
+                  편성안 시간으로 바뀝니다.
+                </li>
+              ))}
               {defaultSlot && snap?.meetingCount !== 0 && (
                 <li className='type-body-sm text-fg-muted'>
                   {defaultSlot.title}에 이미 있는 회차

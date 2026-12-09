@@ -152,8 +152,13 @@ export function Modal({
       >
         <header className='flex items-start gap-3 border-b border-border px-6 py-4'>
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
-            {/* tabIndex=-1 — 처리 중에만 스크립트가 포커스를 준다. Tab 순서에는 들지 않는다 */}
-            <h2 ref={titleRef} tabIndex={-1} className='type-title-md text-ink outline-none'>
+            {/* tabIndex=-1 — 처리 중에만 스크립트가 포커스를 준다. Tab 순서에는 들지 않는다.
+                키보드로 누른 버튼에서 넘어왔으면 포커스 링을 보인다(focus-visible) — 처리가 끝나도 포커스가 제목에 남는다 */}
+            <h2
+              ref={titleRef}
+              tabIndex={-1}
+              className='type-title-md rounded-xs text-ink outline-none focus-visible:shadow-(--ring)'
+            >
               {title}
             </h2>
             {description && <p className='type-body-sm text-fg-muted'>{description}</p>}

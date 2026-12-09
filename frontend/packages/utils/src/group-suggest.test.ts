@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  replacesPresetDays,
   comparableGroupCounts,
   groupCountRange,
   groupFitStatus,
@@ -112,6 +113,22 @@ describe('groupZones — 잘못된 시간대', () => {
     const zones = groupZones({ mode: 'unset', zones: [] }, [...Array<string>(5).fill('Mars/Base'), '', '']);
     expect(zones).toEqual([KST]);
     expect(() => run(crew('x', 5, ['mon'], 'Mars/Base'), { zones })).not.toThrow();
+  });
+});
+
+describe('replacesPresetDays', () => {
+  const slot = { days: [0], time: '20:00', zone: KST };
+  it('정해 둔 요일이 없으면 지울 것이 없다', () => {
+    expect(replacesPresetDays(undefined, slot)).toBe(false);
+    expect(replacesPresetDays({ days: [], zone: KST }, slot)).toBe(false);
+  });
+  it('요일과 시간대가 같으면 시각만 채운다 — 순서는 따지지 않는다', () => {
+    expect(replacesPresetDays({ days: [0], zone: KST }, slot)).toBe(false);
+    expect(replacesPresetDays({ days: [4, 2], zone: KST }, { ...slot, days: [2, 4] })).toBe(false);
+  });
+  it('요일이나 시간대가 다르면 정해 둔 요일을 지운다', () => {
+    expect(replacesPresetDays({ days: [2, 4], zone: KST }, slot)).toBe(true);
+    expect(replacesPresetDays({ days: [0], zone: 'America/New_York' }, slot)).toBe(true);
   });
 });
 

@@ -106,6 +106,7 @@ function serve(
     const group = path.match(/^\/api\/admin\/studies\/20\/groups\/(\d+)$/);
     if (method === 'PATCH' && group)
       return reply({ groupId: Number(group[1]), name: 'x', daysOfWeek: null, startTime: null, timezone: null });
+    if (method === 'DELETE' && group) return new Response(null, { status: 204 });
     if (method === 'PATCH' && path === '/api/admin/studies/20/participants') return reply({ participants: [] });
     return reply({ errorMessage: 'unexpected' }, 500);
   });
@@ -267,6 +268,123 @@ describe('반 편성안 창', () => {
       'PATCH /api/admin/studies/20/groups/1',
       'PATCH /api/admin/studies/20/participants',
     ]);
+  });
+
+  it('멈춘 뒤 돌아가 만든 새 반의 크루를 모두 빼고 다시 적용하면 그 반을 지운다', async () => {
+    let failTime = true;
+    const { writes, dialog } = await open(roster, {
+      override: ({ method, path }) =>
+        method === 'PATCH' && path === '/api/admin/studies/20/groups/50' && failTime
+          ? ((failTime = false), reply({ errorMessage: 'boom' }, 500))
+          : undefined,
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    let confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await within(confirm).findByRole('alert');
+
+    // 토요일 반(groups/50)은 만들었지만 시간 저장에서 멈췄다 — 그 반 크루를 모두 배정 안 함으로 뺀다
+    await userEvent.click(within(confirm).getByRole('button', { name: '돌아가기' }));
+    const back = await screen.findByRole('dialog', { name: '반 편성안' });
+    for (const id of [106, 107, 108, 109, 110])
+      await userEvent.selectOptions(within(back).getByLabelText(`크루${id} 바꿀 반`), '배정 안 함');
+    await userEvent.click(within(back).getByRole('button', { name: '적용' }));
+    confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'POST /api/admin/studies/20/groups',
+      'PATCH /api/admin/studies/20/groups/50',
+      'DELETE /api/admin/studies/20/groups/50',
+      'PATCH /api/admin/studies/20/groups/1',
+    ]);
+  });
+
+  it('지운 새 반에 크루를 다시 넣고 적용하면 새로 만들어 시간도 다시 저장한다', async () => {
+    let defaultFails = 2;
+    const { writes, dialog } = await open(roster, {
+      override: ({ method, path }) =>
+        method === 'PATCH' && path === '/api/admin/studies/20/groups/1' && defaultFails > 0
+          ? (defaultFails--, reply({ errorMessage: 'boom' }, 500))
+          : undefined,
+    });
+    const saturday = [106, 107, 108, 109, 110];
+    const newKey = (within(dialog).getByLabelText('크루106 바꿀 반') as HTMLSelectElement).value;
+    const applyFrom = async (edit: HTMLElement) => {
+      await userEvent.click(within(edit).getByRole('button', { name: '적용' }));
+      const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+      await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+      return confirm;
+    };
+    const moveAll = async (to: string) => {
+      const edit = await screen.findByRole('dialog', { name: '반 편성안' });
+      for (const id of saturday) await userEvent.selectOptions(within(edit).getByLabelText(`크루${id} 바꿀 반`), to);
+      return edit;
+    };
+
+    // 1차 — 새 반(50)을 만들고 시간까지 저장한 뒤 기본반 시간에서 멈춘다
+    let confirm = await applyFrom(dialog);
+    await within(confirm).findByRole('alert');
+    // 2차 — 새 반 크루를 모두 빼고 적용하면 50 을 지우고, 다시 기본반 시간에서 멈춘다
+    await userEvent.click(within(confirm).getByRole('button', { name: '돌아가기' }));
+    confirm = await applyFrom(await moveAll('배정 안 함'));
+    await waitFor(() =>
+      expect(writes.at(-1)).toMatchObject({ method: 'PATCH', path: '/api/admin/studies/20/groups/1' }),
+    );
+    // 3차 — 크루를 그 새 반으로 되돌리면 새로 만들고(51) 시간도 다시 저장한다
+    await userEvent.click(within(confirm).getByRole('button', { name: '돌아가기' }));
+    await applyFrom(await moveAll(newKey));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'POST /api/admin/studies/20/groups',
+      'PATCH /api/admin/studies/20/groups/50',
+      'PATCH /api/admin/studies/20/groups/1',
+      'DELETE /api/admin/studies/20/groups/50',
+      'PATCH /api/admin/studies/20/groups/1',
+      'POST /api/admin/studies/20/groups',
+      'PATCH /api/admin/studies/20/groups/51',
+      'PATCH /api/admin/studies/20/groups/1',
+      'PATCH /api/admin/studies/20/participants',
+    ]);
+  });
+
+  it('지난번 삭제가 반영된 뒤 응답만 놓쳤으면(404) 지운 것으로 보고 이어 간다', async () => {
+    let failTime = true;
+    const { writes, dialog } = await open(roster, {
+      override: ({ method, path }) => {
+        if (method === 'DELETE') return reply({ errorMessage: '반을 찾을 수 없습니다.' }, 404);
+        return method === 'PATCH' && path === '/api/admin/studies/20/groups/50' && failTime
+          ? ((failTime = false), reply({ errorMessage: 'boom' }, 500))
+          : undefined;
+      },
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    let confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await within(confirm).findByRole('alert');
+    await userEvent.click(within(confirm).getByRole('button', { name: '돌아가기' }));
+    const back = await screen.findByRole('dialog', { name: '반 편성안' });
+    for (const id of [106, 107, 108, 109, 110])
+      await userEvent.selectOptions(within(back).getByLabelText(`크루${id} 바꿀 반`), '배정 안 함');
+    await userEvent.click(within(back).getByRole('button', { name: '적용' }));
+    confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(writes.at(-1)).toMatchObject({ method: 'PATCH', path: '/api/admin/studies/20/groups/1' });
+  });
+
+  it('반을 하나도 만들지 못하고 멈추면 「만든 반은 남아 있습니다」라고 하지 않는다', async () => {
+    const { dialog } = await open(roster, {
+      override: ({ method }) => (method === 'POST' ? reply({ errorMessage: 'boom' }, 500) : undefined),
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      '적용하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    );
   });
 
   it('서버가 같은 이름이라고 거절하면 편성안으로 돌아가 그 제목 칸에서 알린다', async () => {
@@ -611,6 +729,12 @@ describe('반 개수 표', () => {
       ).toBe(gets + 1),
     );
     await waitFor(() => expect(within(edit).getByLabelText('다른 반 개수')).toHaveValue('1'));
+    // 시간 저장 전에 멈춘 새 반은 다시 받기 전에 지운다 — 다시 받으면 크루도 시간도 없는 반으로 남는다
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'POST /api/admin/studies/20/groups',
+      'PATCH /api/admin/studies/20/groups/50',
+      'DELETE /api/admin/studies/20/groups/50',
+    ]);
   });
 });
 
@@ -768,6 +892,75 @@ describe('반별 스터디 시간이 없는 기존 반 — 「반 추가」로 �
       timezone: 'Asia/Seoul',
       moveUpcomingMeetings: false,
     });
+  });
+
+  it('일정 탭에서 시각 없이 정해 둔 요일이 편성안 시간으로 바뀌면 적용 확인에 알린다', async () => {
+    const preset = (days: string[]) => ({ daysOfWeek: days, startTime: null, timezone: 'Asia/Seoul' });
+    const withPreset = (wednesday: string[]): ParticipantsResponse => ({
+      ...lonely,
+      groups: [
+        { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...preset(['tue']) },
+        { groupId: 2, name: '수요일반', isDefault: false, canDelete: false, ...preset(wednesday) },
+      ],
+    });
+    const { dialog } = await openWith(withPreset(['wed', 'fri']), 5);
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    // 기본반은 화(정해 둔 요일) 대신 월 20:00, 수요일반은 수 · 금 대신 수 20:00
+    expect(
+      within(confirm).getByText('기본반에 정해 둔 요일(매주 화 KST)은 편성안 시간으로 바뀝니다.'),
+    ).toBeInTheDocument();
+    expect(
+      within(confirm).getByText('수요일반에 정해 둔 요일(매주 수 · 금 KST)은 편성안 시간으로 바뀝니다.'),
+    ).toBeInTheDocument();
+  });
+
+  it('정해 둔 요일과 편성안 요일이 같으면 시각만 채우므로 알리지 않는다', async () => {
+    const { dialog } = await openWith(
+      {
+        ...lonely,
+        groups: [
+          { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+          {
+            groupId: 2,
+            name: '수요일반',
+            isDefault: false,
+            canDelete: false,
+            daysOfWeek: ['wed'],
+            startTime: null,
+            timezone: 'Asia/Seoul',
+          },
+        ],
+      },
+      5,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    expect(within(confirm).getByText(/수요일반 · 매주 수 20:00 KST/)).toBeInTheDocument();
+    expect(within(confirm).queryByText(/정해 둔 요일/)).not.toBeInTheDocument();
+  });
+
+  it('반은 만들지 않고 시간만 저장한 뒤 멈추면 저장한 시간이 남았다고 알린다', async () => {
+    const writes = serve(lonely, {
+      override: ({ method, path }) =>
+        method === 'PATCH' && path === '/api/admin/studies/20/groups/2'
+          ? reply({ errorMessage: 'boom' }, 500)
+          : undefined,
+    });
+    mount(lonely);
+    await userEvent.click(screen.getByRole('button', { name: '반 편성안 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '반 편성안' });
+    await within(dialog).findByText('편성 대상 5명');
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      '적용하지 못했습니다. 저장한 반별 스터디 시간은 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.',
+    );
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'PATCH /api/admin/studies/20/groups/1',
+      'PATCH /api/admin/studies/20/groups/2',
+    ]);
   });
 
   it('기존 크루에게 맞는 시간이 없으면 시간 없이 두고, 크루를 그 반으로 옮기는 칸에도 보이지 않는다', async () => {
