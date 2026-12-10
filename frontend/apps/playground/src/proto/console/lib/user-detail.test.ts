@@ -36,17 +36,19 @@ test('onboarding incomplete user has empty profile metadata and zero activity su
   assert.equal(summary.totalParticipations, 0);
   assert.equal(summary.totalEventsCount, 0);
   assert.equal(summary.feedbackCount, 0);
-  assert.equal(summary.retroCount, 0);
+  assert.equal(summary.unreviewedFeedbackCount, 0);
 });
 
-test('showcase navigator crew includes both study and club participations and supports filtering', () => {
+test('showcase navigator crew includes R1 club (early-bird) attendance rate and supports filtering', () => {
   const nav = consoleUsers.find((u) => u.navigatorOf.length >= 2);
   assert.ok(nav);
   const detail = getUserDetail(nav.id);
   assert.ok(detail);
   assert.equal(detail.regionLabel?.includes(' / '), false);
   assert.ok(detail.participations.some((p) => p.kind === 'STUDY'));
-  assert.ok(detail.participations.some((p) => p.kind === 'CLUB'));
+  const clubs = detail.participations.filter((p) => p.kind === 'CLUB');
+  assert.ok(clubs.length > 0);
+  assert.ok(clubs.every((c) => c.title.includes('얼리버드') && !c.attendanceSub));
 
   const active = filterParticipations(detail.participations, 'ACTIVE');
   const completed = filterParticipations(detail.participations, 'COMPLETED');

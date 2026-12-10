@@ -29,26 +29,23 @@ import {
   Badge,
   Button,
   ButtonLink,
-  Card,
   EmptyState,
   IconButton,
   Pagination,
   Segmented,
-  Select,
   StatCard,
   TableCard,
   Tabs,
-  cx,
   toast,
   type BadgeTone,
 } from '@studyclub/ui';
-import { ArrowLeft, Eye, EyeOff, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 
 import { FEEDBACK_TYPE_LABEL } from '@/proto/lib/feedback';
 
-type DetailTab = 'studies' | 'events' | 'feedbacks' | 'retros';
+type DetailTab = 'studies' | 'events' | 'feedbacks';
 
-const VALID_TABS: DetailTab[] = ['studies', 'events', 'feedbacks', 'retros'];
+const VALID_TABS: DetailTab[] = ['studies', 'events', 'feedbacks'];
 const PAGE_SIZE = 20;
 
 const PARTICIPATION_FILTERS: { value: UserParticipationFilter; label: string }[] = [
@@ -94,10 +91,8 @@ export function UserDetail({ id }: { id: string }) {
   const [emailShown, setEmailShown] = useState(false);
   const [discordShown, setDiscordShown] = useState(false);
   const [studyFilter, setStudyFilter] = useState<UserParticipationFilter>('ALL');
-  const [retroStudy, setRetroStudy] = useState('all');
   const [eventsPage, setEventsPage] = useState(1);
   const [feedbacksPage, setFeedbacksPage] = useState(1);
-  const [retrosPage, setRetrosPage] = useState(1);
 
   // 다른 유저로 옮겨 가면 열람 상태·필터를 즉시 초기화한다 (POL-0007).
   useEffect(() => {
@@ -106,10 +101,8 @@ export function UserDetail({ id }: { id: string }) {
     setEmailShown(false);
     setDiscordShown(false);
     setStudyFilter('ALL');
-    setRetroStudy('all');
     setEventsPage(1);
     setFeedbacksPage(1);
-    setRetrosPage(1);
   }, [detail]);
 
   const setTab = useCallback(
@@ -194,22 +187,13 @@ export function UserDetail({ id }: { id: string }) {
       captainCount,
     }) ?? (ownsOngoing ? '담당 중인 스터디가 있습니다. 스터디 신청자 탭에서 담당 캡틴을 먼저 바꿔 주세요.' : null);
 
-  const activeSubParts: string[] = [];
-  if (summary.navigatorCount > 0) activeSubParts.push(`네비게이터 ${summary.navigatorCount}`);
-  if (summary.ownedOngoingCount > 0) activeSubParts.push(`담당 캡틴 ${summary.ownedOngoingCount}`);
-
   const filteredParticipations = filterParticipations(detail.participations, studyFilter);
-  const retroStudies = [...new Set(detail.retros.map((r) => r.studyTitle))];
-  const filteredRetros = retroStudy === 'all' ? detail.retros : detail.retros.filter((r) => r.studyTitle === retroStudy);
 
   const eventPageCount = Math.max(1, Math.ceil(detail.events.length / PAGE_SIZE));
   const pagedEvents = detail.events.slice((eventsPage - 1) * PAGE_SIZE, eventsPage * PAGE_SIZE);
 
   const feedbackPageCount = Math.max(1, Math.ceil(detail.feedbacks.length / PAGE_SIZE));
   const pagedFeedbacks = detail.feedbacks.slice((feedbacksPage - 1) * PAGE_SIZE, feedbacksPage * PAGE_SIZE);
-
-  const retroPageCount = Math.max(1, Math.ceil(filteredRetros.length / PAGE_SIZE));
-  const pagedRetros = filteredRetros.slice((retrosPage - 1) * PAGE_SIZE, retrosPage * PAGE_SIZE);
 
   const lastLoginText = detail.user.lastLoginAt ? formatConsoleTimestamp(detail.user.lastLoginAt, zone) : '—';
   const showLegacyNickname = !detail.jobTitle && !detail.regionLabel && Boolean(detail.legacyDiscordNickname);
@@ -341,9 +325,21 @@ export function UserDetail({ id }: { id: string }) {
       {/* 요약 지표 4칸 */}
       <section data-anno='detail:4' className='grid grid-cols-2 gap-3 md:grid-cols-4'>
         <StatCard
-          label='참여 중'
-          value={<span className='flex items-baseline tnum type-title-lg'>{summary.activeCount}</span>}
-          sub={activeSubParts.length > 0 ? activeSubParts.join(' · ') : '담당 없음'}
+          label={summary.ownedOngoingCount > 0 ? '참여 · 운영' : '참여 중'}
+          value={
+            summary.ownedOngoingCount > 0 ? (
+              <span className='flex flex-wrap items-baseline gap-x-1.5 tnum type-title-lg'>
+                <span className='whitespace-nowrap'>참여 {summary.activeCount}</span>
+                <span className='font-normal text-fg-muted' aria-hidden>
+                  ·
+                </span>
+                <span className='whitespace-nowrap'>운영 {summary.ownedOngoingCount}</span>
+              </span>
+            ) : (
+              <span className='flex items-baseline tnum type-title-lg'>{summary.activeCount}</span>
+            )
+          }
+          sub={summary.navigatorCount > 0 ? `네비게이터 ${summary.navigatorCount}` : '진행 중 스터디'}
         />
         <StatCard
           label='누적 스터디·클럽'
@@ -364,21 +360,13 @@ export function UserDetail({ id }: { id: string }) {
           sub={`전체 신청 ${summary.totalEventsCount}`}
         />
         <StatCard
-          label='문의 · 회고'
-          value={
-            <span className='flex flex-wrap items-baseline gap-x-1.5 tnum type-title-lg'>
-              <span className='whitespace-nowrap'>문의 {summary.feedbackCount}</span>
-              <span className='font-normal text-fg-muted' aria-hidden>
-                ·
-              </span>
-              <span className='whitespace-nowrap'>회고 {summary.retroCount}</span>
-            </span>
-          }
-          sub='누적 작성 기록'
+          label='문의 · 오류 신고'
+          value={<span className='flex items-baseline whitespace-nowrap tnum type-title-lg'>{summary.feedbackCount}</span>}
+          sub={summary.unreviewedFeedbackCount > 0 ? `미확인 ${summary.unreviewedFeedbackCount}` : '누적 접수 기록'}
         />
       </section>
 
-      {/* 4개 탭 */}
+      {/* 3개 탭 */}
       <section>
         <Tabs
           activeKey={activeTab}
@@ -387,7 +375,6 @@ export function UserDetail({ id }: { id: string }) {
             { key: 'studies', label: '스터디 · 클럽', badge: detail.participations.length + detail.ownedStudies.length },
             { key: 'events', label: '행사', badge: detail.events.length },
             { key: 'feedbacks', label: '문의 · 오류 신고', badge: detail.feedbacks.length },
-            { key: 'retros', label: '회고', badge: detail.retros.length },
           ]}
         />
 
@@ -457,7 +444,7 @@ export function UserDetail({ id }: { id: string }) {
                       <th className='whitespace-nowrap'>소속 반</th>
                       <th className='whitespace-nowrap'>역할</th>
                       <th className='whitespace-nowrap'>참여 상태</th>
-                      <th className='whitespace-nowrap'>출석 · 달성</th>
+                      <th className='whitespace-nowrap'>출석률</th>
                       <th className='whitespace-nowrap'>참여 기간</th>
                     </tr>
                   </thead>
@@ -613,95 +600,6 @@ export function UserDetail({ id }: { id: string }) {
                 </tbody>
               </TableCard>
               <Pagination page={feedbacksPage} total={feedbackPageCount} onChange={setFeedbacksPage} className='mt-4' />
-            </div>
-          )}
-
-          {activeTab === 'retros' && (
-            <div data-anno='detail:8' className='flex flex-col gap-3'>
-              {detail.retros.length > 0 && (
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <Select
-                    size='sm'
-                    aria-label='스터디'
-                    value={retroStudy}
-                    onChange={(e) => {
-                      setRetroStudy(e.target.value);
-                      setRetrosPage(1);
-                    }}
-                    className={cx(
-                      'w-auto shrink-0',
-                      retroStudy === 'all' ? 'border-border-strong text-fg-secondary' : 'border-brand font-semibold text-fg',
-                    )}
-                  >
-                    <option value='all'>{retroStudy === 'all' ? '스터디' : '전체'}</option>
-                    {retroStudies.map((title) => (
-                      <option key={title} value={title}>
-                        {title}
-                      </option>
-                    ))}
-                  </Select>
-                  <span className='tnum type-body-sm text-fg-muted'>{filteredRetros.length}건</span>
-                </div>
-              )}
-
-              {pagedRetros.length === 0 ? (
-                <Card className='py-10 text-center type-body-sm text-fg-muted'>
-                  {detail.retros.length === 0 ? '작성한 회고가 없습니다.' : '선택한 스터디의 회고가 없습니다.'}
-                </Card>
-              ) : (
-                pagedRetros.map((r) => (
-                  <article key={r.id} className='card overflow-hidden p-0'>
-                    <header className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2 px-5 py-3 type-label-sm'>
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <Link
-                          href={`/proto/console/studies/${r.studyId}?tab=retro`}
-                          className='font-semibold text-fg hover:text-brand hover:underline underline-offset-4'
-                        >
-                          {r.studyTitle}
-                        </Link>
-                        <span className='text-fg-muted'>·</span>
-                        <span className='text-fg-secondary'>{r.groupName}</span>
-                        <span className='text-fg-muted'>·</span>
-                        <span className='font-medium text-fg'>{r.round}</span>
-                      </div>
-                      <span className='tnum text-fg-muted'>{formatConsoleTimestamp(r.writtenAt, zone)}</span>
-                    </header>
-                    <div className='divide-y divide-border px-5 py-1 type-body-sm'>
-                      <div className='py-3'>
-                        <div className='mb-1 flex items-center justify-between'>
-                          <span className='type-label-sm font-semibold text-fg-muted'>좋았던 점</span>
-                          <span className='tnum inline-flex items-center gap-1 type-label-sm text-fg-muted'>
-                            <ThumbsUp size={12} aria-hidden /> {r.goodLikes}
-                          </span>
-                        </div>
-                        <p className='whitespace-pre-wrap break-words text-fg'>{r.good}</p>
-                      </div>
-                      <div className='py-3'>
-                        <div className='mb-1 flex items-center justify-between'>
-                          <span className='type-label-sm font-semibold text-fg-muted'>개선할 점</span>
-                          <span className='tnum inline-flex items-center gap-1 type-label-sm text-fg-muted'>
-                            <ThumbsUp size={12} aria-hidden /> {r.improveLikes}
-                          </span>
-                        </div>
-                        <p className='whitespace-pre-wrap break-words text-fg'>{r.improve}</p>
-                      </div>
-                      {r.feeling && (
-                        <div className='py-3'>
-                          <div className='mb-1 flex items-center justify-between'>
-                            <span className='type-label-sm font-semibold text-fg-muted'>소감</span>
-                            <span className='tnum inline-flex items-center gap-1 type-label-sm text-fg-muted'>
-                              <ThumbsUp size={12} aria-hidden /> {r.feelingLikes}
-                            </span>
-                          </div>
-                          <p className='whitespace-pre-wrap break-words text-fg'>{r.feeling}</p>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                ))
-              )}
-
-              <Pagination page={retrosPage} total={retroPageCount} onChange={setRetrosPage} className='mt-2' />
             </div>
           )}
         </div>

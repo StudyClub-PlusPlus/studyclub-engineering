@@ -49,21 +49,6 @@ export type UserFeedbackItem = {
   replied: boolean;
 };
 
-export type UserRetroItem = {
-  id: string;
-  studyId: number;
-  studyTitle: string;
-  groupName: string;
-  round: string;
-  writtenAt: string;
-  good: string;
-  goodLikes: number;
-  improve: string;
-  improveLikes: number;
-  feeling: string;
-  feelingLikes: number;
-};
-
 export type UserDetailRecord = {
   user: ConsoleUser;
   /** 온보딩 개편으로 수집하는 이름(실명). 개편 전 가입자·미완료자는 null. */
@@ -82,7 +67,6 @@ export type UserDetailRecord = {
   participations: UserStudyParticipation[];
   events: UserEventItem[];
   feedbacks: UserFeedbackItem[];
-  retros: UserRetroItem[];
 };
 
 export type UserDetailSummary = {
@@ -95,7 +79,7 @@ export type UserDetailSummary = {
   confirmedEventsCount: number;
   totalEventsCount: number;
   feedbackCount: number;
-  retroCount: number;
+  unreviewedFeedbackCount: number;
 };
 
 const GROUPS = ['화요일반', '수요일반', '목요일반', '토요일반', '일요일반'];
@@ -124,7 +108,7 @@ function hash(value: string): number {
 }
 
 function studyKindOf(study: Study): 'STUDY' | 'CLUB' {
-  return kindOf(study) === 'club' || ['early-bird', 'weeklyx', 'daily-leetcode'].includes(study.id) ? 'CLUB' : 'STUDY';
+  return kindOf(study) === 'club' || study.id === 'early-bird' ? 'CLUB' : 'STUDY';
 }
 
 function studyPeriod(study: Study, joinedAt: string, status: UserParticipationStatus, endedAt?: string | null): string {
@@ -139,10 +123,9 @@ function studyLifecyclePeriod(study: Study): string {
   return study.status === 'closed' ? `${start} ~ 2026-10-31` : `${start} ~`;
 }
 
+/** R1 클럽 범위(POL-0012): 얼리버드 기수 참여 이력과 기존 출석률 산식만 표시한다. */
 function buildClubShowcaseParticipations(): UserStudyParticipation[] {
   const earlyBird = studies.find((s) => s.id === 'early-bird');
-  const leetcode = studies.find((s) => s.id === 'daily-leetcode');
-  const weeklyx = studies.find((s) => s.id === 'weeklyx');
   const fallbackId = studies[0]?.study_id ?? 1;
   return [
     {
@@ -156,26 +139,14 @@ function buildClubShowcaseParticipations(): UserStudyParticipation[] {
       period: '2026-12-01 ~',
     },
     {
-      studyId: leetcode?.study_id ?? fallbackId,
-      title: 'Daily LeetCode · 2026년 11월',
+      studyId: earlyBird?.study_id ?? fallbackId,
+      title: '얼리버드 · 2026년 11월',
       kind: 'CLUB',
       groupName: null,
       role: 'MEMBER',
       status: 'COMPLETED',
-      attendanceMain: '88%',
-      attendanceSub: '(연속 19일)',
+      attendanceMain: '93%',
       period: '2026-11-01 ~ 2026-11-30',
-    },
-    {
-      studyId: weeklyx?.study_id ?? fallbackId,
-      title: 'WEEKLY X · 2026년 10월',
-      kind: 'CLUB',
-      groupName: null,
-      role: 'MEMBER',
-      status: 'COMPLETED',
-      attendanceMain: '114%',
-      attendanceSub: '(주 달성)',
-      period: '2026-10-01 ~ 2026-10-31',
     },
   ];
 }
@@ -378,79 +349,6 @@ export function getUserDetail(id: string): UserDetailRecord | null {
               }))
           : [];
 
-  const firstStudy = baseParticipations.find((p) => p.kind === 'STUDY');
-  const closedParticipation = baseParticipations.find((p) => p.kind === 'STUDY' && p.status === 'COMPLETED');
-
-  const retros: UserRetroItem[] = isOnboardingPending
-    ? []
-    : isShowcaseCrew && firstStudy
-      ? [
-          {
-            id: `${user.id}-retro-1`,
-            studyId: firstStudy.studyId,
-            studyTitle: firstStudy.title,
-            groupName: firstStudy.groupName ?? '목요일반',
-            round: '11회차',
-            writtenAt: '2026-10-28T13:30:00Z',
-            good: '핵심 구조를 팀원들과 직접 화이트보드에 적어가며 따라가서 이전보다 훨씬 명확하게 이해했습니다. 발표자분이 비교 표를 미리 정리해주신 게 큰 도움이 됐습니다.',
-            goodLikes: 5,
-            improve: '분량이 길어 후반부 실험 섹션은 시간이 부족해 빠르게 넘어갔습니다. 다음 회차부터는 발표 20분, 토론 25분으로 시간을 나눠 두면 좋겠습니다.',
-            improveLikes: 3,
-            feeling: '네비게이터로 진행하면서 질문을 던지는 타이밍을 조금씩 감 잡고 있는 것 같아 뿌듯합니다.',
-            feelingLikes: 4,
-          },
-          {
-            id: `${user.id}-retro-2`,
-            studyId: firstStudy.studyId,
-            studyTitle: firstStudy.title,
-            groupName: firstStudy.groupName ?? '목요일반',
-            round: '10회차',
-            writtenAt: '2026-10-21T14:05:00Z',
-            good: '사전 질문 시트에 각자 이해 안 된 문단을 미리 적어오니 모임 시작하자마자 핵심 토론으로 들어가기 좋았습니다.',
-            goodLikes: 2,
-            improve: '참고 자료 링크를 드라이브에 회차별로 묶어두면 복습할 때 찾기 쉬울 것 같습니다.',
-            improveLikes: 1,
-            feeling: '',
-            feelingLikes: 0,
-          },
-          ...(closedParticipation
-            ? [
-                {
-                  id: `${user.id}-retro-3`,
-                  studyId: closedParticipation.studyId,
-                  studyTitle: closedParticipation.title,
-                  groupName: closedParticipation.groupName ?? '화요일반',
-                  round: '8회차 (종료)',
-                  writtenAt: '2026-09-15T13:18:00Z',
-                  good: '8주 동안 빠지지 않고 끝까지 완주한 것이 가장 큰 수확입니다. 다른 크루 풀이를 보며 시간복잡도를 줄이는 습관이 생겼습니다.',
-                  goodLikes: 6,
-                  improve: '마지막 주에는 시간 제한을 두고 풀어보는 회차가 있어도 재미있을 것 같습니다.',
-                  improveLikes: 2,
-                  feeling: '첫 완주였습니다. 다음 기수에는 네비게이터에도 도전해 보고 싶습니다.',
-                  feelingLikes: 7,
-                },
-              ]
-            : []),
-        ]
-      : firstStudy && !isLegacyProfile
-        ? [
-            {
-              id: `${user.id}-retro-1`,
-              studyId: firstStudy.studyId,
-              studyTitle: firstStudy.title,
-              groupName: firstStudy.groupName ?? '수요일반',
-              round: '4회차',
-              writtenAt: '2026-10-24T12:15:00Z',
-              good: '시차가 있는데도 반 분위기가 좋아 매주 빠지지 않고 참여하게 됩니다.',
-              goodLikes: 3,
-              improve: '발표 자료가 모임 시작 직전에 올라오는 경우가 있어 하루 전에 공유되면 좋겠습니다.',
-              improveLikes: 2,
-              feeling: '',
-              feelingLikes: 0,
-            },
-          ]
-        : [];
-
   return {
     user,
     realName: isOnboardingPending || isLegacyProfile ? null : user.id === 'alex' ? '서준호' : REAL_NAMES[seed % REAL_NAMES.length]!,
@@ -466,7 +364,6 @@ export function getUserDetail(id: string): UserDetailRecord | null {
     participations: baseParticipations,
     events,
     feedbacks,
-    retros,
   };
 }
 
@@ -491,6 +388,6 @@ export function summarizeUserDetail(detail: UserDetailRecord): UserDetailSummary
     confirmedEventsCount: detail.events.filter((e) => e.status === 'CONFIRMED').length,
     totalEventsCount: detail.events.length,
     feedbackCount: detail.feedbacks.length,
-    retroCount: detail.retros.length,
+    unreviewedFeedbackCount: detail.feedbacks.filter((f) => f.status === 'new').length,
   };
 }
