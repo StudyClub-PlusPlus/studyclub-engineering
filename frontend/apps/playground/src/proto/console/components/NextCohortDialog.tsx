@@ -15,7 +15,7 @@ import type { ClubSheet } from '@/proto/club/sheet';
  * - 이번 기수에서 참여 중인 멤버를 모두 이어서 넣는다. 빼야 할 사람은 먼저 출석 탭에서 참여 중단한다 — 이 창에서 고르지 않는다
  * - 미공개로 만든다. 공개(모집 시작)는 지금처럼 스터디 목록 · 상세의 「사이트 공개」로 한다
  *
- * TODO(api): POST /api/admin/studies/{studyId}/next-cohort — { capacity } — 이번 기수 ACTIVE 참여자 전원을 넘긴다 → 201 Location
+ * TODO(api): POST /api/admin/studies/{studyId}/next-cohort — { capacity } — 이번 기수 ACTIVE · COMPLETED 참여자 전원을 넘긴다 → 201 Location
  */
 export function NextCohortDialog({
   open,

@@ -3,12 +3,11 @@
 import { useState } from 'react';
 
 import { Card } from '@console/components/DashboardCharts';
-import { TableCard } from '@console/components/ui';
 import { dummyDays } from '@console/lib/availability';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { TYPE_LABEL } from '@core/components/ApplicationFormUi';
 import type { ApplicationQuestion, Crew, Study } from '@studyclub/types';
-import { Badge, Button, Segmented } from '@studyclub/ui';
+import { Badge, Button, Segmented, TableCard } from '@studyclub/ui';
 import { ArrowRight } from 'lucide-react';
 
 import { kindRules } from '@/proto/lib/study-kind';

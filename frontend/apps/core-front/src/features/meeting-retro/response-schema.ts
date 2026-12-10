@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const sectionCounts = z.object({ GOOD: z.number(), IMPROVE: z.number(), FEELING: z.number() });
+const rosterMember = z.object({ participantId: z.number(), displayName: z.string() });
 
 export const apiRetroStatusSchema = z.object({
   meetings: z.array(
@@ -22,16 +23,17 @@ export const apiRetroListSchema = z.object({
   targets: z.number().nullable(),
   retros: z.array(
     z.object({
+      // 회고는 익명이다 — 작성자 · 작성 시각이 없다. 내 회고는 뷰어 응답의 retroId 로 안다
       retroId: z.number(),
-      author: z.object({ participantId: z.number(), displayName: z.string(), role: z.string() }),
       good: z.string(),
       improve: z.string(),
       feeling: z.string().nullable(),
-      writtenAt: z.string(),
       likes: sectionCounts.partial(),
     }),
   ),
-  missing: z.array(z.object({ participantId: z.number(), displayName: z.string() })),
+  // 작성 현황 — 네비게이터 · 캡틴에게만 채운다. 누가 썼는지만, 어느 회고인지는 잇지 않는다
+  written: z.array(rosterMember),
+  missing: z.array(rosterMember),
 });
 
 export const apiRetroViewerSchema = z.object({

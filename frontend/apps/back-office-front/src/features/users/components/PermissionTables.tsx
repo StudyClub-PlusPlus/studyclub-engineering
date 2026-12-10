@@ -1,6 +1,6 @@
+import { TableCard } from '@studyclub/ui';
 import { Check, Minus } from 'lucide-react';
 
-import { TableCard } from '@/components/ui';
 import { SCOPE_TITLE, roleLabel } from '@/features/users/labels';
 import type { ApiRolePermissions } from '@/features/users/types';
 

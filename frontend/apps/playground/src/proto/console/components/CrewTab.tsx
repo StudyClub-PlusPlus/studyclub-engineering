@@ -4,15 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/components/AvailabilityBoard';
+import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
 import { DiscordCell } from '@console/components/DiscordCell';
-import { TableCard } from '@console/components/ui';
 import { dummyDays } from '@console/lib/availability';
-import { CLASS_TITLE_MAX, classLabel, type StudyClass } from '@console/lib/classes';
+import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
-import { EMPTY_RULE } from '@console/lib/schedule';
+import { EMPTY_RULE, type ScheduleRule } from '@console/lib/schedule';
 import { captainOptions } from '@console/lib/users';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
-import { type Crew } from '@studyclub/types';
+import { type Crew, type RecruitmentTimeZones } from '@studyclub/types';
 import {
   Badge,
   Button,
@@ -25,8 +25,16 @@ import {
   TimeZonePicker,
   cx,
   toast,
+  TableCard,
 } from '@studyclub/ui';
-import { availableDaysText } from '@studyclub/utils';
+import {
+  availableDaysText,
+  groupZones,
+  type ExistingGroup,
+  type PresetDays,
+  type SuggestCrew,
+  type UnscheduledGroup,
+} from '@studyclub/utils';
 import { Loader2, Plus, X } from 'lucide-react';
 
 /**
@@ -44,11 +52,16 @@ import { Loader2, Plus, X } from 'lucide-react';
  * **담당 캡틴은 명부와 따로 선다.** 맨 위 「담당 캡틴」 칸은 스터디당 한 명이고, 참여하지 않는 캡틴도 고를 수 있다.
  */
 
+/** 일정 규칙의 요일(0 = 일 … 6 = 토) ↔ 편성안 요일(0 = 월 … 6 = 일) */
+const toMonFirst = (sunFirst: number) => (sunFirst + 6) % 7;
+const toSunFirst = (monFirst: number) => (monFirst + 1) % 7;
+
 export function CrewTab({
   crew,
   classes,
   assign,
   onSaveClass,
+  onSaveRule,
   onRemoveClass,
   onAssign,
   onDirtyChange,
@@ -57,7 +70,16 @@ export function CrewTab({
   ownerCaptainId,
   onOwnerCaptainChange,
   grouping = true,
+  recruitment,
+  onGoSchedule,
+  defaultMeetingCount = 0,
 }: {
+  /** 기본반에 이미 있는 회차 수 — 반 편성안이 기본반 시각을 정해도 이 회차는 옮기지 않아서, 적용 확인에서 알린다 */
+  defaultMeetingCount?: number;
+  /** 일정 탭으로 — 반 편성안을 적용한 뒤 회차를 만들러 간다 */
+  onGoSchedule?: () => void;
+  /** 이 스터디의 모집 지역 — 반 편성안의 반 시간대 후보 */
+  recruitment?: RecruitmentTimeZones;
   /** 반 · 역할(네비게이터) · 모임 시간 조율을 쓰는가. 클럽 기수는 반 · 네비게이터 · 모임 시각이 없어 명단만 본다 */
   grouping?: boolean;
   /** 담당 캡틴 계정 id — 스터디당 한 명. */
@@ -71,6 +93,8 @@ export function CrewTab({
   onToggleNavigator: (crewId: string) => void;
   /** 반을 만들거나 이름을 바꾼다. */
   onSaveClass: (cls: StudyClass) => void;
+  /** 있는 반의 스터디 시간을 정하거나 고친다 — 일정 탭과 같은 길. 이미 깔린 회차의 시각은 그대로 둔다 */
+  onSaveRule: (classId: string, rule: ScheduleRule) => void;
   onRemoveClass: (classId: string) => void;
   onAssign: (crewId: string, classId: string) => void;
   /** 반 · 역할에 저장하지 않은 변경이 있는가. 탭을 옮기기 전에 묻는 데 쓴다. */
@@ -122,6 +146,132 @@ export function CrewTab({
     setRenaming(null);
   }
   const adding = renaming?.id === NEW_CLASS;
+
+  // 반 편성안 (ST-046) — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고 적용한다
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const defaultClass = classes[0];
+  const toSuggestCrew = (c: Crew): SuggestCrew => ({
+    id: c.id,
+    name: c.name,
+    days: dummyDays(c),
+    timeZone: crewTimeZone(c),
+  });
+  const suggestTargets: SuggestCrew[] = active
+    .filter((c) => defaultClass && assign[c.id] === defaultClass.id)
+    .map(toSuggestCrew);
+  // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
+  const suggestExisting: ExistingGroup[] = classes
+    .filter((cls) => hasSchedule(cls) && cls.rule.time)
+    .map((cls) => ({
+      id: cls.id,
+      title: classLabel(cls),
+      isDefault: cls.id === defaultClass?.id,
+      days: cls.rule.weekdays.map(toMonFirst),
+      time: cls.rule.time,
+      zone: cls.rule.tz,
+      // 기본반 크루는 모두 편성 대상이라 0
+      memberCount: cls.id === defaultClass?.id ? 0 : active.filter((c) => assign[c.id] === cls.id).length,
+      navigators:
+        cls.id === defaultClass?.id
+          ? []
+          : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
+    }));
+  /** 일정 탭에서 시각 없이 정해 둔 요일 — 편성안이 시간을 고르면 바뀌므로 적용 확인에 알린다 */
+  const presetOf = (cls: StudyClass): { presetDays?: PresetDays } =>
+    cls.rule.weekdays.length > 0
+      ? { presetDays: { days: cls.rule.weekdays.map(toMonFirst).sort((a, b) => a - b), zone: cls.rule.tz } }
+      : {};
+  // 반별 스터디 시간이 없는 다른 반 — 「반 추가」로 손수 나눈 반. 크루가 있으면 그 크루는 두고 편성안이 시간을 고른다
+  const unscheduledClasses = classes.filter(
+    (cls) => cls.id !== defaultClass?.id && !(hasSchedule(cls) && cls.rule.time),
+  );
+  const suggestUnscheduled: UnscheduledGroup[] = unscheduledClasses.flatMap((cls) => {
+    const members = active.filter((c) => assign[c.id] === cls.id);
+    if (members.length === 0) return [];
+    return [
+      {
+        id: cls.id,
+        title: classLabel(cls),
+        ...presetOf(cls),
+        members: members.map(toSuggestCrew),
+        navigators: members.filter((c) => navigators.includes(c.id)).map((c) => c.name),
+      },
+    ];
+  });
+  const emptyUnscheduled = unscheduledClasses
+    .filter((cls) => !active.some((c) => assign[c.id] === cls.id))
+    .map(classLabel);
+  // 시각이 없는 기본반은 후보 반이 아니다 — 편성안이 반 하나를 맡겨 시각을 정한다
+  const unscheduledDefault =
+    defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
+      ? {
+          id: defaultClass.id,
+          title: classLabel(defaultClass),
+          meetingCount: defaultMeetingCount,
+          ...presetOf(defaultClass),
+        }
+      : undefined;
+  const suggestZones = groupZones(
+    recruitment ?? { mode: 'unset', zones: [] },
+    suggestTargets.map((c) => c.timeZone),
+    suggestUnscheduled.flatMap((u) => u.members.map((m) => m.timeZone)),
+  );
+  function applySuggest(plan: SuggestPlan) {
+    // 새 반은 제목 · 스터디 시간과 함께 만든다. 기존 반 key 는 `existing-{id}`
+    const ids: Record<string, string> = {};
+    const stamp = Date.now();
+    plan.newClasses.forEach((nc, i) => {
+      const id = `c${stamp}-${i}`;
+      ids[nc.key] = id;
+      onSaveClass({
+        id,
+        title: nc.title,
+        rule: { ...EMPTY_RULE, weekdays: nc.days.map(toSunFirst), time: nc.time, tz: nc.zone },
+      });
+    });
+    // TODO(api): PATCH …/groups/{기본반 groupId} { daysOfWeek, startTime, timezone }
+    if (plan.defaultSchedule && defaultClass) {
+      const { days, time, zone } = plan.defaultSchedule;
+      onSaveRule(defaultClass.id, { ...defaultClass.rule, weekdays: days.map(toSunFirst), time, tz: zone });
+    }
+    // TODO(api): PATCH …/groups/{시간이 없던 반 groupId} { daysOfWeek, startTime, timezone }
+    for (const { classId, days, time, zone } of plan.existingSchedules ?? []) {
+      const cls = classes.find((c) => c.id === classId);
+      if (cls) onSaveRule(cls.id, { ...cls.rule, weekdays: days.map(toSunFirst), time, tz: zone });
+    }
+    const resolve = (key: string) =>
+      ids[key] ?? (key.startsWith('existing-') ? key.slice('existing-'.length) : undefined);
+    for (const [crewId, key] of Object.entries(plan.moves)) {
+      const id = resolve(key);
+      if (id) onAssign(crewId, id);
+    }
+    for (const [key, crewIds] of Object.entries(plan.navigators)) {
+      if (!resolve(key)) continue;
+      for (const crewId of crewIds) if (!navigators.includes(crewId)) onToggleNavigator(crewId);
+    }
+    setSuggestOpen(false);
+    toast.success(
+      (t) => (
+        <span className='flex items-center gap-3'>
+          <span>반 편성안을 적용했습니다. 회차는 만들지 않았습니다.</span>
+          {onGoSchedule && (
+            <Button
+              type='button'
+              variant='tertiary'
+              size='sm'
+              onClick={() => {
+                toast.dismiss(t.id);
+                onGoSchedule();
+              }}
+            >
+              일정 탭으로
+            </Button>
+          )}
+        </span>
+      ),
+      { duration: 10_000 },
+    );
+  }
 
   /** 카드 안 입력 — 입력칸은 줄의 절반, 취소 · 저장은 오른쪽(읽기 상태의 수정 · 삭제 자리). */
   function editor(cls: StudyClass | undefined) {
@@ -232,7 +382,19 @@ export function CrewTab({
         <section data-anno='class:1'>
           <h2 className='flex items-baseline gap-2 type-title-lg'>
             반<span className='tnum type-label-lg text-fg-muted'>{classes.length}</span>
-            <span className='ml-auto'>
+            <span className='ml-auto flex gap-2'>
+              <Button
+                size='sm'
+                variant='secondary'
+                data-anno='suggest:1'
+                disabled={suggestTargets.length === 0 || changed > 0}
+                title={
+                  changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined
+                }
+                onClick={() => setSuggestOpen(true)}
+              >
+                반 편성안 만들기
+              </Button>
               <Button
                 size='sm'
                 variant='secondary'
@@ -297,6 +459,21 @@ export function CrewTab({
           </ul>
         </section>
       )}
+      {grouping && suggestOpen && (
+        <ClassSuggestDialog
+          open
+          onClose={() => setSuggestOpen(false)}
+          targets={suggestTargets}
+          targetNavigators={suggestTargets.filter((c) => navigators.includes(c.id)).map((c) => c.id)}
+          existing={suggestExisting}
+          takenTitles={classes.map((c) => c.title)}
+          zones={suggestZones}
+          unscheduledDefault={unscheduledDefault}
+          unscheduledExisting={suggestUnscheduled}
+          emptyUnscheduled={emptyUnscheduled}
+          onApply={applySuggest}
+        />
+      )}
       {grouping && active.length > 0 && (
         <AvailabilityBoard people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
@@ -322,7 +499,7 @@ export function CrewTab({
             ]}
           />
         </div>
-        {/* 반이 하나면 반 필터는 거를 것이 없다. 칸판에서 고른 시각은 반 수와 상관없이 보인다 */}
+        {/* 반이 하나면 반 필터는 거를 것이 없다. 참여 가능 시간 표에서 고른 시각은 반 수와 상관없이 보인다 */}
         {(classes.length > 1 || timePick) && (
           <div className='mt-2 flex flex-wrap items-center gap-2'>
             {classes.length > 1 && (
@@ -352,8 +529,8 @@ export function CrewTab({
         )}
         <div className='mt-2'>
           <TableCard
-            // 칸이 많아 좁은 화면에서 줄이지 않고 가로로 민다
-            tableClassName='min-w-[64rem]'
+            // 명단이 길어도 작업 바와 가로 스크롤 막대가 화면 안에 있게 — 여러 줄을 한 번에 고르는 표라 페이지로 나누지 않는다
+            fitScreen
             top={
               // 표 맨 위 작업 바 — 한 줄. 왼쪽은 고른 크루에 하는 일, 오른쪽은 저장 (POL-0008). 일정 · 출석 표와 같은 자리 · 같은 모양
               active.length > 0 ? (
@@ -423,19 +600,19 @@ export function CrewTab({
                   />
                 </th>
                 <th className='whitespace-nowrap'>닉네임</th>
-                <th className='whitespace-nowrap'>디스코드 닉네임</th>
-                <th className='whitespace-nowrap'>디스코드</th>
-                <th>이메일</th>
-                <th className='whitespace-nowrap'>시간대</th>
+                {/* 고치는 칸(반 · 역할)을 왼쪽에 — 좁은 화면에서 넘쳐 가려지는 것이 디스코드 칸이 되게 한다 */}
                 {grouping && (
                   <>
+                    <th className='whitespace-nowrap'>반</th>
+                    <th className='whitespace-nowrap'>역할</th>
                     <th data-anno='class:5' className='whitespace-nowrap'>
                       참여 가능 요일
                     </th>
-                    <th className='whitespace-nowrap'>반</th>
-                    <th className='whitespace-nowrap'>역할</th>
                   </>
                 )}
+                <th className='whitespace-nowrap'>시간대</th>
+                <th className='whitespace-nowrap'>디스코드 닉네임</th>
+                <th className='whitespace-nowrap'>디스코드</th>
               </tr>
             </thead>
             <tbody>
@@ -451,23 +628,8 @@ export function CrewTab({
                     />
                   </td>
                   <td className='whitespace-nowrap font-semibold'>{c.name}</td>
-                  {/* 디스코드에서 이 사람을 찾을 때 쓰는 이름 — 신청할 때 받은 서버 별명 */}
-                  <td data-anno='attendee:3-4' className='whitespace-nowrap text-fg-secondary'>
-                    {c.discordNickname || '-'}
-                  </td>
-                  {/*
-                    별명은 **신청서에 적어 낸 이름**이고 이쪽은 **계정 그 자체**다. 둘은 다를 수 있다.
-                    아이디는 가린 채로 두고 필요한 줄만 펼친다 — 유저 목록과 같은 규칙 (POL-0007).
-                  */}
-                  <DiscordCell email={c.email} />
-                  <td className='whitespace-nowrap text-fg-secondary'>{c.email}</td>
-                  <td className='whitespace-nowrap text-fg-secondary'>
-                    {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
-                  </td>
-                  {/* 본인이 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
                   {grouping && (
                     <>
-                      <td className='whitespace-nowrap text-fg-secondary'>{availableDaysText(dummyDays(c)) || '-'}</td>
                       <td data-anno='class:2' className='whitespace-nowrap'>
                         {/* 반 이동 = 이 값 변경. 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다 */}
                         <div className='inline-flex'>
@@ -483,13 +645,31 @@ export function CrewTab({
                           />
                         </div>
                       </td>
+                      {/* 본인이 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
+                      <td className='whitespace-nowrap text-fg-secondary'>{availableDaysText(dummyDays(c)) || '-'}</td>
                     </>
                   )}
+                  <td className='whitespace-nowrap text-fg-secondary'>
+                    {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
+                  </td>
+                  {/* 디스코드에서 이 사람을 찾을 때 쓰는 이름 — 신청할 때 받은 서버 별명 */}
+                  <td
+                    data-anno='attendee:3-4'
+                    className='max-w-64 truncate text-fg-secondary'
+                    title={c.discordNickname || undefined}
+                  >
+                    {c.discordNickname || '-'}
+                  </td>
+                  {/*
+                    별명은 **신청서에 적어 낸 이름**이고 이쪽은 **계정 그 자체**다. 둘은 다를 수 있다.
+                    아이디는 가린 채로 두고 필요한 줄만 펼친다 — 유저 목록과 같은 규칙 (POL-0007).
+                  */}
+                  <DiscordCell email={c.email} />
                 </tr>
               ))}
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={grouping ? 9 : 6} className='text-center text-fg-muted'>
+                  <td colSpan={grouping ? 8 : 5} className='text-center text-fg-muted'>
                     {active.length === 0 ? '아직 크루가 없습니다.' : '조건에 맞는 크루가 없습니다.'}
                   </td>
                 </tr>

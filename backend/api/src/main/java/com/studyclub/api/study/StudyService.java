@@ -29,6 +29,7 @@ import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
@@ -118,36 +119,40 @@ public class StudyService {
                         : request.recruitDeadline().toDeadline(displayTimeZone);
         Instant startAt =
                 request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 request.recruitmentTimeZones() == null
                         ? RecruitmentTimeZones.UNSET
                         : request.recruitmentTimeZones().toDomain();
+        Instant recruitDeadlineDayEnd = StudyDateInput.dayEndOf(recruitDeadline, displayTimeZone);
+        List<String> violations = new ArrayList<>();
         if (source != null && recruitDeadline == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일을 입력하세요.");
+            violations.add("recruitDeadline: 모집 마감일을 입력하세요.");
         }
         if (source != null
+                && recruitDeadline != null
                 && startAt != null
                 && TimeZoneFormatService.localDate(startAt, displayTimeZone)
                         .isBefore(
                                 TimeZoneFormatService.localDate(
                                         recruitDeadline, displayTimeZone))) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "startAt: 진행 시작일은 모집 마감일보다 빠를 수 없어요.");
+            violations.add("startAt: 진행 시작일은 모집 마감일보다 빠를 수 없어요.");
         }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일은 미래여야 합니다.");
+            violations.add("recruitDeadline: 모집 마감일은 미래여야 합니다.");
         }
         if (request.capacity() != null && request.capacity() < 1) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "capacity: 1 이상의 정수여야 합니다.");
+            violations.add("capacity: 1 이상의 정수여야 합니다.");
         }
         if (!isHttpUrlOrBlank(request.discordChannelUrl())) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "discordChannelUrl: http(s):// 로 시작하는 주소여야 합니다.");
+            violations.add("discordChannelUrl: http(s):// 로 시작하는 주소여야 합니다.");
         }
         if (!isHttpUrlOrBlank(request.driveUrl())) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
+            violations.add("driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
+        }
+        violations.addAll(Study.newPeriodViolations(startAt, endAt, recruitDeadlineDayEnd, now));
+        if (!violations.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
         }
 
         StorageObject preparedThumbnail = null;
@@ -189,6 +194,8 @@ public class StudyService {
                                 fileId,
                                 recruitDeadline,
                                 startAt,
+                                endAt,
+                                recruitDeadlineDayEnd,
                                 recruitmentTimeZones,
                                 registrationTime);
                     });
@@ -212,6 +219,8 @@ public class StudyService {
             Long fileId,
             Instant recruitDeadline,
             Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
             RecruitmentTimeZones recruitmentTimeZones,
             Instant now) {
         String trimmedTitle = request.title().trim();
@@ -233,8 +242,8 @@ public class StudyService {
                                 .ownerCaptainId(accountId)
                                 .build());
 
+        study.changePeriod(startAt, endAt, recruitDeadlineDayEnd, true, now);
         if (source != null) studyApplicationFormService.copyQuestions(source, study);
-        if (startAt != null) study.changeStartAt(startAt);
         if (request.discordChannelUrl() != null && !request.discordChannelUrl().isBlank()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -260,13 +269,6 @@ public class StudyService {
         return study.getId();
     }
 
-    /**
-     * 기수를 붙일 프로그램을 정한다 — specs/study/spec.md AC-6 · AC-7.
-     *
-     * <p>「새 프로그램」이면 여기서 프로그램을 만들고(제목은 첫 기수 제목을 따른다), 「기존 클럽의 새 기수」면 고른 프로그램을 쓴다. 종류는 프로그램의 속성이고 한 번
-     * 정하면 바꾸지 못하므로, 기존 프로그램에 {@code studyKind} 를 함께 보내면 <b>조용히 무시하지 않고 거절한다</b> — 무시하면 호출자는 종류가 바뀐
-     * 줄 알고 넘어간다.
-     */
     private Study resolveCopySource(StudyCreateRequest request, Instant now) {
         if (request.sourceStudyId() == null) {
             if (request.keepSourceThumbnail() != null) {
@@ -288,15 +290,20 @@ public class StudyService {
                         .findById(source.getProgramId())
                         .map(StudyProgram::getStudyKind)
                         .orElse(null);
-        StudyStatus status = source.statusAsOf(now);
-        if (kind != StudyKind.STUDY
-                || (status != StudyStatus.ENDED && status != StudyStatus.CLOSED)) {
+        if (!source.canCopy(kind, now)) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "sourceStudyId: 종료된 일반 스터디만 복제할 수 있습니다.");
         }
         return source;
     }
 
+    /**
+     * 기수를 붙일 프로그램을 정한다 — specs/study/spec.md AC-6 · AC-7.
+     *
+     * <p>「새 프로그램」이면 여기서 프로그램을 만들고(제목은 첫 기수 제목을 따른다), 「기존 클럽의 새 기수」면 고른 프로그램을 쓴다. 종류는 프로그램의 속성이고 한 번
+     * 정하면 바꾸지 못하므로, 기존 프로그램에 {@code studyKind} 를 함께 보내면 <b>조용히 무시하지 않고 거절한다</b> — 무시하면 호출자는 종류가 바뀐
+     * 줄 알고 넘어간다.
+     */
     private StudyProgram resolveProgram(StudyCreateRequest request, String trimmedTitle) {
         if (request.studyProgramId() == null) {
             StudyKind kind = request.studyKind() != null ? request.studyKind() : StudyKind.STUDY;
@@ -326,7 +333,10 @@ public class StudyService {
         return program;
     }
 
-    /** 사용자 사이트 — 권한은 {@code @RequireCaptainOrNavigator} 가 검사한다. */
+    /**
+     * 사용자 사이트 — 권한은 {@code @RequireCaptainOrNavigator} 가 검사한다. 종료일은 받지 않는다 — 종료일이 지나면 명부 전체가 완료로
+     * 바뀌어 되돌릴 수 없어, 캡틴이 백오피스에서만 넣는다 (POL-0002).
+     */
     @Transactional
     public void updateFromSite(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
@@ -334,7 +344,14 @@ public class StudyService {
         if (!accountRepository.existsById(accountId)) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        Study study = findStudy(studyId);
+        // 시작일 · 마감일을 바꾸면 행을 잠근다 — 동시에 들어온 종료일 변경과 서로 옛 값으로 비교해 순서가 어긋난 채 저장되지 않게
+        Study study =
+                request.startAtPresent() || request.recruitDeadline() != null
+                        ? findStudyForUpdate(studyId)
+                        : findStudy(studyId);
+        if (request.endAtPresent()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 종료일은 백오피스에서만 바꿀 수 있습니다.");
+        }
         applyUpdate(study, request, displayTimeZone);
     }
 
@@ -342,7 +359,15 @@ public class StudyService {
     @Transactional
     public void updateFromBackOffice(
             Long accountId, Long studyId, StudyUpdateRequest request, String displayTimeZone) {
-        Study study = findStudy(studyId);
+        // 시작일 · 종료일 · 마감일을 바꾸면 행을 잠근다 — 완료 전환 스케줄러도 이 행을 잠그고 ENDED 로 저장하므로, 잠그지 않으면 종료
+        // 순간에 걸친 요청이 「끝난 판정」을 지나 ENDED 인 스터디에 미래 종료일을 덮어쓸 수 있다. 동시에 들어온 기간 변경끼리 서로 옛
+        // 값으로 비교해 순서가 어긋난 채 저장되는 것도 막는다
+        Study study =
+                request.startAtPresent()
+                                || request.endAtPresent()
+                                || request.recruitDeadline() != null
+                        ? findStudyForUpdate(studyId)
+                        : findStudy(studyId);
         applyUpdate(study, request, displayTimeZone);
         if (request.thumbnailFileIdPresent()) {
             replaceThumbnail(
@@ -380,6 +405,7 @@ public class StudyService {
                         : request.recruitDeadline().toDeadline(displayTimeZone);
         Instant startAt =
                 request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 !request.recruitmentTimeZonesPresent()
                         ? null
@@ -414,7 +440,21 @@ public class StudyService {
                 request.description(),
                 request.category(),
                 request.schedule());
-        if (request.startAtPresent()) study.changeStartAt(startAt);
+        if (request.startAtPresent() || request.endAtPresent() || recruitDeadline != null) {
+            // 마감일은 최신 모집 회차 기준 — 이 요청이 바꾸면 새 값, 아니면 저장된 값
+            Instant deadline =
+                    recruitDeadline != null
+                            ? recruitDeadline
+                            : studyRecruitmentRepository
+                                    .findLatestRecruitDeadlineByStudyId(study.getId())
+                                    .orElse(null);
+            study.changePeriod(
+                    request.startAtPresent() ? startAt : study.getStartAt(),
+                    request.endAtPresent() ? endAt : study.getEndAt(),
+                    StudyDateInput.dayEndOf(deadline, displayTimeZone),
+                    recruitDeadline != null,
+                    Instant.now());
+        }
         if (request.discordChannelUrlPresent()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -497,7 +537,7 @@ public class StudyService {
                 && !studyCaptainGuard.isCaptainOrNavigator(accountId, studyId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다.");
         }
-        StudyDetailResponse detail = toDetail(study, displayTimeZone);
+        StudyDetailResponse detail = toDetail(study, displayTimeZone, false);
         return studyCaptainGuard.canSeePrivateLinks(accountId, studyId)
                 ? detail
                 : detail.withoutPrivateLinks();
@@ -506,11 +546,12 @@ public class StudyService {
     /** 백오피스 상세 — 권한은 {@code @RequireAdmin}. DRAFT 도 보여 준다. */
     @Transactional(readOnly = true)
     public StudyDetailResponse getDetailForBackOffice(Long studyId, String displayTimeZone) {
-        return toDetail(findStudy(studyId), displayTimeZone);
+        return toDetail(findStudy(studyId), displayTimeZone, true);
     }
 
-    // 상세 본문 — 권한을 검사하지 않는다
-    private StudyDetailResponse toDetail(Study study, String displayTimeZone) {
+    // 상세 본문 — 권한을 검사하지 않는다. 운영 종료 판정은 백오피스 상세에만 싣는다
+    private StudyDetailResponse toDetail(
+            Study study, String displayTimeZone, boolean withCloseJudgement) {
         StudyRecruitment latestRecruitment =
                 studyRecruitmentRepository
                         .findFirstByStudyIdOrderByIdDesc(study.getId())
@@ -534,6 +575,9 @@ public class StudyService {
                         ? latestRecruitment.timeZones()
                         : RecruitmentTimeZones.UNSET,
                 studyDiscordLinkRepository.existsByStudyId(study.getId()),
+                withCloseJudgement
+                        ? studyRepository.findLatestIdByProgramId(study.getProgramId())
+                        : null,
                 displayTimeZone,
                 Instant.now());
     }
@@ -546,7 +590,7 @@ public class StudyService {
             throw new BusinessException(ErrorCode.CONFLICT, "DRAFT 상태인 스터디만 공개할 수 있습니다.");
         }
         validateApplicationFormHasQuestions(study.getApplicationForm());
-        study.publish();
+        study.publish(Instant.now());
         studyRecruitmentRepository
                 .findFirstByStudyIdOrderByIdDesc(studyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "모집 회차를 찾을 수 없습니다."))
@@ -573,6 +617,12 @@ public class StudyService {
     private Study findStudy(Long studyId) {
         return studyRepository
                 .findById(studyId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
+    }
+
+    private Study findStudyForUpdate(Long studyId) {
+        return studyRepository
+                .findByIdForUpdate(studyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
     }
 

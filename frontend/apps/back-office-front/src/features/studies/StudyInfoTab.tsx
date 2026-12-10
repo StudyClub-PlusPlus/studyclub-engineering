@@ -148,7 +148,14 @@ export function StudyInfoTab({
         )}
       </section>
       <fieldset disabled={busy} className='min-w-0' aria-label='스터디 정보'>
-        <StudyForm mode='edit' value={form} errors={errors} onChange={change} onUploadingChange={setUploading} />
+        <StudyForm
+          mode='edit'
+          value={form}
+          errors={errors}
+          onChange={change}
+          onUploadingChange={setUploading}
+          endAtLocked={!detail.canChangeEndAt}
+        />
       </fieldset>
 
       <div className='mt-6 flex items-center gap-3 border-t border-border pt-4'>

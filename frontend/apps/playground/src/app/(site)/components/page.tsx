@@ -41,6 +41,7 @@ import {
   TimeZonePicker,
   TimeZoneField,
   HeatGrid,
+  TableCard,
 } from '@studyclub/ui';
 import type { HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
@@ -608,7 +609,9 @@ export default function ComponentsCatalog() {
             <CapacityBar taken={4} total={20} showLabel />
             <CapacityBar taken={17} total={20} showLabel />
             <CapacityBar taken={20} total={20} showLabel />
-            <p className='type-label-sm text-fg-muted'>variant=&apos;goal&apos; — 목표 대비 진행. 경고색 없이, 채우면 success</p>
+            <p className='type-label-sm text-fg-muted'>
+              variant=&apos;goal&apos; — 목표 대비 진행. 경고색 없이, 채우면 success
+            </p>
             <CapacityBar variant='goal' taken={240} total={720} showLabel label='4시간 / 12시간' />
             <CapacityBar variant='goal' taken={760} total={720} showLabel label='12시간 40분 / 12시간 — 달성' />
           </div>
@@ -875,6 +878,54 @@ export default function ComponentsCatalog() {
           note='행 × 열 칸(요일 × 시각)의 많고 적음을 히트 단계로 칠한다. 칸을 누르면 고르고, 다시 누르면 풀린다.'
         >
           <HeatGridDemo />
+        </Case>
+
+        <Case
+          title='TableCard'
+          note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다.'
+        >
+          <div className='grid gap-4'>
+            <div className='max-w-sm'>
+              <TableCard tableClassName='min-w-[36rem]'>
+                <thead>
+                  <tr>
+                    <th>닉네임</th>
+                    <th>반</th>
+                    <th>역할</th>
+                    <th>시간대</th>
+                    <th>디스코드 닉네임</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className='font-semibold'>제이미</td>
+                    <td>A반</td>
+                    <td>네비게이터</td>
+                    <td>한국 · 서울</td>
+                    <td>제이미/BE/서울</td>
+                  </tr>
+                </tbody>
+              </TableCard>
+            </div>
+            <div className='max-w-sm'>
+              <TableCard fitScreen>
+                <thead>
+                  <tr>
+                    <th>닉네임</th>
+                    <th>반</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <tr key={i}>
+                      <td>크루{i + 1}</td>
+                      <td>{i % 2 ? 'B반' : 'A반'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableCard>
+            </div>
+          </div>
         </Case>
 
         {/* new-component: pnpm --filter @studyclub/ui new-component 이 새 부품 칸을 이 줄 위에 넣는다 */}

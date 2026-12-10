@@ -9,6 +9,9 @@ import { fakeServer } from '@/features/schedule/fake-server';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
+/** 반별 스터디 시간을 정하지 않은 반 */
+const NO_SCHEDULE = { daysOfWeek: [], startTime: null, timezone: 'Asia/Seoul' };
+
 const detail = {
   id: 107,
   title: 'DDIA 2판',
@@ -22,7 +25,6 @@ const participant = (id: number, nickname: string, status: Participant['status']
   availableDays: [],
   nickname,
   discordNickname: null,
-  email: `${id}@example.com`,
   timeZone: 'Asia/Seoul',
   groupId: 1,
   participantRole: 'MEMBER',
@@ -36,10 +38,10 @@ const participants: ParticipantsResponse = {
   participantCount: 2,
   recruitmentCapacity: null,
   ownerCaptain: null,
-  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false }],
+  groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE }],
   participants: [
     participant(1, '김크루', 'ACTIVE'),
-    participant(2, '이크루', 'PAUSED'),
+    participant(2, '이크루', 'ACTIVE'),
     participant(3, '박중단', 'WITHDRAWN'),
   ],
 };
@@ -271,7 +273,7 @@ describe('일정 탭', () => {
     expect(within(dialog).getByRole('textbox', { name: /일자/ })).toHaveValue('2020-01-01');
   });
 
-  it('발표자는 참여 명단의 활동 · 휴식 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
+  it('발표자는 참여 명단의 참여 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
     const { onDirtyChange } = mount();
     await setTimeAndAddMeetings();
 
@@ -348,8 +350,8 @@ describe('일정 탭', () => {
     const twoGroups: ParticipantsResponse = {
       ...participants,
       groups: [
-        { groupId: 1, name: '목요일반', isDefault: true, canDelete: false },
-        { groupId: 2, name: '금요일반', isDefault: false, canDelete: false },
+        { groupId: 1, name: '목요일반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+        { groupId: 2, name: '금요일반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
       ],
       participants: [participant(1, '김크루', 'ACTIVE'), { ...participant(2, '이크루', 'ACTIVE'), groupId: 2 }],
     };

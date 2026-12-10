@@ -21,7 +21,7 @@
 | POST | /api/admin/studies/{studyId}/next-cohort | 다음 달 기수 만들기 — 복사 · 이어서 참여 · 미공개. **클럽 기수를 이어서 만드는 유일한 API** | O (ADMIN) | 스펙작성중 |
 | POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다 | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
-| GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `reinstatements[]` 추가 |
+| GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
@@ -34,15 +34,18 @@
 |---|---|---|
 | `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다 |
 | `STUDY_PARTICIPANT.CARRIED_FROM_ID` | BIGINT NULL 추가 | 이어서 참여로 만든 행의 이전 기수 참여 ID. 재참여율을 이것으로 센다 |
-| 신청 폼 질문 `SHOW_IN_ROSTER` | BOOLEAN NOT NULL DEFAULT FALSE 추가 | 켠 질문의 답을 출석부 응답의 `rosterAnswer` 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다 |
-| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `SHOW_IN_ROSTER`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
+| 신청 폼 질문 `showInRoster` | `STUDY.APPLICATION_FORM` JSON 의 질문마다 boolean (새 칼럼 없음 · 없으면 false) | 폼에 **2개까지** — 3개 이상이면 저장 400. 고른 질문의 답을 클럽 기수 출석부 응답의 `rosterAnswers`(폼 질문 순서대로) 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다. 화면: 운영 콘솔 신청 폼 탭의 「출석부 표시」 체크박스(클럽 기수만) · 신청 창의 공개 안내 · 출석부 닉네임 옆 열(질문마다 한 열, 열 이름 = 질문 제목) |
+| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `showInRoster`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
 | `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다 |
 
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 
 - 클럽 기수는 네비게이터 첫 미팅 등록 · 종료 처리를 기다리지 않는다
-- `COHORT_MONTH` 1일 0시: `OPEN → ONGOING`
-- 다음 달 1일 0시: `ONGOING → ENDED` · 참여자 `ACTIVE → COMPLETED`
+- `COHORT_MONTH` 1일 0시: 진행 중이 된다. 저장된 상태는 `OPEN` 그대로이고, 진행 중은 `START_AT` 경과로 읽는다 ([study-meeting](../study-meeting/spec.md) 결정 5)
+- 다음 달 1일 0시: 기수를 `ENDED` 로 저장하고 참여자 `ACTIVE` 를 `COMPLETED` 로 바꾼다
+  - 참여자 전환은 **스터디와 같은 공통 전환**이 맡는다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed), 2026-12-05). `END_AT` 이 지나면 1분 안에 기수를 `ENDED` 로 저장하고, 같은 트랜잭션에서 명부의 `ACTIVE` 행을 `COMPLETED` 로 바꾸며 행마다 `study_participant.completed` 를 낸다. 클럽 전용 배치를 따로 두지 않는다
+  - 그래서 클럽 기수의 **`END_AT` 은 다음 달 1일 0시(KST)** 여야 한다. 말일 0시로 두면 마지막 날 하루 일찍 완료로 넘어간다
+  - 기수를 `ENDED` 로 저장하는 일도 이 공통 전환이 한다 (2026-12-05). 그래서 기수 상태를 바꾸는 클럽 전용 배치(ST-021)는 따로 두지 않아도 된다
 - 클럽 기수에는 `CLOSED` 전이가 없다 — 디스코드 채널을 다음 기수가 이어 쓴다
 
 ---
@@ -62,16 +65,16 @@
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이번 기수 `ACTIVE` 참여자 수 이상 |
+| `capacity` | Integer | X | 다음 기수 정원. 없으면 제한 없음. 1 이상 · 이어서 참여할 사람 수(이번 기수 `ACTIVE` · `COMPLETED`) 이상 |
 
-이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` 참여자 전원이다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다.
+이어서 참여할 사람은 고르지 않는다 — 이번 기수의 `ACTIVE` · `COMPLETED` 참여자 전원이다. 이번 기수가 끝나면(`END_AT` 경과) `ACTIVE` 가 1분 안에 `COMPLETED` 로 넘어간다. 버튼은 진행 중인 기수에만 열리지만([PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md)), 대화상자를 연 채 `END_AT` 이 지나거나 API 를 바로 부르면 끝난 기수에서 만들어진다. 둘을 함께 세야 이때도 같은 사람이 넘어간다 (2026-12-05). 참여 중단(`WITHDRAWN`) · 탈퇴(`DELETED`)는 넘어가지 않는다. 넣지 않을 사람은 만들기 전에 출석 API 의 `withdrawals[]` 로 참여 중단한다. 끝난 기수에서는 참여 중단이 `409 STUDY_ENDED` 이므로, 끝난 뒤에 만들었으면 다음 기수에서 중단한다.
 
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 말일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
-3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
-4. 이번 기수의 `ACTIVE` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
+3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
+4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
 
@@ -92,11 +95,11 @@
 [attendance](../attendance/spec.md) 그대로이고 아래만 다르다.
 
 - 클럽 기수의 회차는 날마다 하나라 출석부의 열이 곧 날짜다. 응답에 회차 `date` 를 함께 준다
-- 참여자 줄에 `rosterAnswer`(「명단에 보이기」 질문의 답 — 없으면 null)를 더한다
+- 참여자 줄에 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답 — 폼 질문 순서대로, 답이 없으면 그 자리는 null · 고른 질문이 없으면 빈 목록)를 더한다
 - 허용 값 · 출석률은 스터디와 같다 — `PRESENT` · `LATE` · `ABSENT` · `EXCUSED`, 출석률 산식 그대로. 킥오프 회차가 없다
-- 오늘(KST) 뒤의 회차 · 참여 중단 뒤의 회차면 400
+- 오늘(KST) 뒤의 회차는 휴가(`EXCUSED`)만 받는다 — 다른 값이면 400 (2026-12-06, 미리 내는 휴가). 참여 중단 뒤의 회차면 값과 상관없이 400
 - 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 409
-- **`reinstatements[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
+- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
 - 클럽 회차는 회차 상태 판정(`MISSED`)과 회차 시작 전 알림에서 뺀다
 - **크루 조회**(`GET /api/me/studies/{studyId}/attendances`) — 클럽 기수는 분반이 하나라 그 기수 참여자 전원이 멤버 전원의 줄을 본다. 쓰기 API 는 크루에게 열지 않는다(기존 그대로 — 네비게이터가 없다)
 

@@ -24,6 +24,7 @@ import { type ScheduleRule } from '@console/lib/schedule';
 import { seedClasses } from '@console/lib/seed-classes';
 import { studyAuthor } from '@console/lib/users';
 import { RetroBoard } from '@core/components/MeetingRetro';
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { StudyInfoCard } from '@core/components/StudyInfoCard';
 import { discordUrl, driveUrl } from '@core/lib/joined';
@@ -33,12 +34,20 @@ import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type AttendanceStatus, type Crew, type Study } from '@studyclub/types';
 import { Badge, Button, Modal, Switch, Tabs } from '@studyclub/ui';
-import { attendancePoint, attendanceRate, applyFormUrl, lifecycleState, publishState } from '@studyclub/utils';
+import {
+  attendancePoint,
+  attendanceRate,
+  applyFormUrl,
+  lifecycleState,
+  publishState,
+  recruitmentTimeZones,
+} from '@studyclub/utils';
 import { ArrowLeft, CalendarPlus, Plus } from 'lucide-react';
 
 import { canCopyStudy } from '../lib/reused-drafts';
 import { useAnnotate } from '@/proto/annotate';
 import { recruitState, recruitmentDeadlineLabel, recruitmentDaysLeft } from '@/proto/lib/recruitment-deadline';
+import { useRecruitmentStudies } from '@/proto/lib/recruitment-zone-store';
 import { kindRules } from '@/proto/lib/study-kind';
 import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
 
@@ -99,6 +108,8 @@ function splitBook(book: AttendanceBook, assign: Record<string, string>): Record
 export function StudyConsole({ study }: { study: Study }) {
   const router = useRouter();
   const initial = useMemo(() => getStudyCrew(study), [study]);
+  // 모집 지역 — 정보 탭에서 고친 값이 있으면 그 값. 반 편성안의 반 시간대 후보가 된다
+  const [recruitStudy] = useRecruitmentStudies(useMemo(() => [study], [study]));
   // 반 (ERD STUDY_CLASS). 회차·출석은 반에 붙는다 — 반이 다르면 모이는 날이 다르다.
   // 프로토는 이미 회차가 있는 스터디를 여므로, 그 회차가 반 하나를 기본으로 둔다. 분반 mock 이 있으면 그 반들도.
   const seed = useMemo(() => seedClasses(study, initial, FIRST_CLASS), [study, initial]);
@@ -400,6 +411,7 @@ export function StudyConsole({ study }: { study: Study }) {
 
   return (
     <div>
+      {tab === 'crew' && <NotificationReadReceipt target={`/console/studies/${study.study_id}?tab=crew`} />}
       <Link
         href={listHref}
         className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
@@ -537,8 +549,12 @@ export function StudyConsole({ study }: { study: Study }) {
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
+            onSaveRule={saveRule}
+            defaultMeetingCount={classes[0] ? (meetings[classes[0].id] ?? []).length : 0}
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
+            recruitment={recruitmentTimeZones(recruitStudy ?? study)}
+            onGoSchedule={() => requestTab('schedule')}
             onRemoveClass={removeClass}
             onAssign={(crewId, id) => setAssign((a) => ({ ...a, [crewId]: id }))}
             navigators={navigators}
@@ -723,7 +739,9 @@ export function StudyConsole({ study }: { study: Study }) {
             />
           </div>
         )}
-        {tab === 'form' && <ApplicationFormTab study={study} />}
+        {tab === 'form' && (
+          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+        )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} />}
       </div>

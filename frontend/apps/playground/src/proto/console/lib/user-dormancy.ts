@@ -2,7 +2,7 @@
 export type RosterPeriod = {
   studyId: string;
   joinedAt: string | null;
-  /** 스터디가 아직 끝나지 않은 ACTIVE·PAUSED 명부만 true. 출석 여부는 보지 않는다. */
+  /** 스터디가 아직 끝나지 않은 ACTIVE 명부만 true. 출석 여부는 보지 않는다. */
   ongoing: boolean;
   /** 완주자는 스터디 종료일, 하차자는 하차일과 스터디 종료일 중 이른 시각. 모르면 null. */
   endedAt: string | null;

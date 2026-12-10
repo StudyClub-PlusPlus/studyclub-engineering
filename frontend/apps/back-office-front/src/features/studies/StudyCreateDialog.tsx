@@ -49,7 +49,7 @@ export function StudyCreateDialog({
     reset,
     handleSubmit: submitForm,
     setServerErrors,
-  } = useStudyForm(initial);
+  } = useStudyForm(initial, EMPTY_FORM);
   const [failure, setFailure] = useState<string | { thumbnailChanged: string } | null>(null);
   const router = useRouter();
   const [sources, setSources] = useState<Awaited<ReturnType<typeof copySources>>['items']>([]);

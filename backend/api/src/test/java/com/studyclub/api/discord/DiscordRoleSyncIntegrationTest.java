@@ -157,9 +157,8 @@ class DiscordRoleSyncIntegrationTest {
     }
 
     @Test
-    void 웹_navigator_는_진행_중_스터디의_활동_휴식_LEADER_이고_연동한_사람이다() {
+    void 웹_navigator_는_진행_중_스터디의_활동_LEADER_이고_연동한_사람이다() {
         Account active = linked(SystemRole.MEMBER);
-        Account paused = linked(SystemRole.MEMBER);
         Account withdrawn = linked(SystemRole.MEMBER);
         Account member = linked(SystemRole.MEMBER);
         Account endedStudy = linked(SystemRole.MEMBER);
@@ -170,7 +169,6 @@ class DiscordRoleSyncIntegrationTest {
         // STATUS 는 OPEN 에 머물러 있지만 END_AT 이 지났다 — 끝난 스터디다
         Study openButOver = study(StudyStatus.OPEN, Instant.now().minusSeconds(60));
         participant(active, ongoing, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
-        participant(paused, ongoing, ParticipantRole.LEADER, ParticipantStatus.PAUSED);
         participant(withdrawn, ongoing, ParticipantRole.LEADER, ParticipantStatus.WITHDRAWN);
         participant(member, ongoing, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
         participant(endedStudy, ended, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
@@ -178,7 +176,7 @@ class DiscordRoleSyncIntegrationTest {
         participant(unlinked, ongoing, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
 
         assertThat(studyParticipantRepository.findNavigatorDiscordIds(Instant.now()))
-                .contains(active.getDiscordId(), paused.getDiscordId())
+                .contains(active.getDiscordId())
                 .doesNotContain(
                         withdrawn.getDiscordId(),
                         member.getDiscordId(),

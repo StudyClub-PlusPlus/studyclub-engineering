@@ -11,10 +11,17 @@ anything else.** A command that must work outside that channel is an exception
 and has to say so in its own docstring and in ``discord/README.md`` -- otherwise
 the single-channel rule is only true by accident.
 
-The one exception today is ``!help``, which discord.py registers itself and
-which therefore answers in any channel. It only lists the commands above, so it
-leaks nothing; to close it too, drop ``help_command=None`` into the
-``commands.Bot(...)`` call in ``app/bot/client.py``.
+The exceptions today:
+
+- ``!help``, which discord.py registers itself and which therefore answers in
+  any channel. It only lists the commands above, so it leaks nothing; to close
+  it too, drop ``help_command=None`` into the ``commands.Bot(...)`` call in
+  ``app/bot/client.py``.
+- ``!출석체크``, answered only in a voice channel's own chat -- that channel is
+  its input (``attendance_cmd.py``).
+- ``!config`` for a member with Discord's Administrator permission, in any
+  channel of the guild, so a wrong channel or captain setting can always be
+  undone (``config_cmd.py``).
 
 The check is a plain coroutine so it can be unit tested without a Discord
 connection, like the commands themselves.

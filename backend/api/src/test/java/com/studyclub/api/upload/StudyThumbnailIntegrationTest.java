@@ -93,6 +93,7 @@ class StudyThumbnailIntegrationTest {
                         null,
                         null,
                         null,
+                        null,
                         null),
                 SEOUL);
     }
@@ -126,6 +127,7 @@ class StudyThumbnailIntegrationTest {
                         StudyCategory.ALGORITHM,
                         null,
                         StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
                         null,
                         null,
                         null,
@@ -322,6 +324,7 @@ class StudyThumbnailIntegrationTest {
                 null,
                 null,
                 null,
+                null,
                 sourceId,
                 true,
                 null);
@@ -372,6 +375,7 @@ class StudyThumbnailIntegrationTest {
                         StudyCategory.ALGORITHM,
                         null,
                         StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
                         null,
                         null,
                         null,

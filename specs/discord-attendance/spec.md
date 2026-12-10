@@ -1,5 +1,7 @@
 # 디스코드 일괄 출석 체크 Spec
 
+> 웹 알림 경계([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 디스코드 자동 출석은 웹 알림을 생성하지 않는다. 기존 출석 저장은 유지하며, N13은 담당자의 사용자 사이트·백오피스 수동 변경에만 연결한다. 실제 `END_AT` 갱신은 일정 변경(`N09`) 기준이 아니며, 회고 알림(`N14`)은 기존 회고 작성 가능 규칙을 그대로 따른다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
+
 > ERD: [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 관련 스펙: [attendance/spec.md](../attendance/spec.md) — 화면에서 찍는 출석 (같은 테이블, 다른 진입점)
 > 봇 계약: [discord-development-guide/api/summary.md](../../docs/discord-development-guide/api/summary.md)
@@ -99,9 +101,9 @@ cross-group 출석을 만들지 않고, 자기 반이 모이는 중이 아니면
 |---|---|---|
 | `DISCORD_ID` 매칭 없음 | 건너뛴다 | `unmatched[]` |
 | 매칭됐지만 그 반 참가자가 아님 | 건너뛴다 | `notParticipant[]` |
-| 참가자지만 `STATUS` 가 `WITHDRAWN` | 건너뛴다 | `notParticipant[]` |
+| 참가자지만 `STATUS` 가 `ACTIVE` 가 아님 (`WITHDRAWN` · `COMPLETED`) | 건너뛴다 | `notParticipant[]` |
 | 참가자지만 그 반이 지금 모이는 중이 아님 | 건너뛴다 | `noMeeting[]` |
-| 참가자 (`ACTIVE` · `PAUSED`) | 그 사람의 반 회차에 출석 | `groups[].marked[]` |
+| 참가자 (`ACTIVE`) | 그 사람의 반 회차에 출석 | `groups[].marked[]` |
 
 구경 온 운영진이 보이스에 있어도 출석이 생기지 않는다. 봇은 응답을 받아 채널에
 "N명 체크, M명 미연동" 을 찍으면 된다.
@@ -183,11 +185,11 @@ CREATE TABLE STUDY_DISCORD_LINK (
 | `callerDiscordUserId` | `string` | Y | `^[0-9]{17,20}$`. 커맨드를 친 사람 |
 | `discordUserIds` | `string[]` | Y | 1개 이상 100개 이하, 각 항목 `^[0-9]{17,20}$` |
 
-**호출자는 그 스터디의 `LEADER` 이면서 명부에 살아 있어야(`ACTIVE`·`PAUSED`) 한다.**
+**호출자는 그 스터디의 `LEADER` 이면서 명부에 살아 있어야(`ACTIVE`) 한다.**
 아니면 403. 반 단위가 아니라 스터디 단위인 건 공부방을 같이 쓰기 때문이고, 화면 경로
 (`AttendanceUpsertService.validateCallerIsCaptain`)가 이미 스터디 단위로 보고 있어 기준이 같다.
 
-하차·완주는 행을 지우지 않고 `STATUS` 만 바꿔서 `PARTICIPANT_ROLE` 이 `LEADER` 로 남기 때문에,
+하차·완료는 행을 지우지 않고 `STATUS` 만 바꿔서 `PARTICIPANT_ROLE` 이 `LEADER` 로 남기 때문에,
 역할만 보면 지난 기수 반장이 계속 출석을 찍을 수 있다. 그래서 상태를 같이 본다. 봇의 captain · navigator 역할은
 길드 전체에 하나뿐이라 "그 스터디의 반장인지" 를 구분하지 못한다 — 봇 계약 § 역할이 스터디 단위 권한은
 백엔드가 확인한다고 못 박은 그대로다.

@@ -31,7 +31,7 @@ flowchart LR
 2. 칸 누르기로 값 전환 — 출석 → 지각 → 결석 → 휴가 → 기록 없음. 저장 전 칸 테두리 표시
 3. 여러 사람 고르기 후 한 날짜 일괄 변경
 4. 「저장」 일괄 반영 · 「변경 취소」 되돌리기
-5. 오늘 뒤 · 참여 중단 뒤 칸 입력 차단
+5. 오늘 뒤 칸은 휴가만 입력 · 참여 중단 뒤 칸 입력 차단
 6. 고른 사람 오늘 날짜로 참여 중단 · 진행 중인 기수 안에서 취소
 7. 스터디 상세 요약 칸(출석률 · 참석자)에 이 출석부 값 반영
 8. 사용자 사이트 스터디 일정(클럽) 출석 탭에서도 캡틴 편집 — 운영 콘솔과 같은 값
@@ -92,7 +92,7 @@ flowchart LR
 - **조건**: 클럽 기수(STUDY_PROGRAM.KIND = CLUB)
 - **내용**: 줄은 멤버, 열은 그 달의 날짜
 - **정책**: 참여 중단한 사람은 맨 아래
-- **데이터**: `GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswer`
+- **데이터**: `GET /api/admin/studies/{studyId}/attendances` — 기존 출석 명부. 클럽 기수는 회차가 날마다 하나라 열이 곧 날짜다. 줄마다 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답)
 
 #### 3-1 — 닉네임
 
@@ -101,7 +101,7 @@ flowchart LR
 
 #### 3-2 — 신청 답 열
 
-- **조건**: 신청 폼에 「명단에 보이기」 질문이 있을 때
+- **조건**: 신청 폼에 「출석부 표시」 질문이 있을 때
 - **내용**: 그 질문의 답 — 얼리버드는 목표 시간. 인증 시각을 확인할 때 대조한다
 
 #### 3-3 — 날짜 머리
@@ -115,7 +115,8 @@ flowchart LR
 - **내용**: 값의 첫 글자(출 · 지 · 결 · 휴). 저장 전에 고친 칸은 테두리
 - **동작**: 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 돈다. 저장 전이다
 - **정책**
-  - 오늘 뒤 · 참여 중단한 날 뒤는 입력할 수 없다
+  - 오늘 뒤는 휴가만 미리 넣을 수 있다 — 누르면 휴가 → 기록 없음만 돈다
+  - 참여 중단한 날 뒤는 입력할 수 없다
   - 색만으로 가르지 않는다 — 칸에 글자를 적는다
 
 #### 3-5 — 출석률
@@ -175,7 +176,7 @@ flowchart LR
 
 - **조건**: 「참여 중단 취소」를 눌렀을 때
 - **내용**: 그 사람 · 다시 입력할 수 있다는 것
-- **데이터**: 같은 API 의 `reinstatements[]` (새로) — 진행 중인 기수만
+- **데이터**: 같은 API 의 `undoWithdrawals[]` (새로) — 진행 중인 기수만
 
 <!-- spec:end clubbook -->
 
@@ -191,8 +192,8 @@ flowchart LR
 |---|---|---|---|
 | FE | back-office-front 스터디 상세 › 출석 탭 — 클럽 기수면 날짜 판 | 회차 출석부만 | 프로토대로 만든다 — 판은 core-front 출석 판(ST-044)과 같은 부품으로 |
 | FE | core-front 스터디 일정(클럽) › 출석 — 캡틴이면 같은 편집 판 | 없음 | 프로토대로 — 저장은 같은 `POST /api/admin/studies/{studyId}/attendances` |
-| BE | `GET · POST /api/admin/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 클럽 차이 — 회차 `date` · `rosterAnswer` · 오늘 뒤 400 |
-| BE | 같은 API 의 `reinstatements[]` (참여 중단 취소) | 스펙작성중 | 추가 |
+| BE | `GET · POST /api/admin/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 클럽 차이 — 회차 `date` · `rosterAnswers` · 오늘 뒤 휴가 밖 400 |
+| BE | 같은 API 의 `undoWithdrawals[]` (참여 중단 취소) | 스펙작성중 | 추가 |
 | BE | 클럽 회차를 회차 상태 판정(`MISSED`) · 회차 알림에서 빼기 | 스펙작성중 | 추가 |
 
 ### 데이터

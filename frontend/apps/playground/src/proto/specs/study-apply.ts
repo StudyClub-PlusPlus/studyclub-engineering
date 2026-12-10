@@ -95,6 +95,14 @@ export const APPLY_SPEC: ScreenSpec = {
       when: '캡틴이 설계한 추가 질문이 있을 때',
     },
     {
+      n: '5-1',
+      title: '출석부 공개 안내',
+      display: ['「이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.」'],
+      policy: ['캡틴이 신청 폼에서 「출석부 표시」를 고른 질문(2개까지) 아래에만 보인다 — 답을 적기 전에 누가 보는지 알린다'],
+      data: ['GET /api/studies/{studyId}/application-form 의 questions[].showInRoster'],
+      when: '클럽 기수이고 「출석부 표시」를 고른 질문일 때',
+    },
+    {
       n: '7',
       title: '오류 메시지',
       display: ['답하지 않은 항목 카드 안, 빨간 글씨 한 줄'],

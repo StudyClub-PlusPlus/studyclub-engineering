@@ -24,8 +24,8 @@ import jakarta.validation.constraints.Size;
  * (docs/flows/image-upload.md). 비우면 썸네일 없음.
  *
  * <p>{@code recruitmentTimeZones} 를 비우면 모집 시간대 미정({@code unset})이다. {@code recruitDeadline} ·
- * {@code startAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code displayTimeZone} 으로 해석한다
- * (specs/timezone/spec.md §7).
+ * {@code startAt} · {@code endAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code
+ * displayTimeZone} 으로 해석한다 (specs/timezone/spec.md §7). {@code endAt} 을 비우면 끝나지 않는다.
  */
 public record StudyCreateRequest(
         Long studyProgramId,
@@ -40,6 +40,7 @@ public record StudyCreateRequest(
         RecruitmentTimeZonesRequest recruitmentTimeZones,
         Integer capacity,
         StudyDateInput startAt,
+        StudyDateInput endAt,
         @Size(max = 2048) String discordChannelUrl,
         @Size(max = 2048) String driveUrl,
         Long sourceStudyId,
@@ -58,6 +59,7 @@ public record StudyCreateRequest(
             RecruitmentTimeZonesRequest recruitmentTimeZones,
             Integer capacity,
             StudyDateInput startAt,
+            StudyDateInput endAt,
             @Size(max = 2048) String discordChannelUrl,
             @Size(max = 2048) String driveUrl) {
         this(
@@ -73,6 +75,7 @@ public record StudyCreateRequest(
                 recruitmentTimeZones,
                 capacity,
                 startAt,
+                endAt,
                 discordChannelUrl,
                 driveUrl,
                 null,

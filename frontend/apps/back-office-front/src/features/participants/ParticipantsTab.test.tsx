@@ -14,6 +14,9 @@ import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys } from '@/features/participants/queries';
 import type { ParticipantsResponse } from '@/features/participants/types';
 
+/** 반별 스터디 시간을 정하지 않은 반 */
+const NO_SCHEDULE = { daysOfWeek: [], startTime: null, timezone: 'Asia/Seoul' };
+
 const memoryUrl = vi.hoisted(() => {
   let search = '';
   const listeners = new Set<() => void>();
@@ -30,7 +33,7 @@ const memoryUrl = vi.hoisted(() => {
     push: vi.fn(),
   };
 });
-// 칸판의 기준 시간대 = 백오피스 표시 시간대. 테스트에서 바꿔 본다
+// 참여 가능 시간 표의 기준 시간대 = 백오피스 표시 시간대. 테스트에서 바꿔 본다
 const displayZone = vi.hoisted(() => ({ value: 'Asia/Seoul' }));
 vi.mock('@/lib/use-display-timezone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-display-timezone')>()),
@@ -56,9 +59,9 @@ const data: ParticipantsResponse = {
   recruitmentCapacity: 10,
   ownerCaptain: null,
   groups: [
-    { groupId: 1, name: '기본반', isDefault: true, canDelete: false },
-    { groupId: 2, name: '목요일반', isDefault: false, canDelete: false },
-    { groupId: 3, name: '빈반', isDefault: false, canDelete: true },
+    { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
+    { groupId: 2, name: '목요일반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
+    { groupId: 3, name: '빈반', isDefault: false, canDelete: true, ...NO_SCHEDULE },
   ],
   participants: [
     {
@@ -66,7 +69,6 @@ const data: ParticipantsResponse = {
       accountId: 1,
       nickname: '한국크루',
       discordNickname: null,
-      email: 'crew@example.com',
       timeZone: 'Asia/Seoul',
       availableDays: ['mon', 'thu'],
       groupId: 1,
@@ -80,12 +82,11 @@ const data: ParticipantsResponse = {
       accountId: 2,
       nickname: '북미캡틴',
       discordNickname: 'captain',
-      email: 'captain@example.com',
       timeZone: 'America/Vancouver',
       availableDays: ['mon'],
       groupId: 1,
       participantRole: 'LEADER',
-      status: 'PAUSED',
+      status: 'ACTIVE',
       captain: true,
       joinedAt: '2026-10-01T00:00:00Z',
     },
@@ -116,7 +117,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
 
 /** 시간대 필터 — 열고 그 줄을 누른다. 'all' 은 「전체 시간대」. */
 async function pickZoneFilter(zone: string) {
@@ -220,7 +220,7 @@ describe('참여자 반 편성', () => {
   });
   it.each(['배정', '반 생성', '반 삭제'])('%s 요청에서 권한이 회수되면 명단을 숨긴다', async (action) => {
     mount(data, async () => reply({ errorMessage: '권한이 없습니다.' }, 403));
-    await screen.findByText('crew@example.com');
+    await screen.findByRole('combobox', { name: '한국크루 반' });
     if (action === '배정') {
       await userEvent.selectOptions(screen.getByRole('combobox', { name: '한국크루 반' }), '2');
       await userEvent.click(screen.getByRole('button', { name: /저장/ }));
@@ -232,7 +232,7 @@ describe('참여자 반 편성', () => {
       await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
     }
     expect(await screen.findByRole('alert')).toHaveTextContent('권한이 없습니다');
-    expect(screen.queryByText('crew@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: '한국크루 반' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
   it('서버 삭제 판정을 사용하고 기본반·신청한 캡틴·역할을 표시한다', async () => {
@@ -245,6 +245,18 @@ describe('참여자 반 편성', () => {
     expect(screen.getByRole('button', { name: '목요일반 삭제' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '빈반 삭제' })).toBeEnabled();
     expect(screen.queryByText('승인')).not.toBeInTheDocument();
+  });
+
+  it('끝난 스터디의 완료 크루를 반 인원으로 세고, 반 · 역할은 고치지 못하게 잠근다', async () => {
+    const response = structuredClone(data);
+    for (const p of response.participants) p.status = 'COMPLETED';
+    mount(response);
+
+    expect(await screen.findByText('참여 크루 2명')).toBeVisible();
+    const defaultGroup = screen.getByRole('button', { name: '기본반 수정' }).closest('.card') as HTMLElement;
+    expect(within(defaultGroup).getByText('2명')).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: '한국크루 선택' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: '북미캡틴 선택' })).toBeDisabled();
   });
 
   it('변경을 모아 변경한 행만 한 요청으로 저장한다', async () => {
@@ -375,6 +387,7 @@ describe('참여자 반 편성', () => {
           name: JSON.parse(init.body as string).name,
           isDefault: false,
           canDelete: true,
+          ...NO_SCHEDULE,
         });
         return reply({ groupId: 4, name: '새반' }, 201);
       }
@@ -599,15 +612,17 @@ describe('참여 가능 시간', () => {
 
   it('크루 현지 요일을 기준 시간대로 옮겨 세고, 칸을 누르면 그 시각에 되는 크루만 명단에 남는다', async () => {
     await mountOpen(withDays);
-    // KST 월 12시 = 밴쿠버 일요일 저녁 → 한국크루만. KST 화 12시 = 밴쿠버 월요일 저녁 → 북미캡틴만
-    const mon = await screen.findByRole('button', { name: '월 12시 KST · 1명' });
+    // 직장인 가정 — 고른 평일은 크루 현지 17 ~ 24시. KST 월 20시 = 밴쿠버 월요일 새벽 → 한국크루만.
+    // KST 화 12시 = 밴쿠버 월요일 저녁 → 북미캡틴만. KST 월 12시는 한국크루 낮이라 아무도 없다
+    const mon = await screen.findByRole('button', { name: '월 20시 KST · 1명' });
+    expect(screen.getByRole('button', { name: '월 12시 KST · 0명' })).toBeVisible();
     expect(screen.getByRole('button', { name: '화 12시 KST · 1명' })).toBeVisible();
     // 요일이 없는 사람은 세지 않는다
     expect(within(screen.getByRole('heading', { name: /^참여 가능 시간/ })).getByText('2명')).toBeVisible();
 
     await userEvent.click(mon);
     expect(mon).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('월 12시 KST에 되는 크루 1명')).toBeVisible();
+    expect(screen.getByText('월 20시 KST에 되는 크루 1명')).toBeVisible();
     const table = within(screen.getByRole('table'));
     expect(table.getByText('한국크루')).toBeVisible();
     expect(table.queryByText('북미캡틴')).not.toBeInTheDocument();
@@ -618,7 +633,7 @@ describe('참여 가능 시간', () => {
     expect(mon).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('기준 시간대는 백오피스 표시 시간대를 따르고, 칸판에 따로 고르는 칸은 없다', async () => {
+  it('기준 시간대는 백오피스 표시 시간대를 따르고, 참여 가능 시간 표에 따로 고르는 칸은 없다', async () => {
     displayZone.value = 'America/Vancouver';
     await mountOpen(withDays);
     expect(screen.getByRole('grid', { name: '참여 가능 인원 · 시각 × 요일 (PCT)' })).toBeVisible();
@@ -626,15 +641,19 @@ describe('참여 가능 시간', () => {
   });
 
   it('크루 새벽 빼기를 끄면 크루 현지 새벽 칸도 센다', async () => {
-    await mountOpen(withDays);
+    // 평일은 현지 17시부터라 새벽이 원래 빠진다 — 종일 되는 주말로 본다
+    await mountOpen({
+      ...withDays,
+      participants: withDays.participants.map((p) => (p.participantId === 41 ? { ...p, availableDays: ['sat'] } : p)),
+    });
     // 기준 시간대 0 ~ 6시 줄은 처음엔 숨기고, 「0~6시 줄 보기」로 펼친다
-    expect(await screen.findByRole('button', { name: '월 7시 KST · 1명' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^월 3시 KST/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '토 7시 KST · 1명' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^토 3시 KST/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: '0~6시 줄 보기' }));
-    // KST 월 3시 — 한국크루 현지 새벽
-    expect(screen.getByRole('button', { name: '월 3시 KST · 0명' })).toBeVisible();
+    // KST 토 3시 — 한국크루 현지 새벽
+    expect(screen.getByRole('button', { name: '토 3시 KST · 0명' })).toBeVisible();
     await userEvent.click(screen.getByRole('switch', { name: '크루 새벽 빼기' }));
-    expect(screen.getByRole('button', { name: '월 3시 KST · 1명' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '토 3시 KST · 1명' })).toBeVisible();
   });
 
   it('가장 많이 되는 시간을 누르면 그 구간 내내 되는 크루만 남기고, 「명단에서 보기」로 명단에 간다', async () => {
@@ -650,14 +669,14 @@ describe('참여 가능 시간', () => {
     const best = within(await screen.findByRole('group', { name: '가장 많이 되는 시간' }));
     // 많이 되는 순 — 월은 둘, 화는 북미캡틴 하나
     const chips = best.getAllByRole('button');
-    expect(chips[0]).toHaveTextContent('월 7~23시 KST · 2명');
-    expect(chips[1]).toHaveTextContent('화 7~23시 KST · 1명');
+    expect(chips[0]).toHaveTextContent('월 17~23시 KST · 2명');
+    expect(chips[1]).toHaveTextContent('화 17~23시 KST · 1명');
     await userEvent.click(chips[1]!);
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
     const table = within(screen.getByRole('table'));
     expect(table.getByText('북미캡틴')).toBeVisible();
     expect(table.queryByText('한국크루')).not.toBeInTheDocument();
-    expect(screen.getByText('화 7~23시 KST에 되는 크루 1명')).toBeVisible();
+    expect(screen.getByText('화 17~23시 KST에 되는 크루 1명')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: '명단에서 보기' }));
     expect(scroll).toHaveBeenCalled();
@@ -678,7 +697,7 @@ describe('참여 가능 시간', () => {
 
   it('반 · 시간대 필터를 바꾸면 고른 시각을 푼다', async () => {
     await mountOpen(withDays);
-    await userEvent.click(await screen.findByRole('button', { name: '월 12시 KST · 1명' }));
+    await userEvent.click(await screen.findByRole('button', { name: '월 20시 KST · 1명' }));
     await pickZoneFilter('Asia/Seoul');
     expect(screen.queryByText(/에 되는 크루 \d+명/)).not.toBeInTheDocument();
   });
@@ -689,15 +708,15 @@ describe('참여 가능 시간', () => {
       participants: withDays.participants.map((p) => (p.participantId === 42 ? { ...p, timeZone: null } : p)),
     });
     // 북미캡틴이 KST 월요일로 들어가 한국크루와 겹친다
-    expect(await screen.findByRole('button', { name: '월 12시 KST · 2명' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: '월 20시 KST · 2명' })).toBeVisible();
     expect(screen.queryByText(/시간대가 없는/)).not.toBeInTheDocument();
   });
 
   it('칸에 올리면 그 시각에 되는 크루 닉네임을 말풍선으로 보인다', async () => {
     await mountOpen(withDays);
-    await userEvent.hover(await screen.findByRole('button', { name: '월 12시 KST · 1명' }));
+    await userEvent.hover(await screen.findByRole('button', { name: '월 20시 KST · 1명' }));
     const tip = screen.getByRole('tooltip');
-    expect(tip).toHaveTextContent('월 12시 KST · 1명');
+    expect(tip).toHaveTextContent('월 20시 KST · 1명');
     expect(tip).toHaveTextContent('한국크루');
     expect(tip).not.toHaveTextContent('북미캡틴');
   });

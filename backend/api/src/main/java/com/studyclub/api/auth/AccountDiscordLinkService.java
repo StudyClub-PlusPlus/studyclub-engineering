@@ -47,8 +47,8 @@ public class AccountDiscordLinkService {
     }
 
     /**
-     * 참여 중(ACTIVE·PAUSED)인 스터디가 하나라도 있으면 거절한다 — 내 스터디룸이 「시작 전·참여 중」으로 보여 주는 행과 같다. 연동하지 않은 계정은 할 일
-     * 없이 204 (멱등).
+     * 참여 중(ACTIVE)인 스터디가 하나라도 있으면 거절한다 — 내 스터디룸이 「시작 전·참여 중」으로 보여 주는 행과 같다. 연동하지 않은 계정은 할 일 없이 204
+     * (멱등).
      *
      * <p>계정 행을 잠근 뒤 명부를 본다. 명부에 들어오는 길은 신청 제출뿐이고 그것도 계정을 먼저 잠그므로, 확인과 해제 사이에 새 참여가 끼어들지 못한다.
      */
@@ -72,7 +72,7 @@ public class AccountDiscordLinkService {
 
     private boolean isParticipating(Long accountId) {
         return studyParticipantRepository.existsByAccountIdAndStatusIn(
-                accountId, List.of(ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED));
+                accountId, List.of(ParticipantStatus.ACTIVE));
     }
 
     private void save(Long accountId, DiscordUser user) {

@@ -32,8 +32,7 @@ public class StudyNoticeController {
 
     @Operation(
             summary = "보내기 화면 값",
-            description =
-                    "받는 사람 후보(참여 중·쉬는 중) · 디스코드 가능 여부 · 발송 한도. 그 반 네비게이터 또는 만든 캡틴. 이메일은 내려주지 않는다.")
+            description = "받는 사람 후보(참여 중) · 디스코드 가능 여부 · 발송 한도. 그 반 네비게이터 또는 만든 캡틴. 이메일은 내려주지 않는다.")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/compose")
     public StudyNoticeComposeResponse compose(

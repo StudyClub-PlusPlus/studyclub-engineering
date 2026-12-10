@@ -274,13 +274,19 @@ class AttendanceWithdrawalConcurrencyIntegrationTest {
                             LEADER_ACCOUNT_ID,
                             study.getId(),
                             new AttendanceUpsertRequest(
-                                    group.getId(), List.of(), List.of(participantB.getId())));
+                                    group.getId(),
+                                    List.of(),
+                                    List.of(participantB.getId()),
+                                    List.of()));
             case "withdrawCrossGroup" ->
                     attendanceUpsertService.saveFromSite(
                             LEADER_ACCOUNT_ID,
                             study.getId(),
                             new AttendanceUpsertRequest(
-                                    otherGroup.getId(), List.of(), List.of(participantB.getId())));
+                                    otherGroup.getId(),
+                                    List.of(),
+                                    List.of(participantB.getId()),
+                                    List.of()));
             case "delete" -> accountDeletionService.deleteAccount(MEMBER_ACCOUNT_ID, null);
             case "signup" ->
                     studyMeetingService.signUpPresenter(

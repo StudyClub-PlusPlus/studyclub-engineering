@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -52,6 +53,53 @@ class StudyCreateIntegrationTest {
         rest.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
         Timestamp now = Timestamp.from(Instant.now());
         insertAccountIfAbsent(ADMIN_ID, "admin-create-study@example.test", SystemRole.ADMIN, now);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"STUDY, OPEN, true", "STUDY, DRAFT, false", "CLUB, OPEN, false"})
+    void reportsCopyEligibilityBeforeEndStatusIsPersisted(
+            String kind, String status, boolean eligible) {
+        var body =
+                new HashMap<String, Object>(
+                        Map.of(
+                                "title",
+                                "종료 시각 경과",
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA",
+                                "studyKind",
+                                kind));
+        var created =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        var path = created.getHeaders().getLocation().getPath();
+        long id = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET STATUS = ?, END_AT = ? WHERE ID = ?",
+                status,
+                Timestamp.from(Instant.now().minusSeconds(60)),
+                id);
+        var detail = rest.exchange(path, HttpMethod.GET, authenticated(ADMIN_ID, null), Map.class);
+        assertThat(detail.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(detail.getBody().get("status")).isEqualTo(status);
+        assertThat(detail.getBody().get("canClose")).isEqualTo(false);
+        assertThat(detail.getBody().get("canCopy")).isEqualTo(eligible);
+        var sources =
+                rest.exchange(
+                        "/api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&studyId=" + id,
+                        HttpMethod.GET,
+                        authenticated(ADMIN_ID, null),
+                        Map.class);
+        assertThat(sources.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(sources.getBody().get("total")).isEqualTo(eligible ? 1 : 0);
+
+        body.remove("studyKind");
+        body.put("sourceStudyId", id);
+        body.put("recruitDeadline", Instant.now().plusSeconds(86400).toString());
+        var copy =
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        assertThat(copy.getStatusCode())
+                .isEqualTo(eligible ? HttpStatus.CREATED : HttpStatus.BAD_REQUEST);
     }
 
     @Test
@@ -158,11 +206,17 @@ class StudyCreateIntegrationTest {
         var deadline = java.time.LocalDate.now().plusDays(3);
         body.put("recruitDeadline", deadline.toString());
         body.put("startAt", deadline.minusDays(1).toString());
+        body.put("endAt", deadline.toString());
         var early =
                 rest.postForEntity(
                         "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
         assertThat(early.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(early.getBody()).contains("startAt");
+        assertThat(early.getBody()).contains("startAt", "endAt");
+        var endAt =
+                Instant.now()
+                        .plusSeconds(10 * 86400)
+                        .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        body.put("endAt", endAt.toString());
 
         body.put("startAt", deadline.toString());
         long before = studyRepository.count();
@@ -184,6 +238,7 @@ class StudyCreateIntegrationTest {
                         .findById(Long.parseLong(copyPath.substring(copyPath.lastIndexOf('/') + 1)))
                         .orElseThrow();
         var original = studyRepository.findById(sourceId).orElseThrow();
+        assertThat(copy.getEndAt()).isEqualTo(endAt);
         assertThat(copy.getProgramId()).isNotEqualTo(original.getProgramId());
         assertThat(copy.getStatus().name()).isEqualTo("DRAFT");
         assertThat(copy.getApplicationForm()).contains("지원 동기").doesNotContain("원본 폼", "원본 설명");

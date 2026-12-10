@@ -39,6 +39,10 @@ const legacyDetail: ApiStudyDetail = {
   recruitDeadlineAt: null,
   startAt: null,
   endAt: null,
+  endDate: null,
+  canChangeEndAt: false,
+  canClose: true,
+  closeBlockedReason: null,
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
@@ -74,6 +78,7 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
           summary: '소개',
           category: 'AI_ML',
           deadline: '2030-12-01',
+          endAt: '2030-12-31',
         }}
       />
     </QueryClientProvider>,
@@ -83,7 +88,11 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
   await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92'));
   expect(onClose).toHaveBeenCalledOnce();
   const request = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
-  expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ sourceStudyId: 22, keepSourceThumbnail: false });
+  expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+    sourceStudyId: 22,
+    keepSourceThumbnail: false,
+    endAt: '2030-12-31',
+  });
 });
 
 const copiedForm = {

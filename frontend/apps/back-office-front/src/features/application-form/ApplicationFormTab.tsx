@@ -73,6 +73,7 @@ export function ApplicationFormTab({
       saved={mutation.isSuccess}
       message={message}
       onDirtyChange={onDirtyChange}
+      club={study.studyKind === 'CLUB'}
       onSave={async (values) => {
         await mutation.mutateAsync(values);
       }}

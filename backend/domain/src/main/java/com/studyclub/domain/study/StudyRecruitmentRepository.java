@@ -1,6 +1,7 @@
 package com.studyclub.domain.study;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,12 @@ public interface StudyRecruitmentRepository extends JpaRepository<StudyRecruitme
             "SELECT recruitment.id FROM StudyRecruitment recruitment"
                     + " WHERE recruitment.studyId = :studyId ORDER BY recruitment.id DESC LIMIT 1")
     Optional<Long> findLatestIdByStudyId(@Param("studyId") Long studyId);
+
+    /** 최신(ID 최대) 모집 회차의 마감 시각만. 같은 이유로 엔티티를 읽지 않는다 — 회차 잠금 조회 앞에서 부른다. */
+    @Query(
+            "SELECT recruitment.recruitDeadlineAt FROM StudyRecruitment recruitment"
+                    + " WHERE recruitment.studyId = :studyId ORDER BY recruitment.id DESC LIMIT 1")
+    Optional<Instant> findLatestRecruitDeadlineByStudyId(@Param("studyId") Long studyId);
 
     /**
      * 수정 전용 — 모집 회차와 지역 자식 행을 한 번의 {@code FOR UPDATE} 조회로 함께 읽는다. 모집 시간대는 모드(이 행)와 지역(자식 행)으로 나뉘어

@@ -9,7 +9,7 @@ import {
   seatInfo,
 } from './model';
 
-const REVISION = 14;
+const REVISION = 17;
 const REAPPLIED_SAMPLE_ID = 'sample-preview-event-finished-1';
 const CANCELLED_SAMPLE_ID = `${REAPPLIED_SAMPLE_ID}-before-reapply`;
 const LEGACY_EVENT_COPY: Record<string, { title?: string; summary?: string; description?: string }> = {
@@ -207,7 +207,7 @@ export function populateEventExamples(
             `${row.name}님, 신청해 주셔서 감사합니다.\n운영진 확인 결과 이번 행사에는 함께하기 어렵게 되었습니다. 궁금한 점은 운영진에게 문의해 주세요.`,
             1,
           );
-        if (status === 'CANCELLED')
+        if (status === 'CANCELLED' && event.status !== 'CANCELLED')
           addMail(
             row,
             'cancelled',
@@ -261,7 +261,8 @@ export function populateEventExamples(
         addAnnouncement('오프라인 장소·준비물 안내', '현장에서 함께하는 분들께 안내드립니다.\n행사 시작 15분 전까지 안내된 장소로 와 주세요. 입구에서 신청 닉네임을 확인합니다.\n개인 물병과 메모할 도구를 준비해 주세요. 늦게 도착하면 디스코드로 운영진에게 알려 주세요.', 'OFFLINE', 'offline', 6);
       }
     }
-    if (event.status === 'CANCELLED' && rows.length && cancellationTemplate) {
+    // 별도 행사로 '취소만 하고 안내메일을 보내지 않은 경우'를 상시 검토한다.
+    if (event.status === 'CANCELLED' && event.id !== 'preview-event-notification-cancelled-no-mail' && rows.length && cancellationTemplate) {
       examples.push(
         createEventNoticeMail(
           cancellationTemplate,

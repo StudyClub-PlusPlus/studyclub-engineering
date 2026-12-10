@@ -34,6 +34,7 @@
 
 ```
 status != OPEN                        → null
+스터디가 끝났다 (Study.isEnded)                    → RECRUIT_CLOSED
 now >= recruitDeadline                            → RECRUIT_CLOSED
 recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECRUIT_CLOSED
 그 외                                              → RECRUITING
@@ -41,6 +42,7 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 
 | 경계 | 결과 | 근거 |
 |---|---|---|
+| `OPEN` 인데 `END_AT` 이 지났다 | `RECRUIT_CLOSED` | 끝난 스터디다. 완료로 정원 인원이 줄어도 모집이 다시 열리지 않는다. 스케줄러가 1분 안에 `ENDED` 로 저장하면 첫 줄에 걸려 `null` 이 된다 (2026-12-05) |
 | `now == recruitDeadline` (정확히 마감 시각) | `RECRUIT_CLOSED` | ERD 가 `now() >= RECRUIT_DEADLINE` 을 마감으로 쓴다. 마감 시각 그 순간은 이미 못 받는다 |
 | `recruitmentCapacity == null` | 정원으로는 마감 안 됨 | 무제한. 크루가 9999 여도 `RECRUITING` |
 | 현재 크루 수 `== recruitmentCapacity` | `RECRUIT_CLOSED` | 정원 "도달"이 마감. 초과까지 기다리지 않는다 |
@@ -64,12 +66,23 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | ACTIVE + MEMBER | O | 현재 참여 중 |
 | ACTIVE + LEADER | O | 네비게이터도 자리를 차지한다 |
 | WITHDRAWN (모든 역할) | X | 하차로 자리를 비웠다 |
-| PAUSED (모든 역할) | X | 휴식 중이므로 자리를 열어 둔다 |
 
 **표시(`currentApplicants`)와 정원 판정은 같은 수를 쓴다.** 프론트가 이 값을
 `seats: { total: capacity, taken: currentApplicants }` 로 그리고 있어
 두 수가 갈리면 정원 20 에 `21/20` 이 찍힌다.
 "N명 참여 중" 표시와 "정원 도달" 판정은 같은 수여야 한다.
+
+**완료(COMPLETED)는 표시에만 더한다** (2026-12-05, [study-participant 「완료」](../study-participant/spec.md#완료-completed)).
+스터디가 종료(`ENDED`)되면 `ACTIVE` 가 `COMPLETED` 로 넘어가 정원을 차지하는 인원이 0 이 된다. 표시까지 0 이 되면 끝난 스터디가
+「0명」으로 보이고 백오피스 「인원」 정렬에서 맨 뒤로 밀린다. 그래서 둘을 가른다.
+
+| 수 | 기준 | 쓰는 곳 |
+|---|---|---|
+| 정원을 차지하는 인원 | `ACTIVE` + CAPACITY_ROLES | `recruitStatus` · `canApply` · `phase` (`countCapacityHoldersByStudyIds` · `CAPACITY_HOLDER_COUNT`) · 신청 정원 검사 (`StudyApplicationService.checkCapacity` 의 `countByStudyIdAndStatusAndParticipantRoleIn(ACTIVE)`) |
+| 보이는 인원 | `ACTIVE` · `COMPLETED` + CAPACITY_ROLES | `currentApplicants` · 백오피스 `sort=APPLICANTS_*` (`countCrewByStudyIds` · `CREW_COUNT`) |
+
+`COMPLETED` 행은 끝난 스터디에만 생긴다(종료일 늦추기는 진행 중인 스터디에서만 허용하기로 했다. [study-participant 미확정](../study-participant/spec.md#미확정)). 그래서 끝나지 않은 스터디에서는 두 수가 같고, 위 `21/20` 문제는 생기지 않는다.
+끝난 스터디는 `recruitStatus` 가 `RECRUIT_CLOSED`(`ENDED` 로 저장된 뒤에는 `null`)이고 `canApply = false` 다. 정원이 비어도 모집이 다시 열리지 않고, 신청 제출도 `409`(저장된 뒤에는 `404`)다. 백오피스 `recruitStatus=RECRUITING` 필터도 `END_AT` 이 지난 스터디를 뺀다(`BackofficeStudyQueryDao`).
 
 ---
 
@@ -107,7 +120,7 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | cohort.recruitStatus | String | Y | `RECRUITING` / `RECRUIT_CLOSED`. `status != OPEN` 이면 null | 계산: 위 [판정 규칙](#판정-규칙) |
-| cohort.currentApplicants | long | N | 현재 참여 중인 크루 수 (명부 ACTIVE + CAPACITY_ROLES) | 계산: `STUDY_PARTICIPANT.STATUS=ACTIVE AND ROLE IN (MEMBER, LEADER)` |
+| cohort.currentApplicants | long | N | 참여 중이거나 완료한 크루 수 (명부 ACTIVE · COMPLETED + CAPACITY_ROLES). 끝나지 않은 스터디는 정원 판정과 같은 수 | 계산: `STUDY_PARTICIPANT.STATUS IN (ACTIVE, COMPLETED) AND ROLE IN (MEMBER, LEADER)` |
 
 ### Error Responses
 
@@ -195,3 +208,4 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 2026-09-15 | 최초 작성 — `RecruitStatus` 파생 상태 + `countByStudyIds` 정원 판정 기준 수정 | Notion 이슈 51 |
 | 2026-09-22 | 상시 모집·`UPCOMING`·`STUDY.CAPACITY`·`IS_HIDDEN` 폐지, `status` 5단계로 확장 (제안 — 백엔드 미반영) | 스키마 정리 제안 |
 | 2026-11-07 | 정원 판정 기준을 신청 건수 → 명부 ACTIVE 로 변경 (결정 D4-A). 하차 후 빈자리가 열린다 | P1-10 |
+| 2026-12-05 | 보이는 인원(`currentApplicants` · 백오피스 인원 정렬)에 완료(`COMPLETED`)를 더한다. 정원 판정은 ACTIVE 그대로. 끝난 스터디는 `RECRUIT_CLOSED` · `canApply = false`. 종료일이 지나면 `ENDED` 로 저장해 `null` 이 된다 | ZAPP #193 |

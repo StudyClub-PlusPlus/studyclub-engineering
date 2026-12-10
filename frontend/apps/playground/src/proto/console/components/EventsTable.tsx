@@ -4,10 +4,9 @@ import { useMemo, useState } from 'react';
 
 import { EventDialog } from '@console/components/EventDialog';
 import { EVENT_TYPES } from '@console/components/EventForm';
-import { TableCard } from '@console/components/ui';
 import { tx, EVENT_TYPE_LABEL } from '@console/lib/l10n';
 import type { StudyclubEvent } from '@studyclub/types';
-import { Badge, Input, Select, cx } from '@studyclub/ui';
+import { Badge, Input, Select, cx, TableCard } from '@studyclub/ui';
 import { Search } from 'lucide-react';
 
 /**
