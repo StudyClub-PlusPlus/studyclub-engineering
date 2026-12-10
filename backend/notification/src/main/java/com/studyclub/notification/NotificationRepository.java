@@ -205,4 +205,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             """,
             nativeQuery = true)
     List<Long> findStuckProcessingIds(@Param("cutoff") Instant cutoff);
+
+    /** 웹 알림 원문 — 이 계정이 받은 행사 메일 행(가장 먼저 만든 것). 없으면 비어 있다. */
+    Optional<Notification> findFirstByEventTypeAndReferenceIdAndRecipientUserIdOrderByIdAsc(
+            NotificationEventType eventType, Long referenceId, Long recipientUserId);
 }

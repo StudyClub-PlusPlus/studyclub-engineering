@@ -6,11 +6,16 @@
     { "name": "제안", "summary": "크루가 열고 싶은 스터디를 제안하고 다른 크루가 관심을 표시", "tables": ["STUDY_PROPOSAL", "STUDY_PROPOSAL_INTEREST"] },
     { "name": "활동", "summary": "스터디에 남기는 후기와 북마크", "tables": ["STUDY_REVIEW", "STUDY_BOOKMARK"] },
     { "name": "알림", "summary": "메일 등 발송 한 건과 그 문구 템플릿", "tables": ["NOTIFICATION", "NOTIFICATION_TEMPLATE"] },
+    { "name": "웹 알림", "summary": "회원 수신함의 알림 한 건(WEB_NOTIFICATION)과 그 발생 건 아웃박스·수신자 스냅샷, 모두 읽음 첫 시도 범위. 메일(NOTIFICATION)과 별개", "tables": ["WEB_NOTIFICATION", "WEB_NOTIFICATION_DISPATCH", "WEB_NOTIFICATION_DISPATCH_RECIPIENT", "WEB_NOTIFICATION_READ_ALL"] },
     { "name": "운영", "summary": "관리자 감사 로그, 올린 파일, 스터디 ↔ 디스코드 카테고리 연결", "tables": ["ADMIN_AUDIT_LOG", "STORAGE_OBJECT", "STUDY_DISCORD_LINK"] },
     { "name": "행사", "summary": "캡틴이 등록하는 크루 행사 — 참여 방식별 정원과 신청 질문, 운영자가 보낸 안내 · 취소 안내 메일과 받는 사람. 신청은 신청 스펙에서 따로 둔다", "tables": ["CLUB_EVENT", "CLUB_EVENT_CHANNEL", "CLUB_EVENT_QUESTION", "EVENT_MAIL", "EVENT_MAIL_RECIPIENT"] },
     { "name": "디스코드 봇", "summary": "봇이 SQLite 에 따로 두는 것 — 스터디 이름 예약, 공부방 활동 시각", "tables": ["discord/study_reservation", "discord/voice_channel_activity"] }
   ],
   "relations": [
+    { "from": "WEB_NOTIFICATION.ACCOUNT_ID", "to": "ACCOUNT", "why": "수신 회원. 애그리거트 사이라 FK 없음, 탈퇴 때 즉시 삭제 (docs/erd/WEB_NOTIFICATION.md)" },
+    { "from": "WEB_NOTIFICATION.CONTENT_ID", "to": "STUDY_NOTICE", "why": "STUDY_NOTICE 유형이면 공지 원문, EVENT_ANNOUNCEMENT·EVENT_CANCELLED 유형이면 EVENT_MAIL. 유형으로 갈리는 ID 참조, FK 없음 (docs/erd/WEB_NOTIFICATION.md)" },
+    { "from": "WEB_NOTIFICATION_DISPATCH_RECIPIENT.ACCOUNT_ID", "to": "ACCOUNT", "why": "발생 시점에 고정한 수신자. 같은 애그리거트의 DISPATCH 만 FK (docs/erd/WEB_NOTIFICATION_DISPATCH_RECIPIENT.md)" },
+    { "from": "WEB_NOTIFICATION_READ_ALL.ACCOUNT_ID", "to": "ACCOUNT", "why": "모두 읽음 요청 회원. 탈퇴 때 삭제 (docs/erd/WEB_NOTIFICATION_READ_ALL.md)" },
     { "from": "STUDY.CREATED_BY", "to": "ACCOUNT", "why": "이 기수를 등록한 계정 = 담당 캡틴 (docs/erd/STUDY.md)" },
     { "from": "CLUB_EVENT.CREATED_BY", "to": "ACCOUNT", "why": "행사를 등록한 캡틴. 애그리거트 사이라 FK 없음 (docs/erd/CLUB_EVENT.md)" },
     { "from": "EVENT_MAIL.SENDER_ACCOUNT_ID", "to": "ACCOUNT", "why": "행사 메일을 보낸 캡틴. FK 없음 (docs/erd/EVENT_MAIL.md)" },

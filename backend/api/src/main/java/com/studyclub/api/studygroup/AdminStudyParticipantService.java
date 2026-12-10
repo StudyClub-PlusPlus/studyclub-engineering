@@ -3,6 +3,7 @@ package com.studyclub.api.studygroup;
 import com.studyclub.api.audit.AdminAuditRecorder;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.attendance.AttendanceStatus;
 import com.studyclub.domain.attendance.StudyAttendance;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -10,6 +11,7 @@ import com.studyclub.domain.audit.AdminAuditLog;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantGroupChanged;
 import com.studyclub.domain.participant.StudyParticipantGroupMove;
 import com.studyclub.domain.participant.StudyParticipantGroupMoveRepository;
 import com.studyclub.domain.participant.StudyParticipantRepository;
@@ -110,6 +112,7 @@ public class AdminStudyParticipantService {
         // 한 줄 안에서는 반을 먼저 바꾸고 역할을 본다 (스펙 서버 동작 3)
         applyGroupMoves(moves, meetingsByGroup, now);
         recordGroupMoves(moves, lockedGroups, actorAccountId, now);
+        publishGroupChanged(studyId, moves, lockedGroups, actorAccountId);
         List<StudyParticipantRoleChanged> events = applyRoleChanges(changes, byId, actorAccountId);
         events.forEach(eventPublisher::publishEvent);
 
@@ -415,6 +418,26 @@ public class AdminStudyParticipantService {
                                                 actorAccountId,
                                                 now))
                         .toList());
+    }
+
+    /** 반이 실제로 바뀐 행마다 이벤트를 낸다 — 웹 알림(N04)이 이동한 본인에게 구독한다. */
+    private void publishGroupChanged(
+            Long studyId,
+            List<GroupMove> moves,
+            Map<Long, StudyGroup> lockedGroups,
+            Long actorAccountId) {
+        for (GroupMove move : moves) {
+            StudyGroup from = lockedGroups.get(move.fromGroupId());
+            eventPublisher.publishEvent(
+                    new StudyParticipantGroupChanged(
+                            EventMeta.now(actorAccountId),
+                            studyId,
+                            move.participant().getId(),
+                            move.participant().getAccountId(),
+                            move.fromGroupId(),
+                            from == null ? null : from.getName(),
+                            move.toGroupId()));
+        }
     }
 
     /** 역할이 실제로 달라진 행만 바꾸고 감사 로그를 남긴다. 발행할 이벤트를 돌려준다. */

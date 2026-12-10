@@ -1,0 +1,13 @@
+{
+  "name": "웹 알림 생성",
+  "trigger": "업무 저장(공지 보내기 · 신청 · 회차 변경 · 행사 변경 등) → 도메인 이벤트 → BEFORE_COMMIT 구독자",
+  "spec": "specs/web-notification/spec.md",
+  "steps": [
+    { "table": "WEB_NOTIFICATION_DISPATCH", "op": "insert", "note": "발생 건 1행. 업무 트랜잭션 안. UNIQUE(TYPE, SOURCE_KEY) 충돌이면 새로 만들지 않음. launched-at 이전 사건·비활성이면 만들지 않음" },
+    { "table": "WEB_NOTIFICATION_DISPATCH_RECIPIENT", "op": "insert", "note": "발생 시점 수신자 스냅샷. 같은 트랜잭션" },
+    { "table": "WEB_NOTIFICATION_DISPATCH", "op": "update", "note": "커밋 뒤 @Async 또는 1분 폴러가 LOCKED_AT 을 조건부 UPDATE 로 선점 (5분 만료)" },
+    { "table": "ACCOUNT", "op": "lock", "note": "전달 덩어리(100명)의 수신자를 ID 오름차순으로 FOR SHARE. 탈퇴와 직렬화. N21 은 이 뒤에 CLUB_EVENT FOR UPDATE" },
+    { "table": "WEB_NOTIFICATION", "op": "insert", "note": "수신자별 재검증 뒤 INSERT. UNIQUE(ACCOUNT_ID, DEDUP_KEY) 충돌은 건너뜀. EXPIRES_AT = DELIVER_AT + 1년" },
+    { "table": "WEB_NOTIFICATION_DISPATCH", "op": "update", "note": "전부 끝나면 DONE. 예외면 ATTEMPT_COUNT+1·2^시도 분 뒤 재시도, 5회째 FAILED + ERROR 운영 알람" }
+  ]
+}

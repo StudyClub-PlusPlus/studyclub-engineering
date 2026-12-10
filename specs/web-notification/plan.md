@@ -60,7 +60,7 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 
 ### 1단계: 코어 수신함 + 도메인 연결 1차
 
-1. 마이그레이션 `V{n}__create_web_notification.sql`(현재 기준 V77, 구현 시점 beta·develop 확인) + 엔티티 4개 + `docs/erd` 문서 4개. `WEB_NOTIFICATION_READ_ALL.SNAPSHOT_MAX_ID`, `idx_web_notification_account_id` 포함
+1. 마이그레이션 `V{n}__create_web_notification.sql`(현재 기준 V78 — develop 의 V77 은 캘린더, 구현 시점 beta·develop 확인) + 엔티티 4개 + `docs/erd` 문서 4개. `WEB_NOTIFICATION_READ_ALL.SNAPSHOT_MAX_ID`, `idx_web_notification_account_id` 포함
 2. 도메인 규칙과 단위 테스트(`action()` 유형 표, `NotificationVisibility`, `expiresAtOf` 2/29, 백오프)
 3. 조회 API 5종 + `ErrorCode` 5개 + 통합 테스트. 스냅샷 경계(`WebNotificationSnapshots`)와 모두 읽음 두 트랜잭션 분리 포함
 4. 생성 기반: `WebNotificationDispatchListener` 공통 부분, 전달기(계정 `FOR SHARE`, 100명 단위), 폴러, ops 알람, 출시 스위치, 보정 작업 골격

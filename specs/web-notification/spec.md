@@ -1,8 +1,8 @@
 # 회원 웹 알림 API Spec
 
-> ERD: 신규 [WEB_NOTIFICATION](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH_RECIPIENT](#데이터-모델) · [WEB_NOTIFICATION_READ_ALL](#데이터-모델) (구현 PR 에서 `docs/erd/` 에 추가). 참조: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [STUDY_NOTICE_RECIPIENT](../../docs/erd/STUDY_NOTICE_RECIPIENT.md) · [EVENT_MAIL](../../docs/erd/EVENT_MAIL.md) · [EVENT_MAIL_RECIPIENT](../../docs/erd/EVENT_MAIL_RECIPIENT.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> ERD: 신규 [WEB_NOTIFICATION](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH_RECIPIENT](#데이터-모델) · [WEB_NOTIFICATION_READ_ALL](#데이터-모델) ([docs/erd](../../docs/erd/WEB_NOTIFICATION.md) 에 추가됨). 참조: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [STUDY_NOTICE_RECIPIENT](../../docs/erd/STUDY_NOTICE_RECIPIENT.md) · [EVENT_MAIL](../../docs/erd/EVENT_MAIL.md) · [EVENT_MAIL_RECIPIENT](../../docs/erd/EVENT_MAIL_RECIPIENT.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 생성일: 2026-12-05
-> 상태: 스펙작성중 — 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기
+> 상태: 구현중 (BE — 생성 규칙 N13·N14·N06 은 후속 PR, FE 별도) · 스펙 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기
 >
 > Story PRD:
 > - [크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. (ST-056)](../../01-planning/stories/crew-read-notifications/PRD.md)
@@ -41,11 +41,11 @@
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
-| GET | /api/me/notifications | 내 알림 목록: 커서 20건 · 읽음/종류 필터 · 첫 조회 스냅샷 경계(시각 + 생성 경계 ID) 고정 · `totalCount` · `unreadCount` · 판정 필드 | O (`@RequireOnboarding`) | 스펙작성중 |
-| GET | /api/me/notifications/unread-count | 헤더 배지·탭 복귀용 미읽음 수와 판정 필드 | O (`@RequireOnboarding`) | 스펙작성중 |
-| GET | /api/me/notifications/{notificationId}/content | 공지(`N01`)·행사 안내/취소 메일(`N19`·`N21`) 원문 | O (`@RequireOnboarding`) | 스펙작성중 |
-| PUT | /api/me/notifications/{notificationId}/read | 개별 읽음 (멱등, 최초 `readAt` 유지). `back-office-front` 의 `N24` 읽음도 이 경로 | O (`@RequireOnboarding`) | 스펙작성중 |
-| POST | /api/me/notifications/read-all | 모두 읽음: 처리 범위를 먼저 따로 커밋해 고정(시각 + 생성 경계 ID) · `Idempotency-Key` 재시도 멱등 | O (`@RequireOnboarding`) | 스펙작성중 |
+| GET | /api/me/notifications | 내 알림 목록: 커서 20건 · 읽음/종류 필터 · 첫 조회 스냅샷 경계(시각 + 생성 경계 ID) 고정 · `totalCount` · `unreadCount` · 판정 필드 | O (`@RequireOnboarding`) | 구현중 |
+| GET | /api/me/notifications/unread-count | 헤더 배지·탭 복귀용 미읽음 수와 판정 필드 | O (`@RequireOnboarding`) | 구현중 |
+| GET | /api/me/notifications/{notificationId}/content | 공지(`N01`)·행사 안내/취소 메일(`N19`·`N21`) 원문 | O (`@RequireOnboarding`) | 구현중 |
+| PUT | /api/me/notifications/{notificationId}/read | 개별 읽음 (멱등, 최초 `readAt` 유지). `back-office-front` 의 `N24` 읽음도 이 경로 | O (`@RequireOnboarding`) | 구현중 |
+| POST | /api/me/notifications/read-all | 모두 읽음: 처리 범위를 먼저 따로 커밋해 고정(시각 + 생성 경계 ID) · `Idempotency-Key` 재시도 멱등 | O (`@RequireOnboarding`) | 구현중 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
 
@@ -723,7 +723,7 @@ sequenceDiagram
 두 작업이 서로를 찾아 연결한다. 알림 전달기는 `N21` 행을 만들 때 이미 접수된 본인 취소메일을 찾아 넣고, 취소메일 접수는 이미 있는 `N21` 행에 원문을 단다. 두 작업이 동시에 돌면 「서로 아직 없음」을 보고 둘 다 연결 없이 끝날 수 있으므로(리뷰 #589 r4808933741), **행사 행 잠금으로 줄을 세우고 주기 보정을 둔다**.
 
 1. **발생 건**: 행사 취소(`club_event.cancelled`)에서 즉시 `N21` 발생 건을 만든다. 수신자 = 그 이벤트의 `cancelledRegistrationIds` 의 계정(취소 직전 `PENDING`·`CONFIRMED`). 기존 취소·참가 불가·탈퇴자는 이미 그 목록에 없다. 같은 트랜잭션의 일괄 신청 취소는 `club_event.registrations_cancelled` 를 발행하지 않으므로 `N18` 이 생기지 않는다(현행 코드와 같음). 같은 저장의 다른 변경도 `N20` 을 만들지 않는다(행사 취소는 상태 전환 API 단독 저장)
-2. **줄 세우기(행사 행 잠금)**: 아래 ①②는 각자의 트랜잭션에서 **첫 문장으로** `SELECT ID FROM CLUB_EVENT WHERE ID = :eventId FOR UPDATE` 를 잡은 뒤에 상대 쪽을 조회한다. 같은 행사에 대한 두 작업은 이 잠금에서 한 줄로 서므로, 뒤에 선 쪽은 앞선 쪽의 커밋 결과를 반드시 본다. `N21` 전달 트랜잭션은 `READ COMMITTED` 로 열어 잠금 뒤의 조회가 최신 커밋을 읽게 한다(취소메일 쪽 `UPDATE` 는 원래 최신 커밋을 읽는다). 잠금 순서는 두 쪽 모두 `CLUB_EVENT` → `ACCOUNT`(전달기 `FOR SHARE`) → `WEB_NOTIFICATION` 이라 교착이 없다
+2. **줄 세우기(행사 행 잠금)**: 아래 ①②는 각자의 트랜잭션에서 상대 쪽을 조회하기 전에 `SELECT ID FROM CLUB_EVENT WHERE ID = :eventId FOR UPDATE` 를 잡는다(②는 첫 문장, ①은 아래 계정 잠금 다음). 같은 행사에 대한 두 작업은 이 잠금에서 한 줄로 서므로, 뒤에 선 쪽은 앞선 쪽의 커밋 결과를 반드시 본다. `N21` 전달 트랜잭션은 `READ COMMITTED` 로 열어 잠금 뒤의 조회가 최신 커밋을 읽게 한다(취소메일 쪽 `UPDATE` 는 원래 최신 커밋을 읽는다). 잠금 순서는 전역으로 `ACCOUNT` → `CLUB_EVENT` 다(탈퇴·신청 제출이 계정을 먼저 잠그고 행사를 잠근다). 그래서 전달기는 한 덩어리의 계정을 ID 오름차순으로 먼저 `FOR SHARE` 로 읽은 뒤 행사 행을 잠그고, 그 뒤에 취소메일을 조회한다. 취소메일 접수 쪽은 행사 행만 잠그므로 이 순서와 엇갈리지 않아 교착이 없다. 「첫 문장」의 뜻은 「취소메일을 조회하기 전」이다(계정 잠금은 메일을 읽지 않는다)
    - **① `N21` 생성 시 이미 접수된 본인 취소메일이 있으면 즉시 연결**: 전달기는 `N21` 행을 만들 때, 같은 행사의 `EVENT_MAIL.TYPE = CANCELLATION` 메일 중 그 수신자가 `EVENT_MAIL_RECIPIENT` 에 있는 **가장 이른** `EVENT_MAIL.ID` 를 `CONTENT_ID` 로 넣는다
    - **② 취소메일 접수 시 기존 `N21` 이 있으면 즉시 연결**: 취소 안내 메일(`club_event_mail.sent`, `type = CANCELLATION`)의 `BEFORE_COMMIT` 구독자가 그 메일의 `EVENT_MAIL_RECIPIENT` 계정마다:
      ```
@@ -905,7 +905,7 @@ PR #590 결정 2와 [12-04 결정](../../docs/share/2026-12-04-attendance-change
 
 ## 데이터 모델
 
-마이그레이션 `V{n}__create_web_notification.sql`. **현재 beta 최신은 `V76`**(#603, `V75` 는 #591)이고, develop 에 `V73__web_push.sql`(notification 모듈, `WEB_PUSH_SUBSCRIPTION`)이 있다. 두 모듈이 같은 번호 공간(`classpath:db/migration`)을 쓰므로 지금 기준 다음 번호는 **`V77`** 이며, 구현 시점 beta·develop 을 다시 확인한다. 모듈은 domain(`backend/domain/src/main/resources/db/migration/`).
+마이그레이션 `V{n}__create_web_notification.sql`. **현재 beta 최신은 `V76`**(#603, `V75` 는 #591)이고, develop 에 `V73__web_push.sql`(notification 모듈, `WEB_PUSH_SUBSCRIPTION`)이 있다. 두 모듈이 같은 번호 공간(`classpath:db/migration`)을 쓰므로 지금 기준 다음 번호는 **`V78`** 이다(develop 의 `V77` 은 캘린더 연동, #592). 구현 시점 확인 결과이며, 구현 시점 beta·develop 을 다시 확인한다. 모듈은 domain(`backend/domain/src/main/resources/db/migration/`).
 
 애그리거트: `WebNotification`(루트, 단독) · `WebNotificationDispatch`(루트) + `WebNotificationDispatchRecipient`(같은 애그리거트, FK 허용) · `WebNotificationReadAll`(루트). 다른 애그리거트(`ACCOUNT`·`STUDY`·`STUDY_NOTICE`·`EVENT_MAIL` 등)는 **ID 참조 + 인덱스**, FK 없음.
 
@@ -932,7 +932,8 @@ CREATE TABLE WEB_NOTIFICATION (
     KEY idx_web_notification_account_deliver (ACCOUNT_ID, DELIVER_AT, ID),
     KEY idx_web_notification_account_category_deliver (ACCOUNT_ID, CATEGORY, DELIVER_AT, ID),
     KEY idx_web_notification_account_read (ACCOUNT_ID, READ_AT, DELIVER_AT),
-    KEY idx_web_notification_expires (EXPIRES_AT, ID)
+    KEY idx_web_notification_expires (EXPIRES_AT, ID),
+    KEY idx_web_notification_type_deliver (TYPE, DELIVER_AT)  -- N21 미연결 보정 (최근 90일 TYPE 범위)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 발생 건 아웃박스 · N14 예약
@@ -995,6 +996,7 @@ CREATE TABLE WEB_NOTIFICATION_READ_ALL (
 | `idx_web_notification_account_category_deliver` | 종류 필터 목록·역할 범위 |
 | `idx_web_notification_account_read` | `unreadCount`·안 읽음 필터·모두 읽음 UPDATE |
 | `idx_web_notification_expires` | 일일 정리 |
+| `idx_web_notification_type_deliver` | N21 미연결 보정(`TYPE` + `DELIVER_AT` 하한) |
 | `uk_web_notification_dispatch_source` | 같은 발생 건 1행 |
 | `idx_web_notification_dispatch_pending` | 폴러·예약 도달 |
 

@@ -52,6 +52,7 @@
 |---|---|---|---|
 | 신규 가입 | `UserRegisteredEvent` (온보딩 최초 완료) | INFO | 닉네임 · 이메일(마스킹) — 커밋된 계정 행에서 읽는다 |
 | 스터디 신청 메일 예약 누락 | `StudyApplicationMailSkipped` | WARN | 스터디 ID · 최근 신청 ID · 조건 · 사유 · 최근 시각 · 누락 건수. 신청자 이름·연락처 없음 |
+| 웹 알림 생성 실패 | (구독 이벤트 없음 — 전달기가 직접 보낸다) | ERROR | 발생 건 ID · 알림 종류 · 시도 횟수(5). 5번째 실패로 `FAILED` 가 될 때 한 번만. 수신자·본문은 없다 ([web-notification](../web-notification/spec.md)) |
 | 스터디 신청 접수 | `StudyApplicationSubmitted` | INFO | 스터디(제목 #id) · 신청자 닉네임 · 신청 ID |
 | 회원 탈퇴 | `AccountDeleted` | INFO | 닉네임 · 디스코드(핸들 (ID), 미연동이면 `미연동`) · 참여 중이던 스터디(탈퇴 직전 ACTIVE·COMPLETED, 줄마다 `제목 (#id) · <@&roleId> (roleId)`, 디스코드 연결이 없으면 `디스코드 미연결`, 알림 전에 스터디가 지워졌으면 `#id (삭제된 스터디)`) · 네비게이터(예/아니오). 계정 행은 커밋 뒤에 없으므로 이벤트 값으로 채우고, 스터디 제목·role ID 만 커밋된 행(`STUDY`·`STUDY_DISCORD_LINK`)에서 읽는다. role 멘션은 `allowed_mentions` 가 비어 있어 아무도 부르지 않는다 |
 | 행사 자동 메일 템플릿 없음 | `ClubEventMailTemplateMissing` ([event-mail M2](../event-mail/spec.md#템플릿이-없을-때-m2)) | WARN | 알림 조건(`EVENT_REGISTRATION_*`) · 행사 ID · 신청 ID 목록 · 건너뛴 메일 수(한 번의 처리에서 건너뛴 수 + 그 앞 창에서 묶인 수). 같은 (알림 조건, 행사) 는 10분에 한 번만 보내고, 그동안 묶인 건수는 다음 창의 첫 경보에 더한다. 묶음은 서버마다 따로 센다. 연락처는 싣지 않는다 |
