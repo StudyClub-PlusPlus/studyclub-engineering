@@ -3,12 +3,15 @@ package com.studyclub.api.event;
 import com.studyclub.api.audit.AdminAuditRecorder;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.audit.AdminAuditLog;
 import com.studyclub.domain.event.ClubEvent;
 import com.studyclub.domain.event.ClubEventCancelledEvent;
+import com.studyclub.domain.event.ClubEventDetailsChanged;
 import com.studyclub.domain.event.ClubEventRegistrationPort;
 import com.studyclub.domain.event.ClubEventRegistrationsConfirmedEvent;
 import com.studyclub.domain.event.ClubEventRepository;
+import com.studyclub.domain.event.EventChannel;
 import com.studyclub.domain.event.EventDraft;
 import com.studyclub.domain.event.EventSeatCounts;
 import com.studyclub.domain.event.EventStatus;
@@ -16,6 +19,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -160,17 +164,22 @@ public class AdminClubEventService {
                         .findByIdForUpdate(eventId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         EventSeatCounts counts = registrationPort.countActiveSeats(eventId);
+        EventDetailsSnapshot before = EventDetailsSnapshot.of(event);
         // 2 ~ 12, 14
-        boolean switchedToAuto = event.edit(draft, expectedVersion, Instant.now(), counts);
+        Instant now = Instant.now();
+        boolean switchedToAuto = event.edit(draft, expectedVersion, now, counts);
         // 13
+        List<Long> confirmed = List.of();
         if (switchedToAuto) {
-            List<Long> confirmed = registrationPort.confirmPendingRegistrations(eventId, accountId);
+            confirmed = registrationPort.confirmPendingRegistrations(eventId, accountId);
             if (!confirmed.isEmpty()) {
                 // 15 — 확정 안내 메일 행은 이 트랜잭션의 BEFORE_COMMIT 구독자가 만든다. 실패하면 수정 전체가 롤백된다
                 eventPublisher.publishEvent(
                         ClubEventRegistrationsConfirmedEvent.of(eventId, confirmed, accountId));
             }
         }
+        // 공개 중이고 아직 끝나지 않은 행사의 일시·장소·온라인 링크가 실제로 바뀌었으면 웹 알림(N20)용 이벤트 (specs/web-notification)
+        publishDetailsChanged(accountId, event, before, confirmed, now);
         // 응답의 updatedAt 은 flush 때 채워진다
         clubEventRepository.flush();
         return detail(event);
@@ -206,6 +215,61 @@ public class AdminClubEventService {
         // 응답의 updatedAt 은 flush 때 채워진다
         clubEventRepository.flush();
         return detail(event);
+    }
+
+    private void publishDetailsChanged(
+            Long accountId,
+            ClubEvent event,
+            EventDetailsSnapshot before,
+            List<Long> newlyConfirmed,
+            Instant now) {
+        if (event.getStatus() == EventStatus.CANCELLED || !event.effectiveEndsAt().isAfter(now)) {
+            return;
+        }
+        List<ClubEventDetailsChanged.Field> changed =
+                before.changedFields(EventDetailsSnapshot.of(event));
+        if (!changed.isEmpty()) {
+            eventPublisher.publishEvent(
+                    new ClubEventDetailsChanged(
+                            EventMeta.now(accountId), event.getId(), changed, newlyConfirmed));
+        }
+    }
+
+    /** 수정 전후 비교용 사본 — 일시는 절대 시각, 장소·링크는 앞뒤 공백을 뗀 문자열(없음과 빈 문자열은 같다). */
+    private record EventDetailsSnapshot(
+            Instant startsAt, Instant endsAt, String venue, String onlineUrl) {
+
+        static EventDetailsSnapshot of(ClubEvent event) {
+            return new EventDetailsSnapshot(
+                    event.getStartsAt(),
+                    event.getEndsAt(),
+                    event.findChannel(EventChannel.OFFLINE)
+                            .map(c -> normalize(c.getLocation()))
+                            .orElse(""),
+                    event.findChannel(EventChannel.ONLINE)
+                            .map(c -> normalize(c.getOnlineUrl()))
+                            .orElse(""));
+        }
+
+        List<ClubEventDetailsChanged.Field> changedFields(EventDetailsSnapshot after) {
+            List<ClubEventDetailsChanged.Field> fields = new java.util.ArrayList<>();
+            if (!Objects.equals(startsAt, after.startsAt)
+                    || !Objects.equals(endsAt, after.endsAt)) {
+                fields.add(ClubEventDetailsChanged.Field.TIME);
+            }
+            if (!venue.equals(after.venue)) {
+                fields.add(ClubEventDetailsChanged.Field.VENUE);
+            }
+            // 새 값이 비어 있으면(삭제) 알리지 않는다. 최초 등록(빈 → 값)은 알린다
+            if (!onlineUrl.equals(after.onlineUrl) && !after.onlineUrl.isEmpty()) {
+                fields.add(ClubEventDetailsChanged.Field.ONLINE_URL);
+            }
+            return fields;
+        }
+
+        private static String normalize(String value) {
+            return value == null ? "" : value.strip();
+        }
     }
 
     /** 상세 응답 — 일괄 확정 · 일괄 취소 뒤에 다시 센 수로 그린다. */

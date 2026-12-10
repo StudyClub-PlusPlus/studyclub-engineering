@@ -2,14 +2,18 @@ package com.studyclub.api.studygroup;
 
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.study.MeetingSchedule;
+import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.MeetingType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyMeetingsAdded;
+import com.studyclub.domain.study.StudyMeetingsRescheduled;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,8 +22,12 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,18 +43,21 @@ public class AdminStudyGroupService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final StudyGroupDeletability studyGroupDeletability;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminStudyGroupService(
             StudyRepository studyRepository,
             StudyGroupRepository studyGroupRepository,
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
-            StudyGroupDeletability studyGroupDeletability) {
+            StudyGroupDeletability studyGroupDeletability,
+            ApplicationEventPublisher eventPublisher) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.studyGroupDeletability = studyGroupDeletability;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -155,13 +166,41 @@ public class AdminStudyGroupService {
         study.assertMeetingsChangeable(now);
         // 종료일은 바뀔 시각으로 회차를 하나도 옮기기 전에 본다
         study.assertMeetingsBeforeEnd(changedTimes, newZone);
+        List<Long> changedIds = new ArrayList<>();
         for (int i = 0; i < moved.size(); i++) {
+            if (moved.get(i).movesTo(targets.get(i))) changedIds.add(moved.get(i).getId());
             moved.get(i).reschedule(targets.get(i), moved.get(i).getTitle(), now);
         }
         MeetingSchedule schedule = new MeetingSchedule(group.getTimezone(), meetings);
         for (StudyMeeting meeting : moved) {
             schedule.checkReschedule(meeting, meeting.getScheduledAt());
         }
+        publishRescheduled(study.getId(), group.getId(), meetings, changedIds);
+    }
+
+    /** 일시가 실제로 바뀐 미래 회차가 있으면 이벤트 1건 (웹 알림 N09). 번호는 바뀐 뒤 순서 기준이다. */
+    private void publishRescheduled(
+            Long studyId, Long groupId, List<StudyMeeting> meetings, List<Long> changedIds) {
+        if (changedIds.isEmpty()) {
+            return;
+        }
+        List<StudyMeeting> ordered =
+                meetings.stream()
+                        .sorted(Comparator.comparing(StudyMeeting::getScheduledAt))
+                        .toList();
+        eventPublisher.publishEvent(
+                new StudyMeetingsRescheduled(
+                        EventMeta.now(actorIdOrNull()),
+                        studyId,
+                        groupId,
+                        MeetingSnapshot.of(ordered, changedIds)));
+    }
+
+    private static Long actorIdOrNull() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof Long id
+                ? id
+                : null;
     }
 
     /**
@@ -233,10 +272,29 @@ public class AdminStudyGroupService {
         StudyMeeting kickoff =
                 meetings.stream().filter(StudyMeeting::isKickoff).findFirst().orElse(null);
         new MeetingSchedule(group.getTimezone(), meetings).checkKickoff(kickoff, scheduledAt);
+        Instant now = Instant.now();
         if (kickoff == null) {
-            studyMeetingRepository.save(StudyMeeting.kickoff(groupId, scheduledAt));
+            StudyMeeting created =
+                    studyMeetingRepository.save(StudyMeeting.kickoff(groupId, scheduledAt));
+            if (created.getScheduledAt().isAfter(now)) {
+                List<StudyMeeting> all =
+                        studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
+                eventPublisher.publishEvent(
+                        new StudyMeetingsAdded(
+                                EventMeta.now(actorIdOrNull()),
+                                studyId,
+                                groupId,
+                                MeetingSnapshot.of(all, List.of(created.getId()))));
+            }
         } else {
+            Instant previousAt = kickoff.getScheduledAt();
+            boolean wasUpcoming = kickoff.isNotStarted() && previousAt.isAfter(now);
             kickoff.rescheduleKickoff(scheduledAt);
+            if (wasUpcoming
+                    && !kickoff.getScheduledAt().equals(previousAt)
+                    && kickoff.getScheduledAt().isAfter(now)) {
+                publishRescheduled(studyId, groupId, meetings, List.of(kickoff.getId()));
+            }
         }
     }
 

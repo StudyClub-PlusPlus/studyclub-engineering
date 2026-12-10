@@ -3,20 +3,27 @@ package com.studyclub.api.meeting;
 import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.attendance.AttendanceStatus;
 import com.studyclub.domain.attendance.StudyAttendance;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantRole;
+import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.MeetingSchedule;
+import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyMeetingsAdded;
+import com.studyclub.domain.study.StudyMeetingsCancelled;
+import com.studyclub.domain.study.StudyMeetingsRescheduled;
+import com.studyclub.domain.study.StudyPresentersChanged;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -35,6 +42,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +72,7 @@ public class StudyMeetingService {
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
     private final StudyCaptainGuard studyCaptainGuard;
+    private final ApplicationEventPublisher eventPublisher;
 
     public StudyMeetingService(
             StudyRepository studyRepository,
@@ -70,7 +81,8 @@ public class StudyMeetingService {
             StudyParticipantRepository studyParticipantRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             AccountRepository accountRepository,
-            StudyCaptainGuard studyCaptainGuard) {
+            StudyCaptainGuard studyCaptainGuard,
+            ApplicationEventPublisher eventPublisher) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyMeetingRepository = studyMeetingRepository;
@@ -78,6 +90,7 @@ public class StudyMeetingService {
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.accountRepository = accountRepository;
         this.studyCaptainGuard = studyCaptainGuard;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -300,6 +313,35 @@ public class StudyMeetingService {
             }
         }
         studyAttendanceRepository.saveAll(absences);
+        publishAdded(studyId, group.getId(), created, now);
+    }
+
+    /** 새 미래 회차가 저장됐다 — 요청 1건에 이벤트 1건 (웹 알림 N08). 번호는 지금 분반 전체 회차 기준이다. */
+    private void publishAdded(Long studyId, Long groupId, List<StudyMeeting> created, Instant now) {
+        List<Long> futureIds =
+                created.stream()
+                        .filter(m -> m.getScheduledAt().isAfter(now) && m.isNotStarted())
+                        .map(StudyMeeting::getId)
+                        .toList();
+        if (futureIds.isEmpty()) {
+            return;
+        }
+        List<StudyMeeting> all =
+                studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
+        eventPublisher.publishEvent(
+                new StudyMeetingsAdded(
+                        EventMeta.now(actorIdOrNull()),
+                        studyId,
+                        groupId,
+                        MeetingSnapshot.of(all, futureIds)));
+    }
+
+    /** 요청한 계정. 사이트·백오피스 모두 JWT principal 이 계정 ID 다. 인증 밖(테스트 직접 호출 등)이면 null. */
+    private static Long actorIdOrNull() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof Long id
+                ? id
+                : null;
     }
 
     @Transactional
@@ -337,6 +379,8 @@ public class StudyMeetingService {
             locked.study()
                     .assertMeetingsBeforeEnd(List.of(request.getScheduledAt()), locked.zone());
         }
+        Instant previousAt = meeting.getScheduledAt();
+        Set<Long> presentersBefore = presenterIds(meeting);
         meeting.reschedule(request.getScheduledAt(), request.getTitle(), now);
         locked.schedule().checkReschedule(meeting, request.getScheduledAt());
 
@@ -351,6 +395,60 @@ public class StudyMeetingService {
             if (p2 != null) assertActiveRoster(meeting.getStudyGroupId(), Set.of(p2));
             meeting.updatePresenter(2, p2);
         }
+        publishUpdated(locked, previousAt, presentersBefore);
+    }
+
+    private static Set<Long> presenterIds(StudyMeeting meeting) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (meeting.getPresenter1ParticipantId() != null)
+            ids.add(meeting.getPresenter1ParticipantId());
+        if (meeting.getPresenter2ParticipantId() != null)
+            ids.add(meeting.getPresenter2ParticipantId());
+        return ids;
+    }
+
+    /** 일시가 실제로 바뀌었으면 N09, 운영자가 발표자를 바꿨으면 N11 · N12 이벤트를 낸다. */
+    private void publishUpdated(
+            LockedMeeting locked, Instant previousAt, Set<Long> presentersBefore) {
+        StudyMeeting meeting = locked.meeting();
+        Long groupId = meeting.getStudyGroupId();
+        Long studyId = locked.study().getId();
+        Long actor = actorIdOrNull();
+        List<StudyMeeting> all = null;
+        if (!meeting.getScheduledAt().equals(previousAt)) {
+            all = studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
+            eventPublisher.publishEvent(
+                    new StudyMeetingsRescheduled(
+                            EventMeta.now(actor),
+                            studyId,
+                            groupId,
+                            MeetingSnapshot.of(all, List.of(meeting.getId()))));
+        }
+        Set<Long> presentersAfter = presenterIds(meeting);
+        Set<Long> assigned = new LinkedHashSet<>(presentersAfter);
+        assigned.removeAll(presentersBefore);
+        Set<Long> unassigned = new LinkedHashSet<>(presentersBefore);
+        unassigned.removeAll(presentersAfter);
+        if (assigned.isEmpty() && unassigned.isEmpty()) {
+            return;
+        }
+        if (all == null) {
+            all = studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
+        }
+        eventPublisher.publishEvent(
+                new StudyPresentersChanged(
+                        EventMeta.now(actor),
+                        studyId,
+                        groupId,
+                        MeetingSnapshot.of(all, List.of(meeting.getId())).get(0),
+                        accountIdsOf(assigned),
+                        accountIdsOf(unassigned)));
+    }
+
+    private List<Long> accountIdsOf(Set<Long> participantIds) {
+        return studyParticipantRepository.findAllById(participantIds).stream()
+                .map(StudyParticipant::getAccountId)
+                .toList();
     }
 
     /**
@@ -400,8 +498,28 @@ public class StudyMeetingService {
 
         // 출석 → 회차 외래키가 없어 DB 가 지워 주지 않는다. 휴가는 출석 행의 EXCUSED 라 함께 사라진다
         // 일괄 DELETE 가 영속성 컨텍스트를 비우므로 회차를 먼저 지운다 (DELETE 전에 flush 된다)
+        // 지운 뒤에는 번호도 명부도 읽을 수 없다 — 이벤트에 지우기 전 값을 담는다 (웹 알림 N10)
+        List<StudyMeeting> ordered =
+                meetings.stream()
+                        .sorted(Comparator.comparing(StudyMeeting::getScheduledAt))
+                        .toList();
+        List<MeetingSnapshot> cancelled = MeetingSnapshot.of(ordered, ids);
+        List<Long> recipients =
+                studyParticipantRepository
+                        .findByStudyGroupIdAndStatusIn(
+                                studyGroupId, List.of(ParticipantStatus.ACTIVE))
+                        .stream()
+                        .map(StudyParticipant::getAccountId)
+                        .toList();
         studyMeetingRepository.deleteAll(targets);
         studyAttendanceRepository.deleteByStudyMeetingIdIn(ids);
+        eventPublisher.publishEvent(
+                new StudyMeetingsCancelled(
+                        EventMeta.now(actorIdOrNull()),
+                        studyId,
+                        studyGroupId,
+                        cancelled,
+                        recipients));
     }
 
     /** 크루가 빈 발표자 칸에 자기를 넣는다. 같은 칸에 동시에 신청하면 회차 잠금을 먼저 쥔 쪽이 이긴다. */

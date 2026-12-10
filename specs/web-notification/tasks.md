@@ -8,7 +8,7 @@
 - **[P]**: 병렬 실행 가능 (다른 태스크와 파일이 겹치지 않음)
 - Phase 는 의존성 기준. Phase N 이 끝나야 Phase N+1 시작. 단 **Phase 5(FE)는 Phase 0 뒤 BE 와 병렬**로 MSW 기준 진행하고, 실제 API 교체만 Phase 2 뒤에 한다
 - 경로 약어: `dom/` = `backend/domain/src/main/java/com/studyclub/domain/`, `api/` = `backend/api/src/main/java/com/studyclub/api/`, `mig/` = `backend/domain/src/main/resources/db/migration/`, `core/` = `frontend/apps/core-front/src/`, `bo/` = `frontend/apps/back-office-front/src/`, `mock/` = `frontend/packages/mock/src/`
-- `{n}` 은 구현 시점 beta · develop 의 다음 마이그레이션 번호 (현재 기준 V77)
+- `{n}` 은 구현 시점 beta · develop 의 다음 마이그레이션 번호 (현재 기준 V78 — develop 의 V77 은 캘린더)
 
 ---
 

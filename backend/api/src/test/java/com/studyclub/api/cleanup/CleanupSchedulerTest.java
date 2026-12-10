@@ -8,6 +8,7 @@ import com.studyclub.api.analytics.AnalyticsDeletionCleanup;
 import com.studyclub.api.audit.AuditRetentionService;
 import com.studyclub.api.feedback.FeedbackRetentionService;
 import com.studyclub.api.upload.UploadService;
+import com.studyclub.api.webnotification.WebNotificationRetentionService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
@@ -27,6 +28,8 @@ class CleanupSchedulerTest {
     private final UploadService storage = mock(UploadService.class);
     private final AuditRetentionService audit = mock(AuditRetentionService.class);
     private final AnalyticsDeletionCleanup analytics = mock(AnalyticsDeletionCleanup.class);
+    private final WebNotificationRetentionService webNotification =
+            mock(WebNotificationRetentionService.class);
     private final MeterRegistry registry = new SimpleMeterRegistry();
     private final ApplicationContextRunner context =
             new ApplicationContextRunner()
@@ -39,6 +42,7 @@ class CleanupSchedulerTest {
                     .withBean(UploadService.class, () -> storage)
                     .withBean(AuditRetentionService.class, () -> audit)
                     .withBean(AnalyticsDeletionCleanup.class, () -> analytics)
+                    .withBean(WebNotificationRetentionService.class, () -> webNotification)
                     .withBean(MeterRegistry.class, () -> registry);
 
     @Test

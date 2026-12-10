@@ -18,10 +18,13 @@ import java.util.Collection;
 @Entity
 @Table(
         name = "STUDY_MEETING",
-        indexes =
-                @Index(
-                        name = "idx_study_meeting_group_scheduled",
-                        columnList = "STUDY_GROUP_ID, SCHEDULED_AT"))
+        indexes = {
+            @Index(
+                    name = "idx_study_meeting_group_scheduled",
+                    columnList = "STUDY_GROUP_ID, SCHEDULED_AT"),
+            // 웹 알림 보정 작업(N14 누락 탐지)이 회차를 시각 범위로 읽는다 (specs/web-notification)
+            @Index(name = "idx_study_meeting_scheduled", columnList = "SCHEDULED_AT")
+        })
 public class StudyMeeting extends BaseEntity {
 
     static final int TITLE_MAX_LENGTH = 50;

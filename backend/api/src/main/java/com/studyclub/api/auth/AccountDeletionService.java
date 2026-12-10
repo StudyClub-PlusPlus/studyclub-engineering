@@ -37,6 +37,9 @@ import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyRepository;
+import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
+import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
+import com.studyclub.domain.webnotification.WebNotificationRepository;
 import com.studyclub.notification.Notification;
 import com.studyclub.notification.NotificationEventType;
 import com.studyclub.notification.NotificationRepository;
@@ -105,6 +108,9 @@ public class AccountDeletionService {
     private final AnalyticsPrivacyService analyticsPrivacy;
     private final ClubEventRepository clubEventRepository;
     private final ClubEventRegistrationRepository clubEventRegistrationRepository;
+    private final WebNotificationRepository webNotificationRepository;
+    private final WebNotificationDispatchRepository webNotificationDispatchRepository;
+    private final WebNotificationReadAllRepository webNotificationReadAllRepository;
 
     @Transactional
     public void deleteAccount(Long accountId, LeaveReason reason) {
@@ -130,6 +136,12 @@ public class AccountDeletionService {
         // 취소한다. 외부 호출 동안 CLUB_EVENT 행 잠금을 잡고 있으면 같은 행사의 다른 회원 신청이 기다린다. 계정 잠금이 이미 앞에 있어
         // 잠금 순서(계정 → 행사)는 그대로다 (specs/event-registration/spec.md 「탈퇴할 때」, P3, PR #516 리뷰).
         cancelEventRegistrations(accountId);
+
+        // 웹 알림 — 개인 알림 · 전달 대기 수신자 · 모두 읽음 범위를 즉시 지운다 (specs/web-notification 「회원 탈퇴」, 1년 보관보다 우선).
+        // 전달기는 계정 행을 FOR SHARE 로 잡고 알림을 넣으므로, 위 계정 잠금 뒤에 만든 알림도 여기서 함께 지워진다.
+        webNotificationRepository.deleteAllByAccount(accountId);
+        webNotificationDispatchRepository.deleteRecipientsOfAccount(accountId);
+        webNotificationReadAllRepository.deleteAllByAccount(accountId);
 
         // 로그인 수단 파기 — 이 삭제가 빠지면 재가입 시 UNIQUE(ISSUER, PROVIDER_ACCOUNT_ID) 에 걸린다.
         accountIdentityRepository.deleteByAccountId(accountId);

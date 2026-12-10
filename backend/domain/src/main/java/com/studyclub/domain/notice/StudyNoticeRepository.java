@@ -72,4 +72,10 @@ public interface StudyNoticeRepository extends JpaRepository<StudyNotice, Long> 
 
         long getMentioned();
     }
+
+    /** 웹 알림 원문 — 이 계정이 이 공지의 받는 사람으로 기록돼 있는가. */
+    @Query(
+            "SELECT COUNT(r) > 0 FROM StudyNotice n JOIN n.recipients r"
+                    + " WHERE n.id = :noticeId AND r.accountId = :accountId")
+    boolean isRecipient(@Param("noticeId") Long noticeId, @Param("accountId") Long accountId);
 }

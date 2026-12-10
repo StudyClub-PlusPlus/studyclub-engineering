@@ -605,6 +605,10 @@ erDiagram
 | 알림 | [NOTIFICATION_TEMPLATE](./NOTIFICATION_TEMPLATE.md) | 이벤트별 메일 문구 | — |
 | 알림 | [STUDY_NOTICE](./STUDY_NOTICE.md) | 반 공지 발송 기록 (메일 결과는 NOTIFICATION, 디스코드 결과는 여기) | `DISCORD_STATUS` |
 | 알림 | [STUDY_NOTICE_RECIPIENT](./STUDY_NOTICE_RECIPIENT.md) | 반 공지를 받는 사람 (공지 한 건에 한 사람 한 행) | — |
+| 알림 | [WEB_NOTIFICATION](./WEB_NOTIFICATION.md) | 회원 웹 알림 한 건 (종 아이콘 목록) | `READ_AT` |
+| 알림 | [WEB_NOTIFICATION_DISPATCH](./WEB_NOTIFICATION_DISPATCH.md) | 웹 알림 발생 건 — 업무 트랜잭션 아웃박스 | `STATUS` |
+| 알림 | [WEB_NOTIFICATION_DISPATCH_RECIPIENT](./WEB_NOTIFICATION_DISPATCH_RECIPIENT.md) | 발생 건의 수신자 | — |
+| 알림 | [WEB_NOTIFICATION_READ_ALL](./WEB_NOTIFICATION_READ_ALL.md) | 전체 읽음 요청 멱등 기록 | — |
 | 공지 | [SITE_NOTICE](./SITE_NOTICE.md) | 사이트 전체 공지 — 콘솔이 쓰고 사이트가 읽는다 | `REMOVED_AT` (소프트 삭제) |
 | 문의 | [FEEDBACK](./FEEDBACK.md) | 문의·오류 신고 — 크루가 보내고 콘솔이 처리 · 회신 | `STATUS` |
 | 문의 | [FEEDBACK_IMAGE](./FEEDBACK_IMAGE.md) | 문의 첨부 이미지 (최대 3장) | — |

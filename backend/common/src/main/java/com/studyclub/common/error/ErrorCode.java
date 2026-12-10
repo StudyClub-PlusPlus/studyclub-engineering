@@ -152,6 +152,16 @@ public enum ErrorCode {
     EMAIL_CODE_WRONG(400, "코드가 맞지 않아요."),
     /** stage 테스트 로그인 — 코드가 만료 · 이미 씀 · 5번 틀림 · 없음. 화면은 확인 버튼을 끄고 「코드 다시 받기」 만 남긴다 */
     EMAIL_CODE_EXPIRED(400, "코드가 만료됐어요. 새 코드를 받아 주세요."),
+    /** 웹 알림 — 이어보기 커서의 스냅샷이 1시간을 넘었거나 미래. 화면은 첫 20건부터 다시 조회한다 (specs/web-notification) */
+    NOTIFICATION_SNAPSHOT_EXPIRED(400, "알림 목록을 처음부터 다시 불러와 주세요."),
+    /** 웹 알림 — 운영 종류(MANAGEMENT)를 캡틴이 아닌 계정이 요청함. 화면은 종류 필터를 「전체 종류」로 되돌린다 */
+    NOTIFICATION_CATEGORY_NOT_ALLOWED(403, "볼 수 없는 알림 종류입니다."),
+    /** 웹 알림 — 없음 · 남의 알림 · 90일 경과 · 1년 만료 · 역할 범위 밖. 존재 여부를 흘리지 않으려고 한 코드로 응답한다 */
+    NOTIFICATION_NOT_FOUND(404, "알림을 찾을 수 없습니다."),
+    /** 웹 알림 — 원문을 줄 수 없음(원본 삭제 · 수신 기록 없음 · 본인 메일 행 없음 · 취소메일 미연결). 읽음 상태는 유지한다 */
+    NOTIFICATION_CONTENT_UNAVAILABLE(404, "알림 원문을 불러올 수 없습니다."),
+    /** 웹 알림 — 같은 Idempotency-Key 재시도인데 첫 시도 뒤 역할 범위가 바뀜. 화면은 키를 버리고 개수·필터를 갱신한다 */
+    NOTIFICATION_READ_ALL_SCOPE_CHANGED(409, "알림 범위가 바뀌었어요. 다시 확인해 주세요."),
     /** 짧은 시간에 같은 요청을 반복함 (문의 제출 rate limit). 화면은 입력을 남긴 채 같은 문구를 보인다 */
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
