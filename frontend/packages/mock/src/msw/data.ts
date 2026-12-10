@@ -47,6 +47,7 @@ export type ApiStudyDetail = {
   endAt: string | null;
   /** 끝나지 않은 스터디(운영 종료가 아니고 종료일이 안 지남)만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
   canChangeEndAt: boolean;
+  canCopy: boolean;
   /** 종료(ENDED)된 그 프로그램의 최신 기수만 true — 실제 API `StudyDetailResponse.canClose` */
   canClose: boolean;
   closeBlockedReason: 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED' | null;
@@ -166,6 +167,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
   const endAt = isoEnd(s.date);
   const status = toStudyStatus(s);
   const blocked = closeBlockedReason(s, status);
+  const ended = isEndedMock(status, endAt);
   const detail = studyTimes(
     {
       id: s.study_id,
@@ -187,7 +189,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       startAt: isoDate(s.startAt),
       endAt,
       // 실제 API 처럼 끝난 스터디(종료 · 운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다
-      canChangeEndAt: !isEndedMock(status, endAt),
+      canChangeEndAt: !ended,
+      canCopy: s.kind !== 'club' && ended,
       canClose: blocked === null,
       closeBlockedReason: blocked,
       discordChannelUrl: s.discord_url ?? null,

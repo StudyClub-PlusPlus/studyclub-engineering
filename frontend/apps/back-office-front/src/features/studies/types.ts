@@ -39,6 +39,8 @@ export type ApiStudyDetail = {
   endDate: string | null;
   /** 종료일을 바꿀 수 있는가 — 끝난 스터디(종료 · 운영 종료 · 종료일 경과)는 false (POL-0002). */
   canChangeEndAt: boolean;
+  /** 종료 시각까지 반영한 서버의 복제 가능 여부. 이전 서버 응답에는 없다. */
+  canCopy?: boolean;
   /** 운영 종료할 수 있는가 — 종료(ENDED)로 저장된 그 프로그램의 최신 기수만 true (POL-0002). */
   canClose: boolean;
   /** 운영 종료할 수 없는 이유. `canClose` 면 null. */
@@ -64,6 +66,9 @@ export type ApiStudyProgram = {
  * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
  */
 export type StudyCreatePayload = {
+  sourceStudyId?: number;
+  keepSourceThumbnail?: boolean;
+  expectedSourceThumbnailUrl?: string;
   studyProgramId?: number;
   studyKind?: 'STUDY' | 'CLUB';
   title: string;

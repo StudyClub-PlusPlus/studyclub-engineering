@@ -358,6 +358,10 @@ public class Study extends BaseEntity {
         return current == StudyStatus.ENDED || current == StudyStatus.CLOSED;
     }
 
+    public boolean canCopy(StudyKind kind, Instant asOf) {
+        return kind == StudyKind.STUDY && isEnded(asOf);
+    }
+
     public boolean isEnded() {
         return isEnded(Instant.now());
     }

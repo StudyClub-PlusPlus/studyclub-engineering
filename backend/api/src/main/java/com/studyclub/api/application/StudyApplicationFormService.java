@@ -283,6 +283,19 @@ public class StudyApplicationFormService {
                 .orElse(null);
     }
 
+    public void copyQuestions(Study source, Study destination) {
+        String raw = source.getApplicationForm();
+        if (raw == null || raw.isBlank()) return;
+        // 원본 JSON의 추가 필드를 보존하되, 신청 시 읽을 수 없는 질문은 복제하지 않는다.
+        formQuestionReader.questionsOf(source);
+        JsonNode form = jsonNodeOf(raw);
+        JsonNode questions = form.isArray() ? form : form.get("questions");
+        if (questions != null && questions.isArray() && !questions.isEmpty()) {
+            destination.replaceApplicationForm(
+                    objectMapper.writeValueAsString(java.util.Map.of("questions", questions)));
+        }
+    }
+
     private StoredApplicationForm storedFormOf(String raw) {
         if (raw == null || raw.isBlank()) {
             return new StoredApplicationForm(null, null, List.of());

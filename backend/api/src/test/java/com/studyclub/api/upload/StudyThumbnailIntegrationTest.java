@@ -40,6 +40,11 @@ class StudyThumbnailIntegrationTest {
     private static final String SEOUL = "Asia/Seoul";
 
     @Autowired StudyService studyService;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.studyclub.api.application.StudyApplicationFormService formService;
+
     @Autowired UploadService uploadService;
     @Autowired StudyRepository studyRepository;
     @Autowired StorageObjectRepository storageObjectRepository;
@@ -101,6 +106,289 @@ class StudyThumbnailIntegrationTest {
         StudyUpdateRequest request = new StudyUpdateRequest();
         request.setThumbnailFileId(fileId);
         return request;
+    }
+
+    @Test
+    void copiedThumbnailHasIndependentKeyAndIsRemovedOnRollback() {
+        Long owner = admin();
+        Long copier = admin();
+        Long sourceId = createStudy(owner, upload(owner, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        String sourceUrl = thumbnailOf(sourceId);
+        var sourceKeys = java.util.Set.copyOf(stored.keySet());
+        long studyCount = studyRepository.count();
+        var request =
+                new StudyCreateRequest(
+                        null,
+                        null,
+                        "복제본",
+                        "소개",
+                        null,
+                        StudyCategory.ALGORITHM,
+                        null,
+                        StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        sourceId,
+                        true,
+                        null);
+
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            assertThat(
+                                            org.springframework.transaction.support
+                                                    .TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            return new java.io.ByteArrayInputStream(
+                                    stored.get(invocation.getArgument(0, String.class)));
+                        })
+                .when(storage)
+                .open(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            assertThat(
+                                            org.springframework.transaction.support
+                                                    .TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            stored.put(
+                                    invocation.getArgument(0, String.class),
+                                    invocation.getArgument(1, byte[].class));
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            String copyKey =
+                                    stored.keySet().stream()
+                                            .filter(key -> !sourceKeys.contains(key))
+                                            .findFirst()
+                                            .orElseThrow();
+                            org.mockito.Mockito.doThrow(
+                                            new IllegalStateException("storage unavailable"))
+                                    .doAnswer(
+                                            delete -> {
+                                                stored.remove(copyKey);
+                                                return null;
+                                            })
+                                    .when(storage)
+                                    .delete(copyKey);
+                            throw new IllegalStateException("force rollback");
+                        })
+                .doCallRealMethod()
+                .when(formService)
+                .copyQuestions(
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        assertThatThrownBy(() -> studyService.create(copier, request, SEOUL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("force rollback");
+        assertThat(studyRepository.count()).isEqualTo(studyCount);
+        assertThat(stored.keySet()).hasSize(2);
+        String pendingCopyKey =
+                stored.keySet().stream()
+                        .filter(key -> !sourceKeys.contains(key))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(
+                        storageObjectRepository
+                                .findByObjectKey(pendingCopyKey)
+                                .orElseThrow()
+                                .getStatus())
+                .isEqualTo(StorageObjectStatus.PENDING);
+        uploadService.cleanUp(Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(storageObjectRepository.findByObjectKey(pendingCopyKey)).isEmpty();
+        assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
+
+        Long copyId = studyService.create(copier, request, SEOUL);
+        assertThat(thumbnailOf(copyId)).isNotEqualTo(sourceUrl);
+        assertThat(stored.keySet()).hasSize(2);
+        studyService.updateFromBackOffice(copier, copyId, thumbnail(null), SEOUL);
+        assertThat(stored.keySet()).containsExactlyElementsOf(sourceKeys);
+        assertThat(thumbnailOf(sourceId)).isEqualTo(sourceUrl);
+    }
+
+    @Test
+    void restoresCleanupRecordIfItWasDeletedDuringUpload() {
+        Long captain = admin();
+        Long source = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", source);
+        var originalKeys = java.util.Set.copyOf(stored.keySet());
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            String key = invocation.getArgument(0);
+                            storageObjectRepository.deleteById(
+                                    storageObjectRepository
+                                            .findByObjectKey(key)
+                                            .orElseThrow()
+                                            .getId());
+                            stored.put(key, invocation.getArgument(1));
+                            org.mockito.Mockito.doThrow(
+                                            new IllegalStateException("first delete fails"))
+                                    .doAnswer(
+                                            delete -> {
+                                                stored.remove(key);
+                                                return null;
+                                            })
+                                    .when(storage)
+                                    .delete(key);
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        long count = studyRepository.count();
+        assertThatThrownBy(
+                        () ->
+                                studyService.create(
+                                        captain,
+                                        copyRequest(source, Instant.now().plusSeconds(600)),
+                                        SEOUL))
+                .isInstanceOf(com.studyclub.common.error.BusinessException.class);
+        assertThat(studyRepository.count()).isEqualTo(count);
+        String copyKey =
+                stored.keySet().stream()
+                        .filter(key -> !originalKeys.contains(key))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(storageObjectRepository.findByObjectKey(copyKey)).isPresent();
+        uploadService.cleanUp(Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(stored.keySet()).containsExactlyElementsOf(originalKeys);
+        assertThat(storageObjectRepository.findByObjectKey(copyKey)).isEmpty();
+    }
+
+    @Test
+    void rejectsDeadlineThatExpiresWhileThumbnailIsBeingCopied() {
+        Long captain = admin();
+        Long source = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", source);
+        var originalKeys = java.util.Set.copyOf(stored.keySet());
+        Instant deadline = Instant.now().plusSeconds(2);
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            Thread.sleep(
+                                    Math.max(
+                                                    0,
+                                                    java.time.Duration.between(
+                                                                    Instant.now(), deadline)
+                                                            .toMillis())
+                                            + 10);
+                            stored.put(invocation.getArgument(0), invocation.getArgument(1));
+                            return null;
+                        })
+                .when(storage)
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        long count = studyRepository.count();
+        assertThatThrownBy(() -> studyService.create(captain, copyRequest(source, deadline), SEOUL))
+                .isInstanceOf(com.studyclub.common.error.BusinessException.class)
+                .hasMessageContaining("모집 마감일은 미래");
+        org.mockito.Mockito.verify(storage, org.mockito.Mockito.times(2))
+                .put(
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString());
+        assertThat(studyRepository.count()).isEqualTo(count);
+        assertThat(stored.keySet()).containsExactlyElementsOf(originalKeys);
+    }
+
+    private StudyCreateRequest copyRequest(Long sourceId, Instant deadline) {
+        return new StudyCreateRequest(
+                null,
+                null,
+                "복제",
+                "소개",
+                null,
+                StudyCategory.ALGORITHM,
+                null,
+                StudyDateInput.of(deadline),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                sourceId,
+                true,
+                null);
+    }
+
+    @Test
+    void reportsChangedThumbnailWhenOriginalDisappearsDuringRead() {
+        Long captain = admin();
+        Long sourceId = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            jdbc.update(
+                                    "UPDATE STUDY SET THUMBNAIL_URL = NULL WHERE ID = ?", sourceId);
+                            throw new com.studyclub.common.error.BusinessException(
+                                    com.studyclub.common.error.ErrorCode.NOT_FOUND);
+                        })
+                .when(storage)
+                .open(org.mockito.ArgumentMatchers.anyString());
+        assertCopyError(
+                captain,
+                sourceId,
+                com.studyclub.common.error.ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
+    }
+
+    @Test
+    void distinguishesMissingStudyFromMissingThumbnail() {
+        Long captain = admin();
+        Long sourceId = createStudy(captain, upload(captain, StoragePurpose.STUDY_THUMBNAIL));
+        jdbc.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", sourceId);
+        stored.clear();
+        assertCopyError(
+                captain,
+                sourceId,
+                com.studyclub.common.error.ErrorCode.STUDY_COPY_THUMBNAIL_FAILED);
+        assertCopyError(captain, Long.MAX_VALUE, com.studyclub.common.error.ErrorCode.NOT_FOUND);
+    }
+
+    private void assertCopyError(
+            Long captain, Long sourceId, com.studyclub.common.error.ErrorCode code) {
+        var request =
+                new StudyCreateRequest(
+                        null,
+                        null,
+                        "복제",
+                        "소개",
+                        null,
+                        StudyCategory.ALGORITHM,
+                        null,
+                        StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        sourceId,
+                        true,
+                        null);
+        assertThatThrownBy(() -> studyService.create(captain, request, SEOUL))
+                .isInstanceOfSatisfying(
+                        com.studyclub.common.error.BusinessException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo(code));
     }
 
     @Test

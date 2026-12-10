@@ -38,6 +38,7 @@ export const apiStudyDetailSchema = z.object({
   endAt: z.union([z.null(), z.string()]),
   endDate: z.string().nullable(),
   canChangeEndAt: z.boolean(),
+  canCopy: z.boolean().optional(),
   canClose: z.boolean(),
   closeBlockedReason: z.union([
     z.null(),

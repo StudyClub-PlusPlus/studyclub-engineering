@@ -159,6 +159,8 @@ public enum ErrorCode {
     EMAIL_CODE_EXPIRED(400, "코드가 만료됐어요. 새 코드를 받아 주세요."),
     /** 짧은 시간에 같은 요청을 반복함 (문의 제출 rate limit). 화면은 입력을 남긴 채 같은 문구를 보인다 */
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
+    STUDY_COPY_THUMBNAIL_CHANGED(409, "원본 썸네일이 변경되었습니다. 원본 썸네일을 다시 선택해 주세요."),
+    STUDY_COPY_THUMBNAIL_FAILED(503, "원본 썸네일을 복사할 수 없습니다."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
     EXTERNAL_SERVICE_ERROR(503, "외부 서비스와 통신하지 못했습니다."),
     /** 회원 시간대 후보 집계 실패 — 빈 집계와 다르다. 화면은 이전 후보를 두고 재시도를 보인다 (specs/timezone §6) */

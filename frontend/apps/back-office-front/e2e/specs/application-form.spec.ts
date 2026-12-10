@@ -59,7 +59,11 @@ test('신청 폼 편집 후 한 번의 클릭으로 저장하고 다시 불러�
   ]);
   await page.reload();
   await expect(page.getByText('선호하는 분야')).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const width of [320, 390, 480, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `가로 넘침 (${width}px)` })
+      .toBeLessThanOrEqual(width);
+  }
   expect(errors).toEqual([]);
 });

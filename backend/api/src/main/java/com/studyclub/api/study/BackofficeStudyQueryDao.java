@@ -112,6 +112,11 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
             params.put("status", filter.status().name());
             params.put("asOf", Timestamp.from(asOf));
         }
+        if (filter.statuses() != null) {
+            conditions.add(StudyLifecycleQuery.STATUS_SQL + " IN (:statuses)");
+            params.put("statuses", filter.statuses().stream().map(Enum::name).toList());
+            params.put("asOf", Timestamp.from(asOf));
+        }
         if (filter.studyId() != null) {
             conditions.add("s.ID = :studyId");
             params.put("studyId", filter.studyId());
