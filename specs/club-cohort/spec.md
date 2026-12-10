@@ -34,8 +34,8 @@
 |---|---|---|
 | `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다 |
 | `STUDY_PARTICIPANT.CARRIED_FROM_ID` | BIGINT NULL 추가 | 이어서 참여로 만든 행의 이전 기수 참여 ID. 재참여율을 이것으로 센다 |
-| 신청 폼 질문 `SHOW_IN_ROSTER` | BOOLEAN NOT NULL DEFAULT FALSE 추가 | 켠 질문의 답을 출석부 응답의 `rosterAnswer` 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다 |
-| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `SHOW_IN_ROSTER`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
+| 신청 폼 질문 `showInRoster` | `STUDY.APPLICATION_FORM` JSON 의 질문마다 boolean (새 칼럼 없음 · 없으면 false) | 폼에 **2개까지** — 3개 이상이면 저장 400. 고른 질문의 답을 클럽 기수 출석부 응답의 `rosterAnswers`(폼 질문 순서대로) 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다. 화면: 운영 콘솔 신청 폼 탭의 「출석부 표시」 체크박스(클럽 기수만) · 신청 창의 공개 안내 · 출석부 닉네임 옆 열(질문마다 한 열, 열 이름 = 질문 제목) |
+| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `showInRoster`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
 | `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다 |
 
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
@@ -73,7 +73,7 @@
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
 2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
-3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
+3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
 4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
@@ -95,9 +95,9 @@
 [attendance](../attendance/spec.md) 그대로이고 아래만 다르다.
 
 - 클럽 기수의 회차는 날마다 하나라 출석부의 열이 곧 날짜다. 응답에 회차 `date` 를 함께 준다
-- 참여자 줄에 `rosterAnswer`(「명단에 보이기」 질문의 답 — 없으면 null)를 더한다
+- 참여자 줄에 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답 — 폼 질문 순서대로, 답이 없으면 그 자리는 null · 고른 질문이 없으면 빈 목록)를 더한다
 - 허용 값 · 출석률은 스터디와 같다 — `PRESENT` · `LATE` · `ABSENT` · `EXCUSED`, 출석률 산식 그대로. 킥오프 회차가 없다
-- 오늘(KST) 뒤의 회차 · 참여 중단 뒤의 회차면 400
+- 오늘(KST) 뒤의 회차는 휴가(`EXCUSED`)만 받는다 — 다른 값이면 400 (2026-12-06, 미리 내는 휴가). 참여 중단 뒤의 회차면 값과 상관없이 400
 - 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 409
 - **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
 - 클럽 회차는 회차 상태 판정(`MISSED`)과 회차 시작 전 알림에서 뺀다

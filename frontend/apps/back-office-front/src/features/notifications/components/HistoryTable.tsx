@@ -1,9 +1,8 @@
 'use client';
 
-import { Badge, IconButton } from '@studyclub/ui';
+import { Badge, IconButton, TableCard } from '@studyclub/ui';
 import { RotateCw } from 'lucide-react';
 
-import { TableCard } from '@/components/ui';
 import { channelLabel, eventLabel, formatStamp, statusLabel, statusTone } from '@/features/notifications/labels';
 import { NOTIFICATION_PAGE_SIZE, type ApiNotification } from '@/features/notifications/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';

@@ -137,6 +137,10 @@ export function TimePicker({
   }
 
   const name = label ?? ariaLabel ?? (locale === 'ko' ? '시각' : 'Time');
+  // 이름이 이미 「시각」으로 끝나면(「A반 시각」 · 「시작 시각 (KST)」) 「시각」을 겹쳐 붙이지 않는다 — 「A반 시각 목록 열기」
+  const bare = locale === 'ko' && /시각(\s*\([^)]*\))?$/.test(name);
+  const openLabel = bare ? `${name} 목록 열기` : `${name} ${t.open}`;
+  const dialogLabel = bare ? `${name} 고르기` : `${name} ${t.dialog}`;
   // 두 목록 모두 Tab 으로 들어갈 자리를 하나씩 둔다 — 지금 값, 없으면 첫 칸.
   const tabStop = { hour: hour || HOURS[0]!, minute: minute || minutes[0]! };
   const option = (kind: 'hour' | 'minute', v: string, selected: boolean) => (
@@ -205,7 +209,7 @@ export function TimePicker({
               variant='tertiary'
               size='xs'
               icon={<Clock />}
-              aria-label={`${name} ${t.open}`}
+              aria-label={openLabel}
               aria-haspopup='dialog'
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
@@ -218,7 +222,7 @@ export function TimePicker({
                 ref={panelRef}
                 id={panelId}
                 role='dialog'
-                aria-label={`${name} ${t.dialog}`}
+                aria-label={dialogLabel}
                 className={cx(POPOVER_PANEL, 'flex w-40 gap-1')}
                 onKeyDown={(event) => {
                   if (event.key !== 'Escape') return;

@@ -69,7 +69,7 @@ export const NoFooter: Story = {
   render: () => <NoFooterDemo />,
 };
 
-/** 처리 중 — 닫기(X)가 잠기고 Esc 로 닫히지 않는다. 결과가 오면 `busy` 를 내린다 */
+/** 처리 중 — 닫기(X)가 잠기고 Esc 로 닫히지 않는다. 누른 버튼이 잠기면 포커스는 창 제목으로 옮겨 가고 Tab 도 창에 머문다. 결과가 오면 `busy` 를 내린다 */
 function BusyDemo() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,7 +96,9 @@ function BusyDemo() {
           </Button>
         }
       >
-        <p className='type-body-sm text-neutral-700'>적용을 누르면 1.5초 동안 닫기가 잠깁니다.</p>
+        <p className='type-body-sm text-neutral-700'>
+          적용을 누르면 1.5초 동안 닫기가 잠깁니다. 그동안 Tab 을 눌러도 포커스가 창 밖으로 나가지 않습니다.
+        </p>
       </Modal>
     </>
   );

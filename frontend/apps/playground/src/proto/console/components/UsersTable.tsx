@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DiscordCell } from '@console/components/DiscordCell';
-import { PageHeader, TableCard } from '@console/components/ui';
+import { PageHeader } from '@console/components/ui';
 import { tx } from '@console/lib/l10n';
 import { maskEmail } from '@console/lib/mask';
 import {
@@ -21,7 +21,7 @@ import {
 } from '@console/lib/roles';
 import { DORMANCY_DESCRIPTION } from '@console/lib/user-dormancy';
 import { consoleUsers, ownedOngoingStudies, studyTitleById, type ConsoleUser } from '@console/lib/users';
-import { Badge, IconButton, Input, Modal, Pagination, toast, type BadgeTone, Button, Segmented } from '@studyclub/ui';
+import { Badge, IconButton, Input, Modal, Pagination, toast, type BadgeTone, Button, Segmented, TableCard } from '@studyclub/ui';
 import { Check, ChevronDown, Eye, EyeOff, Info, Loader2, Minus, Search } from 'lucide-react';
 
 /** 한 화면에 20명. 스크롤로 다 내리는 것보다 「몇 번째 장을 보고 있는가」가 남는 편이 낫다. */
@@ -394,7 +394,7 @@ export function UsersTable() {
       </p>
 
       <div>
-        <TableCard anno='list:3'>
+        <TableCard data-anno='list:3'>
           <thead>
             <tr>
               <th className='w-[18%] whitespace-nowrap'>이름</th>

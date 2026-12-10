@@ -38,6 +38,8 @@ export const apiStudyApplicationFormSchema = z.object({
       description: optionalFromNull(z.string()),
       options: optionalFromNull(z.array(z.string())),
       allowOther: optionalFromNull(z.boolean()),
+      // 클럽 기수 — 이 답을 출석부에서 모든 참여 크루가 본다(질문 2개까지). 신청 창이 미리 알린다
+      showInRoster: optionalFromNull(z.boolean()),
     }),
   ),
   // 질문 버전을 내려주기 전의 서버면 없다 — 그때는 보내지 않는다

@@ -109,6 +109,11 @@ cd frontend && pnpm install && pnpm run dev    # turbo (모든 앱)
 cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapper 가 받아온다
 ```
 
+**Windows 경로 260자 제한** — 워크트리 경로(한글 폴더명 등)가 길면 `node_modules` 안 파일이 260자를 넘어 설치가 조용히 빠지고, vitest 가 `ERR_PACKAGE_IMPORT_NOT_DEFINED` 등으로 안 돈다.
+- `frontend/.npmrc` 의 `virtual-store-dir-max-length=60` 이 패키지 폴더 이름을 줄인다(고정 pnpm 9 는 `pnpm-workspace.yaml` 설정을 안 읽는다). 지우지 않는다. 예전에 깐 워크트리는 `pnpm install` 이 「modules directory … removed and reinstalled」를 물으면 Y — 개발 서버를 끈 뒤에
+- 워크트리는 짧은 경로에 만든다 — 폴더 이름은 영문 slug 로 짧게(예: `crew-table`), 저장소 경로 포함 80자 안
+- 근본 해결은 Windows 긴 경로 켜기 (관리자 PowerShell, 한 번만): `New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force` 와 `git config --global core.longpaths true`
+
 ## 작업 룰
 
 - **푸시 전에 빌드한다** — 백엔드는 `cd backend && ./gradlew check` (테스트 + 포맷 검사),

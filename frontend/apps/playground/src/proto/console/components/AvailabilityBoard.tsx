@@ -2,11 +2,11 @@
 
 import { useId, useMemo, useState } from 'react';
 
-import { AVAILABILITY_ASSUMPTION } from '@console/lib/availability';
 import { zoneSymbol } from '@core/lib/schedule-timezone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { Button, FilterChip, HeatGrid, HelpPopover, Switch, type HeatGridCell } from '@studyclub/ui';
 import {
+  AVAILABILITY_ASSUMPTION,
   NIGHT_END_HOUR,
   WEEKDAY_KEYS,
   WORKDAY_EVENING_WINDOW,

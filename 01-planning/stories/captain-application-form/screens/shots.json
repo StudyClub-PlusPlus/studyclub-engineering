@@ -7,6 +7,40 @@
       "path": "/proto/console/studies/1?tab=form",
       "viewport": "desktop",
       "scrollTo": "[data-anno~=\"form:3\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-roster-checkbox",
+      "title": "신청 폼 탭(클럽 기수) — 질문 편집 중 「출석부 표시」 체크박스, 접힌 카드의 「출석부에 표시」",
+      "path": "/proto/console/studies/4?tab=form",
+      "click": [
+        "질문 1 수정"
+      ],
+      "scrollTo": "[data-anno=\"form:3-3\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-roster-limit",
+      "title": "신청 폼 탭(클럽 기수) — 2개를 고르면 나머지 질문의 체크박스는 막힌다",
+      "path": "/proto/console/studies/4?tab=form",
+      "click": [
+        "질문 2 수정",
+        "출석부 표시",
+        "신청 폼",
+        "질문 3 수정"
+      ],
+      "scrollTo": "[data-anno=\"form:3-3\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "apply-roster-notice",
+      "title": "신청 창(클럽 기수) — 출석부 표시 질문 아래 공개 안내",
+      "path": "/proto/core/ko/studies/5?apply=1",
+      "storage": {
+        "sc_discord": "crew_example",
+        "sc_discord_nickname": "crew_example"
+      },
+      "scrollTo": "[data-anno=\"apply:5-1\"]"
     }
   ]
 }

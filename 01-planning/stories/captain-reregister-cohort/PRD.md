@@ -113,7 +113,7 @@ flowchart LR
 |---|---|---|---|
 | FE | back-office-front 스터디 상세 머리 「다음 달 기수 만들기」 버튼 · 창 | 없음 | 프로토대로 만든다 |
 | BE | `POST /api/admin/studies/{studyId}/next-cohort` | 스펙작성중 | [club-cohort](../../../specs/club-cohort/spec.md) — 복사 · 날마다 회차 · 이어서 참여를 한 트랜잭션으로 |
-| BE | `STUDY.COHORT_MONTH` · `STUDY_PARTICIPANT.CARRIED_FROM_ID` · 신청 질문 `SHOW_IN_ROSTER` | 스펙작성중 | 마이그레이션 |
+| BE | `STUDY.COHORT_MONTH` · `STUDY_PARTICIPANT.CARRIED_FROM_ID` | 스펙작성중 | 마이그레이션 (신청 질문 `showInRoster` 는 폼 JSON 이라 마이그레이션 없음 · #588 구현완료) |
 | BE | 클럽 기수 상태 — 1일 진행 중 · 말일 뒤 종료 (매일 0시) | 스펙작성중 | 기존 상태 배치에 클럽 분기 |
 | BE | `POST /api/admin/studies` 가 기존 클럽의 새 기수를 받지 않기 | 구현완료 · 변경 예정 | [study](../../../specs/study/spec.md) AC-7 |
 

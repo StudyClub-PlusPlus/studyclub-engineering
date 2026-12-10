@@ -136,6 +136,8 @@
   /* ---- Effect colors ---- */
   --color-overlay: rgba(40, 42, 67, 0.48);
   --color-shadow-tint: rgba(52, 65, 131, 0.14);
+  /* 가로로 넘친 표 가장자리 그늘 — 가려진 칸이 더 있다는 표시 (design-system.md §6) */
+  --color-scroll-shade: rgba(23, 25, 35, 0.12);
 
   /* ---- Typography ---- */
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,

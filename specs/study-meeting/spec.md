@@ -587,6 +587,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 ### 프론트엔드 사용처
 
 - back-office-front 일정 탭 — 반을 고르면 이걸로 표를 그린다 (`features/schedule/api.ts` 의 `useGroupMeetings` · `toMeetings`). 반 ID 는 참여 명단 `groups[]` 에서 받는다. 출석 탭도 같은 응답으로 출석부 열을 그린다. 킥오프가 없으면(`type = KICKOFF` 인 회차 없음) 「킥오프 정하기」, 있으면 「킥오프 수정」. 회차 추가 · 수정 · 삭제 · 규칙은 아래 「백오피스 회차 쓰기 · 규칙」을 부른다
+- back-office-front 신청자 탭 「반 편성안 만들기」(`features/participants/GroupSuggestDialog.tsx`) — 기본반에 시각이 없으면 기본반 회차 수만 센다. 적용해도 그 회차를 옮기지 않으므로 적용 확인에 「이미 있는 회차 N개는 옮기지 않습니다」를 보인다 ([분반 스펙 프론트엔드 사용처](../study-group/spec.md#프론트엔드-사용처))
 
 ---
 

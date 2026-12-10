@@ -12,13 +12,13 @@ import {
   TableActionBar,
   TimeZonePicker,
   cx,
+  TableCard,
 } from '@studyclub/ui';
 import { memberTimeZones, isNamedTimeZone, zoneLabel as regionLabel } from '@studyclub/utils';
 import { availableDaysText } from '@studyclub/utils';
 import { useIsMutating } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 
-import { TableCard } from '@/components/ui';
 import { AvailabilitySection, pickLabel, type AvailabilityPick } from '@/features/participants/AvailabilitySection';
 import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupChangesDialog';
 import { GroupsSection } from '@/features/participants/GroupsSection';
@@ -129,7 +129,7 @@ function ParticipantAssignment({
         onConfirm={confirmNavigation}
       />
       <OwnerCaptainSection studyId={studyId} owner={data.ownerCaptain} />
-      <GroupsSection studyId={studyId} data={data} disabled={busy || dirty} />
+      <GroupsSection studyId={studyId} data={data} disabled={busy || dirty} dirty={dirty} />
       {data.participants.length > 0 && (
         <AvailabilitySection people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
@@ -187,8 +187,8 @@ function ParticipantAssignment({
           </p>
         )}
         <TableCard
-          // 칸이 많아 좁은 화면에서 줄이지 않고 가로로 민다
-          tableClassName='min-w-[64rem]'
+          // 명단이 길어도 작업 바와 가로 스크롤 막대가 화면 안에 있게 — 여러 줄을 한 번에 고르는 표라 페이지로 나누지 않는다
+          fitScreen
           top={
             <TableActionBar
               position='top'
@@ -285,13 +285,13 @@ function ParticipantAssignment({
                   }}
                 />
               </th>
-              <th>닉네임</th>
-              <th>디스코드 닉네임</th>
-              <th>이메일</th>
-              <th>시간대</th>
-              <th>참여 가능 요일</th>
-              <th>반</th>
-              <th>역할</th>
+              {/* 고치는 칸(반 · 역할)을 왼쪽에 — 좁은 화면에서 넘쳐 가려지는 것이 디스코드 닉네임이 되게 한다 */}
+              <th className='whitespace-nowrap'>닉네임</th>
+              <th className='whitespace-nowrap'>반</th>
+              <th className='whitespace-nowrap'>역할</th>
+              <th className='whitespace-nowrap'>참여 가능 요일</th>
+              <th className='whitespace-nowrap'>시간대</th>
+              <th className='whitespace-nowrap'>디스코드 닉네임</th>
             </tr>
           </thead>
           <tbody>
@@ -319,16 +319,10 @@ function ParticipantAssignment({
                       }
                     />
                   </td>
-                  <td className='font-semibold'>
+                  <td className='whitespace-nowrap font-semibold'>
                     {p.nickname} {failed && <span className='text-error-600'>저장 실패</span>}{' '}
                     {p.captain && <Badge>캡틴</Badge>}
                   </td>
-                  <td>{p.discordNickname ?? '-'}</td>
-                  <td>{p.email}</td>
-                  {/* 시간대 없는 크루 — 참여 가능 시간 표는 KST 로 세지만 명단은 「미설정」 그대로 보인다 (#527 과 맞춤) */}
-                  <td title={p.timeZone ?? undefined}>{p.timeZone ? regionLabel(p.timeZone, 'ko') : '미설정'}</td>
-                  {/* 크루가 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
-                  <td className='whitespace-nowrap'>{availableDaysText(p.availableDays) || '-'}</td>
                   <td>
                     {data.groups.length > 1 ? (
                       // 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다
@@ -376,12 +370,22 @@ function ParticipantAssignment({
                       </Select>
                     </div>
                   </td>
+                  {/* 크루가 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
+                  <td className='whitespace-nowrap'>{availableDaysText(p.availableDays) || '-'}</td>
+                  {/* 시간대 없는 크루 — 참여 가능 시간 표는 KST 로 세지만 명단은 「미설정」 그대로 보인다 (#527 과 맞춤) */}
+                  <td className='whitespace-nowrap' title={p.timeZone ?? undefined}>
+                    {p.timeZone ? regionLabel(p.timeZone, 'ko') : '미설정'}
+                  </td>
+                  {/* 서버는 100자까지 받는다 — 길면 말줄임, 가리키면 전체 (출석 표와 같은 규칙) */}
+                  <td className='max-w-64 truncate text-fg-secondary' title={p.discordNickname ?? undefined}>
+                    {p.discordNickname ?? '-'}
+                  </td>
                 </tr>
               );
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className='text-center text-fg-muted'>
+                <td colSpan={7} className='text-center text-fg-muted'>
                   {data.participants.length === 0 ? '아직 크루가 없습니다.' : '조건에 맞는 크루가 없습니다.'}
                 </td>
               </tr>

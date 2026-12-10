@@ -238,12 +238,12 @@ class AdminStudyParticipantListIntegrationTest {
         assertThat(a)
                 .containsEntry("nickname", "명단다")
                 .containsEntry("discordNickname", "다/BE/서울")
-                .containsEntry("email", "crew-a@list-test.com")
                 .containsEntry("regionGroup", "KR")
                 .containsEntry("timeZone", "America/Vancouver")
                 .containsEntry("participantRole", "MEMBER")
                 .containsEntry("status", "ACTIVE")
-                .containsEntry("captain", false);
+                .containsEntry("captain", false)
+                .doesNotContainKey("email");
         assertThat(((Number) a.get("groupId")).longValue()).isEqualTo(defaultGroup.getId());
         assertThat(Instant.parse((String) a.get("joinedAt"))).isEqualTo(joinedAt);
 
@@ -344,6 +344,32 @@ class AdminStudyParticipantListIntegrationTest {
         assertThat(adminDelete(withdrawnOnlyGroup).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(adminDelete(attendanceGroup).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(adminDelete(deletedOnlyGroup).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    @DisplayName(
+            "성공 - groups 의 반별 스터디 시간 — 요일은 월 → 일, 시각은 반 시간대의 HH:mm. 정하지 않았으면 [] · null · Asia/Seoul")
+    @SuppressWarnings("unchecked")
+    void groupSchedule() {
+        rosterGroup.changeDaysOfWeek(List.of("thu", "mon"));
+        // 2026-11-16(월) 20:00 EST
+        rosterGroup.changeStartAt(Instant.parse("2026-11-17T01:00:00Z"));
+        rosterGroup.changeTimezone("America/New_York");
+        studyGroupRepo.save(rosterGroup);
+
+        var groups =
+                (List<Map<String, Object>>)
+                        get(ADMIN_ID, study.getId(), null).getBody().get("groups");
+
+        Map<String, Object> scheduled = groups.get(1);
+        assertThat(scheduled.get("name")).isEqualTo("나반");
+        assertThat(scheduled.get("daysOfWeek")).isEqualTo(List.of("mon", "thu"));
+        assertThat(scheduled.get("startTime")).isEqualTo("20:00");
+        assertThat(scheduled.get("timezone")).isEqualTo("America/New_York");
+        Map<String, Object> unset = groups.get(0);
+        assertThat(unset.get("daysOfWeek")).isEqualTo(List.of());
+        assertThat(unset).containsEntry("startTime", null);
+        assertThat(unset.get("timezone")).isEqualTo("Asia/Seoul");
     }
 
     @Test

@@ -107,3 +107,6 @@ export type { TimeZoneOption, TimeZonePickerProps } from './TimeZonePicker';
 export { HeatGrid, heatLevel } from './HeatGrid';
 export type { HeatGridCell, HeatGridProps } from './HeatGrid';
 export { TimeZoneField, zoneName } from './TimeZoneField';
+
+export { TableCard } from './TableCard';
+export type { TableCardProps } from './TableCard';
