@@ -3,13 +3,15 @@ import type { LifecycleState, MemberRegion, Study } from '@studyclub/types';
 import { lifecycleState } from '@studyclub/utils';
 
 import { tx } from './l10n';
+import { assignBlockReason, type AccountRole } from './roles';
 import { consoleUsers, studyAuthor, type ConsoleUser } from './users';
 import { listFeedbacks, type FeedbackStatus, type FeedbackType } from '@/proto/lib/feedback';
 import { kindOf } from '@/proto/lib/study-kind';
 
-export type UserParticipationStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'WITHDRAWN';
+export type UserParticipationStatus = 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN';
 export type UserParticipationFilter = 'ALL' | 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN';
 export type UserEventRegistrationStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
+export type UserEventCancelReason = 'SELF_CANCELLED' | 'ADMIN_CANCELLED' | 'EVENT_CANCELLED';
 
 export type UserOwnedStudy = {
   studyId: number;
@@ -37,6 +39,7 @@ export type UserEventItem = {
   eventAt: string;
   channel: '온라인' | '오프라인';
   status: UserEventRegistrationStatus;
+  cancelReason?: UserEventCancelReason;
   appliedAt: string;
 };
 
@@ -46,7 +49,6 @@ export type UserFeedbackItem = {
   type: FeedbackType;
   title: string;
   status: FeedbackStatus;
-  replied: boolean;
 };
 
 export type UserDetailRecord = {
@@ -73,6 +75,7 @@ export type UserDetailSummary = {
   activeCount: number;
   navigatorCount: number;
   ownedOngoingCount: number;
+  uniqueStudyCount: number;
   completedCount: number;
   withdrawnCount: number;
   totalParticipations: number;
@@ -113,7 +116,7 @@ function studyKindOf(study: Study): 'STUDY' | 'CLUB' {
 
 function studyPeriod(study: Study, joinedAt: string, status: UserParticipationStatus, endedAt?: string | null): string {
   const start = joinedAt.slice(0, 10) || study.date?.slice(0, 10) || '2026-09-01';
-  if (status === 'ACTIVE' || status === 'PAUSED') return `${start} ~`;
+  if (status === 'ACTIVE') return `${start} ~`;
   const end = endedAt?.slice(0, 10) || '2026-10-31';
   return `${start} ~ ${end}`;
 }
@@ -123,14 +126,14 @@ function studyLifecyclePeriod(study: Study): string {
   return study.status === 'closed' ? `${start} ~ 2026-10-31` : `${start} ~`;
 }
 
-/** R1 클럽 범위(POL-0012): 얼리버드 기수 참여 이력과 기존 출석률 산식만 표시한다. */
+/** R1 클럽 범위(POL-0012): 얼리버드 기수(제목은 클럽 이름 그대로, 달은 기간으로 구분)와 기존 출석률 산식만 표시한다. */
 function buildClubShowcaseParticipations(): UserStudyParticipation[] {
   const earlyBird = studies.find((s) => s.id === 'early-bird');
   const fallbackId = studies[0]?.study_id ?? 1;
   return [
     {
       studyId: earlyBird?.study_id ?? fallbackId,
-      title: '얼리버드 · 2026년 12월',
+      title: '얼리버드',
       kind: 'CLUB',
       groupName: null,
       role: 'MEMBER',
@@ -140,7 +143,7 @@ function buildClubShowcaseParticipations(): UserStudyParticipation[] {
     },
     {
       studyId: earlyBird?.study_id ?? fallbackId,
-      title: '얼리버드 · 2026년 11월',
+      title: '얼리버드',
       kind: 'CLUB',
       groupName: null,
       role: 'MEMBER',
@@ -152,7 +155,7 @@ function buildClubShowcaseParticipations(): UserStudyParticipation[] {
 }
 
 function participationSortRank(status: UserParticipationStatus): number {
-  if (status === 'ACTIVE' || status === 'PAUSED') return 0;
+  if (status === 'ACTIVE') return 0;
   if (status === 'COMPLETED') return 1;
   return 2;
 }
@@ -216,7 +219,7 @@ export function getUserDetail(id: string): UserDetailRecord | null {
 
   if (isShowcaseCrew) {
     for (const clubRow of buildClubShowcaseParticipations()) {
-      if (!baseParticipations.some((p) => p.title === clubRow.title)) {
+      if (!baseParticipations.some((p) => p.title === clubRow.title && p.period === clubRow.period)) {
         baseParticipations.push(clubRow);
       }
     }
@@ -277,7 +280,16 @@ export function getUserDetail(id: string): UserDetailRecord | null {
             eventAt: '2026-12-19T10:00:00Z',
             channel: '온라인',
             status: 'CONFIRMED',
-            appliedAt: '2026-12-02',
+            appliedAt: '2026-12-05',
+          },
+          {
+            eventId: 'preview-event-community',
+            title: '2026 연말 온라인 네트워킹',
+            eventAt: '2026-12-19T10:00:00Z',
+            channel: '온라인',
+            status: 'CANCELLED',
+            cancelReason: 'SELF_CANCELLED',
+            appliedAt: '2026-12-01',
           },
           {
             eventId: 'preview-event-coffee',
@@ -293,6 +305,7 @@ export function getUserDetail(id: string): UserDetailRecord | null {
             eventAt: '2026-09-20T01:00:00Z',
             channel: '오프라인',
             status: 'CANCELLED',
+            cancelReason: 'EVENT_CANCELLED',
             appliedAt: '2026-09-10',
           },
         ]
@@ -318,7 +331,6 @@ export function getUserDetail(id: string): UserDetailRecord | null {
       type: f.type,
       title: f.title,
       status: f.status,
-      replied: Boolean(f.reply),
     }));
 
   const feedbacks: UserFeedbackItem[] = isOnboardingPending
@@ -334,7 +346,6 @@ export function getUserDetail(id: string): UserDetailRecord | null {
               type: f.type,
               title: f.title,
               status: f.status,
-              replied: Boolean(f.reply),
             }))
         : user.id === 'activity-demo-old-completed'
           ? allFeedbacks
@@ -345,7 +356,6 @@ export function getUserDetail(id: string): UserDetailRecord | null {
                 type: f.type,
                 title: f.title,
                 status: f.status,
-                replied: Boolean(f.reply),
               }))
           : [];
 
@@ -372,16 +382,52 @@ export function filterParticipations(
   filter: UserParticipationFilter,
 ): UserStudyParticipation[] {
   if (filter === 'ALL') return [...items];
-  if (filter === 'ACTIVE') return items.filter((item) => item.status === 'ACTIVE' || item.status === 'PAUSED');
   return items.filter((item) => item.status === filter);
 }
 
+/**
+ * 계정 권한 변경 차단 사유 판정 (specs/admin-users/spec.md 우선순위 5종).
+ * 위에서부터 먼저 걸리는 사유 하나만 반환한다.
+ */
+export function detailRoleBlockReason(args: {
+  isSelf: boolean;
+  targetRole: AccountRole;
+  captainCount: number;
+  targetIsSuperAdmin: boolean;
+  actorIsSuperAdmin: boolean;
+  ownsOngoingStudy: boolean;
+}): string | null {
+  const base = assignBlockReason({
+    isSelf: args.isSelf,
+    targetRole: args.targetRole,
+    captainCount: args.captainCount,
+  });
+  if (base) return base;
+  if (args.targetRole === 'captain' && args.targetIsSuperAdmin) {
+    return '최고 관리자입니다. 서버 설정(SUPER_ADMIN_EMAILS)을 고쳐야 바뀝니다.';
+  }
+  if (args.targetRole === 'captain' && !args.actorIsSuperAdmin) {
+    return '캡틴을 크루로 내리는 것은 최고 관리자만 할 수 있습니다.';
+  }
+  if (args.targetRole === 'captain' && args.ownsOngoingStudy) {
+    return '담당 중인 스터디가 있습니다. 스터디 신청자 탭에서 담당 캡틴을 먼저 바꾸세요.';
+  }
+  return null;
+}
+
 export function summarizeUserDetail(detail: UserDetailRecord): UserDetailSummary {
-  const active = detail.participations.filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED');
+  const active = detail.participations.filter((p) => p.status === 'ACTIVE');
+  const uniqueStudies = new Set<string>();
+  for (const s of detail.ownedStudies) uniqueStudies.add(`study:${s.studyId}`);
+  for (const p of detail.participations) {
+    // 실제 DB에서는 클럽 기수마다 별도 STUDY.ID를 갖는다. 프로토에서 동일 fallback ID를 쓰는 기수만 기간으로 구분한다.
+    uniqueStudies.add(p.kind === 'CLUB' ? `club:${p.studyId}:${p.period}` : `study:${p.studyId}`);
+  }
   return {
     activeCount: active.length,
     navigatorCount: active.filter((p) => p.role === 'LEADER').length,
     ownedOngoingCount: detail.ownedStudies.filter((s) => s.lifecycle !== 'ENDED' && s.lifecycle !== 'CLOSED').length,
+    uniqueStudyCount: uniqueStudies.size,
     completedCount: detail.participations.filter((p) => p.status === 'COMPLETED').length,
     withdrawnCount: detail.participations.filter((p) => p.status === 'WITHDRAWN').length,
     totalParticipations: detail.participations.length,

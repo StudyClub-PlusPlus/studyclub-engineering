@@ -10,12 +10,14 @@ import { RoleBadgeSelect } from '@console/components/RoleBadgeSelect';
 import { discordHandle } from '@console/lib/discord';
 import { formatConsoleTimestamp } from '@console/lib/display-timezone';
 import { maskEmail } from '@console/lib/mask';
-import { assignBlockReason, requestRoleChange, type AccountRole } from '@console/lib/roles';
+import { requestRoleChange, type AccountRole } from '@console/lib/roles';
 import {
+  detailRoleBlockReason,
   filterParticipations,
   getUserDetail,
   summarizeUserDetail,
   type UserDetailRecord,
+  type UserEventCancelReason,
   type UserEventRegistrationStatus,
   type UserParticipationFilter,
   type UserParticipationStatus,
@@ -57,7 +59,6 @@ const PARTICIPATION_FILTERS: { value: UserParticipationFilter; label: string }[]
 
 const PARTICIPATION_STATUS_META: Record<UserParticipationStatus, { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: '참여 중', tone: 'present' },
-  PAUSED: { label: '일시 중단', tone: 'late' },
   COMPLETED: { label: '완주', tone: 'inprogress' },
   WITHDRAWN: { label: '참여 중단', tone: 'neutral' },
 };
@@ -65,8 +66,14 @@ const PARTICIPATION_STATUS_META: Record<UserParticipationStatus, { label: string
 const EVENT_STATUS_META: Record<UserEventRegistrationStatus, { label: string; tone: BadgeTone }> = {
   PENDING: { label: '확인 대기', tone: 'late' },
   CONFIRMED: { label: '참가 확정', tone: 'present' },
-  DECLINED: { label: '거절', tone: 'error' },
-  CANCELLED: { label: '취소', tone: 'neutral' },
+  DECLINED: { label: '참가 불가', tone: 'error' },
+  CANCELLED: { label: '신청 취소', tone: 'neutral' },
+};
+
+const EVENT_CANCEL_REASON_LABEL: Record<UserEventCancelReason, string> = {
+  SELF_CANCELLED: '본인 취소',
+  ADMIN_CANCELLED: '운영진 취소',
+  EVENT_CANCELLED: '행사 취소',
 };
 
 function displayNameOf(detail: UserDetailRecord): string {
@@ -124,12 +131,15 @@ export function UserDetail({ id }: { id: string }) {
       try {
         await requestRoleChange(detail.user.id);
         setAccountRole(next);
+        // 상세 재조회 시 열려 있던 민감정보를 즉시 다시 가린다 (POL-0007).
+        setEmailShown(false);
+        setDiscordShown(false);
         toast.success('변경 성공. 디스코드 권한은 별도로 변경해야 합니다.', { duration: 6000 });
       } catch {
         toast.error(
           (t) => (
             <span className='flex items-center gap-3'>
-              권한을 바꾸지 못했습니다. 다시 시도해 주세요.
+              권한을 바꾸지 못했습니다. 다시 시도하세요.
               <Button
                 type='button'
                 variant='tertiary'
@@ -180,12 +190,14 @@ export function UserDetail({ id }: { id: string }) {
   const actorId = consoleUsers.find((r) => r.account === 'captain')?.id ?? '';
   const captainCount = consoleUsers.filter((r) => r.account === 'captain').length;
   const ownsOngoing = accountRole === 'captain' && ownedOngoingStudies(detail.user.id).length > 0;
-  const blocked =
-    assignBlockReason({
-      isSelf: detail.user.id === actorId,
-      targetRole: accountRole,
-      captainCount,
-    }) ?? (ownsOngoing ? '담당 중인 스터디가 있습니다. 스터디 신청자 탭에서 담당 캡틴을 먼저 바꿔 주세요.' : null);
+  const blocked = detailRoleBlockReason({
+    isSelf: detail.user.id === actorId,
+    targetRole: accountRole,
+    captainCount,
+    targetIsSuperAdmin: detail.superAdmin,
+    actorIsSuperAdmin: actorId === 'alex',
+    ownsOngoingStudy: ownsOngoing,
+  });
 
   const filteredParticipations = filterParticipations(detail.participations, studyFilter);
 
@@ -372,7 +384,7 @@ export function UserDetail({ id }: { id: string }) {
           activeKey={activeTab}
           onChange={setTab}
           items={[
-            { key: 'studies', label: '스터디 · 클럽', badge: detail.participations.length + detail.ownedStudies.length },
+            { key: 'studies', label: '스터디 · 클럽', badge: summary.uniqueStudyCount },
             { key: 'events', label: '행사', badge: detail.events.length },
             { key: 'feedbacks', label: '문의 · 오류 신고', badge: detail.feedbacks.length },
           ]}
@@ -532,9 +544,14 @@ export function UserDetail({ id }: { id: string }) {
                         </td>
                         <td className='whitespace-nowrap type-label-sm text-fg-secondary'>{ev.channel}</td>
                         <td className='whitespace-nowrap'>
-                          <Badge tone={meta.tone} dot>
-                            {meta.label}
-                          </Badge>
+                          <span className='inline-flex items-center gap-1.5'>
+                            <Badge tone={meta.tone} dot>
+                              {meta.label}
+                            </Badge>
+                            {ev.status === 'CANCELLED' && ev.cancelReason && (
+                              <span className='type-label-sm text-fg-muted'>{EVENT_CANCEL_REASON_LABEL[ev.cancelReason]}</span>
+                            )}
+                          </span>
                         </td>
                         <td className='tnum whitespace-nowrap type-label-sm text-fg-muted'>{ev.appliedAt}</td>
                       </tr>
@@ -560,9 +577,8 @@ export function UserDetail({ id }: { id: string }) {
                   <tr>
                     <th className='whitespace-nowrap'>접수 시각</th>
                     <th className='whitespace-nowrap'>유형</th>
-                    <th className='w-[44%]'>제목</th>
+                    <th className='w-[50%]'>제목</th>
                     <th className='whitespace-nowrap'>상태</th>
-                    <th className='whitespace-nowrap'>회신 여부</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -585,14 +601,11 @@ export function UserDetail({ id }: { id: string }) {
                       <td className='whitespace-nowrap'>
                         <StatusBadge status={fb.status} />
                       </td>
-                      <td className='whitespace-nowrap type-label-sm text-fg-secondary'>
-                        {fb.replied ? '회신 완료' : '미회신'}
-                      </td>
                     </tr>
                   ))}
                   {pagedFeedbacks.length === 0 && (
                     <tr>
-                      <td colSpan={5} className='py-10 text-center text-fg-muted'>
+                      <td colSpan={4} className='py-10 text-center text-fg-muted'>
                         접수한 문의·오류 신고가 없습니다.
                       </td>
                     </tr>
