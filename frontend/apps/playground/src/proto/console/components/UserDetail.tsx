@@ -413,7 +413,7 @@ export function UserDetail({ id }: { id: string }) {
                         <tr key={s.studyId}>
                           <td className='font-semibold'>
                             <Link
-                              href={`/proto/console/studies/${s.studyId}?tab=crew`}
+                              href={`/proto/console/studies/${s.studyId}`}
                               className='hover:text-brand hover:underline underline-offset-4'
                             >
                               {s.title}
