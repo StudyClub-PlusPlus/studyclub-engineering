@@ -140,15 +140,15 @@ flowchart LR
   - 스터디·클럽(얼리버드) 모두 기존 출석부 산식 `(출석 + 지각 × 0.5) ÷ 센 날`을 따른다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
   - 분모가 0(회차 없음 · 미체크만 있음 · 전원 휴가 `EXCUSED`)이면 `—`로 표시한다
   - 스터디는 `92% (11/12)` 형식(지각 `0.5` 반영 시 분자 소수 표기 예: `79% (9.5/12)`), 클럽은 일 단위 기록이라 괄호 분수 없이 `%`만 표시한다
-  - 반 이동 이력이 있는 크루는 최종 소속 반을 표시하고, 같은 기수 내 출석 기록을 합산한다 ([2026-11-19-group-move-log.md](../../../docs/share/2026-11-19-group-move-log.md))
+  - 반 이동 이력이 있는 크루는 최종 소속 반을 표시하며, 출석률은 기존 출석부와 동일한 계산 기준을 따른다
   - 담당 캡틴이 참여자로 신청해 들어간 스터디의 참여 이력 「역할」 열은 `크루`(또는 네비게이터 지정 시 `네비게이터`)로 표기한다 ([POL-0001](../../_registry/policies/POL-0001-roles.md))
-- **참여 기간 끝 날짜**: `ACTIVE`는 `YYYY-MM-DD ~`, `COMPLETED`는 `STUDY.END_AT`(없으면 `—`), `WITHDRAWN`은 `min(LEFT_AT, STUDY.END_AT)`을 사용한다
+- **참여 기간**: 스터디는 참여 시작일 ~ 끝 날짜(`ACTIVE`는 `YYYY-MM-DD ~`, `COMPLETED`는 스터디 종료일, `WITHDRAWN`은 중단일과 종료일 중 이른 날)를 표시한다. 클럽은 전달 말 이월 시 날짜 혼동을 막기 위해 가입일이 아닌 **기수 기간(예: `2026-12-01 ~ 2026-12-31`)**으로 표시한다
 - **스터디 상태 라벨 & 클럽 기수 제목**:
   - 백오피스 구현 시 스터디 상태 라벨은 기존 백오피스 정본(`비공개`·`모집`·`진행중`·`종료`·`운영 종료`, [POL-0002](../../_registry/policies/POL-0002-study-status.md))을 따른다
-  - 클럽 기수 제목은 DB `STUDY.TITLE` 그대로(`얼리버드`) 표시하고, 기수 구분은 진행/참여 기간으로 가른다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md#L28))
+  - 클럽 기수 제목은 DB `STUDY.TITLE` 그대로(`얼리버드`) 표시하고, 기수 구분은 기수 기간으로 가른다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md#L28))
 - **행사 재신청 · 취소 사유**: 취소 후 재신청 시 이전 취소 행과 신규 행을 모두 표시하고, `전체 신청`은 전체 행 수로 집계한다. 상태 라벨은 `확인 대기` · `참가 확정` · `참가 불가`(`DECLINED`) · `신청 취소`(`CANCELLED`)를 사용하며([CLUB_EVENT_REGISTRATION.md](../../../docs/erd/CLUB_EVENT_REGISTRATION.md#L15)), `신청 취소`에는 취소 사유(`본인 취소` · `운영진 취소` · `행사 취소`)를 병기한다
 - **문의·오류 신고 4열**: [FEEDBACK.md](../../../docs/erd/FEEDBACK.md#L35)상 `STATUS = DONE ⇔ 회신 완료`가 강제되므로 중복되는 「회신 여부」 열을 두지 않고 4열(`접수 시각 · 유형 · 제목 · 상태`)로 구성한다
-- **마케팅 수신 동의**: 괄호 안 날짜는 최초 동의일이 아닌 마지막 변경일(`AGREED_AT`)이다. 동의 기록 행이 없어 `agreedAt`이 `null`이면 날짜 없이 `미동의`만 표시한다
+- **마케팅 수신 동의**: 온보딩 미완료 회원은 `—`로 표시한다. 온보딩 완료 회원은 마지막 변경일(`AGREED_AT`)을 괄호로 병기하고, 동의 기록이 없으면 날짜 없이 `미동의`만 표시한다
 - **로그인 수단**: `ACCOUNT_IDENTITY.ISSUER` 기준 `Google` / `Apple`(스테이지 테스트 로그인은 `이메일`) 단일 값을 표시한다
 - **프로필 사진**: `PROFILE_IMG_URL`이 있으면 표시하고, 없거나 로드에 실패하면 이니셜 아바타로 폴백한다. 역할 테두리는 계정 권한 캡틴 → 진행 중 네비게이터 → 일반 크루 우선순위를 따른다
 
@@ -167,7 +167,7 @@ flowchart LR
 
 | 영역 | 정렬 기준 (1차 → 2차) | 페이지네이션 | 클릭 이동 경로 (`back-office-front`) |
 |---|---|---|---|
-| 담당 캡틴 스터디 | 진행 중(`DRAFT`·`OPEN`·`IN_PROGRESS`) 먼저 → 종료(`ENDED`·`CLOSED`) 뒤 → 시작일 최신순 → `STUDY.ID` 내림차순 | 없음 (전체 표시) | `/studies/{studyId}?tab=crew` |
+| 담당 캡틴 스터디 | 진행 중(`DRAFT`·`OPEN`·`ONGOING`) 먼저 → 종료(`ENDED`·`CLOSED`) 뒤 → 시작일 최신순 → `STUDY.ID` 내림차순 | 없음 (전체 표시) | `/studies/{studyId}?tab=crew` |
 | 스터디·클럽 참여 이력 | `ACTIVE` → `COMPLETED` → `WITHDRAWN` → 참여 시작일(`JOINED_AT`) 최신순 → `STUDY_PARTICIPANT.ID` 내림차순 | 없음 (전체 표시, 추후 필요 시 확장) | `/studies/{studyId}` |
 | 행사 탭 | 신청 시각(`CREATED_AT`) 최신순 → `CLUB_EVENT_REGISTRATION.ID` 내림차순 | 20건 | `/events/{eventId}` |
 | 문의·오류 신고 탭 | 접수 시각(`CREATED_AT`) 최신순 → `FEEDBACK.ID` 내림차순 | 20건 | `/feedbacks/{feedbackId}` |
