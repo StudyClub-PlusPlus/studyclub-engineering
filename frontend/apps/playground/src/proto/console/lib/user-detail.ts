@@ -358,7 +358,7 @@ export function getUserDetail(id: string): UserDetailRecord | null {
     onboardingCompletedAt: isOnboardingPending ? null : user.joinedAt,
     superAdmin: user.id === 'alex',
     timeZone: isOnboardingPending ? null : REGION_TIMEZONE[user.region],
-    loginProviders: user.id === 'alex' ? ['Google', 'Apple'] : ['Google'],
+    loginProviders: user.account === 'crew' && seed % 4 === 1 ? ['Apple'] : ['Google'],
     marketingConsent: isOnboardingPending ? null : { agreed: seed % 3 !== 0, date: user.joinedAt },
     ownedStudies,
     participations: baseParticipations,

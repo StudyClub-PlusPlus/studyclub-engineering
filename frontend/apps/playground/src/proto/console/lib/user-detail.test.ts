@@ -13,6 +13,7 @@ test('captain detail includes owned studies and superAdmin status for alex', () 
   assert.ok(alex);
   assert.equal(alex.superAdmin, true);
   assert.equal(alex.regionLabel, '미국/시애틀');
+  assert.deepEqual(alex.loginProviders, ['Google']);
   assert.ok(alex.ownedStudies.length > 0);
 });
 
