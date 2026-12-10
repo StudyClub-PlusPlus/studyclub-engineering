@@ -3,6 +3,7 @@ package com.studyclub.api.studygroup;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.studyclub.api.auth.JwtService;
+import com.studyclub.api.meeting.MeetingChangedCapture;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -29,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -44,6 +46,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
+@Import(MeetingChangedCapture.class)
 class AdminStudyGroupKickoffIntegrationTest {
 
     private static final Long ADMIN_ID = 8607L;
@@ -60,6 +63,7 @@ class AdminStudyGroupKickoffIntegrationTest {
     @Autowired StudyGroupRepository studyGroupRepo;
     @Autowired StudyMeetingRepository studyMeetingRepo;
     @Autowired StudyAttendanceRepository studyAttendanceRepo;
+    @Autowired MeetingChangedCapture.Received meetingChanged;
 
     private Study study;
     private StudyGroup group;
@@ -110,6 +114,23 @@ class AdminStudyGroupKickoffIntegrationTest {
         assertThat(kickoffs.get(0).getTitle()).isEqualTo("킥오프");
         assertThat(studyAttendanceRepo.findByStudyMeetingIdIn(List.of(kickoffs.get(0).getId())))
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("성공 - 킥오프를 만들거나 옮기면 회차 변경 신호를 낸다 — 연동한 크루의 구글 캘린더에 바로 반영된다 (행위자는 백오피스라 비움)")
+    void publishesMeetingChanged() {
+        Instant at = Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+
+        put(Map.of("scheduledAt", at.toString()), ADMIN_ID, group.getId());
+        put(Map.of("scheduledAt", at.plus(1, ChronoUnit.DAYS).toString()), ADMIN_ID, group.getId());
+
+        assertThat(meetingChanged.forGroup(group.getId()))
+                .hasSize(2)
+                .allSatisfy(
+                        e -> {
+                            assertThat(e.studyId()).isEqualTo(study.getId());
+                            assertThat(e.meta().actorId()).isNull();
+                        });
     }
 
     @Test

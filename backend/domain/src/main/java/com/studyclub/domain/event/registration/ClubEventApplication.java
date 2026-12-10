@@ -11,6 +11,7 @@ import com.studyclub.domain.event.EventDisplayStatus;
 import com.studyclub.domain.event.EventInputs;
 import com.studyclub.domain.event.EventQuestionType;
 import com.studyclub.domain.event.EventSeatCounts;
+import com.studyclub.domain.event.EventStatus;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,6 +32,19 @@ public final class ClubEventApplication {
     public static final int TEXTAREA_MAX = 2000;
 
     private ClubEventApplication() {}
+
+    /** 행사 한 건 구글 캘린더 추가 버튼 (specs/calendar, specs/event-registration). */
+    public static boolean canAddToCalendar(
+            ClubEvent event, ClubEventRegistration registration, Instant now) {
+        if (registration == null
+                || registration.getStatus() != ClubEventRegistrationStatus.CONFIRMED) {
+            return false;
+        }
+        if (event.getStatus() == EventStatus.CANCELLED) {
+            return false;
+        }
+        return now.isBefore(event.effectiveEndsAt());
+    }
 
     /**
      * 위에서부터 먼저 맞는 것 하나. 신청할 수 있으면 null.

@@ -159,7 +159,9 @@ public class MyStudyQueryService {
                 meetingViews);
     }
 
-    static MyStudyRelation relation(ParticipantStatus status, Instant studyStartAt, Instant now) {
+    // 캘린더 연동도 같은 탭 분류로 「진행 중」 스터디를 고른다
+    public static MyStudyRelation relation(
+            ParticipantStatus status, Instant studyStartAt, Instant now) {
         return switch (status) {
             case COMPLETED -> MyStudyRelation.COMPLETED;
             // 이 쿼리는 호출자 본인(accountId=me)의 명부만 보므로 DELETED(회원 탈퇴)는 실제로는 나올 수

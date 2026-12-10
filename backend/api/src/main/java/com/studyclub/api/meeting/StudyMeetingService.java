@@ -16,6 +16,7 @@ import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
+import com.studyclub.domain.study.StudyMeetingChanged;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
@@ -35,6 +36,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +64,7 @@ public class StudyMeetingService {
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
     private final StudyCaptainGuard studyCaptainGuard;
+    private final ApplicationEventPublisher eventPublisher;
 
     public StudyMeetingService(
             StudyRepository studyRepository,
@@ -70,7 +73,8 @@ public class StudyMeetingService {
             StudyParticipantRepository studyParticipantRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             AccountRepository accountRepository,
-            StudyCaptainGuard studyCaptainGuard) {
+            StudyCaptainGuard studyCaptainGuard,
+            ApplicationEventPublisher eventPublisher) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyMeetingRepository = studyMeetingRepository;
@@ -78,6 +82,7 @@ public class StudyMeetingService {
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.accountRepository = accountRepository;
         this.studyCaptainGuard = studyCaptainGuard;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -233,13 +238,15 @@ public class StudyMeetingService {
                 request.studyGroupId(),
                 request.scheduledAts(),
                 request.title(),
-                site(accountId, EDIT_FORBIDDEN, this::notThisStudy));
+                site(accountId, EDIT_FORBIDDEN, this::notThisStudy),
+                accountId);
     }
 
     /** 백오피스 회차 추가 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
     public void adminCreate(Long studyId, Long groupId, StudyMeetingRequests.AdminCreate request) {
-        createMeetings(studyId, groupId, request.scheduledAts(), request.title(), adminAccess);
+        createMeetings(
+                studyId, groupId, request.scheduledAts(), request.title(), adminAccess, null);
     }
 
     private void createMeetings(
@@ -247,7 +254,8 @@ public class StudyMeetingService {
             Long groupId,
             List<Instant> scheduledAts,
             String title,
-            EditAccess access) {
+            EditAccess access,
+            Long actorAccountId) {
         // 분반 잠금을 트랜잭션의 첫 조회로 둔다. REPEATABLE READ 스냅샷은 첫 일반 조회 때 잡히므로, 잠금을 쥔 뒤에 읽어야 먼저 끝난 같은 분반 추가가
         // 보인다
         StudyGroup group = lockGroup(groupId);
@@ -300,28 +308,39 @@ public class StudyMeetingService {
             }
         }
         studyAttendanceRepository.saveAll(absences);
+        eventPublisher.publishEvent(StudyMeetingChanged.of(actorAccountId, studyId, group.getId()));
     }
 
     @Transactional
     public void update(
             Long accountId, Long studyId, Long meetingId, StudyMeetingRequests.Update request) {
         updateMeeting(
+                studyId,
                 lockMeetingForEdit(
                         studyId,
                         null,
                         meetingId,
                         site(accountId, EDIT_FORBIDDEN, this::meetingNotFound)),
-                request);
+                request,
+                accountId);
     }
 
     /** 백오피스 회차 수정 — 캡틴이면 어느 반이든. 경로의 반 회차가 아니면 404. 킥오프는 「킥오프 정하기」로만 (사이트와 같다). */
     @Transactional
     public void adminUpdate(
             Long studyId, Long groupId, Long meetingId, StudyMeetingRequests.Update request) {
-        updateMeeting(lockMeetingForEdit(studyId, groupId, meetingId, adminAccess), request);
+        updateMeeting(
+                studyId,
+                lockMeetingForEdit(studyId, groupId, meetingId, adminAccess),
+                request,
+                null);
     }
 
-    private void updateMeeting(LockedMeeting locked, StudyMeetingRequests.Update request) {
+    private void updateMeeting(
+            Long studyId,
+            LockedMeeting locked,
+            StudyMeetingRequests.Update request,
+            Long actorAccountId) {
         StudyMeeting meeting = locked.meeting();
         // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
         Instant now = Instant.now();
@@ -351,6 +370,8 @@ public class StudyMeetingService {
             if (p2 != null) assertActiveRoster(meeting.getStudyGroupId(), Set.of(p2));
             meeting.updatePresenter(2, p2);
         }
+        eventPublisher.publishEvent(
+                StudyMeetingChanged.of(actorAccountId, studyId, meeting.getStudyGroupId()));
     }
 
     /**
@@ -364,17 +385,22 @@ public class StudyMeetingService {
                 studyId,
                 studyGroupId,
                 meetingIds,
-                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound));
+                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound),
+                accountId);
     }
 
     /** 백오피스 회차 일괄 삭제 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
     public void adminDeleteAll(Long studyId, Long groupId, Collection<Long> meetingIds) {
-        deleteMeetings(studyId, groupId, meetingIds, adminAccess);
+        deleteMeetings(studyId, groupId, meetingIds, adminAccess, null);
     }
 
     private void deleteMeetings(
-            Long studyId, Long studyGroupId, Collection<Long> meetingIds, EditAccess access) {
+            Long studyId,
+            Long studyGroupId,
+            Collection<Long> meetingIds,
+            EditAccess access,
+            Long actorAccountId) {
         if (meetingIds == null || meetingIds.isEmpty() || meetingIds.contains(null)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "지울 회차를 골라 주세요.");
         }
@@ -402,6 +428,7 @@ public class StudyMeetingService {
         // 일괄 DELETE 가 영속성 컨텍스트를 비우므로 회차를 먼저 지운다 (DELETE 전에 flush 된다)
         studyMeetingRepository.deleteAll(targets);
         studyAttendanceRepository.deleteByStudyMeetingIdIn(ids);
+        eventPublisher.publishEvent(StudyMeetingChanged.of(actorAccountId, studyId, studyGroupId));
     }
 
     /** 크루가 빈 발표자 칸에 자기를 넣는다. 같은 칸에 동시에 신청하면 회차 잠금을 먼저 쥔 쪽이 이긴다. */
