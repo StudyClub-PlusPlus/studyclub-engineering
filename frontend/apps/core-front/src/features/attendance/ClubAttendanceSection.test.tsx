@@ -35,7 +35,7 @@ function roster(studyId: number, month: number) {
       {
         participantId: 1,
         displayName: '새벽세시',
-        rosterAnswer: '오전 5시',
+        rosterAnswers: ['오전 5시'],
         participantRole: 'MEMBER',
         captain: false,
         participantStatus: 'ACTIVE',
@@ -46,7 +46,7 @@ function roster(studyId: number, month: number) {
       {
         participantId: 2,
         displayName: '모닝커피',
-        rosterAnswer: '오전 6시',
+        rosterAnswers: ['오전 6시'],
         participantRole: 'MEMBER',
         captain: false,
         participantStatus: 'ACTIVE',
@@ -117,6 +117,18 @@ beforeEach(() => {
           meetings: [],
           groups: [],
         });
+      if (url.includes('/application-form'))
+        return json({
+          studyId: 130,
+          title: '얼리버드 신청',
+          description: null,
+          schedule: null,
+          recruitDeadline: null,
+          category: 'LIFESTYLE',
+          summary: '',
+          detail: null,
+          questions: [{ id: 'q1', label: '목표 시간', type: 'TEXT', required: true, showInRoster: true }],
+        });
       const att = url.match(/\/studies\/(\d+)\/attendances/);
       if (att) return json(roster(Number(att[1]), Number(att[1]) === 130 ? 12 : 11));
       return new Response(null, { status: 404 });
@@ -139,10 +151,7 @@ function mount() {
 }
 
 const names = () =>
-  screen
-    .getAllByRole('row')
-    .map((r) => r.querySelector('[title]')?.getAttribute('title'))
-    .filter(Boolean);
+  [...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('[title]')?.getAttribute('title')).filter(Boolean);
 
 describe('스터디 일정(클럽) › 출석 판', () => {
   it('크루는 멤버 전원을 보기만 하고 내 줄이 맨 위 「나」', async () => {
@@ -150,6 +159,8 @@ describe('스터디 일정(클럽) › 출석 판', () => {
     await screen.findByTitle('모닝커피');
     expect(names()).toEqual(['모닝커피', '새벽세시']);
     expect(screen.getByText('나')).toBeInTheDocument();
+    // 신청 답 열 이름은 그 기수 신청 폼의 「출석부 표시」 질문 제목
+    expect(await screen.findByRole('columnheader', { name: '목표 시간' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
     expect(screen.getByRole('img', { name: '모닝커피 12/1(화) 결석' })).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes('/api/me/studies/130/attendances?studyGroupId=135'))).toBe(true);

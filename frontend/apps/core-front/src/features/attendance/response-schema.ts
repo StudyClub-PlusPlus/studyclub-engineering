@@ -21,8 +21,6 @@ export const apiAttendanceSchema = z.object({
       participantId: z.number(),
       displayName: z.string(),
       discordNickname: z.union([z.string(), z.null()]).optional(),
-      /** 신청 폼 「명단에 보이기」 질문의 답 — 클럽 출석 판의 신청 답 열. */
-      rosterAnswer: z.string().nullish(),
       participantRole: z.string(),
       captain: z.boolean(),
       participantStatus: z.string(),

@@ -28,7 +28,7 @@ export function useSaveClubRoster(studyId: number, groupId: number) {
     mutationFn: (body: {
       updates: Parameters<typeof saveClubRoster>[1]['updates'];
       withdrawals: number[];
-      reinstatements?: number[];
+      undoWithdrawals?: number[];
     }) => saveClubRoster(studyId, { studyGroupId: groupId, ...body }),
     onSettled: () => client.invalidateQueries({ queryKey: studyKeys.attendance(studyId, groupId) }),
   });

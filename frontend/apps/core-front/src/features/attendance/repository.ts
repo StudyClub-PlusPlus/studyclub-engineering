@@ -41,7 +41,7 @@ export function saveClubRoster(
     studyGroupId: number;
     updates: Array<{ meetingId: number; participantId: number; status: string | null }>;
     withdrawals: number[];
-    reinstatements?: number[];
+    undoWithdrawals?: number[];
   },
 ) {
   return http(`/api/admin/studies/${studyId}/attendances`, emptyResponseSchema, {
