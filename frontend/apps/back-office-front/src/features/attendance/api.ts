@@ -91,7 +91,7 @@ export function useSaveAttendance(studyId: number, groupId: number) {
       attendanceRepository.save(studyId, { studyGroupId: groupId, ...body }),
     // 출석만이면 그 반(출석 · 회차)과 위 카드의 출석률만. 참여 중단 · 취소는 참여 명단 · 다른 탭 숫자도 바꿔 스터디 아래를 모두 다시 읽는다
     onSettled: (_data, _error, body) =>
-      body.withdrawals.length > 0 || (body.reinstatements?.length ?? 0) > 0
+      body.withdrawals.length > 0 || (body.undoWithdrawals?.length ?? 0) > 0
         ? client.invalidateQueries({ queryKey: studyKeys.detail(studyId) })
         : Promise.all([
             client.invalidateQueries({ queryKey: scheduleKeys.group(studyId, groupId) }),

@@ -2,8 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { DayAttendanceBoard, MonthStepper, seoulDay, toDayBoard, toDayUpdates, toast } from '@studyclub/ui';
+import { DayAttendanceBoard, MonthStepper, rosterLabels, seoulDay, toDayBoard, toDayUpdates, toast } from '@studyclub/ui';
 
+import { useApplicationForm } from '@/features/application-form/queries';
 import { useGroupAttendance, useSaveAttendance } from '@/features/attendance/api';
 import { useParticipants } from '@/features/participants/queries';
 import { useClubCohorts } from '@/features/studies/queries';
@@ -61,6 +62,8 @@ function ClubMonth({
   const groupId = participants.data?.groups[0]?.groupId;
   const attendance = useGroupAttendance(studyId, groupId);
   const save = useSaveAttendance(studyId, groupId ?? 0);
+  // 신청 답 열 이름 — 그 기수 신청 폼에서 「출석부 표시」를 고른 질문의 제목
+  const form = useApplicationForm(studyId);
   const board = useMemo(() => (attendance.data ? toDayBoard(attendance.data, today) : null), [attendance.data, today]);
 
   if (!board) {
@@ -83,8 +86,8 @@ function ClubMonth({
       today={today}
       members={board.members}
       book={board.book}
-      extraLabel={board.members.some((m) => m.extra) ? '신청 답' : null}
-      note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
+      extraLabels={rosterLabels(board.members, form.data?.questions)}
+      note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 오늘 뒤 날짜는 휴가만 미리 넣을 수 있습니다. 「저장」을 눌러야 반영됩니다.'
       titleExtra={titleExtra}
       cellDays={[...board.days.keys()]}
       current={month === today.slice(0, 7)}
@@ -97,7 +100,7 @@ function ClubMonth({
           {
             updates,
             withdrawals: withdraw.map(Number),
-            ...(reinstate.length > 0 && { reinstatements: reinstate.map(Number) }),
+            ...(reinstate.length > 0 && { undoWithdrawals: reinstate.map(Number) }),
           },
           {
             onSuccess: () => toast.success('출석부를 저장했습니다.'),
