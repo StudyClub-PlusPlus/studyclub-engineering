@@ -122,6 +122,26 @@ class StudyListIntegrationTest {
                         .startAt(now.plus(40, ChronoUnit.DAYS))
                         .build();
         save(season4, now.plus(20, ChronoUnit.DAYS));
+
+        // 모집과 진행을 따로 본다 — 시작 전인데 마감, 진행 중인데 추가 모집
+        var waiting =
+                study("시작 대기 스터디", "합격자가 시작을 기다린다", StudyCategory.OTHER, StudyStatus.OPEN)
+                        .startAt(now.plus(5, ChronoUnit.DAYS))
+                        .endAt(now.plus(40, ChronoUnit.DAYS))
+                        .build();
+        save(
+                waiting,
+                now.minus(1, ChronoUnit.DAYS),
+                RecruitmentTimeZones.of("selected", List.of("Asia/Seoul")));
+        var extraRound =
+                study("추가 모집 스터디", "진행 중에 크루를 더 받는다", StudyCategory.OTHER, StudyStatus.OPEN)
+                        .startAt(now.minus(3, ChronoUnit.DAYS))
+                        .endAt(now.plus(30, ChronoUnit.DAYS))
+                        .build();
+        save(
+                extraRound,
+                now.plus(2, ChronoUnit.DAYS),
+                RecruitmentTimeZones.of("selected", List.of("Asia/Seoul")));
     }
 
     /** 같은 프로그램 아래 기수를 하나 더 만든다. */
@@ -196,14 +216,21 @@ class StudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 필터 없이 조회하면 DRAFT 를 뺀 전부를 모집 중 → 진행 중 → 종료 순으로 준다")
+    @DisplayName("성공 - 필터 없이 조회하면 DRAFT 를 뺀 전부를 모집 중 → 시작 예정 → 진행 중 → 종료 순으로 준다")
     void listAll() {
         var body = get("");
 
-        assertThat(body).containsEntry("total", 6);
+        assertThat(body).containsEntry("total", 8);
         assertThat(titles(body))
                 .containsExactly(
-                        "영어 회화 4기", "북클럽", "데일리 리트코드", "영어 회화 3기", "Spring 딥다이브", "지난 알고리즘");
+                        "영어 회화 4기",
+                        "북클럽",
+                        "데일리 리트코드",
+                        "시작 대기 스터디",
+                        "추가 모집 스터디",
+                        "영어 회화 3기",
+                        "Spring 딥다이브",
+                        "지난 알고리즘");
     }
 
     @Test
@@ -215,15 +242,16 @@ class StudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 모집 상태 필터 (모집 중 / 진행 중 / 종료). 필터(DB)와 응답 phase(도메인) 가 일치한다")
+    @DisplayName("성공 - 단계 필터 (모집 중 / 시작 예정 / 진행 중 / 종료). 필터(DB)와 응답 phase(도메인) 가 일치한다")
     void filterByStatus() {
         assertThat(titles(get("?status=RECRUITING")))
                 .containsExactlyInAnyOrder("데일리 리트코드", "북클럽", "영어 회화 4기");
+        assertThat(titles(get("?status=UPCOMING"))).containsExactly("시작 대기 스터디");
         assertThat(titles(get("?status=ONGOING")))
-                .containsExactlyInAnyOrder("Spring 딥다이브", "영어 회화 3기");
+                .containsExactlyInAnyOrder("Spring 딥다이브", "영어 회화 3기", "추가 모집 스터디");
         assertThat(titles(get("?status=CLOSED"))).containsExactly("지난 알고리즘");
 
-        for (String phase : List.of("RECRUITING", "ONGOING", "CLOSED")) {
+        for (String phase : List.of("RECRUITING", "UPCOMING", "ONGOING", "CLOSED")) {
             assertThat(items(get("?status=" + phase)))
                     .isNotEmpty()
                     .allSatisfy(item -> assertThat(item).containsEntry("phase", phase));
@@ -234,7 +262,14 @@ class StudyListIntegrationTest {
     @DisplayName("성공 - 모집 시간대 필터: 한국 + LA 스터디는 한국 · LA 양쪽에 나오고, all · unset 은 어느 지역에도 나온다")
     void filterByRecruitmentZone() {
         assertThat(titles(get("?recruitmentZone=Asia/Seoul")))
-                .containsExactlyInAnyOrder("데일리 리트코드", "지난 알고리즘", "북클럽", "영어 회화 3기", "영어 회화 4기");
+                .containsExactlyInAnyOrder(
+                        "데일리 리트코드",
+                        "지난 알고리즘",
+                        "북클럽",
+                        "영어 회화 3기",
+                        "영어 회화 4기",
+                        "시작 대기 스터디",
+                        "추가 모집 스터디");
         assertThat(titles(get("?recruitmentZone=America/Los_Angeles")))
                 .containsExactlyInAnyOrder("데일리 리트코드", "지난 알고리즘", "북클럽", "영어 회화 4기");
         assertThat(titles(get("?recruitmentZone=America/Toronto")))
@@ -296,12 +331,12 @@ class StudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 모집 마감일 필터 (종료 임박) 는 모집 중인 스터디만 고른다")
+    @DisplayName("성공 - 모집 마감일 필터 (종료 임박) 는 지금 신청할 수 있는 스터디만 고른다 — 진행 중 추가 모집도 들어간다")
     void filterByRecruitDeadlineBefore() {
         Instant threeDaysLater = Instant.now().plus(3, ChronoUnit.DAYS);
 
         assertThat(titles(get("?recruitDeadlineBefore=" + threeDaysLater)))
-                .containsExactly("데일리 리트코드");
+                .containsExactlyInAnyOrder("데일리 리트코드", "추가 모집 스터디");
     }
 
     @Test
@@ -337,6 +372,14 @@ class StudyListIntegrationTest {
                                 List.of("Asia/Seoul", "America/Los_Angeles")))
                 .containsEntry("recruitmentTimeZoneLabel", "한국 / 미국 · LA")
                 .containsEntry("canApply", true);
+        assertThat(items(get("?keyword=추가 모집")).getFirst())
+                .containsEntry("phase", "ONGOING")
+                .containsEntry("recruitStatus", "RECRUITING")
+                .containsEntry("canApply", true);
+        assertThat(items(get("?keyword=시작 대기")).getFirst())
+                .containsEntry("phase", "UPCOMING")
+                .containsEntry("recruitStatus", "RECRUIT_CLOSED")
+                .containsEntry("canApply", false);
     }
 
     @Test
@@ -360,11 +403,11 @@ class StudyListIntegrationTest {
     @DisplayName("성공 - 페이지네이션은 DB 에서 자른다 — offset 이 밀려도 total 은 전체 건수")
     void pagination() {
         var first = get("?offset=0&limit=2");
-        assertThat(first).containsEntry("total", 6).containsEntry("offset", 0);
+        assertThat(first).containsEntry("total", 8).containsEntry("offset", 0);
         assertThat(items(first)).hasSize(2);
 
-        var second = get("?offset=5&limit=2");
-        assertThat(second).containsEntry("total", 6);
+        var second = get("?offset=7&limit=2");
+        assertThat(second).containsEntry("total", 8);
         assertThat(items(second)).hasSize(1);
         assertThat(titles(second)).doesNotContainAnyElementsOf(titles(first));
     }

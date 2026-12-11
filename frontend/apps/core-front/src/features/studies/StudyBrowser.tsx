@@ -21,6 +21,7 @@ type TimezoneFilter = 'all' | StudyTimezoneFilter;
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'recruiting', label: '모집 중' },
+  { value: 'upcoming', label: '시작 예정' },
   { value: 'ongoing', label: '진행 중' },
   { value: 'closed', label: '종료' },
 ];
@@ -154,7 +155,7 @@ export function StudyBrowser({
                 trackAfterLoad((count) => ({
                   name: 'Study Filter Tab Changed',
                   props: {
-                    tab: value as 'all' | 'recruiting' | 'ongoing' | 'closed',
+                    tab: value as 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed',
                     result_count: count,
                     category: filters.category,
                   },

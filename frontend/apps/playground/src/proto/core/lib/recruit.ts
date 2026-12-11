@@ -54,7 +54,9 @@ export function studyStartValue(study: Study, locale: Locale): string {
  */
 export function recruitBadge(study: Study, locale: Locale, zone = 'Asia/Seoul', now = Date.now()): { label: string; dotClass: string } {
   if (study.status === 'ongoing') {
-    return { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
+    return recruitState(study, now) === 'apply'
+      ? { label: t({ ko: '진행중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
+      : { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
   }
   if (recruitState(study, now) === 'closed') {
     return { label: t({ ko: '모집 마감', en: 'Closed' }, locale), dotClass: 'bg-closed-dot' };

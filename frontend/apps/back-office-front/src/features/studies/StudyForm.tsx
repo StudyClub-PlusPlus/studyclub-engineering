@@ -503,7 +503,6 @@ export function StudyForm({
         <DatePicker
           id='startAt'
           label='진행 시작일'
-          min={value.deadline || undefined}
           value={value.startAt}
           onChange={(value) => set('startAt', value)}
           error={errors.startAt}

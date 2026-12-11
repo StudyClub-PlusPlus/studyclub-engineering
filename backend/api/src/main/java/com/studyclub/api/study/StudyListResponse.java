@@ -67,7 +67,7 @@ public record StudyListResponse(
                     RecruitmentTimeZonesView.from(recruitmentTimeZones),
                     recruitmentTimeZones.label(),
                     study.getStatus(),
-                    study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity),
+                    study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                     study.recruitStatus(
                             capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                     study.canApply(

@@ -59,19 +59,19 @@ const STUDY_STATUS_GUIDE = [
     label: '작성 중',
     tone: 'neutral' as const,
     description: '작성 중 · 모집 전. 사이트에 보이지 않는다.',
-    nextStep: '캡틴이 공개하며 모집을 시작하면 ‘개설’로 넘어간다.',
+    nextStep: '캡틴이 공개하며 모집을 시작하면 ‘시작 전’으로 넘어간다.',
   },
   {
-    label: '개설',
+    label: '시작 전',
     tone: 'recruiting' as const,
-    description: '개설 · 모집을 시작한 상태다.',
-    nextStep: '네비게이터가 첫 미팅을 등록하면 ‘진행 중’으로 넘어간다.',
+    description: '공개했고 진행 시작일 전이다. 모집중 · 마감은 「모집」 칸이 따로 말한다.',
+    nextStep: '진행 시작일이 지나면 ‘진행 중’으로 넘어간다.',
   },
   {
     label: '진행 중',
     tone: 'inprogress' as const,
-    description: '첫 미팅이 등록되어 운영 중인 상태다.',
-    nextStep: '네비게이터가 종료 처리하거나 마지막 미팅에서 N주가 지나면 ‘종료’로 넘어간다.',
+    description: '진행 시작일이 지났고 종료일 전이다. 추가 모집을 열면 진행 중에도 신청을 받는다.',
+    nextStep: '진행 종료일이 지나면 시스템이 ‘종료’로 바꾼다.',
   },
   {
     label: '종료',
@@ -112,7 +112,7 @@ function statusToneOf(status: StudyLifecycleStatus): BadgeTone {
  * 공개 설정 칸 — **공개는 여기서 켠다** (captain-publish-study 1 · 1-1). 누르면 바로 바뀌지 않고 확인 팝업이 먼저 뜬다.
  *
  * - 신청 폼이 없으면 공개하지 못한다 — 공개하는 순간 크루가 신청할 데 없는 스터디를 보게 된다
- * - 서버는 작성 중(DRAFT)만 공개하고, 개설(OPEN)만 비공개로 돌린다. 진행 중·종료된 스터디는 누를 수 없다
+ * - 서버는 작성 중(DRAFT)만 공개하고, 시작 전(OPEN)만 비공개로 돌린다. 진행 중·종료된 스터디는 누를 수 없다
  * - 누를 수 없을 때 이유는 말풍선으로 — disabled 버튼에는 마우스 이벤트가 오지 않아 title 이 뜨지 않는다.
  *   그래서 aria-disabled 로 막고(포커스·호버는 받는다) 「스터디 상태」 칸과 같은 말풍선을 띄운다.
  *   커서는 기본 그대로 둔다 — 금지 커서와 말풍선이 함께 뜨면 무엇을 봐야 할지 헷갈린다
@@ -433,7 +433,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
         />
         <FilterSelect
           value={studyStatus}
-          // 모집 마감순은 「개설」에만 뜻이 있다 — 상태를 바꾸면 최근 등록순으로 (spec 4.4)
+          // 모집 마감순은 「시작 전」에만 뜻이 있다 — 상태를 바꾸면 최근 등록순으로 (spec 4.4)
           onChange={(v) => setFilters({ status: v, sort: effectiveSort(filters.sort as SortOrder, v), page: '1' })}
           options={STATUS_OPTIONS}
         />

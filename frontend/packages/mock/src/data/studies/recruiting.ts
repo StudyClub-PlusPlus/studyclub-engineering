@@ -50,7 +50,8 @@ export const STUDIES_RECRUITING: StudyDraft[] = [
       ko: 'Deep Learning·Attention·GPT 개념을 PyTorch로 구현 (10/15 시작).',
       en: 'Implement deep learning, attention, and GPT concepts in PyTorch (starts 10/15).',
     },
-    status: 'recruiting',
+    // 모집은 마감, 진행은 시작 전 — 목록 「시작 예정」 탭 (ST-049)
+    status: 'upcoming',
     format: 'online',
     category: 'AI · ML',
     description: {
@@ -59,7 +60,7 @@ export const STUDIES_RECRUITING: StudyDraft[] = [
     },
     recruit_url: 'https://forms.gle/CLEr7JzvjwxkdTGP8',
     recruitment: {
-      status: 'open',
+      status: 'closed',
       deadline: '2026-10-10',
       cadence: 'one-time',
       form_url: 'https://forms.gle/CLEr7JzvjwxkdTGP8',

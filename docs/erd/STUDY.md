@@ -51,8 +51,8 @@
 | 값 | 뜻 | 편집 |
 |---|---|---|
 | `DRAFT` | 작성 중 / 모집 전. 비공개 | 전부 가능 |
-| `OPEN` | 개설 — 공개하며 모집을 시작한 단계 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
-| `ONGOING` | (미팅) 진행 중 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
+| `OPEN` | 공개 — 공개하며 모집을 시작했고 끝나지 않았다. 화면은 `START_AT` 전이면 「시작 전」, 지나면 「진행 중」 | 전부 가능. 종료일(`END_AT`)이 지나면 종료일은 바꿀 수 없다 |
+| `ONGOING` | 쓰지 않는다 (2026-12-10 결정 #D20). 진행 중은 `START_AT` 경과로 계산한다. enum 값만 남아 있다 | — |
 | `ENDED` | 종료 — 종료일(`END_AT`)이 지나면 시스템이 저장한다 (2026-12-05) | 읽기 전용 |
 | `CLOSED` | 채널 삭제 완료 — 운영 종료 | 읽기 전용 |
 
@@ -67,9 +67,7 @@ stateDiagram-v2
   [*] --> DRAFT : 캡틴이 스터디 생성
   DRAFT --> OPEN : 캡틴이 모집 시작
   OPEN --> DRAFT : 공개 취소
-  OPEN --> ONGOING : 네비게이터가 첫 미팅 등록
   OPEN --> ENDED : 종료일 경과 (시스템)
-  ONGOING --> ENDED : 종료일 경과 (시스템)
   ENDED --> CLOSED : 캡틴이 채널 삭제 후 운영 종료
   CLOSED --> [*]
 ```
@@ -78,16 +76,12 @@ stateDiagram-v2
 |---|---|---|
 | 생성 → `DRAFT` | 캡틴 | |
 | `DRAFT` → `OPEN` | 캡틴이 공개하며 모집 시작. 종료일(`END_AT`)이 지났으면 막는다 — 공개하는 순간 끝나 명부가 완료로 바뀌므로 (2026-12-06) | `STUDY_RECRUITMENT.START_AT` 를 채운다 — **공개가 된다** |
-| `OPEN` → `ONGOING` | 네비게이터가 첫 미팅([STUDY_MEETING](./STUDY_MEETING.md))을 등록 — **지금은 일으키지 않는다** (아래 메모) | |
-| `OPEN` · `ONGOING` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 저장된 상태는 `ONGOING` 으로 넘어가지 않아 지금은 `OPEN` 에서 넘어간다. 스케줄러가 돌기 전에 「운영 종료」를 누르면 그 API 가 닫기 전에 같은 전환을 먼저 불러 거기서 저장된다 (2026-12-06) | 같은 트랜잭션에서 명부의 `ACTIVE` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
+| `OPEN` → `ENDED` | 종료일(`END_AT`)이 지나면 완료 전환 스케줄러가 1분 안에 저장한다 (시스템, 2026-12-05 기획 결정). 스케줄러가 돌기 전에 「운영 종료」를 누르면 그 API 가 닫기 전에 같은 전환을 먼저 불러 거기서 저장된다 (2026-12-06) | 같은 트랜잭션에서 명부의 `ACTIVE` 를 `COMPLETED` 로 바꾼다 ([STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md), [study-participant 「완료」](../../specs/study-participant/spec.md#완료-completed)) |
 | `ENDED` → `CLOSED` | 캡틴이 채널을 삭제하고 백오피스 스터디 상세의 「운영 종료」 버튼으로 운영을 종료한다 (`POST /api/admin/studies/{studyId}/close`, 2026-12-06). 그 프로그램의 최신 기수만 — 아래 [채널 삭제와 CLOSED](#채널-삭제와-closed) | 명부는 바꾸지 않는다. 운영 종료는 완료와 관계없다. 다만 닫기 전에 같은 트랜잭션에서 완료 전환을 한 번 돌려, 종료 뒤 남은 `ACTIVE` 행이 `CLOSED` 에 갇히지 않게 한다 ([study 스펙 「운영 종료」](../../specs/study/spec.md#스터디-운영-종료)) |
 
 `START_AT`(진행 시작일)은 **상태를 바꾸지 않는다**. `END_AT`(종료일)은 지나면 `ENDED` 로 저장하는 계기다 (2026-12-05, 위 전이표). 그전까지 종료일이 지난 `OPEN` 행이 날짜로만 끝난 것으로 읽혔다. [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md) 도 같은 규칙으로 고쳤다 (2026-12-06).
 
-> **메모 (2026-10-02) — `OPEN → ONGOING` 은 아직 아무도 일으키지 않는다.** 회차 등록 API([study-meeting 스펙](../../specs/study-meeting/spec.md#결정-사항) 결정 5)는
-> 첫 회차를 등록해도 `STATUS` 를 바꾸지 않기로 했다. `Study.recruitStatus()` 가 `STATUS = OPEN` 일 때만 값을 주고 그 밖엔 null 이라,
-> 모집 중에 회차를 미리 깔면 모집이 닫히기 때문이다. 화면의 「진행 중」 은 지금처럼 `Study.phase()` 가 `START_AT` 경과로 판정한다.
-> 위 전이표의 `OPEN → ONGOING` 행은 그래서 지금 코드와 어긋난다 — 모집 판정을 `STATUS` 에서 떼어 낼 때 함께 다시 정한다.
+**진행과 모집은 따로 본다 (2026-12-10 결정 #D20, ZAPP #147).** 시작 전 · 진행 중은 `START_AT` 경과로 계산하고 저장하지 않는다 — `OPEN → ONGOING` 전이는 없다. 모집 상태(모집중 · 마감)는 마감일 · 정원과 캡틴의 「즉시 마감」 · 「추가 모집」이 정하고, 진행 중에도 모집중일 수 있다. 첫 회차 등록이 상태를 바꾸지 않는다는 [study-meeting 결정 5](../../specs/study-meeting/spec.md#결정-사항)는 그대로다. 사이트 목록 단계는 [study-recruit-status](../../specs/study-recruit-status/spec.md#모집과-진행을-따로-본다-st-049).
 
 ### 채널 삭제와 CLOSED
 
@@ -142,7 +136,7 @@ stateDiagram-v2
   행이 늘어도 어긋날 일이 없다.
 
 **직전 기수가 끝나기 전에 다음 기수를 미리 열 수 있다 — 이 규칙을 깨지 않는다.** 클럽은 롤링 모집을 한다:
-오래된 기수가 아직 `ONGOING` 인데 새 기수를 벌써 `OPEN`(모집 중)으로 만들 수 있다. 이때도 규칙은 그대로
+오래된 기수가 아직 진행 중인데 새 기수를 벌써 `OPEN`(모집 중)으로 만들 수 있다. 이때도 규칙은 그대로
 적용된다 — 오래된 기수는 더 이상 최신이 아니므로(더 큰 `ID` 를 가진 기수가 이미 있으므로) 스스로 `ENDED`
 가 되어도 `CLOSED` 로는 못 간다. 새 기수만 나중에 자기 차례가 되면(`ENDED` 를 거쳐) `CLOSED` 후보가
 된다. "최신"을 상태가 아니라 생성 순서(`ID`)로만 정하기 때문에, 두 기수가 동시에 살아 있어도 판정이
@@ -158,19 +152,20 @@ stateDiagram-v2
 
 ### 사용자 사이트 표기
 
-사이트 목록의 상태 탭은 5단계를 그대로 쓰지 않고 넷으로 묶는다.
+사이트 목록의 상태 탭은 `STATUS` 와 날짜 · 모집 상태를 묶어 넷으로 보인다 (2026-12-11, [study-recruit-status](../../specs/study-recruit-status/spec.md#모집과-진행을-따로-본다-st-049)).
 
 | 사이트 표기 | `STATUS` | 뜻 |
 |---|---|---|
 | (보이지 않음) | `DRAFT` | 공개 전 |
-| 모집 중 | `OPEN` | 공개됨. 모집 중/마감은 [모집 상태](#모집-상태-계산--저장-안-함)로 다시 가른다 |
-| 진행 중 | `ONGOING` | (미팅) 진행 중 |
+| 모집 중 | `OPEN` | 시작 전이고 모집중 |
+| 시작 예정 | `OPEN` | 시작 전이고 모집 마감 |
+| 진행 중 | `OPEN` | `START_AT` 이 지났다. 추가 모집이 열려 있으면 신청을 받는다 |
 | 종료 | `ENDED` · `CLOSED` | 종료일이 지난 것(시스템이 `ENDED` 로 저장한다, 2026-12-05) 또는 운영 종료한 것. 채널 삭제(`CLOSED`)는 운영 내부 정리라 사용자에게는 구분하지 않는다 |
 
 ### 공개 여부
 
 별도 플래그(`IS_HIDDEN`)는 없다. **판정은 `STUDY.STATUS != DRAFT` 하나다.** `DRAFT` 만 비공개이고
-`OPEN`·`ONGOING`·`ENDED`·`CLOSED` 는 전부 공개다(사용자 사이트 표기는 위 표대로 다시 묶는다).
+`OPEN`·`ENDED`·`CLOSED` 는 전부 공개다(사용자 사이트 표기는 위 표대로 다시 묶는다).
 
 `STUDY_RECRUITMENT.START_AT`(모집 시작 일자)로 판정하지 않는다 — 캡틴이 모집을 시작하면
 `STATUS: DRAFT → OPEN` 과 `START_AT` 채움이 **항상 같이** 일어나 두 값이 이론상 늘 일치하지만, 필드가
@@ -186,14 +181,14 @@ stateDiagram-v2
 
 ### 모집 상태 (계산 — 저장 안 함)
 
-`STUDY_RECRUITMENT.START_AT` · `RECRUIT_DEADLINE_AT` 으로 계산한다. `STATUS = OPEN` 일 때만 의미 있다.
+최신 `STUDY_RECRUITMENT` 회차(id 최대)의 `START_AT` · `RECRUIT_DEADLINE_AT` · 정원으로 계산한다. `STATUS = OPEN` 이고 끝나지 않았을 때만 의미 있다 — 시작일이 지났어도 된다.
 
 | 판정 | 조건 |
 |---|---|
 | `RECRUITING` 모집중 | `STUDY_RECRUITMENT.START_AT <= now() < STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT` 그리고 `RECRUITMENT_CAPACITY` 미달 (현재 참여자 수는 STUDY_PARTICIPANT 에서 계산) |
 | `RECRUIT_CLOSED` 모집마감 | `now() >= STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT` 또는 `RECRUITMENT_CAPACITY` 도달 |
 
-진행중·종료는 모집 상태가 아니라 `STATUS`(`ONGOING` · `ENDED`)다.
+진행 중은 모집 상태가 아니라 `START_AT` 경과로, 종료는 `STATUS = ENDED` 로 말한다. 캡틴은 「모집 즉시 마감」(마감일을 지금으로)과 「추가 모집 열기」(새 회차)로 모집을 손으로 닫고 연다 (2026-12-10 결정 #D20).
 
 **예약 공개는 없다** — 공개는 캡틴이 모집을 시작하는 순간이라 `START_AT` 은 늘 과거·현재이고, 「모집 예정」 판정도 없다. 공개 예정 일시 컬럼(`PUBLISH_AT`)도 두지 않는다.
 
