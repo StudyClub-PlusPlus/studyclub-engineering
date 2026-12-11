@@ -10,6 +10,7 @@ import { ClassPicker } from '@console/components/ClassPicker';
 import { ClassScheduleDialog } from '@console/components/ClassScheduleDialog';
 import { ClubStudyAttendance, useClubCohort } from '@console/components/ClubBookSection';
 import { CrewTab } from '@console/components/CrewTab';
+import { LIFECYCLE_LABEL, LIFECYCLE_TONE } from '@console/components/lifecycle';
 import { NextCohortDialog } from '@console/components/NextCohortDialog';
 import { ResultsTab } from '@console/components/ResultsTab';
 import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
@@ -33,7 +34,7 @@ import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type AttendanceStatus, type Crew, type Study } from '@studyclub/types';
-import { Badge, Button, DatePicker, Modal, Switch, Tabs } from '@studyclub/ui';
+import { Badge, Button, DatePicker, Input, Modal, Switch, Tabs } from '@studyclub/ui';
 import {
   attendancePoint,
   attendanceRate,
@@ -239,6 +240,7 @@ export function StudyConsole({ study }: { study: Study }) {
   const [recruitOverride, setRecruitOverride] = useState<{ open: boolean; deadline?: string } | null>(null);
   const [recruitDialog, setRecruitDialog] = useState<'close' | 'reopen' | null>(null);
   const [reopenDeadline, setReopenDeadline] = useState('');
+  const [reopenCapacity, setReopenCapacity] = useState('');
   const open = recruitOverride ? recruitOverride.open : recruitState(study) === 'apply';
   const deadline = recruitOverride?.deadline ?? recruitmentDeadlineLabel(study, zone);
   const dday = recruitOverride ? undefined : recruitmentDaysLeft(study, zone);
@@ -459,6 +461,12 @@ export function StudyConsole({ study }: { study: Study }) {
                 {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
               </Button>
             )}
+            {/* 스터디 상태(진행)와 모집 상태는 따로 보인다 — 진행 중이어도 모집중일 수 있다 (ST-049) */}
+            {!draft && (
+              <Badge tone={LIFECYCLE_TONE[lifecycleState(study)]} className='px-2.5 py-1 font-semibold'>
+                {LIFECYCLE_LABEL[lifecycleState(study)]}
+              </Badge>
+            )}
             <span title={deadline}>
               <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
                 {/* 마감까지 남은 날은 상태의 일부다 — 날짜를 보려고 탭을 옮기게 하지 않는다 */}
@@ -472,7 +480,7 @@ export function StudyConsole({ study }: { study: Study }) {
               </Badge>
             )}
             {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
-            {!draft && study.status !== 'closed' && (
+            {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
               <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
                 {open ? '모집 즉시 마감' : '추가 모집 열기'}
               </Button>
@@ -536,6 +544,16 @@ export function StudyConsole({ study }: { study: Study }) {
                 value={reopenDeadline}
                 onChange={setReopenDeadline}
                 helper='진행 종료일보다 앞이어야 합니다.'
+              />
+              <Input
+                id='reopen-capacity'
+                label='정원'
+                type='number'
+                min={1}
+                inputMode='numeric'
+                value={reopenCapacity}
+                onChange={(e) => setReopenCapacity(e.target.value)}
+                helper='비우면 제한 없음. 지금 참여 인원보다 커야 합니다.'
               />
             </div>
           </Modal>

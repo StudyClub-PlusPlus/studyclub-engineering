@@ -47,11 +47,12 @@ export const STUDIES_RECRUITING: StudyDraft[] = [
       credential: { ko: '現 빅테크 MLE · 10년차', en: 'Big-tech MLE · 10 yrs' },
     },
     summary: {
-      ko: 'Deep Learning·Attention·GPT 개념을 PyTorch로 구현 (10/15 시작).',
-      en: 'Implement deep learning, attention, and GPT concepts in PyTorch (starts 10/15).',
+      ko: 'Deep Learning·Attention·GPT 개념을 PyTorch로 구현 (1/5 시작).',
+      en: 'Implement deep learning, attention, and GPT concepts in PyTorch (starts 1/5).',
     },
     // 모집은 마감, 진행은 시작 전 — 목록 「시작 예정」 탭 (ST-049)
     status: 'upcoming',
+    startAt: '2027-01-05',
     format: 'online',
     category: 'AI · ML',
     description: {
@@ -61,13 +62,13 @@ export const STUDIES_RECRUITING: StudyDraft[] = [
     recruit_url: 'https://forms.gle/CLEr7JzvjwxkdTGP8',
     recruitment: {
       status: 'closed',
-      deadline: '2026-10-10',
+      deadline: '2026-12-10',
       cadence: 'one-time',
       form_url: 'https://forms.gle/CLEr7JzvjwxkdTGP8',
-      kickoff: '10/15 시작',
+      kickoff: '1/5 시작',
     },
     order: 2,
-    year: '2026',
+    year: '2027',
   },
   {
     id: 'python-pandas-ml-coding',

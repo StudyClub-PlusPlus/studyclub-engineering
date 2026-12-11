@@ -48,6 +48,7 @@ export const STUDIES_ONGOING: StudyDraft[] = [
     status: "ongoing",
     // 진행 중 추가 모집 — 모집과 진행은 따로다 (ST-049)
     canApply: true,
+    startAt: "2026-11-25",
     recruitment: { status: "open", deadline: "2026-12-31", cadence: "one-time" },
     format: "online",
     category: "커리어",
