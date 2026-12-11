@@ -84,7 +84,6 @@ export function ScheduleTable({
 
   const now = Date.now();
   const regular = meetings.filter((m) => !isKickoff(m));
-  const hasKickoff = meetings.some(isKickoff);
   // 서버는 디스코드에서 일찍 시작한 회차도 시작으로 본다 — 시각이 안 됐어도 고치거나 지우지 않는다
   const started = (m: Meeting) => m.started === true || new Date(m.scheduledAt).getTime() <= now;
   const upcomingCount = regular.filter((m) => !started(m)).length;
