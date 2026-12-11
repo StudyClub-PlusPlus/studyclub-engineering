@@ -38,7 +38,7 @@ public class WebNotificationDispatchScheduler {
 
     @Scheduled(fixedDelayString = "${web-notification.poller.fixed-delay-ms:60000}")
     public void run() {
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         try {

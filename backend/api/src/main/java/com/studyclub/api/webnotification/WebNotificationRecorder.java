@@ -31,10 +31,10 @@ public class WebNotificationRecorder {
     }
 
     /**
-     * @return 새로 저장했으면 true. 출시 전이거나 출시 기준 이전 사건이거나 같은 발생 건이 이미 있으면 false
+     * @return 새로 저장했으면 true. 스위치가 꺼져 있거나 같은 발생 건이 이미 있으면 false
      */
     public boolean record(WebNotificationDispatch dispatch) {
-        if (!settings.accepts(dispatch.getDeliverAt())) {
+        if (!settings.isEnabled()) {
             return false;
         }
         if (dispatches.existsByTypeAndSourceKey(dispatch.getType(), dispatch.getSourceKey())) {

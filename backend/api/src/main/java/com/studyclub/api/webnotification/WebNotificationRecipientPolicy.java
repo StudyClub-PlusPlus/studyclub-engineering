@@ -32,7 +32,7 @@ class WebNotificationRecipientPolicy {
     }
 
     boolean accepts(WebNotificationDispatch dispatch, Account account) {
-        if (!settings.accepts(dispatch.getDeliverAt())) {
+        if (!settings.isEnabled()) {
             return false;
         }
         WebNotificationType type = dispatch.getType();

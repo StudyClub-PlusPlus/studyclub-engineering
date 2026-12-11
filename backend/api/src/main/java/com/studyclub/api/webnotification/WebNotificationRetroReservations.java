@@ -88,7 +88,7 @@ public class WebNotificationRetroReservations {
 
     /** 새로 생긴 회차의 예약을 만들고, 이 분반의 대기 중 예약을 다시 계산한다(다음 회차가 바뀌면 앞 회차의 마감도 바뀐다). */
     public void onAdded(Long studyId, Long groupId, Collection<Long> addedMeetingIds, Instant now) {
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         List<StudyMeeting> all = meetings.findByStudyGroupIdOrderByScheduledAt(groupId);
@@ -102,7 +102,7 @@ public class WebNotificationRetroReservations {
 
     /** 회차 일시가 바뀌었다 — 이 분반의 대기 중 예약을 모두 다시 계산한다. */
     public void onRescheduled(Long groupId) {
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         recalculate(meetings.findByStudyGroupIdOrderByScheduledAt(groupId));
@@ -110,7 +110,7 @@ public class WebNotificationRetroReservations {
 
     /** 회차가 삭제됐다 — 그 회차 예약을 취소하고 남은 회차의 대기 중 예약을 다시 계산한다. */
     public void onCancelled(Long groupId, Collection<Long> cancelledMeetingIds, Instant now) {
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         List<String> keys =
@@ -129,7 +129,7 @@ public class WebNotificationRetroReservations {
     }
 
     /**
-     * 예약이 없는 정규 회차(클럽 제외)에 예약을 만든다. 예정 시각이 이미 지났거나 출시 기준 이전이면 만들지 않는다(소급 없음).
+     * 예약이 없는 정규 회차(클럽 제외)에 예약을 만든다. 예정 시각이 이미 지났으면 만들지 않는다(소급 없음).
      *
      * @return 새로 만들었으면 true
      */

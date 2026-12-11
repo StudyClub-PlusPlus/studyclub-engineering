@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** 보정 작업 스케줄러 — 10분 주기. 출시 스위치가 꺼져 있으면 아무것도 하지 않는다. */
+/** 보정 작업 스케줄러 — 10분 주기. 생성 스위치가 꺼져 있으면 아무것도 하지 않는다. */
 @Component
 @EnableScheduling
 @ConditionalOnProperty(value = "web-notification.reconcile.enabled", matchIfMissing = true)
@@ -38,7 +38,7 @@ public class WebNotificationReconcileScheduler {
             fixedDelayString = "${web-notification.reconcile.fixed-delay-ms:600000}",
             initialDelayString = "${web-notification.reconcile.initial-delay-ms:60000}")
     public void run() {
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         try {

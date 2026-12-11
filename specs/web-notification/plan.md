@@ -34,7 +34,7 @@
 | 보정 | `WebNotificationReconcileScheduler` 10분 + 기동 직후 1회, 유일 제약·조건부 UPDATE 로 멱등 | 출시 전 등록 회차 예약 · `N21` 잠금 밖 경로 (spec 결정 25) |
 | 원문 | 공지 = `STUDY_NOTICE` 구조화 필드(TEXT), 행사 메일 = 본인 `NOTIFICATION` 행 렌더(`NotificationTemplateRenderer`), 그 행은 최소 90일 보관 | spec 결정 9 · 10 · 24 |
 | 보관 | `EXPIRES_AT` 컬럼 + 기존 `CleanupScheduler` 작업 추가, 키셋 100건 | data-retention 패턴(`AuditRetentionService`) 재사용 (spec 결정 14) |
-| 출시 스위치 | `web-notification.launched-at`(env `WEB_NOTIFICATION_LAUNCHED_AT`), 비면 생성 꺼짐 | spec 결정 16 |
+| 출시 스위치 | `web-notification.enabled`(env `WEB_NOTIFICATION_ENABLED`, 기본 `false`), 꺼지면 생성 꺼짐 | spec 결정 16 |
 | 백오피스 주소 | 새 키 없음. core-front 기존 `NEXT_PUBLIC_BACKOFFICE_URL` 재사용(서버 `BACK_OFFICE_BASE_URL` → `app.back-office-base-url` 은 메일 링크용 그대로) | spec 결정 20 |
 | FE 데이터 | core-front `features/notifications/` (repository · queries · copy · components), React Query `useInfiniteQuery` | FE 핵심 요약 2 (repository/queries 분리, Zod 응답 스키마) |
 | FE 문구 | `copy.ts` 표 기반 ko/en 렌더 + 조사 판정 함수 | 서버는 사실만 저장 (spec 결정 6) |
@@ -95,7 +95,7 @@ POL-0013 §8 의 단계 구분(1단계 = 기존 저장 지점이 준비된 유�
 
 - ERD 변경: **있음** (새 테이블 4개). 출석·회고·회차 테이블 변경 없음(이전 초안의 `STUDY_ATTENDANCE.RECORDED_AT` 삭제). `STUDY_MEETING(SCHEDULED_AT)` 인덱스가 없으면 보정 작업용으로 추가
 - SecurityConfig: 변경 없음. 새 `permitAll` 없음. 스테이지 CORS · `BACK_OFFICE_ORIGINS` · 로그인 쿠키는 BE 구현자가 확인(아래 인수인계)
-- 설정: `WEB_NOTIFICATION_LAUNCHED_AT`(백엔드)만 새로 둔다. 백오피스 주소는 기존 `NEXT_PUBLIC_BACKOFFICE_URL`(core-front)·`BACK_OFFICE_BASE_URL`(서버) 재사용. `.env.example` · `docker-compose.yml` · 배포 시크릿 참조에 새 이름만 추가(값은 레포에 없음)
+- 설정: `WEB_NOTIFICATION_ENABLED`(백엔드)만 새로 둔다. 백오피스 주소는 기존 `NEXT_PUBLIC_BACKOFFICE_URL`(core-front)·`BACK_OFFICE_BASE_URL`(서버) 재사용. `.env.example` · `docker-compose.yml` · 배포 시크릿 참조에 새 이름만 추가(값은 레포에 없음)
 - 다른 스펙(같은 구현 PR 에서 한 줄씩): [domain-events](../domain-events/spec.md)(새 이벤트 7종: 1단계 6종 + `study_attendance.changed`. 기존 `study_participant.completed` 행에는 구독자만 추가), [ops-alerts](../ops-alerts/spec.md)(웹 알림 생성 실패 ERROR), [user-leave](../user-leave/spec.md)(탈퇴 단계), [data-retention](../data-retention/spec.md)(정리 작업). [notification](../notification/spec.md) 의 행사 메일 행 최소 90일 보관은 **이 스펙 PR 에서 반영했다**. 2단계에 [attendance](../attendance/spec.md)(N13 발생 지점 한 줄) · [meeting-retro](../meeting-retro/spec.md)(`RetroWritePolicy` 추출 사실 한 줄, 규칙 불변). [study-meeting](../study-meeting/spec.md)은 바꾸지 않는다
 - 연계 스펙 헤더(이미 반영됨): study-notice · event-mail · meeting-retro 등에 「웹 알림 연동 예정」 줄이 있다
 - 새 외부 라이브러리: 없음

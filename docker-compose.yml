@@ -90,8 +90,8 @@ services:
       DISCORD_OAUTH_CLIENT_ID: ${DISCORD_OAUTH_CLIENT_ID:-}
       DISCORD_OAUTH_CLIENT_SECRET: ${DISCORD_OAUTH_CLIENT_SECRET:-}
       DISCORD_OAUTH_REDIRECT_URI: ${DISCORD_OAUTH_REDIRECT_URI:-}
-      # 회원 웹 알림 출시 기준(ISO 8601 UTC). 비우면 알림 생성 기능 전체가 꺼진다 (specs/web-notification 「출시 기준」)
-      WEB_NOTIFICATION_LAUNCHED_AT: ${WEB_NOTIFICATION_LAUNCHED_AT:-}
+      # 회원 웹 알림 생성 스위치. 기본(꺼짐)이면 알림 생성 기능 전체가 꺼진다 (specs/web-notification 「출시 기준」)
+      WEB_NOTIFICATION_ENABLED: ${WEB_NOTIFICATION_ENABLED:-false}
     ports:
       - "${API_PORT:-28080}:8080"
     healthcheck:

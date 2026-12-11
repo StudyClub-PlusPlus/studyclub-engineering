@@ -154,7 +154,7 @@ class EventWebNotificationSubscriber {
      */
     private void linkCancellationMail(ClubEventMailSentEvent event, ClubEventMail mail) {
         // 꺼져 있으면 아무것도 건드리지 않는다 — 행사 행 잠금도 잡지 않는다 (리뷰 #608 R17)
-        if (!settings.isLaunched()) {
+        if (!settings.isEnabled()) {
             return;
         }
         events.findByIdForUpdate(event.clubEventId());

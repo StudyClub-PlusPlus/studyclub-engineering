@@ -39,7 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(
         properties = {
             "spring.datasource.url=jdbc:h2:mem:web-notification-pipeline;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000",
-            "web-notification.launched-at=2020-01-01T00:00:00Z",
+            "web-notification.enabled=true",
             "web-notification.poller.enabled=false",
             "web-notification.reconcile.enabled=false"
         })
@@ -195,22 +195,6 @@ class WebNotificationPipelineIntegrationTest {
                         dispatches.findDueIds(
                                 later, later.minus(WebNotificationDispatch.CLAIM_TTL), page))
                 .contains(id);
-    }
-
-    @Test
-    @DisplayName("출시 기준 이전 사건은 발생 건을 만들지 않는다")
-    void beforeLaunchIgnored() {
-        WebNotificationDispatch old =
-                WebNotificationDispatch.fixed(
-                        "account-old",
-                        NotificationSubject.service(),
-                        new WebNotificationPayload.NoFacts(WebNotificationType.WELCOME),
-                        Instant.parse("2019-12-31T23:59:59Z"),
-                        Instant.now());
-        old.addRecipient(ME, Map.of());
-
-        assertThat(recordInTx(old)).isFalse();
-        assertThat(dispatches.count()).isZero();
     }
 
     @Test

@@ -1,6 +1,6 @@
 # 회원 웹 알림: 생성·조회·읽음·탈퇴 (BE)
 
-대상: `GET·PUT·POST /api/me/notifications` (ST-056, [스펙](../../specs/web-notification/spec.md)). 화면(프론트)은 별도 작업이라 이 문서는 API 와 DB 로 확인한다. stage 의 테스트 계정만 쓰고, `web-notification.launched-at` 이 켜져 있어야 한다. 토큰·이메일 등 실제 회원 정보는 결과에 적지 않는다. 화면 절차(배지·팝업·`?notification=` 처리)는 프론트가 붙은 뒤 추가한다.
+대상: `GET·PUT·POST /api/me/notifications` (ST-056, [스펙](../../specs/web-notification/spec.md)). 화면(프론트)은 별도 작업이라 이 문서는 API 와 DB 로 확인한다. stage 의 테스트 계정만 쓰고, `web-notification.enabled`(`WEB_NOTIFICATION_ENABLED=true`)가 켜져 있어야 한다. 토큰·이메일 등 실제 회원 정보는 결과에 적지 않는다. 화면 절차(배지·팝업·`?notification=` 처리)는 프론트가 붙은 뒤 추가한다.
 
 | ID | 절차 | 기대 결과 |
 |---|---|---|

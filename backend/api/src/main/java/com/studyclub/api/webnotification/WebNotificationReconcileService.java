@@ -83,8 +83,8 @@ public class WebNotificationReconcileService {
 
     /**
      * N14 누락 예약 탐지 — 정규 회차이고 클럽이 아닌 스터디의 회차 중 {@code SCHEDULED_AT} 이 {@code now − 1일} 이후인 것을 {@code
-     * (SCHEDULED_AT, ID)} 키셋 100건씩 읽어 예약이 없으면 만든다. 기능을 켜기 전에 미리 등록된 회차가 대상이다. 예정 시각이 이미 지났거나 출시 기준
-     * 이전이면 만들지 않는다.
+     * (SCHEDULED_AT, ID)} 키셋 100건씩 읽어 예약이 없으면 만든다. 기능을 켜기 전에 미리 등록된 회차가 대상이다. 예정 시각이 이미 지났으면 만들지
+     * 않는다.
      *
      * @return 이번에 새로 만든 예약 수
      */

@@ -48,7 +48,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(
         properties = {
             "spring.datasource.url=jdbc:h2:mem:web-notification-schedule;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000",
-            "web-notification.launched-at=2020-01-01T00:00:00Z",
+            "web-notification.enabled=true",
             "web-notification.poller.enabled=false",
             "web-notification.reconcile.enabled=false"
         })

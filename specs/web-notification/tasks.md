@@ -57,11 +57,11 @@
 
 ## Phase 3: 도메인 이벤트 · 업무 트리거 1차 (`N01` · `N02` · `N04` · `N05` · `N08~N12` · `N15~N24`) + 복구 · 보정 · 알람
 
-- [ ] T040 `api/webnotification/WebNotificationDispatchListener.java` 공통 — BEFORE_COMMIT, 출시 스위치(`web-notification.launched-at`), 발생 건 + 수신자 저장, `UNIQUE(TYPE, SOURCE_KEY)` 충돌 무시
+- [ ] T040 `api/webnotification/WebNotificationDispatchListener.java` 공통 — BEFORE_COMMIT, 생성 스위치(`web-notification.enabled`), 발생 건 + 수신자 저장, `UNIQUE(TYPE, SOURCE_KEY)` 충돌 무시
 - [ ] T041 `api/webnotification/WebNotificationDeliveryService.java` — AFTER_COMMIT `@Async` 즉시 전달, 수신자 재검증(계정 `FOR SHARE` · 분반 자격 · 담당 캡틴), INSERT 충돌 건너뜀, **100명 단위 트랜잭션**
 - [ ] T042 `api/webnotification/WebNotificationDispatchScheduler.java` — 1분 fixedDelay, `LOCKED_AT` 선점(5분), 백오프, 5회 `FAILED` → `OpsAlertNotifier.send(ERROR, …)`
 - [ ] T043 `api/webnotification/WebNotificationReconcileScheduler.java` — 10분 fixedDelay + `ApplicationReadyEvent` 1회, 출시 스위치 꺼지면 무동작. 이 Phase 에서는 `N21` 미연결 보정(최근 90일 `CONTENT_ID IS NULL` → 본인이 받은 가장 이른 취소메일로 조건부 UPDATE). `N14` 누락 예약 탐지는 T064 에서 추가
-- [ ] T044 [P] 설정: `application.yml` `web-notification.launched-at: ${WEB_NOTIFICATION_LAUNCHED_AT:}`, `.env.example` · `docker-compose.yml` 이름만
+- [ ] T044 [P] 설정: `application.yml` `web-notification.enabled: ${WEB_NOTIFICATION_ENABLED:false}`, `.env.example` · `docker-compose.yml` 이름만
 - [ ] T045 [P] N01 구독 `study_notice.sent` (`STUDY_NOTICE_RECIPIENT` 전원, `CONTENT_ID = noticeId`)
 - [ ] T046 [P] N02 · N24 구독 `study_application.submitted` (N24 는 당시 `OWNER_CAPTAIN_ID`, null 이면 생략, 온보딩 여부와 무관하게 생성)
 - [ ] T047 N04 `AdminStudyParticipantService.bulkUpdate()` 에 `study_participant.group_changed` 발행 + 구독, N05 `study_participant.role_changed`(`MEMBER → LEADER`) 구독
@@ -87,7 +87,7 @@
 - [x] T063 [P] `specs/attendance/spec.md` 에 N13 발생 지점 한 줄(출석 API 계약 불변)
 - [x] T064 [P] N14 `api/retro/RetroWritePolicy.java` — `MeetingRetroService` 의 `meetingEndAt()` · `deadline()` · `isWritableParticipant()` 를 옮기고 회고 서비스가 이를 부르게 바꿈(계산식 불변). 기존 `MeetingRetroServiceTest` 를 고치지 않고 통과
 - [x] T065 N14 예약 관리 — `study_meeting.added`(정규) → 발생 건(`RESOLVE_AT_DELIVERY`, 예정 시각 = 작성 시작 + 60분, 마감 넘으면 작성 시작), `added` · `rescheduled` · `cancelled` → 그 분반 `PENDING` 예약 재계산, 삭제 회차 `CANCELLED`. 전달 직전 재확인: 최신 작성 시작 전이면 미룸, 마감 지나면 `CANCELLED`, 수신자 = 쓸 사람 ∩ 지금 `StudyCaptainGuard.VIEWER_STATUSES`(`ACTIVE`·`COMPLETED`) ∩ 미작성 ∩ 계정 유효(발송 전 참여 중단자 제외)
-- [x] T066 N14 보정 — `WebNotificationReconcileScheduler` 에 누락 예약 탐지 추가(정규 · 비클럽 · `SCHEDULED_AT ≥ now − 1일`, 예정 시각이 `now` 뒤이고 `launched-at` 이후만 `INSERT`)
+- [x] T066 N14 보정 — `WebNotificationReconcileScheduler` 에 누락 예약 탐지 추가(정규 · 비클럽 · `SCHEDULED_AT ≥ now − 1일`, 예정 시각이 `now` 뒤일 때만 `INSERT`)
 - [x] T067 통합 테스트 A21 · A22 · A53 (시계 고정: 예약 도달 대상, 다음 회차 추가 · 일시 변경 재계산, 전달 직전 `END_AT` 기록, 마감 · 삭제 · 작성 완료 · 권한 상실 0, 20시 회차 참여 → 22:30 참여 중단 → 23시 0건, 완료한 사람은 포함, 재실행 0, 활성화 전 등록 회차 예약 생성 · 지난 회차 0) + `specs/meeting-retro/spec.md` 에 `RetroWritePolicy` 추출 사실 한 줄
 - [x] T068 N06 구독자: #591 의 기존 `StudyParticipantCompleted`(`study_participant.completed`, `meta` · `studyId` · `participantId` · `accountId`) → `STUDY_COMPLETED`(`SOURCE_KEY = participant:{participantId}`, 클럽 `cohortName`, 목적지 `/my/joined?status=ended`) + 단위 테스트
 - [ ] T069 N06 연동 통합 테스트 A08 · A09: `StudyParticipantCompletionService.complete()` 실제 경로로 스터디 · 클럽 기수 각 1건, 재실행 · 같은 `participantId` 재발행 0, 참여 중단자 0, 이벤트 없이 `COMPLETED` 인 행(`V75` 일괄 처리분) 소급 0. `specs/domain-events/spec.md` 의 해당 이벤트 구독자 칸 갱신
@@ -113,7 +113,7 @@
 - [ ] T091 [P] `01-planning/stories/crew-read-notifications/PRD.md` §3 개발 범위 BE 줄 상태, `specs/README.md` 상태
 - [ ] T092 [P] `docs/share/2026-12-05-web-notification-spec-decisions.md` · `2026-12-05-web-notification-policy-decisions.md` 반영 칸(구현 상태)
 - [ ] T093 `/spec review web-notification` 으로 스펙 ↔ 구현 대조 후 엔드포인트 상태 `구현완료`
-- [ ] T094 `WEB_NOTIFICATION_LAUNCHED_AT` 운영 값 설정(출시 시각)과 stage 확인 뒤 develop 반영. 켠 직후 보정 작업이 활성화 전 등록 회차의 `N14` 예약을 만들었는지 확인
+- [ ] T094 `WEB_NOTIFICATION_ENABLED=true` 운영 값 설정(출시 때)과 stage 확인 뒤 develop 반영. 켠 직후 보정 작업이 활성화 전 등록 회차의 `N14` 예약을 만들었는지 확인
 
 ---
 
