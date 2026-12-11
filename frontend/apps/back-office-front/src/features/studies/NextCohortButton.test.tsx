@@ -26,6 +26,7 @@ const cohort = (patch: Partial<ApiStudyDetail>) =>
     curriculum: null,
     endAt: null,
     endDate: null,
+    kickoffAt: null,
     canChangeEndAt: true,
     canClose: true,
     closeBlockedReason: null,

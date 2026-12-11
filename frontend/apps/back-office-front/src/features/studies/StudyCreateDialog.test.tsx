@@ -17,7 +17,7 @@ it('등록에 성공한 뒤 「확인」 대신 Esc 로 닫아도 목록을 다�
         open
         onClose={vi.fn()}
         onConfirmed={onConfirmed}
-        initial={{ ...EMPTY_FORM, title: '새 스터디', summary: '소개', category: 'AI_ML', deadline: '2026-12-01' }}
+        initial={{ ...EMPTY_FORM, kind: 'CLUB', title: '새 스터디', summary: '소개', category: 'AI_ML', deadline: '2026-12-01' }}
       />
     </QueryClientProvider>,
   );
