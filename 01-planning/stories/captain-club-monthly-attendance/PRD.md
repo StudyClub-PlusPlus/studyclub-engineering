@@ -193,7 +193,7 @@ flowchart LR
 | FE | back-office-front 스터디 상세 › 출석 탭 — 클럽 기수면 날짜 판 | 구현완료 (2026-12-04) — 판은 `@studyclub/ui` `DayAttendanceBoard` | 프로토대로 만든다 — 판은 core-front 출석 판(ST-044)과 같은 부품으로 |
 | FE | core-front 스터디 일정(클럽) › 출석 — 캡틴이면 같은 편집 판 | 구현완료 (2026-12-04) | 프로토대로 — 저장은 같은 `POST /api/admin/studies/{studyId}/attendances` |
 | BE | `GET · POST /api/admin/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 클럽 차이 — 회차 `date` · `rosterAnswers` · 오늘 뒤 휴가 밖 400 |
-| BE | 같은 API 의 `undoWithdrawals[]` (참여 중단 취소) | 스펙작성중 | 추가 |
+| BE | 같은 API 의 `undoWithdrawals[]` (참여 중단 취소) | 구현완료 | — |
 | BE | 클럽 회차를 회차 상태 판정(`MISSED`) · 회차 알림에서 빼기 | 스펙작성중 | 추가 |
 
 ### 데이터

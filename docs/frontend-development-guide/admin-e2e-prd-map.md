@@ -635,7 +635,7 @@
 
 [PRD](../../01-planning/stories/captain-club-monthly-attendance/PRD.md) · [시나리오](../../frontend/apps/back-office-front/screen-catalog/features/prd/captain-club-monthly-attendance.feature)
 
-**자동화 상태: 표시 상태 일부 실행 연결(2026-12-05).** 고정 응답으로 화면만 찍는다 — 저장 · 참여 중단 · 취소 요청은 단위 테스트(`ClubAttendanceTab.test.tsx`)가 본다. 회차 `date` · `rosterAnswer` · `reinstatements[]` 는 백엔드에 아직 없다(BE #177). 사용자 사이트 캡틴 편집(기준 8)은 [사용자 대응표](./core-e2e-prd-map.md) ST-044 에 있다.
+**자동화 상태: 표시 상태 일부 실행 연결(2026-12-11).** 고정 응답으로 화면만 찍는다 — 저장 · 참여 중단 · 취소 · 오늘 뒤 휴가 요청은 단위 테스트(`ClubAttendanceTab.test.tsx`)가 본다. 회차 `date` · `rosterAnswers` · `undoWithdrawals[]` · 오늘 뒤 휴가는 백엔드 구현완료(#588 · #594 · #610). 신청 답 열 머리는 신청 폼의 「출석부 표시」 질문 제목이다. 사용자 사이트 캡틴 편집(기준 8)은 [사용자 대응표](./core-e2e-prd-map.md) ST-044 에 있다.
 
 | 완료 기준 | PRD 원문 | 연결 시나리오 | 실행 화면 근거 |
 |---|---|---|---|
@@ -643,7 +643,7 @@
 | 2 | 칸 누르기로 값 전환. 저장 전 칸 테두리 표시 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
 | 3 | 여러 사람 고르기 후 한 날짜 일괄 변경 | `BO-ST-043-S03` | `study-detail--club-attendance-editing` (고르기까지) |
 | 4 | 「저장」 일괄 반영 · 「변경 취소」 되돌리기 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
-| 5 | 오늘 뒤 · 참여 중단 뒤 칸 입력 차단 | `BO-ST-043-S05` | `study-detail--club-attendance` |
+| 5 | 오늘 뒤 칸은 휴가만 입력 · 참여 중단 뒤 칸 입력 차단 | `BO-ST-043-S05` | `study-detail--club-attendance`, `study-detail--club-attendance-advance-vacation` |
 | 6 | 고른 사람 오늘 날짜로 참여 중단 · 진행 중인 기수 안에서 취소 | `BO-ST-043-S06` | `study-detail--club-attendance-withdraw` |
 | 7 | 스터디 상세 요약 칸(출석률 · 참석자)에 이 출석부 값 반영 | `BO-ST-043-S07` | `study-detail--club-attendance` |
 | 8 | 사용자 사이트 스터디 일정(클럽) 출석 탭에서도 캡틴 편집 | `CORE-ST-043-S08` | `my-joined-club--captain` (사용자 대응표) |
