@@ -2,10 +2,10 @@
 -- 예전: 반마다 킥오프 회차 하나(MEETING_TYPE = 'KICKOFF'). 이제: 스터디마다 킥오프 반(GROUP_TYPE = 'KICKOFF') 하나, 그 반의 회차가 킥오프.
 -- 번호는 V78 — develop 의 V77__create_calendar_connection 과 겹치지 않게 비워 둔다.
 --
--- 기존 킥오프 회차 이관 (MEETING_TYPE 을 지우기 전에 한다):
+-- 기존 킥오프 회차 이관 (MEETING_TYPE 을 지우기 전에 한다). 회차 · 출석 · 회고는 하나도 지우지 않는다:
 --   1. 킥오프 회차가 있는 스터디마다 킥오프 반을 만든다
---   2. 스터디별 가장 이른 킥오프 회차(SCHEDULED_AT, 같으면 ID 작은 것)를 킥오프 반으로 옮긴다. 그 회차의 출석 · 회고는 그대로 둔다
---   3. 나머지 반의 킥오프 회차는 출석 · 회고와 함께 지운다 (회고 좋아요는 FK CASCADE)
+--   2. 그 스터디의 킥오프 회차를 모두 킥오프 반으로 옮긴다. 반마다 킥오프가 있던 스터디는 킥오프 반에 회차가 여러 개 남고,
+--      화면 · API 는 가장 이른 것(SCHEDULED_AT 순 첫 회차)을 킥오프로 쓴다. 출석 · 회고는 회차 ID 로 붙어 있어 그대로 남는다
 -- 킥오프 회차가 없으면 반 종류 칸만 추가하고 컬럼을 지운다.
 
 -- 반 종류 — 기존 반은 모두 일반 반이므로 DEFAULT 'REGULAR' 로 뒤채운다.
@@ -27,47 +27,13 @@ FROM (SELECT DISTINCT g.STUDY_ID
                JOIN STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID
       WHERE m.MEETING_TYPE = 'KICKOFF') k;
 
--- 2. 스터디별 가장 이른 킥오프 회차를 킥오프 반으로 옮긴다.
-CREATE TEMPORARY TABLE V78_KICKOFF_KEEP
-(
-    MEETING_ID BIGINT NOT NULL PRIMARY KEY,
-    STUDY_ID   BIGINT NOT NULL
-);
-
-INSERT INTO V78_KICKOFF_KEEP (MEETING_ID, STUDY_ID)
-SELECT ranked.ID, ranked.STUDY_ID
-FROM (SELECT m.ID,
-             g.STUDY_ID,
-             ROW_NUMBER() OVER (PARTITION BY g.STUDY_ID ORDER BY m.SCHEDULED_AT, m.ID) AS RN
-      FROM STUDY_MEETING m
-               JOIN STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID
-      WHERE m.MEETING_TYPE = 'KICKOFF') ranked
-WHERE ranked.RN = 1;
-
+-- 2. 킥오프 회차를 모두 그 스터디의 킥오프 반으로 옮긴다.
 UPDATE STUDY_MEETING m
-    JOIN V78_KICKOFF_KEEP keep ON keep.MEETING_ID = m.ID
-    JOIN STUDY_GROUP kg ON kg.STUDY_ID = keep.STUDY_ID AND kg.GROUP_TYPE = 'KICKOFF'
+    JOIN STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID
+    JOIN STUDY_GROUP kg ON kg.STUDY_ID = g.STUDY_ID AND kg.GROUP_TYPE = 'KICKOFF'
 SET m.STUDY_GROUP_ID = kg.ID,
-    m.TITLE          = '킥오프';
-
--- 3. 남은 킥오프 회차(옮기지 않은 것)와 그 출석 · 회고를 지운다.
-CREATE TEMPORARY TABLE V78_KICKOFF_DROP
-(
-    MEETING_ID BIGINT NOT NULL PRIMARY KEY
-);
-
-INSERT INTO V78_KICKOFF_DROP (MEETING_ID)
-SELECT m.ID
-FROM STUDY_MEETING m
-WHERE m.MEETING_TYPE = 'KICKOFF'
-  AND m.ID NOT IN (SELECT MEETING_ID FROM V78_KICKOFF_KEEP);
-
-DELETE a FROM STUDY_ATTENDANCE a JOIN V78_KICKOFF_DROP d ON d.MEETING_ID = a.STUDY_MEETING_ID;
-DELETE r FROM STUDY_MEETING_RETRO r JOIN V78_KICKOFF_DROP d ON d.MEETING_ID = r.MEETING_ID;
-DELETE m FROM STUDY_MEETING m JOIN V78_KICKOFF_DROP d ON d.MEETING_ID = m.ID;
-
-DROP TEMPORARY TABLE V78_KICKOFF_DROP;
-DROP TEMPORARY TABLE V78_KICKOFF_KEEP;
+    m.TITLE          = '킥오프'
+WHERE m.MEETING_TYPE = 'KICKOFF';
 
 -- 회차 종류 칸 — 킥오프는 반 종류로 판정하므로 필요 없다.
 ALTER TABLE STUDY_MEETING DROP COLUMN MEETING_TYPE;

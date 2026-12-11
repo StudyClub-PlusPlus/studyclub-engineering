@@ -15,9 +15,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * V78 이 기존 킥오프 회차(MEETING_TYPE = KICKOFF)를 킥오프 반으로 옮기고 컬럼을 지우는지 본다.
+ * V78 이 기존 킥오프 회차(MEETING_TYPE = KICKOFF)를 하나도 지우지 않고 킥오프 반으로 옮긴 뒤 컬럼을 지우는지 본다.
  *
- * <p>V78 은 MySQL 전용 SQL(ROW_NUMBER, DELETE … JOIN, 임시 테이블)이라 H2 로는 돌지 않는다. 빈 MySQL 8 DB 를 {@code
+ * <p>V78 은 MySQL 전용 SQL(UPDATE … JOIN, UTC_TIMESTAMP)이라 H2 로는 돌지 않는다. 빈 MySQL 8 DB 를 {@code
  * MIGRATION_TEST_DB_URL} · {@code MIGRATION_TEST_DB_USERNAME} · {@code MIGRATION_TEST_DB_PASSWORD}
  * 로 주면 돈다. 그 DB 는 테스트마다 비우므로, DB 이름이 {@code _migration_test} 로 끝날 때만 돈다.
  */
@@ -50,8 +50,8 @@ class GroupTypeMigrationIntegrationTest {
     }
 
     @Test
-    @DisplayName("반이 둘인 스터디는 가장 이른 킥오프만 킥오프 반으로 옮기고, 나머지 킥오프는 출석 · 회고와 함께 지운다")
-    void movesEarliestKickoffAndDropsTheRest() {
+    @DisplayName("반이 둘인 스터디는 두 반의 킥오프를 모두 킥오프 반으로 옮기고, 회차 · 출석 · 회고를 하나도 지우지 않는다")
+    void movesEveryKickoffWithoutDeleting() {
         // 스터디 1: A반(10) · B반(11). B반 킥오프(101)가 A반 킥오프(100)보다 이르다
         insertGroup(10, 1, "A반");
         insertGroup(11, 1, "B반");
@@ -72,22 +72,31 @@ class GroupTypeMigrationIntegrationTest {
                         Long.class);
         assertThat(groupTypeOf(10)).isEqualTo("REGULAR");
         assertThat(groupTypeOf(11)).isEqualTo("REGULAR");
-        // 가장 이른 킥오프(101)만 킥오프 반으로 옮겨 남는다
-        assertThat(meetingIds()).containsExactly(101L, 102L);
+        assertThat(meetingIds()).containsExactly(100L, 101L, 102L);
+        // 킥오프 반의 회차 — 이른 순으로 101, 100. 화면 · API 는 첫 회차(101)를 킥오프로 쓴다
         assertThat(
-                        jdbc.queryForMap(
-                                "SELECT STUDY_GROUP_ID, TITLE FROM STUDY_MEETING WHERE ID = 101"))
-                .containsEntry("STUDY_GROUP_ID", kickoffGroupId)
-                .containsEntry("TITLE", "킥오프");
-        // 옮긴 킥오프의 출석 · 회고는 남고, 지운 킥오프(100)의 것은 사라진다
+                        jdbc.queryForList(
+                                "SELECT ID FROM STUDY_MEETING WHERE STUDY_GROUP_ID = ?"
+                                        + " ORDER BY SCHEDULED_AT, ID",
+                                Long.class,
+                                kickoffGroupId))
+                .containsExactly(101L, 100L);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT STUDY_GROUP_ID FROM STUDY_MEETING WHERE ID = 102",
+                                Long.class))
+                .isEqualTo(10L);
         assertThat(jdbc.queryForList("SELECT ID FROM STUDY_ATTENDANCE ORDER BY ID", Long.class))
-                .containsExactly(1001L, 1002L);
-        assertThat(jdbc.queryForList("SELECT MEETING_ID FROM STUDY_MEETING_RETRO", Long.class))
-                .containsExactly(101L);
+                .containsExactly(1000L, 1001L, 1002L);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT MEETING_ID FROM STUDY_MEETING_RETRO ORDER BY MEETING_ID",
+                                Long.class))
+                .containsExactly(100L, 101L);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM STUDY_MEETING_RETRO_LIKE", Integer.class))
-                .isEqualTo(1);
+                .isEqualTo(2);
         assertThat(meetingTypeColumnExists()).isFalse();
     }
 

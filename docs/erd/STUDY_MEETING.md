@@ -16,7 +16,7 @@
 | PRESENTER1_PARTICIPANT_ID | BIGINT | Y | 발표자1 → [STUDY_PARTICIPANT](./STUDY_PARTICIPANT.md). 킥오프 반 회차는 NULL |
 | PRESENTER2_PARTICIPANT_ID | BIGINT | Y | 발표자2 → STUDY_PARTICIPANT. 발표자1과 같을 수 없다 |
 
-**킥오프 여부는 `STUDY_GROUP.GROUP_TYPE = KICKOFF` 로 판정한다** — `MEETING_TYPE` 컬럼은 V78 에서 제거됐다 — 지우기 전에 스터디별 가장 이른 킥오프 회차를 킥오프 반으로 옮기고, 나머지 반의 킥오프 회차는 출석 · 회고와 함께 지웠다. 킥오프 반(`GROUP_TYPE = KICKOFF`)의 회차가 킥오프(0회차)이고, 출석률 집계에서 제외된다.
+**킥오프 여부는 `STUDY_GROUP.GROUP_TYPE = KICKOFF` 로 판정한다** — `MEETING_TYPE` 컬럼은 V78 에서 제거됐다 — 지우기 전에 킥오프 회차를 모두 킥오프 반으로 옮겼다(회차 · 출석 · 회고는 지우지 않음). 킥오프 반에 회차가 여럿이면 `SCHEDULED_AT` 순 첫 회차가 킥오프다. 킥오프 반(`GROUP_TYPE = KICKOFF`)의 회차가 킥오프(0회차)이고, 출석률 집계에서 제외된다.
 **반복 묶음은 `SERIES_ID` 로 남긴다** — 지금은 쓰는 기능이 없고 삭제·수정은 한 회차씩이다. 반복 단위 수정·삭제를 붙일 때 쓴다.
 **발표 여부는 저장하지 않는다** — 출석부의 발표 표시·횟수는 `PRESENTER1·2_PARTICIPANT_ID` 에서 계산한다.
 **회차 번호는 저장하지 않는다** — 킥오프는 0, 정규 회차는 `SCHEDULED_AT` 오름차순으로 센 순번으로 계산한다. 저장하면 추가·삭제·수정 때마다 뒤 회차를 전부 다시 써야 한다.
