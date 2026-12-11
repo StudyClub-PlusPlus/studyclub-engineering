@@ -32,6 +32,8 @@ export function todayISO(): string {
  * (docs/frontend-development-guide/api-integration.md §판정을 다시 하지 않는다).
  */
 export function recruitState(study: Study): RecruitState {
+  // 서버 판정(canApply)이 있으면 그것만 따른다 — 진행 중 추가 모집도 받는다 (ST-049)
+  if (study.canApply !== undefined) return study.canApply ? "apply" : "closed";
   if (study.status !== "recruiting" || study.recruitment?.status === "closed")
     return "closed";
   const deadline = toISODate(study.recruitment?.deadline);
@@ -53,7 +55,8 @@ export function publishState(study: Study): PublishState {
  */
 export function lifecycleState(study: Study): LifecycleState {
   if (publishState(study) === "draft") return "DRAFT";
-  if (study.status === "recruiting") return "OPEN";
+  // 시작 예정(모집 마감 · 시작 전)도 저장값은 OPEN 이다 (ST-049)
+  if (study.status === "recruiting" || study.status === "upcoming") return "OPEN";
   if (study.status === "ongoing") return "ONGOING";
   return study.channelDeleted ? "CLOSED" : "ENDED";
 }

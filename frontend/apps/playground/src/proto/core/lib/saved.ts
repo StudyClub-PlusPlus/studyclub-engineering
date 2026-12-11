@@ -13,18 +13,21 @@ export type SavedFilter = 'all' | Study['status'];
 export const FILTERS: { key: SavedFilter; label: string }[] = [
   { key: 'all', label: '전체' },
   { key: 'recruiting', label: '모집중' },
+  { key: 'upcoming', label: '시작 예정' },
   { key: 'ongoing', label: '진행중' },
   { key: 'closed', label: '종료' },
 ];
 
 export const STATUS_LABEL: Record<Study['status'], string> = {
   recruiting: '모집중',
+  upcoming: '시작 예정',
   ongoing: '진행중',
   closed: '종료',
 };
 
-export const STATUS_TONE: Record<Study['status'], 'recruiting' | 'inprogress' | 'ended'> = {
+export const STATUS_TONE: Record<Study['status'], 'recruiting' | 'inprogress' | 'ended' | 'closed'> = {
   recruiting: 'recruiting',
+  upcoming: 'closed',
   ongoing: 'inprogress',
   closed: 'ended',
 };
@@ -37,6 +40,10 @@ export const EMPTY: Record<SavedFilter, { title: string; description: string }> 
   recruiting: {
     title: '모집중인 찜한 스터디가 없습니다',
     description: '아직 모집 중인 스터디를 담으면 여기에 모입니다.',
+  },
+  upcoming: {
+    title: '시작을 기다리는 찜한 스터디가 없습니다',
+    description: '모집이 끝나고 아직 시작 전인 스터디를 담으면 여기에 모입니다.',
   },
   ongoing: {
     title: '진행 중인 찜한 스터디가 없습니다',

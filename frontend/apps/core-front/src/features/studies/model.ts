@@ -5,6 +5,7 @@ import type { ApiStudy, ApiStudyDetail, StudySearch } from './types';
 
 const PHASE_STATUS: Record<ApiStudy['phase'], StudyStatus> = {
   RECRUITING: 'recruiting',
+  UPCOMING: 'upcoming',
   ONGOING: 'ongoing',
   CLOSED: 'closed',
 };
@@ -72,7 +73,7 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     title: l10n(api.title),
     summary: l10n(api.oneLineSummary),
     description: api.description ? l10n(api.description) : undefined,
-    status: LIFECYCLE_STATUS[api.status],
+    status: api.phase ? PHASE_STATUS[api.phase] : LIFECYCLE_STATUS[api.status],
     kind: api.studyKind === 'CLUB' ? 'club' : 'study',
     category: CATEGORY_DISPLAY[api.category] ?? api.category,
     image: api.thumbnailUrl ?? undefined,

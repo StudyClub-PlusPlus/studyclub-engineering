@@ -61,7 +61,7 @@ export function PublishConfirmDialog({ target, onClose }: { target: PublishTarge
         </p>
         <p className='mt-1.5 type-body-sm text-fg-muted'>
           {target?.next
-            ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「개설」이 되어 사용자 사이트에 노출됩니다.'
+            ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
             : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
         </p>
         {mutation.error && (

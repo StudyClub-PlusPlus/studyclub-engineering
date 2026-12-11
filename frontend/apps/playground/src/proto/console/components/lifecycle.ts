@@ -3,7 +3,7 @@ import type { LifecycleState } from '@studyclub/types';
 /** 스터디 상태 표시 문구. 코드값은 백엔드 `STUDY.STATUS` 와 같다. */
 export const LIFECYCLE_LABEL: Record<LifecycleState, string> = {
   DRAFT: '작성 중',
-  OPEN: '개설',
+  OPEN: '시작 전',
   ONGOING: '진행 중',
   ENDED: '종료',
   CLOSED: '운영 종료',
@@ -30,11 +30,11 @@ export const LIFECYCLE_ORDER: LifecycleState[] = ['DRAFT', 'OPEN', 'ONGOING', 'E
  * 자세한 이유: docs/erd/STUDY.md#채널-삭제와-closed
  */
 export const LIFECYCLE_HINT: Record<LifecycleState, { meaning: string; next?: string; clubNote?: string }> = {
-  DRAFT: { meaning: '작성 중 · 모집 전. 사이트에 보이지 않는다.', next: '캡틴이 공개하며 모집을 시작하면 「개설」로 넘어간다.' },
-  OPEN: { meaning: '스터디 개설 — 공개하면서 모집을 시작한 단계. 사이트에 노출된다.', next: '첫 미팅을 등록해도 지금은 그대로다 — 모집이 닫히지 않게 상태를 바꾸지 않고, 「진행 중」 표시는 시작일로 계산한다 (POL-0002).' },
+  DRAFT: { meaning: '작성 중 · 모집 전. 사이트에 보이지 않는다.', next: '캡틴이 공개하며 모집을 시작하면 「시작 전」으로 넘어간다.' },
+  OPEN: { meaning: '공개했고 진행 시작일 전이다. 사이트에 노출된다. 모집중 · 마감은 모집 상태가 따로 말한다.', next: '진행 시작일이 지나면 「진행 중」으로 넘어간다 (POL-0002).' },
   ONGOING: {
-    meaning: '(미팅) 진행 중.',
-    next: '네비게이터가 종료 처리하거나 마지막 미팅으로부터 N주가 지나면 「종료」로 넘어간다.',
+    meaning: '진행 시작일이 지났고 종료일 전이다. 추가 모집을 열면 진행 중에도 신청을 받는다.',
+    next: '진행 종료일이 지나면 시스템이 「종료」로 바꾼다.',
   },
   ENDED: {
     meaning: '(미팅) 종료.',

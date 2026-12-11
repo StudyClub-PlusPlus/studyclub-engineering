@@ -1,0 +1,11 @@
+{
+  "shots": [
+    { "story": "captain-split-recruit-progress", "name": "site-upcoming-tab", "title": "사용자 사이트 — 「시작 예정」 탭 (시작 전 · 모집 마감)", "path": "/proto/core/ko/studies", "viewport": "desktop", "click": ["시작 예정"] },
+    { "story": "captain-split-recruit-progress", "name": "site-ongoing-extra", "title": "사용자 사이트 — 「진행 중」 탭의 「진행중 · 추가 모집」 카드", "path": "/proto/core/ko/studies", "viewport": "desktop", "click": ["진행 중"] },
+    { "story": "captain-split-recruit-progress", "name": "site-upcoming-mobile", "title": "사용자 사이트 — 시작 예정 탭 (모바일)", "path": "/proto/core/ko/studies", "viewport": "mobile", "click": ["시작 예정"] },
+    { "story": "captain-split-recruit-progress", "name": "console-list", "title": "백오피스 목록 — 「개설」 대신 「시작 전」", "path": "/proto/console/studies", "viewport": "desktop" },
+    { "story": "captain-split-recruit-progress", "name": "console-ongoing-recruiting", "title": "백오피스 상세 — 진행 중 + 모집중, 「모집 즉시 마감」 버튼", "path": "/proto/console/studies/19", "viewport": "desktop" },
+    { "story": "captain-split-recruit-progress", "name": "console-close-now", "title": "「모집 즉시 마감」 확인 창", "path": "/proto/console/studies/19", "viewport": "desktop", "click": ["모집 즉시 마감"] },
+    { "story": "captain-split-recruit-progress", "name": "console-reopen", "title": "모집 마감된 스터디 — 「추가 모집 열기」 창", "path": "/proto/console/studies/2", "viewport": "desktop", "click": ["추가 모집 열기"] }
+  ]
+}

@@ -174,10 +174,28 @@ class StudyTest {
     }
 
     @Test
-    @DisplayName("단계: 시작 전인데 모집 마감 → CLOSED (신청할 수 없다)")
+    @DisplayName("단계: 시작 전인데 모집 마감 → UPCOMING (종료가 아니라 시작을 기다린다)")
     void phase_recruitClosedBeforeStart() {
         var study = phased(StudyStatus.OPEN, days(10), null);
-        assertThat(study.phase(0, days(-1), 30)).isEqualTo(StudyPhase.CLOSED);
+        assertThat(study.phase(0, days(-1), 30)).isEqualTo(StudyPhase.UPCOMING);
+        assertThat(study.phase(30, days(3), 30)).isEqualTo(StudyPhase.UPCOMING);
+    }
+
+    @Test
+    @DisplayName("단계: 진행 중 + 모집 중 → ONGOING, 신청은 열려 있다 (추가 모집)")
+    void phase_ongoingWhileRecruiting() {
+        var study = phased(StudyStatus.OPEN, days(-1), days(30));
+        assertThat(study.phase(0, days(3), 30)).isEqualTo(StudyPhase.ONGOING);
+        assertThat(study.canApply(0, days(3), 30, Instant.now())).isTrue();
+    }
+
+    @Test
+    @DisplayName("모집 마감일 규칙: 마지막 진행일이 마감일 뒤여야 한다. 시작일과는 견주지 않는다")
+    void recruitDeadlineViolations() {
+        assertThat(Study.recruitDeadlineViolations(days(30), days(10))).isEmpty();
+        assertThat(Study.recruitDeadlineViolations(days(30), days(30)))
+                .containsExactly("recruitDeadline: 종료일은 모집 마감일보다 뒤여야 합니다.");
+        assertThat(Study.recruitDeadlineViolations(null, days(10))).isEmpty();
     }
 
     @Test

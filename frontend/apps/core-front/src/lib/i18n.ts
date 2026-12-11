@@ -118,6 +118,7 @@ export const MESSAGES: Dict = {
   'notices.retry': { ko: '다시 시도', en: 'Try again' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
+  'status.upcoming': { ko: '시작 예정', en: 'Starting soon' },
   'status.ongoing': { ko: '진행 중', en: 'Ongoing' },
   'status.closed': { ko: '종료', en: 'Closed' },
 

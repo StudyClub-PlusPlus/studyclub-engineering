@@ -143,8 +143,8 @@ describe('validateStudyForm', () => {
     expect(validateStudyForm({ ...valid, deadline: '' })).toHaveProperty('deadline');
   });
 
-  it('진행 시작일은 모집 마감일보다 빠를 수 없다', () => {
-    expect(validateStudyForm({ ...valid, startAt: '2026-10-31' })).toHaveProperty('startAt');
+  it('진행 시작일은 모집 마감일 앞이어도 된다 — 진행 중에도 모집할 수 있다 (ST-049)', () => {
+    expect(validateStudyForm({ ...valid, startAt: '2026-10-31' })).toEqual({});
     expect(validateStudyForm({ ...valid, startAt: '2026-11-01' })).toEqual({});
     expect(validateStudyForm({ ...valid, startAt: '2026-11-02' })).toEqual({});
   });

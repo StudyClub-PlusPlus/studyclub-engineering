@@ -42,10 +42,14 @@ export const STUDIES_ONGOING: StudyDraft[] = [
       en: "System Design Interview Study",
     },
     summary: {
-      ko: "시스템 디자인 인터뷰 스터디 진행 중.",
-      en: "System design interview study, in progress.",
+      ko: "시스템 디자인 인터뷰 스터디 진행 중. 2회차부터 함께할 크루를 더 받는다.",
+      en: "System design interview study, in progress. Taking a few more crew from meeting 2.",
     },
     status: "ongoing",
+    // 진행 중 추가 모집 — 모집과 진행은 따로다 (ST-049)
+    canApply: true,
+    startAt: "2026-11-25",
+    recruitment: { status: "open", deadline: "2026-12-31", cadence: "one-time" },
     format: "online",
     category: "커리어",
     schedule: {

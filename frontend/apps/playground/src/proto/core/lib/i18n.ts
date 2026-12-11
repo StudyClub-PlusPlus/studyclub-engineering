@@ -76,6 +76,7 @@ export const MESSAGES: Dict = {
   'notice_tag.event': { ko: '행사', en: 'Event' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
+  'status.upcoming': { ko: '시작 예정', en: 'Starting soon' },
   'status.ongoing': { ko: '진행 중', en: 'Ongoing' },
   'status.closed': { ko: '종료', en: 'Closed' },
 

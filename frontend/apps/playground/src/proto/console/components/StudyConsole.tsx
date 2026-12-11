@@ -10,6 +10,7 @@ import { ClassPicker } from '@console/components/ClassPicker';
 import { ClassScheduleDialog } from '@console/components/ClassScheduleDialog';
 import { ClubStudyAttendance, useClubCohort } from '@console/components/ClubBookSection';
 import { CrewTab } from '@console/components/CrewTab';
+import { LIFECYCLE_LABEL, LIFECYCLE_TONE } from '@console/components/lifecycle';
 import { NextCohortDialog } from '@console/components/NextCohortDialog';
 import { ResultsTab } from '@console/components/ResultsTab';
 import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
@@ -33,7 +34,7 @@ import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type AttendanceStatus, type Crew, type Study } from '@studyclub/types';
-import { Badge, Button, Modal, Switch, Tabs } from '@studyclub/ui';
+import { Badge, Button, DatePicker, Input, Modal, Switch, Tabs } from '@studyclub/ui';
 import {
   attendancePoint,
   attendanceRate,
@@ -235,9 +236,14 @@ export function StudyConsole({ study }: { study: Study }) {
   useRecruitmentClock([study]);
   // 복제는 종류 표가 허락하고(스터디만) 끝난 스터디일 때
   const reusable = rules.reusable && canCopyStudy(study);
-  const open = recruitState(study) === 'apply';
-  const deadline = recruitmentDeadlineLabel(study, zone);
-  const dday = recruitmentDaysLeft(study, zone);
+  // 캡틴의 즉시 마감 · 추가 모집 — 마감일 · 정원 자동 판정 위에 얹는다 (ST-049). 프로토라 화면 안에서만 바뀐다
+  const [recruitOverride, setRecruitOverride] = useState<{ open: boolean; deadline?: string } | null>(null);
+  const [recruitDialog, setRecruitDialog] = useState<'close' | 'reopen' | null>(null);
+  const [reopenDeadline, setReopenDeadline] = useState('');
+  const [reopenCapacity, setReopenCapacity] = useState('');
+  const open = recruitOverride ? recruitOverride.open : recruitState(study) === 'apply';
+  const deadline = recruitOverride?.deadline ?? recruitmentDeadlineLabel(study, zone);
+  const dday = recruitOverride ? undefined : recruitmentDaysLeft(study, zone);
   // 목록에 걸어 둔 필터 · 정렬 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
   // 사이트 공개 — 화면 상태로만 바꾼다(새로고침하면 되돌아간다). 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업
@@ -455,6 +461,12 @@ export function StudyConsole({ study }: { study: Study }) {
                 {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
               </Button>
             )}
+            {/* 스터디 상태(진행)와 모집 상태는 따로 보인다 — 진행 중이어도 모집중일 수 있다 (ST-049) */}
+            {!draft && (
+              <Badge tone={LIFECYCLE_TONE[lifecycleState(study)]} className='px-2.5 py-1 font-semibold'>
+                {LIFECYCLE_LABEL[lifecycleState(study)]}
+              </Badge>
+            )}
             <span title={deadline}>
               <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
                 {/* 마감까지 남은 날은 상태의 일부다 — 날짜를 보려고 탭을 옮기게 하지 않는다 */}
@@ -467,7 +479,84 @@ export function StudyConsole({ study }: { study: Study }) {
                 미공개
               </Badge>
             )}
+            {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
+            {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
+              <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
+                {open ? '모집 즉시 마감' : '추가 모집 열기'}
+              </Button>
+            )}
           </div>
+          <Modal
+            open={recruitDialog === 'close'}
+            onClose={() => setRecruitDialog(null)}
+            title='모집 즉시 마감'
+            description={tx(study.title)}
+            footer={
+              <>
+                <Button variant='secondary' data-autofocus onClick={() => setRecruitDialog(null)}>
+                  취소
+                </Button>
+                <Button
+                  onClick={() => {
+                    setRecruitOverride({ open: false });
+                    setRecruitDialog(null);
+                  }}
+                >
+                  지금 마감
+                </Button>
+              </>
+            }
+          >
+            <p className='py-6 text-center type-body-sm text-fg-muted break-keep'>
+              사용자 사이트의 신청이 바로 닫히고 모집 마감일이 지금으로 바뀝니다. 다시 받으려면 「추가 모집 열기」를 누르세요.
+            </p>
+          </Modal>
+          <Modal
+            open={recruitDialog === 'reopen'}
+            onClose={() => setRecruitDialog(null)}
+            title='추가 모집 열기'
+            description={tx(study.title)}
+            footer={
+              <>
+                <Button variant='secondary' onClick={() => setRecruitDialog(null)}>
+                  취소
+                </Button>
+                <Button
+                  disabled={!reopenDeadline}
+                  onClick={() => {
+                    setRecruitOverride({ open: true, deadline: reopenDeadline });
+                    setRecruitDialog(null);
+                  }}
+                >
+                  모집 열기
+                </Button>
+              </>
+            }
+          >
+            <div className='flex flex-col gap-4 py-4'>
+              <p className='type-body-sm text-fg-muted break-keep'>
+                새 모집 회차(2차 모집)를 엽니다. 진행 중이어도 신청을 받고, 신청서와 질문은 지금 것을 그대로 씁니다. 정원은 이미 참여 중인 크루를 포함한 기수 전체 정원입니다.
+              </p>
+              <DatePicker
+                id='reopen-deadline'
+                label='모집 마감일'
+                required
+                value={reopenDeadline}
+                onChange={setReopenDeadline}
+                helper='진행 종료일보다 앞이어야 합니다.'
+              />
+              <Input
+                id='reopen-capacity'
+                label='정원'
+                type='number'
+                min={1}
+                inputMode='numeric'
+                value={reopenCapacity}
+                onChange={(e) => setReopenCapacity(e.target.value)}
+                helper='비우면 제한 없음. 지금 참여 인원보다 커야 합니다.'
+              />
+            </div>
+          </Modal>
           {/* 사이트 공개 스위치 — 상세에서도 켜고 끈다. 제한 사유는 조작할 때 알린다 */}
           <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
             <Switch
@@ -514,7 +603,7 @@ export function StudyConsole({ study }: { study: Study }) {
           </p>
           <p className='mt-1.5 type-body-sm text-fg-muted'>
             {publishConfirm
-              ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「개설」이 되어 사용자 사이트에 노출됩니다.'
+              ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
               : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
           </p>
         </div>

@@ -15,7 +15,9 @@ export function recruitmentDeadlineAt(study: Study): string | undefined {
 
 /** 전 지역에서 동일한 순간에 닫힌다. 서버가 이미 닫은 모집은 다시 열지 않는다. */
 export function recruitState(study: Study, now = Date.now()): RecruitState {
-  if (study.status !== 'recruiting' || study.recruitment?.status === 'closed') return 'closed';
+  // 모집과 진행은 따로다 — 진행 중이어도 추가 모집(canApply)이면 신청을 받는다 (ST-049)
+  if (study.status === 'closed' || study.status === 'upcoming' || study.recruitment?.status === 'closed') return 'closed';
+  if (study.status === 'ongoing' && study.canApply !== true) return 'closed';
   const at = recruitmentDeadlineAt(study);
   return at && now >= Date.parse(at) ? 'closed' : 'apply';
 }

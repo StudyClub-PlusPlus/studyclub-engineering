@@ -46,26 +46,46 @@ class StudyListJpqlDao implements StudyListDao {
                     + "com.studyclub.domain.participant.ParticipantRole.MEMBER,"
                     + "com.studyclub.domain.participant.ParticipantRole.LEADER))";
 
-    /** 단계 등수 — 0 모집 중 · 1 진행 중 · 2 종료. {@link StudyPhase} 선언 순서와 같다. */
-    private static final String PHASE_RANK =
-            "CASE"
-                    + " WHEN s.status IN (com.studyclub.domain.study.StudyStatus.ENDED,"
+    /** 끝났다 — 운영자 종료 · 종료 또는 {@code END_AT} 경과. {@code Study#isEnded} 와 같다. */
+    private static final String ENDED =
+            "(s.status IN (com.studyclub.domain.study.StudyStatus.ENDED,"
                     + " com.studyclub.domain.study.StudyStatus.CLOSED)"
-                    + "   OR (s.endAt IS NOT NULL AND s.endAt <= :now) THEN 2"
-                    + " WHEN s.startAt IS NOT NULL AND s.startAt <= :now THEN 1"
-                    + " WHEN ("
+                    + " OR (s.endAt IS NOT NULL AND s.endAt <= :now))";
+
+    /** 시작했다 — {@code START_AT} 경과. */
+    private static final String STARTED = "(s.startAt IS NOT NULL AND s.startAt <= :now)";
+
+    /**
+     * 모집 중 — 마감 전이고 정원이 남았다. 끝나지 않았는지는 보지 않으니 {@link #ENDED} 와 함께 쓴다. 진행 중에도 참일 수 있다. {@code
+     * Study#recruitStatus} 와 같다.
+     */
+    private static final String RECRUITING =
+            "(("
                     + CURRENT_DEADLINE
                     + " IS NULL OR "
                     + CURRENT_DEADLINE
                     + " > :now)"
-                    + "   AND ("
+                    + " AND ("
                     + CURRENT_CAPACITY
                     + " IS NULL OR "
                     + CURRENT_CREW_COUNT
                     + " < "
                     + CURRENT_CAPACITY
-                    + ") THEN 0"
-                    + " ELSE 2 END";
+                    + "))";
+
+    /** 단계 등수 — 0 모집 중 · 1 시작 예정 · 2 진행 중 · 3 종료. {@link StudyPhase} 선언 순서와 같다. */
+    private static final String PHASE_RANK =
+            "CASE"
+                    + " WHEN "
+                    + ENDED
+                    + " THEN 3"
+                    + " WHEN "
+                    + STARTED
+                    + " THEN 2"
+                    + " WHEN "
+                    + RECRUITING
+                    + " THEN 0"
+                    + " ELSE 1 END";
 
     /**
      * 모집 시간대 필터 — {@code RecruitmentTimeZones#matches} 와 같은 규칙. 모집 회차가 없거나 최신 회차가 {@code selected}
@@ -88,7 +108,7 @@ class StudyListJpqlDao implements StudyListDao {
     private static final String VISIBLE =
             "s.status <> com.studyclub.domain.study.StudyStatus.DRAFT";
 
-    /** 모집 중 → 진행 중 → 종료, 같은 단계에서는 최근 등록 순. 사용자가 고르는 정렬은 없다. */
+    /** 모집 중 → 시작 예정 → 진행 중 → 종료, 같은 단계에서는 최근 등록 순. 사용자가 고르는 정렬은 없다. */
     private static final String ORDER_BY = " ORDER BY " + PHASE_RANK + " ASC, s.id DESC";
 
     @PersistenceContext private EntityManager em;
@@ -153,12 +173,14 @@ class StudyListJpqlDao implements StudyListDao {
             conditions.add(PHASE_RANK + " = :phaseRank");
             params.put("phaseRank", filter.phase().ordinal());
         }
-        // 종료 임박 — 지금 신청할 수 있는 스터디 중에서만 고른다
+        // 종료 임박 — 지금 신청할 수 있는 스터디 중에서만 고른다. 진행 중 추가 모집도 들어간다
         if (filter.recruitDeadlineBefore() != null) {
             conditions.add(
-                    "("
-                            + PHASE_RANK
-                            + " = 0 AND "
+                    "(NOT "
+                            + ENDED
+                            + " AND "
+                            + RECRUITING
+                            + " AND "
                             + CURRENT_DEADLINE
                             + " IS NOT NULL AND "
                             + CURRENT_DEADLINE

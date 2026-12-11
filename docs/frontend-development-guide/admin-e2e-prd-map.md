@@ -111,7 +111,7 @@
 
 [PRD](../../01-planning/stories/study-create/PRD.md) · [시나리오](../../frontend/apps/back-office-front/screen-catalog/features/prd/study-create.feature)
 
-**자동화 상태: 표시 상태 일부 실행 연결. 행동 전체는 예정.** 추가 전 부분 근거: e2e/specs/study-form.spec.ts (등록 창·날짜 역전 차단만)
+**자동화 상태: 표시 상태 일부 실행 연결. 행동 전체는 예정.** 추가 전 부분 근거: e2e/specs/study-form.spec.ts (등록 창·종료일과 모집 마감일 순서 차단만)
 
 **현재 추가된 실행 근거:** [study-list--create](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-list--create--desktop.png), [study-list--create-invalid](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-list--create-invalid--desktop.png). PC·모바일 전체 목록은 위 실행 카탈로그 표를 참고한다.
 

@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  closeRecruitment,
   closeStudy,
   clubPrograms,
   createStudy,
   deleteStudy,
   linkStudyDiscord,
   publishStudy,
+  reopenRecruitment,
   studyDetail,
   updateStudy,
 } from '@/features/studies/repository';
@@ -146,6 +148,22 @@ export function useCloseStudy(studyId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => closeStudy(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useCloseRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => closeRecruitment(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useReopenRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { recruitDeadline: string; capacity: number | null }) => reopenRecruitment(studyId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
   });
 }

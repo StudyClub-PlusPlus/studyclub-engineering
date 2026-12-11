@@ -115,7 +115,11 @@
 | 마감임박 (정원 80%↑ or D-3) | warning-bg | warning-fg | warning-fg |
 | 모집마감 | neutral-bg | neutral-fg | neutral-fg |
 | 진행중 | info-bg | info-fg | info-fg |
+| 진행중 · 추가 모집 | info-bg | info-fg | success-fg (모집중 dot) |
+| 시작 예정 (모집 마감 · 시작 전) | neutral-bg | neutral-fg | neutral-fg |
 | 종료 | neutral-bg | neutral-fg | neutral-fg |
+
+진행 중에 추가 모집을 받으면 배지 바탕은 진행중(info) 그대로 두고 dot 만 모집중 색으로 바꾼다 — 새 톤을 만들지 않는다. 시작 예정은 신청을 받지 않으므로 모집마감과 같은 톤이다 (2026-12-11, ZAPP #147). 콘솔 상세 머리는 스터디 상태 배지와 모집 상태 배지를 나란히 두 개 보인다.
 
 **역할 (Role)**
 
@@ -480,7 +484,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 카드 전체가 링크다(stretched link). 헤더 높이를 고정해 목록의 카드 높이를 맞춘다.
 - 헤더 색·아이콘·라벨은 카테고리를 따라간다(같은 분야 = 같은 색). 공식 11개(`STUDY_CATEGORIES`)는
   `categoryMeta` 의 표에서 정해지고, 표에 없는 옛 자유입력 값만 키워드로 추정한다.
-- 상태 배지(모집중 D-N / 마감임박 / 상시 모집 / 진행중 / 모집 마감)는 목록·상세가 같은 함수로 만든다.
+- 상태 배지(모집중 D-N / 마감임박 / 상시 모집 / 진행중 / 진행중 · 추가 모집 / 모집 마감)는 목록·상세가 같은 함수로 만든다.
   모집 마감일은 배지와 겹치므로 본문에 따로 쓰지 않는다.
 
 ### 9-6. Attendance Table (출석부 · 구글시트 대체)

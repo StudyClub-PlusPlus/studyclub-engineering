@@ -88,7 +88,7 @@ export type AnalyticsEvent =
   // ── Study exploration ────────────────────────────────────────────────────────
   | {
       name: 'Study Filter Tab Changed';
-      props: { tab: 'all' | 'recruiting' | 'ongoing' | 'closed'; result_count: number; category: string };
+      props: { tab: 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed'; result_count: number; category: string };
     }
   | { name: 'Study Category Filtered'; props: { category: string; tab: string; result_count: number } }
   | { name: 'Study Searched'; props: { query_length: number; result_count: number; has_results: boolean } }
