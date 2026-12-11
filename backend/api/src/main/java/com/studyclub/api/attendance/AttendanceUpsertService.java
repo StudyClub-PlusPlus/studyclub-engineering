@@ -9,6 +9,7 @@ import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
@@ -334,16 +335,35 @@ public class AttendanceUpsertService {
         if (meetings.size() != meetingIds.size()) {
             throw meetingNotInStudy();
         }
+        // 킥오프는 스터디에 하나인 킥오프 반의 회차다 — 크루는 그 반에 없으므로, 어느 반의 출석부에서든 그 반 크루의 킥오프 출석을 적는다
+        // (study-meeting 스펙 결정 11 「출석은 찍고 출석률에서 뺀다」)
+        Long kickoffGroupId =
+                studyGroupRepository
+                        .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                        .map(StudyGroup::getId)
+                        .orElse(null);
         boolean mixedOrWrongGroup =
-                meetings.stream().anyMatch(m -> !studyGroupId.equals(m.getStudyGroupId()));
+                meetings.stream()
+                        .anyMatch(
+                                m ->
+                                        !studyGroupId.equals(m.getStudyGroupId())
+                                                && !m.getStudyGroupId().equals(kickoffGroupId));
         if (mixedOrWrongGroup) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "회차가 서로 다른 분반이거나 studyGroupId와 일치하지 않습니다.");
         }
+        // 잠금 순서: 요청한 반의 회차 → 킥오프 반의 회차 (킥오프를 함께 적을 때만)
         Set<Long> lockedIds =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId).stream()
                         .map(StudyMeeting::getId)
                         .collect(Collectors.toSet());
+        if (kickoffGroupId != null
+                && !kickoffGroupId.equals(studyGroupId)
+                && meetings.stream().anyMatch(m -> kickoffGroupId.equals(m.getStudyGroupId()))) {
+            studyMeetingRepository.findByStudyGroupIdForUpdate(kickoffGroupId).stream()
+                    .map(StudyMeeting::getId)
+                    .forEach(lockedIds::add);
+        }
         if (!lockedIds.containsAll(meetingIds)) {
             throw meetingNotInStudy();
         }

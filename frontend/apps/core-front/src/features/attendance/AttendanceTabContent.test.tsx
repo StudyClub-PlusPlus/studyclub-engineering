@@ -69,4 +69,28 @@ describe('AttendanceTabContent', () => {
     expect(screen.getByRole('button', { name: '참여 중단' })).toBeDisabled();
     expect(screen.getByText('끝난 스터디에서는 참여 중단할 수 없습니다.')).toBeInTheDocument();
   });
+
+  it('킥오프 칸은 출석 API 의 type 으로 판정한다 — 회차 목록과 시각을 맞추지 않아도', () => {
+    const withKickoff: ApiAttendance = {
+      ...attendance,
+      meetings: [
+        { id: 500, scheduledAt: '2026-10-01T11:00:00Z', type: 'KICKOFF' },
+        { id: 501, scheduledAt: '2026-10-08T11:00:00Z', type: 'REGULAR' },
+      ],
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AttendanceTabContent
+          study={{ id: '7' } as Study}
+          groupId={31}
+          group={group}
+          attendanceData={withKickoff}
+          refetchAttendance={async () => undefined}
+          canEdit
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getAllByText('킥오프').length).toBeGreaterThan(0);
+  });
 });

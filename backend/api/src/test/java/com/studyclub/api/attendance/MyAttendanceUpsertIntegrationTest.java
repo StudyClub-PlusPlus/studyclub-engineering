@@ -164,6 +164,81 @@ class MyAttendanceUpsertIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 네비게이터는 자기 반 크루의 킥오프 출석을 적는다 — 킥오프 회차는 킥오프 반 소속이어도")
+    void navigatorCanUpsertKickoffAttendance() {
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoff =
+                studyMeetingRepo.save(
+                        new StudyMeeting(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(14, ChronoUnit.DAYS),
+                                null,
+                                null));
+        var body =
+                Map.of(
+                        "studyGroupId",
+                        group.getId(),
+                        "updates",
+                        List.of(
+                                Map.of(
+                                        "meetingId", kickoff.getId(),
+                                        "participantId", participantMember.getId(),
+                                        "status", "PRESENT"),
+                                Map.of(
+                                        "meetingId", meeting.getId(),
+                                        "participantId", participantMember.getId(),
+                                        "status", "LATE")));
+
+        var response = post(study.getId(), body, NAVIGATOR_ACCOUNT_ID);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        StudyAttendance saved =
+                studyAttendanceRepo.findAll().stream()
+                        .filter(a -> a.getStudyMeetingId().equals(kickoff.getId()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(AttendanceStatus.PRESENT);
+        assertThat(saved.getAccountId()).isEqualTo(MEMBER_ACCOUNT_ID);
+        // 출석 행의 반은 크루의 반이다 (회차의 반이 아니다)
+        assertThat(saved.getStudyGroupId()).isEqualTo(group.getId());
+    }
+
+    @Test
+    @DisplayName("실패 - 다른 일반 반의 회차는 여전히 적을 수 없다 — 400")
+    void otherRegularGroupMeetingRejected() {
+        StudyGroup other =
+                studyGroupRepo.save(
+                        new StudyGroup(
+                                study.getId(),
+                                "B반",
+                                Instant.now().minus(21, ChronoUnit.DAYS),
+                                "Asia/Seoul",
+                                10));
+        StudyMeeting otherMeeting =
+                studyMeetingRepo.save(
+                        new StudyMeeting(
+                                other.getId(),
+                                Instant.now().minus(5, ChronoUnit.DAYS),
+                                null,
+                                null));
+        var body =
+                Map.of(
+                        "studyGroupId",
+                        group.getId(),
+                        "updates",
+                        List.of(
+                                Map.of(
+                                        "meetingId", otherMeeting.getId(),
+                                        "participantId", participantMember.getId(),
+                                        "status", "PRESENT")));
+
+        var response = post(study.getId(), body, NAVIGATOR_ACCOUNT_ID);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(studyAttendanceRepo.findAll()).isEmpty();
+    }
+
+    @Test
     @DisplayName("실패 - 분반 MEMBER는 출석을 수정할 수 없다 — 403")
     void memberCannotUpsert() {
         var body =

@@ -23,7 +23,7 @@ class StudyGroupDeletability {
 
     /** 지우지 못하는 이유. 검사 순서대로 — 앞의 것이 걸리면 뒤는 세지 않는다. */
     enum Blocker {
-        /** 기본 반(그 스터디에서 처음 만든 반) — 신청자가 들어가는 반이다. */
+        /** 기본 반(그 스터디에서 처음 만든 일반 반) — 신청자가 들어가는 반이다. */
         DEFAULT_GROUP,
         /** 탈퇴 밖의 명부 행이 있다. */
         ROSTER,
@@ -41,7 +41,7 @@ class StudyGroupDeletability {
         this.studyAttendanceRepository = studyAttendanceRepository;
     }
 
-    /** 지우지 못하는 이유. 지울 수 있으면 empty. {@code defaultGroupId} 는 그 스터디의 첫 반(ID 최소). */
+    /** 지우지 못하는 이유. 지울 수 있으면 empty. {@code defaultGroupId} 는 그 스터디의 첫 일반 반. */
     Optional<Blocker> blocker(Long groupId, Long defaultGroupId) {
         if (groupId.equals(defaultGroupId)) {
             return Optional.of(Blocker.DEFAULT_GROUP);

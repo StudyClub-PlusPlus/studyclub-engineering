@@ -97,9 +97,12 @@ public class AdminStudyParticipantQueryService {
                                         new BusinessException(
                                                 ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
 
-        // 만든 순서 — 첫 반이 기본 반이다 (findFirstByStudyIdOrderByIdAsc 와 같은 기준)
+        // 킥오프 반(GROUP_TYPE = KICKOFF)은 크루를 배정하는 반이 아니라 명부에서 뺀다.
+        // 만든 순서 — 일반 반 중 첫 반이 기본 반이다 (반 삭제의 findFirstByStudyIdAndGroupTypeOrderByIdAsc(REGULAR) 와
+        // 같은 기준)
         List<StudyGroup> groups =
                 studyGroupRepository.findByStudyId(studyId).stream()
+                        .filter(g -> !g.isKickoff())
                         .sorted(Comparator.comparing(StudyGroup::getId))
                         .toList();
         Long defaultGroupId = groups.isEmpty() ? null : groups.getFirst().getId();
