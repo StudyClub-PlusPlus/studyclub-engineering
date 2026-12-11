@@ -137,7 +137,8 @@ export const joinedScheduleScreenStates: ScreenStateDef[] = [
   },
 
   // ─── 클럽 기수 (얼리버드 9월 · WeeklyX 9월) ─────────────────────────────────
-  // 오늘은 9/16(KST) — 진행 중인 기수의 「오늘」과 그 뒤 잠긴 칸이 함께 보인다
+  // 오늘은 9/16(KST) — 진행 중인 기수의 「오늘」과 그 뒤 칸(캡틴은 휴가만 미리 넣는다)이 함께 보인다.
+  // 신청 답 열 머리는 그 기수 신청 폼의 「출석부 표시」 질문 제목(목 폼의 「목표 시간」)
   {
     id: 'my-joined-club--crew',
     prdScenarios: [
@@ -161,7 +162,8 @@ export const joinedScheduleScreenStates: ScreenStateDef[] = [
     assertions: {
       visible: ['h2:has-text("출석")', 'button[aria-label="이전 달"]'],
       hidden: ['select[aria-label="바꿀 기록"]', 'button:has-text("백오피스 출석부")'],
-      text: { section: '캡틴' },
+      // 신청 답 열 머리는 「출석부 표시」 질문 제목 — 휴대폰에서는 열을 숨겨 글자로만 본다
+      text: { section: '캡틴', thead: '목표 시간' },
     },
     screenshot: { fullPage: true },
   },

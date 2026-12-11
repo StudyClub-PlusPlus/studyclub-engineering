@@ -3,7 +3,8 @@ import type { Recipe, ScreenStateDef, ScreenStep } from '../../types';
 
 /**
  * ST-043 클럽 출석부 — 스터디 상세(클럽 기수) › 출석 탭의 날짜 판.
- * 얼리버드 10월 기수(40)와 9월 기수(39). 오늘은 10/16(KST) — 판에 「오늘」과 그 뒤 잠긴 칸이 함께 보인다.
+ * 얼리버드 10월 기수(40)와 9월 기수(39). 오늘은 10/16(KST) — 판에 「오늘」과 그 뒤 칸(미리 낸 휴가만)이 함께 보인다.
+ * 신청 답 열 머리는 신청 폼에서 「출석부 표시」를 고른 질문 제목(「목표 시간」)이다.
  */
 const NOW = '2026-10-16T03:00:00Z';
 const PROGRAM_ID = 7;
@@ -36,6 +37,8 @@ const CYCLE = [
   null,
 ] as const;
 const TODAY = '2026-10-16';
+/** 오늘 뒤 미리 낸 휴가 — 새벽세시 10/20 */
+const ADVANCE_VACATION = { member: 0, day: '2026-10-20' };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** 그 날 0시(KST) = 전날 15:00Z */
@@ -52,8 +55,10 @@ function roster(studyId: number, month: string) {
     const leftOn = i === LEFT ? `${month}-10` : null;
     const attendances = meetings
       .filter((mt) => mt.date <= TODAY && !(leftOn && mt.date > leftOn))
-      .map((mt, d) => ({ meetingId: mt.id, status: CYCLE[(d * 3 + i * 7) % CYCLE.length] }))
+      .map((mt, d) => ({ meetingId: mt.id, status: CYCLE[(d * 3 + i * 7) % CYCLE.length] as string | null }))
       .filter((a) => a.status !== null);
+    const advance = meetings.find((mt) => mt.date === ADVANCE_VACATION.day);
+    if (advance && i === ADVANCE_VACATION.member) attendances.push({ meetingId: advance.id, status: 'EXCUSED' });
     let s = 0;
     let t = 0;
     for (const a of attendances) {
@@ -67,7 +72,7 @@ function roster(studyId: number, month: string) {
       participantId: studyId * 10 + i + 1,
       displayName,
       discordNickname: null,
-      rosterAnswer,
+      rosterAnswers: [rosterAnswer],
       participantRole: 'MEMBER',
       captain: false,
       participantStatus: leftOn ? 'WITHDRAWN' : 'ACTIVE',
@@ -133,7 +138,17 @@ const api: NonNullable<Recipe['api']> = [
           startAt: midnight(`${month}-01`),
         },
       },
-      { path: `${base}/application-form`, json: { ...form, studyId } },
+      {
+        path: `${base}/application-form`,
+        json: {
+          ...form,
+          studyId,
+          questions: [
+            ...form.questions,
+            { id: 'goal', label: '목표 시간', type: 'TEXT', required: true, showInRoster: true },
+          ],
+        },
+      },
       { path: `${base}/attendances/summary`, json: { attendanceRate: roster(studyId, month).study.avgAttendanceRate } },
       { path: `${base}/participants`, json: participants(studyId) },
       { path: `${base}/attendances`, json: roster(studyId, month) },
@@ -172,9 +187,14 @@ export const prdClubAttendanceStates: ScreenStateDef[] = [
     '클럽 출석부 — 멤버 × 그 달 날짜 판',
     [],
     {
-      visible: ['h2:has-text("출석")', 'select[aria-label="바꿀 날짜"]', 'button[aria-label="다음 달"]'],
+      visible: [
+        'h2:has-text("출석")',
+        'select[aria-label="바꿀 날짜"]',
+        'button[aria-label="다음 달"]',
+      ],
       hidden: ['button:has-text("일정")'],
-      text: { body: '2026년 10월' },
+      // 신청 답 열 머리는 「출석부 표시」 질문 제목 — 휴대폰에서는 열을 숨겨 글자로만 본다
+      text: { body: '2026년 10월', thead: '목표 시간' },
     },
     ['desktop', 'mobile'],
   ),
@@ -184,6 +204,19 @@ export const prdClubAttendanceStates: ScreenStateDef[] = [
     '클럽 출석부 — 칸을 고쳐 저장 전 · 달 넘기기 잠김',
     [click('button[aria-label="새벽세시 10/4(일) 기록 없음"]'), click('label:has-text("모닝커피 선택")')],
     { disabled: ['button[aria-label="이전 달"]'], text: { body: '저장 안 한 칸 1' } },
+  ),
+  state(
+    'study-detail--club-attendance-advance-vacation',
+    ['BO-ST-043-S05'],
+    '클럽 출석부 — 오늘 뒤 칸은 휴가만 미리 넣기',
+    [click('button[aria-label="모닝커피 10/18(일) 기록 없음"]')],
+    {
+      visible: [
+        'button[aria-label="모닝커피 10/18(일) 휴가 · 저장되지 않음"]',
+        'button[aria-label="새벽세시 10/20(화) 휴가"]',
+      ],
+      text: { body: '저장 안 한 칸 1' },
+    },
   ),
   state(
     'study-detail--club-attendance-help',
