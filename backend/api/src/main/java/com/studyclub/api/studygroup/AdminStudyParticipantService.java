@@ -149,8 +149,18 @@ public class AdminStudyParticipantService {
             Map<Long, StudyGroup> lockedGroups) {
         for (var c : changes) {
             Long groupId = c.groupId();
-            if (groupId == null || lockedGroups.containsKey(groupId)) {
+            if (groupId == null) {
                 continue;
+            }
+            StudyGroup target = lockedGroups.get(groupId);
+            if (target != null && !target.isKickoff()) {
+                continue;
+            }
+            // 킥오프 반은 크루를 배정하는 반이 아니다 — 반 수정 · 삭제 · 참여 명단처럼 없는 반으로 다룬다
+            if (target != null) {
+                throw new BusinessException(
+                        ErrorCode.NOT_FOUND,
+                        "participantId " + c.participantId() + ": 반을 찾을 수 없습니다.");
             }
             if (studyGroupRepository.existsById(groupId)) {
                 throw new BusinessException(

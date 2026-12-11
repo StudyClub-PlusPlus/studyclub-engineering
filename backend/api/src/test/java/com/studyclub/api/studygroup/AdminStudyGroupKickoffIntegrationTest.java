@@ -88,7 +88,10 @@ class AdminStudyGroupKickoffIntegrationTest {
         Long studyId =
                 createStudy(Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS));
         Long kickoffGroupId =
-                studyGroupRepo.findByStudyIdAndGroupType(studyId, GroupType.KICKOFF).orElseThrow().getId();
+                studyGroupRepo
+                        .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                        .orElseThrow()
+                        .getId();
 
         Instant moved = Instant.now().plus(5, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
         patch(studyId, Map.of("kickoffAt", moved.toString()), ADMIN_ID);

@@ -6,7 +6,8 @@ export type ApiAttendance = {
     totalMeetings: number;
     avgAttendanceRate: number | null;
   };
-  meetings: Array<{ id: number; scheduledAt: string }>;
+  /** `type` — 킥오프 반 소속 회차면 KICKOFF (출석률에서 뺀다). 옛 서버는 안 내린다 */
+  meetings: Array<{ id: number; scheduledAt: string; type?: 'KICKOFF' | 'REGULAR' }>;
   participants: Array<{
     participantId: number;
     displayName: string;

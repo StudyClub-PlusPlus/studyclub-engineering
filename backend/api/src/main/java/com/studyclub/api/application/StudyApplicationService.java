@@ -21,6 +21,7 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantJoined;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
@@ -244,11 +245,12 @@ public class StudyApplicationService {
                                                 accountId, studyId, defaultGroupId(studyId), now)));
     }
 
+    // 기본 반은 처음 만든 일반 반이다 — 킥오프 반에는 신청자를 넣지 않는다 (반 삭제 · 참여 명단과 같은 기준).
     // 기본 반이 없는 스터디(기본 반을 만들기 전에 등록된 것)는 첫 신청 때 만든다.
     // 모집 회차 행을 잠근 뒤라 같은 스터디의 첫 신청 둘이 기본 반을 두 개 만들지 않는다
     private Long defaultGroupId(Long studyId) {
         return studyGroupRepository
-                .findFirstByStudyIdOrderByIdAsc(studyId)
+                .findFirstByStudyIdAndGroupTypeOrderByIdAsc(studyId, GroupType.REGULAR)
                 .orElseGet(() -> studyGroupRepository.save(StudyGroup.defaultOf(studyId)))
                 .getId();
     }

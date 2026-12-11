@@ -19,7 +19,7 @@ import { addApplication, getApplication, getDiscordNickname, getRegion, setDisco
 import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type MemberRegion } from '@studyclub/types';
-import { Button, Checkbox, Modal } from '@studyclub/ui';
+import { Button, Checkbox, cx, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
 import { CalendarClock } from 'lucide-react';
 
@@ -47,6 +47,14 @@ import { kindRules } from '@/proto/lib/study-kind';
  */
 function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
   const zone = useDisplayTimeZone();
+  // 설명은 목록·상세에서 이미 읽고 들어온 내용이다. 접었을 때는 **첫 문단**만 둔다 —
+  // 빈 줄에서 끊으면 문장이 끝난 자리에서 멈춰, 「모두 보기」가 그 줄 오른쪽에 앉는다.
+  // 첫 문단이 길면 세 줄에서 자른다. 문구는 공지 이력(NoticeHistory)과 같게 맞춘다.
+  const [openDescription, setOpenDescription] = useState(false);
+  const description = study.description ? t(study.description, locale) : '';
+  const firstBlock = description.split(/\n\s*\n/)[0]?.trimEnd() ?? '';
+  const long = firstBlock !== description.trimEnd() || firstBlock.length > 120;
+  const shownDescription = openDescription || !long ? description : firstBlock;
   const cats = categoriesOf(study);
   const deadline = recruitmentDeadlineLabel(study, zone);
   const schedule = study.schedule ? t(study.schedule, locale) : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
@@ -81,12 +89,38 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
             <dd className='text-fg-secondary'>{deadlineLabel}</dd>
           </div>
         </dl>
-        {study.description && (
+        {description && (
           <div className='mt-4 border-t border-border pt-4'>
             <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
-            <p className='mt-2 whitespace-pre-line type-body-sm text-fg-secondary'>
-              {t(study.description, locale)}
-            </p>
+            {/* 접었을 때 「모두 보기」가 잘린 줄의 오른쪽 끝에 앉는다 — 줄을 따로 차지하지 않는다.
+                clamp 안에 넣으면 글과 함께 잘려서, 겹쳐 두고 왼쪽은 배경색으로 가린다 */}
+            <div className='relative mt-2'>
+              <p
+                className={cx(
+                  'whitespace-pre-line type-body-sm text-fg-secondary',
+                  long && !openDescription && 'line-clamp-3',
+                )}
+              >
+                {shownDescription}
+              </p>
+              {long && (
+                <button
+                  type='button' // ui-native: 글 흐름에 앉는 말. 버튼 상자가 생기면 문장이 끊긴다
+                  aria-expanded={openDescription}
+                  onClick={() => setOpenDescription((o) => !o)}
+                  className={cx(
+                    'type-label-sm text-brand-600 underline-offset-2 hover:underline',
+                    openDescription
+                      ? 'mt-1'
+                      : 'absolute bottom-0 right-0 bg-surface pl-6 [box-shadow:-1.5rem_0_0_0_var(--color-surface)]',
+                  )}
+                >
+                  {openDescription
+                    ? t({ ko: '접기', en: 'Show less' }, locale)
+                    : t({ ko: '모두 보기', en: 'Show all' }, locale)}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>
