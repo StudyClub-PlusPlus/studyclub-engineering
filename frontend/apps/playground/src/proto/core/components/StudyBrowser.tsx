@@ -1,19 +1,26 @@
 'use client';
 
 
-import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { Locale, Operator, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { recruitState } from '@core/lib/recruit';
 import { matchesRecruitmentZone, recruitmentLocationLabel, recruitmentZoneOptions } from '@core/lib/recruitment-timezones';
-import { Button, FilterChip, Segmented, TimeZonePicker } from '@studyclub/ui';
+import { Button, FilterChip, Pagination, Segmented, TimeZonePicker } from '@studyclub/ui';
 import { Search, X } from 'lucide-react';
 
 import { StudyFeedbackButton } from './StudyFeedbackButton';
 import { StudyListCard } from './StudyListCard';
 import { useRecruitmentStudies } from '@/proto/lib/recruitment-zone-store';
 import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
+
+/**
+ * 한 페이지에 보여줄 스터디 수 — 3열·2열 둘 다로 나누어떨어져야 마지막 줄이 비지 않는다.
+ * 12 = 3열 × 4줄 = 2열 × 6줄 (POL-0008 「긴 목록 나누기」).
+ */
+const STUDIES_PER_PAGE = 12;
 
 type RecruitmentFilter = 'all' | 'recruiting' | 'ongoing' | 'closed';
 type TimezoneFilter = string;
@@ -97,6 +104,8 @@ export function StudyBrowser({
   const studies = useRecruitmentStudies(sourceStudies);
   const clock = useRecruitmentClock(studies);
   const timezoneOptions = useMemo(() => recruitmentZoneOptions(studies, locale).map((zone) => ({ value: zone, label: recruitmentLocationLabel(zone, locale) })), [studies, locale]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [recruitment, setRecruitment] = useState<RecruitmentFilter>('all');
@@ -168,6 +177,30 @@ export function StudyBrowser({
     const list = recruitment === 'all' ? base : base.filter((s) => statusOf(s, clock) === recruitment);
     return [...list].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   }, [base, recruitment, clock]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / STUDIES_PER_PAGE));
+  const askedPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const page = Math.min(askedPage, totalPages);
+  const shown = filtered.slice((page - 1) * STUDIES_PER_PAGE, page * STUDIES_PER_PAGE);
+
+  // 페이지 번호는 주소에 둔다 — 상세를 보고 뒤로 왔을 때 보던 페이지가 그대로여야 한다 (POL-0008).
+  const goPage = useCallback(
+    (next: number) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next <= 1) params.delete('page');
+      else params.set('page', String(next));
+      const qs = params.toString();
+      router.replace(qs ? `?${qs}` : '?', { scroll: false });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [router, searchParams],
+  );
+
+  // 거르면 1페이지로 돌아간다 — 3페이지를 보던 중에 거르면 그 페이지가 없을 수 있다 (POL-0008).
+  // 주소에 적힌 값으로 견준다. 깎은 값으로 견주면 늘 같아서 주소가 그대로 남는다.
+  useEffect(() => {
+    if (askedPage > totalPages) goPage(1);
+  }, [askedPage, totalPages, goPage]);
 
   return (
     <div>
@@ -252,16 +285,19 @@ export function StudyBrowser({
 
       {/* Grid */}
       {filtered.length > 0 ? (
-        <div data-anno='5' className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3'>
-          {filtered.map((s) => (
-            <StudyListCard
-              key={s.id}
-              study={s}
-              locale={locale}
-              lead={s.lead ? leads[s.lead] : undefined}
-            />
-          ))}
-        </div>
+        <>
+          <div data-anno='5' className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3'>
+            {shown.map((s) => (
+              <StudyListCard
+                key={s.id}
+                study={s}
+                locale={locale}
+                lead={s.lead ? leads[s.lead] : undefined}
+              />
+            ))}
+          </div>
+          <Pagination data-anno='8' className='mt-8' page={page} total={totalPages} onChange={goPage} />
+        </>
       ) : hasQuery ? (
         /* 검색 결과 없음 — PRD §2 상태별 화면 empty */
         <div data-anno='6' className='flex min-h-[240px] flex-col items-center justify-center gap-4 text-center'>
