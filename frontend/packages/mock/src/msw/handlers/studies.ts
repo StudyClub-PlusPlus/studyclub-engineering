@@ -224,6 +224,15 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
         response: ({ params, request }: MockResolveContext) => {
           const detail = findApiStudyDetail(Number(params.id));
           if (!detail) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
+          // 클럽 기수는 사용자 사이트와 같은 폼 — 출석 판 신청 답 열 머리가 되는 「출석부 표시」 질문이 들어 있다
+          const clubForm = findApiApplicationForm(detail.id);
+          if (clubForm?.questions.some((q) => q.showInRoster))
+            return {
+              studyId: detail.id,
+              title: detail.title,
+              description: detail.oneLineSummary,
+              questions: clubForm.questions,
+            };
           return {
             studyId: detail.id,
             title: detail.title,

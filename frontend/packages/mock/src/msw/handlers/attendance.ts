@@ -220,7 +220,7 @@ function responseFor({
 type SaveBody = {
   updates?: Array<{ meetingId: number; participantId: number; status: string | null }>;
   withdrawals?: number[];
-  reinstatements?: number[];
+  undoWithdrawals?: number[];
 };
 
 /** 출석 저장 — 사용자 사이트(네비게이터)와 백오피스 · 캡틴이 같은 기록을 고친다. */
