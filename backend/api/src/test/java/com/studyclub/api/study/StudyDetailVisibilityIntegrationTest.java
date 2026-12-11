@@ -203,7 +203,15 @@ class StudyDetailVisibilityIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(tokenFor(ADMIN_ID));
         Map<String, Object> body =
-                Map.of("title", title, "oneLineSummary", "소개", "category", "DATA");
+                Map.of(
+                        "title",
+                        title,
+                        "oneLineSummary",
+                        "소개",
+                        "category",
+                        "DATA",
+                        "studyKind",
+                        "CLUB");
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);

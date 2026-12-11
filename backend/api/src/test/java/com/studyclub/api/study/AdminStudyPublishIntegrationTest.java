@@ -120,6 +120,26 @@ class AdminStudyPublishIntegrationTest {
         assertThat(response.getBody()).containsEntry("errorCode", "APPLICATION_FORM_REQUIRED");
     }
 
+    @Test
+    @DisplayName("실패(publish) - 종료일이 지난 DRAFT 는 409 CONFLICT, DRAFT 그대로 — 공개하면 바로 끝나 명부가 완료로 바뀐다")
+    void publish_endAtPassed() {
+        Long studyId = createStudy("종료일 지난 공개");
+        setApplicationFormJson(
+                studyId, "{\"questions\":[{\"id\":\"q1\",\"label\":\"intro\",\"type\":\"TEXT\"}]}");
+        setPeriod(
+                studyId,
+                Instant.now().minus(30, ChronoUnit.DAYS),
+                Instant.now().minus(1, ChronoUnit.MINUTES));
+
+        var response = postNoBody("/api/admin/studies/" + studyId + "/publish", ADMIN_ID);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorCode", "CONFLICT");
+        assertThat(studyRepository.findById(studyId).orElseThrow().getStatus())
+                .isEqualTo(StudyStatus.DRAFT);
+        assertThat(latestStartAt(studyId)).isNull();
+    }
+
     // ── unpublish 성공 ────────────────────────────────────────────────────────
 
     @Test
@@ -216,7 +236,11 @@ class AdminStudyPublishIntegrationTest {
                         "/api/admin/studies",
                         authenticated(
                                 ADMIN_ID,
-                                Map.of("title", title, "oneLineSummary", "소개", "category", "DATA")),
+                                Map.of(
+                                        "title", title,
+                                        "oneLineSummary", "소개",
+                                        "category", "DATA",
+                                        "studyKind", "CLUB")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

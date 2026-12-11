@@ -10,9 +10,9 @@ import java.time.Instant;
  *
  * <p>title·oneLineSummary·description·category·recruitDeadline·schedule 은 null 이면 바꾸지 않는다.
  *
- * <p>capacity·startAt·recruitmentTimeZones·discordChannelUrl·driveUrl 은 스펙상 {@code null} 이 "제한
- * 없음·미정으로 되돌림"이다. 그래서 "키를 안 보냄"과 "null 을 보냄"을 구분해야 하고, record 로는 둘이 같아진다. Jackson 은 JSON 에 키가 있을 때만
- * setter 를 부르므로 setter 가 {@code *Present} 표시를 남긴다.
+ * <p>capacity·startAt·endAt·recruitmentTimeZones·discordChannelUrl·driveUrl 은 스펙상 {@code null} 이
+ * "제한 없음·미정·끝나지 않음으로 되돌림"이다. 그래서 "키를 안 보냄"과 "null 을 보냄"을 구분해야 하고, record 로는 둘이 같아진다. Jackson 은 JSON
+ * 에 키가 있을 때만 setter 를 부르므로 setter 가 {@code *Present} 표시를 남긴다.
  */
 public class StudyUpdateRequest {
 
@@ -29,6 +29,11 @@ public class StudyUpdateRequest {
     private boolean capacityPresent;
     private StudyDateInput startAt;
     private boolean startAtPresent;
+
+    /** 종료일. 키가 있고 {@code null} 이면 끝나지 않음으로 되돌린다. 백오피스 수정에서만 받는다. */
+    private StudyDateInput endAt;
+
+    private boolean endAtPresent;
     private RecruitmentTimeZonesRequest recruitmentTimeZones;
     private boolean recruitmentTimeZonesPresent;
 
@@ -44,6 +49,14 @@ public class StudyUpdateRequest {
     private Long thumbnailFileId;
 
     private boolean thumbnailFileIdPresent;
+
+    /**
+     * 킥오프 일시. UTC Instant. STUDY 종류 스터디에서만 반영한다. 키가 있고 {@code null} 이면 킥오프 반의 회차를 그대로 두지 않고 거절한다 —
+     * 킥오프 일시는 한 번 정하면 null 로 되돌릴 수 없다. 백오피스 수정에서만 반영한다.
+     */
+    private Instant kickoffAt;
+
+    private boolean kickoffAtPresent;
 
     @JsonCreator
     public StudyUpdateRequest() {}
@@ -101,6 +114,14 @@ public class StudyUpdateRequest {
 
     public boolean startAtPresent() {
         return startAtPresent;
+    }
+
+    public StudyDateInput endAt() {
+        return endAt;
+    }
+
+    public boolean endAtPresent() {
+        return endAtPresent;
     }
 
     public RecruitmentTimeZonesRequest recruitmentTimeZones() {
@@ -161,6 +182,11 @@ public class StudyUpdateRequest {
         this.startAtPresent = true;
     }
 
+    public void setEndAt(StudyDateInput endAt) {
+        this.endAt = endAt;
+        this.endAtPresent = true;
+    }
+
     public void setRecruitmentTimeZones(RecruitmentTimeZonesRequest recruitmentTimeZones) {
         this.recruitmentTimeZones = recruitmentTimeZones;
         this.recruitmentTimeZonesPresent = true;
@@ -187,5 +213,18 @@ public class StudyUpdateRequest {
     public void setThumbnailFileId(Long thumbnailFileId) {
         this.thumbnailFileId = thumbnailFileId;
         this.thumbnailFileIdPresent = true;
+    }
+
+    public Instant kickoffAt() {
+        return kickoffAt;
+    }
+
+    public boolean kickoffAtPresent() {
+        return kickoffAtPresent;
+    }
+
+    public void setKickoffAt(Instant kickoffAt) {
+        this.kickoffAt = kickoffAt;
+        this.kickoffAtPresent = true;
     }
 }

@@ -212,13 +212,17 @@ class AdminAttendanceIntegrationTest {
     @Test
     @DisplayName("요약 성공 - 모든 반을 가중평균한다 (킥오프·휴가 제외, 하차 전 결석은 산입)")
     void summaryWeightsAcrossGroups() {
-        // A반: crew1 출석(setUp) · navA 휴가(분모 제외) · 킥오프 결석(출석률 제외)
+        // A반: crew1 출석(setUp) · navA 휴가(분모 제외) · 킥오프 반 결석(출석률 제외)
         saveAttendance(NAV_A_ID, groupA, meeting, AttendanceStatus.EXCUSED);
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
         StudyMeeting kickoffA =
                 studyMeetingRepo.save(
-                        StudyMeeting.kickoff(
-                                groupA.getId(), Instant.now().minus(14, ChronoUnit.DAYS)));
-        saveAttendance(CREW_1_ID, groupA, kickoffA, AttendanceStatus.ABSENT);
+                        new StudyMeeting(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(14, ChronoUnit.DAYS),
+                                null,
+                                null));
+        saveAttendance(CREW_1_ID, kickoffGroup, kickoffA, AttendanceStatus.ABSENT);
         // B반: crewB 지각 · navB 결석 후 하차 → 떠나기 전 결석은 그대로 센다
         StudyMeeting meetingB =
                 studyMeetingRepo.save(

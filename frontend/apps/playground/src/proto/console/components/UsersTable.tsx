@@ -1,13 +1,15 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DiscordCell } from '@console/components/DiscordCell';
-import { PageHeader, TableCard } from '@console/components/ui';
+import { RoleBadgeSelect } from '@console/components/RoleBadgeSelect';
+import { PageHeader } from '@console/components/ui';
 import { tx } from '@console/lib/l10n';
 import { maskEmail } from '@console/lib/mask';
 import {
-  ACCOUNT_ROLES,
   PERMISSIONS,
   PERMISSION_GROUPS,
   ROLES,
@@ -21,8 +23,9 @@ import {
 } from '@console/lib/roles';
 import { DORMANCY_DESCRIPTION } from '@console/lib/user-dormancy';
 import { consoleUsers, ownedOngoingStudies, studyTitleById, type ConsoleUser } from '@console/lib/users';
-import { Badge, IconButton, Input, Modal, Pagination, toast, type BadgeTone, Button, Segmented } from '@studyclub/ui';
-import { Check, ChevronDown, Eye, EyeOff, Info, Loader2, Minus, Search } from 'lucide-react';
+import { rememberUsersListSearch } from '@console/lib/users-list-return';
+import { IconButton, Input, Modal, Pagination, toast, Button, Segmented, TableCard } from '@studyclub/ui';
+import { Check, Eye, EyeOff, Info, Minus, Search } from 'lucide-react';
 
 /** 한 화면에 20명. 스크롤로 다 내리는 것보다 「몇 번째 장을 보고 있는가」가 남는 편이 낫다. */
 const PAGE_SIZE = 20;
@@ -60,140 +63,12 @@ function EmailCell({ email }: { email: string }) {
   );
 }
 
-/** 계정 권한 색. 캡틴과 크루를 색만으로 가르지 않으므로 이름도 함께 적는다. */
-const ROLE_TONE: Record<AccountRole, BadgeTone> = { captain: 'captain', crew: 'member' };
-
 const ROLE_FILTERS: { value: RoleFilter; label: string }[] = [
   { value: 'all', label: '전체' },
   ...ROLES.map((r) => ({ value: r.key as RoleFilter, label: r.label })),
 ];
 
-/**
- * 계정 권한 배지 — 누르면 그 자리에서 캡틴·크루를 고른다.
- *
- * 배지가 곧 버튼이다. 배지(현재 상태)와 셀렉트(바꾸는 자리)를 따로 두면 같은 것을 두 번 그리게
- * 된다. 메뉴는 `position: fixed` 로 띄운다 — 표가 가로 스크롤을 가지고 있어 안에 그리면 잘린다.
- *
- * **고를 수 있는 것은 둘뿐이다.** 네비게이터는 계정 권한이 아니라 스터디마다 서는 역할이라
- * 그 스터디의 크루 명단에서 정한다.
- */
-function RoleBadgeSelect({
-  role,
-  blocked,
-  saving,
-  onChange,
-}: {
-  role: AccountRole;
-  blocked: string | null;
-  /** 저장을 기다리는 중. 배지는 **지금 저장된 값** 그대로 두고 옆에서 돌기만 한다. */
-  saving: boolean;
-  onChange: (next: AccountRole) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function close() {
-      setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    // 스크롤하면 메뉴만 제자리에 남아 엉뚱한 줄 위에 뜬다. 그냥 닫는다.
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const badge = (
-    <Badge tone={ROLE_TONE[role]} dot className='whitespace-nowrap px-2.5 py-1 font-semibold'>
-      {ROLE_LABEL[role]}
-    </Badge>
-  );
-
-  if (blocked) {
-    return (
-      <span data-anno='role:1' title={blocked} className='inline-flex cursor-not-allowed opacity-70'>
-        {badge}
-      </span>
-    );
-  }
-
-  // 저장을 기다리는 동안에는 다시 고를 수 없다 — 두 번 눌러 두 번 저장되지 않게.
-  // 도는 것 하나면 된다 — 「변경 중」이라고 적으면 줄마다 글이 늘고 배지가 밀린다
-  if (saving) {
-    return (
-      <span data-anno='role:1' className='inline-flex items-center gap-1.5'>
-        {badge}
-        <Loader2 size={13} className='animate-spin text-fg-muted' aria-label='저장 중' />
-      </span>
-    );
-  }
-
-  return (
-    <>
-      <button
-        // ui-native: 역할 고르기 열기 — 역할 뱃지 모양의 고유 listbox 팝오버 단추
-        ref={buttonRef}
-        type='button'
-        data-anno='role:1'
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          const r = buttonRef.current?.getBoundingClientRect();
-          if (r) setPos({ top: r.bottom + 6, left: r.left });
-          setOpen((v) => !v);
-        }}
-        aria-haspopup='listbox'
-        aria-expanded={open}
-        className='inline-flex items-center gap-1 rounded-pill transition-opacity hover:opacity-80'
-      >
-        {badge}
-        <ChevronDown size={13} className='text-fg-muted' />
-      </button>
-
-      {open && pos && (
-        <div
-          role='listbox'
-          data-anno='role:2'
-          onMouseDown={(e) => e.stopPropagation()}
-          style={{ top: pos.top, left: pos.left }}
-          className='fixed z-50 rounded-card border border-border bg-surface p-1 shadow-lg'
-        >
-          {ACCOUNT_ROLES.map((r) => (
-            <button
-              // ui-native: 역할 목록의 한 줄 — listbox 팝오버의 option
-              key={r.key}
-              type='button'
-              role='option'
-              aria-selected={r.key === role}
-              // mousedown 으로 처리한다. 바깥 클릭 감지가 mousedown 에서 메뉴를 닫아 버리면
-              // 버튼이 사라져 click 이 영영 오지 않는다.
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onChange(r.key);
-                setOpen(false);
-              }}
-              className='flex w-full rounded-control p-1 hover:bg-surface-2'
-            >
-              <Badge tone={ROLE_TONE[r.key]} dot className='whitespace-nowrap px-2.5 py-1 font-semibold'>
-                {r.label}
-              </Badge>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
+const VALID_ROLES = new Set<RoleFilter>(ROLE_FILTERS.map((r) => r.value));
 
 /**
  * 역할별 기본 권한 — 제목 옆 ⓘ 로 연다.
@@ -269,12 +144,43 @@ function ScopeCell({ scope }: { scope: Scope }) {
 }
 
 export function UsersTable() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   // TODO(api): PATCH /api/users/{id}/role. 지금은 화면 상태로만 바뀐다.
   const [rows, setRows] = useState<ConsoleUser[]>(consoleUsers);
-  const [query, setQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const rawRole = searchParams.get('role') as RoleFilter | null;
+  const roleFilter: RoleFilter = rawRole && VALID_ROLES.has(rawRole) ? rawRole : 'all';
+  const urlQuery = searchParams.get('q') ?? '';
+  const rawPage = Number(searchParams.get('page') ?? '1');
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const [query, setQuery] = useState(urlQuery);
   const [matrixOpen, setMatrixOpen] = useState(false);
-  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setQuery(urlQuery);
+  }, [urlQuery]);
+
+  const updateUrl = useCallback(
+    (patch: { role?: RoleFilter; q?: string; page?: number }) => {
+      const nextRole = patch.role ?? roleFilter;
+      const nextQ = patch.q ?? query;
+      const nextPage = patch.page ?? page;
+      const params = new URLSearchParams();
+      if (nextRole !== 'all') params.set('role', nextRole);
+      if (nextQ.trim()) params.set('q', nextQ.trim());
+      if (nextPage > 1) params.set('page', String(nextPage));
+      const qs = params.toString();
+      rememberUsersListSearch(qs ? `?${qs}` : '');
+      router.replace(`/proto/console/users${qs ? `?${qs}` : ''}`, { scroll: false });
+    },
+    [page, query, roleFilter, router],
+  );
+
+  useEffect(() => {
+    const search = searchParams.toString();
+    rememberUsersListSearch(search ? `?${search}` : '');
+  }, [searchParams]);
   // 저장을 기다리는 줄. 그 줄의 배지는 잠기고 옆에서 하나가 돈다
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   // 바꾸는 함수가 **지금 값**을 읽어야 한다. 의존성에 넣으면 줄이 바뀔 때마다 함수가 새로 만들어진다
@@ -368,8 +274,7 @@ export function UsersTable() {
           options={ROLE_FILTERS}
           value={roleFilter}
           onChange={(value) => {
-            setRoleFilter(value);
-            setPage(1);
+            updateUrl({ role: value, page: 1 });
           }}
         />
         <Input
@@ -379,8 +284,9 @@ export function UsersTable() {
           leadingIcon={<Search size={15} />}
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(1);
+            const next = e.target.value;
+            setQuery(next);
+            updateUrl({ q: next, page: 1 });
           }}
           placeholder='이름 · 이메일 검색'
           className='w-56'
@@ -394,7 +300,7 @@ export function UsersTable() {
       </p>
 
       <div>
-        <TableCard anno='list:3'>
+        <TableCard data-anno='list:3'>
           <thead>
             <tr>
               <th className='w-[18%] whitespace-nowrap'>이름</th>
@@ -409,7 +315,12 @@ export function UsersTable() {
             {pageRows.map((m) => (
               <tr key={m.id}>
                 <td className='whitespace-nowrap font-semibold'>
-                  {m.name}
+                  <Link
+                    href={`/proto/console/users/${encodeURIComponent(m.id)}`}
+                    className='underline-offset-4 hover:text-brand hover:underline'
+                  >
+                    {m.name}
+                  </Link>
                   {m.status === 'dormant' && (
                     <span
                       className='ml-1.5 type-label-sm text-fg-muted'
@@ -426,6 +337,8 @@ export function UsersTable() {
                 <DiscordCell email={m.email} />
                 <td>
                   <RoleBadgeSelect
+                    annoTrigger='role:1'
+                    annoMenu='role:2'
                     role={m.account}
                     blocked={assignBlockReason({
                       isSelf: m.id === actorId,
@@ -456,7 +369,13 @@ export function UsersTable() {
         </TableCard>
       </div>
 
-      <Pagination data-anno='list:4' className='mt-4' page={current} total={pageCount} onChange={setPage} />
+      <Pagination
+        data-anno='list:4'
+        className='mt-4'
+        page={current}
+        total={pageCount}
+        onChange={(next) => updateUrl({ page: next })}
+      />
 
       {matrixOpen && <PermissionMatrixDialog onClose={() => setMatrixOpen(false)} />}
     </div>

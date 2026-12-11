@@ -48,8 +48,8 @@ public class AttendanceRateCalculator {
      * 이 회차가 그 참여자의 출석률을 셀 수 있는 회차인지 — 편입 뒤의 회차이고, 예정 시각이 상한을 넘지 않을 때. 실제 분모에는 이 중 체크된 회차만
      * 들어간다({@link #components}).
      *
-     * <p>상한은 ACTIVE/PAUSED/COMPLETED 면 지금(now), WITHDRAWN·DELETED(하차·회원 탈퇴)면 떠난 시각({@code
-     * leftAt})이다 — 하차 이후 회차까지 결석(0점)으로 깔면 "하차"와 "결석"이라는 서로 다른 사실이 같은 숫자로 섞인다. {@code leftAt} 이 없는
+     * <p>상한은 ACTIVE/COMPLETED 면 지금(now), WITHDRAWN·DELETED(하차·회원 탈퇴)면 떠난 시각({@code leftAt})이다 — 하차
+     * 이후 회차까지 결석(0점)으로 깔면 "하차"와 "결석"이라는 서로 다른 사실이 같은 숫자로 섞인다. {@code leftAt} 이 없는
      * WITHDRAWN·DELETED(떠난 시각을 모르는 과거 데이터)는 안전하게 전체를 제외한다 — 어디까지가 "떠나기 전"인지 알 수 없기
      * 때문이다(specs/user-leave/spec.md).
      */
@@ -57,11 +57,11 @@ public class AttendanceRateCalculator {
             StudyParticipant participant, StudyMeeting meeting, Instant now) {
         Instant upperBound =
                 switch (participant.getStatus()) {
-                    case ACTIVE, PAUSED, COMPLETED -> now;
+                    case ACTIVE, COMPLETED -> now;
                     case WITHDRAWN, DELETED -> participant.getLeftAt();
                 };
-        // 킥오프는 출석을 찍지만 출석률에 넣지 않는다 (specs/study-meeting/spec.md 결정 11)
-        if (upperBound == null || meeting.isKickoff()) {
+        // 킥오프 반의 회차는 출석률에 넣지 않는다 — 킥오프 반의 회차는 이 목록에 포함되지 않는다
+        if (upperBound == null) {
             return false;
         }
         return !meeting.getScheduledAt().isAfter(upperBound)

@@ -61,9 +61,14 @@ public class StudyListService {
                 studyRecruitmentRepository.findLatestByStudyIdIn(studyIds);
 
         // 정원을 차지하는 인원 — 명부 ACTIVE 중 정원 역할 (결정 D4-A, study-recruit-status/spec.md)
-        Map<Long, Long> crewCounts =
+        Map<Long, Long> capacityHolders =
                 studyParticipantRepository
                         .countCapacityHoldersByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)
+                        .stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+        Map<Long, Long> crewCounts =
+                studyParticipantRepository
+                        .countCrewByStudyIds(studyIds, ParticipantRole.CAPACITY_ROLES)
                         .stream()
                         .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
 
@@ -113,6 +118,7 @@ public class StudyListService {
                                                                                         + study
                                                                                                 .getProgramId()))
                                                         .getStudyKind(),
+                                                capacityHolders.getOrDefault(study.getId(), 0L),
                                                 crewCounts.getOrDefault(study.getId(), 0L),
                                                 deadlines.get(study.getId()),
                                                 capacities.get(study.getId()),

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Badge, Button, Checkbox, Input, Modal, Segmented, Textarea, cx, toast } from '@studyclub/ui';
+import { Badge, Button, Checkbox, Input, Modal, Textarea, cx, toast } from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
 import { noticeFormSchema, type NoticeFormValues } from '../form-schema';
@@ -17,11 +17,8 @@ import {
   limitNote,
   mentionedCount,
   pruneSelection,
-  statusCounts,
+  toggleAll,
   toggleOne,
-  toggleVisible,
-  visibleRecipients,
-  type StatusFilter,
 } from '../model';
 import { useSendNotice } from '../queries';
 import type { ApiNoticeCompose, NoticeChannel } from '@/features/study-notices/types';
@@ -60,7 +57,6 @@ export function NoticeComposer({
     const next = typeof value === 'function' ? value(new Set(getValues('participantIds'))) : value;
     setValue('participantIds', [...next], { shouldDirty: true, shouldValidate: true });
   };
-  const [filter, setFilter] = useState<StatusFilter>('ALL');
   const [confirming, setConfirming] = useState(false);
 
   // 다른 반으로 바뀌면 후보도 달라진다. 같은 반에서 다시 받은 값으로는 고른 사람을 지우지 않는다.
@@ -72,9 +68,6 @@ export function NoticeComposer({
   const { recipients, discord } = compose;
   // 다시 받은 명단에서 사라진 사람은 선택에서 뺀다. 모든 계산과 제출은 이 집합으로 한다
   const picked = useMemo(() => pruneSelection(selected, recipients), [selected, recipients]);
-  const counts = useMemo(() => statusCounts(recipients), [recipients]);
-  const visible = visibleRecipients(recipients, filter);
-  const visiblePicked = visible.filter((r) => picked.has(r.participantId)).length;
 
   const effective = effectiveChannels(channels, discord.available);
   const problems = draftProblems({ title, body, channels: effective, selectedCount: picked.size });
@@ -186,31 +179,21 @@ export function NoticeComposer({
           </p>
         </div>
 
-        <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
-          <Segmented<StatusFilter>
-            size='sm'
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'ALL', label: `전체 ${counts.ALL}` },
-              { value: 'ACTIVE', label: `참여 중 ${counts.ACTIVE}` },
-              { value: 'PAUSED', label: `쉬는 중 ${counts.PAUSED}` },
-            ]}
-          />
+        <div className='mt-4'>
           <Checkbox
-            label={`보이는 ${visible.length}명 모두 선택`}
-            checked={visible.length > 0 && visiblePicked === visible.length}
-            indeterminate={visiblePicked > 0 && visiblePicked < visible.length}
-            disabled={visible.length === 0}
-            onChange={(e) => setSelected((cur) => toggleVisible(cur, visible, e.target.checked))}
+            label={`${recipients.length}명 모두 선택`}
+            checked={recipients.length > 0 && picked.size === recipients.length}
+            indeterminate={picked.size > 0 && picked.size < recipients.length}
+            disabled={recipients.length === 0}
+            onChange={(e) => setSelected((cur) => toggleAll(cur, recipients, e.target.checked))}
           />
         </div>
 
         <ul className='mt-3 divide-y divide-border rounded-control border border-border'>
-          {visible.length === 0 && (
-            <li className='px-4 py-6 text-center type-body-sm text-fg-muted'>이 상태의 팀원이 없습니다.</li>
+          {recipients.length === 0 && (
+            <li className='px-4 py-6 text-center type-body-sm text-fg-muted'>공지를 받을 팀원이 없습니다.</li>
           )}
-          {visible.map((r) => (
+          {recipients.map((r) => (
             <li key={r.participantId} className='flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5'>
               <Checkbox
                 label={r.displayName}
@@ -219,7 +202,6 @@ export function NoticeComposer({
               />
               <span className='flex flex-wrap items-center gap-1.5'>
                 {r.participantRole === 'LEADER' && <Badge tone='navigator'>네비게이터</Badge>}
-                {r.participantStatus === 'PAUSED' && <Badge tone='neutral'>쉬는 중</Badge>}
                 {!r.discordLinked && <Badge tone='neutral'>디스코드 미연동</Badge>}
               </span>
             </li>

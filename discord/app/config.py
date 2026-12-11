@@ -1,7 +1,10 @@
 """Configuration loading.
 
-Every setting comes from the environment (populated from ``.env`` in
-development), so a deployment is fully described by its env vars.
+Every setting starts from the environment (populated from ``.env`` in
+development). The Discord ID settings in :data:`CONFIG_FIELDS` can then be
+changed at runtime with ``!config update``; those changes live in SQLite
+(``app/config_store.py``) and win over ``.env`` on later starts, so ``.env`` is
+their default rather than their source of truth.
 
 Every Discord ID setting -- guild, channels, roles -- is named
 ``DISCORD_CONFIG_*``. That prefix marks a value as safe to show, so it never
@@ -22,7 +25,9 @@ from typing import Mapping
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
+# Not frozen: ``!config update`` and ``!config reset`` set fields on the one
+# instance every command, loop, and route holds, so a change applies at once.
+@dataclass
 class Settings:
     # ``None`` when DISCORD_TOKEN is unset: the API still runs, the bot is skipped.
     discord_token: str | None = None
@@ -36,8 +41,7 @@ class Settings:
     # DISCORD_CONFIG_BOT_CHANNEL_ID: the one text channel the bot takes commands from.
     # Command usage is kept to a single channel because it is mostly moderators
     # calling them. ``None`` refuses every command everywhere -- a missing
-    # setting never means "any channel". Captured at startup, so changing it
-    # needs a restart.
+    # setting never means "any channel".
     command_channel_id: int | None = None
     # DISCORD_CONFIG_GUILD_ID: the one guild studies are created in.
     guild_id: int | None = None
@@ -69,10 +73,26 @@ class Settings:
     # ``None`` makes the attendance command refuse with a clear message rather
     # than posting to nowhere.
     backend_base_url: str | None = None
-    # The SQLite file holding study-name reservations. Relative to the working
+    # The SQLite file holding study-name reservations, voice channel activity,
+    # and the runtime DISCORD_CONFIG_* values. Relative to the working
     # directory, so /app/data in the container -- docker-compose.yml mounts a
     # volume there. If you change this, update that mount too.
     db_path: str = "data/discord.sqlite3"
+
+
+# The DISCORD_CONFIG_* settings ``!config`` may change at runtime, by the
+# ``Settings`` field each one sets. DISCORD_CONFIG_BOT_ID is not here: nothing in
+# the bot reads it.
+CONFIG_FIELDS: dict[str, str] = {
+    "DISCORD_CONFIG_BOT_CHANNEL_ID": "command_channel_id",
+    "DISCORD_CONFIG_GUILD_ID": "guild_id",
+    "DISCORD_CONFIG_CAPTAIN_ROLE_ID": "captain_role_id",
+    "DISCORD_CONFIG_NAVIGATOR_ROLE_ID": "navigator_role_id",
+    "DISCORD_CONFIG_ALERT_CHANNEL_ID": "alert_channel_id",
+    "DISCORD_CONFIG_ANNOUNCEMENT_CHANNEL_ID": "announcement_channel_id",
+    "DISCORD_CONFIG_BULLETIN_CHANNEL_ID": "bulletin_channel_id",
+    "DISCORD_CONFIG_ANCHOR_CHANNEL_ID": "anchor_channel_id",
+}
 
 
 def _parse_id(env: Mapping[str, str], name: str) -> int | None:
@@ -114,14 +134,16 @@ def load_settings(
 
     return Settings(
         discord_token=token or None,
-        command_channel_id=_parse_id(env, "DISCORD_CONFIG_BOT_CHANNEL_ID"),
-        guild_id=_parse_id(env, "DISCORD_CONFIG_GUILD_ID"),
-        captain_role_id=_parse_id(env, "DISCORD_CONFIG_CAPTAIN_ROLE_ID"),
-        navigator_role_id=_parse_id(env, "DISCORD_CONFIG_NAVIGATOR_ROLE_ID"),
-        alert_channel_id=_parse_id(env, "DISCORD_CONFIG_ALERT_CHANNEL_ID"),
-        announcement_channel_id=_parse_id(env, "DISCORD_CONFIG_ANNOUNCEMENT_CHANNEL_ID"),
-        bulletin_channel_id=_parse_id(env, "DISCORD_CONFIG_BULLETIN_CHANNEL_ID"),
-        anchor_channel_id=_parse_id(env, "DISCORD_CONFIG_ANCHOR_CHANNEL_ID"),
+        **{field: _parse_id(env, name) for name, field in CONFIG_FIELDS.items()},
         api_key=api_key or None,
         backend_base_url=backend_base_url or None,
     )
+
+
+def set_config(settings: Settings, name: str, value: str | None) -> None:
+    """Point the live ``settings`` at ``value`` for the DISCORD_CONFIG_* ``name``.
+
+    Parsed the same way as at startup, so a value that is not an ID is logged
+    and dropped rather than raised.
+    """
+    setattr(settings, CONFIG_FIELDS[name], _parse_id({name: value or ""}, name))

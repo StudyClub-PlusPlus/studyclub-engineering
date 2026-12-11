@@ -36,17 +36,14 @@ class StudyParticipantTest {
     }
 
     @Test
-    @DisplayName("참여 중단 - ACTIVE·PAUSED 는 WITHDRAWN 이 되고 true")
-    void withdrawActiveOrPaused() {
+    @DisplayName("참여 중단 - ACTIVE 는 WITHDRAWN 이 되고 true")
+    void withdrawActive() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
-        for (ParticipantStatus status :
-                new ParticipantStatus[] {ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED}) {
-            StudyParticipant participant = participantWith(status, null);
+        StudyParticipant participant = participantWith(ParticipantStatus.ACTIVE, null);
 
-            assertThat(participant.withdraw(now)).isTrue();
-            assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
-            assertThat(participant.getLeftAt()).isEqualTo(now);
-        }
+        assertThat(participant.withdraw(now)).isTrue();
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.WITHDRAWN);
+        assertThat(participant.getLeftAt()).isEqualTo(now);
     }
 
     @Test
@@ -73,6 +70,38 @@ class StudyParticipantTest {
                                     assertThat(e.errorCode())
                                             .isEqualTo(ErrorCode.PARTICIPANT_NOT_ACTIVE));
             assertThat(participant.getStatus()).isEqualTo(status);
+        }
+    }
+
+    @Test
+    @DisplayName("완료 - ACTIVE 는 COMPLETED 가 되고 true, leftAt 은 비워 둔다")
+    void completeActive() {
+        StudyParticipant participant = participantWith(ParticipantStatus.ACTIVE, null);
+
+        assertThat(participant.complete()).isTrue();
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
+        assertThat(participant.getLeftAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("완료 - WITHDRAWN · DELETED · COMPLETED 는 그대로 두고 false")
+    void completeLeavesOtherStatuses() {
+        Instant leftAt = Instant.parse("2026-03-01T00:00:00Z");
+        for (ParticipantStatus status :
+                new ParticipantStatus[] {
+                    ParticipantStatus.WITHDRAWN,
+                    ParticipantStatus.DELETED,
+                    ParticipantStatus.COMPLETED
+                }) {
+            Instant before =
+                    status == ParticipantStatus.WITHDRAWN || status == ParticipantStatus.DELETED
+                            ? leftAt
+                            : null;
+            StudyParticipant participant = participantWith(status, before);
+
+            assertThat(participant.complete()).as(status.name()).isFalse();
+            assertThat(participant.getStatus()).isEqualTo(status);
+            assertThat(participant.getLeftAt()).isEqualTo(before);
         }
     }
 

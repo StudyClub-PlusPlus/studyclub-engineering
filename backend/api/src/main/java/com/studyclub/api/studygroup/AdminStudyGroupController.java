@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,26 +58,14 @@ public class AdminStudyGroupController {
                             + " timezone 없이 startTime 만 보내면 400."
                             + " timezone: POL-0006 허용 값(Asia/Seoul · America/New_York · America/Vancouver"
                             + " · America/Los_Angeles), null 이면 미정(startTime 도 함께 지운다)으로 되돌린다."
-                            + " moveUpcomingMeetings: true 면 시작 전 회차도 같은 날짜의 새 시간대·시각으로 옮긴다(기본 false).")
+                            + " moveUpcomingMeetings: true 면 시작 전 회차도 같은 날짜의 새 시간대·시각으로 옮긴다(기본 false)."
+                            + " 끝난 스터디면 옮기지 않고 409 STUDY_ENDED, 옮긴 회차가 종료일과 같거나 뒤면 400"
+                            + " MEETING_AFTER_STUDY_END — 둘 다 반 수정까지 되돌린다.")
     @PatchMapping("/{groupId}")
     public StudyGroupUpdateResponse update(
             @PathVariable Long studyId,
             @PathVariable Long groupId,
             @Valid @RequestBody StudyGroupUpdateRequest request) {
         return adminStudyGroupService.update(studyId, groupId, request);
-    }
-
-    @Operation(
-            summary = "킥오프 정하기",
-            description =
-                    "ADMIN만 호출 가능. 반의 킥오프(0회차)를 만들거나 일자를 옮긴다. 1회차보다 앞, 다른 회차와 다른 날이어야 한다(400 · 409"
-                            + " MEETING_DATE_CONFLICT). 지난 시각도 받는다.")
-    @PutMapping("/{groupId}/kickoff")
-    public ResponseEntity<Void> setKickoff(
-            @PathVariable Long studyId,
-            @PathVariable Long groupId,
-            @Valid @RequestBody StudyGroupKickoffRequest request) {
-        adminStudyGroupService.setKickoff(studyId, groupId, request.scheduledAt());
-        return ResponseEntity.noContent().build();
     }
 }

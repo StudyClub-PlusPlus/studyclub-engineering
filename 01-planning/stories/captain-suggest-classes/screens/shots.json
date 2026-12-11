@@ -14,7 +14,7 @@
     {
       "story": "captain-suggest-classes",
       "name": "suggest-default",
-      "title": "편성안 — 「자동 (N개)」 · 「권장 N개」, 시각이 정해진 기본반을 후보로, 크루별 현지 시각",
+      "title": "편성안 — 추천 안으로 연다(다른 개수가 모두 밀리면 표는 한 줄). 시각이 정해진 기본반을 후보로, 크루별 현지 시각",
       "path": "/proto/console/studies/1",
       "viewport": "desktop",
       "click": [
@@ -24,8 +24,33 @@
     },
     {
       "story": "captain-suggest-classes",
+      "name": "suggest-compare",
+      "title": "반 개수 표의 「이 안으로」 — 그 개수의 편성안으로 바뀌고, 추천 안은 표에 남는다",
+      "path": "/proto/console/studies/3",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ],
+      "clickAfter": [
+        "이 안으로 · 1개"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-unscheduled-default",
+      "title": "기본반에 시각이 없을 때 — 주에서 가장 이른 반을 기본반이 맡고, 기본반 줄에서 요일 · 시각 · 반 시간대를 고친다",
+      "path": "/proto/console/studies/2",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
       "name": "suggest-warning",
-      "title": "반 개수를 직접 고르면 — 5명이 안 되는 반에 「5명 미만」, 가능 요일이 아닌 크루 표시",
+      "title": "다른 개수 칸에서 고르면 — 5명이 안 되는 반에 「5명 미만」, 가능 요일이 아닌 크루 표시",
       "path": "/proto/console/studies/1",
       "viewport": "desktop",
       "click": [
@@ -33,7 +58,7 @@
         "반 편성안 만들기"
       ],
       "select": {
-        "반 개수": "5"
+        "다른 반 개수": "5"
       }
     },
     {

@@ -282,22 +282,27 @@ class MeetingRetroIntegrationTest {
     }
 
     @Test
-    @DisplayName("회고_작성_실패_킥오프_회차_409_RETRO_NOT_OPEN")
-    void 회고_작성_실패_킥오프_회차_409() {
-        StudyMeeting kickoff =
+    @DisplayName("회고_작성_실패_킥오프_반_회차는_참여자가_없어_403")
+    void 회고_작성_실패_킥오프_반_회차_403() {
+        StudyGroup kickoffGroup = groupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoffMeeting =
                 meetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(30, ChronoUnit.DAYS)));
+                        new StudyMeeting(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(30, ChronoUnit.DAYS),
+                                Instant.now().minus(30, ChronoUnit.DAYS),
+                                Instant.now()
+                                        .minus(30, ChronoUnit.DAYS)
+                                        .plus(2, ChronoUnit.HOURS)));
 
         var response =
                 writeRetro(
                         study.getId(),
-                        kickoff.getId(),
+                        kickoffMeeting.getId(),
                         MEMBER_A_ID,
                         Map.of("good", "좋았어요", "improve", "개선점", "feeling", ""));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody().get("errorCode")).isEqualTo("RETRO_NOT_OPEN");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -724,32 +729,6 @@ class MeetingRetroIntegrationTest {
                         .orElseThrow();
 
         assertThat(ended.get("retroMine")).isEqualTo(true);
-    }
-
-    @Test
-    @DisplayName("retro_status_킥오프회차_null_필드")
-    @SuppressWarnings("unchecked")
-    void retro_status_킥오프회차_null_필드() {
-        StudyMeeting kickoff =
-                meetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(30, ChronoUnit.DAYS)));
-
-        var response = getRetroStatus(study.getId(), group.getId(), MEMBER_A_ID);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        List<Map<?, ?>> meetings = (List<Map<?, ?>>) response.getBody().get("meetings");
-
-        Map<?, ?> kickoffItem =
-                meetings.stream()
-                        .filter(m -> ((Number) m.get("meetingId")).longValue() == kickoff.getId())
-                        .findFirst()
-                        .orElseThrow();
-
-        assertThat(kickoffItem.get("meetingEndAt")).isNull();
-        assertThat(kickoffItem.get("retroDeadline")).isNull();
-        assertThat(kickoffItem.get("retroOpen")).isNull();
-        assertThat(kickoffItem.get("retroMine")).isNull();
     }
 
     @Test

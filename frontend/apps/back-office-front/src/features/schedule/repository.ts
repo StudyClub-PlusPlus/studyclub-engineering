@@ -7,7 +7,8 @@ import { http } from '@/lib/http';
 
 // 일정 탭의 서버 호출 (specs/study-meeting/spec.md). 화면 모양으로 바꾸는 것 · 캐시는 `api.ts` 가 한다.
 //
-// 모두 백오피스 API(`/api/admin/studies/{studyId}/groups/{groupId}/...`) — 캡틴이면 어느 스터디의 어느 반이든.
+// 대부분 백오피스 API(`/api/admin/studies/{studyId}/groups/{groupId}/...`) — 캡틴이면 어느 스터디의 어느 반이든.
+// 예외: `setKickoff` 는 반 없이 `/api/admin/studies/{studyId}` PATCH 로 보낸다 (스펙 「킥오프 정하기」).
 // 회차 쓰기 · 규칙은 사이트 API(`/api/studies/...`)와 같은 서버 규칙이고 권한만 다르다 (스펙 「백오피스 회차 쓰기 · 규칙」).
 //
 // 반 ID(`groupId`)는 참여 명단(`GET /api/admin/studies/{id}/participants`)의 `groups[].groupId` 다.
@@ -84,14 +85,14 @@ const scheduleRepository = {
     return http(`${adminGroup(studyId, groupId)}/meetings`, apiGroupMeetingsSchema, { signal });
   },
   /**
-   * 킥오프를 정하거나 옮긴다 — 없으면 만들고 있으면 시각만 바꾼다. 204.
-   * 1회차 날이나 그 뒤면 400, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT` — 둘 다 화면(`validateKickoff`)이 먼저 막는다.
+   * 킥오프 일시를 옮긴다 — 킥오프 반의 회차 시각을 바꾼다. 204.
+   * `kickoffAt` 이 null 이면 400 — 킥오프 일시는 되돌릴 수 없다.
    */
-  setKickoff(studyId: number, groupId: number, scheduledAt: string) {
-    return http(`${adminGroup(studyId, groupId)}/kickoff`, emptyResponseSchema, {
-      method: 'PUT',
+  setKickoff(studyId: number, scheduledAt: string) {
+    return http(`/api/admin/studies/${studyId}`, emptyResponseSchema, {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scheduledAt }),
+      body: JSON.stringify({ kickoffAt: scheduledAt }),
     });
   },
   /** 회차 추가 — 한 번 · 반복. 킥오프는 만들지 않는다. 같은 날이면 409 `MEETING_DATE_CONFLICT`, 지난 시각이면 400. 204. */

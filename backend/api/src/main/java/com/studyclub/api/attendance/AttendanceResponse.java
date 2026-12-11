@@ -33,8 +33,11 @@ public record AttendanceResponse(
             Instant leftAt,
             List<AttendanceEntry> attendances,
             Double attendanceRate,
-            /** 클럽 기수 전용 — showInRoster=true 질문의 답. 없으면 null. */
-            String rosterAnswer) {}
+            /**
+             * 클럽 기수 전용 — showInRoster=true 질문(최대 2개)의 답. 폼의 질문 순서대로, 답이 없으면 그 자리는 null. 일반 스터디 · 켠
+             * 질문이 없으면 빈 목록.
+             */
+            List<String> rosterAnswers) {}
 
     public record AttendanceEntry(long meetingId, String status) {}
 }

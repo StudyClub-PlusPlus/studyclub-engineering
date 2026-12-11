@@ -36,9 +36,19 @@ export const apiStudyDetailSchema = z.object({
   recruitDeadlineAt: z.union([z.null(), z.string()]),
   startAt: z.union([z.null(), z.string()]),
   endAt: z.union([z.null(), z.string()]),
+  endDate: z.string().nullable(),
+  canChangeEndAt: z.boolean(),
+  canClose: z.boolean(),
+  closeBlockedReason: z.union([
+    z.null(),
+    z.literal('ALREADY_CLOSED'),
+    z.literal('NOT_LATEST_COHORT'),
+    z.literal('NOT_ENDED'),
+  ]),
   discordLinked: z.boolean(),
   discordChannelUrl: z.union([z.null(), z.string()]),
   driveUrl: z.union([z.null(), z.string()]),
+  kickoffAt: z.union([z.null(), z.string()]),
 });
 
 export const emptyResponseSchema = z.null();

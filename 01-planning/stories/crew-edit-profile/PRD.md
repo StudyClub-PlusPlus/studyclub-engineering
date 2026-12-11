@@ -199,7 +199,7 @@ erDiagram
 | Playground | 디스코드 연결·해제·차단·실패 | 구현 · 브라우저 시뮬레이션 | 없음 |
 | BE | `GET /api/me` | 구현완료 — nullable `discordHandle` 포함 | 없음 |
 | BE | `DELETE /api/me/discord/link` | 구현완료 — 참여 중이면 409 `DISCORD_UNLINK_BLOCKED` ([스펙](../../../specs/study-application/spec.md#디스코드-연결-해제)) | 없음 |
-| 기획 | 해제 차단 참여 상태 | 서버는 명부 `ACTIVE`·`PAUSED`(휴식 포함)면 막는다. Playground는 시작 전 확정·참여 중 포함, 완주·중단 제외 | Playground 시안 문구의 「API 담당자 확인 필요」 정리 (spec.ts) |
+| 기획 | 해제 차단 참여 상태 | 서버는 명부 `ACTIVE`면 막는다. Playground는 시작 전 확정·참여 중 포함, 완주·중단 제외 | Playground 시안 문구의 「API 담당자 확인 필요」 정리 (spec.ts) |
 
 ### 데이터
 

@@ -3,10 +3,10 @@
 // 알림 템플릿 — 문구를 보고, 더하고, 고치고, 지운다. 추가·수정은 한 팝업(TemplateDialog)이다.
 import { useMemo, useState } from 'react';
 
-import { Button } from '@studyclub/ui';
+import { Button, TableCard } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
-import { PageHeader, TableCard } from '@/components/ui';
+import { PageHeader } from '@/components/ui';
 import { TemplateDialog } from '@/features/notification-templates/components/TemplateDialog';
 import { useNotificationTemplates } from '@/features/notification-templates/queries';
 import type { NotificationTemplate } from '@/features/notification-templates/types';

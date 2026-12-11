@@ -5,6 +5,9 @@ import type { z } from 'zod';
 
 // 백오피스 스터디 상세·등록·수정이 쓰는 타입.
 
+/** 백엔드 `StudyCloseBlockedReason`. 이미 운영 종료 · 더 최신 기수가 있음 · 아직 종료 전. */
+export type StudyCloseBlockedReason = 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED';
+
 /** 상세 응답. 백엔드 StudyDetailResponse 와 1:1 이다. 날짜는 ISO 8601 UTC. */
 export type ApiStudyDetail = {
   id: number;
@@ -30,11 +33,22 @@ export type ApiStudyDetail = {
   startAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   recruitDeadlineAt: string | null;
   startAt: string | null;
+  /** 종료 순간. 날짜로 넣으면 그다음 날 0시다. null 이면 끝나지 않는다. */
   endAt: string | null;
+  /** 마지막 진행일(`yyyy-mm-dd`, 헤더 시간대) — 종료일 칸과 같은 날. 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
+  endDate: string | null;
+  /** 종료일을 바꿀 수 있는가 — 끝난 스터디(종료 · 운영 종료 · 종료일 경과)는 false (POL-0002). */
+  canChangeEndAt: boolean;
+  /** 운영 종료할 수 있는가 — 종료(ENDED)로 저장된 그 프로그램의 최신 기수만 true (POL-0002). */
+  canClose: boolean;
+  /** 운영 종료할 수 없는 이유. `canClose` 면 null. */
+  closeBlockedReason: StudyCloseBlockedReason | null;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
+  /** STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. UTC ISO 8601. */
+  kickoffAt: string | null;
 };
 
 /**
@@ -64,10 +78,14 @@ export type StudyCreatePayload = {
   recruitmentTimeZones?: RecruitmentTimeZones;
   capacity?: number | null;
   startAt?: string | null;
+  /** 날짜(`yyyy-mm-dd`)면 그날까지 진행하고 다음 날 0시에 끝난다. 비우면 끝나지 않는다. */
+  endAt?: string | null;
   discordChannelUrl?: string | null;
   driveUrl?: string | null;
   /** 썸네일 — `POST /api/uploads/images` 가 준 번호. 주소 문자열은 받지 않는다. */
   thumbnailFileId?: number;
+  /** STUDY 종류의 킥오프 일시. UTC ISO 8601. CLUB 에는 없고, STUDY 등록 시 필수. */
+  kickoffAt?: string;
 };
 
 /**
@@ -85,10 +103,14 @@ export type StudyUpdatePayload = {
   recruitmentTimeZones?: RecruitmentTimeZones | null;
   capacity?: number | null;
   startAt?: string | null;
+  /** `null` 이면 끝나지 않음으로 되돌린다. 끝난 스터디는 409 `STUDY_ENDED`. */
+  endAt?: string | null;
   discordChannelUrl?: string | null;
   driveUrl?: string | null;
   /** 새로 올린 썸네일 번호. `null` 이면 썸네일을 지운다. */
   thumbnailFileId?: number | null;
+  /** STUDY 종류의 킥오프 일시 변경. UTC ISO 8601. null 은 거절된다 — 보내지 않으면 그대로 둔다. */
+  kickoffAt?: string;
 };
 
 export const STATUS_LABEL: Record<ApiStudyDetail['status'], string> = {

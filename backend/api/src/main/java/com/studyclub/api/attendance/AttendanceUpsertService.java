@@ -18,6 +18,8 @@ import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -144,19 +146,29 @@ public class AttendanceUpsertService {
         writeUpdates(studyId, studyGroupId, request.updates());
     }
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private void writeUpdates(
             Long studyId,
             Long studyGroupId,
             List<AttendanceUpsertRequest.AttendanceUpsertItem> upsertRequests) {
-        validateStudyExists(studyId);
+        Study study = loadStudy(studyId);
         validateGroupBelongsToStudy(studyId, studyGroupId);
 
         ValidRequestContext validRequestContext = validateRequests(upsertRequests);
 
-        validateMeetingsBelongToGroup(validRequestContext.meetingIds(), studyId, studyGroupId);
+        List<StudyMeeting> meetings =
+                loadAndValidateMeetings(validRequestContext.meetingIds(), studyId, studyGroupId);
         Map<Long, StudyParticipant> participantById =
                 loadAndValidateParticipants(
                         validRequestContext.participantIds(), studyId, studyGroupId);
+
+        if (isClubCohort(study)) {
+            Map<Long, StudyMeeting> meetingById =
+                    meetings.stream().collect(Collectors.toMap(StudyMeeting::getId, m -> m));
+            validateClubCohortDateRules(
+                    upsertRequests, validRequestContext.statuses(), meetingById, participantById);
+        }
 
         Instant now = Instant.now();
         for (int i = 0; i < upsertRequests.size(); i++) {
@@ -175,6 +187,45 @@ public class AttendanceUpsertService {
                         item.meetingId(),
                         status.name(),
                         now);
+            }
+        }
+    }
+
+    private boolean isClubCohort(Study study) {
+        return study.getProgramId() != null
+                && studyProgramRepository
+                        .findById(study.getProgramId())
+                        .map(p -> p.getStudyKind() == StudyKind.CLUB)
+                        .orElse(false);
+    }
+
+    private void validateClubCohortDateRules(
+            List<AttendanceUpsertRequest.AttendanceUpsertItem> items,
+            List<AttendanceStatus> statuses,
+            Map<Long, StudyMeeting> meetingById,
+            Map<Long, StudyParticipant> participantById) {
+        LocalDate today = LocalDate.now(KST);
+        for (int i = 0; i < items.size(); i++) {
+            AttendanceUpsertRequest.AttendanceUpsertItem item = items.get(i);
+            AttendanceStatus status = statuses.get(i);
+            StudyMeeting meeting = meetingById.get(item.meetingId());
+            StudyParticipant participant = participantById.get(item.participantId());
+
+            LocalDate meetingDate = LocalDate.ofInstant(meeting.getScheduledAt(), KST);
+
+            if (participant.getLeftAt() != null) {
+                LocalDate withdrawalDate = LocalDate.ofInstant(participant.getLeftAt(), KST);
+                if (meetingDate.isAfter(withdrawalDate)) {
+                    throw new BusinessException(
+                            ErrorCode.INVALID_INPUT, "참여 중단 뒤의 회차는 출석을 저장할 수 없습니다.");
+                }
+            }
+
+            if (meetingDate.isAfter(today)
+                    && status != null
+                    && status != AttendanceStatus.EXCUSED) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT, "오늘 뒤의 회차에는 휴가(EXCUSED)만 저장할 수 있습니다.");
             }
         }
     }
@@ -232,8 +283,8 @@ public class AttendanceUpsertService {
         participants.forEach(StudyParticipant::undoWithdrawal);
     }
 
-    private void validateStudyExists(Long studyId) {
-        studyRepository
+    private Study loadStudy(Long studyId) {
+        return studyRepository
                 .findById(studyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
@@ -276,7 +327,7 @@ public class AttendanceUpsertService {
         return new ValidRequestContext(statuses, meetingIds, participantIds);
     }
 
-    private void validateMeetingsBelongToGroup(
+    private List<StudyMeeting> loadAndValidateMeetings(
             Set<Long> meetingIds, Long studyId, Long studyGroupId) {
         List<StudyMeeting> meetings =
                 studyMeetingRepository.findByIdInAndStudyId(meetingIds, studyId);
@@ -296,6 +347,7 @@ public class AttendanceUpsertService {
         if (!lockedIds.containsAll(meetingIds)) {
             throw meetingNotInStudy();
         }
+        return meetings;
     }
 
     private static BusinessException meetingNotInStudy() {

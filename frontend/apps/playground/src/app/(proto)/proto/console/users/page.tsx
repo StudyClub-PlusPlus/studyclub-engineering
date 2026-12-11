@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { UsersTable } from '@console/components/UsersTable';
 
 import { SPECS } from './spec';
@@ -19,7 +21,9 @@ export default function UsersAdmin() {
       {SPECS.map((spec) => (
         <ScreenSpecRegistrar key={spec.chip ?? spec.screen} spec={spec} />
       ))}
-      <UsersTable />
+      <Suspense>
+        <UsersTable />
+      </Suspense>
     </div>
   );
 }

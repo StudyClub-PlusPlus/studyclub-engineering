@@ -200,7 +200,7 @@
 - **범위 밖** — 스터디 관리 · 반 편성 · 출석 명부 · 유저 관리 · 행사 기능
 - **미구현** — 위젯별 로딩·오류 상태. 지금은 한 번에 그려진다
 - 상태 이름은 [POL-0002](https://github.com/StudyClub-PlusPlus/studyclub-engineering/blob/beta/01-planning/_registry/policies/POL-0002-study-status.md) 를 따른다 — 작성 중 · 개설 · 진행 중 · 종료 · 운영 종료. 스터디 목록의 상태 축과 같은 값이다
-- **집계 기준은 주현님 명세(PR #90 `specs/dashboard/spec.md`)와 맞춰야 한다** — ACTIVE 고유 회원·PAUSED 제외·보는 사람의 시간대 주간 비교 등
+- **집계 기준은 주현님 명세(PR #90 `specs/dashboard/spec.md`)와 맞춰야 한다** — ACTIVE 고유 회원·보는 사람의 시간대 주간 비교 등
 
 ---
 

@@ -19,6 +19,7 @@ import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupC
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
+import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
 import { PublishSwitch } from '@/features/studies/PublishSwitch';
@@ -223,12 +224,18 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           </div>
           {/* 공개(= 모집 시작) 전환 — 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업 */}
           <PublishSwitch detail={detail} />
+          <CloseStudyButton detail={detail} />
         </div>
       </header>
 
       {/* 운영자가 매일 확인하는 숫자 — 탭을 옮겨 다니지 않아도 보이게 위에 둔다 */}
       <div className='mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3'>
-        <Stat label='진행 일정' value={detail.schedule || '미정 · 신청자 조율'} small />
+        <Stat
+          label='진행 일정'
+          value={detail.schedule || '미정 · 신청자 조율'}
+          small
+          sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
+        />
         <Stat
           label='참석자'
           value={participantCount == null ? '-' : String(participantCount)}

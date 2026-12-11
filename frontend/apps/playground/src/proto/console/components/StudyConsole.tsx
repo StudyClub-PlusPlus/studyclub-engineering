@@ -549,6 +549,8 @@ export function StudyConsole({ study }: { study: Study }) {
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
+            onSaveRule={saveRule}
+            defaultMeetingCount={classes[0] ? (meetings[classes[0].id] ?? []).length : 0}
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
             recruitment={recruitmentTimeZones(recruitStudy ?? study)}
@@ -737,7 +739,9 @@ export function StudyConsole({ study }: { study: Study }) {
             />
           </div>
         )}
-        {tab === 'form' && <ApplicationFormTab study={study} />}
+        {tab === 'form' && (
+          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+        )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} />}
       </div>

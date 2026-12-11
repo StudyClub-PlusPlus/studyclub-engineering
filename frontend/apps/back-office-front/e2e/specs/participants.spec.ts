@@ -66,7 +66,7 @@ function participants() {
         availableDays: ['mon'],
         groupId: 1,
         participantRole: 'LEADER',
-        status: 'PAUSED',
+        status: 'ACTIVE',
         captain: false,
         joinedAt: '2026-10-01T00:00:00Z',
       },
@@ -104,8 +104,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 async function mockParticipants(
   context: BrowserContext,
   onSave?: (route: Route, response: ReturnType<typeof participants>) => Promise<void>,
+  response = participants(),
 ) {
-  const response = participants();
   const writes: unknown[] = [];
   await context.route('**/api/admin/studies/20**', async (route) => {
     const request = route.request();
@@ -136,11 +136,14 @@ async function mockParticipants(
         await onSave(route, response);
         return;
       }
-      const body = request.postDataJSON() as { changes: { participantId: number; groupId: number }[] };
+      const body = request.postDataJSON() as {
+        changes: { participantId: number; groupId?: number; participantRole?: 'LEADER' | 'MEMBER' }[];
+      };
       writes.push({ method, body });
       for (const change of body.changes) {
         const participant = response.participants.find((p) => p.participantId === change.participantId)!;
-        participant.groupId = change.groupId;
+        participant.groupId = change.groupId ?? participant.groupId;
+        participant.participantRole = change.participantRole ?? participant.participantRole;
       }
       await route.fulfill({ json: { participants: response.participants } });
       return;
@@ -148,13 +151,39 @@ async function mockParticipants(
     if (url.endsWith('/groups') && method === 'POST') {
       const group = { groupId: 4, name: request.postDataJSON().name as string, isDefault: false, canDelete: true };
       response.groups.push(group);
+      writes.push({ method, url, body: request.postDataJSON() });
       await route.fulfill({ status: 201, json: group });
       return;
     }
     if (/\/groups\/\d+$/.test(url) && method === 'PATCH') {
-      const group = response.groups.find((g) => url.endsWith('/' + g.groupId))!;
-      group.name = request.postDataJSON().name;
-      await route.fulfill({ json: group });
+      const group: Record<string, unknown> = response.groups.find((g) => url.endsWith('/' + g.groupId))!;
+      // 반 이름(반 편성) 또는 반별 스터디 시간(일정 탭 · 반 편성안) — 받은 칸만 바꾼다
+      const { moveUpcomingMeetings, ...patch } = request.postDataJSON();
+      Object.assign(group, patch);
+      if (moveUpcomingMeetings !== undefined) writes.push({ method, url, body: request.postDataJSON() });
+      await route.fulfill({
+        json: { daysOfWeek: null, startTime: null, timezone: null, ...group },
+      });
+      return;
+    }
+    if (/\/groups\/\d+\/meetings$/.test(url) && method === 'GET') {
+      // 시각 없는 기본반의 회차 — 반 편성안이 적용 확인에서 「옮기지 않는 회차」를 센다
+      await route.fulfill({
+        json: {
+          studyGroup: {
+            id: 1,
+            name: '기본반',
+            timezone: 'Asia/Seoul',
+            startTime: null,
+            navigatorName: null,
+            rules: null,
+            daysOfWeek: null,
+          },
+          me: { participantId: null, canEdit: true },
+          participants: [],
+          meetings: [],
+        },
+      });
       return;
     }
     if (/\/groups\/\d+$/.test(url) && method === 'DELETE') {
@@ -212,7 +241,7 @@ test('참여 가능 시간: 칸을 골라 그 시각에 되는 크루만 남기�
   await expect(board.locator('h2').getByText('2명', { exact: true })).toBeVisible();
 
   const table = page.getByRole('table');
-  const daysCell = (nickname: string) => table.getByRole('row').filter({ hasText: nickname }).getByRole('cell').nth(5);
+  const daysCell = (nickname: string) => table.getByRole('row').filter({ hasText: nickname }).getByRole('cell').nth(4);
   await expect(table.getByRole('columnheader', { name: '참여 가능 요일' })).toBeVisible();
   await expect(daysCell('김크루')).toHaveText('월 · 목');
   await expect(daysCell('이네비')).toHaveText('월');
@@ -220,10 +249,11 @@ test('참여 가능 시간: 칸을 골라 그 시각에 되는 크루만 남기�
 
   // 표는 처음에 접혀 있다 — 펼쳐서 칸을 고른다
   await board.getByRole('button', { name: '표 펼치기' }).click();
-  // KST 월 12시 = 뉴욕 일요일 밤 → 서울의 김크루만. KST 화 12시 = 뉴욕 월요일 밤 → 이네비만
+  // 직장인 가정 — 고른 평일은 크루 현지 17 ~ 24시. KST 월 20시 = 뉴욕 월요일 새벽 → 서울의 김크루만.
+  // KST 화 12시 = 뉴욕 월요일 밤 → 이네비만
   await expect(board.getByRole('button', { name: '화 12시 KST · 1명' })).toBeVisible();
-  await board.getByRole('button', { name: '월 12시 KST · 1명' }).click();
-  await expect(page.getByRole('region', { name: '참여 크루' }).getByText('월 12시 KST에 되는 크루 1명')).toBeVisible();
+  await board.getByRole('button', { name: '월 20시 KST · 1명' }).click();
+  await expect(page.getByRole('region', { name: '참여 크루' }).getByText('월 20시 KST에 되는 크루 1명')).toBeVisible();
   await expect(table.getByText('이네비')).toHaveCount(0);
   await expect(table.getByText('박캡틴')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/participants-availability.png', fullPage: true });
@@ -236,6 +266,67 @@ test('참여 가능 시간: 칸을 골라 그 시각에 되는 크루만 남기�
 
   await page.getByRole('button', { name: '시각 필터 풀기' }).click();
   await expect(table.getByText('이네비')).toBeVisible();
+});
+
+test('반 편성안: 기본반 크루를 요일로 나눈 안을 적용하고 일정 탭 링크를 띄운다', async ({ page, context }) => {
+  // 기본반(시각 없음)에 화요일 크루 5명 · 토요일 크루 5명을 더한다 — 기본반이 주 첫 반(화)을 맡고 토요일은 새 반이 된다.
+  // 뉴욕의 이네비(월)는 KST 토 10시 = 뉴욕 금 20시라 새 반에 든다
+  const roster = participants();
+  const crew = (id: number, day: string) => ({
+    ...roster.participants[0]!,
+    participantId: id,
+    accountId: id,
+    nickname: `크루${id}`,
+    discordNickname: null,
+    email: `crew${id}@example.com`,
+    availableDays: [day],
+  });
+  roster.participants.push(
+    ...[101, 102, 103, 104, 105].map((id) => crew(id, 'tue')),
+    ...[106, 107, 108, 109, 110].map((id) => crew(id, 'sat')),
+  );
+  const writes = await mockParticipants(context, undefined, roster);
+  await page.goto('/studies/20?tab=crew');
+
+  await page.getByRole('button', { name: '반 편성안 만들기' }).click();
+  const dialog = page.getByRole('dialog', { name: '반 편성안' });
+  // 추천 안(자동)으로 연다 — 월요일 크루까지 맞는 안은 1명 반이 생겨 표에만 있다.
+  // 목요일반(시각 없음)의 박캡틴은 요일을 고르지 않아 목요일반은 시간 없이 남고, 남는 반이라 개수 · 인원에 든다
+  await expect(dialog.getByText('편성 대상 12명', { exact: true })).toBeVisible();
+  const table = dialog.getByRole('table', { name: '반 개수' });
+  await expect(table.getByRole('row').nth(1)).toHaveText('3개추천10 / 12명없음6 · 6 · 1지금 안');
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(dialog.getByRole('textbox', { name: '새 반 1 제목' })).toHaveValue('A반');
+  await page.screenshot({ path: 'test-results/participants-suggest.png', fullPage: true });
+
+  await dialog.getByRole('button', { name: '적용' }).click();
+  const confirm = page.getByRole('dialog', { name: '반 편성안 적용' });
+  await expect(confirm.getByText('기본반 · 매주 화 20:00 KST · 남는 크루 6명')).toBeVisible();
+  await expect(confirm.getByText('A반 · 매주 토 10:00 KST · 6명 · 네비게이터 이네비')).toBeVisible();
+  await confirm.getByRole('button', { name: '적용' }).click();
+
+  await expect(page.getByText('반 편성안을 적용했습니다. 회차는 만들지 않았습니다.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const toSchedule = page.getByRole('link', { name: '일정 탭으로' });
+  await expect(toSchedule).toHaveAttribute('href', '/studies/20?tab=schedule');
+
+  // 반 만들기 → 반별 스터디 시간(새 반 · 기본반, 회차는 옮기지 않음) → 일괄 배정
+  expect(writes.map((w) => (w as { url?: string }).url ?? 'participants')).toEqual([
+    '/api/admin/studies/20/groups',
+    '/api/admin/studies/20/groups/4',
+    '/api/admin/studies/20/groups/1',
+    'participants',
+  ]);
+  expect(writes[1]).toMatchObject({
+    body: { daysOfWeek: ['sat'], startTime: '10:00', timezone: 'Asia/Seoul', moveUpcomingMeetings: false },
+  });
+  expect(writes[2]).toMatchObject({
+    body: { daysOfWeek: ['tue'], startTime: '20:00', timezone: 'Asia/Seoul', moveUpcomingMeetings: false },
+  });
+  const assigned = (writes[3] as { body: { changes: { participantId: number; groupId?: number }[] } }).body.changes;
+  expect(assigned.map((c) => c.participantId).sort((a, b) => a - b)).toEqual([42, 106, 107, 108, 109, 110]);
+  expect(assigned.every((c) => c.groupId === 4)).toBe(true);
+  await expect(page.getByRole('heading', { name: '반 4개' })).toBeVisible();
 });
 
 test('저장 중 이동을 막고 권한 회수 응답이면 명단을 숨긴다', async ({ page, context }) => {

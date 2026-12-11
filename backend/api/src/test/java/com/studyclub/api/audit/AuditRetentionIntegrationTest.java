@@ -73,6 +73,7 @@ class AuditRetentionIntegrationTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         accountDeletion.deleteAccount(account.getId(), LeaveReason.OTHER);
         assertThat(accounts.existsById(account.getId())).isFalse();
+        // 캡틴 권한 1건 + 권한이 남아 있던 네비게이터 행(ACTIVE · COMPLETED) 2건
         assertThat(repository.findAll())
                 .hasSize(3)
                 .allSatisfy(

@@ -41,7 +41,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  *   <li>9904 MEMBER · 2일 전 · 9951 MEMBER ACTIVE → 참여 1
  *   <li>9905 MEMBER · 3일 전 · 하차한 LEADER 행 + 완주한 MEMBER 행뿐 → 참여 0
  *   <li>9903 MEMBER · 4일 전 · 담당 2곳(9951 LEADER, 9953 LEADER)
- *   <li>9909 MEMBER · 6일 전 · 9952 LEADER PAUSED → 담당
+ *   <li>9909 MEMBER · 6일 전 · 9952 LEADER ACTIVE → 담당
  *   <li>9914·9915 MEMBER · 7일 전(같은 시각) · 참여 0 → 가입일이 같아 id 가 큰 쪽(9915)이 먼저
  *   <li>9901 ADMIN · 10일 전 · 요청자 · 참여 0
  *   <li>9916 ADMIN · 15일 전 · 9953 LEADER → 캡틴이면서 담당 (role=NAVIGATOR 에도 나온다)
@@ -62,7 +62,7 @@ class AdminAccountListIntegrationTest {
     private static final long NOT_ONBOARDED_ID = 9906L;
     private static final long CAPTAIN_PARTICIPANT_ID = 9907L;
     private static final long BUSY_CREW_ID = 9908L;
-    private static final long PAUSED_NAVIGATOR_ID = 9909L;
+    private static final long STUDY_B_NAVIGATOR_ID = 9909L;
     private static final long SAME_STUDY_LEADER_ID = 9910L;
     private static final long TIE_LOW_ID = 9914L;
     private static final long TIE_HIGH_ID = 9915L;
@@ -77,7 +77,7 @@ class AdminAccountListIntegrationTest {
                     NOT_ONBOARDED_ID,
                     CAPTAIN_PARTICIPANT_ID,
                     BUSY_CREW_ID,
-                    PAUSED_NAVIGATOR_ID,
+                    STUDY_B_NAVIGATOR_ID,
                     SAME_STUDY_LEADER_ID,
                     TIE_LOW_ID,
                     TIE_HIGH_ID,
@@ -97,7 +97,7 @@ class AdminAccountListIntegrationTest {
                     CREW_ID,
                     RECENT_INACTIVE_ID,
                     NAVIGATOR_ID,
-                    PAUSED_NAVIGATOR_ID,
+                    STUDY_B_NAVIGATOR_ID,
                     TIE_HIGH_ID,
                     TIE_LOW_ID,
                     ADMIN_ID,
@@ -122,7 +122,8 @@ class AdminAccountListIntegrationTest {
         insertAccount(
                 CAPTAIN_PARTICIPANT_ID, SystemRole.ADMIN, true, base.minus(20, ChronoUnit.DAYS));
         insertAccount(BUSY_CREW_ID, SystemRole.MEMBER, true, base);
-        insertAccount(PAUSED_NAVIGATOR_ID, SystemRole.MEMBER, true, base.minus(6, ChronoUnit.DAYS));
+        insertAccount(
+                STUDY_B_NAVIGATOR_ID, SystemRole.MEMBER, true, base.minus(6, ChronoUnit.DAYS));
         insertAccount(
                 SAME_STUDY_LEADER_ID, SystemRole.MEMBER, true, base.minus(1, ChronoUnit.HOURS));
         // 두 계정의 가입일이 정확히 같다 — 남는 건 마지막 tie-break(id 내림차순)뿐이다
@@ -156,10 +157,10 @@ class AdminAccountListIntegrationTest {
                 ParticipantStatus.ACTIVE,
                 base.minus(2, ChronoUnit.DAYS));
         insertParticipant(
-                PAUSED_NAVIGATOR_ID,
+                STUDY_B_NAVIGATOR_ID,
                 STUDY_B,
                 ParticipantRole.LEADER,
-                ParticipantStatus.PAUSED,
+                ParticipantStatus.ACTIVE,
                 base.minus(5, ChronoUnit.DAYS));
         for (long studyId : STUDY_IDS) {
             insertParticipant(
@@ -295,17 +296,17 @@ class AdminAccountListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - PAUSED 인 LEADER 도 담당으로 센다")
-    void pausedCoLeaderCountsAsNavigator() {
+    @DisplayName("성공 - role=NAVIGATOR 는 스터디를 맡은 계정만 준다")
+    void filterByNavigator() {
         var response = get("/api/admin/users?role=NAVIGATOR&q=" + PREFIX, ADMIN_ID);
 
         assertThat(ids(response.getBody()))
                 .containsExactly(
                         SAME_STUDY_LEADER_ID,
                         NAVIGATOR_ID,
-                        PAUSED_NAVIGATOR_ID,
+                        STUDY_B_NAVIGATOR_ID,
                         CAPTAIN_NAVIGATOR_ID);
-        assertThat(navigatorOf(itemById(response.getBody(), PAUSED_NAVIGATOR_ID)))
+        assertThat(navigatorOf(itemById(response.getBody(), STUDY_B_NAVIGATOR_ID)))
                 .containsExactly(Map.of("studyId", (int) STUDY_B, "title", "AI 논문 리딩"));
     }
 
@@ -332,7 +333,7 @@ class AdminAccountListIntegrationTest {
                         CREW_ID,
                         RECENT_INACTIVE_ID,
                         NAVIGATOR_ID,
-                        PAUSED_NAVIGATOR_ID,
+                        STUDY_B_NAVIGATOR_ID,
                         TIE_HIGH_ID,
                         TIE_LOW_ID);
         assertThat(itemById(response.getBody(), NAVIGATOR_ID))
@@ -418,7 +419,7 @@ class AdminAccountListIntegrationTest {
         var navigatorByName = get("/api/admin/users?role=NAVIGATOR&q=acctlist_9909", ADMIN_ID);
         var captainByNavigatorName = get("/api/admin/users?role=CAPTAIN&q=acctlist_9903", ADMIN_ID);
 
-        assertThat(ids(navigatorByName.getBody())).containsExactly(PAUSED_NAVIGATOR_ID);
+        assertThat(ids(navigatorByName.getBody())).containsExactly(STUDY_B_NAVIGATOR_ID);
         assertThat(items(captainByNavigatorName.getBody())).isEmpty();
         assertThat(total(captainByNavigatorName.getBody())).isZero();
     }
@@ -629,10 +630,10 @@ class AdminAccountListIntegrationTest {
                 ParticipantStatus.COMPLETED,
                 joined);
         insertParticipant(
-                PAUSED_NAVIGATOR_ID,
+                STUDY_B_NAVIGATOR_ID,
                 STUDY_C,
                 ParticipantRole.LEADER,
-                ParticipantStatus.PAUSED,
+                ParticipantStatus.ACTIVE,
                 joined);
         insertParticipant(
                 NAVIGATOR_ID, STUDY_C, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN, joined);
@@ -666,7 +667,7 @@ class AdminAccountListIntegrationTest {
         for (long id :
                 List.of(
                         RECENT_INACTIVE_ID,
-                        PAUSED_NAVIGATOR_ID,
+                        STUDY_B_NAVIGATOR_ID,
                         NAVIGATOR_ID,
                         TIE_HIGH_ID,
                         SAME_STUDY_LEADER_ID,

@@ -162,7 +162,7 @@ erDiagram
   }
   STUDY_PARTICIPANT {
     varchar PARTICIPANT_ROLE "LEADER = 네비게이터"
-    varchar STATUS "ACTIVE · PAUSED · WITHDRAWN"
+    varchar STATUS "ACTIVE · WITHDRAWN"
     datetime LEFT_AT "참여 중단 시각"
   }
 ```

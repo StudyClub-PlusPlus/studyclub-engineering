@@ -41,6 +41,10 @@ public class AttendanceService {
     // 자체가 실패할 때만 쓰인다 — 즉 DELETED(회원 탈퇴)인 참가자.
     private static final String DELETED_ACCOUNT_NICKNAME = "탈퇴한 회원";
 
+    /** 기본 명단({@code includeWithdrawn=false}) — 참여 중과 완료. 끝난 스터디의 출석부가 비지 않게 완료자를 넣는다. */
+    private static final Set<ParticipantStatus> DEFAULT_ROSTER_STATUSES =
+            Set.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
+
     private final StudyRepository studyRepository;
     private final StudyGroupRepository studyGroupRepository;
     private final StudyParticipantRepository studyParticipantRepository;
@@ -101,7 +105,7 @@ public class AttendanceService {
                 includeWithdrawn
                         ? allParticipants
                         : allParticipants.stream()
-                                .filter(p -> p.getStatus() == ParticipantStatus.ACTIVE)
+                                .filter(p -> DEFAULT_ROSTER_STATUSES.contains(p.getStatus()))
                                 .toList();
         List<StudyMeeting> allMeetings =
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(studyGroupId);
@@ -144,14 +148,16 @@ public class AttendanceService {
                         .filter(a -> a.getDiscordNickname() != null)
                         .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
 
-        // 클럽 기수 여부 — rosterAnswer · 회차 date 를 붙이기 위해 판정
+        // 클럽 기수 여부 — rosterAnswers · 회차 date 를 붙이기 위해 판정
         boolean isClub =
                 study.getProgramId() != null
                         && studyProgramRepository
                                 .findById(study.getProgramId())
                                 .map(p -> p.getStudyKind() == StudyKind.CLUB)
                                 .orElse(false);
-        Map<Long, String> rosterAnswers = isClub ? rosterAnswersOf(study, accountIds) : Map.of();
+        List<String> rosterQuestionIds = isClub ? rosterQuestionIdsOf(study) : List.of();
+        Map<Long, List<String>> rosterAnswers =
+                rosterAnswersOf(study, rosterQuestionIds, accountIds);
 
         Instant now = Instant.now();
         double totalNumerator = 0;
@@ -193,7 +199,8 @@ public class AttendanceService {
                             p.getLeftAt(),
                             participantAttendancePerMeeting,
                             AttendanceRateCalculator.rate(numeratorDenominatorPair),
-                            rosterAnswers.get(p.getAccountId())));
+                            rosterAnswers.getOrDefault(
+                                    p.getAccountId(), emptyAnswers(rosterQuestionIds.size()))));
         }
 
         Double avgRate = totalDenominator == 0 ? null : totalNumerator / totalDenominator;
@@ -226,33 +233,41 @@ public class AttendanceService {
                 participantAttendances);
     }
 
+    /** 클럽 기수 전용 — 「출석부에 표시」를 켠 질문 ID, 폼의 질문 순서대로(최대 2개). */
+    private List<String> rosterQuestionIdsOf(Study study) {
+        return formQuestionReader.questionsOf(study).stream()
+                .filter(q -> Boolean.TRUE.equals(q.showInRoster()))
+                .map(ApplicationFormQuestion::id)
+                .toList();
+    }
+
+    private static List<String> emptyAnswers(int size) {
+        return size == 0 ? List.of() : Collections.nCopies(size, null);
+    }
+
     /**
-     * 클럽 기수 전용 — 계정 ID 별 rosterAnswer(명단에 보이기 질문의 답). showInRoster 질문이 없거나 답이 없으면 해당 계정은 맵에 없다.
+     * 클럽 기수 전용 — 계정 ID 별 rosterAnswers(질문 순서대로, 답이 없으면 null). 신청이 없는 계정은 맵에 없다.
      *
      * <p>같은 studyId 에 신청이 여럿이면 ID 가 큰(나중) 행의 답을 쓴다 — 이어서 참여로 복사된 최신 답이 앞에 온다.
      */
-    private Map<Long, String> rosterAnswersOf(Study study, Set<Long> accountIds) {
-        String rosterQuestionId =
-                formQuestionReader.questionsOf(study).stream()
-                        .filter(q -> Boolean.TRUE.equals(q.showInRoster()))
-                        .map(ApplicationFormQuestion::id)
-                        .findFirst()
-                        .orElse(null);
-        if (rosterQuestionId == null || accountIds.isEmpty()) {
+    private Map<Long, List<String>> rosterAnswersOf(
+            Study study, List<String> questionIds, Set<Long> accountIds) {
+        if (questionIds.isEmpty() || accountIds.isEmpty()) {
             return Map.of();
         }
         List<StudyApplication> applications =
                 studyApplicationRepository.findByStudyIdAndAccountIdInOrderByIdDesc(
                         study.getId(), accountIds);
-        Map<Long, String> result = new HashMap<>();
+        Map<Long, List<String>> result = new HashMap<>();
         for (StudyApplication app : applications) {
             if (result.containsKey(app.getAccountId())) {
                 continue; // ID 가 큰(나중) 행을 이미 저장했다
             }
-            String answer = extractAnswer(app.getFormAnswer(), rosterQuestionId);
-            if (answer != null) {
-                result.put(app.getAccountId(), answer);
+            List<String> answers = new ArrayList<>(questionIds.size());
+            for (String questionId : questionIds) {
+                answers.add(extractAnswer(app.getFormAnswer(), questionId));
             }
+            result.put(app.getAccountId(), answers);
         }
         return result;
     }
@@ -274,7 +289,7 @@ public class AttendanceService {
             }
             return value.asText();
         } catch (JacksonException e) {
-            log.warn("rosterAnswer 추출 실패 — questionId={}", questionId, e);
+            log.warn("rosterAnswers 추출 실패 — questionId={}", questionId, e);
             return null;
         }
     }

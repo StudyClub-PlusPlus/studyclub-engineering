@@ -4,7 +4,6 @@
 import { useState } from 'react';
 
 import { NotificationTabs } from '@console/components/NotificationTabs';
-import { TableCard } from '@console/components/ui';
 import { formatConsoleTimestamp } from '@console/lib/display-timezone';
 import {
   TEMPLATE_CHANNEL_LABEL,
@@ -14,7 +13,7 @@ import {
   type NotificationTrigger,
 } from '@console/lib/templates';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
-import { Button, Input, Modal, Select, Tabs, Textarea } from '@studyclub/ui';
+import { Button, Input, Modal, Select, Tabs, Textarea, TableCard } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
 import { useEventWorkspace } from '@/proto/events/EventWorkspace';
@@ -108,7 +107,7 @@ export function TemplatesTable({ initialTemplates }: { initialTemplates: Notific
         }
       />
 
-      <TableCard anno='template:3'>
+      <TableCard data-anno='template:3'>
         <thead>
           <tr>
             <th className='w-[180px] whitespace-nowrap'>알림 조건</th>

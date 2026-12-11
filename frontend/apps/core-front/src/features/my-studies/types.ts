@@ -11,7 +11,7 @@ export type ApiMyStudy = {
   startAt: string | null;
   endAt: string | null;
   relation: JoinedRelation;
-  participantStatus?: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'WITHDRAWN' | 'DELETED';
+  participantStatus?: 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN' | 'DELETED';
   participantRole: JoinedParticipantRole | null;
   captain: boolean;
   discordChannelUrl: string | null;

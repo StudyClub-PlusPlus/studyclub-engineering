@@ -35,7 +35,7 @@ public class AdminStudyParticipantController {
     @Operation(
             summary = "참여 명단",
             description =
-                    "ADMIN만 호출 가능. 반 · 담당(네비게이터)과 함께 준다. 기본은 ACTIVE · PAUSED,"
+                    "ADMIN만 호출 가능. 반 · 담당(네비게이터)과 함께 준다. 기본은 ACTIVE · COMPLETED,"
                             + " includeLeft=true 면 WITHDRAWN 도. DELETED(탈퇴)는 늘 뺀다.")
     @GetMapping
     public StudyParticipantsResponse list(
@@ -47,7 +47,8 @@ public class AdminStudyParticipantController {
             summary = "역할·반 한 번에 바꾸기",
             description =
                     "ADMIN만 호출 가능. 신청자 탭 「저장」. all-or-nothing 트랜잭션."
-                            + " 반 이동 시 옛 반 예정 회차 발표자 칸 비우기 + 새 반 예정 회차 ABSENT 생성.")
+                            + " 반 이동 시 옛 반 예정 회차 발표자 칸 비우기 + 새 반 예정 회차 ABSENT 생성."
+                            + " 반마다 네비게이터는 2명까지 — 넘으면 409 NAVIGATOR_LIMIT_EXCEEDED.")
     @PatchMapping
     public BulkUpdateParticipantResponse bulkUpdate(
             @PathVariable Long studyId,

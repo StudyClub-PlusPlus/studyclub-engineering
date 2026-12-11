@@ -75,9 +75,9 @@ export function monthDays(today: string): string[] {
   return Array.from({ length: daysIn(m) }, (_, i) => isoDay(m, i + 1));
 }
 
-/** 이 칸을 고칠 수 있는가 — 오늘 뒤 · 참여 중단한 날 뒤는 잠긴다 */
+/** 이 칸을 고칠 수 있는가 — 참여 중단한 날 뒤는 잠긴다. 오늘 뒤는 휴가만 넣는다({@link nextValue}) */
 export function editableCell(sheet: ClubSheet, m: ClubMember, day: string): boolean {
-  return day <= sheet.today && !(m.leftOn && day > m.leftOn);
+  return !(m.leftOn && day > m.leftOn);
 }
 
 /** 한 칸 바꾸기 — 값이 없으면 기록을 지운다 */
@@ -88,7 +88,9 @@ export function setCell(book: ClubBook, id: string, day: string, v: AttendanceSt
   return { ...book, [id]: row };
 }
 
-function nextValue(cur: AttendanceStatus | undefined): AttendanceStatus | undefined {
+/** 누를 때 다음 값. 오늘 뒤는 미리 내는 휴가만 — 휴가 ↔ 기록 없음 */
+function nextValue(cur: AttendanceStatus | undefined, future: boolean): AttendanceStatus | undefined {
+  if (future) return cur === 'excused' ? undefined : 'excused';
   if (!cur) return ATTENDANCE_STATUSES[0];
   const i = ATTENDANCE_STATUSES.indexOf(cur);
   return i === ATTENDANCE_STATUSES.length - 1 ? undefined : ATTENDANCE_STATUSES[i + 1];
@@ -244,7 +246,8 @@ export function ClubBoard({
                               type='button'
                               data-anno={a}
                               aria-label={changed ? `${label} · 저장되지 않음` : label}
-                              onClick={() => onBook(setCell(book, m.id, d, nextValue(v)))}
+                              title={d > today ? '오늘 뒤는 휴가만 미리 넣을 수 있어요' : undefined}
+                              onClick={() => onBook(setCell(book, m.id, d, nextValue(v, d > today)))}
                               className={cx(cls, !v && 'hover:bg-surface-2')}
                             >
                               {v ? SHORT[v] : ''}
