@@ -44,8 +44,15 @@ export function changedCells(a: DayAttendanceBook, b: DayAttendanceBook): number
   return n;
 }
 
-/** 출석 → 지각 → 결석 → 휴가 → 기록 없음 → 출석. */
-export function nextDayStatus(cur: DayAttendanceStatus | undefined): DayAttendanceStatus | undefined {
+/**
+ * 출석 → 지각 → 결석 → 휴가 → 기록 없음 → 출석.
+ * 오늘 뒤 날(`future`)은 미리 내는 휴가만 — 휴가 ↔ 기록 없음 (specs/club-cohort 「출석」, 2026-12-06).
+ */
+export function nextDayStatus(
+  cur: DayAttendanceStatus | undefined,
+  future = false,
+): DayAttendanceStatus | undefined {
+  if (future) return cur === 'excused' ? undefined : 'excused';
   if (!cur) return DAY_ATTENDANCE_STATUSES[0];
   const i = DAY_ATTENDANCE_STATUSES.indexOf(cur);
   return DAY_ATTENDANCE_STATUSES[i + 1];
@@ -75,7 +82,8 @@ export type DayRosterResponse = {
   participants: {
     participantId: number;
     displayName: string;
-    rosterAnswer?: string | null;
+    /** 「출석부 표시」 질문(2개까지)의 답 — 폼 질문 순서대로, 답이 없으면 그 자리는 null. */
+    rosterAnswers?: Array<string | null>;
     leftAt: string | null;
     attendanceRate: number | null;
     attendances: { meetingId: number; status: ApiStatus | null }[];
@@ -116,12 +124,26 @@ export function toDayBoard(res: DayRosterResponse, today: string) {
     return {
       id,
       name: p.displayName,
-      extra: p.rosterAnswer ?? null,
+      extras: p.rosterAnswers ?? [],
       ...(p.leftAt && { leftOn: seoulDay(p.leftAt) }),
       serverRate: p.attendanceRate,
     };
   });
   return { members, book, days };
+}
+
+/**
+ * 신청 답 열 머리 — 답이 하나라도 있으면 답 자리 수만큼. 이름은 신청 폼에서 「출석부 표시」를 고른 질문의 제목(폼 순서),
+ * 폼을 아직 못 읽었으면 「신청 답」.
+ */
+export function rosterLabels(
+  members: { extras?: Array<string | null> }[],
+  questions?: { label: string; showInRoster?: boolean | null }[],
+): string[] {
+  if (!members.some((m) => m.extras?.some(Boolean))) return [];
+  const count = Math.max(...members.map((m) => m.extras?.length ?? 0));
+  const picked = (questions ?? []).filter((q) => q.showInRoster);
+  return Array.from({ length: count }, (_, i) => picked[i]?.label ?? '신청 답');
 }
 
 /** 저장할 칸 — 값이 바뀐 칸만. status = null 은 기록 지우기(행 삭제). */

@@ -113,7 +113,7 @@ export type { MonthStepperProps } from './MonthStepper';
 
 export { DayAttendanceBoard } from './DayAttendanceBoard';
 export type { DayAttendanceBoardProps, DayBoardMember, DayBoardSubmit } from './DayAttendanceBoard';
-export { attendedDays, monthDays, seoulDay, toDayBoard, toDayUpdates } from './day-attendance';
+export { attendedDays, monthDays, rosterLabels, seoulDay, toDayBoard, toDayUpdates } from './day-attendance';
 export type { DayAttendanceBook, DayAttendanceStatus, DayRosterResponse, DayUpdate } from './day-attendance';
 
 export { TableCard } from './TableCard';

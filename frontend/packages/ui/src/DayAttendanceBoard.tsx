@@ -32,8 +32,8 @@ import { SelectionCount, TableActionBar } from './TableActionBar';
 export type DayBoardMember = {
   id: string;
   name: string;
-  /** 「명단에 보이기」 질문의 답(얼리버드 목표 시간). */
-  extra?: string | null;
+  /** 「출석부 표시」 질문(2개까지)의 답 — `extraLabels` 와 같은 순서, 답이 없으면 그 자리는 null. */
+  extras?: Array<string | null>;
   /** 참여 중단한 날 「YYYY-MM-DD」. 이 뒤 칸은 잠긴다. */
   leftOn?: string;
   /** 서버 출석률 0~1 — 고친 칸이 없는 줄은 이 값. null 은 기록 없음. 없으면 칸으로 계산한다. */
@@ -51,13 +51,13 @@ export type DayBoardSubmit = {
 export interface DayAttendanceBoardProps {
   /** 「YYYY-MM」 — 열은 이 달의 1일~말일. */
   month: string;
-  /** 오늘 「YYYY-MM-DD」(KST). 뒤의 칸은 잠긴다. 지난 달이면 말일보다 뒤다. */
+  /** 오늘 「YYYY-MM-DD」(KST). 뒤의 칸은 휴가만 미리 넣는다. 지난 달이면 말일보다 뒤다. */
   today: string;
   members: DayBoardMember[];
   /** 저장된 기록. */
   book: DayAttendanceBook;
-  /** 신청 답 열의 머리(「목표 시간」). 없으면 열이 없다. */
-  extraLabel?: string | null;
+  /** 신청 답 열의 머리(「목표 시간」) — 질문마다 한 열, 2개까지. 비면 열이 없다. */
+  extraLabels?: string[];
   /** 보는 사람 — 줄을 맨 위에 두고 「나」를 붙인다. */
   meId?: string;
   /** 「?」 첫 줄 — 누가 어떻게 입력하는지. */
@@ -169,7 +169,7 @@ export function DayAttendanceBoard({
   today,
   members,
   book,
-  extraLabel,
+  extraLabels = [],
   meId,
   note,
   titleExtra,
@@ -204,9 +204,11 @@ export function DayAttendanceBoard({
   const counts = days.map((d) => rows.filter((m) => ['present', 'late'].includes(shown[m.id]?.[d] ?? '')).length);
   const lead = editing;
 
+  // 오늘 뒤 칸도 누를 수 있다 — 미리 내는 휴가만 돈다(nextDayStatus). 참여 중단한 날 뒤는 잠긴다
   const editable = (m: DayBoardMember, day: string) =>
-    editing && recordable.has(day) && day <= today && !(m.leftOn && day > m.leftOn);
+    editing && recordable.has(day) && !(m.leftOn && day > m.leftOn);
 
+  // 한꺼번에 바꾸기는 오늘까지만 — dayForBulk 가 pastDays(오늘까지) 안에서만 고른다
   function applyBulk(v: DayAttendanceStatus | 'clear') {
     let next = draft;
     for (const m of selected)
@@ -215,7 +217,12 @@ export function DayAttendanceBoard({
   }
 
   function submit(withdraw: string[] = [], reinstate: string[] = []) {
-    onSubmit?.({ book: draft, withdraw, reinstate });
+    // 참여 중단하는 사람의 오늘 뒤 칸(미리 낸 휴가)은 지운다 — 중단한 날 뒤 칸은 잠겨 다시 못 지운다.
+    // 서버는 같은 요청에서 칸을 먼저 쓰고 중단 날짜를 나중에 적으므로 이 지우기는 통과한다
+    let book = draft;
+    for (const id of withdraw)
+      for (const d of Object.keys(book[id] ?? {})) if (d > today) book = setDayCell(book, id, d, undefined);
+    onSubmit?.({ book, withdraw, reinstate });
   }
 
   const pickAll = () => setPicked(selected.length === active.length ? new Set() : new Set(active.map((m) => m.id)));
@@ -319,12 +326,17 @@ export function DayAttendanceBoard({
                 >
                   닉네임
                 </th>
-                {extraLabel && (
+                {extraLabels.map((label, i) => (
                   // 휴대폰에서는 날짜 칸이 보이도록 열을 숨기고 닉네임 아래에 작게 둔다
-                  <th className='hidden whitespace-nowrap px-2 py-3 text-left type-label-sm text-fg-muted sm:table-cell'>
-                    {extraLabel}
+                  <th
+                    key={i}
+                    className='hidden max-w-32 whitespace-nowrap px-2 py-3 text-left type-label-sm text-fg-muted sm:table-cell'
+                  >
+                    <span className='block truncate' title={label}>
+                      {label}
+                    </span>
                   </th>
-                )}
+                ))}
                 {days.map((d) => (
                   <th
                     key={d}
@@ -377,11 +389,18 @@ export function DayAttendanceBoard({
                         {m.name}
                         {m.id === meId && <span className='ml-1 type-label-sm text-brand'>나</span>}
                       </span>
-                      {extraLabel && m.extra && (
-                        <span className='tnum block whitespace-nowrap type-label-sm text-fg-muted sm:hidden'>
-                          {m.extra}
-                        </span>
-                      )}
+                      {/* 휴대폰은 답 열 대신 이름 아래 — 빈 답도 「-」로 자리를 지켜 어느 질문의 답인지 섞이지 않게 */}
+                      {extraLabels.length > 0 &&
+                        m.extras?.some(Boolean) &&
+                        extraLabels.map((label, i) => (
+                          <span
+                            key={i}
+                            title={`${label}: ${m.extras?.[i] ?? '-'}`}
+                            className='tnum block max-w-24 truncate whitespace-nowrap type-label-sm text-fg-muted sm:hidden'
+                          >
+                            {m.extras?.[i] || '-'}
+                          </span>
+                        ))}
                       {m.leftOn && (
                         <span className='block whitespace-nowrap type-label-sm text-fg-muted'>
                           {shortDate(m.leftOn)} 참여 중단
@@ -393,11 +412,23 @@ export function DayAttendanceBoard({
                         </Button>
                       )}
                     </td>
-                    {extraLabel && (
-                      <td className='tnum hidden whitespace-nowrap border-t border-border px-2 py-1 type-label-sm sm:table-cell'>
-                        {m.extra}
-                      </td>
-                    )}
+                    {extraLabels.map((_, i) => {
+                      const answer = m.extras?.[i];
+                      return (
+                        <td
+                          key={i}
+                          className='tnum hidden max-w-32 whitespace-nowrap border-t border-border px-2 py-1 type-label-sm sm:table-cell'
+                        >
+                          {answer ? (
+                            <span className='block truncate' title={answer}>
+                              {answer}
+                            </span>
+                          ) : (
+                            <span className='text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      );
+                    })}
                     {days.map((d) => {
                       const v = row?.[d];
                       const isChanged = editing && book[m.id]?.[d] !== v;
@@ -415,9 +446,13 @@ export function DayAttendanceBoard({
                               // ui-native: 출석부 칸 — 칸 전체가 누르는 곳이고 누를 때마다 값이 돈다
                               type='button'
                               aria-label={isChanged ? `${label} · 저장되지 않음` : label}
-                              title='눌러서 출석 → 지각 → 결석 → 휴가 → 기록 없음'
+                              title={
+                                d > today
+                                  ? '오늘 뒤는 휴가만 미리 넣을 수 있습니다'
+                                  : '눌러서 출석 → 지각 → 결석 → 휴가 → 기록 없음'
+                              }
                               disabled={saving}
-                              onClick={() => setDraft(setDayCell(draft, m.id, d, nextDayStatus(v)))}
+                              onClick={() => setDraft(setDayCell(draft, m.id, d, nextDayStatus(v, d > today)))}
                               className={cx(cls, !v && 'hover:bg-surface-2')}
                             >
                               {v ? SHORT[v] : ''}
@@ -449,7 +484,9 @@ export function DayAttendanceBoard({
                 >
                   출석 · 지각
                 </td>
-                {extraLabel && <td className='hidden sm:table-cell' />}
+                {extraLabels.map((_, i) => (
+                  <td key={i} className='hidden sm:table-cell' />
+                ))}
                 {days.map((d, i) => (
                   <td key={d} className='tnum px-0.5 py-1.5 text-center type-label-sm text-fg-secondary'>
                     {d <= today ? counts[i] : ''}

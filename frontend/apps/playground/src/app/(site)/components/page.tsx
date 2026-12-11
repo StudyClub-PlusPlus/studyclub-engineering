@@ -1003,9 +1003,9 @@ function HeatGridDemo() {
 const DAY_MONTH = '2026-12';
 const DAY_TODAY = '2026-12-09';
 const DAY_MEMBERS: DayBoardMember[] = [
-  { id: 'a', name: '새벽세시', extra: '오전 5시' },
-  { id: 'b', name: '모닝커피', extra: '오전 6시' },
-  { id: 'c', name: '꾸준함', extra: '오전 5시', leftOn: '2026-12-05' },
+  { id: 'a', name: '새벽세시', extras: ['오전 5시'] },
+  { id: 'b', name: '모닝커피', extras: ['오전 6시'] },
+  { id: 'c', name: '꾸준함', extras: ['오전 5시'], leftOn: '2026-12-05' },
 ];
 const DAY_BOOK: DayAttendanceBook = {
   a: { '2026-12-01': 'present', '2026-12-02': 'late', '2026-12-03': 'present', '2026-12-04': 'excused' },
@@ -1032,8 +1032,8 @@ function DayAttendanceBoardDemo() {
         today={DAY_TODAY}
         members={DAY_MEMBERS}
         book={book}
-        extraLabel='목표 시간'
-        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다.'
+        extraLabels={['목표 시간']}
+        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 오늘 뒤 날짜는 휴가만 미리 넣을 수 있습니다.'
         current
         onSubmit={(s) => setBook(s.book)}
       />
@@ -1042,7 +1042,7 @@ function DayAttendanceBoardDemo() {
         today={DAY_TODAY}
         members={DAY_MEMBERS}
         book={book}
-        extraLabel='목표 시간'
+        extraLabels={['목표 시간']}
         meId='b'
         note='출석은 캡틴이 디스코드 인증을 보고 입력합니다.'
       />
