@@ -46,4 +46,6 @@ export type JoinedStudy = Study & {
   meetings: JoinedMeeting[];
   /** 출석률 분모에 들어간 회차(`countedInRate`)만 채운다 — 완주 점수판이 같은 회차 집합을 본다. */
   myAttendance: Record<string, AttendanceMark | undefined>;
+  /** 서버가 계산한 내 출석률 0~1. 기록이 없으면 null. */
+  attendanceRate: number | null;
 };

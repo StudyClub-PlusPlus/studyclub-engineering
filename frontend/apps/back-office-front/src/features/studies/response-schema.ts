@@ -57,3 +57,8 @@ export const studyDiscordLinkSchema = z.object({
   discordStudyId: z.string(),
   discordRoleId: z.string(),
 });
+
+/** 백오피스 스터디 목록 중 달 넘기기에 쓰는 칸만 — 같은 클럽의 기수 찾기. */
+export const clubCohortsSchema = z.object({
+  items: z.array(z.object({ studyId: z.number(), programId: z.number(), startAt: z.string().nullable() })),
+});

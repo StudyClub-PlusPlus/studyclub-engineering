@@ -66,3 +66,10 @@ Feature: 내 스터디 — 크루 참여 스터디 모음 (crew-joined-studies)
     Given 참여중인 스터디 카드가 목록에 보인다
     When 스터디 카드를 클릭한다
     Then 해당 스터디의 스터디 일정(/ko/my/joined/:id/schedule) 화면으로 이동한다
+
+  Scenario: 클럽 기수 카드는 회차 대신 날짜로 (ST-044)
+    Given 시각이 2026-09-16(KST)이고 얼리버드 9월(크루) · WeeklyX 9월(캡틴) 기수에 참여 중이다
+    When /ko/my/joined 를 연다
+    Then 클럽 카드의 기간은 1일 ~ 말일이다
+    And 크루 카드는 「16일째 · 출석 N일 · 출석률」, 캡틴 카드는 「16일째 · 멤버 N · 출석률」이다
+    And 주간 일정에 클럽 회차가 없다

@@ -20,6 +20,8 @@
 
 고정 시각 `2026-10-31T03:00:00Z`, 로컬 가상 데이터, 상태별 API 응답으로 재현한다. API 주소를 테스트 설정에서 고정해 로컬 `.env`에 따라 MSW 응답이 달라지지 않게 한다. 정의하지 않은 브라우저 API 호출은 테스트 실패로 처리한다. 로딩·처리중은 응답을 보류하고, 오류는 HTTP 오류 응답으로 만든다.
 
+2026-12-05 에 클럽 출석부(ST-043) **5개 상태 · 6장**을 더했다(`club-attendance.meta.ts`). 이 상태들은 `recipe.now` 로 시각을 `2026-10-16T03:00:00Z` 에 고정한다(얼리버드 10월 기수 · 9월 기수, 「오늘」과 그 뒤 잠긴 칸이 함께 보인다). 이 로컬 환경에서는 Playwright 가 띄운 개발 서버(테스트 모드)가 페이지를 계속 새로고침해 백오피스 카탈로그 전체가 실패했다(beta 그대로도 같다). 그래서 직접 띄운 개발 서버에 붙여 찍었다.
+
 | 실행 상태 ID | 연결 명세 | 캡처 뷰포트 |
 |---|---|---|
 | `study-list--create` | BO-ST-001-V01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-list--create--desktop.png) |
@@ -29,6 +31,11 @@
 | `study-detail--unpublished` | BO-ST-003-V04 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--unpublished--desktop.png) |
 | `study-detail--closed` | BO-ST-003-V03 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--closed--desktop.png) |
 | `study-detail--next-cohort` | BO-ST-021-S01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--next-cohort--desktop.png) |
+| `study-detail--club-attendance` | BO-ST-043-V01, BO-ST-043-S01, BO-ST-043-S05, BO-ST-043-S07 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance--desktop.png), [mobile](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance--mobile.png) |
+| `study-detail--club-attendance-editing` | BO-ST-043-S02, BO-ST-043-S03, BO-ST-043-S09 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance-editing--desktop.png) |
+| `study-detail--club-attendance-help` | BO-ST-043-V02 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance-help--desktop.png) |
+| `study-detail--club-attendance-withdraw` | BO-ST-043-S06 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance-withdraw--desktop.png) |
+| `study-detail--club-attendance-past` | BO-ST-043-S09, BO-ST-043-S10 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--club-attendance-past--desktop.png) |
 | `study-detail--publish-confirm` | BO-ST-020-V04 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--publish-confirm--desktop.png) |
 | `study-detail--unpublish-confirm` | BO-ST-020-V05 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--unpublish-confirm--desktop.png) |
 | `study-detail--publish-blocked` | BO-ST-020-V03 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--publish-blocked--desktop.png) |
@@ -623,6 +630,30 @@
 [PRD](../../01-planning/stories/captain-collect-meeting-retros/PRD.md)
 
 **보류 (2026-12-01).** 모아보기가 필요한지 정하기 전이라 playground 프로토에만 둔다. 백오피스 앱의 `/retros` 화면 · 시나리오(`captain-collect-meeting-retros.feature`) · 실행 상태(`retros--*`)를 뺐다. 다시 열면 git 기록(#560)에서 되살린다.
+
+### ST-043 captain-club-monthly-attendance
+
+[PRD](../../01-planning/stories/captain-club-monthly-attendance/PRD.md) · [시나리오](../../frontend/apps/back-office-front/screen-catalog/features/prd/captain-club-monthly-attendance.feature)
+
+**자동화 상태: 표시 상태 일부 실행 연결(2026-12-11).** 고정 응답으로 화면만 찍는다 — 저장 · 참여 중단 · 취소 · 오늘 뒤 휴가 요청은 단위 테스트(`ClubAttendanceTab.test.tsx`)가 본다. 회차 `date` · `rosterAnswers` · `undoWithdrawals[]` · 오늘 뒤 휴가는 백엔드 구현완료(#588 · #594 · #610). 신청 답 열 머리는 신청 폼의 「출석부 표시」 질문 제목이다. 사용자 사이트 캡틴 편집(기준 8)은 [사용자 대응표](./core-e2e-prd-map.md) ST-044 에 있다.
+
+| 완료 기준 | PRD 원문 | 연결 시나리오 | 실행 화면 근거 |
+|---|---|---|---|
+| 1 | 멤버 × 그 달 1일~말일 판 표시 — 닉네임 · 목표 시간 · 날짜 칸 · 사람별 출석률 · 날마다 출석 수 | `BO-ST-043-S01` | `study-detail--club-attendance` |
+| 2 | 칸 누르기로 값 전환. 저장 전 칸 테두리 표시 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
+| 3 | 여러 사람 고르기 후 한 날짜 일괄 변경 | `BO-ST-043-S03` | `study-detail--club-attendance-editing` (고르기까지) |
+| 4 | 「저장」 일괄 반영 · 「변경 취소」 되돌리기 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
+| 5 | 오늘 뒤 칸은 휴가만 입력 · 참여 중단 뒤 칸 입력 차단 | `BO-ST-043-S05` | `study-detail--club-attendance`, `study-detail--club-attendance-advance-vacation` |
+| 6 | 고른 사람 오늘 날짜로 참여 중단 · 진행 중인 기수 안에서 취소 | `BO-ST-043-S06` | `study-detail--club-attendance-withdraw` |
+| 7 | 스터디 상세 요약 칸(출석률 · 참석자)에 이 출석부 값 반영 | `BO-ST-043-S07` | `study-detail--club-attendance` |
+| 8 | 사용자 사이트 스터디 일정(클럽) 출석 탭에서도 캡틴 편집 | `CORE-ST-043-S08` | `my-joined-club--captain` (사용자 대응표) |
+| 9 | 달(기수) 넘기기 — 캡틴은 모든 달, 저장 안 한 칸이 있으면 닫힘 | `BO-ST-043-S09` | `study-detail--club-attendance-editing`, `study-detail--club-attendance-past` |
+| 10 | 지난 기수는 기록 수정만 — 참여 중단 · 취소는 진행 중인 기수만 | `BO-ST-043-S10` | `study-detail--club-attendance-past` |
+
+| 상태 | PRD 화면·카피 | 연결 시나리오 | 실행 화면 근거 |
+|---|---|---|---|
+| 기본 | 날짜 판 · 「‹ 2026년 10월 ›」 / 「출석 · 전체 N」 | `BO-ST-043-V01` | `study-detail--club-attendance` |
+| 도움말 | 「?」 / 입력 방법 · 칸 글자 뜻 | `BO-ST-043-V02` | `study-detail--club-attendance-help` |
 
 ## 다음 구현 단계
 

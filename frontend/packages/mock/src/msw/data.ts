@@ -171,7 +171,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
   const detail = studyTimes(
     {
       id: s.study_id,
-      programId: s.study_id,
+      programId: Number(s.program?.id ?? s.study_id),
       title: s.title.ko,
       oneLineSummary: s.summary.ko,
       description: s.description?.ko ?? null,
@@ -234,6 +234,22 @@ export type ApiStudyApplicationForm = {
   questionVersion?: string;
 };
 
+const ROSTER_LABEL = '목표 시간';
+
+/**
+ * 클럽 기수 — 출석 판 신청 답 열(목 명부의 목표 시간)의 머리가 되는 「출석부 표시」 질문.
+ * 폼에 「목표 시간」 질문이 이미 있으면(얼리버드) 그 질문에 표시를 켜고, 없을 때만 선택 질문을 하나 더한다.
+ */
+export function withRosterQuestion(
+  questions: ApiApplicationFormQuestion[],
+  club: boolean,
+): ApiApplicationFormQuestion[] {
+  if (!club) return questions;
+  if (questions.some((q) => q.label === ROSTER_LABEL))
+    return questions.map((q) => (q.label === ROSTER_LABEL ? { ...q, showInRoster: true } : q));
+  return [...questions, { id: 'roster-goal', label: ROSTER_LABEL, type: 'TEXT', required: false, showInRoster: true }];
+}
+
 export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm | undefined {
   const s = mockStudies.find((m) => m.study_id === studyId);
   if (!s) return undefined;
@@ -246,10 +262,13 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     category: categoryEnum(s.category ?? ''),
     summary: s.summary.ko,
     detail: s.description?.ko ?? null,
-    questions: (s.applicationForm ?? []).map((q) => ({
-      ...q,
-      type: q.type.toUpperCase() as ApiApplicationFormQuestion['type'],
-    })),
+    questions: withRosterQuestion(
+      (s.applicationForm ?? []).map((q) => ({
+        ...q,
+        type: q.type.toUpperCase() as ApiApplicationFormQuestion['type'],
+      })),
+      s.kind === 'club' && Boolean(s.startAt),
+    ),
     // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
     questionVersion: `mock-${s.study_id}`,
   };

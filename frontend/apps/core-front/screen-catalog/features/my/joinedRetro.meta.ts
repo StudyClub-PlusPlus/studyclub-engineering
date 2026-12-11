@@ -48,7 +48,7 @@ export const joinedRetroScreenStates: ScreenStateDef[] = [
     label: '내 스터디 회고 — 네비게이터 (작성 현황)',
     pageId: 'my-joined-retro',
     rationale: '네비게이터로 회고 탭을 열면 「n명 중 m명 작성」과 작성 현황(작성 · 미작성)이 보이고, 본인 회고도 쓸 수 있다.',
-    recipe: { storage: CREW_STORAGE, render: { url: retroUrl(11) } },
+    recipe: { now: '2026-11-26T03:00:00Z', storage: CREW_STORAGE, render: { url: retroUrl(19) } },
     viewports: ['desktop', 'mobile'],
     assertions: { visible: ['[aria-label="작성 현황"]', 'a:has-text("회고 작성")'], text: { main: '명 작성' } },
     screenshot: { fullPage: true },

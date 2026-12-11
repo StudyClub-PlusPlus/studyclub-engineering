@@ -239,7 +239,7 @@ test.describe('내 스터디 상세 — 출석 탭 모바일 반응형', () => {
 test.describe('내 스터디 상세 — 출석 탭 (10-18 기획 변경)', () => {
   test('닉네임 · 디스코드 닉네임 열이 있고, 「적용」 버튼 없이 출석 상태를 고르면 바로 반영된다', async ({ page }) => {
     await loginAsCrew(page);
-    await page.goto('/ko/my/joined/11/schedule/attendance');
+    await page.goto('/ko/my/joined/19/schedule/attendance');
 
     await expect(page.getByText('닉네임', { exact: true })).toBeVisible();
     await expect(page.getByText('디스코드 닉네임', { exact: true })).toBeVisible();
@@ -263,7 +263,7 @@ test.describe('내 스터디 상세 — 출석 탭 (10-18 기획 변경)', () =>
 
   test('참여 중단을 고르면 줄에 되돌리기 버튼이 붙고 작업 바에 「중단 예정 n명」이 보인다', async ({ page }) => {
     await loginAsCrew(page);
-    await page.goto('/ko/my/joined/11/schedule/attendance');
+    await page.goto('/ko/my/joined/19/schedule/attendance');
 
     const crewBox = page.getByRole('checkbox').nth(2);
     const name = ((await crewBox.getAttribute('aria-label')) ?? '').replace(/ 선택$/, '');
@@ -280,7 +280,7 @@ test.describe('내 스터디 상세 — 출석 탭 (10-18 기획 변경)', () =>
 
   test('출석 제목 옆 「?」를 누르면 발표 표시 설명이 열린다', async ({ page }) => {
     await loginAsCrew(page);
-    await page.goto('/ko/my/joined/11/schedule/attendance');
+    await page.goto('/ko/my/joined/19/schedule/attendance');
 
     await page.getByRole('button', { name: '발표 표시 설명' }).click();
     await expect(page.getByRole('dialog', { name: '발표 표시 설명' })).toBeVisible();
@@ -294,5 +294,37 @@ test.describe('내 스터디 상세 — 출석 탭 (10-18 기획 변경)', () =>
 
     await expect(page.getByRole('button', { name: '백오피스 출석부' })).toBeVisible();
     await expect(page.getByRole('button', { name: /백오피스 출석 \(전체 참여자\)/ })).toHaveCount(0);
+  });
+});
+
+test.describe('스터디 일정(클럽 기수) — 날짜 출석 판 (ST-043 · ST-044)', () => {
+  test('크루는 탭이 「출석」 하나이고 판을 보기만 한다 — 내 줄이 맨 위', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-16T03:00:00Z'));
+    await loginAsCrew(page);
+    await page.goto('/ko/my/joined/11/schedule');
+
+    await expect(page.getByRole('heading', { level: 2, name: /출석/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: '일정', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: '바꿀 기록' })).toHaveCount(0);
+    await expect(page.locator('tbody tr').first()).toContainText('나');
+    await expect(page.getByRole('img', { name: /9\/1\(화\)/ }).first()).toBeVisible();
+  });
+
+  test('캡틴은 칸을 눌러 고치면 달 넘기기가 닫히고, 저장하면 반영된다', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-16T03:00:00Z'));
+    await loginAsCrew(page);
+    await page.goto('/ko/my/joined/14/schedule');
+
+    const cell = page.getByRole('button', { name: /기록 없음$/ }).first();
+    const label = (await cell.getAttribute('aria-label')) ?? '';
+    await cell.click();
+    await expect(
+      page.getByRole('button', { name: `${label.replace(/기록 없음$/, '출석')} · 저장되지 않음` }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '이전 달' })).toBeDisabled();
+
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect(page.getByText('출석을 저장했습니다.')).toBeVisible();
+    await expect(page.getByRole('button', { name: label.replace(/기록 없음$/, '출석') })).toBeVisible();
   });
 });

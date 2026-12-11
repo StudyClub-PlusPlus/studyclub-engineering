@@ -12,6 +12,8 @@ export const apiAttendanceSchema = z.object({
     z.object({
       id: z.number(),
       scheduledAt: z.string(),
+      /** 클럽 기수의 그 날 「YYYY-MM-DD」(KST). 스터디 회차에는 없다 (specs/club-cohort 「출석」). */
+      date: z.string().nullish(),
     }),
   ),
   participants: z.array(
@@ -34,4 +36,23 @@ export const apiAttendanceSchema = z.object({
       rosterAnswers: z.array(z.union([z.string(), z.null()])).optional(),
     }),
   ),
+});
+
+/** 클럽 날짜 판이 읽는 명부 — 출석 값이 네 가지로 좁혀진다. */
+export const apiClubRosterSchema = apiAttendanceSchema.extend({
+  participants: z.array(
+    apiAttendanceSchema.shape.participants.element.extend({
+      attendances: z.array(
+        z.object({
+          meetingId: z.number(),
+          status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'EXCUSED']).nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** 백오피스 스터디 목록 중 달 넘기기에 쓰는 칸만 — 같은 클럽의 기수 찾기. */
+export const clubCohortsSchema = z.object({
+  items: z.array(z.object({ studyId: z.number(), programId: z.number(), startAt: z.string().nullable() })),
 });

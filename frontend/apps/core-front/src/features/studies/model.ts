@@ -74,6 +74,11 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     description: api.description ? l10n(api.description) : undefined,
     status: LIFECYCLE_STATUS[api.status],
     kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+    program: {
+      id: String(api.programId),
+      title: l10n(api.programTitle),
+      kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+    },
     category: CATEGORY_DISPLAY[api.category] ?? api.category,
     image: api.thumbnailUrl ?? undefined,
     schedule: api.schedule ? l10n(api.schedule) : undefined,

@@ -37,6 +37,7 @@ export function StudyInfoCard({
   navigatorName,
   initialRules,
   leadingAction,
+  captainName,
 }: {
   study: Study;
   group: NavigatorGroup;
@@ -49,7 +50,10 @@ export function StudyInfoCard({
   initialRules?: string | null;
   /** 바로가기 줄 맨 앞(「디스코드」 왼쪽)에 붙일 버튼 — 캡틴의 「백오피스 출석부」 (10-18 D4). */
   leadingAction?: React.ReactNode;
+  /** 클럽 기수 — 모임 시각이 없고 네비게이터도 없어 그 자리에 캡틴을 보인다 (ST-044). undefined 면 스터디. */
+  captainName?: string | null;
 }) {
+  const club = captainName !== undefined;
   const [open, setOpen] = useState(true);
   const [rulesExpanded, setRulesExpanded] = useState(false);
   const { watch, setValue, getValues, reset, handleSubmit, formState } = useForm<RulesValues>({
@@ -98,14 +102,25 @@ export function StudyInfoCard({
     <section className='card px-5 py-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <dl className='flex flex-wrap gap-x-6 gap-y-1 type-body-sm'>
-          <div className='flex min-w-0 gap-2'>
-            <dt className='shrink-0 text-fg-muted'>스터디 시간</dt>
-            <dd className='min-w-0 tnum font-semibold text-fg'>{startAt ? <RegularTime summary={time} /> : '미정'}</dd>
-          </div>
-          <div className='flex gap-2'>
-            <dt className='text-fg-muted'>네비게이터</dt>
-            <dd className='font-semibold text-fg'>{navigator}</dd>
-          </div>
+          {club ? (
+            <div className='flex gap-2'>
+              <dt className='text-fg-muted'>캡틴</dt>
+              <dd className='font-semibold text-fg'>{captainName ?? '-'}</dd>
+            </div>
+          ) : (
+            <>
+              <div className='flex min-w-0 gap-2'>
+                <dt className='shrink-0 text-fg-muted'>스터디 시간</dt>
+                <dd className='min-w-0 tnum font-semibold text-fg'>
+                  {startAt ? <RegularTime summary={time} /> : '미정'}
+                </dd>
+              </div>
+              <div className='flex gap-2'>
+                <dt className='text-fg-muted'>네비게이터</dt>
+                <dd className='font-semibold text-fg'>{navigator}</dd>
+              </div>
+            </>
+          )}
         </dl>
         <div className='flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start'>
           <div className='flex flex-wrap items-center gap-1.5'>

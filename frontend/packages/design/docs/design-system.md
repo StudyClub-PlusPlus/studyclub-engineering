@@ -491,6 +491,19 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 우측 고정 **출석률 열**: tabular-nums + 임계 색(≥80 success / 60–79 warning / <60 error). 즉시 집계.
 - 정정/휴가는 별도 모달(사유·허가 토글). 변경 이력은 툴팁으로.
 
+### 9-6-1. Day Attendance Board (클럽 날짜 출석 판)
+
+클럽 기수(한 달)의 출석부 — `DayAttendanceBoard`. 구글 시트와 같은 모양이라 **열이 회차가 아니라 날짜**(1일~말일)다. 캡틴은 고치고, 크루는 같은 판을 보기만 한다.
+
+- 제목 줄: 「출석」 type-title-md · 「전체 N」 type-label-lg text-muted · 「?」 Help Popover(입력 주체 · 칸 글자의 뜻) · 바로 오른쪽 Month Stepper
+- 칸: h-8 · radius-sm · 값의 **첫 글자**(출 · 지 · 결 · 휴). 색은 §9-6 과 같다(출석 success-100/700 · 지각 warning-100/700 · 결석 error-50/700 · 휴가 surface-2/fg-secondary · 기록 없음 surface-1). 색만으로 가르지 않는다
+- 날짜 머리: 날짜 tnum + 요일 type-label-sm. 오늘은 text-brand 에 「오늘」, 뒤의 날은 text-muted
+- 왼쪽 고정: (편집이면) 고르기 상자 · 닉네임(내 줄은 맨 위 「나」 text-brand) · 참여 중단은 흐린 글자 「12/10(목) 참여 중단」으로 맨 아래
+- 신청 답 열: 신청 폼에서 「출석부 표시」를 고른 질문마다 한 열(2개까지) — 머리는 그 질문 제목, 답이 없는 칸은 「-」. 닉네임 오른쪽에 두되 고정하지 않는다. 휴대폰(sm 아래)에서는 열을 숨기고 닉네임 아래 type-label-sm text-muted 로 답을 질문 순서대로 줄마다 둔다(빈 답은 「-」로 자리를 지킨다)
+- 오른쪽 고정: 출석률(%) + 「출석 N일」(지각 0.5일). 맨 아래 surface-1 줄은 날마다 출석 · 지각 수
+- 편집: 칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음. 오늘 뒤 칸은 미리 내는 휴가만 — 휴가 ↔ 기록 없음만 돈다(일괄 변경의 날짜는 오늘까지). 참여 중단 뒤 칸은 누를 수 없다 — 참여 중단할 때 그 사람의 오늘 뒤 휴가는 함께 지운다. 고친 칸은 2px 상태 색 ring(§9-6). 맨 위 Table Action Bar(§9-7-1) — 「전체 N · n명 선택」 · 바꿀 날짜 · 기록 일괄 변경 · 참여 중단(진행 중 기수만) · 저장 안 한 칸 수 · 변경 취소 · 저장
+- 참여 중단 · 참여 중단 취소는 확인 Modal 을 거쳐 그때까지 고친 칸과 함께 저장한다
+
 ### 9-7. Dashboard Stat Card
 
 - 라벨 type-label-sm text-muted → 값 type-headline-md~lg ink tabular-nums → 델타 type-body-sm(success-fg ▲ / danger-fg ▼).
@@ -533,6 +546,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 | Help Popover | 제목 · 값 옆 IconButton xs(「?」, 기준 안내는 ⓘ)를 누르면 아래 1.5 간격에 뜬다. surface-raised · border · radius-card · shadow-md · p-3, 폭 18rem(화면 폭 -2rem 상한), 글자 type-label-sm text-secondary. 바깥 클릭 · 포커스 이동 · Esc 로 닫고 Esc 는 단추로 포커스를 돌린다. 창(Modal) 안에서도 Esc 는 말풍선만 닫는다(창은 열린 채). align으로 선호 정렬을 정하고, 화면 양쪽에 최소 16px 여백이 남도록 위치를 자동 보정한다. 화면 크기 변경·스크롤에도 위치를 다시 맞춘다. 늘 펼쳐 두는 안내문 대신 쓴다 |
 | Heat Grid | 행 × 열 칸(예: 요일 × 시각)의 많고 적음을 §2-7 히트 단계로 칠한다. 칸 사이 2px 간격 · 칸 radius-xs(2px) · 행 머리 type-label-sm text-secondary · 열 머리는 몇 칸마다만 type-label-sm text-muted. 칸은 누르는 단추 — 고른 칸은 2px `fg` 테두리 + `aria-pressed`, 다시 누르면 풀린다. 마우스 · 포커스가 올라간 칸의 설명을 격자 아래 한 줄(aria-live)에 보이고, `tooltip` 을 주면 칸 옆에 말풍선(surface-raised · border · radius-card · shadow-md, 자리가 모자라면 왼쪽)으로 설명과 내용(예: 사람 이름)을 띄우며, 칸이 넓으면(열 12칸 이하) `showValues` 로 값을 칸 안에 type-label-sm 굵게 적고(0 은 비움, 색은 §2-7), 화살표 키로 칸을 옮긴다(로빙 tabindex). 아래에 「적음 → 많음」 범례와 최대값. 열이 12칸을 넘으면 좁은 화면에서 격자만 가로 스크롤 |
 | Capacity Bar | 높이 6px(h-1.5) · radius pill · 트랙 surface-3. `capacity`(기본)는 정원 대비 — primary, 80% 이상 warning-fg. `goal` 은 목표 대비 진행 — primary, 100% 이상 success-fg, 100% 를 넘어도 가득 찬 데서 멈춘다. `role="progressbar"` · aria-valuenow(%) · 라벨은 아래 type-label-sm text-placeholder |
+| Month Stepper | 「‹ 2026년 12월 ›」. IconButton tertiary sm 두 개 사이에 type-label-lg tnum(min-w-24 가운데). 고를 수 있는 달만 오가고(빠진 달은 건너뜀) 처음 · 끝 달에서는 그쪽 화살표를 닫는다. 저장 안 한 고침이 있으면 `locked` 로 둘 다 닫는다. 달 글자는 aria-live |
 | Pagination / Segmented | segmented control은 track cloud, active surface-raised + shadow-xs |
 
 ---

@@ -1,11 +1,12 @@
 import { CATEGORY_DISPLAY } from '@studyclub/utils';
 import { HttpResponse } from 'msw';
 
+import { clubRoster, isClubStudy } from './club-roster';
 import { CAPTAIN_STUDY_IDS } from './meetings';
 import { isoEnd } from '../data';
 import { studies } from '../../data';
 import { getStudyCrew } from '../../data/crew';
-import { mockClient, type MockResolveContext } from '../utils';
+import { currentUserName, mockClient, type MockResolveContext } from '../utils';
 
 /** 스터디 카테고리 표시명 → API 키 (역매핑) */
 const CATEGORY_KEY: Record<string, string> = Object.fromEntries(
@@ -29,9 +30,9 @@ function addDays(iso: string, days: number): string {
 
 type MyStudyRelation = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'WITHDRAWN';
 
-const ACCEPTED_IDS = new Set([1, 3, 9, 11, 18, 19, 20, 22, 23, 24, 25, 26, 28]);
-const WITHDRAWN_IDS = new Set([19]);
-const LEADER_IDS = new Set([11]);
+const ACCEPTED_IDS = new Set([1, 3, 9, 11, 14, 18, 19, 20, 22, 23, 24, 25, 26, 28]);
+const WITHDRAWN_IDS = new Set([26]);
+const LEADER_IDS = new Set([19]);
 // 캡틴 스터디는 회차 목(meetings.ts)과 같은 집합 — 두 목이 다르면 같은 스터디가 화면마다 다른 역할로 보인다
 const CAPTAIN_IDS = CAPTAIN_STUDY_IDS;
 
@@ -93,6 +94,38 @@ function attendanceStatusFor(
   return null;
 }
 
+/** 클럽 기수 — 회차가 날마다 하나이고 내 출석 · 출석률은 출석 판(club-roster)의 내 줄과 같다. */
+function clubItem(study: (typeof studies)[number], relation: MyStudyRelation, myName: string) {
+  const captain = CAPTAIN_IDS.has(study.study_id);
+  const roster = clubRoster(study, myName);
+  const me = captain ? undefined : roster.participants[0];
+  const statusOf = new Map(me?.attendances.map((a) => [a.meetingId, a.status]) ?? []);
+  return {
+    studyId: study.study_id,
+    title: study.title.ko,
+    category: CATEGORY_KEY[study.category ?? ''] ?? 'OTHER',
+    studyKind: 'CLUB',
+    startAt: study.startAt ?? null,
+    endAt: roster.meetings.at(-1)?.date ? `${roster.meetings.at(-1)!.date}T23:59:59+09:00` : null,
+    relation,
+    participantStatus: participantStatusOf(relation),
+    participantRole: 'MEMBER',
+    captain,
+    discordChannelUrl: study.discord_url ?? null,
+    driveUrl: study.driveUrl ?? null,
+    attendanceRate: me?.attendanceRate ?? null,
+    meetings: roster.meetings.map((m, i) => ({
+      meetingId: m.id,
+      sequence: i + 1,
+      scheduledAt: m.scheduledAt,
+      startAt: null,
+      endAt: null,
+      attendanceStatus: statusOf.get(m.id) ?? null,
+      countedInRate: statusOf.has(m.id),
+    })),
+  };
+}
+
 export const meStudiesHandlers = mockClient.createHandlerGroup('/api/me', [
   {
     method: 'GET',
@@ -101,11 +134,12 @@ export const meStudiesHandlers = mockClient.createHandlerGroup('/api/me', [
       {
         label: '정상',
         status: 200,
-        response: () => ({
+        response: ({ request }: MockResolveContext) => ({
           items: studies
             .filter((study) => ACCEPTED_IDS.has(study.study_id))
             .map((study) => {
               const relation = relationOf(study);
+              if (isClubStudy(study)) return clubItem(study, relation, currentUserName(request));
               const crewMeetings = getStudyCrew(study).meetings;
               const firstDate = crewMeetings[0]?.date;
               const kickoffDate =
