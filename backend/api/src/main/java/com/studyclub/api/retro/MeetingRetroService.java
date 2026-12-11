@@ -19,7 +19,6 @@ import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -41,8 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeetingRetroService {
 
     private static final String RETRO_FORBIDDEN = "이 반 회고를 볼 수 없습니다.";
-    private static final long MEETING_DEFAULT_DURATION_MIN = 120;
-    private static final long LAST_MEETING_EXTRA_DAYS = 7;
 
     private final StudyMeetingRepository meetingRepository;
     private final StudyGroupRepository groupRepository;
@@ -422,9 +419,7 @@ public class MeetingRetroService {
     }
 
     private Instant meetingEndAt(StudyMeeting meeting) {
-        return meeting.getEndAt() != null
-                ? meeting.getEndAt()
-                : meeting.getScheduledAt().plus(MEETING_DEFAULT_DURATION_MIN, ChronoUnit.MINUTES);
+        return RetroWritePolicy.meetingEndAt(meeting);
     }
 
     /**
@@ -436,13 +431,7 @@ public class MeetingRetroService {
      * </ul>
      */
     private Instant deadline(StudyMeeting target, List<StudyMeeting> allMeetings) {
-        return allMeetings.stream()
-                .filter(m -> !m.isKickoff())
-                .filter(m -> m.getScheduledAt().isAfter(target.getScheduledAt()))
-                .map(StudyMeeting::getScheduledAt)
-                .min(Instant::compareTo)
-                .orElseGet(
-                        () -> meetingEndAt(target).plus(LAST_MEETING_EXTRA_DAYS, ChronoUnit.DAYS));
+        return RetroWritePolicy.deadline(target, allMeetings);
     }
 
     /**
@@ -459,10 +448,7 @@ public class MeetingRetroService {
     }
 
     private boolean isWritableParticipant(StudyParticipant participant, StudyMeeting meeting) {
-        Instant scheduledAt = meeting.getScheduledAt();
-        return !participant.getJoinedAt().isAfter(scheduledAt)
-                && (participant.getLeftAt() == null
-                        || !participant.getLeftAt().isBefore(scheduledAt));
+        return RetroWritePolicy.isWritableParticipant(participant, meeting);
     }
 
     /**

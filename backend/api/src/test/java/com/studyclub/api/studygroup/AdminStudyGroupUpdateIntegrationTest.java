@@ -51,6 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
 class AdminStudyGroupUpdateIntegrationTest {
+    private static final Long ACTOR = 9_001L;
 
     private static final Long ADMIN_ID = 8605L;
     private static final Long MEMBER_ID = 8606L;
@@ -508,7 +509,7 @@ class AdminStudyGroupUpdateIntegrationTest {
                     assertThatThrownBy(
                                     () ->
                                             adminStudyGroupService.update(
-                                                    study.getId(), group.getId(), request))
+                                                    study.getId(), group.getId(), request, ACTOR))
                             .isInstanceOfSatisfying(
                                     BusinessException.class,
                                     e ->

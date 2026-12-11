@@ -1,6 +1,7 @@
 package com.studyclub.api.webnotification.subscriber;
 
 import com.studyclub.api.webnotification.WebNotificationRecorder;
+import com.studyclub.api.webnotification.WebNotificationSettings;
 import com.studyclub.domain.event.ClubEventCancelledEvent;
 import com.studyclub.domain.event.ClubEventDetailsChanged;
 import com.studyclub.domain.event.ClubEventRegistrationSubmittedEvent;
@@ -44,6 +45,7 @@ class EventWebNotificationSubscriber {
     private final ClubEventMailRepository mails;
     private final ClubEventRepository events;
     private final WebNotificationRepository notifications;
+    private final WebNotificationSettings settings;
 
     EventWebNotificationSubscriber(
             WebNotificationRecorder recorder,
@@ -51,13 +53,15 @@ class EventWebNotificationSubscriber {
             ClubEventRegistrationRepository registrations,
             ClubEventMailRepository mails,
             ClubEventRepository events,
-            WebNotificationRepository notifications) {
+            WebNotificationRepository notifications,
+            WebNotificationSettings settings) {
         this.recorder = recorder;
         this.subjects = subjects;
         this.registrations = registrations;
         this.mails = mails;
         this.events = events;
         this.notifications = notifications;
+        this.settings = settings;
     }
 
     /** N15(접수 대기) · N16(자동 확정). */
@@ -130,7 +134,7 @@ class EventWebNotificationSubscriber {
         ClubEventMail mail = mails.findById(event.mailId()).orElseThrow();
         if (event.type() == ClubEventMailType.ANNOUNCEMENT) {
             WebNotificationDispatch dispatch =
-                    StudyWebNotificationSubscriber.dispatch(
+                    WebNotificationDispatch.fixed(
                             "event-mail:" + event.mailId(),
                             subjects.event(event.clubEventId()),
                             new WebNotificationPayload.EventAnnouncement(event.mailId()),
@@ -149,6 +153,10 @@ class EventWebNotificationSubscriber {
      * 없는 알림에만, 최초 메일 하나로 수렴한다.
      */
     private void linkCancellationMail(ClubEventMailSentEvent event, ClubEventMail mail) {
+        // 꺼져 있으면 아무것도 건드리지 않는다 — 행사 행 잠금도 잡지 않는다 (리뷰 #608 R17)
+        if (!settings.isLaunched()) {
+            return;
+        }
         events.findByIdForUpdate(event.clubEventId());
         Instant now = Instant.now();
         String dedupKey =
@@ -165,7 +173,7 @@ class EventWebNotificationSubscriber {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onEventCancelled(ClubEventCancelledEvent event) {
         WebNotificationDispatch dispatch =
-                StudyWebNotificationSubscriber.dispatch(
+                WebNotificationDispatch.fixed(
                         "event:" + event.clubEventId(),
                         subjects.event(event.clubEventId()),
                         new WebNotificationPayload.NoFacts(WebNotificationType.EVENT_CANCELLED),
@@ -224,7 +232,7 @@ class EventWebNotificationSubscriber {
                         .map(f -> WebNotificationPayload.ChangedField.valueOf(f.name()))
                         .toList();
         WebNotificationDispatch dispatch =
-                StudyWebNotificationSubscriber.dispatch(
+                WebNotificationDispatch.fixed(
                         event.eventId().toString(),
                         subjects.event(event.clubEventId()),
                         new WebNotificationPayload.EventDetailsChanged(all),
@@ -244,7 +252,7 @@ class EventWebNotificationSubscriber {
             Instant occurredAt) {
         NotificationSubject subject = subjects.event(eventId);
         WebNotificationDispatch dispatch =
-                StudyWebNotificationSubscriber.dispatch(
+                WebNotificationDispatch.fixed(
                         "registration:" + registration.getId(), subject, facts, occurredAt);
         dispatch.addRecipient(registration.getAccountId(), Map.of());
         recorder.record(dispatch);

@@ -6,6 +6,7 @@ import com.studyclub.api.webnotification.WebNotificationResponses.Read;
 import com.studyclub.api.webnotification.WebNotificationResponses.UnreadCount;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.webnotification.NotificationVisibility;
 import com.studyclub.domain.webnotification.WebNotification;
 import com.studyclub.domain.webnotification.WebNotificationCategory;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -56,16 +58,20 @@ public class WebNotificationQueryService {
         Instant snapshotAt;
         long snapshotMaxId;
         NotificationVisibility visibility;
+        // 이 요청이 읽은 역할 — 목록 · 안 읽음 수 · 카테고리를 같은 역할로 맞춘다(리뷰 #608 R04)
+        SystemRole role;
         if (decoded == null) {
             WebNotificationSnapshots.Snapshot snapshot = snapshots.capture(accountId, now);
             snapshotAt = snapshot.at();
             snapshotMaxId = snapshot.maxId();
-            visibility = NotificationVisibility.of(snapshot.role(), now);
+            role = snapshot.role();
+            visibility = NotificationVisibility.of(role, now);
         } else {
             snapshotAt = decoded.snapshotAt();
             snapshotMaxId = decoded.snapshotMaxId();
             // 역할은 요청마다 다시 읽는다. 90일 경계는 커서가 고정한 snapshotAt 을 쓴다.
-            visibility = NotificationVisibility.of(access.roleOf(accountId), snapshotAt);
+            role = access.roleOf(accountId);
+            visibility = NotificationVisibility.of(role, snapshotAt);
         }
         List<WebNotificationCategory> scope = visibility.scopeOf(category);
 
@@ -99,7 +105,7 @@ public class WebNotificationQueryService {
                         visibility.windowStart(),
                         scope,
                         unreadOnly);
-        long unreadCount = unreadCount(accountId, access.visibility(accountId, now));
+        long unreadCount = unreadCount(accountId, NotificationVisibility.of(role, now));
         return new Page(
                 pageRows.stream().map(Item::from).toList(),
                 totalCount,
@@ -117,8 +123,14 @@ public class WebNotificationQueryService {
         return new UnreadCount(unread, unread > 0, visibility.categories());
     }
 
-    /** 멱등. 이미 읽었으면 최초 {@code readAt} 을 그대로 돌려준다. */
-    @Transactional
+    /**
+     * 멱등. 이미 읽었으면 최초 {@code readAt} 을 그대로 돌려준다.
+     *
+     * <p>{@code READ_COMMITTED} 로 연다 — 기본 격리수준(MySQL REPEATABLE READ)이면 첫 {@code visibility()} 조회에서
+     * 스냅샷이 고정돼, 동시에 먼저 읽음 처리가 커밋돼도 조건부 UPDATE 가 0건인 뒤의 {@code findVisible()} 이 옛 스냅샷의 {@code readAt
+     * = null} 과 갱신 전 안 읽음 수를 돌려준다(리뷰 #608 R03). H2 는 기본이 READ_COMMITTED 라 통합 테스트로는 재현되지 않는다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Read markRead(Long accountId, Long notificationId) {
         Instant now = WebNotificationAccess.now();
         NotificationVisibility visibility = access.visibility(accountId, now);

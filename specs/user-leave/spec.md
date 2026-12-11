@@ -316,6 +316,9 @@ API 를 불렀을 때 403 을 받는 모순처럼 보인다.
 | `STUDY_APPLICATION` (신청서 답변) | 보존, 단 `FORM_ANSWER.discordNickname` 만 비식별 | 나머지는 `STUDY_ATTENDANCE` 와 동일 매커니즘. `discordNickname` 은 행에 직접 박힌 PII 라 별도 마스킹 필요 — [상세](#study_application-의-form_answerdiscordnickname) |
 | `STUDY_PROPOSAL` (제안 본문) | `STATUS=OPEN` 인 것만 `CLOSED` 로 전환, 행·본문 보존 | [STUDY_PROPOSAL 처리](#study_proposal-처리--기존-상태-전이-재사용) — 제3자 관심 표시 보호 |
 | `NOTIFICATION` (알림 이력) | 보존 + PII 필드만 비식별 | [알림 비식별화](#알림-비식별화) |
+| `WEB_NOTIFICATION` (회원 웹 알림) | 물리 삭제 | 개인 알림이라 비식별이 아니라 즉시 삭제 — 1년 보관보다 탈퇴가 우선 ([web-notification](../web-notification/spec.md)) |
+| `WEB_NOTIFICATION_DISPATCH_RECIPIENT` (미처리 발생 건의 수신자 행) | 이 회원 행만 물리 삭제 | 같은 이유. 이미 만들어진 발생 건은 전달 시점에 계정이 없으면 건너뛴다 |
+| `WEB_NOTIFICATION_READ_ALL` (모두 읽음 범위) | 물리 삭제 | 같은 이유 |
 | `CLUB_EVENT_REGISTRATION` (행사 신청) | 종료 전 행사의 확인 대기 · 참가 확정만 `CANCELLED`·`ACCOUNT_DELETED` 로 바꿔 자리를 돌려주고, 행 · 질문 · 답 사본은 보존 | 연락처 사본이 없어 지울 칸이 없다. `ACCOUNT_ID` 는 FK 없는 ID 참조라 `STUDY_ATTENDANCE` 와 같은 매커니즘으로 비식별. 자유 서술 답은 스터디 신청과 같은 기준으로 자동 파기하지 않는다 (P3, [event-registration](../event-registration/spec.md#탈퇴할-때)) |
 | 문의 첨부 이미지 (S3 `gigs/feedbacks/…`, `STORAGE_OBJECT` 행, `FEEDBACK_IMAGE` 행) | 트랜잭션 안에서 `STORAGE_OBJECT` 를 `DELETING`·`FEEDBACK_IMAGE` 삭제, 커밋 뒤 S3 파일·행 삭제 | 프로필 사진과 같은 이유 — 주소만 지우면 파일이 공개 주소에 남는다 (2026-10-26, PR #341) |
 | `FEEDBACK` (문의·오류 신고 본문·회신·메모) | 첫 답변일부터 1년, 미답변은 접수일부터 1년까지 보존한 뒤 자동 물리 삭제 | 탈퇴로 기준일을 바꾸지 않는다. 운영 화면에는 「탈퇴한 사용자」로 보이지만 자유입력 내용에는 개인정보가 남을 수 있다 ([결정](../../docs/share/2026-10-31-feedback-retention.md)) |

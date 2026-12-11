@@ -4,11 +4,15 @@ import com.studyclub.api.participant.ParticipantWithdrawalService;
 import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.attendance.AttendanceStatus;
+import com.studyclub.domain.attendance.StudyAttendance;
+import com.studyclub.domain.attendance.StudyAttendanceChanged;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
@@ -19,12 +23,14 @@ import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +45,7 @@ public class AttendanceUpsertService {
     private final ParticipantWithdrawalService participantWithdrawalService;
     private final StudyProgramRepository studyProgramRepository;
     private final StudyCaptainGuard studyCaptainGuard;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AttendanceUpsertService(
             StudyRepository studyRepository,
@@ -48,7 +55,9 @@ public class AttendanceUpsertService {
             StudyAttendanceRepository studyAttendanceRepository,
             ParticipantWithdrawalService participantWithdrawalService,
             StudyProgramRepository studyProgramRepository,
-            StudyCaptainGuard studyCaptainGuard) {
+            StudyCaptainGuard studyCaptainGuard,
+            ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyParticipantRepository = studyParticipantRepository;
@@ -158,16 +167,23 @@ public class AttendanceUpsertService {
                 loadAndValidateParticipants(
                         validRequestContext.participantIds(), studyId, studyGroupId);
 
+        // N13 — 저장 직전 서버 값을 잠금 읽기로 먼저 본다. 화면이 보낸 이전 값은 쓰지 않는다
+        Map<Pair<Long, Long>, AttendanceStatus> before =
+                loadPreviousStatuses(validRequestContext, participantById, upsertRequests);
+        List<ChangedCell> changed = new ArrayList<>();
+
         Instant now = Instant.now();
         for (int i = 0; i < upsertRequests.size(); i++) {
             AttendanceUpsertRequest.AttendanceUpsertItem item = upsertRequests.get(i);
             StudyParticipant participant = participantById.get(item.participantId());
             AttendanceStatus status = validRequestContext.statuses().get(i);
             if (status == null) {
-                // null = 미체크로 되돌리기 — 출석 행을 지운다
+                // null = 미체크로 되돌리기 — 출석 행을 지운다 (알림 없음)
                 studyAttendanceRepository.deleteByStudyMeetingIdAndAccountId(
                         item.meetingId(), participant.getAccountId());
             } else {
+                AttendanceStatus previous =
+                        before.get(Pair.of(item.meetingId(), participant.getAccountId()));
                 studyAttendanceRepository.upsertStatus(
                         participant.getAccountId(),
                         studyId,
@@ -175,9 +191,78 @@ public class AttendanceUpsertService {
                         item.meetingId(),
                         status.name(),
                         now);
+                if (previous != status) {
+                    changed.add(
+                            new ChangedCell(
+                                    item.meetingId(),
+                                    participant.getAccountId(),
+                                    previous,
+                                    status));
+                }
             }
         }
+        publishChanged(studyId, studyGroupId, changed);
     }
+
+    private Map<Pair<Long, Long>, AttendanceStatus> loadPreviousStatuses(
+            ValidRequestContext context,
+            Map<Long, StudyParticipant> participantById,
+            List<AttendanceUpsertRequest.AttendanceUpsertItem> items) {
+        Set<Long> accountIds = new HashSet<>();
+        for (int i = 0; i < items.size(); i++) {
+            if (context.statuses().get(i) != null) {
+                accountIds.add(participantById.get(items.get(i).participantId()).getAccountId());
+            }
+        }
+        if (accountIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Pair<Long, Long>, AttendanceStatus> before = new HashMap<>();
+        for (StudyAttendance row :
+                studyAttendanceRepository.findForUpdateByMeetingsAndAccounts(
+                        context.meetingIds(), accountIds)) {
+            before.put(Pair.of(row.getStudyMeetingId(), row.getAccountId()), row.getStatus());
+        }
+        return before;
+    }
+
+    /** 실제로 바뀐 칸이 있을 때만 한 번 발행한다. 회차 번호는 이벤트를 낸 순간의 표시 번호다. */
+    private void publishChanged(Long studyId, Long studyGroupId, List<ChangedCell> changed) {
+        if (changed.isEmpty()) {
+            return;
+        }
+        Set<Long> meetingIds =
+                changed.stream().map(ChangedCell::meetingId).collect(Collectors.toSet());
+        Map<Long, MeetingSnapshot> snapshots =
+                MeetingSnapshot.of(
+                                studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(
+                                        studyGroupId),
+                                meetingIds)
+                        .stream()
+                        .collect(Collectors.toMap(MeetingSnapshot::meetingId, m -> m));
+        List<StudyAttendanceChanged.Change> changes =
+                changed.stream()
+                        .filter(c -> snapshots.containsKey(c.meetingId()))
+                        .map(
+                                c ->
+                                        new StudyAttendanceChanged.Change(
+                                                snapshots.get(c.meetingId()),
+                                                c.accountId(),
+                                                c.previousStatus(),
+                                                c.status()))
+                        .toList();
+        if (!changes.isEmpty()) {
+            eventPublisher.publishEvent(
+                    new StudyAttendanceChanged(
+                            EventMeta.now(null), studyId, studyGroupId, changes));
+        }
+    }
+
+    private record ChangedCell(
+            Long meetingId,
+            Long accountId,
+            AttendanceStatus previousStatus,
+            AttendanceStatus status) {}
 
     // ValidRequestContext 의 statuses 는 items 와 1:1 대응. null = 삭제(미체크 되돌리기)
     private record ValidRequestContext(

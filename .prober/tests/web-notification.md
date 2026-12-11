@@ -11,7 +11,7 @@
 | WEBNOTI-05 | 행사 전체 취소 → 본인에게 취소 안내 메일 접수 | 취소 직후 `EVENT_CANCELLED`(`action.type=NAVIGATE`). 메일 접수 뒤 같은 알림 ID 가 `POPUP_EVENT_MAIL` 로 바뀌고 `readAt`·`deliverAt` 은 그대로. 메일을 또 보내도 최초 메일 유지 |
 | WEBNOTI-06 | 알림 목록 60건 이상 계정으로 `limit=20` 이어보기 | 3페이지, `totalCount` 일정. 첫 조회 뒤 생긴 알림은 이어보기에 안 섞임. 1시간 지난 커서는 400 `NOTIFICATION_SNAPSHOT_EXPIRED` |
 | WEBNOTI-07 | `PUT …/{id}/read` 를 두 번 호출 | 두 번 다 200, 응답의 `readAt` 은 최초 값 그대로. 남의 알림 ID 는 404 |
-| WEBNOTI-08 | `POST …/read-all` 을 같은 `Idempotency-Key` 로 두 번, 사이에 새 알림 1건 생성 | 최초 범위만 읽음. 새 알림은 안 읽음. 다른 카테고리로 같은 키를 쓰면 409 |
+| WEBNOTI-08 | `POST …/read-all` 을 같은 `Idempotency-Key` 로 두 번, 사이에 새 알림 1건 생성 | 최초 범위만 읽음. 새 알림은 안 읽음. 같은 키로 재시도하는 사이 계정의 역할 범위(캡틴 해제 등)가 바뀌면 409 `NOTIFICATION_READ_ALL_SCOPE_CHANGED`. 재현: 캡틴 계정으로 첫 호출 → 같은 키로 재호출 전에 캡틴 역할을 해제 |
 | WEBNOTI-09 | 일반 회원이 `category=MANAGEMENT` 요청 | 403 `NOTIFICATION_CATEGORY_NOT_ALLOWED`. 캡틴은 `availableCategories` 에 운영 포함 |
 | WEBNOTI-10 | 신청서 제출 후 담당 캡틴 계정으로 조회·읽음. 백오피스(`bo_`) 토큰으로 `PUT …/read` | `STUDY_APPLICATION_RECEIVED` 1건(`action.type=ADMIN_TAB`). 읽음 호출 성공 |
 | WEBNOTI-11 | 알림이 있는 회원이 탈퇴(`DELETE /api/me`) | 그 회원의 알림·대기 수신자·모두 읽음 행 즉시 삭제. 다른 회원 알림은 그대로. 공지 원문의 작성자명은 `탈퇴한 회원` |

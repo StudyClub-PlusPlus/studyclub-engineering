@@ -81,15 +81,15 @@
 
 출석 · 회고 · 회차의 DB · API · 화면은 바꾸지 않는다(이전 초안의 `RECORDED_AT` 마이그레이션 · 같은 값 재전송 · `END_AT` 우선 제거 태스크 삭제). T060~T063 과 T064~T067 은 서로 파일이 겹치지 않아 병렬로 진행할 수 있다.
 
-- [ ] T060 [P] N13 `api/attendance/AttendanceUpsertService.writeUpdates()` — 요청 칸의 저장 직전 값을 `FOR UPDATE` 로 읽고, 저장 뒤 실제로 바뀐 칸(기록 없음 → 값, 값 A → 다른 값 B)만 모아 `study_attendance.changed` 발행. 같은 값 · `status = null`(기록 해제) · 디스코드 `markPresent` · 기본 `ABSENT` 생성은 발행 안 함
-- [ ] T061 N13 구독 → `ATTENDANCE_CHANGED`(회차마다 발생 건, 수신자별 `status` · `previousStatus`, 단문 1종)
-- [ ] T062 통합 테스트 A12(킥오프 출결 수동 변경) · A18 · A19 · A20 — 사이트 · 백오피스 두 입구, 일괄 변경은 바뀐 사람만, 같은 값 · 해제 · 실패 · 롤백 0, 재처리 0, 디스코드 0 + 단위 테스트(저장 직전 값 판정 표)
-- [ ] T063 [P] `specs/attendance/spec.md` 에 N13 발생 지점 한 줄(출석 API 계약 불변)
-- [ ] T064 [P] N14 `api/retro/RetroWritePolicy.java` — `MeetingRetroService` 의 `meetingEndAt()` · `deadline()` · `isWritableParticipant()` 를 옮기고 회고 서비스가 이를 부르게 바꿈(계산식 불변). 기존 `MeetingRetroServiceTest` 를 고치지 않고 통과
-- [ ] T065 N14 예약 관리 — `study_meeting.added`(정규) → 발생 건(`RESOLVE_AT_DELIVERY`, 예정 시각 = 작성 시작 + 60분, 마감 넘으면 작성 시작), `added` · `rescheduled` · `cancelled` → 그 분반 `PENDING` 예약 재계산, 삭제 회차 `CANCELLED`. 전달 직전 재확인: 최신 작성 시작 전이면 미룸, 마감 지나면 `CANCELLED`, 수신자 = 쓸 사람 ∩ 지금 `StudyCaptainGuard.VIEWER_STATUSES`(`ACTIVE`·`COMPLETED`) ∩ 미작성 ∩ 계정 유효(발송 전 참여 중단자 제외)
-- [ ] T066 N14 보정 — `WebNotificationReconcileScheduler` 에 누락 예약 탐지 추가(정규 · 비클럽 · `SCHEDULED_AT ≥ now − 1일`, 예정 시각이 `now` 뒤이고 `launched-at` 이후만 `INSERT`)
-- [ ] T067 통합 테스트 A21 · A22 · A53 (시계 고정: 예약 도달 대상, 다음 회차 추가 · 일시 변경 재계산, 전달 직전 `END_AT` 기록, 마감 · 삭제 · 작성 완료 · 권한 상실 0, 20시 회차 참여 → 22:30 참여 중단 → 23시 0건, 완료한 사람은 포함, 재실행 0, 활성화 전 등록 회차 예약 생성 · 지난 회차 0) + `specs/meeting-retro/spec.md` 에 `RetroWritePolicy` 추출 사실 한 줄
-- [ ] T068 N06 구독자: #591 의 기존 `StudyParticipantCompleted`(`study_participant.completed`, `meta` · `studyId` · `participantId` · `accountId`) → `STUDY_COMPLETED`(`SOURCE_KEY = participant:{participantId}`, 클럽 `cohortName`, 목적지 `/my/joined?status=ended`) + 단위 테스트
+- [x] T060 [P] N13 `api/attendance/AttendanceUpsertService.writeUpdates()` — 요청 칸의 저장 직전 값을 `FOR UPDATE` 로 읽고, 저장 뒤 실제로 바뀐 칸(기록 없음 → 값, 값 A → 다른 값 B)만 모아 `study_attendance.changed` 발행. 같은 값 · `status = null`(기록 해제) · 디스코드 `markPresent` · 기본 `ABSENT` 생성은 발행 안 함
+- [x] T061 N13 구독 → `ATTENDANCE_CHANGED`(회차마다 발생 건, 수신자별 `status` · `previousStatus`, 단문 1종)
+- [x] T062 통합 테스트 A12(킥오프 출결 수동 변경) · A18 · A19 · A20 — 사이트 · 백오피스 두 입구, 일괄 변경은 바뀐 사람만, 같은 값 · 해제 · 실패 · 롤백 0, 재처리 0, 디스코드 0 + 단위 테스트(저장 직전 값 판정 표)
+- [x] T063 [P] `specs/attendance/spec.md` 에 N13 발생 지점 한 줄(출석 API 계약 불변)
+- [x] T064 [P] N14 `api/retro/RetroWritePolicy.java` — `MeetingRetroService` 의 `meetingEndAt()` · `deadline()` · `isWritableParticipant()` 를 옮기고 회고 서비스가 이를 부르게 바꿈(계산식 불변). 기존 `MeetingRetroServiceTest` 를 고치지 않고 통과
+- [x] T065 N14 예약 관리 — `study_meeting.added`(정규) → 발생 건(`RESOLVE_AT_DELIVERY`, 예정 시각 = 작성 시작 + 60분, 마감 넘으면 작성 시작), `added` · `rescheduled` · `cancelled` → 그 분반 `PENDING` 예약 재계산, 삭제 회차 `CANCELLED`. 전달 직전 재확인: 최신 작성 시작 전이면 미룸, 마감 지나면 `CANCELLED`, 수신자 = 쓸 사람 ∩ 지금 `StudyCaptainGuard.VIEWER_STATUSES`(`ACTIVE`·`COMPLETED`) ∩ 미작성 ∩ 계정 유효(발송 전 참여 중단자 제외)
+- [x] T066 N14 보정 — `WebNotificationReconcileScheduler` 에 누락 예약 탐지 추가(정규 · 비클럽 · `SCHEDULED_AT ≥ now − 1일`, 예정 시각이 `now` 뒤이고 `launched-at` 이후만 `INSERT`)
+- [x] T067 통합 테스트 A21 · A22 · A53 (시계 고정: 예약 도달 대상, 다음 회차 추가 · 일시 변경 재계산, 전달 직전 `END_AT` 기록, 마감 · 삭제 · 작성 완료 · 권한 상실 0, 20시 회차 참여 → 22:30 참여 중단 → 23시 0건, 완료한 사람은 포함, 재실행 0, 활성화 전 등록 회차 예약 생성 · 지난 회차 0) + `specs/meeting-retro/spec.md` 에 `RetroWritePolicy` 추출 사실 한 줄
+- [x] T068 N06 구독자: #591 의 기존 `StudyParticipantCompleted`(`study_participant.completed`, `meta` · `studyId` · `participantId` · `accountId`) → `STUDY_COMPLETED`(`SOURCE_KEY = participant:{participantId}`, 클럽 `cohortName`, 목적지 `/my/joined?status=ended`) + 단위 테스트
 - [ ] T069 N06 연동 통합 테스트 A08 · A09: `StudyParticipantCompletionService.complete()` 실제 경로로 스터디 · 클럽 기수 각 1건, 재실행 · 같은 `participantId` 재발행 0, 참여 중단자 0, 이벤트 없이 `COMPLETED` 인 행(`V75` 일괄 처리분) 소급 0. `specs/domain-events/spec.md` 의 해당 이벤트 구독자 칸 갱신
 
 ## Phase 5: FE (core-front · back-office-front · MSW · 화면/prober 테스트)

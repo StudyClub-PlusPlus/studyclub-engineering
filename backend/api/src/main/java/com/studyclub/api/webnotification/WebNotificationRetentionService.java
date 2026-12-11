@@ -1,6 +1,7 @@
 package com.studyclub.api.webnotification;
 
 import com.studyclub.api.cleanup.CleanupResult;
+import com.studyclub.domain.webnotification.RetentionCursor;
 import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
 import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
 import com.studyclub.domain.webnotification.WebNotificationRepository;
@@ -8,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,19 +54,26 @@ public class WebNotificationRetentionService {
         int[] counts = new int[2]; // deleted, failed
 
         sweep(
-                afterId ->
-                        notifications.findExpiredIds(now, afterId, PageRequest.of(0, BATCH_SIZE)),
-                ids -> notifications.deleteExpired(ids, now),
+                (afterAt, afterId) ->
+                        notifications.findExpired(
+                                now, afterAt, afterId, PageRequest.of(0, BATCH_SIZE)),
+                id -> notifications.deleteExpired(List.of(id), now),
+                counts);
+        sweep(
+                (afterAt, afterId) ->
+                        dispatches.findDoneCleanup(
+                                now.minus(DISPATCH_DONE_KEEP),
+                                afterAt,
+                                afterId,
+                                PageRequest.of(0, BATCH_SIZE)),
+                id -> dispatches.deleteByIds(List.of(id)),
                 counts);
         Instant failedBefore = now.atZone(ZoneOffset.UTC).minusYears(1).toInstant();
         sweep(
-                afterId ->
-                        dispatches.findCleanupIds(
-                                now.minus(DISPATCH_DONE_KEEP),
-                                failedBefore,
-                                afterId,
-                                PageRequest.of(0, BATCH_SIZE)),
-                dispatches::deleteByIds,
+                (afterAt, afterId) ->
+                        dispatches.findFailedCleanup(
+                                failedBefore, afterAt, afterId, PageRequest.of(0, BATCH_SIZE)),
+                id -> dispatches.deleteByIds(List.of(id)),
                 counts);
         try {
             Integer removed =
@@ -78,27 +87,31 @@ public class WebNotificationRetentionService {
         return CleanupResult.completed(counts[0], counts[1]);
     }
 
+    /** 후보를 {@code (시각, ID)} 키셋 100건씩 읽어 한 건씩 지운다. 한 건이 실패해도 나머지는 계속한다. */
     private void sweep(
-            Function<Long, List<Long>> candidates,
-            Function<List<Long>, Integer> delete,
+            BiFunction<Instant, Long, List<RetentionCursor>> candidates,
+            Function<Long, Integer> delete,
             int[] counts) {
+        Instant afterAt = Instant.EPOCH;
         long afterId = 0;
         while (true) {
-            List<Long> ids = candidates.apply(afterId);
-            if (ids.isEmpty()) {
+            List<RetentionCursor> page = candidates.apply(afterAt, afterId);
+            if (page.isEmpty()) {
                 return;
             }
-            for (Long id : ids) {
+            for (RetentionCursor ref : page) {
                 try {
-                    Integer removed = transaction.execute(status -> delete.apply(List.of(id)));
+                    Integer removed = transaction.execute(status -> delete.apply(ref.id()));
                     counts[0] += removed == null ? 0 : removed;
                 } catch (RuntimeException e) {
                     counts[1]++;
-                    log.warn("웹 알림 정리 실패 id={} error={}", id, e.getClass().getSimpleName());
+                    log.warn("웹 알림 정리 실패 id={} error={}", ref.id(), e.getClass().getSimpleName());
                 }
             }
-            afterId = ids.getLast();
-            if (ids.size() < BATCH_SIZE) {
+            RetentionCursor last = page.getLast();
+            afterAt = last.at();
+            afterId = last.id();
+            if (page.size() < BATCH_SIZE) {
                 return;
             }
         }

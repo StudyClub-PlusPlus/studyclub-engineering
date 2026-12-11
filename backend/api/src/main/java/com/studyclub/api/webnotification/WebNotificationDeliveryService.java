@@ -5,6 +5,8 @@ import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.event.ClubEventRepository;
 import com.studyclub.domain.event.mail.ClubEventMailRepository;
+import com.studyclub.domain.webnotification.RecipientMode;
+import com.studyclub.domain.webnotification.StoredPayload;
 import com.studyclub.domain.webnotification.WebNotification;
 import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationDispatchRecipient;
@@ -12,13 +14,15 @@ import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
 import com.studyclub.domain.webnotification.WebNotificationRepository;
 import com.studyclub.domain.webnotification.WebNotificationType;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -43,6 +47,7 @@ public class WebNotificationDeliveryService {
     private final ClubEventMailRepository eventMails;
     private final WebNotificationRecipientPolicy policy;
     private final OpsAlertNotifier opsAlerts;
+    private final WebNotificationRetroDeliveryService retroDelivery;
     private final TransactionTemplate transaction;
     private final TransactionTemplate readCommitted;
 
@@ -54,6 +59,7 @@ public class WebNotificationDeliveryService {
             ClubEventMailRepository eventMails,
             WebNotificationRecipientPolicy policy,
             OpsAlertNotifier opsAlerts,
+            WebNotificationRetroDeliveryService retroDelivery,
             PlatformTransactionManager manager) {
         this.dispatches = dispatches;
         this.notifications = notifications;
@@ -62,6 +68,7 @@ public class WebNotificationDeliveryService {
         this.eventMails = eventMails;
         this.policy = policy;
         this.opsAlerts = opsAlerts;
+        this.retroDelivery = retroDelivery;
         this.transaction = new TransactionTemplate(manager);
         this.readCommitted = new TransactionTemplate(manager);
         this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -88,12 +95,24 @@ public class WebNotificationDeliveryService {
     }
 
     private void process(Long dispatchId) {
+        if (isReserved(dispatchId)) {
+            // N14 — 수신자를 이 시점에 계산한다. 한 트랜잭션에서 보내거나 미루거나 취소한다
+            retryOnDuplicate(
+                    () ->
+                            transaction.executeWithoutResult(
+                                    status ->
+                                            retroDelivery.deliver(
+                                                    dispatchId, WebNotificationAccess.now())));
+            return;
+        }
         TransactionTemplate template = isCancellation(dispatchId) ? readCommitted : transaction;
         // 수신자 ID 키셋으로 100명씩 — 처리 중 수신자 행이 지워져도(탈퇴) 뒤 사람이 건너뛰어지지 않는다
         long afterId = 0;
         while (true) {
             long cursor = afterId;
-            Long lastId = template.execute(status -> deliverChunk(dispatchId, cursor));
+            Long lastId =
+                    retryOnDuplicate(
+                            () -> template.execute(status -> deliverChunk(dispatchId, cursor)));
             if (lastId == null) {
                 break;
             }
@@ -106,6 +125,36 @@ public class WebNotificationDeliveryService {
                     dispatch.complete(WebNotificationAccess.now());
                     dispatches.save(dispatch);
                 });
+    }
+
+    /**
+     * 선점 5분이 만료돼 워커 둘이 겹치면 같은 {@code (ACCOUNT_ID, DEDUP_KEY)} 를 동시에 넣어 한쪽 청크가 유일 키 충돌로 롤백된다. 충돌은
+     * 「이미 만든 것」이라(spec 「유일 제약 충돌은 건너뛴다」) 청크를 한 번 다시 실행한다 — 그때는 먼저 커밋된 행을 {@code exists} 가 보고 건너뛴다.
+     * 충돌 예외를 안에서 잡으면 트랜잭션이 rollback-only 라 소용없어 청크 경계에서 처리한다(리뷰 #608 R06).
+     */
+    private <T> T retryOnDuplicate(Supplier<T> chunk) {
+        try {
+            return chunk.get();
+        } catch (DataIntegrityViolationException first) {
+            return chunk.get();
+        }
+    }
+
+    private void retryOnDuplicate(Runnable chunk) {
+        retryOnDuplicate(
+                () -> {
+                    chunk.run();
+                    return null;
+                });
+    }
+
+    private boolean isReserved(Long dispatchId) {
+        Boolean result =
+                transaction.execute(
+                        status ->
+                                dispatches.findById(dispatchId).orElseThrow().getRecipientMode()
+                                        == RecipientMode.RESOLVE_AT_DELIVERY);
+        return Boolean.TRUE.equals(result);
     }
 
     private boolean isCancellation(Long dispatchId) {
@@ -129,11 +178,7 @@ public class WebNotificationDeliveryService {
     private Long deliverChunk(Long dispatchId, long afterId) {
         WebNotificationDispatch dispatch = dispatches.findById(dispatchId).orElseThrow();
         List<WebNotificationDispatchRecipient> chunk =
-                dispatch.getRecipients().stream()
-                        .filter(r -> r.getId() > afterId)
-                        .sorted(Comparator.comparing(WebNotificationDispatchRecipient::getId))
-                        .limit(CHUNK_SIZE)
-                        .toList();
+                dispatches.findRecipientsAfter(dispatchId, afterId, PageRequest.of(0, CHUNK_SIZE));
         if (chunk.isEmpty()) {
             return null;
         }
@@ -145,7 +190,7 @@ public class WebNotificationDeliveryService {
                 .forEach(id -> lockedAccounts.put(id, accounts.findByIdForShare(id)));
         Long eventId = null;
         if (dispatch.getType() == WebNotificationType.EVENT_CANCELLED) {
-            eventId = WebNotificationRecipientPolicy.longOf(subjectOf(dispatch).get("eventId"));
+            eventId = StoredPayload.eventIdOf(StoredPayload.subjectOf(dispatch.getPayload()));
             if (eventId != null) {
                 events.findByIdForUpdate(eventId);
             }
@@ -177,10 +222,9 @@ public class WebNotificationDeliveryService {
 
     private Long contentIdOf(WebNotificationDispatch dispatch, Long accountId, Long eventId) {
         return switch (dispatch.getType()) {
-            case STUDY_NOTICE ->
-                    WebNotificationRecipientPolicy.longOf(dispatch.getPayload().get("noticeId"));
+            case STUDY_NOTICE -> StoredPayload.longOf(dispatch.getPayload().get("noticeId"));
             case EVENT_ANNOUNCEMENT ->
-                    WebNotificationRecipientPolicy.longOf(dispatch.getPayload().get("eventMailId"));
+                    StoredPayload.longOf(dispatch.getPayload().get("eventMailId"));
             // 이미 접수된 본인 취소메일이 있으면 가장 이른 것으로 바로 연결한다
             case EVENT_CANCELLED ->
                     eventId == null
@@ -228,10 +272,5 @@ public class WebNotificationDeliveryService {
                     dispatch.getType(),
                     errorClass);
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> subjectOf(WebNotificationDispatch dispatch) {
-        return (Map<String, Object>) dispatch.getPayload().get("subject");
     }
 }

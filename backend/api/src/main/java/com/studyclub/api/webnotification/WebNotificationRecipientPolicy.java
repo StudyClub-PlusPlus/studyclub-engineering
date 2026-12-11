@@ -5,6 +5,7 @@ import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.StudyRepository;
+import com.studyclub.domain.webnotification.StoredPayload;
 import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationType;
 import java.util.Map;
@@ -35,7 +36,7 @@ class WebNotificationRecipientPolicy {
             return false;
         }
         WebNotificationType type = dispatch.getType();
-        Map<String, Object> subject = subjectOf(dispatch);
+        Map<String, Object> subject = StoredPayload.subjectOf(dispatch.getPayload());
         return switch (type) {
             case MEETINGS_ADDED, MEETINGS_RESCHEDULED, MEETINGS_CANCELLED, PRESENTER_UNASSIGNED ->
                     stillInGroup(subject, account.getId());
@@ -45,7 +46,7 @@ class WebNotificationRecipientPolicy {
     }
 
     private boolean stillInGroup(Map<String, Object> subject, Long accountId) {
-        Long groupId = longOf(subject.get("studyGroupId"));
+        Long groupId = StoredPayload.studyGroupIdOf(subject);
         if (groupId == null) {
             return false;
         }
@@ -56,19 +57,10 @@ class WebNotificationRecipientPolicy {
     }
 
     private boolean stillOwnerCaptain(Map<String, Object> subject, Account account) {
-        Long studyId = longOf(subject.get("studyId"));
+        Long studyId = StoredPayload.studyIdOf(subject);
         if (studyId == null || account.getSystemRole() != SystemRole.ADMIN) {
             return false;
         }
         return studies.findById(studyId).map(s -> s.isOwnedBy(account.getId())).orElse(false);
-    }
-
-    @SuppressWarnings("unchecked")
-    static Map<String, Object> subjectOf(WebNotificationDispatch dispatch) {
-        return (Map<String, Object>) dispatch.getPayload().get("subject");
-    }
-
-    static Long longOf(Object value) {
-        return value instanceof Number number ? number.longValue() : null;
     }
 }

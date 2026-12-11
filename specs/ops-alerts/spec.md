@@ -57,6 +57,14 @@
 | 회원 탈퇴 | `AccountDeleted` | INFO | 닉네임 · 디스코드(핸들 (ID), 미연동이면 `미연동`) · 참여 중이던 스터디(탈퇴 직전 ACTIVE·COMPLETED, 줄마다 `제목 (#id) · <@&roleId> (roleId)`, 디스코드 연결이 없으면 `디스코드 미연결`, 알림 전에 스터디가 지워졌으면 `#id (삭제된 스터디)`) · 네비게이터(예/아니오). 계정 행은 커밋 뒤에 없으므로 이벤트 값으로 채우고, 스터디 제목·role ID 만 커밋된 행(`STUDY`·`STUDY_DISCORD_LINK`)에서 읽는다. role 멘션은 `allowed_mentions` 가 비어 있어 아무도 부르지 않는다 |
 | 행사 자동 메일 템플릿 없음 | `ClubEventMailTemplateMissing` ([event-mail M2](../event-mail/spec.md#템플릿이-없을-때-m2)) | WARN | 알림 조건(`EVENT_REGISTRATION_*`) · 행사 ID · 신청 ID 목록 · 건너뛴 메일 수(한 번의 처리에서 건너뛴 수 + 그 앞 창에서 묶인 수). 같은 (알림 조건, 행사) 는 10분에 한 번만 보내고, 그동안 묶인 건수는 다음 창의 첫 경보에 더한다. 묶음은 서버마다 따로 센다. 연락처는 싣지 않는다 |
 
+**웹 알림 생성 실패 — 운영자 수동 복구 (T058).** 이 알림이 울리면 `WEB_NOTIFICATION_DISPATCH` 행이 `FAILED` 다. 다시 돌리기 전에 원인부터 본다. 원인이 그대로면 다시 `FAILED` 가 될 뿐이다.
+
+1. 원인 확인: `SELECT ID, TYPE, ATTEMPT_COUNT, LAST_ERROR FROM WEB_NOTIFICATION_DISPATCH WHERE ID = ? AND STATUS = 'FAILED'` — `LAST_ERROR` 는 예외 클래스 이름이다. 코드·데이터 문제를 먼저 고친다.
+2. 재처리: `UPDATE WEB_NOTIFICATION_DISPATCH SET STATUS = 'PENDING', ATTEMPT_COUNT = 0, LOCKED_AT = NULL, NEXT_ATTEMPT_AT = NOW(6), LAST_ERROR = NULL WHERE ID = ? AND STATUS = 'FAILED'`
+3. 확인: 1분 안에 같은 행이 `DONE` 이 되고 `WEB_NOTIFICATION` 에 `DISPATCH_ID = ?` 행이 생겼는지 본다.
+
+`STATUS` 만 되돌리면 안 된다. `ATTEMPT_COUNT` 가 5에 머물러 한 번만 다시 실패해도 곧바로 `FAILED` 가 되고, 횟수가 계속 쌓이면 다음 시도 시각의 시프트(`1L << ATTEMPT_COUNT`)가 한 바퀴 돈다. `FAILED` 가 아닌 행(진행 중 · `DONE`)에는 쓰지 않는다 — `WHERE` 의 `STATUS = 'FAILED'` 가 막는다. 이미 만든 알림은 유일 키로 건너뛰므로 다시 돌려도 중복되지 않는다.
+
 **회원 탈퇴 알림의 용도** — 탈퇴는 디스코드 role 을 떼지 않는다. 받은 운영자가 위 스터디 role(네비게이터였으면 navigator role 도)을 손으로 정리하거나, 그냥 둔다. 그냥 두는 근거는 「스터디가 끝나면 role 도 같이 정리된다」는 디스코드 스쿼드 설명이다. 백엔드의 스터디 삭제(`StudyService`)는 봇에 삭제 API 가 없어 디스코드 role 을 남기므로, 이 보장은 백엔드가 하지 않는다. 프론트는 탈퇴 전에 스터디를 직접 정리하라는 안내를 보여준다 (2026-10-30 #02-squad-discord 합의). 참여 스터디를 읽어 role 을 하나씩 떼는 자동 정리는 봇 지연시간을 본 뒤 MVP 이후에 검토한다.
 
 아직 없는 것 — 생기면 이 표에 추가한다.

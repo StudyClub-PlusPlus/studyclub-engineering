@@ -3,6 +3,7 @@ package com.studyclub.api.event;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.privacy.EmailMasking;
+import com.studyclub.common.validation.IdempotencyKeys;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.event.ClubEvent;

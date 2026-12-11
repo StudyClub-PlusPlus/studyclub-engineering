@@ -177,6 +177,27 @@ class WebNotificationPipelineIntegrationTest {
     }
 
     @Test
+    @DisplayName("폴러 후보는 다른 곳이 선점 중인 건을 빼고, 선점이 만료되면 다시 담는다 (리뷰 #608 R11)")
+    void dueCandidatesSkipClaimedUntilExpired() {
+        Long id = commit(welcome("account-claimed", ME));
+        Instant now = Instant.now().plusSeconds(1);
+        Instant expiredBefore = now.minus(WebNotificationDispatch.CLAIM_TTL);
+        org.springframework.data.domain.PageRequest page =
+                org.springframework.data.domain.PageRequest.of(0, 100);
+        assertThat(dispatches.findDueIds(now, expiredBefore, page)).contains(id);
+
+        Integer claimed = tx.execute(status -> dispatches.claim(id, now, expiredBefore));
+        assertThat(claimed).isEqualTo(1);
+        assertThat(dispatches.findDueIds(now, expiredBefore, page)).doesNotContain(id);
+
+        Instant later = now.plus(WebNotificationDispatch.CLAIM_TTL).plusSeconds(1);
+        assertThat(
+                        dispatches.findDueIds(
+                                later, later.minus(WebNotificationDispatch.CLAIM_TTL), page))
+                .contains(id);
+    }
+
+    @Test
     @DisplayName("출시 기준 이전 사건은 발생 건을 만들지 않는다")
     void beforeLaunchIgnored() {
         WebNotificationDispatch old =

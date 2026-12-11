@@ -1,6 +1,7 @@
 package com.studyclub.api.event;
 
 import com.studyclub.api.auth.security.RequireAdmin;
+import com.studyclub.common.validation.IdempotencyKeys;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;

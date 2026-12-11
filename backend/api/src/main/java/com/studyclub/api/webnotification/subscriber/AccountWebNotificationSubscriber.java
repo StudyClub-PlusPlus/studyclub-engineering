@@ -35,7 +35,7 @@ class AccountWebNotificationSubscriber {
     void onFeedbackReplied(FeedbackReplied event) {
         Feedback feedback = feedbacks.findById(event.feedbackId()).orElseThrow();
         WebNotificationDispatch dispatch =
-                StudyWebNotificationSubscriber.dispatch(
+                WebNotificationDispatch.fixed(
                         "feedback:" + event.feedbackId(),
                         subjects.feedback(event.feedbackId()),
                         new WebNotificationPayload.FeedbackReplied(feedback.getType()),
@@ -47,7 +47,7 @@ class AccountWebNotificationSubscriber {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onUserRegistered(UserRegisteredEvent event) {
         WebNotificationDispatch dispatch =
-                StudyWebNotificationSubscriber.dispatch(
+                WebNotificationDispatch.fixed(
                         "account:" + event.accountId(),
                         NotificationSubject.service(),
                         new WebNotificationPayload.NoFacts(WebNotificationType.WELCOME),

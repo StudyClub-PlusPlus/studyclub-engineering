@@ -123,6 +123,7 @@ public class WebNotification extends BaseEntity {
         stored.putAll(facts.facts());
         this.payload = stored;
         this.contentId = contentId;
+        this.contentLinkedAt = contentId == null ? null : Instant.now();
         this.deliverAt = deliverAt;
         this.expiresAt = expiresAtOf(deliverAt);
     }
@@ -143,6 +144,8 @@ public class WebNotification extends BaseEntity {
         }
         this.payload = stored;
         this.contentId = contentId;
+        // 만들 때 이미 이어져 있으면 그 시각을 이은 시각으로 남긴다 — 나중에 이은 경우(linkContent)와 같은 뜻이다 (리뷰 #608 R16)
+        this.contentLinkedAt = contentId == null ? null : Instant.now();
         this.deliverAt = dispatch.getDeliverAt();
         this.expiresAt = expiresAtOf(deliverAt);
     }
@@ -283,24 +286,13 @@ public class WebNotification extends BaseEntity {
         Map<String, Object> subject = subject();
         Long meetingId =
                 type.destination() == NotificationDestination.STUDY_RETRO
-                        ? meetingIdOf(payload.get("meeting"))
+                        ? StoredPayload.meetingIdOf(payload)
                         : null;
         return new NotificationTarget(
-                longOf(subject.get("studyId")),
-                longOf(subject.get("studyGroupId")),
+                StoredPayload.studyIdOf(subject),
+                StoredPayload.studyGroupIdOf(subject),
                 meetingId,
-                longOf(subject.get("eventId")),
-                longOf(subject.get("feedbackId")));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Long meetingIdOf(Object meeting) {
-        return meeting instanceof Map<?, ?> map
-                ? longOf(((Map<String, Object>) map).get("meetingId"))
-                : null;
-    }
-
-    private static Long longOf(Object value) {
-        return value instanceof Number number ? number.longValue() : null;
+                StoredPayload.eventIdOf(subject),
+                StoredPayload.feedbackIdOf(subject));
     }
 }

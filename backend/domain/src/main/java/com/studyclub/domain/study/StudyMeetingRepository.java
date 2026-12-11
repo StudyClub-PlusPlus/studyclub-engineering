@@ -36,4 +36,26 @@ public interface StudyMeetingRepository extends JpaRepository<StudyMeeting, Long
     Optional<Long> findStudyGroupIdById(@Param("id") Long id);
 
     void deleteByStudyGroupIdIn(Collection<Long> studyGroupIds);
+
+    /**
+     * 웹 알림 N14 누락 예약 탐지용 — 정규 회차이고 클럽이 아닌 스터디의 회차를 {@code (SCHEDULED_AT, ID)} 키셋으로 읽는다. 프로그램이 없는
+     * 스터디는 스터디로 본다.
+     */
+    @Query(
+            """
+            SELECT m FROM StudyMeeting m
+            JOIN StudyGroup g ON m.studyGroupId = g.id
+            JOIN Study s ON g.studyId = s.id
+            LEFT JOIN StudyProgram p ON s.programId = p.id
+            WHERE m.meetingType = com.studyclub.domain.study.MeetingType.REGULAR
+              AND m.scheduledAt >= :from
+              AND (m.scheduledAt > :afterAt OR (m.scheduledAt = :afterAt AND m.id > :afterId))
+              AND (p.id IS NULL OR p.studyKind <> com.studyclub.domain.study.StudyKind.CLUB)
+            ORDER BY m.scheduledAt, m.id
+            """)
+    List<StudyMeeting> findRetroReservationCandidates(
+            @Param("from") java.time.Instant from,
+            @Param("afterAt") java.time.Instant afterAt,
+            @Param("afterId") long afterId,
+            org.springframework.data.domain.Pageable pageable);
 }

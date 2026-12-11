@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /** 알림의 대상 줄을 만든다 — 만드는 순간의 이름을 그대로 담는다(이후 이름이 바뀌어도 과거 알림은 그대로). 구독자가 업무 트랜잭션 안에서 부른다. */
 @Component
-class WebNotificationSubjects {
+public class WebNotificationSubjects {
 
     private final StudyRepository studies;
     private final StudyGroupRepository groups;
@@ -36,7 +36,7 @@ class WebNotificationSubjects {
     }
 
     /** 스터디(또는 클럽)와 반. 반이 없거나 클럽이면 {@code groupName} 은 null. */
-    NotificationSubject study(Long studyId, Long groupId) {
+    public NotificationSubject study(Long studyId, Long groupId) {
         Study study = studies.findById(studyId).orElseThrow();
         StudyKind kind =
                 programs.findById(study.getProgramId())

@@ -1,6 +1,6 @@
 # meeting-retro API Spec
 
-> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 기존 회고 작성 시작·마감·`END_AT` 처리 규칙을 유지하며, 현재 작성 가능한 미작성자에게 `N14`를 1회 발송한다. 알림 시점·재확인·예약 설계는 `specs/web-notification/spec.md`에서 다룬다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
+> 웹 알림 연동([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 기존 회고 작성 시작·마감·`END_AT` 처리 규칙을 유지하며, 현재 작성 가능한 미작성자에게 `N14`를 1회 발송한다. 알림 시점·재확인·예약 설계는 `specs/web-notification/spec.md`에서 다룬다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
 
 > ERD: 새 테이블 `STUDY_MEETING_RETRO` · `STUDY_MEETING_RETRO_LIKE` (아래 「데이터」) · 참조 [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md)
 > 정책: [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
@@ -17,6 +17,8 @@
 **회고는 익명이다.** 크루 · 네비게이터 · 캡틴 누구에게도 회고 내용과 쓴 사람을 잇지 않는다 — 응답의 회고 항목에 작성자 · 작성자 이름을 싣지 않는다.
 네비게이터 · 캡틴은 작성 현황으로 **누가 썼는지만** 본다(`written` · `missing`). 내 회고가 무엇인지는 뷰어 컨텍스트의 `retroId` 로 나만 안다.
 사이트 경로는 반 참여자 · 반 네비게이터 · 담당 캡틴, `/api/admin` 경로는 캡틴(ADMIN) 전용이다.
+>
+> 작성 시작 · 마감 · 쓸 사람의 계산은 `api/retro/RetroWritePolicy` 로 옮겼다(계산식 불변). 회고 서비스와 웹 알림 `N14` 가 같은 값을 쓴다.
 
 ## 엔드포인트 목록
 

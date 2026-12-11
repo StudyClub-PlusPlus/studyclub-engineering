@@ -1,6 +1,8 @@
 package com.studyclub.api.webnotification;
 
+import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
+import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,9 +42,13 @@ public class WebNotificationDispatchScheduler {
             return;
         }
         try {
+            Instant now = WebNotificationAccess.now();
+            // 선점 중인 건은 뺀다. 선점 만료 기준은 claim() 과 같은 값이다 (리뷰 #608 R11)
             List<Long> due =
                     dispatches.findDueIds(
-                            WebNotificationAccess.now(), PageRequest.of(0, BATCH_SIZE));
+                            now,
+                            now.minus(WebNotificationDispatch.CLAIM_TTL),
+                            PageRequest.of(0, BATCH_SIZE));
             due.forEach(delivery::deliver);
         } catch (RuntimeException e) {
             log.warn("웹 알림 폴러 실패 error={}", e.getClass().getSimpleName());

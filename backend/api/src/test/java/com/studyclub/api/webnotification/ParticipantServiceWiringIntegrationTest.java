@@ -56,6 +56,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             "web-notification.reconcile.enabled=false"
         })
 class ParticipantServiceWiringIntegrationTest {
+    private static final Long ACTOR = 9_001L;
 
     private static final Long CAPTAIN = 7901L;
     private static final Long A = 7902L;
@@ -172,16 +173,17 @@ class ParticipantServiceWiringIntegrationTest {
         meetingService.adminCreate(
                 study.getId(),
                 wednesday.getId(),
-                new StudyMeetingRequests.AdminCreate(List.of(first, second), null));
+                new StudyMeetingRequests.AdminCreate(List.of(first, second), null),
+                ACTOR);
         dispatches.deleteAll();
 
-        groupService.update(study.getId(), wednesday.getId(), groupUpdate("23:30"));
+        groupService.update(study.getId(), wednesday.getId(), groupUpdate("23:30"), ACTOR);
         WebNotificationDispatch dispatch = only(WebNotificationType.MEETINGS_RESCHEDULED);
         assertThat(recipients(dispatch)).containsExactlyInAnyOrder(A, B);
         assertThat(dispatch.getPayload().toString()).contains("count=2");
 
         dispatches.deleteAll();
-        groupService.update(study.getId(), wednesday.getId(), groupUpdate("23:30"));
+        groupService.update(study.getId(), wednesday.getId(), groupUpdate("23:30"), ACTOR);
         assertThat(dispatches.count()).isZero();
     }
 

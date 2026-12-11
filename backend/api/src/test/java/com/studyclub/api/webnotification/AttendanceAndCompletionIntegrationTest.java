@@ -1,0 +1,236 @@
+package com.studyclub.api.webnotification;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.studyclub.api.attendance.AttendanceUpsertRequest;
+import com.studyclub.api.attendance.AttendanceUpsertRequest.AttendanceUpsertItem;
+import com.studyclub.api.attendance.AttendanceUpsertService;
+import com.studyclub.api.participant.StudyParticipantCompletionService;
+import com.studyclub.domain.participant.ParticipantRole;
+import com.studyclub.domain.participant.ParticipantStatus;
+import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyCategory;
+import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyKind;
+import com.studyclub.domain.study.StudyMeeting;
+import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgram;
+import com.studyclub.domain.study.StudyProgramRepository;
+import com.studyclub.domain.study.StudyRepository;
+import com.studyclub.domain.study.StudyStatus;
+import com.studyclub.domain.webnotification.WebNotificationDispatch;
+import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
+import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
+import com.studyclub.domain.webnotification.WebNotificationRepository;
+import com.studyclub.domain.webnotification.WebNotificationType;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** N13 출석 수정 · N06 스터디 완료 → 발생 건 (specs/web-notification A08 · A09 · A12 · A18 ~ A20). */
+@SpringBootTest(
+        properties = {
+            "spring.datasource.url=jdbc:h2:mem:web-notification-att;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000",
+            "web-notification.launched-at=2020-01-01T00:00:00Z",
+            "web-notification.poller.enabled=false",
+            "web-notification.reconcile.enabled=false"
+        })
+class AttendanceAndCompletionIntegrationTest {
+
+    private static final Long CAPTAIN = 8001L;
+    private static final Long A = 8002L;
+    private static final Long B = 8003L;
+
+    @Autowired AttendanceUpsertService attendance;
+    @Autowired StudyParticipantCompletionService completion;
+    @Autowired StudyMeetingRepository meetings;
+    @Autowired StudyProgramRepository programs;
+    @Autowired StudyRepository studies;
+    @Autowired StudyGroupRepository groups;
+    @Autowired StudyParticipantRepository participants;
+    @Autowired WebNotificationDispatchRepository dispatches;
+    @Autowired WebNotificationRepository notifications;
+    @Autowired WebNotificationReadAllRepository readAlls;
+    @Autowired JdbcTemplate jdbc;
+
+    @MockitoBean WebNotificationDispatchNudger nudger;
+
+    private Study study;
+    private StudyGroup group;
+    private StudyParticipant pa;
+    private StudyParticipant pb;
+    private StudyMeeting m1;
+    private StudyMeeting m2;
+
+    @BeforeEach
+    void setUp() {
+        readAlls.deleteAll();
+        notifications.deleteAll();
+        dispatches.deleteAll();
+        jdbc.update("DELETE FROM STUDY_ATTENDANCE");
+        meetings.deleteAll();
+        for (Long id : List.of(CAPTAIN, A, B)) {
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM ACCOUNT WHERE ID = ?", Integer.class, id)
+                    == 0) {
+                Timestamp ts = Timestamp.from(Instant.now());
+                jdbc.update(
+                        "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                                + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
+                                + " VALUES (?, ?, ?, 'MEMBER', 'Asia/Seoul', ?, ?, ?)",
+                        id,
+                        "m" + id + "@wn-att.com",
+                        "닉" + id,
+                        ts,
+                        ts,
+                        ts);
+            }
+        }
+        StudyProgram program =
+                programs.save(
+                        StudyProgram.builder().title("출석 연결").studyKind(StudyKind.STUDY).build());
+        study =
+                studies.save(
+                        Study.builder()
+                                .programId(program.getId())
+                                .title("출석 스터디")
+                                .oneLineSummary("테스트용")
+                                .category(StudyCategory.ALGORITHM)
+                                .description("설명")
+                                .status(StudyStatus.ONGOING)
+                                .startAt(Instant.now().minus(30, ChronoUnit.DAYS))
+                                .endAt(Instant.now().minus(1, ChronoUnit.DAYS))
+                                .createdBy(CAPTAIN)
+                                .ownerCaptainId(CAPTAIN)
+                                .build());
+        group = groups.save(new StudyGroup(study.getId(), "출석반", null, null, 10));
+        pa = participant(A);
+        pb = participant(B);
+        m1 = meetings.save(StudyMeeting.schedule(group.getId(), ago(14), null));
+        m2 = meetings.save(StudyMeeting.schedule(group.getId(), ago(7), null));
+    }
+
+    @Test
+    @DisplayName("A18 출석이 실제로 바뀐 칸만 회차마다 1건, 바뀐 본인에게 새 값 · 이전 값과 함께 간다")
+    void changedCellsNotifyPerMeeting() {
+        save(item(m1, pa, "PRESENT"), item(m1, pb, "ABSENT"), item(m2, pa, "LATE"));
+
+        List<WebNotificationDispatch> list = ofType(WebNotificationType.ATTENDANCE_CHANGED);
+        assertThat(list).hasSize(2); // 회차 2개 → 2건
+        long m1Recipients =
+                list.stream()
+                        .filter(d -> d.getSourceKey().endsWith(":meeting:" + m1.getId()))
+                        .mapToLong(d -> recipients(d).size())
+                        .sum();
+        assertThat(m1Recipients).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("A19 같은 값으로 다시 저장하거나 미체크로 되돌리면 알림이 없다")
+    void sameValueAndClearCreateNothing() {
+        save(item(m1, pa, "PRESENT"));
+        dispatches.deleteAll();
+
+        save(item(m1, pa, "PRESENT")); // 같은 값
+        save(item(m1, pa, null)); // 기록 해제
+
+        assertThat(ofType(WebNotificationType.ATTENDANCE_CHANGED)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A20 값을 바꾸면 이전 값이 서버의 직전 값으로 실린다")
+    void previousStatusIsServerValue() {
+        save(item(m1, pa, "PRESENT"));
+        dispatches.deleteAll();
+
+        save(item(m1, pa, "ABSENT"));
+
+        WebNotificationDispatch dispatch = ofType(WebNotificationType.ATTENDANCE_CHANGED).get(0);
+        assertThat(recipients(dispatch)).containsExactly(A);
+        String facts =
+                jdbc.queryForObject(
+                        "SELECT PAYLOAD FROM WEB_NOTIFICATION_DISPATCH_RECIPIENT"
+                                + " WHERE DISPATCH_ID = ?",
+                        String.class,
+                        dispatch.getId());
+        assertThat(facts).contains("ABSENT").contains("PRESENT");
+    }
+
+    @Test
+    @DisplayName("A08 스터디가 끝나 완료로 넘어가면 완료된 사람마다 1건, 다시 돌려도 늘지 않는다")
+    void completionNotifiesOncePerParticipant() {
+        assertThat(completion.complete(study.getId(), Instant.now())).isEqualTo(2);
+
+        List<WebNotificationDispatch> list = ofType(WebNotificationType.STUDY_COMPLETED);
+        assertThat(list).hasSize(2);
+
+        dispatches.deleteAll();
+        assertThat(completion.complete(study.getId(), Instant.now())).isZero();
+        assertThat(ofType(WebNotificationType.STUDY_COMPLETED)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A09 참여를 중단한 사람은 완료 알림을 받지 않는다")
+    void withdrawnGetsNoCompletion() {
+        pb.markWithdrawn(Instant.now());
+        participants.save(pb);
+
+        assertThat(completion.complete(study.getId(), Instant.now())).isEqualTo(1);
+
+        List<Long> accounts =
+                ofType(WebNotificationType.STUDY_COMPLETED).stream()
+                        .flatMap(d -> recipients(d).stream())
+                        .toList();
+        assertThat(accounts).containsExactly(A);
+    }
+
+    // ── 도우미 ───────────────────────────────────────────────────────────────
+
+    private void save(AttendanceUpsertItem... items) {
+        attendance.upsert(
+                study.getId(),
+                group.getId(),
+                new AttendanceUpsertRequest(group.getId(), List.of(items)));
+    }
+
+    private AttendanceUpsertItem item(StudyMeeting meeting, StudyParticipant p, String status) {
+        return new AttendanceUpsertItem(meeting.getId(), p.getId(), status);
+    }
+
+    private List<WebNotificationDispatch> ofType(WebNotificationType type) {
+        return dispatches.findAll().stream().filter(d -> d.getType() == type).toList();
+    }
+
+    private List<Long> recipients(WebNotificationDispatch dispatch) {
+        return jdbc.queryForList(
+                "SELECT ACCOUNT_ID FROM WEB_NOTIFICATION_DISPATCH_RECIPIENT WHERE DISPATCH_ID = ?",
+                Long.class,
+                dispatch.getId());
+    }
+
+    private Instant ago(int days) {
+        return Instant.now().minus(days, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    private StudyParticipant participant(Long accountId) {
+        return participants.save(
+                StudyParticipant.builder()
+                        .accountId(accountId)
+                        .studyGroupId(group.getId())
+                        .studyId(study.getId())
+                        .status(ParticipantStatus.ACTIVE)
+                        .participantRole(ParticipantRole.MEMBER)
+                        .joinedAt(Instant.now().minus(40, ChronoUnit.DAYS))
+                        .build());
+    }
+}

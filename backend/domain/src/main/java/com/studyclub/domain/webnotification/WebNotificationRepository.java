@@ -112,15 +112,24 @@ public interface WebNotificationRepository extends JpaRepository<WebNotification
     @Query("DELETE FROM WebNotification n WHERE n.accountId = :accountId")
     int deleteAllByAccount(@Param("accountId") Long accountId);
 
-    /** 일일 정리 — 만료된 알림의 (EXPIRES_AT, ID) 키셋 후보. */
+    /**
+     * 일일 정리 — 만료된 알림의 {@code (EXPIRES_AT, ID)} 키셋 후보. {@code idx_web_notification_expires} 순서 그대로
+     * 읽어 정렬 없이 앞에서부터 끊는다 (리뷰 #608 R09). 다음 쪽은 직전 후보의 {@code (expiresAt, id)} 를 넘긴다.
+     */
     @Query(
             """
-            SELECT n.id FROM WebNotification n
-            WHERE n.expiresAt <= :now AND n.id > :afterId
-            ORDER BY n.id
+            SELECT new com.studyclub.domain.webnotification.RetentionCursor(n.id, n.expiresAt)
+            FROM WebNotification n
+            WHERE n.expiresAt <= :now
+              AND (n.expiresAt > :afterExpiresAt
+                   OR (n.expiresAt = :afterExpiresAt AND n.id > :afterId))
+            ORDER BY n.expiresAt, n.id
             """)
-    List<Long> findExpiredIds(
-            @Param("now") Instant now, @Param("afterId") long afterId, Pageable pageable);
+    List<RetentionCursor> findExpired(
+            @Param("now") Instant now,
+            @Param("afterExpiresAt") Instant afterExpiresAt,
+            @Param("afterId") long afterId,
+            Pageable pageable);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM WebNotification n WHERE n.id IN :ids AND n.expiresAt <= :now")

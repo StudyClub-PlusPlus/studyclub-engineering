@@ -2,6 +2,7 @@ package com.studyclub.api.webnotification.subscriber;
 
 import com.studyclub.api.webnotification.WebNotificationRecorder;
 import com.studyclub.domain.application.StudyApplicationSubmitted;
+import com.studyclub.domain.attendance.StudyAttendanceChanged;
 import com.studyclub.domain.notice.StudyNotice;
 import com.studyclub.domain.notice.StudyNoticeRecipient;
 import com.studyclub.domain.notice.StudyNoticeRepository;
@@ -9,11 +10,13 @@ import com.studyclub.domain.notice.StudyNoticeSent;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantCompleted;
 import com.studyclub.domain.participant.StudyParticipantGroupChanged;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.participant.StudyParticipantRoleChanged;
 import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeetingsAdded;
 import com.studyclub.domain.study.StudyMeetingsCancelled;
 import com.studyclub.domain.study.StudyMeetingsRescheduled;
@@ -25,6 +28,8 @@ import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationPayload;
 import com.studyclub.domain.webnotification.WebNotificationType;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,8 +38,9 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 스터디 업무 이벤트 → 웹 알림 발생 건 (N01 · N02 · N05 · N24). <b>{@code BEFORE_COMMIT}</b> — 업무와 같은 트랜잭션에 발생 건을
- * 저장하고, 저장이 실패하면 예외를 삼키지 않아 업무도 롤백된다 (specs/web-notification/spec.md 「결합 전략」). 알림 행은 커밋 뒤 전달기가 만든다.
+ * 스터디 업무 이벤트 → 웹 알림 발생 건 (N01 · N02 · N04 · N05 · N06 · N08~N12 · N24). <b>{@code
+ * BEFORE_COMMIT}</b> — 업무와 같은 트랜잭션에 발생 건을 저장하고, 저장이 실패하면 예외를 삼키지 않아 업무도 롤백된다
+ * (specs/web-notification/spec.md 「결합 전략」). 알림 행은 커밋 뒤 전달기가 만든다.
  */
 @Component
 class StudyWebNotificationSubscriber {
@@ -63,7 +69,7 @@ class StudyWebNotificationSubscriber {
     void onNoticeSent(StudyNoticeSent event) {
         StudyNotice notice = notices.findById(event.noticeId()).orElseThrow();
         WebNotificationDispatch dispatch =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         "notice:" + event.noticeId(),
                         subjects.study(event.studyId(), event.studyGroupId()),
                         new WebNotificationPayload.StudyNotice(event.noticeId()),
@@ -83,7 +89,7 @@ class StudyWebNotificationSubscriber {
                         .map(StudyParticipant::getStudyGroupId)
                         .orElse(null);
         WebNotificationDispatch joined =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         "application:" + event.applicationId(),
                         subjects.study(event.studyId(), groupId),
                         new WebNotificationPayload.StudyJoined(event.applicationId()),
@@ -94,7 +100,7 @@ class StudyWebNotificationSubscriber {
         Study study = studies.findById(event.studyId()).orElseThrow();
         if (study.getOwnerCaptainId() != null) {
             WebNotificationDispatch received =
-                    dispatch(
+                    WebNotificationDispatch.fixed(
                             "application:" + event.applicationId(),
                             subjects.study(event.studyId(), null),
                             new WebNotificationPayload.StudyApplicationReceived(
@@ -119,7 +125,7 @@ class StudyWebNotificationSubscriber {
                         .orElse(null);
         NotificationSubject subject = subjects.study(event.studyId(), groupId);
         WebNotificationDispatch dispatch =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         event.eventId().toString(),
                         subject,
                         new WebNotificationPayload.NoFacts(WebNotificationType.NAVIGATOR_ASSIGNED),
@@ -128,11 +134,78 @@ class StudyWebNotificationSubscriber {
         recorder.record(dispatch);
     }
 
+    /**
+     * N06 — 명부 행이 {@code COMPLETED} 로 바뀐 본인. 전환 트랜잭션이 행마다 낸 이벤트라 {@code participant:{id}} 로 생애 1회다.
+     * 클럽은 기수마다 명부 행이 따로라 기수별 1건이고, 기수명은 그 기수(스터디 행)의 제목이다. 이벤트 없이 바뀐 과거 완료(V75)는 소급하지 않는다.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    void onParticipantCompleted(StudyParticipantCompleted event) {
+        Long groupId =
+                participants
+                        .findById(event.participantId())
+                        .map(StudyParticipant::getStudyGroupId)
+                        .orElse(null);
+        NotificationSubject subject = subjects.study(event.studyId(), groupId);
+        String cohortName = subject.studyKind() == StudyKind.CLUB ? subject.studyTitle() : null;
+        WebNotificationDispatch dispatch =
+                WebNotificationDispatch.fixed(
+                        "participant:" + event.participantId(),
+                        subject,
+                        new WebNotificationPayload.StudyCompleted(
+                                event.participantId(), cohortName),
+                        event.occurredAt());
+        dispatch.addRecipient(event.accountId(), Map.of());
+        recorder.record(dispatch);
+    }
+
+    /**
+     * N13 — 담당자의 수동 저장으로 값이 실제로 바뀐 기록 본인. 발생 건은 회차마다 하나({@code {eventId}:meeting:{meetingId}})이고,
+     * 받는 사람마다 새 값과 이전 값이 달라 수신자별 사실로 싣는다. 한 저장에서 한 사람의 여러 회차가 바뀌면 회차마다 1건이다.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    void onAttendanceChanged(StudyAttendanceChanged event) {
+        Map<Long, List<StudyAttendanceChanged.Change>> byMeeting = new LinkedHashMap<>();
+        event.changes()
+                .forEach(
+                        c ->
+                                byMeeting
+                                        .computeIfAbsent(
+                                                c.meeting().meetingId(),
+                                                k -> new java.util.ArrayList<>())
+                                        .add(c));
+        NotificationSubject subject = subjects.study(event.studyId(), event.studyGroupId());
+        byMeeting.forEach(
+                (meetingId, changes) -> {
+                    StudyAttendanceChanged.Change first = changes.get(0);
+                    MeetingRef meeting =
+                            new MeetingRef(
+                                    meetingId, first.meeting().kind(), first.meeting().number());
+                    WebNotificationDispatch dispatch =
+                            WebNotificationDispatch.fixed(
+                                    event.eventId() + ":meeting:" + meetingId,
+                                    subject,
+                                    new WebNotificationPayload.AttendanceChanged(
+                                            meeting, first.status(), first.previousStatus()),
+                                    event.occurredAt());
+                    for (StudyAttendanceChanged.Change change : changes) {
+                        Map<String, Object> facts = new HashMap<>();
+                        facts.put("status", change.status().name());
+                        facts.put(
+                                "previousStatus",
+                                change.previousStatus() == null
+                                        ? null
+                                        : change.previousStatus().name());
+                        dispatch.addRecipient(change.accountId(), facts);
+                    }
+                    recorder.record(dispatch);
+                });
+    }
+
     /** N04 — 반이 실제로 바뀐 본인. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onGroupChanged(StudyParticipantGroupChanged event) {
         WebNotificationDispatch dispatch =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         event.eventId() + ":participant:" + event.participantId(),
                         subjects.study(event.studyId(), event.newGroupId()),
                         new WebNotificationPayload.StudyGroupChanged(event.previousGroupName()),
@@ -218,7 +291,7 @@ class StudyWebNotificationSubscriber {
             return;
         }
         WebNotificationDispatch dispatch =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         event.eventId() + ":meeting:" + meeting.meetingId() + ":" + direction,
                         subjects.study(event.studyId(), event.studyGroupId()),
                         new WebNotificationPayload.Presenter(type, meeting),
@@ -240,7 +313,7 @@ class StudyWebNotificationSubscriber {
                         .map(m -> new MeetingRef(m.meetingId(), m.kind(), m.number()))
                         .toList();
         WebNotificationDispatch dispatch =
-                dispatch(
+                WebNotificationDispatch.fixed(
                         eventId + ":group:" + groupId,
                         subjects.study(studyId, groupId),
                         new WebNotificationPayload.Meetings(type, refs),
@@ -255,13 +328,5 @@ class StudyWebNotificationSubscriber {
                 .stream()
                 .map(StudyParticipant::getAccountId)
                 .toList();
-    }
-
-    static WebNotificationDispatch dispatch(
-            String sourceKey,
-            NotificationSubject subject,
-            WebNotificationPayload facts,
-            Instant occurredAt) {
-        return WebNotificationDispatch.fixed(sourceKey, subject, facts, occurredAt, Instant.now());
     }
 }

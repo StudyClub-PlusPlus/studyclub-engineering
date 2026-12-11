@@ -41,6 +41,7 @@ class AttendanceUpsertServiceTest {
     @Mock StudyParticipantRepository studyParticipantRepository;
     @Mock StudyMeetingRepository studyMeetingRepository;
     @Mock StudyAttendanceRepository attendanceRepository;
+    @Mock org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks AttendanceUpsertService service;
 

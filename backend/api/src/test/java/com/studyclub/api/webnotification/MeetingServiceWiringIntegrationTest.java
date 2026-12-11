@@ -54,6 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             "web-notification.reconcile.enabled=false"
         })
 class MeetingServiceWiringIntegrationTest {
+    private static final Long ACTOR = 9_001L;
 
     private static final Long CAPTAIN = 7801L;
     private static final Long A = 7802L;
@@ -61,6 +62,7 @@ class MeetingServiceWiringIntegrationTest {
     private static final Long LEFT = 7804L;
 
     @Autowired StudyMeetingService service;
+    @Autowired com.studyclub.api.studygroup.AdminStudyGroupService groupService;
     @Autowired StudyMeetingRepository meetings;
     @Autowired StudyProgramRepository programs;
     @Autowired StudyRepository studies;
@@ -126,7 +128,7 @@ class MeetingServiceWiringIntegrationTest {
     @Test
     @DisplayName("A10 회차 3개를 한 번에 등록하면 지금 ACTIVE 명부에 한 건(count 3)이 가고 나간 사람은 받지 않는다")
     void createSeveralMeetingsNotifiesOnce() {
-        service.adminCreate(study.getId(), group.getId(), create(days(3), days(4), days(5)));
+        service.adminCreate(study.getId(), group.getId(), create(days(3), days(4), days(5)), ACTOR);
 
         WebNotificationDispatch dispatch = only(WebNotificationType.MEETINGS_ADDED);
         assertThat(recipients(dispatch)).containsExactlyInAnyOrder(A, B);
@@ -136,15 +138,18 @@ class MeetingServiceWiringIntegrationTest {
     @Test
     @DisplayName("A11 같은 날짜로 다시 등록하면 409 로 막히고 알림도 늘지 않으며, 다른 날짜면 새 알림이다")
     void duplicateDayCreatesNothingNewButOtherDayDoes() {
-        service.adminCreate(study.getId(), group.getId(), create(days(3)));
-        assertThat(dispatches.count()).isEqualTo(1);
+        service.adminCreate(study.getId(), group.getId(), create(days(3)), ACTOR);
+        assertThat(addedCount()).isEqualTo(1);
 
-        assertThatThrownBy(() -> service.adminCreate(study.getId(), group.getId(), create(days(3))))
+        assertThatThrownBy(
+                        () ->
+                                service.adminCreate(
+                                        study.getId(), group.getId(), create(days(3)), ACTOR))
                 .isInstanceOf(BusinessException.class);
-        assertThat(dispatches.count()).isEqualTo(1);
+        assertThat(addedCount()).isEqualTo(1);
 
-        service.adminCreate(study.getId(), group.getId(), create(days(6)));
-        assertThat(dispatches.count()).isEqualTo(2);
+        service.adminCreate(study.getId(), group.getId(), create(days(6)), ACTOR);
+        assertThat(addedCount()).isEqualTo(2);
     }
 
     @Test
@@ -155,7 +160,8 @@ class MeetingServiceWiringIntegrationTest {
                                 service.adminCreate(
                                         study.getId(),
                                         group.getId(),
-                                        create(Instant.now().minus(1, ChronoUnit.DAYS))))
+                                        create(Instant.now().minus(1, ChronoUnit.DAYS)),
+                                        ACTOR))
                 .isInstanceOf(BusinessException.class);
 
         assertThat(dispatches.count()).isZero();
@@ -166,15 +172,15 @@ class MeetingServiceWiringIntegrationTest {
     @DisplayName("A13 예정 시각이 바뀌어야 일시 변경 알림이 가고, 제목만 바꾸거나 같은 시각이면 없다")
     void onlyRealRescheduleNotifies() {
         Instant at = days(3);
-        service.adminCreate(study.getId(), group.getId(), create(at));
+        service.adminCreate(study.getId(), group.getId(), create(at), ACTOR);
         dispatches.deleteAll();
         Long meetingId = meetings.findAll().get(0).getId();
 
-        service.adminUpdate(study.getId(), group.getId(), meetingId, update(at, "제목만 변경"));
-        service.adminUpdate(study.getId(), group.getId(), meetingId, update(at, null));
+        service.adminUpdate(study.getId(), group.getId(), meetingId, update(at, "제목만 변경"), ACTOR);
+        service.adminUpdate(study.getId(), group.getId(), meetingId, update(at, null), ACTOR);
         assertThat(dispatches.count()).isZero();
 
-        service.adminUpdate(study.getId(), group.getId(), meetingId, update(days(4), null));
+        service.adminUpdate(study.getId(), group.getId(), meetingId, update(days(4), null), ACTOR);
         WebNotificationDispatch dispatch = only(WebNotificationType.MEETINGS_RESCHEDULED);
         assertThat(recipients(dispatch)).containsExactlyInAnyOrder(A, B);
     }
@@ -182,11 +188,11 @@ class MeetingServiceWiringIntegrationTest {
     @Test
     @DisplayName("A15 회차를 지우면 삭제 직전 명부에 한 건 가고, 이미 지워진 뒤에는 읽을 수 없는 회차 번호를 이벤트가 들고 있다")
     void deleteNotifiesPreDeletionRoster() {
-        service.adminCreate(study.getId(), group.getId(), create(days(3), days(4)));
+        service.adminCreate(study.getId(), group.getId(), create(days(3), days(4)), ACTOR);
         dispatches.deleteAll();
         List<Long> ids = meetings.findAll().stream().map(StudyMeeting::getId).toList();
 
-        service.adminDeleteAll(study.getId(), group.getId(), ids);
+        service.adminDeleteAll(study.getId(), group.getId(), ids, ACTOR);
 
         WebNotificationDispatch dispatch = only(WebNotificationType.MEETINGS_CANCELLED);
         assertThat(recipients(dispatch)).containsExactlyInAnyOrder(A, B);
@@ -197,28 +203,84 @@ class MeetingServiceWiringIntegrationTest {
     @Test
     @DisplayName("A16 발표자를 바꾸면 추가된 사람에게 N11, 빠진 사람에게 N12 가 가고 그대로인 사람은 받지 않는다")
     void presenterChangeNotifiesAddedAndRemoved() {
-        service.adminCreate(study.getId(), group.getId(), create(days(3)));
+        service.adminCreate(study.getId(), group.getId(), create(days(3)), ACTOR);
         dispatches.deleteAll();
         Long meetingId = meetings.findAll().get(0).getId();
         Instant at = meetings.findById(meetingId).orElseThrow().getScheduledAt();
 
         StudyMeetingRequests.Update first = update(at, null);
         first.setPresenter1ParticipantId(pa.getId());
-        service.adminUpdate(study.getId(), group.getId(), meetingId, first);
+        service.adminUpdate(study.getId(), group.getId(), meetingId, first, ACTOR);
         assertThat(recipients(only(WebNotificationType.PRESENTER_ASSIGNED))).containsExactly(A);
 
         dispatches.deleteAll();
         StudyMeetingRequests.Update second = update(at, null);
         second.setPresenter1ParticipantId(pb.getId());
-        service.adminUpdate(study.getId(), group.getId(), meetingId, second);
+        service.adminUpdate(study.getId(), group.getId(), meetingId, second, ACTOR);
         assertThat(recipients(only(WebNotificationType.PRESENTER_ASSIGNED))).containsExactly(B);
         assertThat(recipients(only(WebNotificationType.PRESENTER_UNASSIGNED))).containsExactly(A);
     }
 
     @Test
+    @DisplayName("A17 운영자 본인이 발표자가 되면 인자로 받은 행위자라서 알림이 없다 — SecurityContext 없이도 (리뷰 #608 R08)")
+    void actorIsExcludedWithoutSecurityContext() {
+        service.adminCreate(study.getId(), group.getId(), create(days(3)), ACTOR);
+        dispatches.deleteAll();
+        Long meetingId = meetings.findAll().get(0).getId();
+        Instant at = meetings.findById(meetingId).orElseThrow().getScheduledAt();
+
+        StudyMeetingRequests.Update request = update(at, null);
+        request.setPresenter1ParticipantId(pa.getId());
+        // 행위자가 발표자 A 본인이다
+        service.adminUpdate(study.getId(), group.getId(), meetingId, request, A);
+
+        assertThat(dispatches.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("사이트 진입점(create·update·deleteAll)도 백오피스와 같은 알림을 낸다 (리뷰 #608 R23)")
+    void siteEntryPointsNotifyLikeAdmin() {
+        service.create(
+                CAPTAIN,
+                study.getId(),
+                new StudyMeetingRequests.Create(group.getId(), List.of(days(3), days(4)), null));
+        assertThat(recipients(only(WebNotificationType.MEETINGS_ADDED)))
+                .containsExactlyInAnyOrder(A, B);
+        Long meetingId = meetings.findAll().get(0).getId();
+
+        dispatches.deleteAll();
+        service.update(CAPTAIN, study.getId(), meetingId, update(days(7), "옮김"));
+        assertThat(recipients(only(WebNotificationType.MEETINGS_RESCHEDULED)))
+                .containsExactlyInAnyOrder(A, B);
+
+        dispatches.deleteAll();
+        service.deleteAll(
+                CAPTAIN,
+                study.getId(),
+                group.getId(),
+                new java.util.ArrayList<>(List.of(meetingId)));
+        assertThat(recipients(only(WebNotificationType.MEETINGS_CANCELLED)))
+                .containsExactlyInAnyOrder(A, B);
+        assertThat(meetings.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("A12 킥오프를 새로 정하면 회차 추가 N08, 옮기면 일시 변경 N09 가 간다")
+    void kickoffAddAndMoveNotify() {
+        groupService.setKickoff(study.getId(), group.getId(), days(2), ACTOR);
+        assertThat(recipients(only(WebNotificationType.MEETINGS_ADDED)))
+                .containsExactlyInAnyOrder(A, B);
+
+        dispatches.deleteAll();
+        groupService.setKickoff(study.getId(), group.getId(), days(3), ACTOR);
+        assertThat(recipients(only(WebNotificationType.MEETINGS_RESCHEDULED)))
+                .containsExactlyInAnyOrder(A, B);
+    }
+
+    @Test
     @DisplayName("A17 크루 본인이 발표를 신청·취소하면 알림이 없다")
     void selfSignUpCreatesNothing() {
-        service.adminCreate(study.getId(), group.getId(), create(days(3)));
+        service.adminCreate(study.getId(), group.getId(), create(days(3)), ACTOR);
         dispatches.deleteAll();
         Long meetingId = meetings.findAll().get(0).getId();
 
@@ -243,6 +305,13 @@ class MeetingServiceWiringIntegrationTest {
         request.setScheduledAt(at);
         request.setTitle(title);
         return request;
+    }
+
+    /** 회차 추가 안내만 센다 — 회차마다 N14 회고 예약이 함께 생기므로 전체 건수로는 비교할 수 없다. */
+    private long addedCount() {
+        return dispatches.findAll().stream()
+                .filter(d -> d.getType() == WebNotificationType.MEETINGS_ADDED)
+                .count();
     }
 
     private WebNotificationDispatch only(WebNotificationType type) {

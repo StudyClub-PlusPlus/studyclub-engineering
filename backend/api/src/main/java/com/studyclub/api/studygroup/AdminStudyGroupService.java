@@ -26,8 +26,6 @@ import java.util.Comparator;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,7 +64,7 @@ public class AdminStudyGroupService {
      */
     @Transactional
     public StudyGroupUpdateResponse update(
-            Long studyId, Long groupId, StudyGroupUpdateRequest request) {
+            Long studyId, Long groupId, StudyGroupUpdateRequest request, Long actorAccountId) {
         // 회차를 옮기면 회차 API 와 같은 순서로 잠근다 — 분반 먼저, 트랜잭션의 첫 조회로
         StudyGroup group =
                 studyGroupRepository
@@ -118,7 +116,8 @@ public class AdminStudyGroupService {
         }
         if (request.moveUpcomingMeetings()
                 && (request.timezone() != null || request.startTime() != null)) {
-            moveUpcomingMeetings(study(studyId), group, oldZone, request.startTime());
+            moveUpcomingMeetings(
+                    study(studyId), group, oldZone, request.startTime(), actorAccountId);
         }
 
         String startTime =
@@ -142,7 +141,7 @@ public class AdminStudyGroupService {
      * 전부 되돌린다(400).
      */
     private void moveUpcomingMeetings(
-            Study study, StudyGroup group, ZoneId oldZone, String startTime) {
+            Study study, StudyGroup group, ZoneId oldZone, String startTime, Long actorAccountId) {
         // 디스코드 출석이 같은 잠금으로 회차를 시작시킨다 — 잠근 뒤에 시작 여부를 판정한다
         List<StudyMeeting> meetings =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(group.getId());
@@ -175,12 +174,16 @@ public class AdminStudyGroupService {
         for (StudyMeeting meeting : moved) {
             schedule.checkReschedule(meeting, meeting.getScheduledAt());
         }
-        publishRescheduled(study.getId(), group.getId(), meetings, changedIds);
+        publishRescheduled(study.getId(), group.getId(), meetings, changedIds, actorAccountId);
     }
 
     /** 일시가 실제로 바뀐 미래 회차가 있으면 이벤트 1건 (웹 알림 N09). 번호는 바뀐 뒤 순서 기준이다. */
     private void publishRescheduled(
-            Long studyId, Long groupId, List<StudyMeeting> meetings, List<Long> changedIds) {
+            Long studyId,
+            Long groupId,
+            List<StudyMeeting> meetings,
+            List<Long> changedIds,
+            Long actorAccountId) {
         if (changedIds.isEmpty()) {
             return;
         }
@@ -190,17 +193,10 @@ public class AdminStudyGroupService {
                         .toList();
         eventPublisher.publishEvent(
                 new StudyMeetingsRescheduled(
-                        EventMeta.now(actorIdOrNull()),
+                        EventMeta.now(actorAccountId),
                         studyId,
                         groupId,
                         MeetingSnapshot.of(ordered, changedIds)));
-    }
-
-    private static Long actorIdOrNull() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getPrincipal() instanceof Long id
-                ? id
-                : null;
     }
 
     /**
@@ -249,7 +245,7 @@ public class AdminStudyGroupService {
      * 이미 운영 중인 반의 킥오프를 나중에 적는다. 출석 행은 깔지 않는다 — 킥오프는 기록이 없으면 빈 칸이고, 디스코드 출석·출석부 저장이 행을 만든다.
      */
     @Transactional
-    public void setKickoff(Long studyId, Long groupId, Instant scheduledAt) {
+    public void setKickoff(Long studyId, Long groupId, Instant scheduledAt, Long actorAccountId) {
         // 회차 API 와 같은 순서로 잠근다 — 분반 먼저, 트랜잭션의 첫 조회로
         StudyGroup group =
                 studyGroupRepository
@@ -281,7 +277,7 @@ public class AdminStudyGroupService {
                         studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
                 eventPublisher.publishEvent(
                         new StudyMeetingsAdded(
-                                EventMeta.now(actorIdOrNull()),
+                                EventMeta.now(actorAccountId),
                                 studyId,
                                 groupId,
                                 MeetingSnapshot.of(all, List.of(created.getId()))));
@@ -293,7 +289,8 @@ public class AdminStudyGroupService {
             if (wasUpcoming
                     && !kickoff.getScheduledAt().equals(previousAt)
                     && kickoff.getScheduledAt().isAfter(now)) {
-                publishRescheduled(studyId, groupId, meetings, List.of(kickoff.getId()));
+                publishRescheduled(
+                        studyId, groupId, meetings, List.of(kickoff.getId()), actorAccountId);
             }
         }
     }

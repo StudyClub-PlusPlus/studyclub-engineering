@@ -2,7 +2,7 @@
 
 > ERD: 신규 [WEB_NOTIFICATION](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH](#데이터-모델) · [WEB_NOTIFICATION_DISPATCH_RECIPIENT](#데이터-모델) · [WEB_NOTIFICATION_READ_ALL](#데이터-모델) ([docs/erd](../../docs/erd/WEB_NOTIFICATION.md) 에 추가됨). 참조: [STUDY_NOTICE](../../docs/erd/STUDY_NOTICE.md) · [STUDY_NOTICE_RECIPIENT](../../docs/erd/STUDY_NOTICE_RECIPIENT.md) · [EVENT_MAIL](../../docs/erd/EVENT_MAIL.md) · [EVENT_MAIL_RECIPIENT](../../docs/erd/EVENT_MAIL_RECIPIENT.md) · [NOTIFICATION](../../docs/erd/NOTIFICATION.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
 > 생성일: 2026-12-05
-> 상태: 구현중 (BE — 생성 규칙 N13·N14·N06 은 후속 PR, FE 별도) · 스펙 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기
+> 상태: 구현중 (BE — 생성 규칙 N01~N24 모두 이 PR, FE 별도) · 스펙 미확정 1~6 결정(PR #590)과 리뷰 반영(`N14` 참여 중단자 제외, `N06` #591 구현 기준) 완료, 최종 리뷰 대기
 >
 > Story PRD:
 > - [크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. (ST-056)](../../01-planning/stories/crew-read-notifications/PRD.md)

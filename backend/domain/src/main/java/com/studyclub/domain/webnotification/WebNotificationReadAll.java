@@ -1,5 +1,6 @@
 package com.studyclub.domain.webnotification;
 
+import com.studyclub.common.validation.IdempotencyKeys;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,7 +12,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -85,22 +85,21 @@ public class WebNotificationReadAll extends BaseEntity {
                 accountId, normalize(idempotencyKey), asOf, snapshotMaxId, includesManagement);
     }
 
-    /** 키가 UUID 형식이면 소문자로 통일한 값, 아니면 null. */
+    /**
+     * 키가 UUID v4 이면 공백을 떼고 소문자로 통일한 값, 아니면 null (행사 신청의 {@code Idempotency-Key} 와 같은 규칙, 리뷰 #608
+     * R14).
+     */
     public static String normalizeOrNull(String key) {
-        try {
-            return key == null ? null : normalize(key);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return IdempotencyKeys.normalizeOrNull(key);
     }
 
     private static String normalize(String key) {
         Objects.requireNonNull(key, "idempotencyKey");
-        String parsed = UUID.fromString(key).toString();
-        if (!parsed.equalsIgnoreCase(key)) {
-            throw new IllegalArgumentException("UUID 형식이 아닙니다.");
+        String normalized = IdempotencyKeys.normalizeOrNull(key);
+        if (normalized == null) {
+            throw new IllegalArgumentException("UUID v4 형식이 아닙니다.");
         }
-        return parsed;
+        return normalized;
     }
 
     /** 저장된 역할 범위가 지금 역할 범위와 같은가. 다르면 재시도를 409 로 거절한다. */

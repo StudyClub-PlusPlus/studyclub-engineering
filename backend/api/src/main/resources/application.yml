@@ -235,6 +235,10 @@ cleanup:
   fixed-delay-ms: ${CLEANUP_FIXED_DELAY_MS:86400000}
   initial-delay-ms: ${CLEANUP_INITIAL_DELAY_MS:60000}
 
+# 회원 웹 알림 (specs/web-notification/spec.md 「출시 기준」). 비어 있으면 생성 기능 전체가 꺼진다. ISO 8601 UTC, 예: 2026-12-20T00:00:00Z
+web-notification:
+  launched-at: ${WEB_NOTIFICATION_LAUNCHED_AT:}
+
 audit:
   trusted-proxies: ${AUDIT_TRUSTED_PROXIES:}
   retention:

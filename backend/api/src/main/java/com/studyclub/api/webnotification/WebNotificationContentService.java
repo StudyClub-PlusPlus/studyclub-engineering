@@ -12,6 +12,7 @@ import com.studyclub.domain.notice.StudyNotice;
 import com.studyclub.domain.notice.StudyNoticeRepository;
 import com.studyclub.domain.webnotification.NotificationAction;
 import com.studyclub.domain.webnotification.NotificationActionType;
+import com.studyclub.domain.webnotification.StoredPayload;
 import com.studyclub.domain.webnotification.WebNotification;
 import com.studyclub.domain.webnotification.WebNotificationType;
 import com.studyclub.notification.Notification;
@@ -73,6 +74,9 @@ public class WebNotificationContentService {
 
     private Content noticeContent(Long accountId, WebNotification notification) {
         Long noticeId = notification.getContentId();
+        if (noticeId == null) {
+            throw unavailable(); // 생성 단계가 막아 정상 경로로는 없다. 행사 메일 쪽과 모양을 맞춘 방어다
+        }
         StudyNotice notice =
                 noticeRepository
                         .findById(noticeId)
@@ -111,11 +115,10 @@ public class WebNotificationContentService {
                                                         : ClubEventMailType.ANNOUNCEMENT))
                         .filter(
                                 m ->
-                                        // JSON 에서 읽은 숫자는 Integer 일 수 있어 Long 으로 맞춰 비교한다
-                                        notification.subject().get("eventId")
-                                                        instanceof Number eventId
-                                                && Objects.equals(
-                                                        m.getClubEventId(), eventId.longValue()))
+                                        // JSON 에서 읽은 숫자는 Integer 일 수 있어 Long 으로 맞춘 값과 비교한다
+                                        Objects.equals(
+                                                m.getClubEventId(),
+                                                StoredPayload.eventIdOf(notification.subject())))
                         .orElseThrow(WebNotificationContentService::unavailable);
         NotificationEventType rowType =
                 cancelled

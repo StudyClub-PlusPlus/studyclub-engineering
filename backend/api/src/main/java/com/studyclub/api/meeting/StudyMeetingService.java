@@ -43,8 +43,6 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -246,13 +244,24 @@ public class StudyMeetingService {
                 request.studyGroupId(),
                 request.scheduledAts(),
                 request.title(),
-                site(accountId, EDIT_FORBIDDEN, this::notThisStudy));
+                site(accountId, EDIT_FORBIDDEN, this::notThisStudy),
+                accountId);
     }
 
     /** 백오피스 회차 추가 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
-    public void adminCreate(Long studyId, Long groupId, StudyMeetingRequests.AdminCreate request) {
-        createMeetings(studyId, groupId, request.scheduledAts(), request.title(), adminAccess);
+    public void adminCreate(
+            Long studyId,
+            Long groupId,
+            StudyMeetingRequests.AdminCreate request,
+            Long actorAccountId) {
+        createMeetings(
+                studyId,
+                groupId,
+                request.scheduledAts(),
+                request.title(),
+                adminAccess,
+                actorAccountId);
     }
 
     private void createMeetings(
@@ -260,7 +269,8 @@ public class StudyMeetingService {
             Long groupId,
             List<Instant> scheduledAts,
             String title,
-            EditAccess access) {
+            EditAccess access,
+            Long actorAccountId) {
         // 분반 잠금을 트랜잭션의 첫 조회로 둔다. REPEATABLE READ 스냅샷은 첫 일반 조회 때 잡히므로, 잠금을 쥔 뒤에 읽어야 먼저 끝난 같은 분반 추가가
         // 보인다
         StudyGroup group = lockGroup(groupId);
@@ -313,11 +323,16 @@ public class StudyMeetingService {
             }
         }
         studyAttendanceRepository.saveAll(absences);
-        publishAdded(studyId, group.getId(), created, now);
+        publishAdded(studyId, group.getId(), created, now, actorAccountId);
     }
 
     /** 새 미래 회차가 저장됐다 — 요청 1건에 이벤트 1건 (웹 알림 N08). 번호는 지금 분반 전체 회차 기준이다. */
-    private void publishAdded(Long studyId, Long groupId, List<StudyMeeting> created, Instant now) {
+    private void publishAdded(
+            Long studyId,
+            Long groupId,
+            List<StudyMeeting> created,
+            Instant now,
+            Long actorAccountId) {
         List<Long> futureIds =
                 created.stream()
                         .filter(m -> m.getScheduledAt().isAfter(now) && m.isNotStarted())
@@ -330,18 +345,10 @@ public class StudyMeetingService {
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
         eventPublisher.publishEvent(
                 new StudyMeetingsAdded(
-                        EventMeta.now(actorIdOrNull()),
+                        EventMeta.now(actorAccountId),
                         studyId,
                         groupId,
                         MeetingSnapshot.of(all, futureIds)));
-    }
-
-    /** 요청한 계정. 사이트·백오피스 모두 JWT principal 이 계정 ID 다. 인증 밖(테스트 직접 호출 등)이면 null. */
-    private static Long actorIdOrNull() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getPrincipal() instanceof Long id
-                ? id
-                : null;
     }
 
     @Transactional
@@ -353,17 +360,26 @@ public class StudyMeetingService {
                         null,
                         meetingId,
                         site(accountId, EDIT_FORBIDDEN, this::meetingNotFound)),
-                request);
+                request,
+                accountId);
     }
 
     /** 백오피스 회차 수정 — 캡틴이면 어느 반이든. 경로의 반 회차가 아니면 404. 킥오프는 「킥오프 정하기」로만 (사이트와 같다). */
     @Transactional
     public void adminUpdate(
-            Long studyId, Long groupId, Long meetingId, StudyMeetingRequests.Update request) {
-        updateMeeting(lockMeetingForEdit(studyId, groupId, meetingId, adminAccess), request);
+            Long studyId,
+            Long groupId,
+            Long meetingId,
+            StudyMeetingRequests.Update request,
+            Long actorAccountId) {
+        updateMeeting(
+                lockMeetingForEdit(studyId, groupId, meetingId, adminAccess),
+                request,
+                actorAccountId);
     }
 
-    private void updateMeeting(LockedMeeting locked, StudyMeetingRequests.Update request) {
+    private void updateMeeting(
+            LockedMeeting locked, StudyMeetingRequests.Update request, Long actorAccountId) {
         StudyMeeting meeting = locked.meeting();
         // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
         Instant now = Instant.now();
@@ -395,7 +411,7 @@ public class StudyMeetingService {
             if (p2 != null) assertActiveRoster(meeting.getStudyGroupId(), Set.of(p2));
             meeting.updatePresenter(2, p2);
         }
-        publishUpdated(locked, previousAt, presentersBefore);
+        publishUpdated(locked, previousAt, presentersBefore, actorAccountId);
     }
 
     private static Set<Long> presenterIds(StudyMeeting meeting) {
@@ -409,11 +425,14 @@ public class StudyMeetingService {
 
     /** 일시가 실제로 바뀌었으면 N09, 운영자가 발표자를 바꿨으면 N11 · N12 이벤트를 낸다. */
     private void publishUpdated(
-            LockedMeeting locked, Instant previousAt, Set<Long> presentersBefore) {
+            LockedMeeting locked,
+            Instant previousAt,
+            Set<Long> presentersBefore,
+            Long actorAccountId) {
         StudyMeeting meeting = locked.meeting();
         Long groupId = meeting.getStudyGroupId();
         Long studyId = locked.study().getId();
-        Long actor = actorIdOrNull();
+        Long actor = actorAccountId;
         List<StudyMeeting> all = null;
         if (!meeting.getScheduledAt().equals(previousAt)) {
             all = studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
@@ -462,17 +481,23 @@ public class StudyMeetingService {
                 studyId,
                 studyGroupId,
                 meetingIds,
-                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound));
+                site(accountId, EDIT_FORBIDDEN, this::meetingNotFound),
+                accountId);
     }
 
     /** 백오피스 회차 일괄 삭제 — 캡틴이면 어느 반이든. 반은 경로로 받는다. */
     @Transactional
-    public void adminDeleteAll(Long studyId, Long groupId, Collection<Long> meetingIds) {
-        deleteMeetings(studyId, groupId, meetingIds, adminAccess);
+    public void adminDeleteAll(
+            Long studyId, Long groupId, Collection<Long> meetingIds, Long actorAccountId) {
+        deleteMeetings(studyId, groupId, meetingIds, adminAccess, actorAccountId);
     }
 
     private void deleteMeetings(
-            Long studyId, Long studyGroupId, Collection<Long> meetingIds, EditAccess access) {
+            Long studyId,
+            Long studyGroupId,
+            Collection<Long> meetingIds,
+            EditAccess access,
+            Long actorAccountId) {
         if (meetingIds == null || meetingIds.isEmpty() || meetingIds.contains(null)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "지울 회차를 골라 주세요.");
         }
@@ -515,7 +540,7 @@ public class StudyMeetingService {
         studyAttendanceRepository.deleteByStudyMeetingIdIn(ids);
         eventPublisher.publishEvent(
                 new StudyMeetingsCancelled(
-                        EventMeta.now(actorIdOrNull()),
+                        EventMeta.now(actorAccountId),
                         studyId,
                         studyGroupId,
                         cancelled,

@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
 class StudyMeetingIntegrationTest {
+    private static final Long ACTOR = 9_001L;
 
     private static final Long LEADER_ID = 5101L;
     private static final Long MEMBER_ID = 5102L;
@@ -1379,7 +1380,8 @@ class StudyMeetingIntegrationTest {
                                                     study.getId(),
                                                     group.getId(),
                                                     futureMeeting.getId(),
-                                                    request))
+                                                    request,
+                                                    ACTOR))
                             .isInstanceOfSatisfying(
                                     BusinessException.class,
                                     e ->

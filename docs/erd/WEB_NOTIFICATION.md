@@ -11,11 +11,11 @@
 | ID | BIGINT PK | N | 커서 경계(`snapshotMaxId`)에도 쓴다 |
 | ACCOUNT_ID | BIGINT | N | ID 참조([ACCOUNT](./ACCOUNT.md)) |
 | TYPE | VARCHAR(40) | N | 알림 종류(`WebNotificationType`, 예: `MEETINGS_ADDED`) |
-| CATEGORY | VARCHAR(20) | N | 목록 필터 분류 — `STUDY` · `EVENT` · `SERVICE` · `MANAGEMENT`(운영, ADMIN 만) |
+| CATEGORY | VARCHAR(20) | N | 목록 필터 분류 — `STUDY` · `EVENT` · `FEEDBACK` · `ACCOUNT` · `MANAGEMENT`(운영, ADMIN 만) |
 | DEDUP_KEY | VARCHAR(160) | N | `{TYPE}:{SOURCE_KEY}` — 같은 사건에서 같은 사람에게 두 번 만들지 않는다 |
 | DISPATCH_ID | BIGINT | Y | 만든 발생 건([WEB_NOTIFICATION_DISPATCH](./WEB_NOTIFICATION_DISPATCH.md)). ID 참조, FK 없음 |
-| PAYLOAD | JSON | N | 대상(`subject`)·행동(`action`)·사실(`facts`) — 만드는 순간의 이름을 그대로 담는다 |
-| CONTENT_ID | BIGINT | Y | 행사 취소(N21) 알림이 잇는 원문(취소메일 `NOTIFICATION`/`EVENT_MAIL`) ID. 연결 전은 NULL |
+| PAYLOAD | JSON | N | 대상(`subject`)·사실(`facts`) — 만드는 순간의 이름을 그대로 담는다. 행동(`action`)은 저장하지 않고 조회 때 계산한다 |
+| CONTENT_ID | BIGINT | Y | 본문을 가진 알림이 잇는 원문 ID — N01 은 `STUDY_NOTICE.ID`, N19 · N21 은 `EVENT_MAIL.ID`(`NOTIFICATION.ID` 는 저장하지 않는다). 연결 전은 NULL |
 | CONTENT_LINKED_AT | DATETIME(6) | Y | 원문을 이은 시각. 한 번 이으면 바꾸지 않는다 |
 | DELIVER_AT | DATETIME(6) | N | 사용자에게 보이기 시작하는 시각(UTC). 미래 값이면 그때까지 숨긴다 |
 | EXPIRES_AT | DATETIME(6) | N | `DELIVER_AT + 1년` — 지나면 정리 작업이 지운다 |

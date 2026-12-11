@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,8 +67,10 @@ public class AdminStudyGroupController {
     public StudyGroupUpdateResponse update(
             @PathVariable Long studyId,
             @PathVariable Long groupId,
-            @Valid @RequestBody StudyGroupUpdateRequest request) {
-        return adminStudyGroupService.update(studyId, groupId, request);
+            @Valid @RequestBody StudyGroupUpdateRequest request,
+            Authentication authentication) {
+        Long actorAccountId = (Long) authentication.getPrincipal();
+        return adminStudyGroupService.update(studyId, groupId, request, actorAccountId);
     }
 
     @Operation(
@@ -80,8 +83,10 @@ public class AdminStudyGroupController {
     public ResponseEntity<Void> setKickoff(
             @PathVariable Long studyId,
             @PathVariable Long groupId,
-            @Valid @RequestBody StudyGroupKickoffRequest request) {
-        adminStudyGroupService.setKickoff(studyId, groupId, request.scheduledAt());
+            @Valid @RequestBody StudyGroupKickoffRequest request,
+            Authentication authentication) {
+        Long actorAccountId = (Long) authentication.getPrincipal();
+        adminStudyGroupService.setKickoff(studyId, groupId, request.scheduledAt(), actorAccountId);
         return ResponseEntity.noContent().build();
     }
 }

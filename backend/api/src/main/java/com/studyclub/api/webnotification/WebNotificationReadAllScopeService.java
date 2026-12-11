@@ -7,6 +7,7 @@ import com.studyclub.domain.webnotification.WebNotificationReadAll;
 import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,11 +28,16 @@ class WebNotificationReadAllScopeService {
     }
 
     /**
-     * 같은 키 두 요청이 동시에 오면 유일 제약 위반으로 이 트랜잭션이 롤백된다 — 호출자가 한 번 다시 부르면 저장된 범위를 읽는다.
+     * 기본 격리수준(MySQL REPEATABLE READ)이면 첫 일반 SELECT(같은 키 조회)에서 스냅샷이 고정돼, 뒤이어 {@code ACCOUNT FOR
+     * UPDATE} 를 기다린 사이 커밋된 전달 행을 {@code MAX(id)} 가 보지 못한다(리뷰 #608 R02, plan.md 「트랜잭션 첫 문장으로 잠금」).
+     * {@code READ_COMMITTED} 로 열어 잠금을 얻은 뒤 커밋된 최신 값을 읽게 한다. H2 는 기본이 READ_COMMITTED 라 통합 테스트로는 재현되지
+     * 않는다.
+     *
+     * <p>같은 키 두 요청이 동시에 오면 유일 제약 위반으로 이 트랜잭션이 롤백된다 — 호출자가 한 번 다시 부르면 저장된 범위를 읽는다.
      *
      * @throws BusinessException 저장된 역할 범위가 지금과 다르면 {@code NOTIFICATION_READ_ALL_SCOPE_CHANGED}
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     Scope fix(Long accountId, String idempotencyKey, Instant now) {
         var existing = readAlls.findByAccountIdAndIdempotencyKey(accountId, idempotencyKey);
         if (existing.isPresent()) {

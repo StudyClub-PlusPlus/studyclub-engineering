@@ -145,6 +145,15 @@ public class WebNotificationDispatch extends BaseEntity {
         return create(sourceKey, RecipientMode.FIXED, subject, facts, deliverAt, now);
     }
 
+    /** 지금 만든 시각을 기준으로 하는 일반 발생 건. 구독자가 발생 시각만 넘겨 쓴다. */
+    public static WebNotificationDispatch fixed(
+            String sourceKey,
+            NotificationSubject subject,
+            WebNotificationPayload facts,
+            Instant deliverAt) {
+        return fixed(sourceKey, subject, facts, deliverAt, Instant.now());
+    }
+
     /** 전달 시점에 수신자를 계산하는 예약 건(N14). {@code deliverAt} 이 도달하면 전달한다. */
     public static WebNotificationDispatch reserved(
             String sourceKey,
