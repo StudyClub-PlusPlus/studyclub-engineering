@@ -19,7 +19,7 @@ import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew, recruitCapacity, studies as mockStudies } from '@studyclub/mock';
 import { categoryArtUrl, categoryMeta, categoryTint, ButtonLink } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Globe, Rocket } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Globe, Hourglass, Rocket, Users } from 'lucide-react';
 
 import { SPECS } from '@/app/(proto)/proto/core/[locale]/studies/[id]/spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -121,6 +121,18 @@ export function StudyDetailView({
       value: recruitmentZoneLabel(study, locale),
     },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
+    // 인원 · 마감도 같은 칸으로 — 한 줄에 몰아 쓰면 「·」로 이은 숫자 넷을 끊어 읽어야 한다
+    {
+      icon: Users,
+      label: t({ ko: '참여 인원', en: 'Joined' }, locale),
+      value: cap
+        ? t({ ko: `${joined}/${cap}명`, en: `${joined}/${cap}` }, locale)
+        : t({ ko: `${joined}명 · 정원 제한 없음`, en: `${joined} · no limit` }, locale),
+      anno: 'view:3',
+    },
+    ...(deadline
+      ? [{ icon: Hourglass, label: t({ ko: '모집 마감', en: 'Apply by' }, locale), value: deadline }]
+      : []),
   ];
 
   return (
@@ -178,7 +190,7 @@ export function StudyDetailView({
         <aside className={`card flex flex-col overflow-hidden ${DETAIL_ASIDE}`}>
           <dl className='flex flex-col divide-y divide-border'>
             {facts.map((f) => (
-              <div key={f.label} className='flex items-center gap-3 px-6 py-4'>
+              <div key={f.label} data-anno={'anno' in f ? f.anno : undefined} className='flex items-center gap-3 px-6 py-4'>
                 <f.icon size={18} className='shrink-0' style={{ color: ink }} />
                 <div className='min-w-0'>
                   <dt className='type-label-sm text-fg-muted'>{f.label}</dt>
@@ -187,27 +199,18 @@ export function StudyDetailView({
               </div>
             ))}
           </dl>
-          <div className='flex flex-col gap-1 border-t border-border px-6 py-5'>
-            <span className='tnum type-label-lg text-fg-secondary'>
-              <span data-anno='view:3'>
-                {cap
-                  ? t({ ko: `참여 ${joined}/${cap}명`, en: `${joined}/${cap} joined` }, locale)
-                  : t({ ko: `참여 ${joined}명 · 정원 제한 없음`, en: `${joined} joined · no limit` }, locale)}
-              </span>
-              {deadline ? ` · ${t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)}` : ''}
-            </span>
-            <span data-anno='view:4' className='type-label-sm text-fg-muted'>
-              {study.program?.kind === 'club'
-                ? t(
-                    {
-                      ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
-                      en: 'Club: members carry over to new cohorts without re-applying.',
-                    },
-                    locale,
-                  )
-                : t({ ko: '스터디: 참여하려면 신청이 필요합니다.', en: 'Study: you need to apply to join.' }, locale)}
-            </span>
-          </div>
+          {/* 스터디는 「신청이 필요합니다」를 따로 적지 않는다 — 아래 신청 버튼이 이미 말한다 (POL-0011) */}
+          {study.program?.kind === 'club' && (
+            <p data-anno='view:4' className='border-t border-border px-6 py-4 type-label-sm text-fg-muted'>
+              {t(
+                {
+                  ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
+                  en: 'Club: members carry over to new cohorts without re-applying.',
+                },
+                locale,
+              )}
+            </p>
+          )}
 
           <div className='flex flex-col gap-3 border-t border-border bg-surface-1 px-6 py-5'>
             <ApplyButton study={study} locale={locale} />

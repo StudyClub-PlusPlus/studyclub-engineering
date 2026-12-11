@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Locale, Operator, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { recruitState } from '@core/lib/recruit';
-import { matchesRecruitmentZone, recruitmentLocationLabel, recruitmentZoneOptions } from '@core/lib/recruitment-timezones';
-import { Button, FilterChip, Pagination, Segmented, TimeZonePicker } from '@studyclub/ui';
+import { matchesRecruitmentRegion, RECRUITMENT_REGION_FILTERS, recruitmentRegionLabel, type RecruitmentRegion } from '@core/lib/recruitment-timezones';
+import { Button, FilterChip, Pagination, Segmented, Select } from '@studyclub/ui';
 import { Search, X } from 'lucide-react';
 
 import { StudyFeedbackButton } from './StudyFeedbackButton';
@@ -23,7 +23,7 @@ import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
 const STUDIES_PER_PAGE = 12;
 
 type RecruitmentFilter = 'all' | 'recruiting' | 'ongoing' | 'closed';
-type TimezoneFilter = string;
+type TimezoneFilter = RecruitmentRegion | 'all';
 
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
   { value: 'all', label: '전체' },
@@ -103,7 +103,6 @@ export function StudyBrowser({
   const [sourceStudies, setStudies] = useState<Study[]>(initialStudies);
   const studies = useRecruitmentStudies(sourceStudies);
   const clock = useRecruitmentClock(studies);
-  const timezoneOptions = useMemo(() => recruitmentZoneOptions(studies, locale).map((zone) => ({ value: zone, label: recruitmentLocationLabel(zone, locale) })), [studies, locale]);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [input, setInput] = useState('');
@@ -152,15 +151,11 @@ export function StudyBrowser({
     const q = query.trim().toLowerCase();
     return studies.filter((s) => {
       if (category !== 'all' && !categoryMatches(s, category)) return false;
-      if (!matchesRecruitmentZone(s, timezone)) return false;
+      if (!matchesRecruitmentRegion(s, timezone)) return false;
       if (q && !searchText(s).includes(q)) return false;
       return true;
     });
   }, [studies, query, category, timezone]);
-
-  useEffect(() => {
-    if (timezone !== 'all' && !timezoneOptions.some((option) => option.value === timezone)) setTimezone('all');
-  }, [timezoneOptions, timezone]);
 
   const hasQuery = query.trim().length > 0;
   const commitSearch = () => setQuery(input);
@@ -220,16 +215,19 @@ export function StudyBrowser({
             />
           </span>
           <div data-anno='3'>
-            <TimeZonePicker
-              className='w-40'
+            {/* 한국 · 미국 · 동시는 늘 보인다 — 지금 목록에 없는 지역도 골라 볼 수 있어야 「없음」을 안다 */}
+            <Select
+              className='w-36'
               size='sm'
-              label={locale === 'ko' ? '모집 시간대 필터' : 'Recruiting time zone filter'}
-              hideLabel
-              locale={locale}
+              aria-label={locale === 'ko' ? '모집 시간대 필터' : 'Recruiting region filter'}
               value={timezone}
-              options={[{ value: 'all', label: locale === 'ko' ? '시간대 전체' : 'All time zones' }, ...timezoneOptions]}
-              onChange={setTimezone}
-            />
+              onChange={(event) => setTimezone(event.target.value as TimezoneFilter)}
+            >
+              <option value='all'>{locale === 'ko' ? '시간대 전체' : 'All regions'}</option>
+              {RECRUITMENT_REGION_FILTERS.map((region) => (
+                <option key={region} value={region}>{recruitmentRegionLabel(region, locale)}</option>
+              ))}
+            </Select>
           </div>
           <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
             <div

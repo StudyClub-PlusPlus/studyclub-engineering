@@ -218,6 +218,25 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 킥오프가 진행 시작일과 같은 날이거나 뒤면 400 — 킥오프는 시작일 전날까지다")
+    void rejectsKickoffOnOrAfterStart() {
+        Map<String, Object> sameDay = new HashMap<>(body("킥오프 같은 날"));
+        sameDay.put("startAt", "2099-03-10T00:00:00Z");
+        sameDay.put("kickoffAt", "2099-03-10T11:00:00Z");
+
+        var response = createForError(sameDay);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+        assertThat((String) response.getBody().get("errorMessage")).startsWith("kickoffAt:");
+
+        Map<String, Object> dayBefore = new HashMap<>(body("킥오프 전날"));
+        dayBefore.put("startAt", "2099-03-10T00:00:00Z");
+        dayBefore.put("kickoffAt", "2099-03-09T11:00:00Z");
+        assertThat(createdStudyId(dayBefore)).isNotNull();
+    }
+
+    @Test
     @DisplayName("실패 - 스터디 프로그램에는 새 기수를 붙일 수 없다 (기수가 1개다)")
     void rejectsNewCohortOnStudyProgram() {
         StudyProgram program = saveProgram("한 번 하는 스터디", StudyKind.STUDY);

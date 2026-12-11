@@ -3,7 +3,6 @@ package com.studyclub.domain.study;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.time.TimeZoneIds;
-import com.studyclub.common.time.TimeZoneLabels;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -60,18 +59,12 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
         return mode != RecruitmentTimeZoneMode.SELECTED || zones.contains(zone);
     }
 
-    /** 카드 · 상세의 모집 시간대 한 줄. Playground {@code recruitmentZoneLabel} 과 같은 문구 · 순서. */
+    /**
+     * 카드 · 상세의 모집 시간대 한 줄 — 미정 · 한국 · 미국 · 동시 ({@link RecruitmentRegion}). Playground {@code
+     * recruitmentZoneLabel} 과 같은 문구.
+     */
     public String label() {
-        return switch (mode) {
-            case ALL -> "모든 시간대에서 모집";
-            case UNSET -> "미정";
-            case SELECTED ->
-                    String.join(
-                            " / ",
-                            TimeZoneLabels.sorted(zones).stream()
-                                    .map(TimeZoneLabels::shortLabel)
-                                    .toList());
-        };
+        return RecruitmentRegion.of(this).label();
     }
 
     private static BusinessException invalid(String reason) {

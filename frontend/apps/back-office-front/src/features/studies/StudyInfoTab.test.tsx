@@ -245,18 +245,20 @@ describe('스터디 수정·삭제 API 연결', () => {
     expect(screen.queryByText('저장되었습니다.')).not.toBeInTheDocument();
   });
 
-  it('저장된 시간대를 골라 둔 채 열고, 바꾼 시간대만 PATCH 한다', async () => {
+  it('저장된 모집 지역을 골라 둔 채 열고, 바꾼 지역만 PATCH 한다', async () => {
     detail = {
       ...original,
       recruitmentTimeZones: { mode: 'selected', zones: ['America/Los_Angeles'] },
-      recruitmentTimeZoneLabel: '미국 · LA',
+      recruitmentTimeZoneLabel: '미국',
     };
     const user = await open();
-    expect(screen.getByRole('radio', { name: '특정 시간대 선택' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('radio', { name: '모든 시간대에서 모집' }));
+    expect(screen.getByRole('radio', { name: '미국' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: '동시' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
     await screen.findByText('저장되었습니다.');
-    expect(JSON.parse(mutations()[0][1].body)).toEqual({ recruitmentTimeZones: { mode: 'all', zones: [] } });
+    expect(JSON.parse(mutations()[0][1].body)).toEqual({
+      recruitmentTimeZones: { mode: 'selected', zones: ['Asia/Seoul', 'America/Los_Angeles'] },
+    });
   });
 
   it('수정 실패 시 입력을 유지하고 성공 안내나 목록 갱신을 하지 않는다', async () => {

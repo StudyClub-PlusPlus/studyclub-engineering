@@ -42,6 +42,7 @@ import {
   TimeZoneField,
   HeatGrid,
   TableCard,
+  MobileMenu,
 } from '@studyclub/ui';
 import type { HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
@@ -654,6 +655,16 @@ export default function ComponentsCatalog() {
                   value={segView}
                   onChange={setSegView}
                 />
+                {/* mode='radio' — 폼 값 고르기 (스터디 종류 · 모집 시간대) */}
+                <Segmented
+                  mode='radio'
+                  aria-label='스터디 종류'
+                  options={[
+                    { value: 'study', label: '스터디' },
+                    { value: 'club', label: '클럽' },
+                  ]}
+                  defaultValue='study'
+                />
               </div>
             </div>
           </div>
@@ -926,6 +937,17 @@ export default function ComponentsCatalog() {
               </TableCard>
             </div>
           </div>
+        </Case>
+
+        <Case title='MobileMenu' note='사이트 상단 메뉴가 숨는 폭(md 미만)에서 같은 메뉴를 연다. 창을 좁혀야 단추가 보인다. Esc · 바깥 누르기 · 항목 누르기로 닫힌다.'>
+          <MobileMenu
+            items={[
+              { href: '#studies', label: '스터디', active: true },
+              { href: '#events', label: '행사' },
+              { href: '#guide', label: '가이드' },
+              { href: 'https://example.com', label: '멘토링', external: true },
+            ]}
+          />
         </Case>
 
         {/* new-component: pnpm --filter @studyclub/ui new-component 이 새 부품 칸을 이 줄 위에 넣는다 */}

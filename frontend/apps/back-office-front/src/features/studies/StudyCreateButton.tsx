@@ -47,6 +47,12 @@ export function StudyCreateButton({ label = '스터디 등록' }: { label?: stri
       </Button>
       <StudyCreateDialog
         open={open}
+        // 등록 다음 할 일은 신청 폼 연결이다 — 신청 폼 없이는 공개할 수 없다. 상세의 신청 폼 탭으로 바로 간다
+        onCreated={(studyId) => {
+          syncUrl(false);
+          setOpen(false);
+          router.push(`/studies/${studyId}?tab=form`);
+        }}
         onConfirmed={() => {
           // 기본값은 URL에 싣지 않는다. 새 등록은 DRAFT일 수 있으므로 기본 목록의 첫 페이지로 간다.
           router.push('/studies');

@@ -110,3 +110,6 @@ export { TimeZoneField, zoneName } from './TimeZoneField';
 
 export { TableCard } from './TableCard';
 export type { TableCardProps } from './TableCard';
+
+export { MobileMenu } from './MobileMenu';
+export type { MobileMenuProps } from './MobileMenu';

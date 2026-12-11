@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { MobileMenu } from '@studyclub/ui';
 import { ArrowUpRight } from 'lucide-react';
 
 /**
@@ -49,5 +50,34 @@ export function NavLinks({
         </a>
       )}
     </nav>
+  );
+}
+
+/**
+ * 모바일 메뉴 — md 미만에서 위 가로 메뉴가 숨으므로 같은 메뉴를 햄버거로 연다.
+ * 이것이 없으면 모바일에서 스터디 목록 · 행사 · 가이드로 갈 길이 홈 본문 링크뿐이다.
+ */
+export function MobileNavLinks({
+  links,
+  mentoring,
+  label,
+  closeLabel,
+}: {
+  links: { href: string; label: string }[];
+  mentoring?: { href: string; label: string };
+  label: string;
+  closeLabel: string;
+}) {
+  const pathname = usePathname() ?? '';
+  return (
+    <MobileMenu
+      label={label}
+      closeLabel={closeLabel}
+      linkAs={Link}
+      items={[
+        ...links.map((l) => ({ ...l, active: pathname === l.href || pathname.startsWith(`${l.href}/`) })),
+        ...(mentoring ? [{ ...mentoring, external: true }] : []),
+      ]}
+    />
   );
 }

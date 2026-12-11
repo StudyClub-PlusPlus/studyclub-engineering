@@ -8,7 +8,7 @@ import { type ApplicationQuestionType, type MemberRegion } from '@studyclub/type
 import type { Locale, Study } from '@studyclub/types';
 import { Button, ButtonLink, Checkbox, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, ChevronDown } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 
@@ -74,11 +74,15 @@ function StudyFormHeader({
             <dd className='text-fg-secondary'>{deadlineLabel}</dd>
           </div>
         </dl>
+        {/* 소개는 상세에서 이미 읽고 왔다 — 접어 두고 필요할 때만 편다 (ST-008) */}
         {form?.detail && (
-          <div className='mt-4 border-t border-border pt-4'>
-            <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
+          <details className='group mt-4 border-t border-border pt-4'>
+            <summary className='flex cursor-pointer list-none items-center justify-between type-label-lg text-fg'>
+              {m('common.about_study', locale)}
+              <ChevronDown size={16} aria-hidden className='text-fg-muted transition-transform group-open:rotate-180' />
+            </summary>
             <p className='mt-2 whitespace-pre-line type-body-sm text-fg-secondary'>{form.detail}</p>
-          </div>
+          </details>
         )}
       </section>
     </div>
@@ -188,10 +192,15 @@ export function ApplyDialog({
     otherSelected = {},
     otherTexts = {},
   } = values as FormValues;
-  const [error, setError] = useState<string | null>(null);
+  // 오류는 한꺼번에 보인다 — 하나 고치고 다시 눌러야 다음 오류가 보이면 몇 번이고 되돌아간다 (ST-008)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // 화면을 옮길 첫 오류 칸
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
+  const draftKey = `sc_apply_draft:${study.id}`;
+  // 닫는 중에 비운 값이 임시 저장을 덮지 않게 한다
+  const closing = useRef(false);
   const [attention, setAttention] = useState(0);
   const [refreshingNick, setRefreshingNick] = useState(false);
   const [nickError, setNickError] = useState<string | null>(null);
@@ -232,7 +241,7 @@ export function ApplyDialog({
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   function cardClass(key: string) {
-    return invalidKey === key
+    return fieldErrors[key]
       ? 'apply-invalid rounded-xl border-2 border-error-600 bg-error-50 px-6 py-5'
       : formCardClass();
   }
@@ -245,22 +254,20 @@ export function ApplyDialog({
     return questionRefs.current[key] ?? null;
   }
 
-  function markInvalid(key: string, message: string) {
-    setInvalidKey(key);
-    setAttention((n) => n + 1);
-    setError(message);
-  }
-
   function clearInvalid(key: string) {
-    setError(null);
-    setInvalidKey((cur) => (cur === key ? null : cur));
+    setFieldErrors((cur) => {
+      if (!(key in cur)) return cur;
+      const next = { ...cur };
+      delete next[key];
+      return next;
+    });
   }
 
   function FieldHint({ field }: { field: string }) {
-    if (invalidKey !== field || !error) return null;
+    if (!fieldErrors[field]) return null;
     return (
       <p role='alert' className='mt-2 type-label-sm text-error-700'>
-        {error}
+        {fieldErrors[field]}
       </p>
     );
   }
@@ -284,29 +291,40 @@ export function ApplyDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset({
-      agreed: false,
-      days: [],
-      discordNickname: getDiscordNickname() ?? '',
-      answers: {},
-      otherSelected: {},
-      otherTexts: {},
-    });
+    // 같은 탭에서 다시 열면 쓰던 답을 되살린다 — 스터디마다 · 이 탭에서만. 제출하면 지운다 (POL-0008 예외)
+    closing.current = false;
+    const saved = readApplyDraft<FormValues>(draftKey);
+    reset(
+      saved ?? {
+        agreed: false,
+        days: [],
+        discordNickname: getDiscordNickname() ?? '',
+        answers: {},
+        otherSelected: {},
+        otherTexts: {},
+      },
+    );
     setNickError(null);
-    // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
+    // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다 (임시 저장한 별명이 있으면 그 값을 둔다)
     const user = getUser();
-    if (user) {
+    if (user && !saved?.discordNickname) {
       void syncDiscordNickname(user.id).then((nick) => {
         if (nick) setValue('discordNickname', nick);
       });
     }
-    setError(null);
+    setFieldErrors({});
     setInvalidKey(null);
     setAttention(0);
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
-  }, [open, reset, setValue]);
+  }, [open, reset, setValue, draftKey]);
+
+  // 쓰는 동안 탭 저장소에 남긴다 — 닫아도 같은 탭에서 다시 열면 이어 쓴다
+  useEffect(() => {
+    if (!open || done || closing.current) return;
+    writeApplyDraft(draftKey, values);
+  }, [open, done, draftKey, values]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
@@ -332,8 +350,9 @@ export function ApplyDialog({
         },
       });
     }
+    closing.current = true;
     reset({ agreed: false, days: [], discordNickname: '', answers: {}, otherSelected: {}, otherTexts: {} });
-    setError(null);
+    setFieldErrors({});
     setInvalidKey(null);
     setAttention(0);
     setSubmitError(null);
@@ -384,7 +403,7 @@ export function ApplyDialog({
     }
 
     submitting.current = true;
-    setError(null);
+    setFieldErrors({});
     setInvalidKey(null);
     setSubmitError(null);
     const normalizedNick = normalizeSingleLine(draftNick);
@@ -447,6 +466,7 @@ export function ApplyDialog({
         region: myRegion,
         cells: days,
       });
+      clearApplyDraft(draftKey);
       setDone(true);
       track({
         name: 'Study Apply Completed',
@@ -487,6 +507,7 @@ export function ApplyDialog({
               region: myRegion,
               cells: days,
             });
+            clearApplyDraft(draftKey);
             onSubmitted();
             return;
           }
@@ -531,11 +552,16 @@ export function ApplyDialog({
   }
 
   const submit = handleSubmit(submitValid, (errors) => {
-    // Schema issues follow the displayed card order, including dynamic questions.
-    const first = Object.entries(errors)[0];
+    // 스키마 오류는 화면 카드 순서를 따른다(추가 질문 포함). 모두 보이고 첫 칸으로 옮긴다
+    const found: Record<string, string> = {};
+    for (const [key, issue] of Object.entries(errors)) {
+      if (issue && 'message' in issue && typeof issue.message === 'string') found[key] = issue.message;
+    }
+    const first = Object.keys(found)[0];
+    setFieldErrors(found);
     if (!first) return;
-    const [key, issue] = first;
-    if (issue && 'message' in issue && typeof issue.message === 'string') markInvalid(key, issue.message);
+    setInvalidKey(first);
+    setAttention((n) => n + 1);
   });
 
   return (
@@ -560,6 +586,17 @@ export function ApplyDialog({
             <Button variant='secondary' onClick={() => close()} disabled={saving}>
               {t({ ko: '취소', en: 'Cancel' }, locale)}
             </Button>
+            {Object.keys(fieldErrors).length > 0 && (
+              <p role='status' className='mr-auto type-label-sm text-error-700'>
+                {t(
+                  {
+                    ko: `${Object.keys(fieldErrors).length}개 항목을 확인해 주세요`,
+                    en: `Check ${Object.keys(fieldErrors).length} field(s)`,
+                  },
+                  locale,
+                )}
+              </p>
+            )}
             <Button onClick={submit} loading={saving} disabled={!form || formLoading || formError}>
               {t({ ko: '신청', en: 'Apply' }, locale)}
             </Button>
@@ -608,7 +645,7 @@ export function ApplyDialog({
                   <DiscordNicknameField
                     locale={locale}
                     value={draftNick}
-                    invalid={invalidKey === 'discord'}
+                    invalid={Boolean(fieldErrors.discord)}
                     refreshing={refreshingNick}
                     error={nickError}
                     onRefresh={() => void refreshNickname()}
@@ -625,7 +662,7 @@ export function ApplyDialog({
                     {AVAILABLE_DAYS.map((d) => (
                       <Checkbox
                         key={d.key}
-                        aria-invalid={invalidKey === 'days' ? 'true' : undefined}
+                        aria-invalid={fieldErrors.days ? 'true' : undefined}
                         label={locale === 'ko' ? d.ko : d.en}
                         checked={days.includes(d.key)}
                         onChange={() => toggleDay(d.key)}
@@ -638,7 +675,7 @@ export function ApplyDialog({
                 {fixedSchedule && (
                   <section ref={scheduleRef} tabIndex={-1} className={`${cardClass('schedule')} outline-none`}>
                     <Checkbox
-                      aria-invalid={invalidKey === 'schedule' ? 'true' : undefined}
+                      aria-invalid={fieldErrors.schedule ? 'true' : undefined}
                       label={t(
                         { ko: `${fixedSchedule} 참여 가능합니다`, en: `I can attend: ${fixedSchedule}` },
                         locale,
@@ -664,7 +701,7 @@ export function ApplyDialog({
                   >
                     <QuestionFillView
                       q={q}
-                      invalid={invalidKey === q.id}
+                      invalid={Boolean(fieldErrors[q.id])}
                       value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                       values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
                       otherChecked={Boolean(otherSelected[q.id])}
@@ -731,4 +768,30 @@ export function ApplyDialog({
       )}
     </Modal>
   );
+}
+
+/** 신청 폼 임시 저장 — 스터디마다 · 이 탭에서만(sessionStorage). 탭을 닫거나 제출하면 사라진다 (POL-0008 예외). */
+function readApplyDraft<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeApplyDraft(key: string, draft: unknown) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // 저장 실패(프라이빗 모드 등)는 신청을 막지 않는다
+  }
+}
+
+function clearApplyDraft(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // 무시
+  }
 }

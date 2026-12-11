@@ -85,8 +85,9 @@ export function StudyCreateDialog({
       const draft = !editing ? await saveReusedDraft(form, source, zone) : undefined;
       if (study) saveRecruitmentZones(study.id, form.recruitmentTimeZones);
       close();
-      toast.success(editing ? '저장되었습니다' : '미공개로 등록되었습니다');
-      if (draft) router.push(`/proto/console/studies/${draft.study_id}`);
+      toast.success(editing ? '저장되었습니다' : '등록되었습니다');
+      // 등록 다음 할 일은 신청 폼 연결이다 — 신청 폼 없이는 공개할 수 없다. 상세의 신청 폼 탭으로 바로 간다
+      if (draft) router.push(`/proto/console/studies/${draft.study_id}?tab=form`);
     } catch (error) {
       if (error instanceof RangeError) {
         setErrors({ deadline: error.message });
@@ -109,7 +110,7 @@ export function StudyCreateDialog({
         footer={
           <>
             <Button data-anno='9 reuse:3' onClick={handleSubmit} loading={saving}>
-              {editing ? '저장' : '미공개로 등록'}
+              {editing ? '저장' : '등록'}
             </Button>
           </>
         }

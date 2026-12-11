@@ -1,4 +1,4 @@
-import { memberTimeZones, recruitmentLocationLabel } from '@studyclub/utils';
+import { memberTimeZones, recruitmentLocationLabel, regionOf } from '@studyclub/utils';
 import { studyTimes, mockViewerZone } from '../timezone';
 import { HttpResponse } from 'msw';
 
@@ -127,6 +127,14 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
 
           const category = url.searchParams.get('category');
           if (category) items = items.filter((s) => s.category === category);
+
+          // 모집 지역 — 한국 → 한국·동시, 미국 → 미국·동시, 동시 → 동시만. 미정은 늘 통과 (POL-0006)
+          const regionCode = url.searchParams.get('recruitmentRegion')?.toLowerCase();
+          if (regionCode === 'kr' || regionCode === 'us' || regionCode === 'both')
+            items = items.filter((s) => {
+              const r = regionOf(s.recruitmentTimeZones);
+              return r === 'unset' || (regionCode === 'both' ? r === 'both' : r === regionCode || r === 'both');
+            });
 
           const region = url.searchParams.get('recruitmentZone');
           if (region)

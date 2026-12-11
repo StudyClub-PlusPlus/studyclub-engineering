@@ -85,9 +85,9 @@
 - `mode=all` · `mode=unset` 은 후보 **항목을 추가하지 않는다** (선택 시 위 OR 규칙으로만 포함).
 - `한국+LA` 스터디는 후보에 **한국** · **LA** 두 줄로 각각 뜬다 (조합 옵션 없음).
 
-목록·상세 응답에 **항상** 이 객체를 넣는다 (`study` 스펙). 사이트 카드·필터 라벨용 `recruitmentTimeZoneLabel` 은 서버가 내려준다 — `unset` `미정`, `all` `모든 시간대에서 모집`, `selected` 는 지역 짧은 이름(§3.5)을 표시 순서(한국 → 미국 → 캐나다 → 오스트레일리아 → 영국 → 나머지)로 ` / ` 로 잇는다 (예: `한국 / 미국 · LA`, Playground `recruitmentZoneLabel` 과 같다). 응답의 `zones` 도 같은 순서다.
+목록·상세 응답에 **항상** 이 객체를 넣는다 (`study` 스펙). 사이트 카드·필터 라벨용 `recruitmentTimeZoneLabel` 은 서버가 내려준다 — **미정 · 한국 · 미국 · 동시** 넷 (2026-12-12, POL-0006). 화면은 이 넷만 고르고 저장은 대표 시간대로 한다: 한국 = `selected[Asia/Seoul]`, 미국 = `selected[America/Los_Angeles]`, 동시 = `selected[둘 다]`, 미정 = `unset`. 옛 `all` 은 동시, 한국 · 미국 밖만 고른 옛 값은 미정으로 읽는다 (`RecruitmentRegion` · Playground `regionOf`). 응답의 `zones` 는 표시 순서다.
 
-**필터 후보 API**: `GET /api/studies/recruitment-zones` → `{ items: [{ timeZone, recruitmentZoneShortLabel }] }` (공개, 인증 불필요). 사이트 목록 Query `recruitmentZone` 은 단일 IANA 이고, 무효 · 오프셋 값은 400.
+**필터 후보 API**: `GET /api/studies/recruitment-zones` → `{ items: [{ timeZone, recruitmentZoneShortLabel }] }` (공개, 인증 불필요). 사이트 목록 Query 는 `recruitmentRegion`(`KR` · `US` · `BOTH`)이다 — KR → 한국 · 동시, US → 미국 · 동시, BOTH → 동시만, 미정은 늘 포함. 사이트는 이 후보 API 를 더 부르지 않는다(선택지가 늘 셋). 옛 `recruitmentZone` 은 단일 IANA 이고, 무효 · 오프셋 값은 400.
 
 **요청**: 등록 · 수정 본문의 `recruitmentTimeZones: { mode, zones }`. 등록에서 생략하면 `unset`. 수정에서 키를 빼면 유지, `null` 이면 `unset` 으로 되돌린다. `selected` 인데 `zones` 가 비었거나, `unset` · `all` 에 `zones` 가 있거나, 무효 · 오프셋 · 중복(정규화 뒤) 지역이면 400 `recruitmentTimeZones: …`.
 

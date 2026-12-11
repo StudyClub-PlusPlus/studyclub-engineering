@@ -1,15 +1,16 @@
 import Link from 'next/link';
 
 
+
 import { EventCard } from '@core/components/EventCard';
 import { FeaturedStudies } from '@core/components/FeaturedStudies';
+import { HeroActions, UnlinkedOnly } from '@core/components/HeroActions';
 import { JoinCta } from '@core/components/JoinCta';
 import { Marquee } from '@core/components/Marquee';
 import { PAST_STUDIES, VOICES } from '@core/lib/community-voices';
 import { getStudies, getEvents, getOperatorMap, getMembers, getSite, type Locale } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { ButtonLink } from '@studyclub/ui';
-import { ArrowRight } from 'lucide-react';
 
 export default async function Landing({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params;
@@ -44,25 +45,7 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
         <p className='mt-5 max-w-2xl type-body-lg text-[var(--color-fg-muted)] type-prose'>
           {m('hero.subtitle', locale)}
         </p>
-        <div className='mt-8 flex flex-wrap items-center gap-3'>
-          <ButtonLink
-            size='lg'
-            href={site.discord_invite}
-            target='_blank'
-            rel='noreferrer'
-          >
-            {m('hero.cta', locale)}
-            <ArrowRight size={20} aria-hidden='true' />
-          </ButtonLink>
-          <ButtonLink
-            linkAs={Link}
-            variant='secondary'
-            size='lg'
-            href={`/proto/core/${locale}/studies`}
-          >
-            {m('hero.cta_studies', locale)}
-          </ButtonLink>
-        </div>
+        <HeroActions locale={locale} discordUrl={site.discord_invite} />
 
         {/* Stats */}
         <div className='mt-12 flex flex-wrap gap-8'>
@@ -136,9 +119,11 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
         </section>
       )}
 
-      <section className='pb-4'>
-        <JoinCta locale={locale} discordUrl={site.discord_invite} />
-      </section>
+      <UnlinkedOnly>
+        <section className='pb-4'>
+          <JoinCta locale={locale} discordUrl={site.discord_invite} />
+        </section>
+      </UnlinkedOnly>
     </div>
   );
 }

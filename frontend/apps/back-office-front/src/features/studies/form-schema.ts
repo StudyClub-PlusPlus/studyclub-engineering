@@ -2,7 +2,13 @@ import { recruitmentTimeZonesSchema } from '@studyclub/utils';
 import { z } from 'zod';
 
 import type { ApiStudyDetail, StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
-import { zonedDate } from '@/lib/zoned-date';
+import { zonedDate, zonedDateTimeIso } from '@/lib/zoned-date';
+
+/** 순간 → 그 시간대의 `HH:mm`. */
+function wallClock(iso: string, tz: string): string {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso));
+  return `${p.find((x) => x.type === 'hour')?.value ?? '00'}:${p.find((x) => x.type === 'minute')?.value ?? '00'}`;
+}
 
 /** create = 등록(프로그램을 고른다) · edit = 정보 탭(읽기 전용) · next = 클럽의 「다음 기수 만들기」(프로그램이 정해져 있다) */
 export type FormMode = 'create' | 'edit' | 'next';
@@ -62,6 +68,10 @@ const studyFields = z.object({
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
   kickoffAt: z.string(),
+  /** 킥오프 시각 `HH:mm` — 표시 시간대 기준. 날짜와 함께 필수 */
+  kickoffTime: z.string(),
+  /** 킥오프 날짜 · 시각을 해석할 표시 시간대 (화면이 넣는다) */
+  kickoffZone: z.string(),
 });
 
 export type StudyFormValues = z.infer<typeof studyFields>;
@@ -87,6 +97,8 @@ export const EMPTY_FORM: StudyFormValues = {
   thumbnailUrl: '',
   thumbnailFileId: null,
   kickoffAt: '',
+  kickoffTime: '',
+  kickoffZone: 'Asia/Seoul',
 };
 
 /**
@@ -136,6 +148,8 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
     thumbnailUrl: d.thumbnailUrl ?? '',
     thumbnailFileId: null,
     kickoffAt: toDisplayDate(d.kickoffAt, tz),
+    kickoffTime: d.kickoffAt ? wallClock(d.kickoffAt, tz) : '',
+    kickoffZone: tz,
   };
 }
 
@@ -174,7 +188,8 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
   // 새로 올렸으면 그 번호, 있던 것을 지웠으면 null — 그대로면 보내지 않는다 (같은 번호를 두 번 연결하면 400)
   if (form.thumbnailFileId !== null) p.thumbnailFileId = form.thumbnailFileId;
   else if (changed('thumbnailUrl') && !form.thumbnailUrl) p.thumbnailFileId = null;
-  if (changed('kickoffAt') && form.kickoffAt) p.kickoffAt = `${form.kickoffAt}T00:00:00Z`;
+  if ((changed('kickoffAt') || changed('kickoffTime')) && form.kickoffAt)
+    p.kickoffAt = zonedDateTimeIso(form.kickoffAt, form.kickoffTime || '00:00', form.kickoffZone);
   return p;
 }
 
@@ -203,7 +218,8 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   if (form.discordUrl.trim()) payload.discordChannelUrl = form.discordUrl.trim();
   if (form.driveUrl.trim()) payload.driveUrl = form.driveUrl.trim();
   if (form.thumbnailFileId !== null) payload.thumbnailFileId = form.thumbnailFileId;
-  if (form.kind === 'STUDY' && form.kickoffAt) payload.kickoffAt = `${form.kickoffAt}T00:00:00Z`;
+  if (form.kind === 'STUDY' && form.kickoffAt)
+    payload.kickoffAt = zonedDateTimeIso(form.kickoffAt, form.kickoffTime || '00:00', form.kickoffZone);
   return payload;
 }
 
@@ -253,7 +269,11 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
     if (!f.category) e.category = '카테고리를 선택하세요.';
     if (f.recruitmentTimeZones.mode === 'selected' && !f.recruitmentTimeZones.zones.length)
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
-    if (f.programMode === 'new' && f.kind === 'STUDY' && !f.kickoffAt) e.kickoffAt = '킥오프 일시를 입력하세요.';
+    if (f.programMode === 'new' && f.kind === 'STUDY' && (!f.kickoffAt || !f.kickoffTime))
+      e.kickoffAt = '킥오프 날짜와 시각을 입력하세요.';
+    // 킥오프는 진행 시작일 전날까지 — 같은 날도 안 된다 (서버 KICKOFF_NOT_BEFORE_START 와 같은 기준)
+    else if (f.kind === 'STUDY' && f.kickoffAt && f.startAt && f.kickoffAt >= f.startAt)
+      e.kickoffAt = '킥오프는 진행 시작일보다 앞선 날로 정하세요.';
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
     if (f.deadline && f.startAt && f.startAt < f.deadline) {
       e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';

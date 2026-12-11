@@ -184,6 +184,9 @@ public class StudyService {
         if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "kickoffAt: 킥오프 일시를 입력하세요.");
         }
+        if (program.getStudyKind() == StudyKind.STUDY) {
+            assertKickoffBeforeStart(request.kickoffAt(), study.getStartAt());
+        }
 
         // STUDY 종류이고 킥오프 일시가 있으면 킥오프 반·회차를 함께 만든다
         if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() != null) {
@@ -277,6 +280,28 @@ public class StudyService {
         }
         if (request.kickoffAtPresent()) {
             updateKickoff(studyId, request.kickoffAt(), study);
+        }
+        // 킥오프나 시작일 중 하나만 바꿔도 순서를 다시 본다 — 바꾼 쪽이 오류를 받는다
+        if (request.kickoffAtPresent() || request.startAtPresent()) {
+            assertKickoffBeforeStart(
+                    request.kickoffAtPresent() ? request.kickoffAt() : kickoffAtOf(studyId),
+                    study.getStartAt(),
+                    request.kickoffAtPresent() ? "kickoffAt" : "startAt");
+        }
+    }
+
+    /**
+     * 킥오프는 <b>진행 시작일 전</b>이어야 한다 — 같은 날도 안 된다. 시작일은 표시 시간대의 그날 0시 순간으로 저장돼 있어, 순간으로 비교하면 「그 시간대의
+     * 전날까지」가 된다. 둘 중 하나가 없으면 보지 않는다 (study/spec.md §킥오프).
+     */
+    private static void assertKickoffBeforeStart(Instant kickoffAt, Instant startAt) {
+        assertKickoffBeforeStart(kickoffAt, startAt, "kickoffAt");
+    }
+
+    private static void assertKickoffBeforeStart(Instant kickoffAt, Instant startAt, String field) {
+        if (kickoffAt != null && startAt != null && !kickoffAt.isBefore(startAt)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, field + ": 킥오프는 진행 시작일보다 앞선 날로 정하세요.");
         }
     }
 

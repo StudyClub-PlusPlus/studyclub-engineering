@@ -30,6 +30,19 @@ export function zonedMidnightIso(date: string, tz: string): string {
 }
 
 /**
+ * `yyyy-mm-dd` 날짜와 `HH:mm` 시각을 주어진 시간대의 그 순간으로 UTC ISO 로 변환한다. 킥오프 일시처럼 시각까지 받는 값에 쓴다.
+ */
+export function zonedDateTimeIso(date: string, time: string, tz: string): string {
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const offset = getOffsetMs(new Date(guess), tz);
+  const first = new Date(guess - offset);
+  const offset2 = getOffsetMs(first, tz);
+  return new Date(guess - offset2).toISOString();
+}
+
+/**
  * `yyyy-mm-dd` 날짜를 주어진 시간대의 23:59:59 로 UTC ISO 로 변환한다.
  * 모집 마감일처럼 "그날 끝까지"를 뜻하는 날짜에 사용.
  */

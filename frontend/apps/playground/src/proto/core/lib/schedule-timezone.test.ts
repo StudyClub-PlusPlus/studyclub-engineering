@@ -26,7 +26,7 @@ import { createEventPreviewState, studies } from '@studyclub/mock';
 import assert from 'node:assert/strict';
 
 import { snapToOnboardingZone, isOnboardingTimeZone } from './onboarding';
-import { matchesRecruitmentZone, recruitmentTimeZones, recruitmentZoneOptions, recruitmentZoneLabel } from './recruitment-timezones';
+import { matchesRecruitmentRegion, recruitmentRegion, recruitmentTimeZones, recruitmentZoneLabel, regionTimeZones } from './recruitment-timezones';
 import { relativeTimeChanges } from './time-zone-preview';
 import { availableZones, memberTimeZones, zoneSearchText } from './time-zones';
 import { resolveEventInput, wallTime } from '../../events/model';
@@ -395,23 +395,33 @@ const selectedRecruit = { ...studies[0]!, recruitmentTimeZones: { mode: 'selecte
 const londonRecruit = { ...studies[1]!, recruitmentTimeZones: { mode: 'selected' as const, zones: [london] } };
 const allRecruit = { ...studies[2]!, recruitmentTimeZones: { mode: 'all' as const, zones: [] } };
 const unsetRecruit = { ...studies[3]!, recruitmentTimeZones: { mode: 'unset' as const, zones: [] } };
-assert(matchesRecruitmentZone(selectedRecruit, seoul));
-assert(matchesRecruitmentZone(selectedRecruit, west));
-assert(!matchesRecruitmentZone(selectedRecruit, london));
-assert(matchesRecruitmentZone(allRecruit, london));
-assert(matchesRecruitmentZone(allRecruit, kathmandu));
-assert(matchesRecruitmentZone(unsetRecruit, seoul));
-assert(matchesRecruitmentZone(unsetRecruit, west));
-assert(matchesRecruitmentZone(unsetRecruit, london));
-assert(matchesRecruitmentZone(unsetRecruit, 'all'));
-assert.deepEqual(recruitmentZoneOptions([selectedRecruit, londonRecruit, allRecruit, unsetRecruit], 'ko'), [seoul, west, london]);
-assert.deepEqual(recruitmentZoneOptions([allRecruit, unsetRecruit], 'ko'), []);
+const krRecruit = { ...studies[4]!, recruitmentTimeZones: regionTimeZones('kr') };
+const usRecruit = { ...studies[5]!, recruitmentTimeZones: regionTimeZones('us') };
+// 지역은 한국 · 미국 · 동시 · 미정 넷이다. 옛 「모든 시간대」는 동시, 한국 · 미국 밖만 고른 옛 값은 미정으로 읽는다
+assert.equal(recruitmentRegion(selectedRecruit), 'both');
+assert.equal(recruitmentRegion(allRecruit), 'both');
+assert.equal(recruitmentRegion(londonRecruit), 'unset');
+assert.equal(recruitmentRegion(krRecruit), 'kr');
+assert.equal(recruitmentRegion(usRecruit), 'us');
+assert.equal(recruitmentRegion({ ...studies[0]!, recruitmentTimeZones: { mode: 'selected', zones: [east] } }), 'us');
+// 한국 → 한국 · 동시 · 미정, 미국 → 미국 · 동시 · 미정, 동시 → 동시 · 미정
+assert(matchesRecruitmentRegion(krRecruit, 'kr'));
+assert(!matchesRecruitmentRegion(usRecruit, 'kr'));
+assert(matchesRecruitmentRegion(selectedRecruit, 'kr'));
+assert(matchesRecruitmentRegion(selectedRecruit, 'us'));
+assert(!matchesRecruitmentRegion(krRecruit, 'both'));
+assert(matchesRecruitmentRegion(selectedRecruit, 'both'));
+assert(matchesRecruitmentRegion(unsetRecruit, 'both'));
+assert(matchesRecruitmentRegion(unsetRecruit, 'us'));
+assert(matchesRecruitmentRegion(usRecruit, 'all'));
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'PST' }), { mode: 'selected', zones: [west] });
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'both' }), { mode: 'selected', zones: [seoul, west] });
-assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '모든 시간대에서 모집');
+assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '동시');
+assert.equal(recruitmentZoneLabel(krRecruit, 'ko'), '한국');
+assert.equal(recruitmentZoneLabel(usRecruit, 'ko'), '미국');
 assert.equal(recruitmentZoneLabel(unsetRecruit, 'ko'), '미정');
 assert.deepEqual(meetingsOf(selectedRecruit), meetingsOf({ ...selectedRecruit, recruitmentTimeZones: allRecruit.recruitmentTimeZones }));
-console.log('모집 시간대: 복수 지역 OR·전체 및 미정 포함·기존 동시 진행·반 일정 독립 검사 통과');
+console.log('모집 지역: 한국·미국·동시·미정 판정 · 필터 · 옛 값 읽기 · 반 일정 독립 검사 통과');
 
 // 전체 점검: 검색 별칭, 사라진 헤더 옵션, 다음 기수의 최신 모집 범위.
 assert(zoneSearchText(west).split(/\s+/).includes('la'));
@@ -431,7 +441,7 @@ saveRecruitmentZones(studies[0]!.id, allRecruit.recruitmentTimeZones);
 assert.equal(recruitmentTimeZones(withSavedRecruitmentZones(studies[0]!)).mode, 'all');
 const brokenRecruit = { ...studies[0]!, recruitmentTimeZones: { mode: 'selected' as const, zones: ['invalid'] } };
 assert.equal(recruitmentZoneLabel(brokenRecruit, 'ko'), '미정');
-assert(matchesRecruitmentZone(brokenRecruit, east));
+assert(matchesRecruitmentRegion(brokenRecruit, 'us'));
 console.log('추가 점검: D-day·검색 별칭·헤더 후보·저장 입력 보존·새 기수 최신값 검사 통과');
 
 // 정확한 마감 순간은 지역과 무관하고, D-day만 현지 날짜를 따른다.

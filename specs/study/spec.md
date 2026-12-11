@@ -4,7 +4,7 @@
 >
 > - **요청** (등록 · 수정, 사이트 · 백오피스): `recruitmentTimeZones: { mode: unset|all|selected, zones: IANA[] }`. `recruitDeadline` · `startAt` · `endAt`(백오피스만) 은 ISO 순간 또는 날짜(`YYYY-MM-DD`) — 날짜면 Query `displayTimeZone` 기준 마감 23:59:59 · 시작 00:00 · 종료 그다음 날 00:00 을 UTC 로. 백오피스는 `displayTimeZone` → 저장된 헤더 → 프로필 → 서울, 사이트는 프로필 → `displayTimeZone` → 서울 (timezone §3.4 · §7)
 > - **응답** (목록 · 상세 · 백오피스 목록): `recruitmentTimeZones` · `recruitmentTimeZoneLabel` · `recruitDeadlineFormatted`(`FormattedInstant` + `dDay`) · `startAtFormatted` · 최상위 `displayTimeZone`. 사이트 목록 · 상세는 `canApply` 도 준다. 기존 UTC 필드(`recruitDeadlineAt` · `startAt`)는 그대로
-> - **Query**: `GET /api/studies` · `GET /api/studies/{id}` 는 `timeZone`(기기 시간대 대체값). `GET /api/studies` 의 필터는 `recruitmentZone`(단일 IANA, OR · `all` · `unset` 포함). 백오피스 `GET /api/admin/studies(/{id})` 는 `displayTimeZone`
+> - **Query**: `GET /api/studies` · `GET /api/studies/{id}` 는 `timeZone`(기기 시간대 대체값). `GET /api/studies` 의 필터는 `recruitmentRegion`(`KR` · `US` · `BOTH`, 2026-12-12). 옛 `recruitmentZone`(단일 IANA)도 받는다. 백오피스 `GET /api/admin/studies(/{id})` 는 `displayTimeZone`
 > - **필터 후보**: `GET /api/studies/recruitment-zones` (timezone §3.2)
 > - 백오피스 목록 정렬 `TIMEZONE_ASC/DESC` 는 이름을 두고 `selected → all → unset` 순으로 바꿨다
 >
@@ -231,7 +231,8 @@ private StudyDetailResponse toDetail(Study study) {
 | -------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------------------------- |
 | keyword  | String | N    | 제목·소개 부분일치 검색 (대소문자 무관)                                                                                           |
 | status   | String | N    | 모집 상태 필터. `recruiting` / `ongoing` / `closed`                                                                               |
-| recruitmentZone | String | N | 모집 시간대 필터 — IANA 하나. `selected` 에 그 지역이 있거나 `all` · `unset`(모집 회차 없음 포함)이면 나온다. 무효 · 오프셋 값은 400 (timezone §3.2) |
+| recruitmentRegion | String | N | 모집 지역 필터 — `KR` · `US` · `BOTH`(대소문자 무시). KR → 한국 · 동시, US → 미국 · 동시, BOTH → 동시만. 미정(모집 회차 없음 · `unset` · 한국 · 미국 밖만 고른 옛 값)은 늘 나온다. `all` 은 동시로 본다. 그 밖의 값은 400 (timezone §3.2, POL-0006 2026-12-12) |
+| recruitmentZone | String | N | (옛 조건 — 사이트는 `recruitmentRegion` 을 쓴다) 모집 시간대 필터 — IANA 하나. `selected` 에 그 지역이 있거나 `all` · `unset`(모집 회차 없음 포함)이면 나온다. 무효 · 오프셋 값은 400 (timezone §3.2) |
 | timeZone | String | N | 시각 표시 대체값(기기 시간대). 로그인 회원은 프로필이 먼저 (timezone §3.4) |
 | category | String | N    | 분야 필터 (API enum 값, 예: `AI_ML`·`ALGORITHM`). 유효값은 [CATEGORY_DISPLAY](../../frontend/packages/utils/src/constants.ts) 참고 |
 
@@ -326,7 +327,7 @@ private StudyDetailResponse toDetail(Study study) {
   "capacity": 20,
   "schedule": "매주 목 20:00 · 8주 과정",
   "recruitmentTimeZones": { "mode": "selected", "zones": ["Asia/Seoul", "America/Los_Angeles"] },
-  "recruitmentTimeZoneLabel": "한국 / 미국 · LA",
+  "recruitmentTimeZoneLabel": "동시",
   "canApply": true,
   "displayTimeZone": "Asia/Seoul",
   "recruitDeadlineAt": "2026-10-01T00:00:00Z",
@@ -361,7 +362,7 @@ private StudyDetailResponse toDetail(Study study) {
 | recruitDeadline | String | N | 모집 마감 (ISO 8601 UTC). 상시 모집은 없다 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT — id 최대인 회차 1건 |
 | schedule | String | Y | 진행 일정 (자유 텍스트) | STUDY.SCHEDULE |
 | recruitmentTimeZones | Object | N | `{ mode, zones }` — 최신 모집 회차 값 그대로, 없으면 `unset`. 추정하지 않는다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| recruitmentTimeZoneLabel | String | N | `미정` · `모든 시간대에서 모집` · 짧은 이름을 ` / ` 로 (timezone §3.2) | 계산 |
+| recruitmentTimeZoneLabel | String | N | `미정` · `한국` · `미국` · `동시` 넷 (`RecruitmentRegion`, timezone §3.2) | 계산 |
 | canApply | Boolean | N | 지금 신청할 수 있는가 = `recruitStatus == RECRUITING`. 끝난 스터디(`Study.isEnded`)는 `recruitStatus` 가 `RECRUIT_CLOSED`(종료일이 지나 `ENDED` 로 저장된 뒤에는 `null`)라 모집 회차가 열려 있어도 false (2026-12-05) ([study-recruit-status](../study-recruit-status/spec.md)). 조회 시간대와 무관 | `Study.canApply` |
 | displayTimeZone | String | N | `*Formatted` 를 만든 시간대 | timezone §3.4 |
 | recruitDeadlineFormatted · startAtFormatted | Object | Y | `FormattedInstant` (마감은 `dDay` 포함). 원본 UTC 가 null 이면 null | timezone §3.3 |
@@ -503,7 +504,7 @@ private StudyDetailResponse toDetail(Study study) {
 | endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
-| kickoffAt         | String  | Y (`STUDY`) / N (`CLUB`) | ISO 8601 UTC. 킥오프 일시. `STUDY` 종류는 필수 — 없으면 400. `CLUB` 에는 없다. 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
+| kickoffAt         | String  | Y (`STUDY`) / N (`CLUB`) | ISO 8601 UTC. 킥오프 일시. `STUDY` 종류는 필수 — 없으면 400. `CLUB` 에는 없다. 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다. **진행 시작일(`startAt`) 순간보다 앞서야 한다** — 같거나 뒤면 400 `INVALID_INPUT` `kickoffAt: 킥오프는 진행 시작일보다 앞선 날로 정하세요.` (2026-12-12) | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
 
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**
 
@@ -788,7 +789,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 | discordChannelUrl | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DISCORD_CHANNEL_URL                                    |
 | driveUrl          | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DRIVE_URL                                              |
 | thumbnailFileId   | Long    | N    | 새로 올린 번호, 또는 `null`(썸네일 지움). **백오피스 PATCH 에서만** 반영. 옛 파일은 커밋 뒤 지운다 — 다른 운영자가 올린 것이어도 | STUDY.THUMBNAIL_URL |
-| kickoffAt         | String  | N    | ISO 8601 UTC. 킥오프 일시. **백오피스 PATCH 에서만** 받는다. 킥오프 반·회차가 없으면 만들고, 있으면 `SCHEDULED_AT` 만 바꾼다. 지난 시각도 받는다 — 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`. 끝난 스터디는 409 `STUDY_ENDED` | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING |
+| kickoffAt         | String  | N    | ISO 8601 UTC. 킥오프 일시. **백오피스 PATCH 에서만** 받는다. 킥오프 반·회차가 없으면 만들고, 있으면 `SCHEDULED_AT` 만 바꾼다. 지난 시각도 받는다 — 진행 시작일과 같거나 뒤면 400 `INVALID_INPUT`(킥오프만 바꿨으면 `kickoffAt:`, 시작일만 바꿨으면 `startAt:` 으로 시작), 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`. 끝난 스터디는 409 `STUDY_ENDED` | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING |
 
 **수정 불가 필드:**
 

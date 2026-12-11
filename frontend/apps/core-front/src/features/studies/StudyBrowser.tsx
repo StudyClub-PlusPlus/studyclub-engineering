@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { Locale, Study } from '@studyclub/types';
-import { Button, FilterChip, Segmented, TimeZonePicker } from '@studyclub/ui';
-import { CATEGORY_DISPLAY, isNamedTimeZone, recruitmentLocationLabel } from '@studyclub/utils';
+import { Button, FilterChip, Segmented, Select } from '@studyclub/ui';
+import { CATEGORY_DISPLAY, RECRUITMENT_REGION_FILTERS, recruitmentRegionLabel } from '@studyclub/utils';
 import { Search, X } from 'lucide-react';
 
 import { StudyListCard } from './StudyListCard';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
-import { useRecruitmentZones, useStudies } from '@/features/studies/queries';
+import { useStudies } from '@/features/studies/queries';
 import type { StudyPhaseFilter, StudySearch, StudyTimezoneFilter } from '@/features/studies/types';
 import { track, type AnalyticsEvent } from '@/lib/analytics';
 import { m, t } from '@/lib/i18n';
@@ -45,11 +45,12 @@ function FilterOption({
   );
 }
 
-/** URL 쿼리 — `?q=react&status=recruiting&category=AI_ML&tz=KST`. 기본값은 싣지 않는다. */
+/** URL 쿼리 — `?q=react&status=recruiting&category=AI_ML&tz=kr`. 기본값은 싣지 않는다. */
 const URL_DEFAULTS = { q: '', status: 'all', category: 'all', tz: 'all' };
 const URL_ALLOWED = {
   status: RECRUITMENT_OPTIONS.map((o) => o.value),
   category: CATEGORY_OPTIONS.map((o) => o.value),
+  tz: ['all', ...RECRUITMENT_REGION_FILTERS],
 };
 
 function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>) {
@@ -76,27 +77,14 @@ export function StudyBrowser({
   const query = filters.q;
   const recruitment = filters.status as RecruitmentFilter;
   const category = filters.category;
-  const timezone = isNamedTimeZone(filters.tz) ? filters.tz : 'all';
-  const candidates = useRecruitmentZones();
-  useEffect(() => {
-    if (
-      candidates.isSuccess &&
-      filters.tz !== 'all' &&
-      !candidates.data.items.some((item) => item.timeZone === filters.tz)
-    )
-      setFilters({ tz: 'all' });
-  }, [candidates.isSuccess, candidates.data, filters.tz, setFilters]);
-  const zoneOptions = (candidates.data?.items ?? []).map((item) => ({
-    value: item.timeZone,
-    label: locale === 'ko' ? item.recruitmentZoneShortLabel : recruitmentLocationLabel(item.timeZone, locale),
-  }));
+  const timezone = filters.tz as TimezoneFilter;
   // 입력칸의 글자만 화면 state — Enter·검색 버튼으로 확정할 때 URL 에 쓴다
   const [input, setInput] = useState(query);
 
   const search: StudySearch = {
     keyword: query.trim() || undefined,
     status: recruitment === 'all' ? undefined : recruitment,
-    recruitmentZone: timezone === 'all' ? undefined : timezone,
+    recruitmentRegion: timezone === 'all' ? undefined : timezone,
     category: category === 'all' ? undefined : category,
   };
   // 첫 화면은 서버가 기본 조건으로 받아 뒀다(initial) — 같은 조건이면 다시 부르지 않는다.
@@ -165,20 +153,21 @@ export function StudyBrowser({
             className='shrink-0'
           />
           <div>
-            <TimeZonePicker
-              className='w-40'
+            {/* 한국 · 미국 · 동시는 늘 보인다 — 지금 목록에 없는 지역도 골라 봐야 「없음」을 안다 (POL-0006) */}
+            <Select
+              className='w-36'
               size='sm'
-              label='모집 시간대 필터'
-              hideLabel
+              aria-label={locale === 'ko' ? '모집 시간대 필터' : 'Recruiting region filter'}
               value={timezone}
-              options={[{ value: 'all', label: '시간대 전체' }, ...zoneOptions]}
-              onChange={(tz) => setFilters({ tz: tz as TimezoneFilter })}
-            />
-            {candidates.isError && (
-              <Button size='sm' variant='tertiary' onClick={() => void candidates.refetch()}>
-                시간대 다시 불러오기
-              </Button>
-            )}
+              onChange={(event) => setFilters({ tz: event.target.value as TimezoneFilter })}
+            >
+              <option value='all'>{locale === 'ko' ? '시간대 전체' : 'All regions'}</option>
+              {RECRUITMENT_REGION_FILTERS.map((region) => (
+                <option key={region} value={region}>
+                  {recruitmentRegionLabel(region, locale)}
+                </option>
+              ))}
+            </Select>
           </div>
           <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
             <div className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'>

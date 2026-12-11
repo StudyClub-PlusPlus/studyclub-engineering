@@ -105,7 +105,14 @@ function splitBook(book: AttendanceBook, assign: Record<string, string>): Record
   return out;
 }
 
-export function StudyConsole({ study }: { study: Study }) {
+export function StudyConsole({
+  study,
+  onSaveForm,
+}: {
+  study: Study;
+  /** 방금 등록한 스터디(목 데이터에 없는 것)는 신청 폼을 여기로 저장한다. */
+  onSaveForm?: (patch: Partial<Study>) => void;
+}) {
   const router = useRouter();
   const initial = useMemo(() => getStudyCrew(study), [study]);
   // 모집 지역 — 정보 탭에서 고친 값이 있으면 그 값. 반 편성안의 반 시간대 후보가 된다
@@ -740,7 +747,7 @@ export function StudyConsole({ study }: { study: Study }) {
           </div>
         )}
         {tab === 'form' && (
-          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} onSave={onSaveForm} />
         )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} />}

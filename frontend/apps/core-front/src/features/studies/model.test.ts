@@ -38,14 +38,14 @@ describe('studyQuery', () => {
     const q = studyQuery({
       keyword: '  리트코드 ',
       status: 'recruiting',
-      recruitmentZone: 'America/Toronto',
+      recruitmentRegion: 'both',
       category: 'ALGORITHM',
     });
     expect(Object.fromEntries(q)).toEqual({
       limit: '100',
       keyword: '리트코드',
       status: 'RECRUITING',
-      recruitmentZone: 'America/Toronto',
+      recruitmentRegion: 'BOTH',
       category: 'ALGORITHM',
     });
     expect(Object.fromEntries(studyQuery({ keyword: ' ' }))).toEqual({ limit: '100' });

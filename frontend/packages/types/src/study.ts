@@ -82,6 +82,10 @@ export type Study = {
   discord_url?: string;
   driveUrl?: string;
   startAt?: string;
+  /** 진행 종료일 (STUDY.END_AT) */
+  endAt?: string;
+  /** 킥오프 일시 (UTC ISO). STUDY 종류만 */
+  kickoffAt?: string;
   recruit_url?: string;
   order?: number;
   year?: string;

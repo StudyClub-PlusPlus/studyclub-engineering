@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Locale } from '@studyclub/types';
 import { ButtonLink } from '@studyclub/ui';
 
+import { UnlinkedOnly } from '@/components/HeroCTAButton';
 import { MobileNav } from '@/components/MobileNav';
 import { MyStudiesLink } from '@/components/MyStudiesLink';
 import { NavAuth } from '@/components/NavAuth';
@@ -49,15 +50,17 @@ export function SiteHeader({
           >
             {other.toUpperCase()}
           </Link>
-          <ButtonLink
-            variant='tertiary'
-            href={discordUrl}
-            target='_blank'
-            rel='noreferrer'
-            className='hidden sm:inline-flex'
-          >
-            {m('nav.join', locale)}
-          </ButtonLink>
+          <UnlinkedOnly>
+            <ButtonLink
+              variant='tertiary'
+              href={discordUrl}
+              target='_blank'
+              rel='noreferrer'
+              className='hidden sm:inline-flex'
+            >
+              {m('nav.join', locale)}
+            </ButtonLink>
+          </UnlinkedOnly>
           <MyStudiesLink locale={locale} />
           <MobileNav
             locale={locale}

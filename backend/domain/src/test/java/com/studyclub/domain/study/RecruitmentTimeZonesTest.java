@@ -57,15 +57,21 @@ class RecruitmentTimeZonesTest {
     }
 
     @Test
-    @DisplayName("라벨: 미정 · 모든 시간대 · 짧은 이름을 표시 순서로 / 로 잇는다")
+    @DisplayName("라벨: 미정 · 한국 · 미국 · 동시 넷. all 은 동시, 한국 · 미국 밖만 고른 옛 값은 미정 (POL-0006)")
     void label() {
         assertThat(RecruitmentTimeZones.UNSET.label()).isEqualTo("미정");
-        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("모든 시간대에서 모집");
+        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("동시");
         assertThat(
                         RecruitmentTimeZones.of(
                                         "selected", List.of("America/Los_Angeles", "Asia/Seoul"))
                                 .label())
-                .isEqualTo("한국 / 미국 · LA");
+                .isEqualTo("동시");
+        assertThat(RecruitmentTimeZones.of("selected", List.of("Asia/Seoul")).label())
+                .isEqualTo("한국");
+        assertThat(RecruitmentTimeZones.of("selected", List.of("America/New_York")).label())
+                .isEqualTo("미국");
+        assertThat(RecruitmentTimeZones.of("selected", List.of("America/Toronto")).label())
+                .isEqualTo("미정");
     }
 
     private static void assertInvalid(Runnable action) {

@@ -18,12 +18,19 @@ export function studyDetail(studyId: number) {
   return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, apiStudyDetailSchema);
 }
 
-export function createStudy(payload: StudyCreatePayload) {
-  return http('/api/admin/studies' + qs({ displayTimeZone: getDisplayTimeZone() }), emptyResponseSchema, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(payload),
-  });
+/** 등록 — 새 스터디 ID 를 돌려준다(201 `Location: /api/admin/studies/{id}`). 헤더가 없으면 null. */
+export async function createStudy(payload: StudyCreatePayload): Promise<number | null> {
+  let id: number | null = null;
+  await http(
+    '/api/admin/studies' + qs({ displayTimeZone: getDisplayTimeZone() }),
+    emptyResponseSchema,
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(payload) },
+    (headers) => {
+      const match = /\/studies\/(\d+)\/?$/.exec(headers.get('Location') ?? '');
+      id = match ? Number(match[1]) : null;
+    },
+  );
+  return id;
 }
 
 export function updateStudy(studyId: number, payload: StudyUpdatePayload) {

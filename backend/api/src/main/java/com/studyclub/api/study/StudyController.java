@@ -5,6 +5,7 @@ import com.studyclub.api.timezone.DisplayTimeZoneResolver;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.time.TimeZoneIds;
+import com.studyclub.domain.study.RecruitmentRegion;
 import com.studyclub.domain.study.StudyCategory;
 import com.studyclub.domain.study.StudyPhase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,13 +50,15 @@ public class StudyController {
     @Operation(
             summary = "스터디 목록 조회",
             description =
-                    "카테고리·모집 상태·모집 시간대(recruitmentZone, IANA 하나)·키워드(제목·한 줄 소개)·모집 마감일로 공개 스터디"
-                            + " 목록을 조회한다. DRAFT 는 나오지 않는다. 시각 표시는 프로필 → timeZone Query → 서울.")
+                    "카테고리·모집 상태·모집 지역(recruitmentRegion=KR·US·BOTH)·키워드(제목·한 줄 소개)·모집 마감일로 공개 스터디"
+                            + " 목록을 조회한다. KR → 한국·동시, US → 미국·동시, BOTH → 동시만, 미정은 늘 포함."
+                            + " recruitmentZone(IANA 하나)은 옛 조건이다. DRAFT 는 나오지 않는다. 시각 표시는 프로필 → timeZone Query → 서울.")
     @GetMapping
     public StudyListResponse list(
             @RequestParam(required = false) StudyCategory category,
             @RequestParam(required = false) StudyPhase status,
             @RequestParam(required = false) String recruitmentZone,
+            @RequestParam(required = false) String recruitmentRegion,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Instant recruitDeadlineBefore,
             @RequestParam(required = false) String timeZone,
@@ -70,6 +73,7 @@ public class StudyController {
                         category,
                         status,
                         recruitmentZone(recruitmentZone),
+                        recruitmentRegion(recruitmentRegion),
                         keyword,
                         recruitDeadlineBefore),
                 offset,
@@ -126,6 +130,18 @@ public class StudyController {
                 request,
                 displayTimeZoneResolver.forCrewSite(displayTimeZone, "displayTimeZone", accountId));
         return ResponseEntity.noContent().build();
+    }
+
+    private static RecruitmentRegion recruitmentRegion(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return RecruitmentRegion.fromFilter(value)
+                .orElseThrow(
+                        () ->
+                                new BusinessException(
+                                        ErrorCode.INVALID_INPUT,
+                                        "recruitmentRegion: KR · US · BOTH 중 하나여야 합니다."));
     }
 
     private static String recruitmentZone(String value) {

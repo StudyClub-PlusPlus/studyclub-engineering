@@ -75,6 +75,8 @@ export async function saveReusedDraft(form: StudyFormValues, source: Study | und
     },
     schedule: localized(form.schedule),
     startAt: form.startAt,
+    endAt: form.endAt || undefined,
+    kickoffAt: form.kickoffAt && form.kickoffTime ? zonedInstant(form.kickoffAt, form.kickoffTime, zone).toISOString() : undefined,
     recruitmentTimeZones: form.recruitmentTimeZones,
     image,
     discord_url: form.discordUrl,

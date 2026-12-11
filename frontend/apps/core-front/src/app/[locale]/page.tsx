@@ -1,10 +1,9 @@
 import Link from 'next/link';
 
 import type { Locale } from '@studyclub/types';
-import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 
-import { HeroCTADiscordLink, HeroCTAStudiesLink } from '@/components/HeroCTAButton';
+import { HeroActions, UnlinkedOnly } from '@/components/HeroCTAButton';
 import { JoinCta } from '@/components/JoinCta';
 import { Marquee } from '@/components/Marquee';
 import { getSite } from '@/features/community/server';
@@ -53,24 +52,12 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
         <p className='mt-5 max-w-2xl type-body-lg text-[var(--color-fg-muted)] type-prose'>
           {m('hero.subtitle', locale)}
         </p>
-        <div className='mt-8 flex flex-wrap items-center gap-3'>
-          <HeroCTADiscordLink
-            href={site.discord_invite}
-            target='_blank'
-            rel='noreferrer'
-            className='group inline-flex items-center gap-2 rounded-full px-6 py-3 type-label-lg text-white shadow-sm transition-transform hover:scale-[1.02]'
-            style={{ background: 'var(--color-brand)' }}
-          >
-            {m('hero.cta', locale)}
-            <ArrowRight size={17} className='transition-transform group-hover:translate-x-0.5' />
-          </HeroCTADiscordLink>
-          <HeroCTAStudiesLink
-            href={`/${locale}/studies`}
-            className='rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-6 py-3 type-label-lg shadow-sm transition-colors hover:border-[var(--color-border-interactive)] hover:bg-[var(--color-surface-2)]'
-          >
-            {m('hero.cta_studies', locale)}
-          </HeroCTAStudiesLink>
-        </div>
+        <HeroActions
+          discordHref={site.discord_invite}
+          studiesHref={`/${locale}/studies`}
+          discordLabel={m('hero.cta', locale)}
+          studiesLabel={m('hero.cta_studies', locale)}
+        />
 
         {/* Stats */}
         <div className='mt-12 flex flex-wrap gap-8'>
@@ -144,9 +131,11 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
         </section>
       )}
 
-      <section className='pb-4'>
-        <JoinCta locale={locale} discordUrl={site.discord_invite} />
-      </section>
+      <UnlinkedOnly>
+        <section className='pb-4'>
+          <JoinCta locale={locale} discordUrl={site.discord_invite} />
+        </section>
+      </UnlinkedOnly>
     </div>
   );
 }

@@ -244,6 +244,22 @@ class StudyListIntegrationTest {
     }
 
     @Test
+    @DisplayName(
+            "성공 - 모집 지역 필터: KR → 한국·동시, US → 미국·동시, BOTH → 동시만. all 은 동시, 미정 · 한국·미국 밖 지역은 늘 포함")
+    void filterByRecruitmentRegion() {
+        // 리트코드 = 서울+LA(동시), 지난 알고리즘 = all(동시), 3기 = 서울(한국), 북클럽 · 4기 = 미정, Spring = 토론토(미정으로 읽음)
+        assertThat(titles(get("?recruitmentRegion=KR")))
+                .containsExactlyInAnyOrder(
+                        "데일리 리트코드", "지난 알고리즘", "영어 회화 3기", "북클럽", "영어 회화 4기", "Spring 딥다이브");
+        assertThat(titles(get("?recruitmentRegion=us")))
+                .containsExactlyInAnyOrder("데일리 리트코드", "지난 알고리즘", "북클럽", "영어 회화 4기", "Spring 딥다이브");
+        assertThat(titles(get("?recruitmentRegion=BOTH")))
+                .containsExactlyInAnyOrder("데일리 리트코드", "지난 알고리즘", "북클럽", "영어 회화 4기", "Spring 딥다이브");
+        var bad = rest.getForEntity("/api/studies?recruitmentRegion=JP", Map.class);
+        assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     @DisplayName("성공 - 모집 시간대 필터: deprecated 링크는 정본으로 읽고, 모집 회차가 없는 스터디는 미정처럼 나온다")
     void filterByRecruitmentZone_aliasAndNoRecruitment() {
         studyRepo.save(
@@ -316,7 +332,7 @@ class StudyListIntegrationTest {
                 .containsEntry("studyKind", "STUDY")
                 .containsEntry("phase", "CLOSED")
                 .containsEntry("recruitmentTimeZones", Map.of("mode", "all", "zones", List.of()))
-                .containsEntry("recruitmentTimeZoneLabel", "모든 시간대에서 모집")
+                .containsEntry("recruitmentTimeZoneLabel", "동시")
                 .containsEntry("canApply", false)
                 .containsKeys(
                         "thumbnailUrl",
@@ -335,7 +351,7 @@ class StudyListIntegrationTest {
                                 "selected",
                                 "zones",
                                 List.of("Asia/Seoul", "America/Los_Angeles")))
-                .containsEntry("recruitmentTimeZoneLabel", "한국 / 미국 · LA")
+                .containsEntry("recruitmentTimeZoneLabel", "동시")
                 .containsEntry("canApply", true);
     }
 

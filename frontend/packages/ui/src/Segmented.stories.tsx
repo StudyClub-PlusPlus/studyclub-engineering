@@ -55,3 +55,20 @@ export const WithIcons: Story = {
 export const SmallSize: Story = {
   render: () => <Segmented options={basicOptions} size='sm' shape='pill' defaultValue='all' />,
 };
+
+/** 폼 값 고르기 — radiogroup 으로 읽힌다. */
+export const RadioMode: Story = {
+  render: () => (
+    <Segmented
+      mode='radio'
+      aria-label='모집 시간대'
+      options={[
+        { value: 'unset', label: '미정' },
+        { value: 'kr', label: '한국' },
+        { value: 'us', label: '미국' },
+        { value: 'both', label: '동시' },
+      ]}
+      defaultValue='kr'
+    />
+  ),
+};

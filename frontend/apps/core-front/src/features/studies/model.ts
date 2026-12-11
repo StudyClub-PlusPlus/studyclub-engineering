@@ -51,7 +51,7 @@ export function studyQuery(search: StudySearch): URLSearchParams {
   const keyword = search.keyword?.trim();
   if (keyword) q.set('keyword', keyword);
   if (search.status) q.set('status', search.status.toUpperCase());
-  if (search.recruitmentZone) q.set('recruitmentZone', search.recruitmentZone);
+  if (search.recruitmentRegion) q.set('recruitmentRegion', search.recruitmentRegion.toUpperCase());
   if (search.category) q.set('category', search.category);
   return q;
 }

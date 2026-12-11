@@ -54,7 +54,13 @@ function codeOf(body: unknown): string | undefined {
   return undefined;
 }
 
-export async function http<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+/** @param onHeaders 성공 응답의 헤더를 본다 — 등록 201 의 `Location` 에서 새 ID 를 읽을 때 쓴다 */
+export async function http<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init?: RequestInit,
+  onHeaders?: (headers: Headers) => void,
+): Promise<T> {
   const request: RequestInit = {
     cache: 'no-store',
     credentials: 'include', // 쿠키 인증 — 빼면 전부 401 이다
@@ -75,6 +81,7 @@ export async function http<T>(path: string, schema: z.ZodType<T>, init?: Request
     if (res.ok) throw new ApiResponseError(error);
   }
   if (!res.ok) throw new ApiError(res.status, messageOf(body, res.status), codeOf(body));
+  onHeaders?.(res.headers);
   const result = schema.safeParse(body);
   if (!result.success) throw new ApiResponseError(result.error);
   return result.data;

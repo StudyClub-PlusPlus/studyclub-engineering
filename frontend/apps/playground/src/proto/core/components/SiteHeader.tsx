@@ -1,9 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { UnlinkedOnly } from '@core/components/HeroActions';
 import { MyStudiesLink } from '@core/components/MyStudiesLink';
 import { NavAuth } from '@core/components/NavAuth';
-import { NavLinks } from '@core/components/NavLinks';
+import { MobileNavLinks, NavLinks } from '@core/components/NavLinks';
 import { NotificationBell } from '@core/components/NotificationBell';
 import type { Locale } from '@core/lib/content';
 import { m } from '@core/lib/i18n';
@@ -49,18 +50,26 @@ export function SiteHeader({
           >
             {other.toUpperCase()}
           </Link>
-          <ButtonLink
-            variant='tertiary'
-            href={discordUrl}
-            target='_blank'
-            rel='noreferrer'
-            className='hidden sm:inline-flex'
-          >
-            {m('nav.join', locale)}
-          </ButtonLink>
+          <UnlinkedOnly>
+            <ButtonLink
+              variant='tertiary'
+              href={discordUrl}
+              target='_blank'
+              rel='noreferrer'
+              className='hidden sm:inline-flex'
+            >
+              {m('nav.join', locale)}
+            </ButtonLink>
+          </UnlinkedOnly>
           <MyStudiesLink locale={locale} />
           <NotificationBell locale={locale} />
           <NavAuth locale={locale} />
+          <MobileNavLinks
+            links={links}
+            mentoring={mentoringUrl ? { href: mentoringUrl, label: m('nav.mentoring', locale) } : undefined}
+            label={locale === 'ko' ? '메뉴' : 'Menu'}
+            closeLabel={locale === 'ko' ? '메뉴 닫기' : 'Close menu'}
+          />
         </div>
       </div>
     </header>

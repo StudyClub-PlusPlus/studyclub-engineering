@@ -155,13 +155,16 @@ export function ApplyDialog({
   const [agreed, setAgreed] = useState(false);
   const [days, setDays] = useState<string[]>([]);
   const [draftNick, setDraftNick] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  // 오류는 한꺼번에 보인다 — 하나 고치고 신청을 다시 눌러야 다음 오류가 보이면 몇 번이고 되돌아간다
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const extraQuestions = (study.applicationForm ?? []).filter((q) => q.id !== 'discord');
+  // 화면을 옮길 첫 오류 칸
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
+  const draftKey = `sc_apply_draft:${study.id}`;
 
   // 미입력 항목이 있으면 신청을 누른 자리에서 그 항목으로 화면을 옮긴다.
   const discordRef = useRef<HTMLElement>(null);
@@ -170,7 +173,7 @@ export function ApplyDialog({
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   function cardClass(key: string) {
-    return invalidKey === key
+    return errors[key]
       ? 'apply-invalid rounded-xl border-2 border-error-600 bg-error-50 px-6 py-5'
       : formCardClass();
   }
@@ -183,22 +186,20 @@ export function ApplyDialog({
     return questionRefs.current[key] ?? null;
   }
 
-  function markInvalid(key: string, message: string) {
-    setInvalidKey(key);
-    setAttention((n) => n + 1);
-    setError(message);
-  }
-
   function clearInvalid(key: string) {
-    setError(null);
-    setInvalidKey((cur) => (cur === key ? null : cur));
+    setErrors((cur) => {
+      if (!(key in cur)) return cur;
+      const next = { ...cur };
+      delete next[key];
+      return next;
+    });
   }
 
   function FieldHint({ field }: { field: string }) {
-    if (invalidKey !== field || !error) return null;
+    if (!errors[field]) return null;
     return (
       <p data-anno='apply:7' role='alert' className='mt-2 type-label-sm text-error-700'>
-        {error}
+        {errors[field]}
       </p>
     );
   }
@@ -222,23 +223,31 @@ export function ApplyDialog({
 
   useEffect(() => {
     if (!open) return;
-    setAgreed(false);
-    setDays([]);
-    setDraftNick(getDiscordNickname() ?? '');
-    setAnswers({});
-    setError(null);
+    // 같은 탭에서 다시 열면 쓰던 내용을 되살린다 (POL-0008 예외 — 신청 폼 임시 저장)
+    const saved = readDraft(draftKey);
+    setAgreed(saved?.agreed ?? false);
+    setDays(saved?.days ?? []);
+    setDraftNick(saved?.nick ?? getDiscordNickname() ?? '');
+    setAnswers(saved?.answers ?? {});
+    setErrors({});
     setInvalidKey(null);
     setAttention(0);
     setSaving(false);
     setSubmitError(null);
-  }, [open]);
+  }, [open, draftKey]);
+
+  // 쓰는 동안 탭 저장소에 남긴다 — 창을 닫아도 같은 탭에서 다시 열면 이어 쓴다. 제출하면 지운다
+  useEffect(() => {
+    if (!open) return;
+    writeDraft(draftKey, { agreed, days, nick: draftNick, answers });
+  }, [open, draftKey, agreed, days, draftNick, answers]);
 
   function close() {
     setAgreed(false);
     setDays([]);
     setDraftNick('');
     setAnswers({});
-    setError(null);
+    setErrors({});
     setInvalidKey(null);
     setAttention(0);
     setSubmitError(null);
@@ -260,76 +269,41 @@ export function ApplyDialog({
       onDeadline?.(t({ ko: '모집 마감', en: 'Recruiting closed' }, locale));
       return;
     }
+    const found: Record<string, string> = {};
     const nick = nicknameIssue(draftNick);
-    if (nick === 'empty') {
-      return markInvalid(
-        'discord',
-        t({ ko: '디스코드 서버 별명을 입력해 주세요.', en: 'Enter your Discord server nickname.' }, locale),
-      );
-    }
-    if (nick === 'max') {
-      return markInvalid(
-        'discord',
-        t({ ko: '100자 이내로 입력해 주세요.', en: 'Enter 100 characters or fewer.' }, locale),
-      );
-    }
+    if (nick === 'empty')
+      found.discord = t({ ko: '디스코드 서버 별명을 입력해 주세요.', en: 'Enter your Discord server nickname.' }, locale);
+    else if (nick === 'max') found.discord = t({ ko: '100자 이내로 입력해 주세요.', en: 'Enter 100 characters or fewer.' }, locale);
     const dayProblem = asksDays ? daysIssue(days) : undefined;
-    if (dayProblem === 'empty' || dayProblem === 'max') {
-      return markInvalid(
-        'days',
-        t({ ko: '참여 가능한 요일을 하나 이상 선택해 주세요.', en: 'Select at least one day you can join.' }, locale),
-      );
+    if (dayProblem === 'empty' || dayProblem === 'max')
+      found.days = t({ ko: '참여 가능한 요일을 하나 이상 선택해 주세요.', en: 'Select at least one day you can join.' }, locale);
+    else if (dayProblem === 'enum') found.days = t({ ko: '참여 가능한 요일을 다시 선택해 주세요.', en: 'Select a valid weekday.' }, locale);
+    if (fixedSchedule && !agreed)
+      found.schedule = t({ ko: '일정 참여 가능 여부를 확인해 주세요.', en: 'Please confirm you can attend.' }, locale);
+    for (const q of extraQuestions) {
+      const issue = extraAnswerIssue(q, answers[q.id]);
+      if (!issue) continue;
+      const cap = q.type === 'textarea' ? '2,000' : '200';
+      found[q.id] =
+        issue === 'empty'
+          ? t({ ko: '필수 질문에 답해 주세요.', en: 'Please answer required questions.' }, locale)
+          : issue === 'max'
+            ? t({ ko: `${cap}자 이내로 입력해 주세요.`, en: `Enter ${cap.replace(',', '')} characters or fewer.` }, locale)
+            : issue === 'enum'
+              ? t({ ko: '선택지를 다시 골라 주세요.', en: 'Choose from the given options.' }, locale)
+              : issue === 'other-empty'
+                ? t({ ko: '기타 내용을 입력해 주세요.', en: 'Enter the other option.' }, locale)
+                : t({ ko: '100자 이내로 입력해 주세요.', en: 'Enter 100 characters or fewer.' }, locale);
     }
-    if (dayProblem === 'enum') {
-      return markInvalid(
-        'days',
-        t({ ko: '참여 가능한 요일을 다시 선택해 주세요.', en: 'Select a valid weekday.' }, locale),
-      );
+    // 화면 순서대로 — 첫 오류 칸으로 옮긴다
+    const order = ['discord', 'days', 'schedule', ...extraQuestions.map((q) => q.id)];
+    const first = order.find((key) => found[key]);
+    setErrors(found);
+    if (first) {
+      setInvalidKey(first);
+      setAttention((n) => n + 1);
+      return;
     }
-    const extraProblem = extraQuestions
-      .map((q) => ({ q, issue: extraAnswerIssue(q, answers[q.id]) }))
-      .find((row) => row.issue);
-    if (extraProblem?.issue === 'empty') {
-      return markInvalid(
-        extraProblem.q.id,
-        t({ ko: '필수 질문에 답해 주세요.', en: 'Please answer required questions.' }, locale),
-      );
-    }
-    if (extraProblem?.issue === 'max') {
-      const cap = extraProblem.q.type === 'textarea' ? '2,000' : '200';
-      return markInvalid(
-        extraProblem.q.id,
-        t(
-          { ko: `${cap}자 이내로 입력해 주세요.`, en: `Enter ${cap.replace(',', '')} characters or fewer.` },
-          locale,
-        ),
-      );
-    }
-    if (extraProblem?.issue === 'enum') {
-      return markInvalid(
-        extraProblem.q.id,
-        t({ ko: '선택지를 다시 골라 주세요.', en: 'Choose from the given options.' }, locale),
-      );
-    }
-    if (extraProblem?.issue === 'other-empty') {
-      return markInvalid(
-        extraProblem.q.id,
-        t({ ko: '기타 내용을 입력해 주세요.', en: 'Enter the other option.' }, locale),
-      );
-    }
-    if (extraProblem?.issue === 'other-max') {
-      return markInvalid(
-        extraProblem.q.id,
-        t({ ko: '100자 이내로 입력해 주세요.', en: 'Enter 100 characters or fewer.' }, locale),
-      );
-    }
-    if (fixedSchedule && !agreed) {
-      return markInvalid(
-        'schedule',
-        t({ ko: '일정 참여 가능 여부를 확인해 주세요.', en: 'Please confirm you can attend.' }, locale),
-      );
-    }
-    setError(null);
     setInvalidKey(null);
     setSubmitError(null);
     setSaving(true);
@@ -356,6 +330,7 @@ export function ApplyDialog({
           region: myRegion,
           cells: days,
         });
+        clearDraft(draftKey);
         setSaving(false);
         onSubmitted();
         return;
@@ -371,6 +346,7 @@ export function ApplyDialog({
           region: myRegion,
           cells: days,
         });
+        clearDraft(draftKey);
         setSaving(false);
         onSubmitted();
         return;
@@ -408,6 +384,11 @@ export function ApplyDialog({
           <Button data-anno='apply:8' variant='secondary' onClick={close} disabled={saving}>
             {t({ ko: '취소', en: 'Cancel' }, locale)}
           </Button>
+          {Object.keys(errors).length > 0 && (
+            <p data-anno='apply:7-1' role='status' className='mr-auto type-label-sm text-error-700'>
+              {t({ ko: `${Object.keys(errors).length}개 항목을 확인해 주세요`, en: `Check ${Object.keys(errors).length} field(s)` }, locale)}
+            </p>
+          )}
           <Button data-anno='apply:9' onClick={submit} loading={saving}>
             {t({ ko: '신청', en: 'Apply' }, locale)}
           </Button>
@@ -519,4 +500,32 @@ export function ApplyDialog({
       </div>
     </Modal>
   );
+}
+
+/** 신청 폼 임시 저장 — 스터디마다 · 이 탭에서만(sessionStorage). 탭을 닫거나 제출하면 사라진다. */
+type ApplyDraft = { agreed: boolean; days: string[]; nick: string; answers: Record<string, string | string[]> };
+
+function readDraft(key: string): ApplyDraft | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as ApplyDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(key: string, draft: ApplyDraft) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // 저장 실패(프라이빗 모드 등)는 신청을 막지 않는다
+  }
+}
+
+function clearDraft(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // 무시
+  }
 }

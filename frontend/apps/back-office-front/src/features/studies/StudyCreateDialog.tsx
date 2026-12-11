@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Button, Modal } from '@studyclub/ui';
+import { Button, Modal, toast } from '@studyclub/ui';
 
 import {
   EMPTY_FORM,
@@ -25,6 +25,7 @@ export function StudyCreateDialog({
   open,
   onClose,
   onConfirmed,
+  onCreated,
   initial = EMPTY_FORM,
   mode = 'create',
   title = '스터디 등록',
@@ -32,6 +33,8 @@ export function StudyCreateDialog({
   open: boolean;
   onClose: () => void;
   onConfirmed?: () => void;
+  /** 주면 등록 뒤 완료 안내 없이 창을 닫고 새 ID 로 부른다 — 상세의 신청 폼 탭으로 보낸다 (ST-001) */
+  onCreated?: (studyId: number) => void;
   /** 열 때 채워 둘 값 — 클럽의 「다음 기수 만들기」는 그 클럽 · 최신 기수 값으로 연다 */
   initial?: StudyFormValues;
   /** next 면 프로그램 칸이 읽기 전용이다 */
@@ -75,7 +78,14 @@ export function StudyCreateDialog({
 
     setFailure(null);
     try {
-      await create.mutateAsync(formToCreatePayload(form));
+      const studyId = await create.mutateAsync(formToCreatePayload(form));
+      if (onCreated && studyId !== null) {
+        reset(EMPTY_FORM);
+        onClose();
+        toast.success('등록되었습니다');
+        onCreated(studyId);
+        return;
+      }
       setDone(true);
     } catch (err) {
       // 서버가 `필드: 사유` 로 주면 그 칸에 붙이고, 아니면 입력값을 그대로 둔 채 위에 알린다

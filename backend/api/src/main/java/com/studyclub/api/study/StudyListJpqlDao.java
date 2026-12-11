@@ -1,5 +1,6 @@
 package com.studyclub.api.study;
 
+import com.studyclub.domain.study.RecruitmentRegion;
 import com.studyclub.domain.study.RecruitmentTimeZoneMode;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyPhase;
@@ -66,6 +67,35 @@ class StudyListJpqlDao implements StudyListDao {
                     + CURRENT_CAPACITY
                     + ") THEN 0"
                     + " ELSE 2 END";
+
+    /**
+     * 모집 지역 필터 — {@link com.studyclub.domain.study.RecruitmentRegion#admits} 와 같은 규칙. 최신 모집 회차가 없거나
+     * 지역이 미정(unset, 또는 한국 · 미국 밖만 고른 옛 값)이면 통과. {@code all} 은 동시로 본다. {@code :needKr} · {@code
+     * :needUs} 가 true 면 그 나라가 있어야 한다 (KR → 한국, US → 미국, BOTH → 둘 다).
+     */
+    private static final String HAS_KR =
+            "EXISTS (SELECT zk.id FROM StudyRecruitment rk JOIN rk.zones zk WHERE rk.id = r.id AND"
+                    + " zk.timeZone = :krZone)";
+
+    private static final String HAS_US =
+            "EXISTS (SELECT zu.id FROM StudyRecruitment ru JOIN ru.zones zu WHERE ru.id = r.id AND"
+                    + " zu.timeZone IN :usZones)";
+
+    private static final String RECRUITMENT_REGION_MATCH =
+            "(NOT EXISTS (SELECT r0.id FROM StudyRecruitment r0 WHERE r0.studyId = s.id)"
+                    + " OR EXISTS (SELECT r.id FROM StudyRecruitment r WHERE r.id ="
+                    + " (SELECT MAX(r2.id) FROM StudyRecruitment r2 WHERE r2.studyId = s.id)"
+                    + " AND (r.timeZoneMode = :unsetMode OR r.timeZoneMode = :allMode"
+                    + " OR (NOT "
+                    + HAS_KR
+                    + " AND NOT "
+                    + HAS_US
+                    + ")"
+                    + " OR ((:needKr = false OR "
+                    + HAS_KR
+                    + ") AND (:needUs = false OR "
+                    + HAS_US
+                    + ")))))";
 
     /**
      * 모집 시간대 필터 — {@code RecruitmentTimeZones#matches} 와 같은 규칙. 모집 회차가 없거나 최신 회차가 {@code selected}
@@ -148,6 +178,18 @@ class StudyListJpqlDao implements StudyListDao {
             conditions.add(RECRUITMENT_ZONE_MATCH);
             params.put("selectedMode", RecruitmentTimeZoneMode.SELECTED);
             params.put("recruitmentZone", filter.recruitmentZone());
+        }
+        if (filter.recruitmentRegion() != null) {
+            RecruitmentRegion region = filter.recruitmentRegion();
+            conditions.add(RECRUITMENT_REGION_MATCH);
+            params.put("unsetMode", RecruitmentTimeZoneMode.UNSET);
+            params.put("allMode", RecruitmentTimeZoneMode.ALL);
+            params.put("krZone", RecruitmentRegion.KR_ZONE);
+            params.put("usZones", RecruitmentRegion.US_ZONES);
+            params.put(
+                    "needKr", region == RecruitmentRegion.KR || region == RecruitmentRegion.BOTH);
+            params.put(
+                    "needUs", region == RecruitmentRegion.US || region == RecruitmentRegion.BOTH);
         }
         if (filter.phase() != null) {
             conditions.add(PHASE_RANK + " = :phaseRank");
