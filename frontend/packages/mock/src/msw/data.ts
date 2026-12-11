@@ -200,7 +200,11 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
     } satisfies ApiStudyDetail,
     zone,
   );
-  return { ...detail, endDate: detail.endAt ? lastDay(detail.endAt, zone) : null };
+  return {
+    ...detail,
+    endDate: detail.endAt ? lastDay(detail.endAt, zone) : null,
+    kickoffAtFormatted: detail.kickoffAt ? mockLocalTime(detail.kickoffAt, zone) : null,
+  };
 }
 
 export type ApiApplicationFormQuestion = {

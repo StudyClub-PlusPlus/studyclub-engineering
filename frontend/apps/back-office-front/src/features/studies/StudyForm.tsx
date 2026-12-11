@@ -414,19 +414,6 @@ export function StudyForm({
       {/* 어느 프로그램의 기수인지부터 정한다 — 기존 클럽을 고르면 아래 칸들이 채워진다 */}
       <ProgramField mode={mode} value={value} errors={errors} onChange={onChange} />
 
-      {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다 */}
-      {value.kind === 'STUDY' && (
-        <DatePicker
-          id='kickoffAt'
-          label='킥오프 일시'
-          required
-          value={value.kickoffAt}
-          onChange={(v) => set('kickoffAt', v)}
-          error={errors.kickoffAt}
-          helper='킥오프 반 회차가 이 날로 만들어집니다'
-        />
-      )}
-
       {/* 무엇을 만드는지부터 적고 날짜는 뒤에 받는다 */}
       <Input
         label='제목'
@@ -538,6 +525,21 @@ export function StudyForm({
           }
         />
       </div>
+
+      {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다. 진행 기간 바로 아래 같은 두 칸 그리드에 둔다 */}
+      {value.kind === 'STUDY' && (
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <DatePicker
+            id='kickoffAt'
+            label='킥오프 일시'
+            required
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+            helper='킥오프 반 회차가 이 날로 만들어집니다'
+          />
+        </div>
+      )}
 
       <Input
         label='디스코드 채널 주소'

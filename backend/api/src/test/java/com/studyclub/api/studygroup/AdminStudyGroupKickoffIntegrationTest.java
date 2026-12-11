@@ -95,6 +95,32 @@ class AdminStudyGroupKickoffIntegrationTest {
     }
 
     @Test
+    @DisplayName("조회 - 사이트 상세 · 백오피스 상세 모두 kickoffAt 과 표시 시간대로 포맷한 kickoffAtFormatted 를 준다")
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void detailReturnsKickoff() {
+        // 2026-12-20 11:00 UTC = 서울 20:00
+        Instant kickoffAt = Instant.parse("2026-12-20T11:00:00Z");
+        Long studyId = createStudy(kickoffAt);
+
+        for (String path : List.of("/api/studies/" + studyId, "/api/admin/studies/" + studyId)) {
+            var response =
+                    rest.exchange(
+                            path + "?displayTimeZone=Asia/Seoul",
+                            HttpMethod.GET,
+                            authenticated(ADMIN_ID, Map.of()),
+                            Map.class);
+
+            assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+            assertThat(response.getBody())
+                    .as(path)
+                    .containsEntry("kickoffAt", "2026-12-20T11:00:00Z");
+            Map formatted = (Map) response.getBody().get("kickoffAtFormatted");
+            assertThat(formatted).as(path).containsEntry("localDate", "2026-12-20");
+            assertThat(formatted).as(path).containsEntry("displayTimeZone", "Asia/Seoul");
+        }
+    }
+
+    @Test
     @DisplayName("실패 - kickoffAt 에 null 을 명시하면 400 INVALID_INPUT")
     void nullKickoffAtRejects() {
         Long studyId = createStudy(Instant.now().plus(3, ChronoUnit.DAYS));
