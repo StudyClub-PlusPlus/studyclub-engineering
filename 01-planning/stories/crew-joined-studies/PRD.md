@@ -501,7 +501,7 @@ erDiagram
 |---|---|---|---|
 | FE | core-front `/my/joined` | 있음 (#226) — `GET /api/me/studies` 로 그린다 (`features/my-studies/queries.ts`). 역할(`captain` · `participantRole`) · 참여 상태 · 다음 회차는 응답 값 | 없음 |
 | BE | `GET /api/me/studies` | 구현완료 — 명부 행에 `captain` 플래그 (#326) | 없음 |
-| FE | 내 분반 캘린더 연동 | Playground 시안 완료 · 실제 API 미연결 | Google 계정 선택·동의 진입, 대상 일정 수·연동 계정 조회, 아래 상태 계약에 따른 화면·버튼 및 상태 갱신 연결 |
+| FE | 내 분반 캘린더 연동 | core-front `/my/joined` 연동 팝업 · 콜백 라우트(`/api/calendar/callback`) · 3초 폴링 구현. 서버 API 가 없어 MSW 목으로만 확인 | BE 배포 뒤 실제 API 와 Google OAuth 로 확인 |
 | BE | Google 캘린더 연동 | 스펙 작성 중 (#578) · 미구현 | 최초 등록·일정 변경 반영·해제·재연동, 계정·캘린더·회차별 대응 관리, 아래 상태 계약과 작업 실행 순서 보장. §4의 기술 계약 확정 |
 | BE | 주간 일정용 회차 (아래 API 표의 `GET /api/me/studies/{id}/meetings`) | 스펙 없음 · 컨트롤러 없음 | `GET /api/me/studies` 응답으로 충분한지 먼저 정한다 → 모자라면 [my-studies 스펙](../../../specs/my-studies/spec.md)에 더한다 |
 

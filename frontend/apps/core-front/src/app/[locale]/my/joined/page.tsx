@@ -13,6 +13,7 @@ import { SegmentTabs } from '@/components/SegmentTabs';
 import { bookScore, myAttendanceBook, type MyAttendanceBook } from '@/features/attendance/book';
 import { getUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
+import { CalendarSubscription } from '@/features/calendar/CalendarSubscription';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import {
   LEFT_BADGE,
@@ -148,6 +149,7 @@ function WeekStrip({
   locale,
   wallTz,
   studies,
+  accountId,
   onPrev,
   onNext,
 }: {
@@ -156,6 +158,7 @@ function WeekStrip({
   locale: Locale;
   wallTz: WallTz;
   studies: JoinedStudy[];
+  accountId: number | undefined;
   onPrev: () => void;
   onNext: () => void;
 }) {
@@ -169,8 +172,9 @@ function WeekStrip({
           {thisWeek ? '이번 주 일정 ' : '주간 일정 '}
           <span className='tnum font-semibold text-fg-muted'>{range}</span>
         </h2>
-        <div className='flex items-center gap-2'>
+        <div className='flex max-w-full flex-wrap items-center gap-x-2 gap-y-1'>
           <span className='type-label-sm text-fg-muted'>내 시간대: {scheduleZoneTitle(wallTz, locale)}</span>
+          <CalendarSubscription locale={locale} accountId={accountId} />
           <div className='flex items-center gap-3'>
             <IconButton variant='tertiary' size='sm' aria-label='이전 주' onClick={onPrev} icon={<ChevronLeft />} />
             <IconButton variant='tertiary' size='sm' aria-label='다음 주' onClick={onNext} icon={<ChevronRight />} />
@@ -445,6 +449,7 @@ function MyJoinedPageContent() {
         locale={locale}
         wallTz={wallTz}
         studies={mine}
+        accountId={accountId}
         onPrev={() => setWeekOffset((offset) => offset - 1)}
         onNext={() => setWeekOffset((offset) => offset + 1)}
       />
