@@ -198,7 +198,7 @@ public class DiscordAttendanceService {
                     new DiscordAttendanceResponse.MarkedGroup(
                             groupId,
                             picked.get().number(),
-                            picked.get().meeting().getMeetingType().name(),
+                            "REGULAR",
                             picked.get().meeting().getTitle(),
                             picked.get().started(),
                             marked));
@@ -227,7 +227,7 @@ public class DiscordAttendanceService {
                                 m ->
                                         new DiscordAttendanceResponse.NearestMeeting(
                                                 numbers.get(m.getId()),
-                                                m.getMeetingType().name(),
+                                                "REGULAR",
                                                 m.getTitle(),
                                                 m.getScheduledAt()))
                         .orElse(null);

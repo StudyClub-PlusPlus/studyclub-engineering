@@ -47,6 +47,8 @@ export type ApiStudyDetail = {
   discordLinked: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
+  /** STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. UTC ISO 8601. */
+  kickoffAt: string | null;
 };
 
 /**
@@ -82,6 +84,8 @@ export type StudyCreatePayload = {
   driveUrl?: string | null;
   /** 썸네일 — `POST /api/uploads/images` 가 준 번호. 주소 문자열은 받지 않는다. */
   thumbnailFileId?: number;
+  /** STUDY 종류의 킥오프 일시. UTC ISO 8601. CLUB 에는 없고, STUDY 등록 시 필수. */
+  kickoffAt?: string;
 };
 
 /**
@@ -105,6 +109,8 @@ export type StudyUpdatePayload = {
   driveUrl?: string | null;
   /** 새로 올린 썸네일 번호. `null` 이면 썸네일을 지운다. */
   thumbnailFileId?: number | null;
+  /** STUDY 종류의 킥오프 일시 변경. UTC ISO 8601. null 은 거절된다 — 보내지 않으면 그대로 둔다. */
+  kickoffAt?: string;
 };
 
 export const STATUS_LABEL: Record<ApiStudyDetail['status'], string> = {

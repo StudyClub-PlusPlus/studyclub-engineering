@@ -11,6 +11,7 @@ import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
@@ -51,7 +52,6 @@ public class StudyMeetingService {
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
     private static final String EDIT_FORBIDDEN = "이 분반의 회차를 관리할 권한이 없습니다.";
     private static final String VIEW_FORBIDDEN = "이 스터디의 일정을 볼 수 없습니다.";
-    private static final String KICKOFF_FORBIDDEN = "킥오프 일정은 캡틴이 백오피스에서 정합니다.";
     private static final String MEMBER_FORBIDDEN = "이 분반 참여자만 발표를 신청할 수 있습니다.";
     static final int MAX_DELETE_IDS = 100;
 
@@ -148,14 +148,39 @@ public class StudyMeetingService {
             nameByAccount.putAll(nicknames(extra));
         }
 
+        // 킥오프 반의 회차를 맨 앞에 붙인다 — 킥오프는 번호 0, 타입 KICKOFF
+        StudyMeeting kickoffMeeting =
+                studyGroupRepository
+                        .findByStudyIdAndGroupType(study.getId(), GroupType.KICKOFF)
+                        .flatMap(
+                                kg ->
+                                        studyMeetingRepository
+                                                .findByStudyGroupIdOrderByScheduledAt(kg.getId())
+                                                .stream()
+                                                .findFirst())
+                        .orElse(null);
+
         Instant now = Instant.now();
         Map<Long, Integer> numbers = MeetingSchedule.numbersOf(meetings);
-        List<StudyMeetingListResponse.MeetingView> meetingViews = new ArrayList<>(meetings.size());
+        List<StudyMeetingListResponse.MeetingView> meetingViews =
+                new ArrayList<>(meetings.size() + (kickoffMeeting != null ? 1 : 0));
+        if (kickoffMeeting != null) {
+            meetingViews.add(
+                    new StudyMeetingListResponse.MeetingView(
+                            kickoffMeeting.getId(),
+                            "KICKOFF",
+                            0,
+                            kickoffMeeting.getScheduledAt(),
+                            kickoffMeeting.getTitle(),
+                            null,
+                            null,
+                            kickoffMeeting.isStarted(now)));
+        }
         for (StudyMeeting meeting : meetings) {
             meetingViews.add(
                     new StudyMeetingListResponse.MeetingView(
                             meeting.getId(),
-                            meeting.getMeetingType().name(),
+                            "REGULAR",
                             numbers.get(meeting.getId()),
                             meeting.getScheduledAt(),
                             meeting.getTitle(),
@@ -221,6 +246,7 @@ public class StudyMeetingService {
                 candidates,
                 meetingViews,
                 studyGroupRepository.findByStudyId(study.getId()).stream()
+                        .filter(g -> !g.isKickoff())
                         .sorted(Comparator.comparing(StudyGroup::getId))
                         .map(g -> new StudyMeetingListResponse.GroupOption(g.getId(), g.getName()))
                         .toList());
@@ -253,6 +279,10 @@ public class StudyMeetingService {
         StudyGroup group = lockGroup(groupId);
         Study study = study(studyId);
         if (!group.getStudyId().equals(studyId)) {
+            throw access.wrongStudy().get();
+        }
+        // 킥오프 반의 회차는 회차 추가 API 로 만들지 않는다
+        if (group.isKickoff()) {
             throw access.wrongStudy().get();
         }
         access.assertCanEdit(study, group.getId());
@@ -326,10 +356,6 @@ public class StudyMeetingService {
         // 잠금을 기다리는 동안 예정 시각이 지날 수 있어 잠근 뒤에 잰다
         Instant now = Instant.now();
         locked.study().assertMeetingsChangeable(now);
-        // 킥오프는 「킥오프 정하기」(PUT …/kickoff)로만 정한다 — 사이트 · 백오피스 회차 수정 모두 막는다. 스터디를 만든 캡틴도 (결정 11)
-        if (meeting.isKickoff()) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, KICKOFF_FORBIDDEN);
-        }
         // 종료일은 바뀔 시각으로 회차를 고치기 전에 본다. 시작한 회차(409)는 종료일보다 먼저 알린다
         // 제목 · 발표자만 고쳐도 화면은 시각을 함께 보낸다. 시각이 그대로면 종료일을 보지 않는다 — 종료일보다 늦게 잡혀 있던 회차도 제목은 고친다
         if (meeting.movesTo(request.getScheduledAt())) {
@@ -387,6 +413,10 @@ public class StudyMeetingService {
         Study study = study(studyId);
         if (!group.getStudyId().equals(studyId)) {
             throw access.wrongStudy().get();
+        }
+        // 킥오프 반의 회차는 회차 삭제 API 로 지우지 않는다
+        if (group.isKickoff()) {
+            throw new BusinessException(ErrorCode.KICKOFF_NOT_DELETABLE);
         }
         access.assertCanEdit(study, studyGroupId);
         List<StudyMeeting> meetings =
@@ -459,6 +489,10 @@ public class StudyMeetingService {
         StudyGroup group = lockGroup(groupId);
         Study study = study(studyId);
         if (!group.getStudyId().equals(studyId)) {
+            throw meetingNotFound();
+        }
+        // 킥오프 반의 회차는 회차 수정 API 로 고치지 않는다 — 스터디 수정 API 로만
+        if (group.isKickoff()) {
             throw meetingNotFound();
         }
         access.assertCanEdit(study, groupId);

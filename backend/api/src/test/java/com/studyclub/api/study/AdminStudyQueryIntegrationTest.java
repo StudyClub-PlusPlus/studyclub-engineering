@@ -472,7 +472,7 @@ class AdminStudyQueryIntegrationTest {
 
     private void group(long id, long studyId) {
         jdbc.update(
-                "INSERT INTO STUDY_GROUP (ID,STUDY_ID,NAME,CREATED_AT,UPDATED_AT) VALUES (?,?,'1반',?,?)",
+                "INSERT INTO STUDY_GROUP (ID,STUDY_ID,NAME,GROUP_TYPE,CREATED_AT,UPDATED_AT) VALUES (?,?,'1반','REGULAR',?,?)",
                 id,
                 studyId,
                 Timestamp.from(AS_OF),

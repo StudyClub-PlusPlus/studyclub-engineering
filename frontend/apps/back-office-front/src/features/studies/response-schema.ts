@@ -48,6 +48,7 @@ export const apiStudyDetailSchema = z.object({
   discordLinked: z.boolean(),
   discordChannelUrl: z.union([z.null(), z.string()]),
   driveUrl: z.union([z.null(), z.string()]),
+  kickoffAt: z.union([z.null(), z.string()]),
 });
 
 export const emptyResponseSchema = z.null();

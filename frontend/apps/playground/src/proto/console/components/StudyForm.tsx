@@ -122,6 +122,8 @@ export type StudyFormValues = {
   discordUrl: string;
   /** STUDY.DRIVE_URL. 선택 입력. */
   driveUrl: string;
+  /** STUDY 종류의 킥오프 일시(`yyyy-mm-dd`). CLUB 에는 없고, STUDY 등록 시 필수. */
+  kickoffAt: string;
 };
 
 export const EMPTY_FORM: StudyFormValues = {
@@ -141,6 +143,7 @@ export const EMPTY_FORM: StudyFormValues = {
   startAt: '',
   discordUrl: '',
   driveUrl: '',
+  kickoffAt: '',
 };
 
 /** 기존 스터디를 폼 값으로 되돌린다. 화면에 보이는 값과 폼 값이 같아야 편집이 성립한다. */
@@ -150,6 +153,7 @@ export function studyToForm(study: Study, zone = 'Asia/Seoul'): StudyFormValues 
     programMode: 'existing',
     programId: study.program?.id ?? '',
     kind: study.program?.kind ?? 'study',
+    kickoffAt: '',
     title: tx(study.title),
     summary: tx(study.summary),
     description: tx(study.description),
@@ -179,6 +183,7 @@ export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   else if (titleWidth(f.title.trim()) > TITLE_MAX_WIDTH) e.title = '한글 20자(영문 40자) 이내로 입력하세요.';
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
+  if (f.programMode === 'new' && f.kind === 'study' && !f.kickoffAt) e.kickoffAt = '킥오프 일시를 입력하세요.';
   if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
   if (!f.unlimited && !/^[1-9]\d*$/.test(f.capacity.trim()))
     e.capacity = '1 이상의 정수로 입력하세요. 제한이 없으면 「제한 없음」을 체크하세요.';
@@ -286,6 +291,17 @@ export function StudyForm({
           </Select>
         )}
       </div>
+
+      {value.kind === 'study' && (
+        <DatePicker
+          label='킥오프 일시'
+          required
+          value={value.kickoffAt}
+          onChange={(v) => set('kickoffAt', v)}
+          error={errors.kickoffAt}
+          helper='킥오프 반 회차가 이 날로 만들어집니다'
+        />
+      )}
 
       <div data-anno='2'>
         <Input

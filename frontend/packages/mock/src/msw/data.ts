@@ -56,6 +56,8 @@ export type ApiStudyDetail = {
   programTitle: string;
   /** 스터디에 디스코드 채널이 연결됐는지 — 실제 API `StudyDetailResponse.discordLinked` */
   discordLinked: boolean;
+  /** STUDY 종류의 킥오프 일시. CLUB 이면 null. UTC ISO 8601. */
+  kickoffAt: string | null;
 };
 
 export type ApiPage<T> = {
@@ -194,6 +196,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
       discordLinked: Boolean(s.discord_url),
+      kickoffAt: null,
     } satisfies ApiStudyDetail,
     zone,
   );

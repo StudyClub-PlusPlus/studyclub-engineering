@@ -455,11 +455,12 @@ class AdminStatsIntegrationTest {
 
     private void insertGroup(Long id, Long studyId, Timestamp now) {
         jdbcTemplate.update(
-                "INSERT INTO STUDY_GROUP (ID, STUDY_ID, NAME, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO STUDY_GROUP (ID, STUDY_ID, NAME, GROUP_TYPE, CREATED_AT, UPDATED_AT)"
+                        + " VALUES (?, ?, ?, ?, ?, ?)",
                 id,
                 studyId,
                 "A반",
+                "REGULAR",
                 now,
                 now);
     }

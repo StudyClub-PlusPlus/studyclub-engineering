@@ -408,6 +408,7 @@ erDiagram
     bigint   ID                 PK
     bigint   STUDY_ID              "→ STUDY 참조"
     varchar  NAME                  "목요일반"
+    varchar  GROUP_TYPE            "KICKOFF · REGULAR (기본)"
     time     START_AT              "분반 정규 시작 시각"
     varchar  TIMEZONE              "IANA"
     int      CAPACITY              "분반 정원"
@@ -422,7 +423,6 @@ erDiagram
     datetime END_AT                "실제 종료"
     varchar  TITLE                 "표시용 제목 (50자)"
     varchar  SERIES_ID             "반복 묶음 ID (UUID)"
-    varchar  MEETING_TYPE          "KICKOFF · REGULAR"
     bigint   PRESENTER1_PARTICIPANT_ID "발표자1 → STUDY_PARTICIPANT"
     bigint   PRESENTER2_PARTICIPANT_ID "발표자2 → STUDY_PARTICIPANT"
   }

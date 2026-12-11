@@ -1378,13 +1378,14 @@ class StudyApplicationSubmissionIntegrationTest {
     private void insertGroup(Timestamp now) {
         jdbcTemplate.update(
                 "INSERT INTO STUDY_GROUP (ID, STUDY_ID, NAME, START_AT, TIMEZONE, CAPACITY,"
-                        + " CREATED_AT, UPDATED_AT) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " GROUP_TYPE, CREATED_AT, UPDATED_AT) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 GROUP_ID,
                 STUDY_ID,
                 "기본 분반",
                 null,
                 "Asia/Seoul",
                 null,
+                "REGULAR",
                 now,
                 now);
     }

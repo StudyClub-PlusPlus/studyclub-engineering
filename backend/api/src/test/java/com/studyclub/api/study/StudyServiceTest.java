@@ -78,6 +78,7 @@ class StudyServiceTest {
                         null,
                         null,
                         null,
+                        null,
                         null);
 
         assertThatThrownBy(() -> studyService.create(1L, request, SEOUL))
@@ -101,6 +102,7 @@ class StudyServiceTest {
                         StudyCategory.ALGORITHM,
                         null,
                         StudyDateInput.of(Instant.now().minusSeconds(3600)),
+                        null,
                         null,
                         null,
                         null,
@@ -137,6 +139,7 @@ class StudyServiceTest {
                         null,
                         null,
                         null,
+                        null,
                         null);
 
         assertThatThrownBy(() -> studyService.create(1L, request, SEOUL))
@@ -162,6 +165,7 @@ class StudyServiceTest {
                         "소개",
                         null,
                         StudyCategory.ALGORITHM,
+                        null,
                         null,
                         null,
                         null,
@@ -394,6 +398,7 @@ class StudyServiceTest {
                 "소개",
                 null,
                 StudyCategory.ALGORITHM,
+                null,
                 null,
                 null,
                 null,

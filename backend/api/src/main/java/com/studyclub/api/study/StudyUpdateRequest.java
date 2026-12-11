@@ -50,6 +50,14 @@ public class StudyUpdateRequest {
 
     private boolean thumbnailFileIdPresent;
 
+    /**
+     * 킥오프 일시. UTC Instant. STUDY 종류 스터디에서만 반영한다. 키가 있고 {@code null} 이면 킥오프 반의 회차를 그대로 두지 않고 거절한다 —
+     * 킥오프 일시는 한 번 정하면 null 로 되돌릴 수 없다. 백오피스 수정에서만 반영한다.
+     */
+    private Instant kickoffAt;
+
+    private boolean kickoffAtPresent;
+
     @JsonCreator
     public StudyUpdateRequest() {}
 
@@ -205,5 +213,18 @@ public class StudyUpdateRequest {
     public void setThumbnailFileId(Long thumbnailFileId) {
         this.thumbnailFileId = thumbnailFileId;
         this.thumbnailFileIdPresent = true;
+    }
+
+    public Instant kickoffAt() {
+        return kickoffAt;
+    }
+
+    public boolean kickoffAtPresent() {
+        return kickoffAtPresent;
+    }
+
+    public void setKickoffAt(Instant kickoffAt) {
+        this.kickoffAt = kickoffAt;
+        this.kickoffAtPresent = true;
     }
 }

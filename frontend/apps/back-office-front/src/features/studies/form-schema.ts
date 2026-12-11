@@ -61,6 +61,7 @@ const studyFields = z.object({
   driveUrl: z.string(),
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
+  kickoffAt: z.string(),
 });
 
 export type StudyFormValues = z.infer<typeof studyFields>;
@@ -85,6 +86,7 @@ export const EMPTY_FORM: StudyFormValues = {
   driveUrl: '',
   thumbnailUrl: '',
   thumbnailFileId: null,
+  kickoffAt: '',
 };
 
 /**
@@ -133,6 +135,7 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
     driveUrl: d.driveUrl ?? '',
     thumbnailUrl: d.thumbnailUrl ?? '',
     thumbnailFileId: null,
+    kickoffAt: toDisplayDate(d.kickoffAt, tz),
   };
 }
 
@@ -171,6 +174,7 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
   // 새로 올렸으면 그 번호, 있던 것을 지웠으면 null — 그대로면 보내지 않는다 (같은 번호를 두 번 연결하면 400)
   if (form.thumbnailFileId !== null) p.thumbnailFileId = form.thumbnailFileId;
   else if (changed('thumbnailUrl') && !form.thumbnailUrl) p.thumbnailFileId = null;
+  if (changed('kickoffAt') && form.kickoffAt) p.kickoffAt = `${form.kickoffAt}T00:00:00Z`;
   return p;
 }
 
@@ -199,6 +203,7 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   if (form.discordUrl.trim()) payload.discordChannelUrl = form.discordUrl.trim();
   if (form.driveUrl.trim()) payload.driveUrl = form.driveUrl.trim();
   if (form.thumbnailFileId !== null) payload.thumbnailFileId = form.thumbnailFileId;
+  if (form.kind === 'STUDY' && form.kickoffAt) payload.kickoffAt = `${form.kickoffAt}T00:00:00Z`;
   return payload;
 }
 
@@ -212,6 +217,7 @@ const SERVER_FIELD: Record<string, keyof StudyFormValues> = {
   studyProgramId: 'programId',
   studyKind: 'kind',
   thumbnailFileId: 'thumbnailUrl',
+  kickoffAt: 'kickoffAt',
 };
 
 /**
@@ -247,6 +253,7 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
     if (!f.category) e.category = '카테고리를 선택하세요.';
     if (f.recruitmentTimeZones.mode === 'selected' && !f.recruitmentTimeZones.zones.length)
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
+    if (f.programMode === 'new' && f.kind === 'STUDY' && !f.kickoffAt) e.kickoffAt = '킥오프 일시를 입력하세요.';
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
     if (f.deadline && f.startAt && f.startAt < f.deadline) {
       e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';

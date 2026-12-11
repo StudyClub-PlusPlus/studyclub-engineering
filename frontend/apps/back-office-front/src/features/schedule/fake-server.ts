@@ -128,18 +128,21 @@ export function fakeServer(init: Partial<FakeState> & { participants: Participan
       return ok(state.participants);
     if (method === 'GET' && (m = path.match(/^\/api\/admin\/studies\/\d+\/groups\/(\d+)\/meetings$/)))
       return ok(meetingsOf(Number(m[1])));
-    if (method === 'PUT' && (m = path.match(/^\/api\/admin\/studies\/\d+\/groups\/(\d+)\/kickoff$/))) {
-      const groupId = Number(m[1]);
-      const kickoff = state.meetings.find((x) => x.groupId === groupId && x.type === 'KICKOFF');
-      if (kickoff) kickoff.scheduledAt = body.scheduledAt as string;
-      else
-        state.meetings.push({
-          id: nextId++,
-          groupId,
-          type: 'KICKOFF',
-          scheduledAt: body.scheduledAt as string,
-          title: '킥오프',
-        });
+    if (method === 'PATCH' && (m = path.match(/^\/api\/admin\/studies\/(\d+)$/))) {
+      if ('kickoffAt' in body) {
+        // 킥오프 반은 별도 그룹이지만 테스트에서는 첫 그룹에 추가한다
+        const groupId = state.participants.groups[0]?.groupId ?? 1;
+        const kickoff = state.meetings.find((x) => x.groupId === groupId && x.type === 'KICKOFF');
+        if (kickoff) kickoff.scheduledAt = body.kickoffAt as string;
+        else
+          state.meetings.push({
+            id: nextId++,
+            groupId,
+            type: 'KICKOFF',
+            scheduledAt: body.kickoffAt as string,
+            title: '킥오프',
+          });
+      }
       return noContent();
     }
     if (method === 'POST' && (m = path.match(/^\/api\/admin\/studies\/\d+\/groups\/(\d+)\/meetings$/))) {

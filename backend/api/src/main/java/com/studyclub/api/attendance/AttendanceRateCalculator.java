@@ -60,8 +60,8 @@ public class AttendanceRateCalculator {
                     case ACTIVE, COMPLETED -> now;
                     case WITHDRAWN, DELETED -> participant.getLeftAt();
                 };
-        // 킥오프는 출석을 찍지만 출석률에 넣지 않는다 (specs/study-meeting/spec.md 결정 11)
-        if (upperBound == null || meeting.isKickoff()) {
+        // 킥오프 반의 회차는 출석률에 넣지 않는다 — 킥오프 반의 회차는 이 목록에 포함되지 않는다
+        if (upperBound == null) {
             return false;
         }
         return !meeting.getScheduledAt().isAfter(upperBound)

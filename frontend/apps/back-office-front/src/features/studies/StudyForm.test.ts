@@ -45,6 +45,7 @@ const detail: ApiStudyDetail = {
   closeBlockedReason: 'NOT_ENDED',
   discordChannelUrl: 'https://discord.com/channels/1/2',
   driveUrl: null,
+  kickoffAt: null,
 };
 
 describe('detailToForm', () => {
@@ -127,6 +128,7 @@ describe('formToPayload', () => {
 describe('validateStudyForm', () => {
   const valid: StudyFormValues = {
     ...EMPTY_FORM,
+    kind: 'CLUB',
     title: '제목',
     summary: '소개',
     category: 'DATA',

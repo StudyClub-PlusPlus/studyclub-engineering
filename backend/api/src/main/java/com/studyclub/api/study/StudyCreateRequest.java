@@ -5,6 +5,7 @@ import com.studyclub.domain.study.StudyKind;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 
 /**
  * 스터디 등록 요청.
@@ -27,6 +28,9 @@ import jakarta.validation.constraints.Size;
  * {@code startAt} · {@code endAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code
  * displayTimeZone} 으로 해석한다 (specs/timezone/spec.md §7). {@code endAt} 을 비우면 끝나지 않는다.
  */
+/**
+ * {@code kickoffAt} — STUDY 종류 스터디의 킥오프 일시. UTC Instant. CLUB 에는 없다. 등록 시 STUDY 종류면 필수 (스펙 §킥오프).
+ */
 public record StudyCreateRequest(
         Long studyProgramId,
         StudyKind studyKind,
@@ -42,4 +46,5 @@ public record StudyCreateRequest(
         StudyDateInput startAt,
         StudyDateInput endAt,
         @Size(max = 2048) String discordChannelUrl,
-        @Size(max = 2048) String driveUrl) {}
+        @Size(max = 2048) String driveUrl,
+        Instant kickoffAt) {}
