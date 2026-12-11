@@ -59,7 +59,8 @@ class StudyCreateIntegrationTest {
                 Map.of(
                         "title", "AI 논문 스터디",
                         "oneLineSummary", "AI 논문을 함께 읽고 토론합니다.",
-                        "category", "AI_ML");
+                        "category", "AI_ML",
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -104,7 +105,9 @@ class StudyCreateIntegrationTest {
                                         "oneLineSummary",
                                         "소개",
                                         "category",
-                                        "DATA")),
+                                        "DATA",
+                                        "studyKind",
+                                        "CLUB")),
                         Void.class);
         String path = created.getHeaders().getLocation().getPath();
 
@@ -142,7 +145,8 @@ class StudyCreateIntegrationTest {
                         "title", "백엔드 스터디",
                         "oneLineSummary", "백엔드 심화 학습",
                         "category", "SOFTWARE",
-                        "recruitDeadline", futureDeadline);
+                        "recruitDeadline", futureDeadline,
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -162,7 +166,8 @@ class StudyCreateIntegrationTest {
                 Map.of(
                         "title", "오픈 스터디",
                         "oneLineSummary", "상시 모집 스터디",
-                        "category", "ALGORITHM");
+                        "category", "ALGORITHM",
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -203,7 +208,9 @@ class StudyCreateIntegrationTest {
     @DisplayName("성공 - studyKind 를 주면 그 종류로 새 프로그램이 만들어진다 (기본은 STUDY)")
     void adminCreatesNewProgramWithKind() {
         Long clubStudyId = createdStudyId(bodyWith("studyKind", "CLUB", "클럽으로 등록"));
-        Long defaultStudyId = createdStudyId(body("기본 종류"));
+        Map<String, Object> studyBody = new HashMap<>(body("기본 종류"));
+        studyBody.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+        Long defaultStudyId = createdStudyId(studyBody);
 
         assertThat(programOf(clubStudyId).getStudyKind()).isEqualTo(StudyKind.CLUB);
         // 종류를 안 보내면 STUDY 다 — 대부분의 프로그램이 이쪽이다

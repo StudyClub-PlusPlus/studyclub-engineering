@@ -414,6 +414,19 @@ export function StudyForm({
       {/* 어느 프로그램의 기수인지부터 정한다 — 기존 클럽을 고르면 아래 칸들이 채워진다 */}
       <ProgramField mode={mode} value={value} errors={errors} onChange={onChange} />
 
+      {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다 */}
+      {value.kind === 'STUDY' && (
+        <DatePicker
+          id='kickoffAt'
+          label='킥오프 일시'
+          required
+          value={value.kickoffAt}
+          onChange={(v) => set('kickoffAt', v)}
+          error={errors.kickoffAt}
+          helper='킥오프 반 회차가 이 날로 만들어집니다'
+        />
+      )}
+
       {/* 무엇을 만드는지부터 적고 날짜는 뒤에 받는다 */}
       <Input
         label='제목'

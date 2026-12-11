@@ -31,6 +31,7 @@ export function studyDetailFixture(overrides: Partial<ApiStudyDetail> = {}): Api
     discordLinked: false,
     discordChannelUrl: null,
     driveUrl: null,
+    kickoffAt: null,
     ...overrides,
   };
 }

@@ -266,7 +266,17 @@ public class MeetingRetroService {
         StudyMeeting meeting = meeting(meetingId, studyId);
         Long groupId = meeting.getStudyGroupId();
 
-        // 시간 조건 — 참여자 여부보다 우선 (킥오프·미종료는 RETRO_NOT_OPEN, 기한 초과는 RETRO_CLOSED)
+        // 킥오프 반 회차는 회고를 쓸 수 없다 — 반에 참여자가 없다
+        StudyGroup group =
+                groupRepository
+                        .findById(groupId)
+                        .orElseThrow(
+                                () -> new BusinessException(ErrorCode.NOT_FOUND, "분반을 찾을 수 없습니다."));
+        if (group.isKickoff()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "이 회차의 회고를 작성할 수 없습니다.");
+        }
+
+        // 시간 조건 — 참여자 여부보다 우선 (미종료는 RETRO_NOT_OPEN, 기한 초과는 RETRO_CLOSED)
         assertMeetingEnded(meeting);
         List<StudyMeeting> allMeetings =
                 meetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);

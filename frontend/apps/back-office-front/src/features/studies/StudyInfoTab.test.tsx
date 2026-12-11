@@ -41,6 +41,7 @@ const original: ApiStudyDetail = {
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
+  kickoffAt: null,
 };
 
 function Detail() {
