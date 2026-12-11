@@ -7,6 +7,8 @@ import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -49,6 +51,10 @@ public class StudyGroup extends BaseEntity {
 
     private Integer capacity;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "GROUP_TYPE", nullable = false, length = 16)
+    private GroupType groupType = GroupType.REGULAR;
+
     /** 스터디 규칙 — 시트의 규칙 칸. 원문 그대로 저장하고 화면은 글자로만 그린다 (specs/study-meeting/spec.md 결정 12). */
     @Column(name = "RULES", length = RULES_MAX_LENGTH)
     private String rules;
@@ -60,6 +66,9 @@ public class StudyGroup extends BaseEntity {
 
     /** 스터디를 만들 때 같이 생기는 반의 이름. 캡틴이 반을 나누면 이름을 바꿔 쓴다. */
     public static final String DEFAULT_NAME = "기본반";
+
+    /** 킥오프 반의 이름 — 사용자에게 보이지 않는 내부 이름. */
+    public static final String KICKOFF_GROUP_NAME = "킥오프";
 
     protected StudyGroup() {}
 
@@ -99,6 +108,25 @@ public class StudyGroup extends BaseEntity {
      */
     public static StudyGroup defaultOf(Long studyId) {
         return new StudyGroup(studyId, DEFAULT_NAME, null, null, null);
+    }
+
+    /**
+     * 킥오프 반 — 스터디당 하나. STUDY 종류 스터디를 만들 때 기본 반과 함께 만든다. 사용자에게 직접 노출되지 않고, 반 편성 API 로 수정·삭제하지 않는다.
+     * 킥오프 반의 회차는 스터디 수정 API 로만 바꾼다 (specs/study-meeting/spec.md).
+     */
+    public static StudyGroup createKickoff(Long studyId) {
+        StudyGroup group = new StudyGroup(studyId, KICKOFF_GROUP_NAME, null, null, null);
+        group.groupType = GroupType.KICKOFF;
+        return group;
+    }
+
+    /** 킥오프 반인지. */
+    public boolean isKickoff() {
+        return groupType == GroupType.KICKOFF;
+    }
+
+    public GroupType getGroupType() {
+        return groupType;
     }
 
     public Long getId() {

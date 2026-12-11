@@ -396,7 +396,7 @@
 
 ### 킥오프
 
-반 만들기도, 회차 추가도 킥오프를 만들지 않는다. **캡틴이 백오피스 일정 탭에서 「킥오프 정하기」로 정한다** — `PUT /api/admin/studies/{studyId}/groups/{groupId}/kickoff`, [회차 스펙 「킥오프 정하기」](../study-meeting/spec.md#킥오프-정하기-백오피스) (2026-10-22, [share](../../docs/share/2026-10-22-kickoff-by-captain.md)).
+반 만들기도, 회차 추가도 킥오프를 만들지 않는다. **킥오프 일시는 스터디 등록(`POST /api/admin/studies`)의 `kickoffAt` 또는 스터디 수정(`PATCH /api/admin/studies/{studyId}`)의 `kickoffAt` 으로 정한다** — [회차 스펙 「킥오프 정하기」](../study-meeting/spec.md#킥오프-정하기-백오피스) (2026-10-22, [share](../../docs/share/2026-10-22-kickoff-by-captain.md), 2026-12-07 수정 — `PUT .../kickoff` 엔드포인트 제거). 킥오프는 별도 반(`STUDY_GROUP.GROUP_TYPE = KICKOFF`)이다 — 회차 추가 API 에서 만들지 않는다.
 
 ---
 

@@ -89,6 +89,7 @@ class StudyThumbnailIntegrationTest {
                         null,
                         null,
                         null,
+                        null,
                         null),
                 SEOUL);
     }

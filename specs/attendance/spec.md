@@ -230,7 +230,7 @@ checked_meetings = countable_meetings 중 출석 행이 PRESENT · LATE · ABSEN
                 (joined_at 이 이동보다 늦으면 — 재신청이 옮겼다 — 하한 없음)
   upper_bound = min(그 이동의 moved_at, 명부 행 상한)                           // 참여 중단처럼 이동 시각에 끊는다
 countable_meetings = G 의 미팅 중
-  meeting_type = 'REGULAR'            // 킥오프는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
+  G.group_type = 'REGULAR'           // 킥오프 반(GROUP_TYPE = KICKOFF) 회차는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
   AND scheduled_at <= upper_bound
   AND scheduled_at >= lower_bound
 

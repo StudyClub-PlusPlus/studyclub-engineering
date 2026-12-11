@@ -5,8 +5,6 @@ import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,7 +23,6 @@ import java.util.Collection;
 public class StudyMeeting extends BaseEntity {
 
     static final int TITLE_MAX_LENGTH = 50;
-    static final String KICKOFF_TITLE = "킥오프";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,10 +42,6 @@ public class StudyMeeting extends BaseEntity {
 
     @Column(name = "TITLE", length = TITLE_MAX_LENGTH)
     private String title;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "MEETING_TYPE", nullable = false, length = 16)
-    private MeetingType meetingType = MeetingType.REGULAR;
 
     // 발표자 칸은 명부 행(STUDY_PARTICIPANT.ID)을 가리킨다. 애그리거트가 달라 외래키 없이 ID 로만 잡는다
     @Column(name = "PRESENTER1_PARTICIPANT_ID")
@@ -85,43 +78,18 @@ public class StudyMeeting extends BaseEntity {
         return meeting;
     }
 
-    /**
-     * 분반의 킥오프(0회차). 캡틴이 백오피스 일정 탭에서 정한다 — 정규 회차 추가는 킥오프를 만들지 않는다 (specs/study-meeting/spec.md 결정
-     * 11).
-     */
-    public static StudyMeeting kickoff(Long studyGroupId, Instant scheduledAt) {
-        StudyMeeting meeting =
-                new StudyMeeting(studyGroupId, MeetingSchedule.storable(scheduledAt), null, null);
-        meeting.title = KICKOFF_TITLE;
-        meeting.meetingType = MeetingType.KICKOFF;
-        return meeting;
-    }
-
-    /** 킥오프 일자를 옮긴다. 캡틴만, 지난 시각도 받는다 — 순서 · 같은 날은 {@link MeetingSchedule#checkKickoff} 가 본다. */
+    /** 킥오프 일자를 옮긴다. 지난 시각도 받는다 — 이미 운영 중인 스터디의 킥오프를 나중에 적는다. */
     public void rescheduleKickoff(Instant scheduledAt) {
-        if (!isKickoff()) {
-            throw new IllegalStateException("킥오프가 아닙니다: " + id);
-        }
         this.scheduledAt = MeetingSchedule.storable(scheduledAt);
     }
 
-    public boolean isKickoff() {
-        return meetingType == MeetingType.KICKOFF;
-    }
-
-    /** 킥오프는 지우지 않는다 — 분반마다 반드시 하나 있다. 시작한 회차도 출석이 있어 지우지 않는다. */
+    /** 시작한 회차는 출석이 있어 지우거나 고치지 않는다. 킥오프 여부는 반 종류(GROUP_TYPE)로 판정하므로 서비스 레이어에서 확인한다. */
     public void assertDeletable(Instant now) {
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.KICKOFF_NOT_DELETABLE, "킥오프는 지울 수 없습니다.");
-        }
         assertNotStarted(now);
     }
 
     /** 네비게이터·캡틴이 발표자 두 칸을 한번에 정한다. 테스트·픽스처 셋업용. 서비스 레이어에서는 {@link #updatePresenter} 를 쓴다. */
     public void assignPresenters(Long presenter1, Long presenter2) {
-        if (isKickoff() && (presenter1 != null || presenter2 != null)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
-        }
         if (presenter1 != null && presenter1.equals(presenter2)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "발표자1과 다른 사람을 골라 주세요.");
         }
@@ -133,9 +101,6 @@ public class StudyMeeting extends BaseEntity {
     public void updatePresenter(int slot, Long participantId) {
         if (slot != 1 && slot != 2) {
             throw new IllegalArgumentException("발표자 칸은 1 또는 2 입니다: " + slot);
-        }
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
         }
         Long other = presenterAt(otherSlot(slot));
         if (participantId != null && participantId.equals(other)) {
@@ -198,9 +163,6 @@ public class StudyMeeting extends BaseEntity {
     private void assertPresenterSlotOpen(int slot, Instant now) {
         if (slot != 1 && slot != 2) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "발표자 칸은 1 또는 2 입니다.");
-        }
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
         }
         assertNotStarted(now);
     }
@@ -322,10 +284,6 @@ public class StudyMeeting extends BaseEntity {
 
     public String getTitle() {
         return title;
-    }
-
-    public MeetingType getMeetingType() {
-        return meetingType;
     }
 
     public Long getPresenter1ParticipantId() {

@@ -100,8 +100,7 @@ public class MeetingRetroService {
                         .map(StudyParticipant::getId)
                         .orElse(null);
 
-        List<Long> nonKickoffIds =
-                allMeetings.stream().filter(m -> !m.isKickoff()).map(StudyMeeting::getId).toList();
+        List<Long> nonKickoffIds = allMeetings.stream().map(StudyMeeting::getId).toList();
 
         Set<Long> writtenMeetingIds =
                 (participantId != null && !nonKickoffIds.isEmpty())
@@ -113,20 +112,14 @@ public class MeetingRetroService {
         List<MeetingRetroResponses.MeetingRetroStatus> statuses =
                 new ArrayList<>(allMeetings.size());
         for (StudyMeeting meeting : allMeetings) {
-            if (meeting.isKickoff()) {
-                statuses.add(
-                        new MeetingRetroResponses.MeetingRetroStatus(
-                                meeting.getId(), null, null, null, null));
-            } else {
-                Instant dl = deadline(meeting, allMeetings);
-                Instant endAt = meetingEndAt(meeting);
-                boolean open = !now.isBefore(endAt) && now.isBefore(dl);
-                Boolean retroMine =
-                        participantId != null ? writtenMeetingIds.contains(meeting.getId()) : null;
-                statuses.add(
-                        new MeetingRetroResponses.MeetingRetroStatus(
-                                meeting.getId(), endAt, dl, open, retroMine));
-            }
+            Instant dl = deadline(meeting, allMeetings);
+            Instant endAt = meetingEndAt(meeting);
+            boolean open = !now.isBefore(endAt) && now.isBefore(dl);
+            Boolean retroMine =
+                    participantId != null ? writtenMeetingIds.contains(meeting.getId()) : null;
+            statuses.add(
+                    new MeetingRetroResponses.MeetingRetroStatus(
+                            meeting.getId(), endAt, dl, open, retroMine));
         }
 
         return new MeetingRetroResponses.RetroStatus(statuses);
@@ -413,9 +406,6 @@ public class MeetingRetroService {
      * <p>미팅 종료 = {@code END_AT} 이 있으면 그 시각, 없으면 {@code SCHEDULED_AT + 120 분}.
      */
     private void assertMeetingEnded(StudyMeeting meeting) {
-        if (meeting.isKickoff()) {
-            throw new BusinessException(ErrorCode.RETRO_NOT_OPEN, "킥오프 회차에는 회고가 없습니다.");
-        }
         if (Instant.now().isBefore(meetingEndAt(meeting))) {
             throw new BusinessException(ErrorCode.RETRO_NOT_OPEN, "미팅이 끝나면 회고를 쓸 수 있어요.");
         }
@@ -437,7 +427,6 @@ public class MeetingRetroService {
      */
     private Instant deadline(StudyMeeting target, List<StudyMeeting> allMeetings) {
         return allMeetings.stream()
-                .filter(m -> !m.isKickoff())
                 .filter(m -> m.getScheduledAt().isAfter(target.getScheduledAt()))
                 .map(StudyMeeting::getScheduledAt)
                 .min(Instant::compareTo)

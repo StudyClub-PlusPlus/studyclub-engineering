@@ -258,18 +258,22 @@ class AttendanceGetIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 킥오프는 출석을 찍어도 출석률에 들어가지 않는다")
+    @DisplayName("성공 - 킥오프 반의 회차는 정규 반 출석률에 들어가지 않는다")
     void kickoffExcludedFromRate() {
-        StudyMeeting kickoff =
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoffMeeting =
                 studyMeetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(20, ChronoUnit.DAYS)));
+                        new StudyMeeting(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(20, ChronoUnit.DAYS),
+                                null,
+                                null));
         studyAttendanceRepo.save(
                 StudyAttendance.builder()
                         .accountId(ACCOUNT_B_ID)
                         .studyId(study.getId())
-                        .studyGroupId(group.getId())
-                        .studyMeetingId(kickoff.getId())
+                        .studyGroupId(kickoffGroup.getId())
+                        .studyMeetingId(kickoffMeeting.getId())
                         .status(AttendanceStatus.ABSENT)
                         .build());
 

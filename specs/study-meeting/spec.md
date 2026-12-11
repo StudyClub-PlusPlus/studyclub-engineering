@@ -29,7 +29,6 @@
 | DELETE | /api/studies/{studyId}/meetings/{meetingId}/presenters/{slot}/me | 발표 신청 취소 (내 이름 빼기) | O (그 분반 참여자) | 구현완료 |
 | PUT | /api/studies/{studyId}/groups/{groupId}/rules | 스터디 규칙 저장 | O (그 분반 네비게이터 · 캡틴) | 구현완료 |
 | GET | /api/admin/studies/{studyId}/groups/{groupId}/meetings | 반 회차 목록 (백오피스 일정 탭 — 킥오프 · 발표자 포함) | O (ADMIN) | 구현완료 |
-| PUT | /api/admin/studies/{studyId}/groups/{groupId}/kickoff | 킥오프 정하기 · 옮기기 (백오피스 일정 탭) | O (ADMIN) | 구현완료 |
 | POST | /api/admin/studies/{studyId}/groups/{groupId}/meetings | 회차 추가 (백오피스 일정 탭 — 사이트 회차 추가와 같은 규칙) | O (ADMIN) | 구현완료 |
 | PUT | /api/admin/studies/{studyId}/groups/{groupId}/meetings/{meetingId} | 회차 수정 (백오피스 — 시각 · 제목 · 발표자) | O (ADMIN) | 구현완료 |
 | DELETE | /api/admin/studies/{studyId}/groups/{groupId}/meetings | 회차 일괄 삭제 (백오피스 — 본문 `meetingIds`) | O (ADMIN) | 구현완료 |
@@ -55,7 +54,7 @@ PRD 「4. 미확정」 을 아래로 닫는다. 1~6 · 9~12 는 기획(세은님
 | 8 | 반복 전달 방식 | **날짜 목록**(`scheduledAts[]`, UTC)으로 보낸다. 규칙(매일·매주·요일·종료일)은 보내지 않는다 | 아래 「반복을 날짜 목록으로 보내는 이유」 |
 | 9 | 누가 보나 | **그 분반 참여자 전원이 목록을 본다.** 고치기(추가·수정·삭제·규칙)는 네비게이터·캡틴 | 구글 시트 출석부를 참가자 모두가 보던 것을 옮긴다. 아래 「권한 판정」 |
 | 10 | 발표자 | `STUDY_MEETING.PRESENTER1_PARTICIPANT_ID` · `PRESENTER2_PARTICIPANT_ID` (BIGINT NULL → `STUDY_PARTICIPANT.ID`). 네비게이터·캡틴은 누구든 지정. 크루는 빈 칸에 자기만 넣고 자기만 뺀다(선착순, 한 회차에 한 칸). 발표 여부는 따로 저장하지 않는다 — 출석부의 발표 표시·횟수는 이 두 칸에서 계산 | 시트의 「발표자1·2」 칸과 「발표 여부」 칸이 같은 사실을 두 번 적어 어긋났다. 하나만 둔다 |
-| 11 | 킥오프 | `STUDY_MEETING.MEETING_TYPE` VARCHAR(16) NOT NULL DEFAULT `REGULAR` — `KICKOFF` · `REGULAR`. 분반마다 킥오프 하나, 번호 0. 지울 수 없고 발표자가 없다. 정규 회차는 킥오프 뒤로만 둔다. **킥오프는 캡틴이 백오피스 일정 탭에서 정하고 옮긴다** — 회차 추가는 킥오프를 만들지 않고, 사용자 사이트에서는 네비게이터도 캡틴도 고치지 않는다 (2026-10-22, [share](../../docs/share/2026-10-22-kickoff-by-captain.md), 아래 「킥오프 정하기」). **출석은 찍고 출석률에서 뺀다** | 모든 스터디는 킥오프에서 규칙·일정·발표자를 정한다. 시트는 0회차로 적고 참석만 기록했다 |
+| 11 | 킥오프 | `STUDY_GROUP.GROUP_TYPE` VARCHAR(16) NOT NULL DEFAULT `REGULAR` — `KICKOFF` · `REGULAR`. **킥오프는 반(STUDY_GROUP)이다** — `GROUP_TYPE = KICKOFF` 인 별도 반을 스터디 생성 시 함께 만든다. 그 반의 회차가 킥오프(0회차)이고 번호 0이다. 킥오프 반은 삭제할 수 없고 발표자가 없다. **킥오프 일시는 스터디 등록(`POST /api/admin/studies`)의 `kickoffAt` 또는 스터디 수정(`PATCH /api/admin/studies/{studyId}`)의 `kickoffAt` 으로 정한다** — 회차 추가는 킥오프를 만들지 않고, 사용자 사이트에서는 고치지 않는다 (2026-10-22 결정, 2026-12-07 수정 — `PUT .../kickoff` 엔드포인트 제거). **출석은 찍고 출석률에서 뺀다** | 모든 스터디는 킥오프에서 규칙·일정·발표자를 정한다. 시트는 0회차로 적고 참석만 기록했다. `STUDY_MEETING.MEETING_TYPE` 컬럼은 V77 에서 삭제됐다 |
 | 12 | 스터디 규칙 | `STUDY_GROUP.RULES` VARCHAR(500) NULL — 500자 이하. 네비게이터·캡틴이 고치고 참여자 전원이 본다 | 시트의 규칙 칸. 반마다 진행 방식이 달라 분반에 둔다 |
 | 13 | 일괄 삭제 | **한 요청으로 지운다** — `DELETE /api/studies/{studyId}/meetings`, 바디 `{ "studyGroupId": 7, "meetingIds": [...] }` (한 회차만 지울 때도 이것 하나 — 2026-10-24, 회차마다 부르는 단건 경로는 두지 않는다). 한 분반의 회차만, 한 트랜잭션에서 **전부 지우거나 하나도 안 지운다**. 하나라도 시작했거나 킥오프면 409 로 전부 거절하고, 메시지에 막힌 회차 번호를 적는다 | 화면은 체크박스로 골라 한 번에 지운다(share 10-14). 회차마다 DELETE 를 부르면 중간 실패 때 일부만 지워진 채 남고, 화면이 실패 목록을 모아야 한다. 한 번에 잠그고 판정하면 「지웠다 / 안 지웠다」 둘뿐이다. 아래 「회차 삭제 (일괄)」 |
 | 14 | 반별 스터디 시간 바꾸기와 회차 | 반 시간대 · 정규 시각을 바꾸는 `PATCH /api/admin/studies/{studyId}/groups/{groupId}` 에 `moveUpcomingMeetings: true` 를 실으면 **시작 전 회차**(킥오프 포함, 위 「시작한 회차」 판정의 반대)를 같은 트랜잭션에서 옮긴다. 날짜는 옛 시간대의 현지 날짜를 그대로, 시각은 새 정규 시각(시간대만 바꾸면 회차마다의 벽시계 시각)을 새 시간대로 다시 계산한다. 시작한 회차는 그대로. 옮긴 결과가 지난 시각이면 400, 다른 회차와 같은 날이면 409 로 반 시각까지 전부 되돌린다. 끝난 스터디 · 종료일 뒤도 같이 되돌린다 (결정 15). 잠금은 아래 「잠금」 의 수정과 같은 순서 (2026-11-18 기본값 결정 「묻고 옮긴다」) | 반 시각만 바뀌고 이미 만든 회차는 옛 시각에 남아 표와 디스코드 출석이 어긋났다. 회차마다 고치게 두면 반복 회차 수십 개를 손으로 옮겨야 한다. 화면이 옮길지 묻고, 기본은 옮기지 않는다 |
@@ -233,7 +232,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 | groups | Array | N | 반 고르기 — 이 스터디의 반 전부 `{ id, name }`, ID 순. 화면은 반이 둘 이상이면 일정 · 출석 탭 위에 반 고르기를 둔다 (내 반이 기본) | STUDY_GROUP (`STUDY_ID` = 이 스터디) |
 | participants | Array | N | 발표자 드롭다운 후보. 그 분반 활성 참여자, 이름순. `name` 은 디스코드 닉네임이 없는 계정에서 null — 화면은 「(알 수 없음)」 | STUDY_PARTICIPANT `STATUS = ACTIVE` |
 | meetings[].id | Long | N | | STUDY_MEETING.ID |
-| meetings[].type | String | N | `KICKOFF` · `REGULAR` | STUDY_MEETING.MEETING_TYPE |
+| meetings[].type | String | N | `KICKOFF` · `REGULAR` | 계산: `STUDY_GROUP.GROUP_TYPE` — 킥오프 반(`KICKOFF`) 소속이면 `KICKOFF`, 그 밖은 `REGULAR` |
 | meetings[].number | Int | N | 회차 번호. 킥오프는 0 | 계산: 정규 회차를 `SCHEDULED_AT` 오름차순으로 센 순번 (1부터) |
 | meetings[].presenter1 · presenter2 | Object | Y | `{ participantId, name, active }`. 비었으면 null. 킥오프는 늘 null. `active=false` 면 참여를 중단한 사람 — 화면은 「이름 (참여 종료)」. 완료(`COMPLETED`)한 사람은 `true`. `name` 은 null 가능 — 반 이동 등으로 현 명부에 없을 때; 화면은 「(알 수 없음)」 | STUDY_MEETING.PRESENTER1·2_PARTICIPANT_ID → STUDY_PARTICIPANT |
 | study.id · study.title | Long · String | N | 지면 머리의 스터디 이름 | STUDY.ID · STUDY.TITLE |
@@ -302,7 +301,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 1. 분반을 잠근다 — 트랜잭션의 첫 조회 (위 「잠금」).
 2. 권한 판정 (위 「권한 판정」) → 끝난 스터디면 409 `STUDY_ENDED` (결정 15) → 종료일과 같거나 뒤가 섞이면 400 `MEETING_AFTER_STUDY_END` — 하나도 만들지 않는다. 보낸 시각만으로 정해지는 검사라 기존 회차와 견주기 전에 본다 → 분반 회차를 읽는다.
 3. 위 검증 + 기존 회차와 같은 날 → 409 `MEETING_DATE_CONFLICT`.
-4. `STUDY_MEETING` INSERT (`MEETING_TYPE = REGULAR`, `START_AT`·`END_AT` 은 비운다 — 보이스룸·디스코드가 기록). `scheduledAts` 가 2개 이상이면 UUID 하나를 만들어 모든 행의 `SERIES_ID` 에 넣고, 1개면 null (결정 2).
+4. `STUDY_MEETING` INSERT (`START_AT`·`END_AT` 은 비운다 — 보이스룸·디스코드가 기록). `scheduledAts` 가 2개 이상이면 UUID 하나를 만들어 모든 행의 `SERIES_ID` 에 넣고, 1개면 null (결정 2). 회차 종류는 반의 `GROUP_TYPE` 으로 판정하므로 회차에 `MEETING_TYPE` 을 저장하지 않는다 (V77).
 5. 분반 참여자 중 `STATUS = ACTIVE` 인 사람마다 새 회차 × 참여자 `STUDY_ATTENDANCE(STATUS = ABSENT)` INSERT. `STUDY_ID`·`STUDY_GROUP_ID` 는 비정규화 값으로 채운다.
 6. `STUDY.STATUS` 는 건드리지 않는다 (결정 5).
 7. 킥오프는 만들지 않는다 — 캡틴이 백오피스에서 정한다 (결정 11, 아래 「킥오프 정하기」). 회차 없는 분반에 처음 추가해도 정규 회차만 생긴다. 킥오프가 아직 없으면 순서 규칙(킥오프 뒤로만)은 걸지 않는다.
@@ -380,10 +379,10 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 
 1. 분반 잠금 → 권한 판정 → 분반 회차 잠금 순서로 읽는다 (위 「잠금」).
 2. 끝난 스터디면 409 `STUDY_ENDED` — 발표자 칸을 보내도 명부를 보기 전에 거절한다 (결정 15).
-3. 대상이 킥오프면 403 — 킥오프는 백오피스에서 캡틴이 정한다 (결정 11). 담당 캡틴도 이 API 로는 못 고친다.
+3. 대상이 킥오프 반(`STUDY_GROUP.GROUP_TYPE = KICKOFF`) 소속이면 403 — 킥오프 일시는 스터디 수정 API 로만 고친다 (결정 11). 담당 캡틴도 이 API 로는 못 고친다.
 4. 대상 회차가 시작했으면 409.
 5. 시각을 바꾸면(초로 잘라 비교) 종료일과 같거나 뒤인지 본다 → 400 `MEETING_AFTER_STUDY_END` (결정 15). 회차를 고치기 전에 본다.
-6. 검증 후 `SCHEDULED_AT`·`TITLE`·`PRESENTER1·2_PARTICIPANT_ID` 갱신. `SERIES_ID`·`MEETING_TYPE` 은 건드리지 않는다 — 시각을 옮겨도 같은 묶음이다.
+6. 검증 후 `SCHEDULED_AT`·`TITLE`·`PRESENTER1·2_PARTICIPANT_ID` 갱신. `SERIES_ID` 는 건드리지 않는다 — 시각을 옮겨도 같은 묶음이다.
 
 ### Response — 204 No Content
 
@@ -586,64 +585,41 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 
 ### 프론트엔드 사용처
 
-- back-office-front 일정 탭 — 반을 고르면 이걸로 표를 그린다 (`features/schedule/api.ts` 의 `useGroupMeetings` · `toMeetings`). 반 ID 는 참여 명단 `groups[]` 에서 받는다. 출석 탭도 같은 응답으로 출석부 열을 그린다. 킥오프가 없으면(`type = KICKOFF` 인 회차 없음) 「킥오프 정하기」, 있으면 「킥오프 수정」. 회차 추가 · 수정 · 삭제 · 규칙은 아래 「백오피스 회차 쓰기 · 규칙」을 부른다
+- back-office-front 일정 탭 — 반을 고르면 이걸로 표를 그린다 (`features/schedule/api.ts` 의 `useGroupMeetings` · `toMeetings`). 반 ID 는 참여 명단 `groups[]` 에서 받는다. 출석 탭도 같은 응답으로 출석부 열을 그린다. 킥오프 일시는 스터디 등록·수정으로 정하므로 일정 탭에 별도 CTA 가 없다. 회차 추가 · 수정 · 삭제 · 규칙은 아래 「백오피스 회차 쓰기 · 규칙」을 부른다
 - back-office-front 신청자 탭 「반 편성안 만들기」(`features/participants/GroupSuggestDialog.tsx`) — 기본반에 시각이 없으면 기본반 회차 수만 센다. 적용해도 그 회차를 옮기지 않으므로 적용 확인에 「이미 있는 회차 N개는 옮기지 않습니다」를 보인다 ([분반 스펙 프론트엔드 사용처](../study-group/spec.md#프론트엔드-사용처))
 
 ---
 
 ## 킥오프 정하기 (백오피스)
 
-### 기본 정보
+> **2026-12-07 변경 — 전용 엔드포인트 `PUT .../kickoff` 삭제.** 킥오프는 별도 반(`STUDY_GROUP.GROUP_TYPE = KICKOFF`)이 되었으며, 일시는 스터디 등록·수정 API 의 `kickoffAt` 으로 정한다. 아래는 현재 동작 기준이다.
 
-- **Method**: PUT
-- **Path**: `/api/admin/studies/{studyId}/groups/{groupId}/kickoff`
+킥오프 일시는 스터디 수정 API 로 정한다:
+
+- **Method**: PATCH
+- **Path**: `/api/admin/studies/{studyId}`
 - **인증**: 필요 (ADMIN — 캡틴)
-- **설명**: 반의 킥오프(0회차)를 정하거나 옮긴다. 없으면 만들고, 있으면 일자만 바꾼다. 백오피스 일정 탭 「킥오프 정하기 · 수정」이 부른다 (결정 11).
+- **Request Body**: `{ "kickoffAt": "2026-10-08T11:00:00Z" }` — 스터디 수정 필드 중 하나. 나머지 필드를 함께 보내거나 `kickoffAt` 만 보낼 수 있다
 
-### Path Parameters
+스터디 등록(`POST /api/admin/studies`) 시 `kickoffAt` 을 함께 보내면 등록과 동시에 킥오프 반·회차가 만들어진다.
 
-| 파라미터 | 타입 | 필수 | 설명 |
-|----------|------|------|------|
-| studyId | Long | Y | 스터디 ID |
-| groupId | Long | Y | 반 ID. 이 스터디 소속이어야 한다 |
+### `kickoffAt` 처리
 
-### Request Body
+| 상태 | 동작 |
+|------|------|
+| 킥오프 반·회차가 없는 스터디에 `kickoffAt` 보냄 | 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 INSERT |
+| 이미 킥오프 회차가 있는 스터디에 `kickoffAt` 보냄 | 기존 회차의 `SCHEDULED_AT` 만 UPDATE. 회차 ID 가 그대로라 찍은 출석이 따라온다 |
+| `kickoffAt` 생략 | 킥오프에 아무 변화 없음 |
 
-```json
-{ "scheduledAt": "2026-10-08T11:00:00Z" }
-```
+**지난 시각도 받는다** — 운영 중인 스터디의 킥오프를 소급해 적는다. 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`. 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`.
 
-| 필드 | 타입 | 필수 | 검증 |
-|------|------|------|------|
-| scheduledAt | String (UTC ISO 8601) | Y | 없으면 400. **지난 시각도 받는다** — 운영 중인 반의 킥오프를 나중에 적는다. 정규 회차가 있으면 1회차 현지 날짜보다 앞 → 아니면 400. 다른 회차와 같은 날 → 409 `MEETING_DATE_CONFLICT`. 종료일과 같거나 뒤 → 400 `MEETING_AFTER_STUDY_END` (결정 15) |
+**출석 행은 만들지 않는다.** 킥오프는 기록이 없으면 출석부에서 빈 칸이다. 디스코드 출석·출석부 저장이 행을 만든다(upsert).
 
-### 서버 동작
-
-한 트랜잭션:
-
-1. 반을 잠근다 — 트랜잭션의 첫 조회 (위 「잠금」). 끝난 스터디면 409 `STUDY_ENDED` — 지난 날로 적는 것도 막는다. 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END` (결정 15).
-2. 킥오프가 있으면 분반 회차를 잠그고 읽는다 — 디스코드가 같은 킥오프를 시작시키며 쓴 시작 시각을 덮지 않게. 없으면 잠그지 않고 읽는다 — 회차 없는 두 반이 같은 gap 을 잡고 교착하지 않게 (회차 추가와 같다).
-3. 검증 후 킥오프가 없으면 `STUDY_MEETING(MEETING_TYPE = KICKOFF, TITLE = 킥오프)` INSERT, 있으면 `SCHEDULED_AT` 만 바꾼다. 회차 ID 가 그대로라 찍은 출석이 따라온다.
-4. **출석 행은 만들지 않는다.** 킥오프는 기록이 없으면 출석부에서 빈 칸이다. 디스코드 출석·출석부 저장이 행을 만든다(upsert).
-
-### Response — 204 No Content
-
-### Error Responses
-
-| 상태 | errorCode | 조건 |
-|------|-----------|------|
-| 401 | UNAUTHORIZED | 토큰 없음 |
-| 403 | FORBIDDEN | 캡틴(ADMIN)이 아님 |
-| 400 | INVALID_INPUT | `scheduledAt` 없음 · 1회차 현지 날짜 이상 |
-| 400 | MEETING_AFTER_STUDY_END | 종료일과 같거나 뒤 |
-| 404 | NOT_FOUND | 없는 반 · 다른 스터디의 반 |
-| 409 | MEETING_DATE_CONFLICT | 다른 회차와 같은 날 |
-| 409 | STUDY_ENDED | 끝난 스터디 (결정 15) |
+스터디 수정 API 의 전체 필드·오류·잠금은 [study 스펙](../study/spec.md#스터디-수정-백오피스)을 따른다.
 
 ### 프론트엔드 사용처
 
-- 프로토타입: playground 운영 콘솔 › 스터디 운영 › 일정 탭 「킥오프 정하기 · 수정」
-- back-office-front 일정 탭 「킥오프 정하기 · 수정」(`features/schedule/KickoffDialog.tsx` → `features/schedule/api.ts` `useSetKickoff`)
+- back-office-front 일정 탭에 별도 CTA 없음 — 킥오프 일시는 스터디 정보 탭(등록·수정)에서 정한다 (`features/schedule/api.ts` `useSetKickoff` → `repository.ts` `setKickoff` → `PATCH /api/admin/studies/{studyId}` `{ kickoffAt }`)
 
 ---
 
@@ -704,12 +680,12 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 
 - 마이그레이션은 `V23__add_study_meeting_title.sql` — beta(V22) 다음 번호로 먼저 머지한다 (2026-10-02). #174 처럼 V23 이후를 쓰던 열린 PR 은 번호를 하나씩 민다.
 - `ErrorCode` 에 `MEETING_ALREADY_STARTED(409)` · `MEETING_DATE_CONFLICT(409)` 를 더한다. 화면은 이 코드로 어느 칸 아래 이유를 적을지 가른다 — 디스코드 조기 시작이나 다른 사람의 추가는 화면 사전 검증으로 알 수 없다.
-- 결정 9~12 의 컬럼(`STUDY_MEETING.MEETING_TYPE` · `PRESENTER1_PARTICIPANT_ID` · `PRESENTER2_PARTICIPANT_ID`, `STUDY_GROUP.RULES`)은 한 마이그레이션 `V{n}__study_schedule_board.sql` 로 더한다. 기존 회차는 `MEETING_TYPE = REGULAR` 로 채운다.
-- 킥오프는 캡틴이 `PUT /api/admin/studies/{studyId}/groups/{groupId}/kickoff` 로 정한다 (결정 11, 2026-10-22). 반 만들기 · 회차 추가는 킥오프를 만들지 않는다.
+- 결정 9~12 의 컬럼(`PRESENTER1_PARTICIPANT_ID` · `PRESENTER2_PARTICIPANT_ID`, `STUDY_GROUP.RULES`)은 한 마이그레이션 `V31__study_schedule_board.sql` 로 더한다. `STUDY_MEETING.MEETING_TYPE` 은 같은 마이그레이션에서 추가됐으나 V77 (`V77__study_group_type.sql`) 에서 삭제됐다 — 킥오프 여부는 `STUDY_GROUP.GROUP_TYPE = KICKOFF` 로 판정한다. `STUDY_GROUP.GROUP_TYPE` 컬럼은 V77 에서 추가됐고 기존 반은 모두 `REGULAR` 로 뒤채웠다.
+- 킥오프는 스터디 등록(`POST /api/admin/studies`)의 `kickoffAt` 또는 스터디 수정(`PATCH /api/admin/studies/{studyId}`)의 `kickoffAt` 으로 정한다 (결정 11, 2026-10-22, 2026-12-07 수정 — `PUT .../kickoff` 엔드포인트 제거). 회차 추가는 킥오프를 만들지 않는다.
 - 참여자가 분반을 떠나면(하차·탈퇴) 그가 맡은 **예정** 회차의 발표자 칸을 비운다. 지난 회차는 기록이라 둔다.
 - 캡틴 판정을 `SYSTEM_ROLE = ADMIN` 에서 「그 스터디를 만든 캡틴(`STUDY.CREATED_BY`, V29)」으로 좁힌다 (2026-11-16 부터 `STUDY.OWNER_CAPTAIN_ID`) — 회차 API 와 출석 API(GET·POST) 모두. 다른 ADMIN 의 운영은 백오피스 API 로.
 - 출석부 GET(`/api/studies/{studyId}/attendances`)도 위 「권한 판정」 보기를 따른다 — 크루는 내 분반 전원의 출석(휴가 표시 포함)을 본다. 같은 스터디의 다른 반도 보기만 한다 (2026-11-29, 전에는 403). 다른 스터디 명부만 있으면 403.
-- 출석률 계산에서 킥오프를 뺀다 — [명부·출석 스펙](../attendance/spec.md) 「출석률 산식」 의 `countable_meetings` 에 `MEETING_TYPE = REGULAR` 조건을 더한다.
+- 출석률 계산에서 킥오프를 뺀다 — [명부·출석 스펙](../attendance/spec.md) 「출석률 산식」 의 `countable_meetings` 에 킥오프 반(`GROUP_TYPE = KICKOFF`) 소속 회차를 제외하는 조건을 넣는다.
 - `ErrorCode` 에 `KICKOFF_NOT_DELETABLE(409)` · `PRESENTER_SLOT_TAKEN(409)` · `PRESENTER_ALREADY_ASSIGNED(409)` · `PRESENTER_NOT_ME(409)` 를 더한다.
 - `ErrorCode` 에 `MEETING_AFTER_STUDY_END(400)` 를 더한다 — 회차 목록 응답에 종료일이 없어 화면이 미리 막지 못하고, 이 코드를 보고 `errorMessage` 를 그대로 보인다. 끝난 스터디는 명부와 같은 `STUDY_ENDED(409)` 를 쓴다 (결정 15).
 - `SERIES_ID` 컬럼은 새 마이그레이션 `V{n}__add_study_meeting_series_id.sql` 로 더한다. `n` 은 머지 시점 beta 최신 번호의 다음이다 — 열린 PR 여럿이 V26 을 쓰고 있어 번호를 미리 박지 않는다. 기존 행은 null 로 둔다 — 이미 만든 반복 회차는 묶을 근거가 없다. 응답에는 아직 내보내지 않는다(쓰는 화면이 없다).
