@@ -14,7 +14,7 @@
 | ID | BIGINT PK | N | |
 | STUDY_ID | BIGINT | N | STUDY 참조. 구 `STUDY_COHORT_ID` |
 | NAME | VARCHAR(255) | N | 반 제목. `A반` · `미국 금요일반`. 캡틴이 짓는다 — API 가 앞뒤 공백을 자르고 20자(코드포인트) 이하로 받는다 ([study-group 스펙](../../specs/study-group/spec.md)) |
-| GROUP_TYPE | VARCHAR(16) | N | `KICKOFF` · `REGULAR`(기본). 킥오프 반은 스터디 생성 시 함께 만들고 삭제할 수 없다. 킥오프 반의 회차는 출석률 집계에서 제외된다 (V77) |
+| GROUP_TYPE | VARCHAR(16) | N | `KICKOFF` · `REGULAR`(기본). 킥오프 반은 스터디 생성 시 함께 만들고 삭제할 수 없다. 킥오프 반의 회차는 출석률 집계에서 제외된다 (V78 — 기존 킥오프 회차가 있던 스터디는 V78 이 킥오프 반을 만들어 킥오프 회차를 모두 옮겼다. 반마다 킥오프가 있던 스터디는 킥오프 반에 회차가 여럿이고, 가장 이른 것이 킥오프다) |
 | START_AT | DATETIME | Y | 분반 정규 시작 시각. `LocalDate.EPOCH` 기준 Instant 로 저장 — 시각(HH:mm)만 뜻이 있고 날짜는 무시한다. 킥오프 반은 NULL |
 | TIMEZONE | VARCHAR(64) | Y | IANA. 회차 시각 기준 시간대 |
 | DAYS_OF_WEEK | VARCHAR(30) | Y | 스터디 요일. 쉼표 구분 소문자 3자 키(`mon,thu`). 미정이면 NULL (V54). 킥오프 반은 NULL |

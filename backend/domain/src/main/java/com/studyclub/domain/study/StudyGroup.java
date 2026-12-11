@@ -18,6 +18,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(
@@ -51,6 +52,9 @@ public class StudyGroup extends BaseEntity {
 
     private Integer capacity;
 
+    // DB 기본값 — stage 는 Flyway 대신 Hibernate(ddl-auto: update)가 컬럼을 만든다. 기본값이 없으면 기존 반이 '' 로 채워져 읽을 때
+    // 터진다
+    @ColumnDefault("'REGULAR'")
     @Enumerated(EnumType.STRING)
     @Column(name = "GROUP_TYPE", nullable = false, length = 16)
     private GroupType groupType = GroupType.REGULAR;
