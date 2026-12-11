@@ -26,7 +26,6 @@ const crew = (id: number, days: string[], extra: Partial<Participant> = {}): Par
   accountId: id,
   nickname: `크루${id}`,
   discordNickname: null,
-  email: `crew${id}@example.com`,
   timeZone: 'Asia/Seoul',
   availableDays: days,
   groupId: 1,

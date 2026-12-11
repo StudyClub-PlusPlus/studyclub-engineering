@@ -6,7 +6,7 @@ export const apiNoticeComposeSchema = z.object({
       participantId: z.number(),
       displayName: z.string(),
       participantRole: z.union([z.literal('MEMBER'), z.literal('LEADER')]),
-      participantStatus: z.union([z.literal('ACTIVE'), z.literal('PAUSED')]),
+      participantStatus: z.literal('ACTIVE'),
       discordLinked: z.boolean(),
     }),
   ),

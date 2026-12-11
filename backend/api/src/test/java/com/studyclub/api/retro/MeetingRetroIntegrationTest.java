@@ -282,22 +282,27 @@ class MeetingRetroIntegrationTest {
     }
 
     @Test
-    @DisplayName("회고_작성_실패_킥오프_회차_409_RETRO_NOT_OPEN")
-    void 회고_작성_실패_킥오프_회차_409() {
-        StudyMeeting kickoff =
+    @DisplayName("회고_작성_실패_킥오프_반_회차는_참여자가_없어_403")
+    void 회고_작성_실패_킥오프_반_회차_403() {
+        StudyGroup kickoffGroup = groupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoffMeeting =
                 meetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(30, ChronoUnit.DAYS)));
+                        new StudyMeeting(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(30, ChronoUnit.DAYS),
+                                Instant.now().minus(30, ChronoUnit.DAYS),
+                                Instant.now()
+                                        .minus(30, ChronoUnit.DAYS)
+                                        .plus(2, ChronoUnit.HOURS)));
 
         var response =
                 writeRetro(
                         study.getId(),
-                        kickoff.getId(),
+                        kickoffMeeting.getId(),
                         MEMBER_A_ID,
                         Map.of("good", "좋았어요", "improve", "개선점", "feeling", ""));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody().get("errorCode")).isEqualTo("RETRO_NOT_OPEN");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -401,7 +406,27 @@ class MeetingRetroIntegrationTest {
         assertThat(body.get("open")).isEqualTo(true);
         assertThat(body.get("targets")).isNull(); // 크루에게는 작성 현황 미노출
         assertThat((List<?>) body.get("retros")).hasSize(1);
+        assertThat((List<?>) body.get("written")).isEmpty();
         assertThat((List<?>) body.get("missing")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("회고_목록_익명_회고에_작성자와_작성시각이_없다")
+    @SuppressWarnings("unchecked")
+    void 회고_목록_익명_작성자_없음() {
+        writeRetro(
+                study.getId(),
+                endedMeeting.getId(),
+                MEMBER_A_ID,
+                Map.of("good", "좋았어요", "improve", "개선", "feeling", ""));
+
+        // 네비게이터도 회고 내용과 작성자를 잇지 못한다
+        var response = getRetroList(study.getId(), endedMeeting.getId(), NAVIGATOR_ID);
+
+        Map<?, ?> retro = ((List<Map<?, ?>>) response.getBody().get("retros")).get(0);
+        assertThat(retro.get("good")).isEqualTo("좋았어요");
+        assertThat(retro.containsKey("author")).isFalse();
+        assertThat(retro.containsKey("writtenAt")).isFalse();
     }
 
     @Test
@@ -424,6 +449,12 @@ class MeetingRetroIntegrationTest {
         assertThat(missing).hasSizeGreaterThanOrEqualTo(1);
         assertThat(missing)
                 .anyMatch(m -> ((Number) m.get("participantId")).longValue() == memberB.getId());
+        // 쓴 사람은 written 에 — 누가 썼는지만, 어느 회고인지는 잇지 않는다
+        List<Map<?, ?>> written = (List<Map<?, ?>>) body.get("written");
+        assertThat(written).hasSize(1);
+        assertThat(((Number) written.get(0).get("participantId")).longValue())
+                .isEqualTo(memberA.getId());
+        assertThat(written.get(0).get("displayName")).isNotNull();
     }
 
     @Test
@@ -698,32 +729,6 @@ class MeetingRetroIntegrationTest {
                         .orElseThrow();
 
         assertThat(ended.get("retroMine")).isEqualTo(true);
-    }
-
-    @Test
-    @DisplayName("retro_status_킥오프회차_null_필드")
-    @SuppressWarnings("unchecked")
-    void retro_status_킥오프회차_null_필드() {
-        StudyMeeting kickoff =
-                meetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(30, ChronoUnit.DAYS)));
-
-        var response = getRetroStatus(study.getId(), group.getId(), MEMBER_A_ID);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        List<Map<?, ?>> meetings = (List<Map<?, ?>>) response.getBody().get("meetings");
-
-        Map<?, ?> kickoffItem =
-                meetings.stream()
-                        .filter(m -> ((Number) m.get("meetingId")).longValue() == kickoff.getId())
-                        .findFirst()
-                        .orElseThrow();
-
-        assertThat(kickoffItem.get("meetingEndAt")).isNull();
-        assertThat(kickoffItem.get("retroDeadline")).isNull();
-        assertThat(kickoffItem.get("retroOpen")).isNull();
-        assertThat(kickoffItem.get("retroMine")).isNull();
     }
 
     @Test

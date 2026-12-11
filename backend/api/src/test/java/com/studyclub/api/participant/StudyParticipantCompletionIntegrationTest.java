@@ -78,17 +78,15 @@ class StudyParticipantCompletionIntegrationTest {
 
     @Test
     @DisplayName(
-            "종료일이 지난 스터디를 ENDED 로 저장하고 ACTIVE · PAUSED 만 COMPLETED · 행마다 이벤트 1건(행위자 없음),"
+            "종료일이 지난 스터디를 ENDED 로 저장하고 ACTIVE 만 COMPLETED · 행마다 이벤트 1건(행위자 없음),"
                     + " 나머지 상태는 그대로이고 이벤트 0건")
-    void endsStudyAndCompletesActiveAndPausedRows() {
+    void endsStudyAndCompletesActiveRows() {
         Study study = saveStudy(StudyStatus.OPEN, now.minus(1, ChronoUnit.DAYS));
         StudyGroup group = saveGroup(study);
         StudyParticipant leader =
                 saveParticipant(group, ParticipantRole.LEADER, ParticipantStatus.ACTIVE);
         StudyParticipant crew =
                 saveParticipant(group, ParticipantRole.MEMBER, ParticipantStatus.ACTIVE);
-        StudyParticipant paused =
-                saveParticipant(group, ParticipantRole.MEMBER, ParticipantStatus.PAUSED);
         StudyParticipant withdrawn =
                 saveParticipant(group, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN);
         StudyParticipant deleted =
@@ -97,10 +95,10 @@ class StudyParticipantCompletionIntegrationTest {
                 saveParticipant(group, ParticipantRole.MEMBER, ParticipantStatus.COMPLETED);
 
         assertThat(completionService.findCandidates(now)).contains(study.getId());
-        assertThat(completionService.complete(study.getId(), now)).isEqualTo(3);
+        assertThat(completionService.complete(study.getId(), now)).isEqualTo(2);
         assertThat(reload(study).getStatus()).isEqualTo(StudyStatus.ENDED);
 
-        for (StudyParticipant p : List.of(leader, crew, paused)) {
+        for (StudyParticipant p : List.of(leader, crew)) {
             StudyParticipant reloaded = reload(p);
             assertThat(reloaded.getStatus()).isEqualTo(ParticipantStatus.COMPLETED);
             assertThat(reloaded.getLeftAt()).isNull();
@@ -113,7 +111,7 @@ class StudyParticipantCompletionIntegrationTest {
         List<StudyParticipantCompleted> published = completedEvents();
         assertThat(published)
                 .extracting(StudyParticipantCompleted::participantId)
-                .containsExactlyInAnyOrder(leader.getId(), crew.getId(), paused.getId());
+                .containsExactlyInAnyOrder(leader.getId(), crew.getId());
         assertThat(published)
                 .allSatisfy(
                         event -> {

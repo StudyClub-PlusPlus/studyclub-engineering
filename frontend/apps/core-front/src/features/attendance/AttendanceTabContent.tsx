@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Mic, Undo2 } from 'lucide-react';
 
 import { BulkSelect } from '@/components/BulkSelect';
+import { useStudyApplicationForm } from '@/features/applications/queries';
 import { STATUS_LABEL, STATUS_STYLE, type MyStatus } from '@/features/attendance/model';
 import { saveStudyAttendance } from '@/features/attendance/repository';
 import { type ApiAttendance } from '@/features/attendance/types';
@@ -96,6 +97,7 @@ function countChangedCells(
 // 넓은 화면 닉네임 열은 「네비게이터」 칩이 붙어도 닉네임 다섯 글자가 보이는 폭
 const NAME_COL = 'w-[110px] min-w-[110px] max-w-[110px] sm:w-52 sm:min-w-52 sm:max-w-52';
 const DISCORD_COL = 'hidden sm:flex sm:w-44 sm:min-w-44 sm:max-w-44';
+const ROSTER_COL = 'hidden sm:flex sm:w-36 sm:min-w-36 sm:max-w-36';
 const PRESENT_COL = 'w-9 min-w-9 max-w-9 sm:w-16 sm:min-w-16 sm:max-w-16';
 /** 회차 칸 — 상태와 상관없이 모두 같은 너비(중단 뒤 「-」 칸 포함). */
 const MEETING_COL = 'w-11 min-w-11 shrink-0 px-0.5 sm:w-15 sm:min-w-15 sm:px-1';
@@ -138,6 +140,8 @@ type Person = {
   name: string;
   /** 디스코드 서버 별명 — 닉네임 오른쪽 열(휴대폰은 닉네임 아래). 없으면 「-」. */
   discordNickname: string | null;
+  /** 클럽 기수 — 신청 폼에서 「출석부 표시」를 고른 질문(2개까지)의 답, 폼 질문 순서대로. 디스코드 닉네임 오른쪽에 질문마다 한 열(휴대폰은 닉네임 아래) */
+  rosterAnswers: Array<string | null>;
   me?: boolean;
   role?: 'captain' | 'navigator';
   leftAt: string | null;
@@ -163,6 +167,7 @@ type Meeting = {
 const sameInstant = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime();
 
 export function AttendanceTabContent({
+  study,
   groupId,
   group,
   meetingData,
@@ -211,6 +216,7 @@ export function AttendanceTabContent({
         id: String(p.participantId),
         name: p.displayName,
         discordNickname: p.discordNickname ?? null,
+        rosterAnswers: p.rosterAnswers ?? [],
         me,
         role: p.captain
           ? ('captain' as const)
@@ -229,6 +235,14 @@ export function AttendanceTabContent({
       if (!a.me && b.me) return 1;
       return (a.leftAt ? 1 : 0) - (b.leftAt ? 1 : 0);
     });
+
+  // 클럽 기수만 서버가 답을 붙인다 — 답이 하나라도 있으면 열을 연다. 열 이름은 신청 폼의 그 질문 제목
+  // 「출석부 표시」 질문 — 서버가 폼 질문 순서대로 답을 준다. 열 이름은 그 질문의 제목
+  const rosterCount = Math.max(0, ...people.map((p) => p.rosterAnswers.length));
+  const showRoster = people.some((p) => p.rosterAnswers.some(Boolean));
+  const { data: applicationForm } = useStudyApplicationForm(study.study_id, showRoster);
+  const rosterQuestions = applicationForm?.questions.filter((q) => q.showInRoster) ?? [];
+  const rosterLabels = Array.from({ length: showRoster ? rosterCount : 0 }, (_, i) => rosterQuestions[i]?.label ?? '신청 답');
 
   const kickoffIds = new Set(meetings.filter((m) => m.kickoff).map((m) => m.id));
 
@@ -558,6 +572,16 @@ export function AttendanceTabContent({
               >
                 디스코드 닉네임
               </div>
+              {rosterLabels.map((label, i) => (
+                <div
+                  key={i}
+                  className={`${ROSTER_COL} items-center whitespace-nowrap border-b border-border px-3 py-3 text-left type-label-sm text-fg-muted`}
+                >
+                  <span className='block truncate' title={label}>
+                    {label}
+                  </span>
+                </div>
+              ))}
               <div
                 className={`flex ${PRESENT_COL} items-center justify-center whitespace-nowrap border-b border-border px-1 py-2 type-label-sm text-fg-muted sm:px-2`}
                 title='일정의 발표자1·2로 맡은 횟수'
@@ -649,6 +673,12 @@ export function AttendanceTabContent({
                           {p.discordNickname}
                         </span>
                       )}
+                      {showRoster &&
+                        p.rosterAnswers.filter(Boolean).map((answer, i) => (
+                          <span key={i} className='block truncate type-label-sm text-fg-muted sm:hidden'>
+                            {answer}
+                          </span>
+                        ))}
                     </span>
                     {/* 칩은 휴대폰 폭에서 화면에서만 숨긴다(sr-only) — 좁은 닉네임 칸을 밀어낸다. 스크린리더는 그대로 듣는다 */}
                     {p.leftAt && (
@@ -697,6 +727,21 @@ export function AttendanceTabContent({
                     <span className='block w-full text-center text-fg-muted'>-</span>
                   )}
                 </div>
+                {rosterLabels.map((_, i) => {
+                  // 신청할 때 본인이 적은 답 — 글자로만 그린다
+                  const answer = p.rosterAnswers[i];
+                  return (
+                    <div key={i} className={`${ROSTER_COL} items-center whitespace-nowrap px-3 py-1.5 text-fg-secondary`}>
+                      {answer ? (
+                        <span className='block truncate' title={answer}>
+                          {answer}
+                        </span>
+                      ) : (
+                        <span className='block w-full text-center text-fg-muted'>-</span>
+                      )}
+                    </div>
+                  );
+                })}
                 <div
                   className={`flex ${PRESENT_COL} items-center justify-center whitespace-nowrap px-1 py-1.5 type-label-sm text-fg-secondary sm:px-2`}
                 >

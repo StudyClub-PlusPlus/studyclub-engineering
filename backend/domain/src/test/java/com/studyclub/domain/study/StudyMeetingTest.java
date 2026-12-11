@@ -36,6 +36,15 @@ class StudyMeetingTest {
     }
 
     @Test
+    @DisplayName("옮기는지는 저장 정밀도(초)로 본다 — 소수초만 다른 시각은 그대로인 시각")
+    void movesToComparesStoredPrecision() {
+        StudyMeeting meeting = StudyMeeting.schedule(1L, FUTURE, null);
+
+        assertThat(meeting.movesTo(FUTURE.plusMillis(900))).isFalse();
+        assertThat(meeting.movesTo(FUTURE.plusSeconds(1))).isTrue();
+    }
+
+    @Test
     @DisplayName("시작한 회차는 옮길 수 없다 — MEETING_ALREADY_STARTED")
     void rescheduleRejectsStarted() {
         StudyMeeting meeting = StudyMeeting.schedule(1L, FUTURE, null);
@@ -104,19 +113,6 @@ class StudyMeetingTest {
     void keepsSeriesId() {
         assertThat(StudyMeeting.schedule(1L, FUTURE, null, "s-1").getSeriesId()).isEqualTo("s-1");
         assertThat(StudyMeeting.schedule(1L, FUTURE, null).getSeriesId()).isNull();
-        assertThat(StudyMeeting.schedule(1L, FUTURE, null).getMeetingType())
-                .isEqualTo(MeetingType.REGULAR);
-    }
-
-    @Test
-    @DisplayName("킥오프는 제목 「킥오프」 로 만들어지고 지울 수 없다 — KICKOFF_NOT_DELETABLE")
-    void kickoffIsNotDeletable() {
-        StudyMeeting kickoff = StudyMeeting.kickoff(1L, FUTURE);
-
-        assertThat(kickoff.getTitle()).isEqualTo("킥오프");
-        assertThat(kickoff.isKickoff()).isTrue();
-        assertThatThrownBy(() -> kickoff.assertDeletable(NOW))
-                .satisfies(e -> assertCode(e, ErrorCode.KICKOFF_NOT_DELETABLE));
     }
 
     @Test
@@ -125,17 +121,6 @@ class StudyMeetingTest {
         StudyMeeting meeting = StudyMeeting.schedule(1L, FUTURE, null);
 
         assertThatThrownBy(() -> meeting.assignPresenters(7L, 7L))
-                .satisfies(e -> assertCode(e, ErrorCode.INVALID_INPUT));
-    }
-
-    @Test
-    @DisplayName("킥오프에는 발표자를 둘 수 없다")
-    void kickoffHasNoPresenters() {
-        StudyMeeting kickoff = StudyMeeting.kickoff(1L, FUTURE);
-
-        assertThatThrownBy(() -> kickoff.assignPresenters(7L, null))
-                .satisfies(e -> assertCode(e, ErrorCode.INVALID_INPUT));
-        assertThatThrownBy(() -> kickoff.signUpPresenter(1, 7L, NOW))
                 .satisfies(e -> assertCode(e, ErrorCode.INVALID_INPUT));
     }
 

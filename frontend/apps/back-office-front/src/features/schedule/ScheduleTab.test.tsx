@@ -25,7 +25,6 @@ const participant = (id: number, nickname: string, status: Participant['status']
   availableDays: [],
   nickname,
   discordNickname: null,
-  email: `${id}@example.com`,
   timeZone: 'Asia/Seoul',
   groupId: 1,
   participantRole: 'MEMBER',
@@ -42,7 +41,7 @@ const participants: ParticipantsResponse = {
   groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE }],
   participants: [
     participant(1, '김크루', 'ACTIVE'),
-    participant(2, '이크루', 'PAUSED'),
+    participant(2, '이크루', 'ACTIVE'),
     participant(3, '박중단', 'WITHDRAWN'),
   ],
 };
@@ -197,7 +196,6 @@ describe('일정 탭', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(5);
     expect(within(rows[0]).getByText('1')).toBeVisible();
-    expect(screen.getByRole('button', { name: '킥오프 정하기' })).toBeVisible();
   });
 
   it('회차 추가 창에서 시 · 분을 고르면 그 시각(HH:mm)으로 회차를 만든다', async () => {
@@ -232,49 +230,33 @@ describe('일정 탭', () => {
     expect((put?.body as { scheduledAt: string }).scheduledAt).toMatch(/T12:45:00(\.000)?Z$/);
   });
 
-  it('킥오프는 「킥오프 정하기」로만 정한다 — 1회차보다 앞이어야 하고, 표에서는 고치지 않는다', async () => {
-    mount();
-    await setTimeAndAddMeetings();
-    const first = (screen.getByLabelText('1회차 일자 (KST)') as HTMLInputElement).value;
-
-    await userEvent.click(screen.getByRole('button', { name: '킥오프 정하기' }));
-    let dialog = screen.getByRole('dialog', { name: '킥오프 정하기' });
-    // 처음 값은 1회차 한 주 전 · 반의 스터디 시각
-    expect(within(dialog).getByRole('textbox', { name: /일자/ })).not.toHaveValue(first);
-    expect(timeValue(/시작 시각/, within(dialog))).toBe('20:30');
-
-    const date = within(dialog).getByRole('textbox', { name: /일자/ });
-    await userEvent.clear(date);
-    await userEvent.type(date, first);
-    await userEvent.click(within(dialog).getByRole('button', { name: '저장' }));
-    expect(within(dialog).getByText('이 날에는 이미 1회차가 있습니다.')).toBeVisible();
-
-    await userEvent.clear(date);
-    await userEvent.type(date, '2020-01-01');
-    await setTime(/시작 시각/, '08:05', within(dialog));
-    await userEvent.click(within(dialog).getByRole('button', { name: '저장' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(server.calls.find((c) => c.path.endsWith('/kickoff'))).toMatchObject({
-      method: 'PUT',
-      path: '/api/admin/studies/107/groups/1/kickoff',
-      body: { scheduledAt: '2019-12-31T23:05:00.000Z' },
+  it('킥오프 회차는 표에서 고치지 않는다 — 0회차로 보이고 체크박스 · 칸이 없다', async () => {
+    // 킥오프는 스터디 등록 시 kickoffAt 으로 설정 — schedule 탭에서는 읽기 전용으로만 표시된다
+    server = fakeServer({
+      participants,
+      meetings: [{ id: 1, groupId: 1, type: 'KICKOFF', scheduledAt: '2026-01-01T11:30:00.000Z', title: '킥오프' }],
+      startTime: { 1: '20:30' },
+      daysOfWeek: { 1: ['wed'] },
     });
+    vi.stubGlobal('fetch', vi.fn(server.fetch));
+    mount();
 
-    // 지난 날도 받는다. 킥오프는 맨 위 0회차 — 지울 수 없고, 칸을 고치지 않고, 발표자가 없다
-    await screen.findByRole('button', { name: '킥오프 수정' });
-    const kickoff = screen.getAllByRole('row')[1];
+    // 킥오프는 맨 위 0회차 — 체크박스 · 칸을 고치지 않는다
+    const kickoff = (await screen.findAllByRole('row'))[1];
     expect(within(kickoff).getByText('0')).toBeVisible();
     expect(within(kickoff).queryByRole('checkbox')).not.toBeInTheDocument();
     expect(within(kickoff).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(kickoff).queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.getByText('전체 5 · 예정 5')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: '킥오프 수정' }));
-    dialog = screen.getByRole('dialog', { name: '킥오프 수정' });
-    expect(within(dialog).getByRole('textbox', { name: /일자/ })).toHaveValue('2020-01-01');
+    // 정규 회차가 없어도 킥오프는 표시 — 정규 회차 수는 킥오프를 세지 않는다
+    expect(screen.getByText('전체 0 · 예정 0')).toBeVisible();
+
+    // schedule 탭에서 킥오프를 정하는 버튼이 없다
+    expect(screen.queryByRole('button', { name: '킥오프 정하기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '킥오프 수정' })).not.toBeInTheDocument();
   });
 
-  it('발표자는 참여 명단의 활동 · 휴식 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
+  it('발표자는 참여 명단의 참여 중인 사람 중에서 고르고, 같은 사람을 두 칸에 넣으면 저장이 막힌다', async () => {
     const { onDirtyChange } = mount();
     await setTimeAndAddMeetings();
 

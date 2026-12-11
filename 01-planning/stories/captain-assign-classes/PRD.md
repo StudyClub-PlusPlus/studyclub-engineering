@@ -393,7 +393,7 @@ erDiagram
 - 스터디 시간 정하기 · 수정: `START_AT` · `TIMEZONE` · 요일만 저장한다. 회차는 만들지도 바꾸지도 않는다
 - 반의 기간: 저장하지 않는다. 첫 회차 ~ 마지막 회차의 `SCHEDULED_AT` 으로 계산해 응답에 담는다
 - 수정: `NAME` 만 바꾼다
-- 반 삭제: 기본반은 거절한다 (409 `DEFAULT_GROUP_NOT_DELETABLE`). `ACTIVE` · `PAUSED` · `COMPLETED` · `WITHDRAWN` 명부 행이나, 탈퇴 회원 밖의 출석 행이 있으면 거절한다 (409 `GROUP_NOT_EMPTY`). 지울 때 회차와 탈퇴 회원의 출석 행만 함께 지운다
+- 반 삭제: 기본반은 거절한다 (409 `DEFAULT_GROUP_NOT_DELETABLE`). `ACTIVE` · `COMPLETED` · `WITHDRAWN` 명부 행이나, 탈퇴 회원 밖의 출석 행이 있으면 거절한다 (409 `GROUP_NOT_EMPTY`). 지울 때 회차와 탈퇴 회원의 출석 행만 함께 지운다
 
 ### 계산 규칙 (단일 정의)
 

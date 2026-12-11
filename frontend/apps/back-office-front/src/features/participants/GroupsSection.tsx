@@ -98,7 +98,7 @@ export function GroupsSection({
                   data.participants.filter(
                     (p) =>
                       p.groupId === group.groupId &&
-                      (p.status === 'ACTIVE' || p.status === 'PAUSED' || p.status === 'COMPLETED'),
+                      (p.status === 'ACTIVE' || p.status === 'COMPLETED'),
                   ).length
                 }
                 명

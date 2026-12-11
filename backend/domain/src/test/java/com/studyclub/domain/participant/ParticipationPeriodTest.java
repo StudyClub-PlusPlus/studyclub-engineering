@@ -13,22 +13,17 @@ class ParticipationPeriodTest {
     private static final Instant CUTOFF = Instant.parse("2026-05-05T00:00:00Z");
 
     @Test
-    @DisplayName("ACTIVE·PAUSED여도 스터디가 끝나면 종료일까지 참여한 것으로 본다")
+    @DisplayName("ACTIVE여도 스터디가 끝나면 종료일까지 참여한 것으로 본다")
     void activeRowsUseStudyEnd() {
-        for (ParticipantStatus status :
-                new ParticipantStatus[] {ParticipantStatus.ACTIVE, ParticipantStatus.PAUSED}) {
-            StudyParticipant p = participant(status, null);
-            assertThat(p.participationPeriod(StudyStatus.ONGOING, null).endedBefore(CUTOFF))
-                    .isFalse();
-            assertThat(
-                            p.participationPeriod(StudyStatus.ONGOING, CUTOFF.plusSeconds(1))
-                                    .endedBefore(CUTOFF))
-                    .isFalse();
-            assertThat(p.participationPeriod(StudyStatus.ENDED, END).endedBefore(CUTOFF)).isTrue();
-            // 상태 갱신이 늦어도 종료 시각을 기준으로 본다.
-            assertThat(p.participationPeriod(StudyStatus.ONGOING, END).endedBefore(CUTOFF))
-                    .isTrue();
-        }
+        StudyParticipant p = participant(ParticipantStatus.ACTIVE, null);
+        assertThat(p.participationPeriod(StudyStatus.ONGOING, null).endedBefore(CUTOFF)).isFalse();
+        assertThat(
+                        p.participationPeriod(StudyStatus.ONGOING, CUTOFF.plusSeconds(1))
+                                .endedBefore(CUTOFF))
+                .isFalse();
+        assertThat(p.participationPeriod(StudyStatus.ENDED, END).endedBefore(CUTOFF)).isTrue();
+        // 상태 갱신이 늦어도 종료 시각을 기준으로 본다.
+        assertThat(p.participationPeriod(StudyStatus.ONGOING, END).endedBefore(CUTOFF)).isTrue();
     }
 
     @Test

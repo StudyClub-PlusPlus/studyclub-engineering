@@ -239,7 +239,7 @@ public class AccountDeletionService {
 
     // 참여 중단 · 발표 신청과 같은 분반 잠금을 먼저 쥔다 — 그 사이에 커밋된 참여 중단의 상태 · LEFT_AT 을 덮어쓰지 않는다 (share 10-18 D7).
     // 분반은 ID 오름차순으로 잠근다 — 여러 분반을 잠그는 참여 중단도 이 순서다. 디스코드 출석은 분반이 아니라 회차만, 같은 분반 ID 오름차순으로 잠근다
-    // 표시하기 직전에 명부에 있던(ACTIVE·PAUSED·COMPLETED) 행을 돌려준다 — 디스코드 role 이 남아 있을 수 있는 곳이다. 완료해도 role 은 떼지
+    // 표시하기 직전에 명부에 있던(ACTIVE·COMPLETED) 행을 돌려준다 — 디스코드 role 이 남아 있을 수 있는 곳이다. 완료해도 role 은 떼지
     // 않는다
     private List<StudyParticipant> anonymizeParticipations(Long accountId) {
         List<Long> groupIds = studyParticipantRepository.findStudyGroupIdsByAccountId(accountId);
@@ -253,7 +253,6 @@ public class AccountDeletionService {
                         .filter(
                                 p ->
                                         p.getStatus() == ParticipantStatus.ACTIVE
-                                                || p.getStatus() == ParticipantStatus.PAUSED
                                                 || p.getStatus() == ParticipantStatus.COMPLETED)
                         .toList();
         // 그중 LEADER 행은 권한 말소로 남긴다 — 완료한 네비게이터도 끝난 스터디의 출석 · 일정을 고칠 수 있다

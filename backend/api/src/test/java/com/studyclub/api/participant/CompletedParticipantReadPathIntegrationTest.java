@@ -157,7 +157,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완료한 네비게이터는 끝난 스터디의 일정을 고칠 수 있는 사람으로 남는다")
+    @DisplayName("완료한 네비게이터는 끝난 스터디에서도 편집 권한(canEdit)이 남는다 — 출석 · 규칙은 고치고, 회차는 끝난 스터디라 막힌다")
     void completedNavigatorCanStillEdit() {
         ResponseEntity<Map> response =
                 get(
@@ -173,7 +173,7 @@ class CompletedParticipantReadPathIntegrationTest {
     }
 
     @Test
-    @DisplayName("완료한 크루는 발표 신청을 못 한다 — 발표 신청은 진행 중 명부만")
+    @DisplayName("완료한 크루의 발표 신청은 끝난 스터디라 409 — 진행 중 명부 검사(403)보다 먼저 알린다")
     void completedCrewCannotSignUpPresenter() {
         ResponseEntity<Map> response =
                 rest.exchange(
@@ -184,7 +184,8 @@ class CompletedParticipantReadPathIntegrationTest {
                         ended.getId(),
                         meeting.getId());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("errorCode", "STUDY_ENDED");
     }
 
     @Test

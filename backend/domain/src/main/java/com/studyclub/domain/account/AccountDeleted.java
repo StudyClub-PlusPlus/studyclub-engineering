@@ -9,7 +9,7 @@ import java.util.List;
  * 없으므로 표시용 값을 지우기 전에 담는다. 탈퇴는 디스코드 role 을 떼지 않아서 운영자가 손으로 정리하도록 알린다 (specs/ops-alerts/spec.md).
  *
  * @param discordUserId 탈퇴 시점의 디스코드 ID, 미연동이면 null
- * @param studyIds 탈퇴 직전 명부에 있던(ACTIVE·PAUSED) 스터디 — 스터디 role 이 남아 있을 수 있는 곳
+ * @param studyIds 탈퇴 직전 명부에 있던(ACTIVE · COMPLETED) 스터디 — 스터디 role 이 남아 있을 수 있는 곳
  * @param navigator 그중 하나라도 네비게이터(LEADER)였으면 true — 네비게이터 role 도 남아 있을 수 있다
  */
 public record AccountDeleted(

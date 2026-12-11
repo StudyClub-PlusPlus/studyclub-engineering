@@ -1,4 +1,4 @@
-import { toDayBoard, toDayUpdates } from '@studyclub/ui';
+import { rosterLabels, toDayBoard, toDayUpdates } from '@studyclub/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -37,7 +37,7 @@ function roster(): ApiAttendance & {
       {
         participantId: 1,
         displayName: '새벽세시',
-        rosterAnswer: '오전 5시',
+        rosterAnswers: ['오전 5시'],
         participantRole: 'MEMBER',
         captain: false,
         participantStatus: 'ACTIVE',
@@ -53,7 +53,7 @@ function roster(): ApiAttendance & {
       {
         participantId: 2,
         displayName: '모닝커피',
-        rosterAnswer: '오전 6시',
+        rosterAnswers: ['오전 6시'],
         participantRole: 'MEMBER',
         captain: false,
         participantStatus: 'ACTIVE',
@@ -64,7 +64,7 @@ function roster(): ApiAttendance & {
       {
         participantId: 3,
         displayName: '꾸준함',
-        rosterAnswer: null,
+        rosterAnswers: [null],
         participantRole: 'MEMBER',
         captain: false,
         participantStatus: 'WITHDRAWN',
@@ -110,6 +110,16 @@ function stubFetch() {
           groups: [{ groupId: 5, name: '기본반', isDefault: true, canDelete: false }],
           participants: [],
         });
+      if (url.includes('/application-form'))
+        return json({
+          studyId: 130,
+          title: '얼리버드 신청',
+          description: null,
+          questions: [
+            { id: 'q1', label: '자기소개', type: 'TEXT', required: true },
+            { id: 'q2', label: '목표 시간', type: 'TEXT', required: true, showInRoster: true },
+          ],
+        });
       if (url.includes('/attendances')) return json(roster());
       return new Response(null, { status: 404 });
     }),
@@ -149,7 +159,7 @@ describe('응답 ↔ 날짜 판', () => {
     expect(book['1']).toEqual({ '2026-12-01': 'present', '2026-12-02': 'late' });
     expect(days.get('2026-12-31')).toBe(1031);
     expect(members.find((m) => m.id === '3')?.leftOn).toBe('2026-12-01');
-    expect(members.find((m) => m.id === '1')?.extra).toBe('오전 5시');
+    expect(members.find((m) => m.id === '1')?.extras).toEqual(['오전 5시']);
   });
 
   it('바뀐 칸만 그 날의 회차로 보내고 지운 칸은 null', () => {
@@ -160,21 +170,33 @@ describe('응답 ↔ 날짜 판', () => {
       { meetingId: 1003, participantId: 1, status: 'ABSENT' },
     ]);
   });
+
+  it('신청 답 열 이름은 「출석부 표시」 질문 제목, 폼을 못 읽었으면 「신청 답」, 답이 없으면 열이 없다', () => {
+    const members = [{ extras: ['오전 5시', null] }, { extras: [null, '#인증'] }];
+    const questions = [
+      { label: '자기소개', showInRoster: false },
+      { label: '목표 시간', showInRoster: true },
+      { label: '인증 채널', showInRoster: true },
+    ];
+    expect(rosterLabels(members, questions)).toEqual(['목표 시간', '인증 채널']);
+    expect(rosterLabels(members)).toEqual(['신청 답', '신청 답']);
+    expect(rosterLabels([{ extras: [null] }, { extras: [] }], questions)).toEqual([]);
+  });
 });
 
 describe('출석 탭(클럽 기수)', () => {
   it('멤버 × 그 달 날짜 판 — 신청 답 · 출석률 · 날마다 출석 수, 참여 중단한 사람은 맨 아래', async () => {
     mount();
     const row = await rowOf('새벽세시');
-    // 신청 답은 표 칸(휴대폰에서는 닉네임 아래)에 있다
+    // 신청 답은 표 칸(휴대폰에서는 닉네임 아래)에 있다. 열 이름은 신청 폼의 「출석부 표시」 질문 제목
     expect(within(row).getByRole('cell', { name: '오전 5시' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: '목표 시간' })).toBeInTheDocument();
     expect(within(row).getByText('75%')).toBeInTheDocument();
     expect(within(row).getByText('출석 1.5일')).toBeInTheDocument();
     expect(screen.getByText('2026년 12월')).toBeInTheDocument();
-    const names = screen.getAllByRole('row').map((r) => r.querySelector('[title]')?.getAttribute('title'));
+    const names = [...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('[title]')?.getAttribute('title'));
     expect(names.filter(Boolean)).toEqual(['새벽세시', '모닝커피', '꾸준함']);
-    // 오늘 뒤 · 참여 중단 뒤 칸은 누를 수 없다
-    expect(within(row).queryByRole('button', { name: /12\/4\(금\)/ })).toBeNull();
+    // 참여 중단 뒤 칸은 누를 수 없다(오늘 뒤 칸은 휴가만 — 아래)
     expect(within(await rowOf('꾸준함')).queryByRole('button', { name: /12\/2\(수\)/ })).toBeNull();
   });
 
@@ -195,10 +217,39 @@ describe('출석 탭(클럽 기수)', () => {
     );
   });
 
+  it('오늘 뒤 칸은 휴가만 미리 넣는다 — 휴가 → 기록 없음', async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = await rowOf('새벽세시');
+    await user.click(within(row).getByRole('button', { name: '새벽세시 12/5(토) 기록 없음' }));
+    const vacation = within(row).getByRole('button', { name: '새벽세시 12/5(토) 휴가 · 저장되지 않음' });
+    await user.click(vacation);
+    expect(within(row).getByRole('button', { name: '새벽세시 12/5(토) 기록 없음' })).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: '새벽세시 12/5(토) 기록 없음' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        { studyGroupId: 5, updates: [{ meetingId: 1005, participantId: 1, status: 'EXCUSED' }], withdrawals: [] },
+      ]),
+    );
+  });
+
   it('고른 사람을 확인 창을 거쳐 참여 중단한다', async () => {
     const user = userEvent.setup();
     mount();
     await rowOf('새벽세시');
+    await user.click(screen.getByRole('checkbox', { name: '새벽세시 선택' }));
+    await user.click(screen.getByRole('button', { name: '참여 중단' }));
+    await user.click(await screen.findByRole('button', { name: '1명 참여 중단' }));
+    await waitFor(() => expect(posts).toEqual([{ studyGroupId: 5, updates: [], withdrawals: [1] }]));
+  });
+
+  it('참여 중단하면 그 사람의 오늘 뒤 미리 넣은 휴가는 지운다 — 중단한 날 뒤 칸은 잠겨 못 지운다', async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = await rowOf('새벽세시');
+    await user.click(within(row).getByRole('button', { name: '새벽세시 12/5(토) 기록 없음' }));
     await user.click(screen.getByRole('checkbox', { name: '새벽세시 선택' }));
     await user.click(screen.getByRole('button', { name: '참여 중단' }));
     await user.click(await screen.findByRole('button', { name: '1명 참여 중단' }));
@@ -213,7 +264,7 @@ describe('출석 탭(클럽 기수)', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: '참여 중단 취소' }));
     await waitFor(() =>
-      expect(posts).toEqual([{ studyGroupId: 5, updates: [], withdrawals: [], reinstatements: [3] }]),
+      expect(posts).toEqual([{ studyGroupId: 5, updates: [], withdrawals: [], undoWithdrawals: [3] }]),
     );
   });
 

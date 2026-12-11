@@ -1,6 +1,7 @@
 package com.studyclub.api.attendance;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public record AttendanceResponse(
@@ -15,7 +16,11 @@ public record AttendanceResponse(
             int totalMeetings,
             Double avgAttendanceRate) {}
 
-    public record MeetingSummary(long id, Instant scheduledAt) {}
+    public record MeetingSummary(
+            long id,
+            Instant scheduledAt,
+            /** 클럽 기수 전용 — 분반 타임존 기준 날짜. 일반 스터디는 null. */
+            LocalDate date) {}
 
     public record ParticipantAttendance(
             long participantId,
@@ -27,7 +32,12 @@ public record AttendanceResponse(
             String participantStatus,
             Instant leftAt,
             List<AttendanceEntry> attendances,
-            Double attendanceRate) {}
+            Double attendanceRate,
+            /**
+             * 클럽 기수 전용 — showInRoster=true 질문(최대 2개)의 답. 폼의 질문 순서대로, 답이 없으면 그 자리는 null. 일반 스터디 · 켠
+             * 질문이 없으면 빈 목록.
+             */
+            List<String> rosterAnswers) {}
 
     public record AttendanceEntry(long meetingId, String status) {}
 }

@@ -1,4 +1,4 @@
-import { studyTimeFields } from '@studyclub/utils';
+import { formattedInstantSchema, studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const apiStudySchema = z.object({
@@ -51,6 +51,9 @@ export const apiStudyDetailSchema = z.object({
   driveUrl: z.union([z.string(), z.null()]),
   programTitle: z.string(),
   discordLinked: z.boolean(),
+  /** 킥오프 일시 — STUDY 이고 킥오프 회차가 있을 때만. CLUB 이면 null */
+  kickoffAt: z.union([z.string(), z.null()]),
+  kickoffAtFormatted: formattedInstantSchema.nullable(),
 });
 
 export const apiStudyPageSchema = z.object({

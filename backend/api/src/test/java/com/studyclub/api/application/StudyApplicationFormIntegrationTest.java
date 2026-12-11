@@ -7,6 +7,7 @@ import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -214,7 +215,9 @@ class StudyApplicationFormIntegrationTest {
                                 "options",
                                 List.of("논문", "실습"),
                                 "allowOther",
-                                true));
+                                true,
+                                "showInRoster",
+                                false));
     }
 
     @Test
@@ -377,6 +380,52 @@ class StudyApplicationFormIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+    }
+
+    @Test
+    @DisplayName("성공 - 출석부에 표시는 질문 2개까지 켤 수 있다")
+    void acceptsTwoRosterQuestions() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, rosterRequest(2)),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    @DisplayName("실패 - 출석부에 표시를 질문 3개에 켜면 INVALID_INPUT이다")
+    void rejectsThreeRosterQuestions() {
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, rosterRequest(3)),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+    }
+
+    private Map<String, Object> rosterRequest(int rosterCount) {
+        List<Map<String, Object>> questions = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            questions.add(
+                    Map.of(
+                            "id",
+                            "goal" + i,
+                            "label",
+                            "목표 " + i,
+                            "type",
+                            "TEXT",
+                            "required",
+                            true,
+                            "showInRoster",
+                            i < rosterCount));
+        }
+        return Map.of("questions", questions);
     }
 
     private Map<String, Object> validRequest() {

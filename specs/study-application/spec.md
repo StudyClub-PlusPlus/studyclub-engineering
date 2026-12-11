@@ -78,7 +78,7 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 
 비교 대상은 **분반 정원이 아니다.** 반은 신청 이후에 정한다. 대기열 없음.
 
-1. `STUDY_RECRUITMENT.RECRUITMENT_CAPACITY` 가 있으면 — 기수 명부에서 `STATUS = ACTIVE`인 크루(`MEMBER`·`LEADER`)와 비교한다. 네비게이터와 신청한 담당 캡틴도 포함한다. `PAUSED`·`WITHDRAWN`·`COMPLETED`·`DELETED`는 제외한다
+1. `STUDY_RECRUITMENT.RECRUITMENT_CAPACITY` 가 있으면 — 기수 명부에서 `STATUS = ACTIVE`인 크루(`MEMBER`·`LEADER`)와 비교한다. 네비게이터와 신청한 담당 캡틴도 포함한다. `WITHDRAWN`·`COMPLETED`·`DELETED`는 제외한다
 2. 없으면 인원 제한 없음
 
 기수 단위 정원(`STUDY.CAPACITY`)은 없다.
@@ -405,7 +405,7 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 
    **참여 중단된 사람은 같은 기수에 다시 신청할 수 없다** (2026-11-18). 명부 행이 `WITHDRAWN` 이면 신청서가 남아 있든 지워졌든 `409 STUDY_WITHDRAWN` 이다. 기존 신청 확인보다 먼저 본다. 다시 들이는 길은 [study-participant 미확정](../study-participant/spec.md#미확정)의 백오피스 복구다.
    기존 기수 신청 여부는 모집 기간과 답변 검사보다 먼저 확인한다. 저장 후 마감된 요청의 재시도도 `409` 이미 신청으로 응답하며 새 행을 만들지 않는다.
-   이 기수 명부에 `ACTIVE`·`PAUSED`로 있으면 신청할 수 없다. 기존 신청 확인 다음, 모집 기간 검사 전에 확인한다.
+   이 기수 명부에 `ACTIVE`로 있으면 신청할 수 없다. 기존 신청 확인 다음, 모집 기간 검사 전에 확인한다.
    **끝난 스터디(`Study.isEnded` — `END_AT` 경과)는 받지 않는다** (2026-12-05). 종료일이 지나면 스케줄러가 1분 안에 `STATUS` 를 `ENDED` 로 저장하고, 그 뒤에는 위 `STATUS = OPEN` 검사가 `404` 로 막는다. 저장되기 전의 `OPEN` 스터디(종료일이 지난 뒤 1분 · 배포 직후 `V75` 가 명부만 바꾼 스터디)는 `STATUS = OPEN` 검사 다음, 열린 모집 회차 검사 전에 `409 CONFLICT` `모집이 마감되었습니다.` 완료 전환으로 `ACTIVE` 가 `COMPLETED` 로 바뀌면 정원이 다시 비고, 신청서 없는 완료 행이 5단계에서 되살아나기 때문이다 ([study-participant 「완료」](../study-participant/spec.md#완료-completed)).
    DB의 `UNIQUE(RECRUITMENT_ID, ACCOUNT_ID)`는 회차 안의 중복만 막는다. 기수 전체 중복을 막기 위해 계정 행을 잠근 상태에서 기존 신청 확인과 저장을 같은 트랜잭션으로 처리한다. **신청이 명부를 늘리므로** 정원 검사와 명부 insert 사이에 다른 신청이 끼지 않게 모집 회차 행도 잠근다 (마지막 한 자리에 두 명이 동시에 들어오지 않게). 이 트랜잭션은 `READ COMMITTED` 로 연다 — MySQL 기본(`REPEATABLE READ`)이면 회차 잠금 전 첫 일반 조회에서 스냅샷이 고정돼, 잠금을 얻은 뒤의 정원 COUNT 가 먼저 커밋된 신청을 못 본다 (2026-11-18, bug-49).
 2. `questionVersion` 을 보냈고 지금 폼으로 다시 계산한 값과 다르면 `409 APPLICATION_FORM_CHANGED` (2026-12-01). 1의 상태 검사를 모두 지난 뒤에 본다. 그래서 이미 신청한 사람의 재시도는 폼이 바뀌었어도 `409` 이미 신청을 받는다
@@ -736,7 +736,7 @@ Playground는 OAuth 없이 연결 성공·실패·인증 취소를 시뮬레이�
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
 | 401 | UNAUTHORIZED | 미로그인 |
-| 409 | DISCORD_UNLINK_BLOCKED | 명부 행이 `ACTIVE` · `PAUSED` 인 스터디가 하나라도 있다. 연동은 그대로 둔다. 화면은 차단 문구와 「내 스터디 확인하기」를 띄운다 |
+| 409 | DISCORD_UNLINK_BLOCKED | 명부 행이 `ACTIVE` 인 스터디가 하나라도 있다. 연동은 그대로 둔다. 화면은 차단 문구와 「내 스터디 확인하기」를 띄운다 |
 
 - 참여 중 판정은 내 스터디룸이 「시작 전 · 참여 중」으로 보여 주는 행과 같다. `WITHDRAWN` · `COMPLETED` 는 막지 않는다.
 - 계정 행을 잠근 뒤 명부를 본다. 명부에 들어오는 길은 신청 제출뿐이고 그것도 계정을 먼저 잠그므로, 확인과 해제 사이에 새 참여가 끼어들지 못한다.

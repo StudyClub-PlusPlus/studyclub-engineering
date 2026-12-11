@@ -15,27 +15,21 @@ import {
   nextNoticeOffset,
   nextRefetchDelay,
   pruneSelection,
-  statusCounts,
+  toggleAll,
   toggleOne,
-  toggleVisible,
-  visibleRecipients,
 } from './model';
 import type { ApiNoticeCompose, ApiNoticeItem, ApiNoticeList, ApiNoticeRecipient } from '@/features/study-notices/types';
 
 
-const person = (
-  id: number,
-  status: ApiNoticeRecipient['participantStatus'] = 'ACTIVE',
-  discordLinked = true,
-): ApiNoticeRecipient => ({
+const person = (id: number, discordLinked = true): ApiNoticeRecipient => ({
   participantId: id,
   displayName: `크루${id}`,
   participantRole: 'MEMBER',
-  participantStatus: status,
+  participantStatus: 'ACTIVE',
   discordLinked,
 });
 
-const recipients = [person(1), person(2), person(3, 'PAUSED'), person(4, 'ACTIVE', false)];
+const recipients = [person(1), person(2), person(3), person(4, false)];
 
 const compose = (patch: Partial<ApiNoticeCompose> = {}): ApiNoticeCompose => ({
   recipients,
@@ -48,25 +42,19 @@ const compose = (patch: Partial<ApiNoticeCompose> = {}): ApiNoticeCompose => ({
 });
 
 describe('받는 사람 고르기', () => {
-  it('처음에는 참여 중 전원이 골라져 있고 쉬는 중은 비어 있다', () => {
-    expect([...defaultSelection(recipients)]).toEqual([1, 2, 4]);
+  it('처음에는 후보 전원이 골라져 있다', () => {
+    expect([...defaultSelection(recipients)]).toEqual([1, 2, 3, 4]);
   });
 
-  it('상태로 거르고, 상태별 수를 센다', () => {
-    expect(visibleRecipients(recipients, 'PAUSED').map((r) => r.participantId)).toEqual([3]);
-    expect(visibleRecipients(recipients, 'ALL')).toHaveLength(4);
-    expect(statusCounts(recipients)).toEqual({ ALL: 4, ACTIVE: 3, PAUSED: 1 });
-  });
+  it('모두 선택은 명단 전원을 켜고 끄며 원본 집합을 바꾸지 않는다', () => {
+    const selected = new Set([2]);
 
-  it('보이는 사람만 켜고 끈다. 보이지 않는 사람의 선택은 그대로다', () => {
-    const selected = new Set([1, 2, 4]);
-    const pausedOnly = visibleRecipients(recipients, 'PAUSED');
-
-    const on = toggleVisible(selected, pausedOnly, true);
+    const on = toggleAll(selected, recipients, true);
     expect([...on].sort()).toEqual([1, 2, 3, 4]);
 
-    const off = toggleVisible(on, pausedOnly, false);
-    expect([...off].sort()).toEqual([1, 2, 4]);
+    const off = toggleAll(on, recipients, false);
+    expect([...off]).toEqual([]);
+    expect([...selected]).toEqual([2]);
   });
 
   it('한 명씩 켜고 끄며 원본 집합을 바꾸지 않는다', () => {

@@ -9,7 +9,12 @@ import { StudyCreateDialog } from '@/features/studies/StudyCreateDialog';
 afterEach(() => vi.restoreAllMocks());
 
 it('등록에 성공한 뒤 「확인」 대신 Esc 로 닫아도 목록을 다시 받는다', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 201 }));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('/api/admin/study-programs')) {
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }
+    return new Response(null, { status: 201 });
+  });
   const onConfirmed = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -17,7 +22,7 @@ it('등록에 성공한 뒤 「확인」 대신 Esc 로 닫아도 목록을 다�
         open
         onClose={vi.fn()}
         onConfirmed={onConfirmed}
-        initial={{ ...EMPTY_FORM, title: '새 스터디', summary: '소개', category: 'AI_ML', deadline: '2026-12-01' }}
+        initial={{ ...EMPTY_FORM, kind: 'CLUB', title: '새 스터디', summary: '소개', category: 'AI_ML', deadline: '2026-12-01' }}
       />
     </QueryClientProvider>,
   );

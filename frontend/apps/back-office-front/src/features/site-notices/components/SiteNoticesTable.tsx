@@ -1,6 +1,7 @@
 'use client';
 
-import { TableCard } from '@/components/ui';
+import { TableCard } from '@studyclub/ui';
+
 import { formatStamp } from '@/features/notifications/labels';
 import type { ApiSiteNotice, SiteNoticeOrder, SiteNoticeSort } from '@/features/site-notices/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';

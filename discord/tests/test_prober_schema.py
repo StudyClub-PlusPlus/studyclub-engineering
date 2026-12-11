@@ -16,11 +16,12 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from app.config_store import ConfigStore
 from app.study_reservations import StudyReservations
 from app.voice_activity_log import VoiceActivityLog
 
 SCHEMA = Path(__file__).resolve().parents[1] / ".prober" / "map" / "schema.json"
-STORES = (StudyReservations, VoiceActivityLog)
+STORES = (ConfigStore, StudyReservations, VoiceActivityLog)
 
 
 def actual() -> dict:

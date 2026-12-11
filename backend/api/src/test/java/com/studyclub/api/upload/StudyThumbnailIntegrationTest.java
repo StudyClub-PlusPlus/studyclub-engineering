@@ -18,6 +18,7 @@ import com.studyclub.domain.storage.StorageObjectRepository;
 import com.studyclub.domain.storage.StorageObjectStatus;
 import com.studyclub.domain.storage.StoragePurpose;
 import com.studyclub.domain.study.StudyCategory;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -76,13 +77,15 @@ class StudyThumbnailIntegrationTest {
                 accountId,
                 new StudyCreateRequest(
                         null,
-                        null,
+                        StudyKind.CLUB,
                         "썸네일 스터디",
                         "소개",
                         null,
                         StudyCategory.ALGORITHM,
                         thumbnailFileId,
                         StudyDateInput.of(Instant.now().plus(7, ChronoUnit.DAYS)),
+                        null,
+                        null,
                         null,
                         null,
                         null,

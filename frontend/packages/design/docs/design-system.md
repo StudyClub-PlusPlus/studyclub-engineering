@@ -277,6 +277,8 @@
 | shadow-xl | `0 8px 16px rgba(23,25,35,.08), 0 24px 56px rgba(23,25,35,.16)` | 다이얼로그, 커맨드 팔레트 |
 | shadow-card | `0 16px 40px rgba(52,65,131,.14)` | floating card, raised surface |
 
+**넘침 그늘**: `--color-scroll-shade` `rgba(23,25,35,.12)`. 가로로 넘친 표의 가려진 쪽 가장자리에 24px 폭으로 이 색에서 투명으로 번진다. 칸이 더 있다는 표시이며 엘리베이션이 아니다 — 끝까지 밀면 그 쪽 그늘은 사라진다(§9-7-2).
+
 **포커스 링**: `--shadow-focus-ring: 0 0 0 3px var(--color-focus-ring)`. 키보드 포커스 전용이며 page-bg 위 `3.43:1`을 확보합니다. 기존 컴포넌트용 `--ring`은 이 토큰을 가리키는 호환 alias입니다.
 
 ---
@@ -496,9 +498,10 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 제목 줄: 「출석」 type-title-md · 「전체 N」 type-label-lg text-muted · 「?」 Help Popover(입력 주체 · 칸 글자의 뜻) · 바로 오른쪽 Month Stepper
 - 칸: h-8 · radius-sm · 값의 **첫 글자**(출 · 지 · 결 · 휴). 색은 §9-6 과 같다(출석 success-100/700 · 지각 warning-100/700 · 결석 error-50/700 · 휴가 surface-2/fg-secondary · 기록 없음 surface-1). 색만으로 가르지 않는다
 - 날짜 머리: 날짜 tnum + 요일 type-label-sm. 오늘은 text-brand 에 「오늘」, 뒤의 날은 text-muted
-- 왼쪽 고정: (편집이면) 고르기 상자 · 닉네임(내 줄은 맨 위 「나」 text-brand) · 참여 중단은 흐린 글자 「12/10(목) 참여 중단」으로 맨 아래. 신청 답 열은 고정하지 않는다
+- 왼쪽 고정: (편집이면) 고르기 상자 · 닉네임(내 줄은 맨 위 「나」 text-brand) · 참여 중단은 흐린 글자 「12/10(목) 참여 중단」으로 맨 아래
+- 신청 답 열: 신청 폼에서 「출석부 표시」를 고른 질문마다 한 열(2개까지) — 머리는 그 질문 제목, 답이 없는 칸은 「-」. 닉네임 오른쪽에 두되 고정하지 않는다. 휴대폰(sm 아래)에서는 열을 숨기고 닉네임 아래 type-label-sm text-muted 로 답을 질문 순서대로 줄마다 둔다(빈 답은 「-」로 자리를 지킨다)
 - 오른쪽 고정: 출석률(%) + 「출석 N일」(지각 0.5일). 맨 아래 surface-1 줄은 날마다 출석 · 지각 수
-- 편집: 칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음. 오늘 뒤 · 참여 중단 뒤 칸은 누를 수 없다. 고친 칸은 2px 상태 색 ring(§9-6). 맨 위 Table Action Bar(§9-7-1) — 「전체 N · n명 선택」 · 바꿀 날짜 · 기록 일괄 변경 · 참여 중단(진행 중 기수만) · 저장 안 한 칸 수 · 변경 취소 · 저장
+- 편집: 칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음. 오늘 뒤 칸은 미리 내는 휴가만 — 휴가 ↔ 기록 없음만 돈다(일괄 변경의 날짜는 오늘까지). 참여 중단 뒤 칸은 누를 수 없다 — 참여 중단할 때 그 사람의 오늘 뒤 휴가는 함께 지운다. 고친 칸은 2px 상태 색 ring(§9-6). 맨 위 Table Action Bar(§9-7-1) — 「전체 N · n명 선택」 · 바꿀 날짜 · 기록 일괄 변경 · 참여 중단(진행 중 기수만) · 저장 안 한 칸 수 · 변경 취소 · 저장
 - 참여 중단 · 참여 중단 취소는 확인 Modal 을 거쳐 그때까지 고친 칸과 함께 저장한다
 
 ### 9-7. Dashboard Stat Card
@@ -519,13 +522,23 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 표 제목 옆 개수는 「전체 N」 만. 고른 수는 작업 바에만
 - 고른 것과 상관없는 추가 버튼(「회차 추가」 등)은 표 제목 줄 오른쪽. 규칙 원문은 [POL-0008 「표 맨 위 작업 바」](../../../../01-planning/_registry/policies/POL-0008-screen-rules.md#표-맨-위-작업-바)
 
+### 9-7-2. Table Card (표 카드 · 넘침 표시)
+
+콘솔 표의 겉 상자: `TableCard`(`top` 에 §9-7-1 작업 바, 본문은 `.bo-table`).
+
+- 카드(`card`)는 `overflow-clip` — 작업 바가 화면 위에 붙는다. 스크롤은 안쪽 상자만 한다
+- **가로로 넘치면 가려진 쪽 가장자리에 그늘**(`--color-scroll-shade` → 투명, 폭 24px). 처음엔 오른쪽에만, 밀면 왼쪽에도, 끝에 닿으면 그 쪽은 사라진다. 그늘은 누르는 것을 막지 않는다(`pointer-events: none`)
+- `fitScreen`: 명단처럼 길어지는 표. 높이를 40rem(약 10줄)으로 묶고 안에서 세로로 민다 — 화면이 그보다 낮으면 화면 높이(사이트 머리 `--table-action-bar-top` 와 작업 바를 뺀 만큼)에 맞춘다. 칸 제목 줄은 위에 붙고(배경 `surface-raised` + 아래 `border` 1px), 가로 스크롤 막대가 늘 화면 안에 보인다. 여러 줄을 한 번에 고르는 표는 페이지로 나누지 않고 이것을 쓴다
+- 칸 순서는 고치는 칸 · 중요한 칸을 왼쪽에 — 넘쳐 가려지는 것이 덜 중요한 칸이 되게 한다
+- 표 최소 너비(`tableClassName='min-w-…'`)는 본문 폭(콘솔 `max-w-5xl`)보다 넓게 잡지 않는다 — 넓으면 큰 화면에서도 늘 넘친다
+
 ### 9-8. 기타 컴포넌트 요약
 
 | 컴포넌트 | 핵심 스펙 |
 |---|---|
 | Tabs | 언더라인형. active text primary-dark + 2px underline primary, inactive text-muted. 탭이 넘치면 가로로만 스크롤한다 — 바닥 선(inset 1px border) · 밑줄 · 포커스 링(inset 3px focus-ring)은 탭 줄 안에 그려 세로 스크롤바가 생기지 않게 한다 |
 | Filter Chip | pill. 미선택 border/text-secondary/surface-raised · 선택 border-strong + primary-light/primary-dark(다중) 또는 primary solid(단일). 요일 고르기처럼 한 글자면 w-9 정사각에 가깝게. 폼 값으로 하나만 고르는 묶음(카테고리 · 진행 방식 · 시간대)은 `role="radio"` + 묶음 `role="radiogroup"` — 상태는 aria-checked 로 알린다. 화면 전환 탭 줄은 Segmented · Tabs 를 쓴다 |
-| Modal/Dialog | radius `--radius-modal`, `shadow-xl`, 오버레이 rgba(23,25,35,.48), 등장 base/ease-out, 모바일은 바텀시트(상단 radius 24). 머리는 `title`(하는 일) + `description`(대상 · 기준, 작은 글씨) — 대상을 제목에 붙이지 않는다. 저장 · 적용 결과를 기다리는 동안은 `busy` — 닫기(X)를 잠그고(흐리게) Esc 로 닫지 않는다. 누른 버튼이 잠겨 포커스가 빠지면 창 제목(`h2`, `tabIndex=-1`)으로 옮기고, 잠기지 않은 칸이 없으면 Tab 도 제목에 머문다. 제목에서 Tab 은 첫 칸, Shift+Tab 은 마지막 칸으로 간다. 패널 자체에는 `tabIndex` 를 달지 않는다 — 달면 창 안 팝오버(달력 · 시각)의 빈 곳을 누를 때 패널이 포커스를 받아 팝오버가 닫힌다. 창에는 `aria-busy` 를 달지 않는다 — 창 안의 처리 중 안내(role=status)가 읽히지 않을 수 있다 |
+| Modal/Dialog | radius `--radius-modal`, `shadow-xl`, 오버레이 rgba(23,25,35,.48), 등장 base/ease-out, 모바일은 바텀시트(상단 radius 24). 머리는 `title`(하는 일) + `description`(대상 · 기준, 작은 글씨) — 대상을 제목에 붙이지 않는다. 저장 · 적용 결과를 기다리는 동안은 `busy` — 닫기(X)를 잠그고(흐리게) Esc 로 닫지 않는다. 누른 버튼이 잠겨 포커스가 빠지면 창 제목(`h2`, `tabIndex=-1`)으로 옮기고(키보드에서 넘어왔으면 제목에 포커스 링 `--shadow-focus-ring`, 처리가 끝나도 남는다), 잠기지 않은 칸이 없으면 Tab 도 제목에 머문다. 제목에서 Tab 은 첫 칸, Shift+Tab 은 마지막 칸으로 간다. 패널 자체에는 `tabIndex` 를 달지 않는다 — 달면 창 안 팝오버(달력 · 시각)의 빈 곳을 누를 때 패널이 포커스를 받아 팝오버가 닫힌다. 창에는 `aria-busy` 를 달지 않는다 — 창 안의 처리 중 안내(role=status)가 읽히지 않을 수 있다 |
 | Toast | 좌측 상태 색 스트립 4px + 아이콘, bg 흰색, shadow-lg, 자동 4s |
 | Avatar | radius-full, 사이즈 24/32/40, 이니셜 fallback primary-light/primary-dark, 역할 링(캡틴=primary) |
 | Nav | 사이트=상단 가로 네비(surface-raised + border 하단), 콘솔=좌측 사이드바(page-bg, active primary-light/primary-dark) |

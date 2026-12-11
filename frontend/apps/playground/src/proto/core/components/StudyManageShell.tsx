@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
 import { StudyBoard } from '@core/components/StudyBoard';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { getUser } from '@core/lib/auth';
@@ -108,21 +110,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   if (!ready) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
   if (!study || !access) {
-    return (
-      <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
-        <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
-        <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
-        <div className='mt-4 flex items-center justify-center gap-3'>
-          <Link
-            href={`/proto/core/${locale}/my/joined`}
-            className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
-          >
-            내 스터디룸으로
-          </Link>
-          <StudyFeedbackButton key={pathname} locale={locale} />
-        </div>
-      </div>
-    );
+    return <NotificationUnavailable kind='study' locale={locale} />;
   }
 
   // 일정 · 출석만 반을 고른다. 클럽은 반이 없다
@@ -157,6 +145,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, setDirty, otherGroup }}>
+      <NotificationReadReceipt target={pathname.replace(`/proto/core/${locale}`, '')} />
       {/* 일정 표(일자·시각·제목·발표자 두 칸)가 가로 스크롤 없이 들어가는 폭 */}
       <div className='mx-auto max-w-6xl px-6 pb-16 pt-8'>
         <Link

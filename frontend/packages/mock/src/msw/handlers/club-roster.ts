@@ -6,9 +6,10 @@ type Status = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 
 /**
  * 클럽 기수의 출석 명부 — 날마다 회차 하나, 열이 곧 날짜다 (specs/club-cohort 「출석」).
- * 오늘(KST) 뒤 날은 기록이 없고, 명부는 구글 시트처럼 닉네임 · 목표 시간(`rosterAnswer`) 줄이다.
+ * 오늘(KST) 뒤 날은 캡틴이 미리 넣은 휴가만 있고, 명부는 구글 시트처럼 닉네임 · 목표 시간(`rosterAnswers`) 줄이다.
  *
- * TODO(api): GET /api/me/studies/:studyId/attendances · GET · POST /api/admin/studies/:studyId/attendances
+ * 실제 API(구현완료, #588): GET /api/me/studies/:studyId/attendances · GET · POST /api/admin/studies/:studyId/attendances
+ * — 회차 `date` · 참가자 `rosterAnswers` · 저장의 `undoWithdrawals[]` 이름을 그대로 따른다.
  */
 
 const MEMBERS: Array<{ name: string; goal: string }> = [
@@ -58,7 +59,7 @@ export function saveClubRoster(
       participantId: number;
       status: Status | null;
     }>;
-    reinstatements?: number[];
+    undoWithdrawals?: number[];
   },
 ) {
   const saved =
@@ -69,9 +70,9 @@ export function saveClubRoster(
     saved.set(u.participantId, row);
   }
   savedState.set(studyId, saved);
-  if (body.reinstatements?.length) {
+  if (body.undoWithdrawals?.length) {
     const back = reinstatedState.get(studyId) ?? new Set<number>();
-    for (const id of body.reinstatements) {
+    for (const id of body.undoWithdrawals) {
       back.add(id);
       getWithdrawnParticipants(studyId).delete(id);
     }
@@ -115,10 +116,11 @@ export function clubRoster(study: MockStudy, myName: string) {
       : withdrawn.has(participantId)
         ? today
         : null;
+    const override = saved?.get(participantId);
     const attendances = meetings
-      .filter((mt) => mt.date <= today && !(leftOn && mt.date > leftOn))
+      // 오늘 뒤는 저장한 칸(미리 낸 휴가)만
+      .filter((mt) => (mt.date <= today || override?.has(mt.id)) && !(leftOn && mt.date > leftOn))
       .map((mt, d) => {
-        const override = saved?.get(participantId);
         const status = override?.has(mt.id)
           ? override.get(mt.id)!
           : CYCLE[(d * 3 + i * 7) % CYCLE.length];
@@ -139,7 +141,7 @@ export function clubRoster(study: MockStudy, myName: string) {
       participantId,
       displayName: p.name,
       discordNickname: null,
-      rosterAnswer: p.goal,
+      rosterAnswers: [p.goal],
       participantRole: 'MEMBER',
       captain: 'captain' in p,
       participantStatus: leftOn ? 'WITHDRAWN' : 'ACTIVE',

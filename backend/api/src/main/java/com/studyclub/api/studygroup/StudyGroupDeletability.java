@@ -18,7 +18,6 @@ class StudyGroupDeletability {
     static final List<ParticipantStatus> BLOCKING_STATUSES =
             List.of(
                     ParticipantStatus.ACTIVE,
-                    ParticipantStatus.PAUSED,
                     ParticipantStatus.COMPLETED,
                     ParticipantStatus.WITHDRAWN);
 

@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CLUBS, clubOfStudy } from '@console/lib/clubs';
 import { CalendarSubscription } from '@core/components/CalendarSubscription';
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { SegmentTabs } from '@core/components/SegmentTabs';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { meetingWindow, meetingsOf } from '@core/lib/attendance';
@@ -247,8 +248,13 @@ function WeekStrip({
  * 출석 기록 · 디스코드 · 자료실은 스터디 일정에 있다.
  */
 export default function MyJoinedPage() {
+  return <Suspense fallback={null}><MyJoinedContent /></Suspense>;
+}
+
+function MyJoinedContent() {
   const params = useParams();
   const router = useRouter();
+  const requestedFilter = useSearchParams().get('status');
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
   const [ready, setReady] = useState(false);
   const [mineIds, setMineIds] = useState<string[]>([]);
@@ -271,8 +277,13 @@ export default function MyJoinedPage() {
         .filter((a) => a.status === 'accepted')
         .map((a) => a.studyId),
     );
+    if (requestedFilter && FILTERS.some((item) => item.key === requestedFilter)) {
+      setFilter(requestedFilter as Filter);
+      setSort(defaultSortOf(requestedFilter as Filter));
+      setPage(1);
+    }
     setReady(true);
-  }, [locale, router]);
+  }, [locale, requestedFilter, router]);
 
   const allStudies = useMswStudies();
 
@@ -329,6 +340,7 @@ export default function MyJoinedPage() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
+      <NotificationReadReceipt target={requestedFilter ? `/my/joined?status=${requestedFilter}` : '/my/joined'} />
       <ScreenSpecRegistrar spec={SPEC} />
       <ScreenSpecRegistrar spec={MEETING_SPEC} />
       <header className='flex items-center justify-between gap-3'>

@@ -20,9 +20,11 @@
 | [POL-0011](policies/POL-0011-ux-writing.md) | UX 라이팅 | 보이스(사이트·콘솔), 말끝, 용어, 자리별 문구 | 전 화면 |
 | [POL-0012](policies/POL-0012-club-cohort.md) | 클럽 | 클럽의 정의(챌린지형), 월 단위 기수(모집 공고), 다음 기수 초안 · 모집, 멤버 · 이어서 참여 · 달 결과, 클럽별 출석 값 · 날짜 기준 | 클럽 운영 |
 
+| [POL-0013](policies/POL-0013-web-notification.md) | 회원 웹 알림 | 발생 조건·수신 대상·문구·클릭·메일 관계·중복·읽음·보관·첫 출시 | 헤더·내 알림함, 스터디·행사·문의 및 운영 알림 |
+
 ## 아직 없는 것
 
-결정이 덜 된 것들이다. 정해지는 대로 `POL-0013` 부터 붙인다.
+결정이 덜 된 것들이다. 정해지는 대로 `POL-0014` 부터 붙인다.
 
 - 반 편성 규칙 (반 크기, 시간대 기준, 옮기기)
 - 공지 발행 기준 중 사이트 공지 (스터디 공지는 [POL-0010](policies/POL-0010-study-notice.md))
@@ -38,7 +40,7 @@
 | 2 | `STUDY_KIND` 를 `STUDY` 에서 `STUDY_PROGRAM` 으로 이동 | [POL-0002](policies/POL-0002-study-status.md) · [POL-0003](policies/POL-0003-study-fields.md) |
 | 3 | `IS_HIDDEN`·`PUBLISH_AT`·`SLUG`·`STUDY.CAPACITY`·`STUDY_DELIVERY_FORMAT` 삭제. 공개 여부는 `STATUS != DRAFT` 로 판정(`STUDY_RECRUITMENT.START_AT` 은 판정에 쓰지 않는다 — 별개 필드라 동기화 버그 여지가 있다) | [POL-0002](policies/POL-0002-study-status.md) · [POL-0003](policies/POL-0003-study-fields.md) |
 | 4 | `RECRUIT_DEADLINE_AT` 을 NOT NULL 로 — 상시 모집을 두지 않는다 | [POL-0002](policies/POL-0002-study-status.md) |
-| 5 | `END_AT` 경과로 자동 종료 전환 삭제. `ONGOING → ENDED` 만 N주 경과로 자동, `ENDED → CLOSED` 는 캡틴 수동 확인만(디스코드 채널 삭제를 시스템이 검증하지 않는다) | [POL-0002](policies/POL-0002-study-status.md) |
+| 5 | ~~`END_AT` 경과로 `ENDED` 저장 · 명부 완료 전환~~ ✅ 2026-12-05 — #591 이 반영했다(2026-12-06 정책 개정). `ENDED → CLOSED` 는 캡틴 수동 확인만(디스코드 채널 삭제를 시스템이 검증하지 않는다) — 운영 종료 버튼은 2026-12-06 ZAPP #196 으로 생겼다 | [POL-0002](policies/POL-0002-study-status.md) |
 | 6 | 등록·수정 API 가 `startAt`·`discordChannelUrl`·`driveUrl` 을 입력으로 받도록 확장 | [POL-0003](policies/POL-0003-study-fields.md) |
 | 7 | ~~`PARTICIPANT_ROLE` 에서 `CO_LEADER`(부반장) 삭제~~ ✅ 2026-10-09 — V35 가 남은 부반장을 `LEADER` 로 올리고 enum 에서 지웠다 | [POL-0001](policies/POL-0001-roles.md) |
 | 8 | `study-recruit-status` 의 신청 상태 전제(`PENDING`·`WAITLISTED` 등) 정리 — [POL-0004](policies/POL-0004-application.md)와 지금 `study-recruit-status/spec.md` 가 서로 다른 전제를 쓰고 있어 먼저 확인 필요 | [POL-0004](policies/POL-0004-application.md) |

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   clubCohorts,
+  closeStudy,
   clubPrograms,
   createStudy,
   deleteStudy,
@@ -148,6 +149,18 @@ export function usePublishStudy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ studyId, publish }: { studyId: number; publish: boolean }) => publishStudy(studyId, publish),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+/**
+ * 운영 종료 — `POST /api/admin/studies/{id}/close`. 종료(ENDED) → 운영 종료(CLOSED), 되돌릴 수 없다.
+ * 목록은 서버 컴포넌트가 받으므로 부른 쪽이 `router.refresh()` 로 다시 받는다.
+ */
+export function useCloseStudy(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => closeStudy(studyId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
   });
 }

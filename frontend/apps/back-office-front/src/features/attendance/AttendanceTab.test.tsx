@@ -26,7 +26,6 @@ const participant = (
   availableDays: [],
   nickname,
   discordNickname,
-  email: `${id}@example.com`,
   timeZone: 'Asia/Seoul',
   groupId: 1,
   participantRole,
@@ -43,7 +42,7 @@ const participants: ParticipantsResponse = {
   groups: [{ groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE }],
   participants: [
     participant(1, '김크루', 'ACTIVE', 'kim_dev'),
-    participant(2, '이크루', 'PAUSED', null, 'LEADER'),
+    participant(2, '이크루', 'ACTIVE', null, 'LEADER'),
     participant(3, '박중단', 'WITHDRAWN'),
   ],
 };

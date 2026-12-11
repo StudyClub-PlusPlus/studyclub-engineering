@@ -1,5 +1,7 @@
 # 명부 · 출석 API Spec
 
+> 웹 알림 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N13`): 담당자의 사용자 사이트·백오피스 수동 저장으로 실제 출결 값이 바뀐 본인에게만 단문 1종으로 알린다(킥오프·기록 없음 입력·결과 간 변경 포함). 디스코드 자동 출석·기본 결석 유지·기록 해제(미체크)·시간 경과·동일 값 재저장·저장 실패는 제외한다. 기존 출결 입력·일괄 변경·저장 계약을 유지하며 결석 재확인·확정 버튼·동일 값 전송·`RECORDED_AT` 추가는 N13 선행 조건이 아니다. [결정](../../docs/share/2026-12-04-attendance-change-notifications.md).
+
 > ERD: [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md)
 > Story PRD: [출석명부](../../01-planning/stories/captain-view-attendance-roster/PRD.md) · [네비게이터 출석 수정](../../01-planning/stories/navigator-edit-attendance/PRD.md) · [크루 출석 기록](../../01-planning/stories/crew-view-attendance-record/PRD.md) · [대시보드 출석률](../../01-planning/stories/console-dashboard/PRD.md)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
@@ -46,7 +48,7 @@ STUDY_MEETING {
 STUDY_PARTICIPANT {
   id: long, account_id: long, study_group_id: long, study_id: long (비정규화),
   joined_at, left_at (WITHDRAWN·DELETED 일 때만),
-  status: 'ACTIVE' | 'PAUSED' | 'WITHDRAWN' | 'COMPLETED' | 'DELETED'
+  status: 'ACTIVE' | 'WITHDRAWN' | 'COMPLETED' | 'DELETED'
 }
 
 STUDY_ATTENDANCE {
@@ -67,7 +69,7 @@ STUDY_ATTENDANCE {
 
 - **Method**: GET
 - **Path**: `/api/me/studies/{studyId}/attendances` (크루·네비게이터·캡틴) / `/api/admin/studies/{studyId}/attendances` (캡틴 전용)
-- **인증**: 필요 (Bearer) — `/api/me`: 그 스터디의 참여자(`ACTIVE` · `PAUSED` · `COMPLETED` — 끝난 스터디의 완료자도 본다, 2026-12-05. 크루 · 다른 반 네비게이터 포함, 조회만 — 2026-11-29 부터 같은 스터디의 다른 반도 본다) · 그 분반 네비게이터 · 캡틴. 이 스터디 명부에 없으면 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
+- **인증**: 필요 (Bearer) — `/api/me`: 그 스터디의 참여자(`ACTIVE` · `COMPLETED` — 끝난 스터디의 완료자도 본다, 2026-12-05. 크루 · 다른 반 네비게이터 포함, 조회만 — 2026-11-29 부터 같은 스터디의 다른 반도 본다) · 그 분반 네비게이터 · 캡틴. 이 스터디 명부에 없으면 403. `/api/admin`: 캡틴(SYSTEM_ROLE=ADMIN)만. 참여자 이름(`displayName`)과 디스코드 서버 별명(`discordNickname`)을 내린다 — 이메일·디스코드 계정 ID 는 내리지 않는다 (share D6)
 - **설명**: 지정한 그룹의 명부(모든 회차 × 해당 그룹 참가자)를 기본으로 반환. `meetingId` 쿼리 파라미터로 특정 회차 하나만 필터링 가능 — 응답 구조는 동일, 내용만 좁아짐
 
 ### Path Parameters
@@ -100,7 +102,7 @@ STUDY_ATTENDANCE {
                              → 404 if not found. group.study_id ≠ studyId → 400
 
 3. STUDY_PARTICIPANT         WHERE study_group_id = studyGroupId
-                             includeWithdrawn=false → STATUS IN ('ACTIVE', 'COMPLETED') (PAUSED·WITHDRAWN·DELETED 제외)
+                             includeWithdrawn=false → STATUS IN ('ACTIVE', 'COMPLETED') (WITHDRAWN·DELETED 제외)
                                - 완료(COMPLETED)는 끝난 스터디의 출석부가 비지 않게 넣는다 (2026-12-05, study-participant 「완료」)
                              includeWithdrawn=true  → 전체 (모든 상태 포함)
                              → 해당 그룹 참가자 목록. joined_at / status 포함
@@ -188,7 +190,7 @@ STUDY_ATTENDANCE {
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 연동 안 했거나 회원 탈퇴면 null (share D6) | ACCOUNT.DISCORD_NICKNAME |
 | participants[].participantRole | String | N | `LEADER` · `MEMBER`. 스터디 일정 출석부의 이름 옆 역할 칩(네비게이터) | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | participants[].captain | Boolean | N | 그 스터디의 담당 캡틴이면 true — 이름 옆 「캡틴」 칩. 다른 캡틴(ADMIN)이 참여했으면 false(크루) | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
-| participants[].participantStatus | String | N | `ACTIVE` · `PAUSED` · `WITHDRAWN` · `COMPLETED` · `DELETED`. `WITHDRAWN`·`DELETED` 행은 `includeWithdrawn=true`일 때만 응답에 포함된다. 화면은 흐린 이름 + 칩, 맨 아래 줄 | STUDY_PARTICIPANT.STATUS |
+| participants[].participantStatus | String | N | `ACTIVE` · `WITHDRAWN` · `COMPLETED` · `DELETED`. `WITHDRAWN`·`DELETED` 행은 `includeWithdrawn=true`일 때만 응답에 포함된다. 화면은 흐린 이름 + 칩, 맨 아래 줄 | STUDY_PARTICIPANT.STATUS |
 | participants[].leftAt | String | Y | 떠난 시각(UTC). 이 뒤 회차 칸은 「—」. 화면은 하차·제명을 가르지 않고 「참여 중단」 칩 | STUDY_PARTICIPANT.LEFT_AT |
 | participants[].groupMoves | Array | Y | 이 사람의 반 이동 기록, 오래된 순. 이동이 없으면 `[]`. **보는 사람이 크루면 null** — 네비게이터 · 캡틴만 본다 (share 11-19). 화면은 이름 옆 「A반에서 이동 · 11/10」 (가장 늦은 이동), 누르면 전체 | STUDY_PARTICIPANT_GROUP_MOVE |
 | participants[].groupMoves[].fromGroupName | String | Y | 옛 반 이름 — 옮긴 그때 값이다. 반을 지웠거나 이름을 바꿔도 그대로. 반이 없던(미배정) 사람이면 null | FROM_GROUP_NAME |
@@ -222,13 +224,13 @@ checked_meetings = countable_meetings 중 출석 행이 PRESENT · LATE · ABSEN
 // 반별 구간 — 그 반(G)에 있던 동안 (2026-11-19, STUDY_PARTICIPANT_GROUP_MOVE)
 지금 반의 줄:
   lower_bound = max(participant.joined_at, G 로 들어온 가장 늦은 이동의 moved_at)   // 이동 기록이 없으면 joined_at
-  upper_bound = participant.status IN ('ACTIVE', 'PAUSED', 'COMPLETED') ? now() : participant.left_at
+  upper_bound = participant.status IN ('ACTIVE', 'COMPLETED') ? now() : participant.left_at
 옮겨 간 줄 (G 에서 나간 이동 하나):
   lower_bound = 그 이동 직전에 G 로 들어온 이동의 moved_at, 없으면 participant.joined_at
                 (joined_at 이 이동보다 늦으면 — 재신청이 옮겼다 — 하한 없음)
   upper_bound = min(그 이동의 moved_at, 명부 행 상한)                           // 참여 중단처럼 이동 시각에 끊는다
 countable_meetings = G 의 미팅 중
-  meeting_type = 'REGULAR'            // 킥오프는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
+  G.group_type = 'REGULAR'           // 킥오프 반(GROUP_TYPE = KICKOFF) 회차는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
   AND scheduled_at <= upper_bound
   AND scheduled_at >= lower_bound
 
@@ -413,7 +415,7 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 
 - **Method**: POST
 - **Path**: `/api/me/studies/{studyId}/attendances`
-- **인증**: 필요 — 그 분반의 네비게이터(`PARTICIPANT_ROLE=LEADER`, `STATUS IN (ACTIVE, PAUSED, COMPLETED)` — 완료한 네비게이터도 끝난 스터디의 출석을 고친다, 2026-12-05). 다른 분반 LEADER 또는 분반 MEMBER는 403.
+- **인증**: 필요 — 그 분반의 네비게이터(`PARTICIPANT_ROLE=LEADER`, `STATUS IN (ACTIVE, COMPLETED)` — 완료한 네비게이터도 끝난 스터디의 출석을 고친다, 2026-12-05). 다른 분반 LEADER 또는 분반 MEMBER는 403.
 - **설명**: 네비게이터가 자신이 맡은 분반의 출석을 수정. 요청 구조는 `/api/admin/…` POST와 동일. 인증은 어노테이션 가드 대신 코드에서 `assertCaptainOrNavigatorOfGroup` 으로 검사한다 (`studyGroupId`가 request body에 있어 인터셉터가 읽지 못하기 때문).
 
 ### Path Parameters

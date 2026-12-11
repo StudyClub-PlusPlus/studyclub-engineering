@@ -105,6 +105,11 @@
 
 | 날짜 | 건 | 상태 | 반영 | 공유 |
 |---|---|---|---|---|
+| 2026-12-05 | [스터디가 끝나면 시스템이 「종료」로 저장하고, 끝까지 남은 사람을 「완료」로 바꾼다](2026-12-05-study-end-and-participant-completion.md) | 결정됨 | 일부 (POL-0002 · POL-0013 N06 · crew-joined-studies PRD) | 공유전 |
+| 2026-12-05 | [기존 업무 기능을 유지하고 회원 알림의 발송 조건을 확정했다](2026-12-05-web-notification-policy-decisions.md) | 결정됨 | 됨 (기획·프로토 #590, 웹 알림 spec·plan·tasks #589) | 공유전 |
+| 2026-12-05 | [회원 웹 알림 스펙, 구현 전에 정할 6가지](2026-12-05-web-notification-spec-decisions.md) · 12-05: 6가지 모두 결정, 리뷰 3건 반영 · 12-07: N14 중단자 제외, N06 #591 반영 | 결정됨 | 됨 (web-notification spec·plan·tasks, notification 90일 보관) | 공유전 |
+| 2026-12-04 | [출결 수동 변경 알림으로 범위 조정](2026-12-04-attendance-change-notifications.md) | 결정됨 | 됨 (정책·PRD #590, 웹 알림 spec·plan·tasks #589) | 공유전 |
+| 2026-12-03 | [회원 웹 알림 생성·수신·읽음 정책](2026-12-03-web-notification-policy.md) | 결정됨 | 됨 (정책·PRD·인수 기준·기존 메일 계약 경계, 웹 API 계약 후속) | 공유전 |
 | 2026-09-24 | [백오피스 API 는 `/api/admin`, 관객이 둘이면 엔드포인트도 둘](2026-09-24-admin-api-path.md) | 결정됨 | 됨 | 공유됨 |
 | 2026-09-24 | [화면이 서버 데이터를 가져오는 방법 — TanStack Query + 기능별 배치](2026-09-24-server-state-tanstack-query.md) | 결정됨 | 해당 없음 | 공유됨 |
 | 2026-09-27 | [스터디 정원은 모집 회차에 저장하고 ACTIVE 명부와 비교한다](2026-09-27-study-capacity-column.md) · 10-02: 정책 레지스트리 기준 확정 | 결정됨 | 일부 (study 스펙) | 공유됨 |

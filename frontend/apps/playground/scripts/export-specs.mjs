@@ -11,6 +11,7 @@
  * 아직 기획서가 없는 프로토가 있을 수 있다.
  */
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -45,7 +46,8 @@ async function findSpecs(dir) {
 
 /** TS 를 그대로 읽을 수 없으니 한 파일로 묶어 ESM 으로 만든 뒤 import 한다. */
 async function loadSpec(file, tmp) {
-  const out = path.join(tmp, `${Buffer.from(file).toString('hex').slice(-24)}.mjs`);
+  // Different routes can end in notifications/spec.ts; Node caches imports by URL.
+  const out = path.join(tmp, `${createHash('sha256').update(file).digest('hex').slice(0, 24)}.mjs`);
   await build({
     entryPoints: [file],
     outfile: out,

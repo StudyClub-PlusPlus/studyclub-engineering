@@ -174,16 +174,15 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
             @Param("roles") Collection<ParticipantRole> roles);
 
     /**
-     * 웹 기준 navigator 의 디스코드 ID — 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 명부가 LEADER · (ACTIVE ·
-     * PAUSED)이고 디스코드를 연동한 계정. navigator role 은 길드에 하나라 「다른 진행 중 스터디에서 활성 LEADER 면 떼지 않는다」(DSC-08)와
-     * 같은 식이다 (specs/discord-role-sync/spec.md).
+     * 웹 기준 navigator 의 디스코드 ID — 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 명부가 LEADER · ACTIVE 이고
+     * 디스코드를 연동한 계정. navigator role 은 길드에 하나라 「다른 진행 중 스터디에서 활성 LEADER 면 떼지 않는다」(DSC-08)와 같은 식이다
+     * (specs/discord-role-sync/spec.md).
      */
     @Query(
             "SELECT DISTINCT a.discordId FROM StudyParticipant p, Study s, Account a"
                     + " WHERE p.studyId = s.id AND p.accountId = a.id"
                     + " AND p.participantRole = com.studyclub.domain.participant.ParticipantRole.LEADER"
-                    + " AND p.status IN (com.studyclub.domain.participant.ParticipantStatus.ACTIVE,"
-                    + " com.studyclub.domain.participant.ParticipantStatus.PAUSED)"
+                    + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE"
                     + " AND s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
                     + " com.studyclub.domain.study.StudyStatus.ONGOING)"
                     + " AND NOT "
@@ -192,17 +191,16 @@ public interface StudyParticipantRepository extends JpaRepository<StudyParticipa
     List<String> findNavigatorDiscordIds(@Param("asOf") Instant asOf);
 
     /**
-     * 이 계정이 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 LEADER · (ACTIVE · PAUSED) 인지 — navigator
-     * role 보유 판정용. navigator role 은 길드에 하나라, 스터디 하나에서 LEADER 가 아니어도 다른 진행 중 스터디에서 LEADER 면 role 을
-     * 유지한다 (DSC-08 · DSC-09, specs/discord-study-link/spec.md).
+     * 이 계정이 안 끝난 스터디(OPEN · ONGOING 이고 END_AT 전) 어디서든 LEADER · ACTIVE 인지 — navigator role 보유 판정용.
+     * navigator role 은 길드에 하나라, 스터디 하나에서 LEADER 가 아니어도 다른 진행 중 스터디에서 LEADER 면 role 을 유지한다 (DSC-08 ·
+     * DSC-09, specs/discord-study-link/spec.md).
      */
     @Query(
             "SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END"
                     + " FROM StudyParticipant p, Study s"
                     + " WHERE p.studyId = s.id AND p.accountId = :accountId"
                     + " AND p.participantRole = com.studyclub.domain.participant.ParticipantRole.LEADER"
-                    + " AND p.status IN (com.studyclub.domain.participant.ParticipantStatus.ACTIVE,"
-                    + " com.studyclub.domain.participant.ParticipantStatus.PAUSED)"
+                    + " AND p.status = com.studyclub.domain.participant.ParticipantStatus.ACTIVE"
                     + " AND s.status IN (com.studyclub.domain.study.StudyStatus.OPEN,"
                     + " com.studyclub.domain.study.StudyStatus.ONGOING)"
                     + " AND NOT "

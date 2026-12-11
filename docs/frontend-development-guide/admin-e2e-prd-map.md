@@ -16,7 +16,7 @@
 
 ## PRD 연결 실행 카탈로그 (2026-10-31)
 
-신규 **45개 상태 · 48장**을 연결했다. 2026-11-18 에 문의·오류 신고(ST-036) **8개 상태 · 8장**을 더했고, 상세 머리 출석률 요약 API 의 고정 응답을 `stubPrd.ts` 기본값에 넣었다. 기존 8개 상태 · 10장과 합치면 **53개 상태 · 58장**이다. 2026-11-27 에 회고(ST-040 백오피스 회고 탭 · ST-041 회고 모아보기) **10개 상태 · 13장**을 더해 **63개 상태 · 71장**이다. 사이드바 「회고」와 스터디 상세 「회고」 탭이 생겨 기존 기준 이미지도 다시 찍었다(사이드바 · 탭 줄이 보이는 화면만). 신규 연결은 145개 명세 중 45개 시나리오에 표시 상태 근거를 제공하며, 나머지 100개에는 이번 신규 연결이 없다. 기존 부분 근거는 아래 표를 별도로 참고한다. 이 숫자는 완료 기준 통과율이 아니다.
+신규 **45개 상태 · 48장**을 연결했다. 2026-11-18 에 문의·오류 신고(ST-036) **8개 상태 · 8장**을 더했고, 상세 머리 출석률 요약 API 의 고정 응답을 `stubPrd.ts` 기본값에 넣었다. 기존 8개 상태 · 10장과 합치면 **53개 상태 · 58장**이다. 2026-11-27 에 회고(ST-040 백오피스 회고 탭 · ST-041 회고 모아보기) **10개 상태 · 13장**을 더해 **63개 상태 · 71장**이다. 사이드바 「회고」와 스터디 상세 「회고」 탭이 생겨 기존 기준 이미지도 다시 찍었다(사이드바 · 탭 줄이 보이는 화면만). 2026-12-01 에 회고 모아보기(ST-041)를 보류해 백오피스 앱에서 빼며 **6개 상태 · 8장**을 지워 **57개 상태 · 63장**이다. 사이드바 「회고」가 없어져 사이드바가 보이는 기준 이미지는 다시 찍어야 한다. 신규 연결은 145개 명세 중 45개 시나리오에 표시 상태 근거를 제공하며, 나머지 100개에는 이번 신규 연결이 없다. 기존 부분 근거는 아래 표를 별도로 참고한다. 이 숫자는 완료 기준 통과율이 아니다.
 
 고정 시각 `2026-10-31T03:00:00Z`, 로컬 가상 데이터, 상태별 API 응답으로 재현한다. API 주소를 테스트 설정에서 고정해 로컬 `.env`에 따라 MSW 응답이 달라지지 않게 한다. 정의하지 않은 브라우저 API 호출은 테스트 실패로 처리한다. 로딩·처리중은 응답을 보류하고, 오류는 HTTP 오류 응답으로 만든다.
 
@@ -87,12 +87,6 @@
 | `study-detail--retro-closed-meeting` | BO-ST-040-S01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--retro-closed-meeting--desktop.png) |
 | `study-detail--retro-no-ended` | BO-ST-040-S01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--retro-no-ended--desktop.png) |
 | `study-detail--retro-empty` | BO-ST-040-S01 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/study-detail--retro-empty--desktop.png) |
-| `retros--default` | BO-ST-041-V01, BO-ST-041-S01, BO-ST-041-S03, BO-ST-041-S05 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--default--desktop.png), [mobile](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--default--mobile.png) |
-| `retros--table` | BO-ST-041-V02, BO-ST-041-S02, BO-ST-041-S04, BO-ST-041-S06, BO-ST-041-S07 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--table--desktop.png), [mobile](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--table--mobile.png) |
-| `retros--loading` | BO-ST-041-V03 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--loading--desktop.png) |
-| `retros--empty` | BO-ST-041-V04, BO-ST-041-S09 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--empty--desktop.png) |
-| `retros--table-empty` | BO-ST-041-V05, BO-ST-041-S09 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--table-empty--desktop.png) |
-| `retros--error` | BO-ST-041-V06 | [desktop](../../frontend/apps/back-office-front/e2e/screen-catalog/specs/__screenshots__/retros--error--desktop.png) |
 
 ### 현재 코드와 PRD 차이·남은 범위
 
@@ -633,36 +627,15 @@
 
 ### ST-041 captain-collect-meeting-retros
 
-[PRD](../../01-planning/stories/captain-collect-meeting-retros/PRD.md) · [시나리오](../../frontend/apps/back-office-front/screen-catalog/features/prd/captain-collect-meeting-retros.feature)
+[PRD](../../01-planning/stories/captain-collect-meeting-retros/PRD.md)
 
-**자동화 상태: 표시 상태 일부 실행 연결(2026-11-27). 행동 전체는 예정.** `GET /api/admin/retros` 는 아직 서버에 없어(BE #128) 고정 응답으로 화면만 찍는다. 좁히기 · 정렬 · 열 끄기의 요청 조건은 단위 테스트(`RetrosBrowser.test.tsx`)가 본다. 가로 스크롤(기준 6)과 CSV 내려받기(기준 7)는 연결하지 않았다.
-
-| 완료 기준 | PRD 원문 | 연결 시나리오 | 실행 화면 근거 |
-|---|---|---|---|
-| 1 | 문항별 보기(기본) — 고른 문항(기본 개선할 점)의 답을 세로 목록으로, 스터디 · 반 · 회차 · 날짜 · 참여자 · 작성 시각 · 👍 수와 함께. 최신순 · 공감순 | `BO-ST-041-S01` | `retros--default` |
-| 1-1 | 표 보기 — 진행 중인 스터디의 끝난 회차 회고 표 — 스터디 · 참여자 · 반 · 회차 · 문항 셋 · 작성일 | `BO-ST-041-S02` | `retros--table` |
-| 2 | 스터디 · 회차 · 참여자 이름으로 좁히기와 건수 확인 | `BO-ST-041-S03` | `retros--default` |
-| 3 | 표 보기 — 보일 문항 열(좋았던 점 · 개선할 점 · 소감) 켜고 끄기, 최신순 · 공감순 줄 순서 | `BO-ST-041-S04` | `retros--table` |
-| 4 | 작성률과 문항별 건수(좋았던 점 · 개선할 점 · 소감) 확인 | `BO-ST-041-S05` | `retros--default` |
-| 5 | 문항 칸의 전문과 👍 수 확인 | `BO-ST-041-S06` | `retros--table` |
-| 6 | 가로 스크롤 중 스터디 · 참여자 열 고정 · 표 위 가로 스크롤바 | `BO-ST-041-S07` | `retros--table` |
-| 7 | 좁힌 조건 그대로 CSV 내려받기 | `BO-ST-041-S08` | 미연결 |
-| 8 | 조건에 맞는 줄이 없을 때 안내 문구 | `BO-ST-041-S09` | `retros--empty`, `retros--table-empty` |
-
-| 상태 | PRD 화면·카피 | 연결 시나리오 | 실행 화면 근거 |
-|---|---|---|---|
-| 기본 | 전체 스터디 · 문항별 · 개선할 점 · 최신순 / 「총 n건」 | `BO-ST-041-V01` | `retros--default` |
-| 표 보기 | 전체 스터디 · 문항 셋 · 최신순 / 「총 n건」 | `BO-ST-041-V02` | `retros--table` |
-| 로딩 | 목록 · 표 자리 / — | `BO-ST-041-V03` | `retros--loading` |
-| 빈 결과 (문항별) | 좁힌 조건에 그 문항 답 없음 / 「조건에 맞는 의견이 없어요.」 | `BO-ST-041-V04` | `retros--empty` |
-| 빈 결과 (표) | 좁힌 조건에 줄 없음 / 「조건에 맞는 회고가 없어요.」 | `BO-ST-041-V05` | `retros--table-empty` |
-| 조회 실패 | 목록을 못 읽음 / 「회고를 불러오지 못했습니다.」 · 「다시 시도」. 0건으로 보이지 않게 「총 n건」은 숨긴다 | `BO-ST-041-V06` | `retros--error` |
+**보류 (2026-12-01).** 모아보기가 필요한지 정하기 전이라 playground 프로토에만 둔다. 백오피스 앱의 `/retros` 화면 · 시나리오(`captain-collect-meeting-retros.feature`) · 실행 상태(`retros--*`)를 뺐다. 다시 열면 git 기록(#560)에서 되살린다.
 
 ### ST-043 captain-club-monthly-attendance
 
 [PRD](../../01-planning/stories/captain-club-monthly-attendance/PRD.md) · [시나리오](../../frontend/apps/back-office-front/screen-catalog/features/prd/captain-club-monthly-attendance.feature)
 
-**자동화 상태: 표시 상태 일부 실행 연결(2026-12-05).** 고정 응답으로 화면만 찍는다 — 저장 · 참여 중단 · 취소 요청은 단위 테스트(`ClubAttendanceTab.test.tsx`)가 본다. 회차 `date` · `rosterAnswer` · `reinstatements[]` 는 백엔드에 아직 없다(BE #177). 사용자 사이트 캡틴 편집(기준 8)은 [사용자 대응표](./core-e2e-prd-map.md) ST-044 에 있다.
+**자동화 상태: 표시 상태 일부 실행 연결(2026-12-11).** 고정 응답으로 화면만 찍는다 — 저장 · 참여 중단 · 취소 · 오늘 뒤 휴가 요청은 단위 테스트(`ClubAttendanceTab.test.tsx`)가 본다. 회차 `date` · `rosterAnswers` · `undoWithdrawals[]` · 오늘 뒤 휴가는 백엔드 구현완료(#588 · #594 · #610). 신청 답 열 머리는 신청 폼의 「출석부 표시」 질문 제목이다. 사용자 사이트 캡틴 편집(기준 8)은 [사용자 대응표](./core-e2e-prd-map.md) ST-044 에 있다.
 
 | 완료 기준 | PRD 원문 | 연결 시나리오 | 실행 화면 근거 |
 |---|---|---|---|
@@ -670,7 +643,7 @@
 | 2 | 칸 누르기로 값 전환. 저장 전 칸 테두리 표시 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
 | 3 | 여러 사람 고르기 후 한 날짜 일괄 변경 | `BO-ST-043-S03` | `study-detail--club-attendance-editing` (고르기까지) |
 | 4 | 「저장」 일괄 반영 · 「변경 취소」 되돌리기 | `BO-ST-043-S02` | `study-detail--club-attendance-editing` |
-| 5 | 오늘 뒤 · 참여 중단 뒤 칸 입력 차단 | `BO-ST-043-S05` | `study-detail--club-attendance` |
+| 5 | 오늘 뒤 칸은 휴가만 입력 · 참여 중단 뒤 칸 입력 차단 | `BO-ST-043-S05` | `study-detail--club-attendance`, `study-detail--club-attendance-advance-vacation` |
 | 6 | 고른 사람 오늘 날짜로 참여 중단 · 진행 중인 기수 안에서 취소 | `BO-ST-043-S06` | `study-detail--club-attendance-withdraw` |
 | 7 | 스터디 상세 요약 칸(출석률 · 참석자)에 이 출석부 값 반영 | `BO-ST-043-S07` | `study-detail--club-attendance` |
 | 8 | 사용자 사이트 스터디 일정(클럽) 출석 탭에서도 캡틴 편집 | `CORE-ST-043-S08` | `my-joined-club--captain` (사용자 대응표) |

@@ -2,8 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { DayAttendanceBoard, MonthStepper, seoulDay, toDayBoard, toDayUpdates, toast } from '@studyclub/ui';
+import { DayAttendanceBoard, MonthStepper, rosterLabels, seoulDay, toDayBoard, toDayUpdates, toast } from '@studyclub/ui';
 
+import { useStudyApplicationForm } from '@/features/applications/queries';
 import { useClubMonths, useClubRoster, useSaveClubRoster } from '@/features/attendance/queries';
 import { useStudyGroupInfo } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
@@ -62,6 +63,9 @@ function ClubMonth({
   const roster = useClubRoster(studyId, groupId, captain);
   const save = useSaveClubRoster(studyId, groupId ?? 0);
   const board = useMemo(() => (roster.data ? toDayBoard(roster.data, today) : null), [roster.data, today]);
+  // 신청 답 열 이름 — 그 기수 신청 폼에서 「출석부 표시」를 고른 질문의 제목. 답이 있을 때만 읽는다
+  const hasAnswers = board?.members.some((m) => m.extras.some(Boolean)) ?? false;
+  const form = useStudyApplicationForm(studyId, hasAnswers);
 
   if (!board) {
     const error = info.error ?? roster.error;
@@ -79,11 +83,11 @@ function ClubMonth({
       today={today}
       members={board.members}
       book={board.book}
-      extraLabel={board.members.some((m) => m.extra) ? '신청 답' : null}
+      extraLabels={rosterLabels(board.members, form.data?.questions)}
       meId={me == null ? undefined : String(me)}
       note={
         captain
-          ? '칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
+          ? '칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 오늘 뒤 날짜는 휴가만 미리 넣을 수 있습니다. 「저장」을 눌러야 반영됩니다.'
           : '출석은 캡틴이 디스코드 인증을 보고 입력합니다. 고칠 곳이 있으면 캡틴에게 말해 주세요.'
       }
       titleExtra={titleExtra}
@@ -100,7 +104,7 @@ function ClubMonth({
                 {
                   updates,
                   withdrawals: withdraw.map(Number),
-                  ...(reinstate.length > 0 && { reinstatements: reinstate.map(Number) }),
+                  ...(reinstate.length > 0 && { undoWithdrawals: reinstate.map(Number) }),
                 },
                 {
                   onSuccess: () => toast.success('출석을 저장했습니다.'),

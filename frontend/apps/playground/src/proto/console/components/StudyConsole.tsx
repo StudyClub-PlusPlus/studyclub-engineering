@@ -24,6 +24,7 @@ import { type ScheduleRule } from '@console/lib/schedule';
 import { seedClasses } from '@console/lib/seed-classes';
 import { studyAuthor } from '@console/lib/users';
 import { RetroBoard } from '@core/components/MeetingRetro';
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { StudyInfoCard } from '@core/components/StudyInfoCard';
 import { discordUrl, driveUrl } from '@core/lib/joined';
@@ -410,6 +411,7 @@ export function StudyConsole({ study }: { study: Study }) {
 
   return (
     <div>
+      {tab === 'crew' && <NotificationReadReceipt target={`/console/studies/${study.study_id}?tab=crew`} />}
       <Link
         href={listHref}
         className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
@@ -547,6 +549,8 @@ export function StudyConsole({ study }: { study: Study }) {
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
+            onSaveRule={saveRule}
+            defaultMeetingCount={classes[0] ? (meetings[classes[0].id] ?? []).length : 0}
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
             recruitment={recruitmentTimeZones(recruitStudy ?? study)}
@@ -735,7 +739,9 @@ export function StudyConsole({ study }: { study: Study }) {
             />
           </div>
         )}
-        {tab === 'form' && <ApplicationFormTab study={study} />}
+        {tab === 'form' && (
+          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+        )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} />}
       </div>

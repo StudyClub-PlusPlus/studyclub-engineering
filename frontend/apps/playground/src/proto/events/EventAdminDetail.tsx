@@ -3,11 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { TableCard } from '@console/components/ui';
 import { maskEmail } from '@console/lib/mask';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import type { EventMailPreview, EventRegistration } from '@studyclub/types';
-import { Badge, Button, IconButton, Modal, Pagination, Tabs } from '@studyclub/ui';
+import { Badge, Button, IconButton, Modal, Pagination, Tabs, TableCard } from '@studyclub/ui';
 import { ArrowLeft, Eye, EyeOff, Mail } from 'lucide-react';
 
 import { EventEditor } from './EventEditor';

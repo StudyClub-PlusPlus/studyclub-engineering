@@ -109,7 +109,6 @@ flowchart LR
   - 참여중: 명부 `ACTIVE` 이고 오늘 >= 기수 `START_DATE`
   - 완주: 명부 `COMPLETED`. 배지 문구 `완주`
   - 참여 중단: 명부 `WITHDRAWN`. 카드 상태 배지는 `종료`. 사유는 쓰지 않음
-  - `PAUSED`: ERD에 있음. 이 화면 탭·배지는 미정
 - **데이터**: `STUDY_PARTICIPANT.STATUS`, `STUDY_COHORT.START_DATE` · `END_DATE`
 - **작업**: 필터 탭
 
@@ -254,7 +253,7 @@ erDiagram
     json FORM_ANSWER
   }
   STUDY_PARTICIPANT {
-    string STATUS "ACTIVE PAUSED WITHDRAWN COMPLETED"
+    string STATUS "ACTIVE WITHDRAWN COMPLETED"
   }
   STUDY_COHORT {
     string STATUS "DRAFT OPEN CLOSED"
@@ -511,7 +510,7 @@ erDiagram
 | 대상 | 필드 | ERD | 비고 |
 | --- | --- | --- | --- |
 | 신청 | FORM_ANSWER | JSON | 행이 있으면 제출 완료. 상태값 없음. 이 화면은 명부(`STUDY_PARTICIPANT`)만. 프로토 `accepted`는 명부 `ACTIVE` |
-| 명부 | STATUS | `ACTIVE` / `PAUSED` / `WITHDRAWN` / `COMPLETED` | `WITHDRAWN` = 참여 중단 → 카드 상태 배지 `종료`. `COMPLETED` = 완주. `PAUSED` 화면 미정 |
+| 명부 | STATUS | `ACTIVE` / `WITHDRAWN` / `COMPLETED` | `WITHDRAWN` = 참여 중단 → 카드 상태 배지 `종료`. `COMPLETED` = 완주 |
 | 스터디 | TITLE, STUDY_KIND, CATEGORY | `STUDY` / `CLUB` | 기간·포맷·채널·자료는 기수 |
 | 기수 | START_DATE, END_DATE, DISCORD_CHANNEL_URL, DRIVE_URL, STATUS | 기수 상태 `DRAFT` / `OPEN` / `CLOSED` | 모집중·진행중은 저장하지 않고 날짜로 계산 |
 | 반 | NAME, STARTS_AT, TIMEZONE | IANA | 참가·회차·출석의 소속 |
@@ -605,7 +604,6 @@ erDiagram
 
 ### 내 스터디 목록
 
-- 명부 `PAUSED`를 이 화면에서 참여중·참여 종료·숨김 중 어디로 둘지
 - 운영 사유 참여 중단을 `WITHDRAWN`과 같은 값으로 둘지
 - 스터디가 모이는 권역(한국/미국/동시) 필드. ERD에는 회원 `REGION_GROUP`만 있음
 - ~~회차 번호. ERD 미확정~~ → 저장하지 않고 `SCHEDULED_AT` 순서로 센다 (2026-10-02, [회차 스펙](../../../specs/study-meeting/spec.md))

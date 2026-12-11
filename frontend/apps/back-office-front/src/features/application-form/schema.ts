@@ -7,6 +7,9 @@ import type { ApiQuestion, ApplicationFormResponse } from '@/features/applicatio
 const singleLine = (value: string) => value.replace(/[\r\n\t]/g, ' ').trim();
 const shortText = z.string().transform(singleLine).pipe(z.string().max(200, '200자 이내로 입력해 주세요.'));
 
+/** 「출석부 표시」를 고를 수 있는 질문 수 — 서버와 같다 (specs/club-cohort) */
+export const MAX_ROSTER_QUESTIONS = 2;
+
 export const applicationFormSchema = z.object({
   title: shortText,
   description: z.string().max(5000, '5,000자 이내로 입력해 주세요.'),
@@ -25,6 +28,7 @@ export const applicationFormSchema = z.object({
           placeholder: shortText.optional(),
           options: z.array(shortText).optional(),
           allowOther: z.boolean().optional(),
+          showInRoster: z.boolean().optional(),
         })
         .superRefine((question, ctx) => {
           if (
@@ -42,6 +46,12 @@ export const applicationFormSchema = z.object({
           ctx.addIssue({ code: 'custom', path: [index, 'id'], message: '질문 ID가 중복되었습니다.' });
         ids.add(question.id);
       });
+      // 서버와 같은 규칙 — 「출석부 표시」는 질문 2개까지 (StudyApplicationFormService)
+      if (questions.filter((question) => question.showInRoster).length > MAX_ROSTER_QUESTIONS)
+        ctx.addIssue({
+          code: 'custom',
+          message: `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다.`,
+        });
     }),
 });
 
@@ -61,6 +71,7 @@ export function toFormValues(
       placeholder: question.placeholder ?? undefined,
       options: question.options ?? undefined,
       allowOther: question.allowOther ?? undefined,
+      showInRoster: question.showInRoster ?? undefined,
     })),
   };
 }
@@ -78,6 +89,7 @@ export function toPayload(values: ApplicationFormValues) {
       placeholder: needsOptions(question.type) ? undefined : question.placeholder,
       options: needsOptions(question.type) ? question.options : undefined,
       allowOther: allowsOther(question.type) ? question.allowOther : undefined,
+      showInRoster: question.showInRoster ? true : undefined,
     })),
   };
 }

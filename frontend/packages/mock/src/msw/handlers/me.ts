@@ -3,6 +3,7 @@ import { HttpResponse } from 'msw';
 
 import { clubRoster, isClubStudy } from './club-roster';
 import { CAPTAIN_STUDY_IDS } from './meetings';
+import { isoEnd } from '../data';
 import { studies } from '../../data';
 import { getStudyCrew } from '../../data/crew';
 import { currentUserName, mockClient, type MockResolveContext } from '../utils';
@@ -181,7 +182,8 @@ export const meStudiesHandlers = mockClient.createHandlerGroup('/api/me', [
                 category: CATEGORY_KEY[study.category ?? ''] ?? 'OTHER',
                 studyKind: study.kind === 'club' ? 'CLUB' : 'STUDY',
                 startAt: study.startAt ?? null,
-                endAt: study.date ? `${study.date}T23:59:59Z` : null,
+                // 실제 API 처럼 시드 날짜를 마지막 진행일로 보고 그다음 날 0시(서울)에 끝난다
+                endAt: isoEnd(study.date),
                 relation,
                 participantStatus: participantStatusOf(relation),
                 participantRole: LEADER_IDS.has(study.study_id) ? 'LEADER' : 'MEMBER',

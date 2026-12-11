@@ -209,10 +209,10 @@ class AccountDiscordLinkIntegrationTest {
     }
 
     @Test
-    @DisplayName("해제 409 - 휴식(PAUSED) 중인 스터디도 참여 중이라 DISCORD_UNLINK_BLOCKED, 연동은 그대로")
+    @DisplayName("해제 409 - 참여 중인 스터디가 있으면 DISCORD_UNLINK_BLOCKED, 연동은 그대로")
     void blocksUnlinkWhileParticipating() {
         Account account = seedLinkedAccount();
-        seedParticipant(account, ParticipantStatus.PAUSED);
+        seedParticipant(account, ParticipantStatus.ACTIVE);
 
         ResponseEntity<Map> res = delete(account);
 

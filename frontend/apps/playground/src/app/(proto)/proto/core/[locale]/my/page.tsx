@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 
+import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { useDiscordLink } from '@core/components/useDiscordLink';
 import { getUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
@@ -180,6 +181,7 @@ export default function MyPage() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
+      {ready && user && <NotificationReadReceipt target='/my' />}
       <h1 className='type-headline-lg'>마이페이지</h1>
 
       <ScreenSpecRegistrar spec={SPEC} />

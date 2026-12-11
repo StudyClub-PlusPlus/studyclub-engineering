@@ -472,14 +472,14 @@ class AdminStudyQueryIntegrationTest {
 
     private void group(long id, long studyId) {
         jdbc.update(
-                "INSERT INTO STUDY_GROUP (ID,STUDY_ID,NAME,CREATED_AT,UPDATED_AT) VALUES (?,?,'1반',?,?)",
+                "INSERT INTO STUDY_GROUP (ID,STUDY_ID,NAME,GROUP_TYPE,CREATED_AT,UPDATED_AT) VALUES (?,?,'1반','REGULAR',?,?)",
                 id,
                 studyId,
                 Timestamp.from(AS_OF),
                 Timestamp.from(AS_OF));
     }
 
-    /** status: ACTIVE | WITHDRAWN | PAUSED — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
+    /** status: ACTIVE | WITHDRAWN — ACCOUNT_ID 는 id 를 그대로 써서 같은 그룹 내 충돌 방지 */
     private void participant(long id, long studyId, long groupId, String status) {
         jdbc.update(
                 "INSERT INTO STUDY_PARTICIPANT"

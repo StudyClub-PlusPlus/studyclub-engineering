@@ -66,7 +66,7 @@ function participants() {
         availableDays: ['mon'],
         groupId: 1,
         participantRole: 'LEADER',
-        status: 'PAUSED',
+        status: 'ACTIVE',
         captain: false,
         joinedAt: '2026-10-01T00:00:00Z',
       },
@@ -241,7 +241,7 @@ test('참여 가능 시간: 칸을 골라 그 시각에 되는 크루만 남기�
   await expect(board.locator('h2').getByText('2명', { exact: true })).toBeVisible();
 
   const table = page.getByRole('table');
-  const daysCell = (nickname: string) => table.getByRole('row').filter({ hasText: nickname }).getByRole('cell').nth(5);
+  const daysCell = (nickname: string) => table.getByRole('row').filter({ hasText: nickname }).getByRole('cell').nth(4);
   await expect(table.getByRole('columnheader', { name: '참여 가능 요일' })).toBeVisible();
   await expect(daysCell('김크루')).toHaveText('월 · 목');
   await expect(daysCell('이네비')).toHaveText('월');
