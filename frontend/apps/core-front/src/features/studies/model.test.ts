@@ -100,7 +100,49 @@ describe('시간대', () => {
       driveUrl: null,
       programTitle: '테스트 프로그램',
       discordLinked: false,
+      kickoffAt: null,
+      kickoffAtFormatted: null,
     };
     expect(toStudyFromDetail(detail).recruitmentTimeZoneLabel).toBe('미국 · LA');
+    expect(toStudyFromDetail(detail).kickoffLabel).toBeUndefined();
+  });
+
+  it('킥오프는 서버가 포맷한 값을 그대로 라벨로 싣는다', () => {
+    const detail = {
+      id: 7,
+      programId: 3,
+      title: '데일리 리트코드',
+      oneLineSummary: '매일 알고리즘 문제 풀이',
+      description: null,
+      category: 'ALGORITHM',
+      studyKind: 'STUDY' as const,
+      thumbnailUrl: null,
+      status: 'OPEN' as const,
+      recruitStatus: 'RECRUITING' as const,
+      curriculum: null,
+      capacity: 30,
+      recruitDeadlineAt: null,
+      schedule: null,
+      recruitmentTimeZones: { mode: 'unset' as const, zones: [] },
+      recruitmentTimeZoneLabel: '',
+      canApply: false,
+      recruitDeadlineFormatted: null,
+      startAtFormatted: null,
+      startAt: null,
+      endAt: null,
+      discordChannelUrl: null,
+      driveUrl: null,
+      programTitle: '테스트 프로그램',
+      discordLinked: false,
+      kickoffAt: '2026-12-20T11:00:00Z',
+      kickoffAtFormatted: {
+        displayTimeZone: 'Asia/Seoul',
+        localDate: '2026-12-20',
+        localTime: '20:00',
+        abbreviation: 'KST',
+        offsetLabel: 'UTC+09:00',
+      },
+    };
+    expect(toStudyFromDetail(detail).kickoffLabel).toBe('2026-12-20 20:00 KST');
   });
 });

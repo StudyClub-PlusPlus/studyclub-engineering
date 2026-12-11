@@ -292,17 +292,6 @@ export function StudyForm({
         )}
       </div>
 
-      {value.kind === 'study' && (
-        <DatePicker
-          label='킥오프 일시'
-          required
-          value={value.kickoffAt}
-          onChange={(v) => set('kickoffAt', v)}
-          error={errors.kickoffAt}
-          helper='킥오프 반 회차가 이 날로 만들어집니다'
-        />
-      )}
-
       <div data-anno='2'>
         <Input
           label='제목'
@@ -412,6 +401,18 @@ export function StudyForm({
             helper='모임이 실제로 시작하는 날. 미정이면 비워 둡니다'
           />
         </div>
+
+        {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다. 진행 시작일 옆에 둔다 */}
+        {value.kind === 'study' && (
+          <DatePicker
+            label='킥오프 일시'
+            required
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+            helper='킥오프 반 회차가 이 날로 만들어집니다'
+          />
+        )}
       </div>
 
       <div data-anno='14'>

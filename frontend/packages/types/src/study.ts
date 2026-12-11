@@ -74,6 +74,8 @@ export type Study = {
   deadlineDays?: number | null;
   deadlineReadAt?: number;
   startLocalDate?: string;
+  /** 킥오프 일시 — 서버가 표시 시간대로 포맷한 「날짜 시각 약칭」. 상세에만 있다 */
+  kickoffLabel?: string;
   displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };
