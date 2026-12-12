@@ -187,7 +187,8 @@ export function AttendanceTabContent({
   const zone = useDisplayTimeZone();
 
   // attendance API 와 meetings API 가 서로 다른 meeting ID를 쓸 수 있으므로,
-  // 셀 조회 키(id)는 attendance API 기준으로 맞추고, 회차 번호·킥오프는 scheduledAt 으로 매칭한다.
+  // 셀 조회 키(id)는 attendance API 기준으로 맞추고, 회차 번호는 scheduledAt 으로 매칭한다.
+  // 킥오프는 출석 API 의 type 으로 판정한다 — 시각이 같은 회차를 킥오프로 잘못 보지 않게. type 이 없는 옛 응답만 매칭으로 본다
   const meetings: Meeting[] = (attendanceData?.meetings ?? [])
     .slice()
     .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
@@ -198,7 +199,7 @@ export function AttendanceTabContent({
         scheduleId: mm ? String(mm.id) : undefined,
         no: mm?.number ?? 0,
         scheduledAt: am.scheduledAt,
-        kickoff: mm?.type === 'KICKOFF' || mm?.number === 0,
+        kickoff: am.type ? am.type === 'KICKOFF' : mm?.type === 'KICKOFF' || mm?.number === 0,
       };
     });
 

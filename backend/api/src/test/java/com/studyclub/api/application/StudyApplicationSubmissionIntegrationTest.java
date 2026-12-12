@@ -365,6 +365,34 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 킥오프 반에는 신청자를 넣지 않는다 — 일반 반이 없으면 기본반을 만들어 넣는다")
+    void skipsKickoffGroupWhenJoining() {
+        // 킥오프 반이 ID 가 가장 작은 반이 되게 한다
+        jdbcTemplate.update("UPDATE STUDY_GROUP SET GROUP_TYPE = 'KICKOFF' WHERE ID = ?", GROUP_ID);
+
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long joinedGroupId =
+                jdbcTemplate.queryForObject(
+                        "SELECT STUDY_GROUP_ID FROM STUDY_PARTICIPANT WHERE STUDY_ID = ? AND ACCOUNT_ID = ?",
+                        Long.class,
+                        STUDY_ID,
+                        LINKED_ACCOUNT_ID);
+        assertThat(joinedGroupId).isNotEqualTo(GROUP_ID);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT GROUP_TYPE FROM STUDY_GROUP WHERE ID = ?",
+                                String.class,
+                                joinedGroupId))
+                .isEqualTo("REGULAR");
+    }
+
+    @Test
     @DisplayName("성공 - 반이 없는 옛 스터디는 첫 신청 때 기본반을 만들어 넣는다")
     void createsDefaultGroupForStudyWithoutGroup() {
         jdbcTemplate.update("DELETE FROM STUDY_GROUP WHERE STUDY_ID = ?", STUDY_ID);

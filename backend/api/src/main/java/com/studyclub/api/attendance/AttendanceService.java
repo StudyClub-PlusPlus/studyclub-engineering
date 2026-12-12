@@ -13,6 +13,7 @@ import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
@@ -107,21 +108,37 @@ public class AttendanceService {
                         : allParticipants.stream()
                                 .filter(p -> DEFAULT_ROSTER_STATUSES.contains(p.getStatus()))
                                 .toList();
+        // 율(rate) · 회차 수는 이 반의 회차로만 센다 — 킥오프는 출석률에서 뺀다 (study-meeting 스펙 결정 11)
         List<StudyMeeting> allMeetings =
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(studyGroupId);
+        // 출석부 칸은 킥오프를 맨 앞에 더한다 — 크루는 킥오프 반에 없으므로 이 반 출석부에서 킥오프 출석을 보고 적는다.
+        // 킥오프는 킥오프 반의 SCHEDULED_AT 순 첫 회차 (회차 목록 API 와 같은 기준)
+        List<StudyMeeting> rosterMeetings = new ArrayList<>();
+        if (!group.isKickoff()) {
+            studyGroupRepository
+                    .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                    .flatMap(
+                            kg ->
+                                    studyMeetingRepository
+                                            .findByStudyGroupIdOrderByScheduledAt(kg.getId())
+                                            .stream()
+                                            .findFirst())
+                    .ifPresent(rosterMeetings::add);
+        }
+        rosterMeetings.addAll(allMeetings);
 
         // meetingId가 주어지면 검증 후 응답 범위를 좁힌다; 율(rate) 계산은 항상 그룹 전체 기준
         List<StudyMeeting> meetings;
         if (meetingId != null) {
-            meetings = allMeetings.stream().filter(m -> meetingId.equals(m.getId())).toList();
+            meetings = rosterMeetings.stream().filter(m -> meetingId.equals(m.getId())).toList();
             if (meetings.isEmpty()) {
                 throw new BusinessException(ErrorCode.NOT_FOUND);
             }
         } else {
-            meetings = allMeetings;
+            meetings = rosterMeetings;
         }
 
-        List<Long> meetingIds = allMeetings.stream().map(StudyMeeting::getId).toList();
+        List<Long> meetingIds = rosterMeetings.stream().map(StudyMeeting::getId).toList();
         List<StudyAttendance> allAttendances =
                 meetingIds.isEmpty()
                         ? List.of()
@@ -219,7 +236,12 @@ public class AttendanceService {
                                                                                 group
                                                                                         .getTimezone()))
                                                                 .toLocalDate()
-                                                        : null))
+                                                        : null,
+                                                group.isKickoff()
+                                                                || !studyGroupId.equals(
+                                                                        m.getStudyGroupId())
+                                                        ? "KICKOFF"
+                                                        : "REGULAR"))
                         .toList();
 
         return new AttendanceResponse(
