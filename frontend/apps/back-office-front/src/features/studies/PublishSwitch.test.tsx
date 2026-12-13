@@ -81,7 +81,7 @@ describe('상세 머리 「사이트 공개」 스위치', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('개설(OPEN) → 켜져 있고, 끄면 비공개 확인 후 unpublish', async () => {
+  it('시작 전(OPEN) → 켜져 있고, 끄면 비공개 확인 후 unpublish', async () => {
     const fetchMock = mockApi(1);
     renderWithClient(<PublishSwitch detail={detail({ status: 'OPEN' })} />);
 

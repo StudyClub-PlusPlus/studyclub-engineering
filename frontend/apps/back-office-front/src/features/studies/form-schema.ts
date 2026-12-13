@@ -255,9 +255,6 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
     if (f.programMode === 'new' && f.kind === 'STUDY' && !f.kickoffAt) e.kickoffAt = '킥오프 일시를 입력하세요.';
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
-    if (f.deadline && f.startAt && f.startAt < f.deadline) {
-      e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';
-    }
     const endChanged = f.endAt !== initial.endAt;
     if ((endChanged || f.startAt !== initial.startAt) && f.startAt && f.endAt && f.endAt < f.startAt) {
       e[endChanged ? 'endAt' : 'startAt'] ??= '진행 종료일은 진행 시작일보다 빠를 수 없어요.';

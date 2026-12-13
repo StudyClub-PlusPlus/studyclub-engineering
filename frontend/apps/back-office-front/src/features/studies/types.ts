@@ -23,6 +23,8 @@ export type ApiStudyDetail = {
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   /** `status != OPEN` 이면 null — 모집 상태가 "없는" 것이지 마감이 아니다. */
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
+  /** 사이트 목록과 같은 단계. 작성 중이면 null. 진행 중의 추가 모집은 `recruitStatus` 가 말한다 */
+  phase?: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
   curriculum: string | null;
   capacity: number | null;
   schedule: string | null;
@@ -111,14 +113,6 @@ export type StudyUpdatePayload = {
   thumbnailFileId?: number | null;
   /** STUDY 종류의 킥오프 일시 변경. UTC ISO 8601. null 은 거절된다 — 보내지 않으면 그대로 둔다. */
   kickoffAt?: string;
-};
-
-export const STATUS_LABEL: Record<ApiStudyDetail['status'], string> = {
-  DRAFT: '비공개',
-  OPEN: '모집',
-  ONGOING: '진행중',
-  ENDED: '종료',
-  CLOSED: '운영 종료',
 };
 
 /** 백엔드 enum 순서를 그대로 쓴다 — 사용자 사이트 필터와 순서가 어긋나면 같은 화면을 다르게 읽게 된다. */

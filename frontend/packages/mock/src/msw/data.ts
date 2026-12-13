@@ -16,7 +16,7 @@ export type ApiStudy = {
   recruitmentTimeZones: NonNullable<Study['recruitmentTimeZones']>;
   recruitmentTimeZoneLabel: string;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
-  phase: 'RECRUITING' | 'ONGOING' | 'CLOSED';
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
   capacity: number | null;
   currentApplicants: number;
@@ -37,6 +37,7 @@ export type ApiStudyDetail = {
   thumbnailUrl: string | null;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
   curriculum: string | null;
   capacity: number | null;
   recruitDeadlineAt: string | null;
@@ -105,8 +106,16 @@ export function isoEnd(date?: string): string | null {
 
 function toPhase(status: Study['status']): ApiStudy['phase'] {
   if (status === 'recruiting') return 'RECRUITING';
+  if (status === 'upcoming') return 'UPCOMING';
   if (status === 'ongoing') return 'ONGOING';
   return 'CLOSED';
+}
+
+/** 모집 마감 — 진행 중 시드는 `canApply: true` 로 추가 모집을 표시한 것만 열려 있다. 시작 예정은 늘 마감이다. */
+function isRecruitClosed(s: Study): boolean {
+  if (s.status === 'closed' || s.status === 'upcoming') return true;
+  if (s.status === 'ongoing' && s.canApply !== true) return true;
+  return s.recruitment?.status === 'closed';
 }
 
 /** `Study.isEnded` 와 같은 판정 — 작성 중은 종료일이 지나도 끝나지 않는다. */
@@ -139,8 +148,7 @@ function closeBlockedReason(s: Study, status: ApiStudyDetail['status']): ApiStud
 }
 
 export function studyToApiStudy(s: Study): ApiStudy {
-  const recruitClosed =
-    s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   return {
     studyId: s.study_id,
     title: s.title.ko,
@@ -164,7 +172,7 @@ export function studyToApiStudy(s: Study): ApiStudy {
 }
 
 export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
-  const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   const endAt = isoEnd(s.date);
   const status = toStudyStatus(s);
   const blocked = closeBlockedReason(s, status);
@@ -180,6 +188,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       thumbnailUrl: s.image ?? null,
       status,
       recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
+      phase: toPhase(s.status),
       curriculum: null,
       capacity: s.seats?.total ?? null,
       recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
