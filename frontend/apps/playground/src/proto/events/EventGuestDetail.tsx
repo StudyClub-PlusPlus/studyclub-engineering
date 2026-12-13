@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
-import { getUser } from '@core/lib/auth';
+import { canUseMemberFeatures, currentMemberEntry, getUser } from '@core/lib/auth';
 import { googleEventUrl } from '@core/lib/calendar';
 import { PAGE, DETAIL_GRID, DETAIL_ASIDE } from '@core/lib/layout';
 import { getDisplayName } from '@core/lib/me';
@@ -35,6 +36,8 @@ import { SPECS } from '@/app/(proto)/proto/core/[locale]/events/_application/spe
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 
 export function EventGuestDetail({ id, locale }: { id: string; locale: Locale }) {
+  const router = useRouter();
+  const [memberReady, setMemberReady] = useState(false);
   const { state, now, dispatch } = useEventWorkspace();
   const displayTimeZone = useDisplayTimeZone();
   const [open, setOpen] = useState(false);
@@ -51,7 +54,8 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const currentQuestions = state?.events.find((item) => item.id === id)?.questions;
   useEffect(() => {
     const user = getUser();
-    if (!user) return;
+    if (!canUseMemberFeatures(user)) return;
+    setMemberReady(true);
     setApplicant({
       ...SELF,
       name: getDisplayName() ?? user.nickname ?? SELF.name,
@@ -78,7 +82,7 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const event = state.events.find((item) => item.id === id);
   if (!event || !isEventPublic(event))
     return <NotificationUnavailable kind='event' locale={locale} />;
-  const registration = latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id);
+  const registration = memberReady ? latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id) : undefined;
   const status = eventStatus(state, event, now);
   const confirmed = registration?.status === 'CONFIRMED' && event.status !== 'CANCELLED';
   const onlineJoinUrl =
@@ -97,6 +101,11 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const currentZone = displayTimeZone;
   const canApply = status === '모집 중' && (!registration || registration.status === 'CANCELLED');
   function startApplication() {
+    const entry = currentMemberEntry(locale);
+    if (entry) {
+      router.push(entry);
+      return;
+    }
     setChannel(channels(event!).find((mode) => seatInfo(state!, event!, mode).remaining > 0) ?? channels(event!)[0]!);
     setAnswers({});
     setFormQuestions(event!.questions);

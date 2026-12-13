@@ -6,17 +6,13 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
-import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
-import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
+import { DiscordProfileNotice, JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
+import { clearSession, getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import {
   getTimeZone,
   resetMemberData,
-  setCity,
-  setCountryCode,
-  setJobTitle,
   setMarketing,
-  setRealName,
   setTimeZone,
 } from '@core/lib/me';
 import { checkNicknameAvailability } from '@core/lib/nickname-availability';
@@ -32,7 +28,7 @@ import {
   type OnboardingRequest,
   type OnboardingScenario,
 } from '@core/lib/onboarding';
-import { countryCodeForTimeZone, jobError, realNameError, resolveJobCode } from '@core/lib/profile-fields';
+import { countryCodeForTimeZone, findCountry, jobError, realNameError, regionError, resolveJobCode, splitStoredJob } from '@core/lib/profile-fields';
 import { Button, Input, TimeZoneField } from '@studyclub/ui';
 import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 
@@ -148,15 +144,22 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
   const router = useRouter();
   const current = getUser();
   const nickname = current?.nickname || (ko ? '해솔' : 'Journey');
-  const [realName, setRealNameValue] = useState('');
-  const [jobSelection, setJobSelection] = useState('');
-  const [jobCustom, setJobCustom] = useState('');
-  // 기존 회원은 저장된 시간대에서 국가만 미리 채우고, 도시는 오선택 방지를 위해 직접 고르게 한다.
+  // 직접 연 예시 화면은 빈 양식으로 시작하고, 실제 보충 입력에서는 이미 저장한 값을 유지한다.
+  const saved = needsProfileBackfill(current) ? current : null;
+  const job = splitStoredJob(saved?.jobTitle);
+  const [realName, setRealNameValue] = useState(saved?.realName ?? '');
+  const [jobSelection, setJobSelection] = useState(job.selection);
+  const [jobCustom, setJobCustom] = useState(job.custom);
   const [countryCode, setCountryCodeValue] = useState(
-    () => countryCodeForTimeZone(current?.timeZone ?? getTimeZone()),
+    () => findCountry(saved?.countryCode)?.code ?? countryCodeForTimeZone(current?.timeZone ?? getTimeZone()),
   );
-  const [city, setCityValue] = useState('');
+  const [city, setCityValue] = useState(() => {
+    const stored = saved?.city ?? '';
+    return regionError(countryCode, stored, locale) ? '' : stored;
+  });
   const [touched, setTouched] = useState(false);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [jobTouched, setJobTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -169,12 +172,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
 
   const nameErr = realNameError(realName, locale);
   const roleErr = jobError(jobSelection, jobCustom, locale);
-  const regionErr =
-    !countryCode || !city
-      ? ko
-        ? '국가와 도시를 선택해 주세요'
-        : 'Select both country and city.'
-      : undefined;
+  const regionErr = regionError(countryCode, city, locale);
   const valid = !nameErr && !roleErr && !regionErr;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -186,10 +184,6 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
     const jobCode = resolveJobCode(jobSelection, jobCustom);
     timer.current = setTimeout(() => {
       setPending(false);
-      setRealName(trimmedName);
-      setJobTitle(jobCode);
-      setCountryCode(countryCode);
-      setCity(city);
       const base = getUser() ?? {
         id: -1001,
         email: 'crew@example.com',
@@ -201,6 +195,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
       };
       setUser({
         ...base,
+        onboardingCompletedAt: base.onboardingCompletedAt ?? new Date().toISOString(),
         realName: trimmedName,
         jobTitle: jobCode,
         countryCode,
@@ -236,10 +231,10 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             id='backfill-real-name'
             value={realName}
             onChange={setRealNameValue}
-            onBlur={() => setTouched(true)}
+            onBlur={() => setNameTouched(true)}
             locale={locale}
             disabled={pending}
-            error={touched ? nameErr : undefined}
+            error={touched || nameTouched ? nameErr : undefined}
           />
 
           <JobField
@@ -248,10 +243,10 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             custom={jobCustom}
             onSelectionChange={setJobSelection}
             onCustomChange={setJobCustom}
-            onBlur={() => setTouched(true)}
+            onBlur={() => setJobTouched(true)}
             locale={locale}
             disabled={pending}
-            error={touched ? roleErr : undefined}
+            error={touched || jobTouched || jobCustom ? roleErr : undefined}
           />
 
           <RegionField
@@ -264,6 +259,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             disabled={pending}
             error={touched ? regionErr : undefined}
           />
+          <DiscordProfileNotice locale={locale} />
         </fieldset>
 
         <div className='mt-7' data-anno='3'>
@@ -277,6 +273,18 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
           >
             {pending ? (ko ? '저장 중…' : 'Saving…') : ko ? '입력 완료' : 'Complete'}
           </Button>
+          <Button
+            type='button'
+            variant='tertiary'
+            className='mt-2 w-full'
+            disabled={pending}
+            onClick={() => {
+              clearSession();
+              router.replace(`/proto/core/${locale}/login`);
+            }}
+          >
+            {ko ? '로그아웃' : 'Log out'}
+          </Button>
         </div>
       </form>
     </>
@@ -288,6 +296,9 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
   const router = useRouter();
   const [draft, setDraft] = useState<OnboardingRequest>(() => initialDraft(scenario));
   const [touched, setTouched] = useState(['empty', 'nickname'].includes(scenario));
+  const [nameTouched, setNameTouched] = useState(false);
+  const [jobTouched, setJobTouched] = useState(false);
+  const [nicknameTouched, setNicknameTouched] = useState(false);
   const [composing, setComposing] = useState(false);
   const [problem, setProblem] = useState<'server' | 'expired' | null>(
     scenario === 'server' ? 'server' : scenario === 'expired' ? 'expired' : null,
@@ -343,13 +354,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
 
   const nameErr = realNameError(draft.realName, locale);
   const roleErr = jobError(draft.jobSelection, draft.jobCustom, locale);
-  const regionErr =
-    !draft.countryCode || !draft.city
-      ? ko
-        ? '국가와 도시를 선택해 주세요'
-        : 'Select both country and city.'
-      : undefined;
-
+  const regionErr = regionError(draft.countryCode, draft.city, locale);
   const valid =
     !nameErr &&
     !nicknameError(draft.nickname, locale) &&
@@ -360,7 +365,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
     requiredAgreed;
 
   const nickLine: { text: string; tone: 'muted' | 'error' | 'ok' } | null = !trimmedNick
-    ? touched
+    ? touched || nicknameTouched
       ? { text: ko ? '닉네임을 입력해 주세요' : 'Enter a nickname.', tone: 'error' }
       : null
     : nickFormatError
@@ -422,10 +427,6 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
       const trimmedRealName = draft.realName.trim();
       const jobCode = resolveJobCode(draft.jobSelection, draft.jobCustom);
       resetMemberData();
-      setRealName(trimmedRealName);
-      setJobTitle(jobCode);
-      setCountryCode(draft.countryCode);
-      setCity(draft.city);
       setTimeZone(draft.timeZone, 'crew@example.com');
       setMarketing(draft.marketingAgreed);
       setUser({
@@ -496,10 +497,10 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           annotation='2'
           value={draft.realName}
           onChange={(value) => update('realName', value)}
-          onBlur={() => setTouched(true)}
+          onBlur={() => setNameTouched(true)}
           locale={locale}
           disabled={disabled}
-          error={touched ? nameErr : undefined}
+          error={touched || nameTouched ? nameErr : undefined}
         />
 
         <div data-anno='3'>
@@ -512,7 +513,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
             placeholder={ko ? '닉네임을 입력해 주세요' : 'Choose a nickname'}
             value={draft.nickname}
             onChange={(event) => update('nickname', event.target.value)}
-            onBlur={() => setTouched(true)}
+            onBlur={() => setNicknameTouched(true)}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
             aria-invalid={nickLine?.tone === 'error'}
@@ -541,10 +542,10 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           custom={draft.jobCustom}
           onSelectionChange={(value) => update('jobSelection', value)}
           onCustomChange={(value) => update('jobCustom', value)}
-          onBlur={() => setTouched(true)}
+          onBlur={() => setJobTouched(true)}
           locale={locale}
           disabled={disabled}
-          error={touched ? roleErr : undefined}
+          error={touched || jobTouched || draft.jobCustom ? roleErr : undefined}
         />
 
         <RegionField
@@ -575,6 +576,8 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
               : undefined
           }
         />
+
+        <DiscordProfileNotice locale={locale} />
 
         <section className='border-t border-border pt-6' data-anno='7'>
           <h2 className='mb-4 type-title-md'>{ko ? '약관 동의' : 'Terms and agreements'}</h2>

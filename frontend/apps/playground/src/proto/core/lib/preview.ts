@@ -1,7 +1,8 @@
 'use client';
 
 import { getUser, setUser, type SessionUser } from '@core/lib/auth';
-import { seedDemoData } from '@core/lib/me';
+import { getTimeZone, seedDemoData } from '@core/lib/me';
+import { defaultLocationForTimeZone } from '@core/lib/profile-fields';
 
 /**
  * 프로토타입 미리보기 세션 — **로컬 개발 서버에서만** 쓰인다.
@@ -23,6 +24,7 @@ const PREVIEW_ID = 0;
 
 export const PREVIEW_USER: SessionUser = {
   id: PREVIEW_ID,
+  onboardingCompletedAt: '2026-09-01T00:00:00Z',
   email: 'gildongHong@example.com',
   nickname: '홍길동',
   realName: '서준호',
@@ -37,30 +39,23 @@ export function isPreview(user: SessionUser | null): boolean {
   return user?.id === PREVIEW_ID;
 }
 
-/**
- * 저장된 미리보기 세션을 현재 정의로 맞춘다.
- * 예전에 열어본 브라우저에는 옛 이름이 남아 있어, 더미를 바꿔도 화면이 그대로다.
- */
+function previewUser(): SessionUser {
+  const timeZone = getTimeZone();
+  return { ...PREVIEW_USER, timeZone, ...defaultLocationForTimeZone(timeZone) };
+}
+
+/** 이전 버전의 미리보기 계정에만 누락된 기본값을 채운다. 직접 수정한 정보는 유지한다. */
 export function syncPreview(): SessionUser | null {
-  const u = getUser();
-  if (!isPreview(u)) return u;
-  if (
-    u!.nickname !== PREVIEW_USER.nickname ||
-    u!.email !== PREVIEW_USER.email ||
-    !u!.realName ||
-    !u!.jobTitle ||
-    !u!.countryCode ||
-    !u!.city
-  ) {
-    setUser(PREVIEW_USER);
-    return PREVIEW_USER;
-  }
-  return u;
+  const user = getUser();
+  if (!user || !isPreview(user) || user.onboardingCompletedAt) return user;
+  const updated = { ...previewUser(), ...user, onboardingCompletedAt: PREVIEW_USER.onboardingCompletedAt };
+  setUser(updated);
+  return updated;
 }
 
 /** 미리보기로 들어간다 — 세션을 넣고 더미를 채운다. */
 export function enterPreview() {
-  setUser(PREVIEW_USER);
+  setUser(previewUser());
   // 미들웨어가 존재 여부만 보는 게이트 쿠키. 서버가 발급하는 진짜 토큰이 아니다.
   document.cookie = 'sc_access_token=dev-preview; path=/';
   seedDemoData();

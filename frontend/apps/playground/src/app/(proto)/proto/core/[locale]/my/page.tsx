@@ -15,33 +15,24 @@ import { type Locale } from '@core/lib/content';
 import { hasDiscordParticipation } from '@core/lib/discord-preview';
 import { PAGE } from '@core/lib/layout';
 import {
-  getCity,
-  getCountryCode,
   getDiscord,
   getDisplayName,
-  getJobTitle,
   getMarketing,
-  getRealName,
   getTimeZone,
-  seedDemoData,
-  setCity,
-  setCountryCode,
   setDiscord,
   setDisplayName,
-  setJobTitle,
   setMarketing,
-  setRealName,
   setTimeZone,
   type DiscordLink,
 } from '@core/lib/me';
 import { checkNicknameAvailability, normalizeNickname } from '@core/lib/nickname-availability';
 import { isOnboardingTimeZone, nicknameError, snapToOnboardingZone } from '@core/lib/onboarding';
-import { IS_DEV, syncPreview } from '@core/lib/preview';
 import {
   formatRegionDisplay,
   jobDisplayLabel,
   jobError,
   realNameError,
+  regionError,
   resolveJobCode,
   splitStoredJob,
 } from '@core/lib/profile-fields';
@@ -69,10 +60,10 @@ export default function MyPage() {
 
   const [timeZone, setTimeZoneState] = useState('Asia/Seoul');
   const [name, setName] = useState('');
-  const [realName, setRealNameState] = useState('');
-  const [jobTitle, setJobTitleState] = useState('');
-  const [countryCode, setCountryCodeState] = useState('');
-  const [city, setCityState] = useState('');
+  const realName = user?.realName ?? '';
+  const jobTitle = user?.jobTitle ?? '';
+  const countryCode = user?.countryCode ?? '';
+  const city = user?.city ?? '';
   const [discord, setDiscordState] = useState<DiscordLink>(null);
   const [disconnectBlocked, setDisconnectBlocked] = useState(false);
   const { linking, error: discordError, connect } = useDiscordLink(locale);
@@ -92,9 +83,7 @@ export default function MyPage() {
   const [nickStatus, setNickStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
 
   useEffect(() => {
-    // 로컬 미리보기에서는 세션 정의를 맞추고 더미를 채운다(버전이 같으면 아무것도 하지 않는다)
-    if (IS_DEV) seedDemoData();
-    const u = IS_DEV ? syncPreview() : getUser();
+    const u = getUser();
     if (!u) {
       router.replace(`/proto/core/${locale}/login?next=/proto/core/${locale}/my`);
       return;
@@ -102,10 +91,6 @@ export default function MyPage() {
     setUser(u);
     const currentZone = getTimeZone();
     setName(getDisplayName() ?? u.nickname ?? u.email);
-    setRealNameState(getRealName() ?? u.realName ?? '');
-    setJobTitleState(getJobTitle() ?? u.jobTitle ?? '');
-    setCountryCodeState(getCountryCode() ?? u.countryCode ?? '');
-    setCityState(getCity() ?? u.city ?? '');
     setTimeZoneState(currentZone);
     setDiscordState(getDiscord());
     setMarketingState(getMarketing());
@@ -152,7 +137,7 @@ export default function MyPage() {
   const nameBlocked = !unchangedName && (Boolean(nameFormatError) || nickStatus === 'taken' || nickStatus === 'checking');
   const draftRealNameErr = realNameError(draftRealName, locale);
   const draftJobErr = jobError(draftJobSelection, draftJobCustom, locale);
-  const draftRegionErr = !draftCountryCode || !draftCity ? '국가와 도시를 선택해 주세요' : undefined;
+  const draftRegionErr = regionError(draftCountryCode, draftCity, locale);
   const profileBlocked =
     composing ||
     nameBlocked ||
@@ -198,22 +183,6 @@ export default function MyPage() {
     if (!unchangedName) {
       setName(trimmedName);
       setDisplayName(trimmedName);
-    }
-    if (nextRealName !== realName) {
-      setRealNameState(nextRealName);
-      setRealName(nextRealName);
-    }
-    if (nextJob !== jobTitle) {
-      setJobTitleState(nextJob);
-      setJobTitle(nextJob);
-    }
-    if (draftCountryCode !== countryCode) {
-      setCountryCodeState(draftCountryCode);
-      setCountryCode(draftCountryCode);
-    }
-    if (draftCity !== city) {
-      setCityState(draftCity);
-      setCity(draftCity);
     }
     if (draftZone !== timeZone) {
       setTimeZoneState(draftZone);

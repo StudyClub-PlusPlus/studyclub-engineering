@@ -9,7 +9,10 @@ const temp = await mkdtemp(path.join(tmpdir(), 'profile-fields-'));
 try {
   const output = path.join(temp, 'check.cjs');
   await build({
-    entryPoints: [path.join(root, 'src/proto/core/lib/profile-fields.test.ts')],
+    stdin: {
+      contents: "import './profile-fields.test'; import './member-access.test';",
+      resolveDir: path.join(root, 'src/proto/core/lib'),
+    },
     outfile: output,
     bundle: true,
     format: 'cjs',

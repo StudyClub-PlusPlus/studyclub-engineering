@@ -4,7 +4,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type MouseEvent } from 'react';
 
-import { getUser } from '@core/lib/auth';
+import { currentMemberEntry } from '@core/lib/auth';
 import type { Locale, Study } from '@core/lib/content';
 import { withoutApplyIntent } from '@core/lib/discord-preview';
 import { t } from '@core/lib/i18n';
@@ -50,25 +50,26 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('apply') !== '1') return;
-    const user = getUser();
-    if (!user || user.onboardingCompletedAt === null) return;
+    const entry = currentMemberEntry(locale);
+    if (entry) {
+      router.replace(entry);
+      return;
+    }
     router.replace(withoutApplyIntent(`${url.pathname}${url.search}${url.hash}`), { scroll: false });
     if (state === 'closed' || getApplication(study.id)) return;
     if (carriedFrom(study, getApplications().map((a) => a.studyId))) return;
     if (getDiscord()) setFormOpen(true);
     else setDiscordOpen(true);
-  }, [pathname, router, state, study]);
+  }, [locale, pathname, router, state, study]);
 
 
   function requestApply(ev: MouseEvent<HTMLButtonElement>) {
     ev.preventDefault();
     ev.stopPropagation();
     if (alreadyApplied) return;
-    const user = getUser();
-    const next = `${pathname}?apply=1`;
-    if (!user || user.onboardingCompletedAt === null) {
-      const entry = user ? 'onboarding' : 'login';
-      router.push(`/proto/core/${locale}/${entry}?next=${encodeURIComponent(next)}`);
+    const entry = currentMemberEntry(locale, ['apply', '1']);
+    if (entry) {
+      router.push(entry);
       return;
     }
     if (!getDiscord()) {

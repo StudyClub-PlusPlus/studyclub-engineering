@@ -13,35 +13,29 @@ import {
   jobDisplayLabel,
   jobError,
   realNameError,
+  regionError,
   resolveJobCode,
   splitStoredJob,
   suggestedTimeZoneForLocation,
 } from './profile-fields';
 
-test('global country catalog covers 200+ countries with StudyClub top countries first', () => {
+test('주요 국가와 커뮤니티에서 자주 선택하는 도시를 먼저 보여준다', () => {
   const countries = allCountries();
-  assert.ok(countries.length >= 200);
   assert.deepEqual(
     countries.slice(0, 6).map((c) => c.code),
     ['KR', 'US', 'CA', 'AU', 'GB', 'JP'],
   );
   assert.equal(countries[3]?.ko, '호주');
+  assert.equal(citiesForCountry('KR')[0]?.value, 'Seoul');
+  assert.equal(citiesForCountry('US')[0]?.value, 'San Jose');
+  assert.equal(findCity('US', '샌프란시스코')?.value, 'San Francisco');
+  assert.equal(regionError('US', 'San Francisco', 'en'), undefined);
+  assert.ok(regionError('CA', 'San Francisco', 'ko'));
+  assert.ok(regionError('US', 'SF', 'ko'));
+  assert.ok(regionError('CA', 'Mississauga', 'ko'));
 });
 
-test('city catalog prioritizes popular Discord cities and maps short codes & timezones', () => {
-  const kr = citiesForCountry('KR');
-  assert.equal(kr[0]?.value, 'Seoul');
-  assert.equal(kr[0]?.shortCode, '서울');
-
-  const us = citiesForCountry('US');
-  assert.equal(us[0]?.value, 'San Jose');
-  assert.equal(findCity('US', 'Los Angeles')?.shortCode, 'LA');
-  assert.equal(findCity('US', 'San Francisco')?.shortCode, 'SF');
-  assert.equal(findCity('US', 'New York')?.shortCode, 'NY');
-  assert.equal(findCity('US', 'Mountain View')?.shortCode, 'MV');
-  assert.equal(findCity('US', 'Atlanta')?.shortCode, 'ATL');
-
-  // Single-timezone country suggests immediately; multi-timezone waits for city
+test('단일 시간대는 국가 선택 시, 여러 시간대는 도시 선택 시 제안한다', () => {
   assert.equal(suggestedTimeZoneForLocation('KR'), 'Asia/Seoul');
   assert.equal(suggestedTimeZoneForLocation('JP'), 'Asia/Tokyo');
   assert.equal(suggestedTimeZoneForLocation('US'), null);
@@ -57,7 +51,7 @@ test('city catalog prioritizes popular Discord cities and maps short codes & tim
   assert.deepEqual(defaultLocationForTimeZone('Asia/Seoul'), { countryCode: 'KR', city: 'Seoul' });
 });
 
-test('real name and job validators enforce required, max 12 chars, and disallow slash', () => {
+test('이름과 직군의 필수값, 길이, 슬래시 금지를 확인한다', () => {
   assert.ok(realNameError('', 'ko'));
   assert.ok(realNameError('홍/길동', 'ko'));
   assert.ok(realNameError('일이삼사오육칠팔구십일이삼', 'ko'));
@@ -65,6 +59,7 @@ test('real name and job validators enforce required, max 12 chars, and disallow 
   assert.equal(realNameError('Junho Seo', 'en'), undefined);
 
   assert.ok(jobError('', '', 'ko'));
+  assert.ok(jobError('invalid', '', 'ko'));
   assert.equal(jobError('SWE', '', 'ko'), undefined);
   assert.ok(jobError(CUSTOM_JOB_VALUE, '', 'ko'));
   assert.ok(jobError(CUSTOM_JOB_VALUE, 'BE/AI', 'ko'));
@@ -72,7 +67,7 @@ test('real name and job validators enforce required, max 12 chars, and disallow 
   assert.equal(jobError(CUSTOM_JOB_VALUE, 'Founder', 'ko'), undefined);
 });
 
-test('job presets map full names to short codes cleanly', () => {
+test('직군 기본 항목은 코드로 저장하고 직접 입력은 원문을 유지한다', () => {
   assert.equal(JOB_PRESETS.length, 14);
   assert.equal(resolveJobCode('SWE', ''), 'SWE');
   assert.equal(resolveJobCode(CUSTOM_JOB_VALUE, ' Founder '), 'Founder');
@@ -84,4 +79,57 @@ test('job presets map full names to short codes cleanly', () => {
   assert.deepEqual(splitStoredJob('Researcher'), { selection: CUSTOM_JOB_VALUE, custom: 'Researcher' });
   assert.equal(formatRegionDisplay('KR', 'Seoul', 'ko'), '한국/서울');
   assert.equal(formatRegionDisplay('US', 'Seattle', 'ko'), '미국/시애틀');
+});
+
+test('직접 입력 직군은 앞뒤 공백을 뺀 10자까지 허용하고 이름은 12자를 유지한다', () => {
+  assert.equal(realNameError('Alexander Li', 'en'), undefined);
+  assert.equal(jobError(CUSTOM_JOB_VALUE, ' 1234567890 ', 'ko'), undefined);
+  assert.match(jobError(CUSTOM_JOB_VALUE, '12345678901', 'ko') ?? '', /10자/);
+  assert.match(jobError(CUSTOM_JOB_VALUE, 'Data Analyst', 'en') ?? '', /10 characters/);
+});
+
+test('247개 국가·지역마다 도시를 제공하고 폐지된 국가 코드를 쓰지 않는다', () => {
+  const countries = allCountries();
+  assert.equal(new Set(countries.map((c) => c.code)).size, 247);
+  for (const { code } of countries) {
+    const cities = citiesForCountry(code);
+    assert.ok(cities.length, code);
+    assert.equal(new Set(cities.map((c) => c.value)).size, cities.length);
+    for (const city of cities) {
+      assert.equal(findCity(code, city.value)?.value, city.value);
+      assert.ok(!city.value.includes('/'));
+      assert.doesNotThrow(() => new Intl.DateTimeFormat('en', { timeZone: city.timeZone }));
+    }
+  }
+  for (const code of ['DE', 'VN', 'RS', 'YE', 'VU', 'ZW', 'CW']) assert.ok(citiesForCountry(code).length, code);
+  for (const code of ['DD', 'VD', 'CS', 'YD', 'NH', 'RH', 'AN']) assert.equal(citiesForCountry(code).length, 0);
+});
+
+test('대표 도시와 기존 회원의 국가를 시간대 별칭 및 도시 표시 순서와 무관하게 찾는다', () => {
+  for (const [country, city, zone] of [
+    ['DE', 'Berlin', 'Europe/Berlin'],
+    ['CN', 'Shanghai', 'Asia/Shanghai'],
+    ['CN', 'Beijing', 'Asia/Shanghai'],
+    ['IE', 'Dublin', 'Europe/Dublin'],
+    ['GR', 'Athens', 'Europe/Athens'],
+    ['NZ', 'Wellington', 'Pacific/Auckland'],
+    ['FR', 'Lyon', 'Europe/Paris'],
+    ['IN', 'New Delhi', 'Asia/Kolkata'],
+    ['VN', 'Hanoi', 'Asia/Ho_Chi_Minh'],
+  ] as const) {
+    assert.equal(findCity(country, city)?.timeZone, zone, city);
+    assert.equal(countryCodeForTimeZone(zone), country, zone);
+  }
+  assert.equal(countryCodeForTimeZone('America/Indiana/Knox'), 'US');
+  assert.equal(countryCodeForTimeZone('Canada/Eastern'), 'CA');
+  assert.equal(countryCodeForTimeZone('Asia/Calcutta'), 'IN');
+  assert.equal(countryCodeForTimeZone('UTC'), '');
+  assert.equal(findCity('CA', 'Mississauga'), undefined);
+  assert.equal(findCity('CA', 'Burnaby'), undefined);
+  assert.equal(findCity('US', 'New Salem, North Dakota'), undefined);
+  assert.equal(findCity('US', 'Sunnyvale'), undefined);
+  assert.equal(countryCodeForTimeZone('Iceland'), 'IS');
+  assert.equal(countryCodeForTimeZone('Africa/Asmera'), 'ER');
+  assert.ok(citiesForCountry('CA').every((c) => !/미시사가|Mississauga|버나비|Burnaby/i.test(c.keywords)));
+  assert.equal(findCity('CA', 'Seattle'), undefined);
 });

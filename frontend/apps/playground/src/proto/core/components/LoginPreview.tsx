@@ -3,8 +3,9 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
+import { getUser, memberEntryPath, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
+import { setTimeZone } from '@core/lib/me';
 import { clearDrafts, LOGIN_SCENARIOS, returnPath, type LoginScenario } from '@core/lib/onboarding';
 import { Button } from '@studyclub/ui';
 import { AlertCircle } from 'lucide-react';
@@ -63,8 +64,8 @@ function LoginForm({
   );
   useEffect(() => {
     const current = getUser();
-    if (!forcedPreview && current?.onboardingCompletedAt && !needsProfileBackfill(current)) router.replace(next);
-  }, [forcedPreview, next, router]);
+    if (!forcedPreview && current) router.replace(memberEntryPath(current, locale, next) ?? next);
+  }, [forcedPreview, locale, next, router]);
 
   function startLogin() {
     if (busy.current) return;
@@ -76,7 +77,7 @@ function LoginForm({
       if (scenario !== 'returning') clearDrafts();
       const existing = scenario === 'existing';
       const backfill = scenario === 'backfill';
-      setUser({
+      const user = {
         id: -1001,
         email: 'crew@example.com',
         nickname: existing || backfill ? 'Journey' : null,
@@ -88,14 +89,10 @@ function LoginForm({
         role: 'MEMBER',
         timeZone: existing || backfill ? 'Asia/Seoul' : null,
         onboardingCompletedAt: existing || backfill ? '2026-09-01T00:00:00Z' : null,
-      });
-      router.replace(
-        existing
-          ? next
-          : backfill
-            ? `/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(next)}`
-            : `/proto/core/${locale}/onboarding?next=${encodeURIComponent(next)}`,
-      );
+      };
+      setUser(user);
+      if (user.timeZone) setTimeZone(user.timeZone);
+      router.replace(memberEntryPath(user, locale, next) ?? next);
     }, 700);
   }
 

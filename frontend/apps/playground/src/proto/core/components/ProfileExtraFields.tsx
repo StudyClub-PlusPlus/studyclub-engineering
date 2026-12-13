@@ -134,7 +134,8 @@ export function JobField({
         <Input
           id={`${id}-custom`}
           name='jobCustom'
-          aria-label={ko ? '직군 직접 입력' : 'Custom role'}
+          label={ko ? '직군 직접 입력' : 'Custom role'}
+          required
           disabled={disabled}
           placeholder={ko ? '직군을 직접 입력해 주세요' : 'Enter your role'}
           value={custom}
@@ -254,5 +255,15 @@ export function RegionField({
         </div>
       </FieldShell>
     </div>
+  );
+}
+
+export function DiscordProfileNotice({ locale }: { locale: Locale }) {
+  return (
+    <p className='break-keep rounded-control bg-surface-1 px-3 py-2.5 type-body-sm text-fg-secondary'>
+      {locale === 'ko'
+        ? '디스코드를 연동하면 이름, 직군, 도시가 스터디클럽 서버 별명에 사용돼 다른 서버 회원에게 보일 수 있어요.'
+        : 'When you connect Discord, other members of the StudyClub server may see your name, role, and city in your server nickname.'}
+    </p>
   );
 }

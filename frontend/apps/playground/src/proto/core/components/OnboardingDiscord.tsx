@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { getUser } from '@core/lib/auth';
+import { getUser, memberEntryPath } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { withoutApplyIntent } from '@core/lib/discord-preview';
 import { getDiscord } from '@core/lib/me';
@@ -21,8 +21,9 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
   const { linking, error, connect, cancel } = useDiscordLink(locale);
 
   useEffect(() => {
-    if (!getUser()?.onboardingCompletedAt) {
-      router.replace(`/proto/core/${locale}/onboarding?next=${encodeURIComponent(next)}`);
+    const entry = memberEntryPath(getUser(), locale, next);
+    if (entry) {
+      router.replace(entry);
     } else if (getDiscord()) {
       router.replace(next);
     } else {

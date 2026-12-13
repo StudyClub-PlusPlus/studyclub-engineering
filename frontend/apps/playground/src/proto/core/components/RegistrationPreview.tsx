@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { getUser, needsProfileBackfill } from '@core/lib/auth';
 import { clearDrafts, LOGIN_SCENARIOS, ONBOARDING_SCENARIOS, SUCCESS_KEY } from '@core/lib/onboarding';
 import { Button, IconButton, Select } from '@studyclub/ui';
 import { CheckCircle2, RotateCcw, X } from 'lucide-react';
@@ -105,21 +104,11 @@ export function RegistrationPreviewToolbar() {
 
 export function RegistrationFeedback() {
   const path = usePathname();
-  const router = useRouter();
   const [notice, setNotice] = useState<{ nickname: string; locale: string } | null>(null);
   useEffect(() => {
     if (/\/(login|onboarding)$/.test(path)) {
       setNotice(null);
       return;
-    }
-    const locale = path.includes('/core/en') ? 'en' : 'ko';
-    const currentUser = getUser();
-    if (/^\/proto\/core\/(ko|en)\/my(?:\/|$)/.test(path)) {
-      if (currentUser?.onboardingCompletedAt === null) {
-        router.replace(`/proto/core/${locale}/onboarding?next=${encodeURIComponent(path)}`);
-      } else if (needsProfileBackfill(currentUser)) {
-        router.replace(`/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(path)}`);
-      }
     }
     try {
       const value = sessionStorage.getItem(SUCCESS_KEY);
@@ -131,7 +120,7 @@ export function RegistrationFeedback() {
     } catch {
       /* Completion navigation works without storage. */
     }
-  }, [path, router]);
+  }, [path]);
   if (!notice) return null;
   const ko = notice.locale === 'ko';
   return (
