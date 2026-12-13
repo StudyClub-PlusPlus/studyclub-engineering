@@ -7,7 +7,12 @@ export type OnboardingZone = string;
 
 /** Matches POST /accounts/onboarding. No real API is called in playground. */
 export type OnboardingRequest = {
+  realName: string;
   nickname: string;
+  jobSelection: string;
+  jobCustom: string;
+  countryCode: string;
+  city: string;
   timeZone: string;
   termsOfServiceAgreed: boolean;
   privacyPolicyAgreed: boolean;
@@ -16,6 +21,7 @@ export type OnboardingRequest = {
 
 export const ONBOARDING_SCENARIOS = [
   'default',
+  'backfill',
   'empty',
   'nickname',
   'duplicate',
@@ -24,10 +30,10 @@ export const ONBOARDING_SCENARIOS = [
   'loading',
 ] as const;
 export type OnboardingScenario = (typeof ONBOARDING_SCENARIOS)[number];
-export const LOGIN_SCENARIOS = ['new', 'returning', 'existing', 'cancelled', 'error'] as const;
+export const LOGIN_SCENARIOS = ['new', 'returning', 'backfill', 'existing', 'cancelled', 'error'] as const;
 export type LoginScenario = (typeof LOGIN_SCENARIOS)[number];
 
-const DRAFT_PREFIX = 'playground_onboarding_draft_';
+const DRAFT_PREFIX = 'playground_onboarding_draft_v2_';
 export const SUCCESS_KEY = 'playground_onboarding_success';
 
 export function readDraft(scenario: OnboardingScenario): OnboardingRequest | null {
@@ -37,7 +43,17 @@ export function readDraft(scenario: OnboardingScenario): OnboardingRequest | nul
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== 'object') return null;
     const d = value as Record<string, unknown>;
-    if (typeof d.nickname !== 'string' || typeof d.timeZone !== 'string') return null;
+    if (
+      typeof d.realName !== 'string' ||
+      typeof d.nickname !== 'string' ||
+      typeof d.jobSelection !== 'string' ||
+      typeof d.jobCustom !== 'string' ||
+      typeof d.countryCode !== 'string' ||
+      typeof d.city !== 'string' ||
+      typeof d.timeZone !== 'string'
+    ) {
+      return null;
+    }
     if (['termsOfServiceAgreed', 'privacyPolicyAgreed', 'marketingAgreed'].some((key) => typeof d[key] !== 'boolean'))
       return null;
     return d as OnboardingRequest;
@@ -76,7 +92,9 @@ export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
   } catch {
     /* Allow manual selection. */
   }
+  const prefilled = ['server', 'expired', 'loading'].includes(scenario);
   return {
+    realName: scenario === 'empty' || scenario === 'backfill' ? '' : '서준호',
     nickname:
       scenario === 'empty'
         ? ''
@@ -84,10 +102,16 @@ export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
           ? 'Journey Park'
           : scenario === 'duplicate'
             ? 'studyclub'
-            : 'Journey',
-    timeZone: scenario === 'empty' ? '' : snapToOnboardingZone(timeZone),
-    termsOfServiceAgreed: !['default', 'empty', 'nickname'].includes(scenario),
-    privacyPolicyAgreed: !['default', 'empty', 'nickname'].includes(scenario),
+            : prefilled
+              ? 'Journey'
+              : '',
+    jobSelection: prefilled ? 'SWE' : '',
+    jobCustom: '',
+    countryCode: prefilled ? 'KR' : '',
+    city: prefilled ? 'Seoul' : '',
+    timeZone: scenario === 'empty' ? '' : prefilled ? 'Asia/Seoul' : snapToOnboardingZone(timeZone),
+    termsOfServiceAgreed: prefilled,
+    privacyPolicyAgreed: prefilled,
     marketingAgreed: false,
   };
 }

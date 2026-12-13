@@ -7,6 +7,21 @@ import { formattingZone, usesVancouverPacificTime } from './time-zone-rules';
 const LOCATIONS: Record<string, string[]> = localizedLabels;
 const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
 
+export type WorldLocationEntry = {
+  zone: string;
+  ko: string;
+  en: string;
+};
+
+/** CLDR 48 번들 스냅샷의 전체 IANA 지역 라벨 목록 (SSR·클라이언트 결정적 순서). */
+export function worldLocationEntries(): WorldLocationEntry[] {
+  return Object.entries(LOCATIONS).map(([zone, [ko, en]]) => ({
+    zone,
+    ko: ko ?? zone,
+    en: en ?? zone,
+  }));
+}
+
 export const POPULAR_ZONES = [
   'Asia/Seoul',
   'America/Toronto',

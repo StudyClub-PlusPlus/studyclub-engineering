@@ -14,11 +14,24 @@ export type SessionUser = {
   id: number;
   email: string;
   nickname: string | null;
+  realName?: string | null;
+  jobTitle?: string | null;
+  countryCode?: string | null;
+  city?: string | null;
   picture: string | null;
   role: string;
   timeZone?: string | null;
   onboardingCompletedAt?: string | null;
 };
+
+/**
+ * 이미 온보딩을 마친 기존 회원 중 이름·직군·지역(국가·도시)이 비어 있으면
+ * 강제 보충 입력 화면으로 보낸다.
+ */
+export function needsProfileBackfill(user: SessionUser | null | undefined): boolean {
+  if (!user || !user.onboardingCompletedAt) return false;
+  return !user.realName || !user.jobTitle || !user.countryCode || !user.city;
+}
 
 /** 브라우저에서 구글 OAuth authorize URL (팝업으로 연다). */
 export function buildGoogleAuthUrl(): string {

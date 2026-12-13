@@ -8,26 +8,43 @@ import { useEffect, useState } from 'react';
 
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { useDiscordLink } from '@core/components/useDiscordLink';
-import { getUser, type SessionUser } from '@core/lib/auth';
+import { getUser, setUser as saveSessionUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
 import { hasDiscordParticipation } from '@core/lib/discord-preview';
 import { PAGE } from '@core/lib/layout';
 import {
+  getCity,
+  getCountryCode,
   getDiscord,
   getDisplayName,
+  getJobTitle,
   getMarketing,
+  getRealName,
   getTimeZone,
   seedDemoData,
+  setCity,
+  setCountryCode,
   setDiscord,
-  setMarketing,
   setDisplayName,
+  setJobTitle,
+  setMarketing,
+  setRealName,
   setTimeZone,
   type DiscordLink,
 } from '@core/lib/me';
 import { checkNicknameAvailability, normalizeNickname } from '@core/lib/nickname-availability';
 import { isOnboardingTimeZone, nicknameError, snapToOnboardingZone } from '@core/lib/onboarding';
 import { IS_DEV, syncPreview } from '@core/lib/preview';
+import {
+  formatRegionDisplay,
+  jobDisplayLabel,
+  jobError,
+  realNameError,
+  resolveJobCode,
+  splitStoredJob,
+} from '@core/lib/profile-fields';
 import { TimeZoneField, zoneName, Button, Checkbox, IconButton } from '@studyclub/ui';
 import { Check, Pencil } from 'lucide-react';
 
@@ -52,12 +69,21 @@ export default function MyPage() {
 
   const [timeZone, setTimeZoneState] = useState('Asia/Seoul');
   const [name, setName] = useState('');
+  const [realName, setRealNameState] = useState('');
+  const [jobTitle, setJobTitleState] = useState('');
+  const [countryCode, setCountryCodeState] = useState('');
+  const [city, setCityState] = useState('');
   const [discord, setDiscordState] = useState<DiscordLink>(null);
   const [disconnectBlocked, setDisconnectBlocked] = useState(false);
   const { linking, error: discordError, connect } = useDiscordLink(locale);
-  // 서비스와 같이 닉네임·시간대를 함께 편집하고 저장한다.
+  // 닉네임·이름·직군·거주 지역·시간대를 함께 편집하고 저장한다.
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const [draftRealName, setDraftRealName] = useState('');
+  const [draftJobSelection, setDraftJobSelection] = useState('');
+  const [draftJobCustom, setDraftJobCustom] = useState('');
+  const [draftCountryCode, setDraftCountryCode] = useState('');
+  const [draftCity, setDraftCity] = useState('');
   const [draftZone, setDraftZone] = useState('');
   /** 방금 저장된 줄 — 잠깐 「저장됨」을 띄운다 */
   const [savedRow, setSavedRow] = useState<'profile' | 'discord' | null>(null);
@@ -74,8 +100,13 @@ export default function MyPage() {
       return;
     }
     setUser(u);
+    const currentZone = getTimeZone();
     setName(getDisplayName() ?? u.nickname ?? u.email);
-    setTimeZoneState(getTimeZone());
+    setRealNameState(getRealName() ?? u.realName ?? '');
+    setJobTitleState(getJobTitle() ?? u.jobTitle ?? '');
+    setCountryCodeState(getCountryCode() ?? u.countryCode ?? '');
+    setCityState(getCity() ?? u.city ?? '');
+    setTimeZoneState(currentZone);
     setDiscordState(getDiscord());
     setMarketingState(getMarketing());
     setReady(true);
@@ -119,13 +150,20 @@ export default function MyPage() {
             : { text: '2~20자 · 한글, 영문, 숫자, 밑줄(_)', tone: 'muted' };
 
   const nameBlocked = !unchangedName && (Boolean(nameFormatError) || nickStatus === 'taken' || nickStatus === 'checking');
-  const profileBlocked = composing || nameBlocked || !isOnboardingTimeZone(draftZone);
-
+  const draftRealNameErr = realNameError(draftRealName, locale);
+  const draftJobErr = jobError(draftJobSelection, draftJobCustom, locale);
+  const draftRegionErr = !draftCountryCode || !draftCity ? '국가와 도시를 선택해 주세요' : undefined;
+  const profileBlocked =
+    composing ||
+    nameBlocked ||
+    Boolean(draftRealNameErr) ||
+    Boolean(draftJobErr) ||
+    Boolean(draftRegionErr) ||
+    !isOnboardingTimeZone(draftZone);
 
   if (!ready || !user) {
     return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
   }
-
 
   function flash(row: 'profile' | 'discord') {
     setSavedRow(row);
@@ -133,7 +171,13 @@ export default function MyPage() {
   }
 
   function openEditor() {
+    const splitJob = splitStoredJob(jobTitle);
     setDraftName(name);
+    setDraftRealName(realName);
+    setDraftJobSelection(splitJob.selection);
+    setDraftJobCustom(splitJob.custom);
+    setDraftCountryCode(countryCode);
+    setDraftCity(city);
     setDraftZone(snapToOnboardingZone(timeZone));
     setNickStatus('idle');
     setEditing(true);
@@ -141,15 +185,54 @@ export default function MyPage() {
 
   function saveProfile() {
     if (profileBlocked) return;
+    const nextRealName = draftRealName.trim();
+    const nextJob = resolveJobCode(draftJobSelection, draftJobCustom);
+    const changed =
+      !unchangedName ||
+      nextRealName !== realName ||
+      nextJob !== jobTitle ||
+      draftCountryCode !== countryCode ||
+      draftCity !== city ||
+      draftZone !== timeZone;
+
     if (!unchangedName) {
       setName(trimmedName);
       setDisplayName(trimmedName);
+    }
+    if (nextRealName !== realName) {
+      setRealNameState(nextRealName);
+      setRealName(nextRealName);
+    }
+    if (nextJob !== jobTitle) {
+      setJobTitleState(nextJob);
+      setJobTitle(nextJob);
+    }
+    if (draftCountryCode !== countryCode) {
+      setCountryCodeState(draftCountryCode);
+      setCountryCode(draftCountryCode);
+    }
+    if (draftCity !== city) {
+      setCityState(draftCity);
+      setCity(draftCity);
     }
     if (draftZone !== timeZone) {
       setTimeZoneState(draftZone);
       setTimeZone(draftZone);
     }
-    if (!unchangedName || draftZone !== timeZone) flash('profile');
+    if (changed && user) {
+      const updatedUser: SessionUser = {
+        ...user,
+        nickname: trimmedName,
+        realName: nextRealName,
+        jobTitle: nextJob,
+        countryCode: draftCountryCode,
+        city: draftCity,
+        timeZone: draftZone,
+      };
+      setUser(updatedUser);
+      saveSessionUser(updatedUser);
+      flash('profile');
+    }
     setEditing(false);
   }
 
@@ -264,6 +347,65 @@ export default function MyPage() {
         </div>
 
         <dl className='divide-y divide-border border-t border-border type-body-sm'>
+          <Field label='이름' anno='profile:2-1' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <RealNameField
+                  id='my-real-name'
+                  hideLabel
+                  size='md'
+                  value={draftRealName}
+                  onChange={setDraftRealName}
+                  locale={locale}
+                  error={draftRealNameErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{realName || '—'}</span>
+            )}
+          </Field>
+
+          <Field label='직군' anno='profile:2-2' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <JobField
+                  id='my-job'
+                  hideLabel
+                  size='md'
+                  selection={draftJobSelection}
+                  custom={draftJobCustom}
+                  onSelectionChange={setDraftJobSelection}
+                  onCustomChange={setDraftJobCustom}
+                  locale={locale}
+                  error={draftJobErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{jobDisplayLabel(jobTitle, locale)}</span>
+            )}
+          </Field>
+
+          <Field label='거주 지역' anno='profile:2-3' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-md'>
+                <RegionField
+                  id='my-region'
+                  hideLabel
+                  size='md'
+                  countryCode={draftCountryCode}
+                  city={draftCity}
+                  onCountryChange={setDraftCountryCode}
+                  onCityChange={setDraftCity}
+                  onSuggestedTimeZone={setDraftZone}
+                  locale={locale}
+                  error={draftRegionErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{formatRegionDisplay(countryCode, city, locale)}</span>
+            )}
+          </Field>
+
           <Field label='시간대' anno='profile:3' saved={false}>
             {editing ? (
               <div className='w-full max-w-xs'>

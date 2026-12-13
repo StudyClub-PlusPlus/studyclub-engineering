@@ -6,9 +6,19 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
-import { getUser, setUser } from '@core/lib/auth';
+import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
+import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
-import { resetMemberData, setTimeZone, setMarketing } from '@core/lib/me';
+import {
+  getTimeZone,
+  resetMemberData,
+  setCity,
+  setCountryCode,
+  setJobTitle,
+  setMarketing,
+  setRealName,
+  setTimeZone,
+} from '@core/lib/me';
 import { checkNicknameAvailability } from '@core/lib/nickname-availability';
 import {
   clearDrafts,
@@ -22,11 +32,11 @@ import {
   type OnboardingRequest,
   type OnboardingScenario,
 } from '@core/lib/onboarding';
-import { TimeZoneField, Button, Input } from '@studyclub/ui';
+import { countryCodeForTimeZone, jobError, realNameError, resolveJobCode } from '@core/lib/profile-fields';
+import { Button, Input, TimeZoneField } from '@studyclub/ui';
 import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 
-
-import { SPEC } from './spec';
+import { BACKFILL_SPEC, SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 
 export default function OnboardingPage() {
@@ -48,18 +58,55 @@ function OnboardingScreen() {
   const candidate = search.get('scenario');
   const scenario = ONBOARDING_SCENARIOS.find((value) => value === candidate) ?? 'default';
   const [ready, setReady] = useState(false);
+  const [backfillMode, setBackfillMode] = useState(scenario === 'backfill');
 
   useEffect(() => {
     if (discordStep) {
+      setBackfillMode(false);
       setReady(true);
-    } else if (getUser()?.onboardingCompletedAt && !forcedPreview) {
-      router.replace(next);
-    } else {
-      setReady(true);
+      return;
     }
-  }, [discordStep, forcedPreview, next, router]);
+    const current = getUser();
+    if (scenario === 'backfill') {
+      setBackfillMode(true);
+      setReady(true);
+      return;
+    }
+    if (!forcedPreview && current?.onboardingCompletedAt) {
+      if (needsProfileBackfill(current)) {
+        setBackfillMode(true);
+        setReady(true);
+      } else {
+        router.replace(next);
+      }
+      return;
+    }
+    setBackfillMode(false);
+    setReady(true);
+  }, [discordStep, forcedPreview, next, router, scenario]);
 
   if (discordStep) return <OnboardingDiscord locale={locale} next={next} />;
+
+  if (backfillMode) {
+    return (
+      <div className='min-h-[80vh] bg-surface-1 px-4 pb-24 pt-8 sm:px-6 sm:pt-12'>
+        <ScreenSpecRegistrar spec={BACKFILL_SPEC} />
+        <div className='mx-auto max-w-[540px]'>
+          {ready ? (
+            <ProfileBackfillForm key={`backfill:${search.get('reset') ?? ''}:${locale}`} locale={locale} next={next} />
+          ) : (
+            <div
+              aria-busy='true'
+              role='status'
+              className='rounded-card border border-border bg-bg p-8 type-body-sm text-fg-muted'
+            >
+              {locale === 'ko' ? '프로필 정보를 확인하고 있어요…' : 'Loading your profile…'}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className='min-h-[80vh] bg-surface-1 px-4 pb-24 pt-8 sm:px-6 sm:pt-12'>
@@ -95,14 +142,153 @@ function OnboardingScreen() {
   );
 }
 
+/** 온보딩 개편 전 이미 가입한 회원을 위한 강제 보충 입력 화면(이름 · 직군 · 거주 지역). */
+function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string }) {
+  const ko = locale === 'ko';
+  const router = useRouter();
+  const current = getUser();
+  const nickname = current?.nickname || (ko ? '해솔' : 'Journey');
+  const [realName, setRealNameValue] = useState('');
+  const [jobSelection, setJobSelection] = useState('');
+  const [jobCustom, setJobCustom] = useState('');
+  // 기존 회원은 저장된 시간대에서 국가만 미리 채우고, 도시는 오선택 방지를 위해 직접 고르게 한다.
+  const [countryCode, setCountryCodeValue] = useState(
+    () => countryCodeForTimeZone(current?.timeZone ?? getTimeZone()),
+  );
+  const [city, setCityValue] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [pending, setPending] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const nameErr = realNameError(realName, locale);
+  const roleErr = jobError(jobSelection, jobCustom, locale);
+  const regionErr =
+    !countryCode || !city
+      ? ko
+        ? '국가와 도시를 선택해 주세요'
+        : 'Select both country and city.'
+      : undefined;
+  const valid = !nameErr && !roleErr && !regionErr;
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setTouched(true);
+    if (!valid || pending) return;
+    setPending(true);
+    const trimmedName = realName.trim();
+    const jobCode = resolveJobCode(jobSelection, jobCustom);
+    timer.current = setTimeout(() => {
+      setPending(false);
+      setRealName(trimmedName);
+      setJobTitle(jobCode);
+      setCountryCode(countryCode);
+      setCity(city);
+      const base = getUser() ?? {
+        id: -1001,
+        email: 'crew@example.com',
+        nickname,
+        picture: null,
+        role: 'MEMBER',
+        timeZone: 'Asia/Seoul',
+        onboardingCompletedAt: '2026-09-01T00:00:00Z',
+      };
+      setUser({
+        ...base,
+        realName: trimmedName,
+        jobTitle: jobCode,
+        countryCode,
+        city,
+      });
+      router.replace(next);
+    }, 600);
+  }
+
+  return (
+    <>
+      <header className='mb-7 text-center' data-anno='1'>
+        <h1 className='break-keep type-headline-lg'>
+          {ko ? `${nickname}님, 프로필을 완성해 주세요` : `Complete your profile, ${nickname}`}
+        </h1>
+        <p className='mt-2.5 break-keep type-body-sm text-fg-secondary'>
+          {ko
+            ? '원활한 스터디 운영을 위해 이름·직군·지역 입력이 필요해요.'
+            : 'Please add your name, role, and location to continue.'}
+        </p>
+      </header>
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        aria-label={ko ? '추가 프로필 정보 입력' : 'Complete missing profile details'}
+        className='rounded-card border border-border bg-bg p-5 shadow-xs sm:p-8'
+      >
+        <fieldset disabled={pending} className='min-w-0 space-y-6' data-anno='2'>
+          <legend className='sr-only'>{ko ? '이름, 직군, 거주 지역' : 'Name, role, and location'}</legend>
+
+          <RealNameField
+            id='backfill-real-name'
+            value={realName}
+            onChange={setRealNameValue}
+            onBlur={() => setTouched(true)}
+            locale={locale}
+            disabled={pending}
+            error={touched ? nameErr : undefined}
+          />
+
+          <JobField
+            id='backfill-job'
+            selection={jobSelection}
+            custom={jobCustom}
+            onSelectionChange={setJobSelection}
+            onCustomChange={setJobCustom}
+            onBlur={() => setTouched(true)}
+            locale={locale}
+            disabled={pending}
+            error={touched ? roleErr : undefined}
+          />
+
+          <RegionField
+            id='backfill-region'
+            countryCode={countryCode}
+            city={city}
+            onCountryChange={setCountryCodeValue}
+            onCityChange={setCityValue}
+            locale={locale}
+            disabled={pending}
+            error={touched ? regionErr : undefined}
+          />
+        </fieldset>
+
+        <div className='mt-7' data-anno='3'>
+          <Button
+            type='submit'
+            size='lg'
+            className='w-full'
+            disabled={!valid}
+            loading={pending}
+            trailingIcon={!pending ? <ArrowRight size={17} aria-hidden='true' /> : undefined}
+          >
+            {pending ? (ko ? '저장 중…' : 'Saving…') : ko ? '입력 완료' : 'Complete'}
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
 function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: OnboardingScenario; next: string }) {
   const ko = locale === 'ko';
   const router = useRouter();
   const [draft, setDraft] = useState<OnboardingRequest>(() => initialDraft(scenario));
   const [touched, setTouched] = useState(['empty', 'nickname'].includes(scenario));
   const [composing, setComposing] = useState(false);
-  // 중복은 2-1 상태 줄이 말한다. 시나리오로 미리 켜 두던 플래그는 더 필요하지 않다.
-  const [, setDuplicate] = useState(false);
   const [problem, setProblem] = useState<'server' | 'expired' | null>(
     scenario === 'server' ? 'server' : scenario === 'expired' ? 'expired' : null,
   );
@@ -122,19 +308,11 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
 
   function update<K extends keyof OnboardingRequest>(field: K, value: OnboardingRequest[K]) {
     setDraft((previous) => ({ ...previous, [field]: value }));
-    if (field === 'nickname') setDuplicate(false);
   }
 
-  /**
-   * 닉네임 중복 검사.
-   *
-   * **형식이 맞는 값만 묻는다.** 두 글자가 안 되는 값을 서버에 던지면 「이미 사용 중」과 「너무 짧다」가
-   * 뒤섞여 무엇을 고쳐야 할지 알 수 없다. 마지막 입력에서 400ms 쉬면 그때 한 번 보낸다.
-   */
   const [nickStatus, setNickStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
   const nickAbort = useRef<AbortController | null>(null);
   const trimmedNick = draft.nickname.trim();
-  // 조합 중에는 검증하지 않는다 — 「ㄱ」 상태에서 「2자 이상」이 뜨면 치는 사람이 놀란다.
   const nickFormatError = composing ? undefined : nicknameError(draft.nickname, locale);
 
   useEffect(() => {
@@ -146,39 +324,45 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
     const controller = new AbortController();
     nickAbort.current = controller;
     setNickStatus('checking');
-    const timer = setTimeout(() => {
+    const debounce = setTimeout(() => {
       checkNicknameAvailability(trimmedNick, controller.signal)
         .then((result) => setNickStatus(result.available ? 'available' : 'taken'))
-        // 취소된 요청은 최신 상태를 덮어쓰지 않는다 — 늦게 온 과거 응답이 답을 바꾸면 안 된다.
         .catch((err: unknown) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
           setNickStatus('error');
         });
     }, 400);
     return () => {
-      clearTimeout(timer);
+      clearTimeout(debounce);
       controller.abort();
     };
   }, [trimmedNick, composing, nickFormatError]);
 
-  // TODO(api): 만 14세 확인을 저장할 필드가 아직 없다. 지금은 화면 상태로만 들고 있다.
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(['server', 'expired', 'loading'].includes(scenario));
   const requiredAgreed = ageConfirmed && draft.termsOfServiceAgreed && draft.privacyPolicyAgreed;
-  // 「확인 중」에도 누를 수 있어야 한다 — 400ms 를 기다렸다 누르게 하면 다 채운 사람이 멈춰 선다.
-  // 중복으로 판명된 값만 막는다.
+
+  const nameErr = realNameError(draft.realName, locale);
+  const roleErr = jobError(draft.jobSelection, draft.jobCustom, locale);
+  const regionErr =
+    !draft.countryCode || !draft.city
+      ? ko
+        ? '국가와 도시를 선택해 주세요'
+        : 'Select both country and city.'
+      : undefined;
+
   const valid =
-    !nicknameError(draft.nickname, locale) && nickStatus !== 'taken' && isOnboardingTimeZone(draft.timeZone) && requiredAgreed;
-  /**
-   * 닉네임 칸 아래 한 줄. **자리를 하나만 쓴다** — 상태마다 줄을 더하면 아래가 밀린다.
-   * 형식 오류는 친 순간 보여주고, 중복 여부는 형식이 맞은 뒤에만 말한다.
-   */
-  const nickLine: { text: string; tone: 'muted' | 'error' | 'ok' } = !trimmedNick
+    !nameErr &&
+    !nicknameError(draft.nickname, locale) &&
+    nickStatus !== 'taken' &&
+    !roleErr &&
+    !regionErr &&
+    isOnboardingTimeZone(draft.timeZone) &&
+    requiredAgreed;
+
+  const nickLine: { text: string; tone: 'muted' | 'error' | 'ok' } | null = !trimmedNick
     ? touched
       ? { text: ko ? '닉네임을 입력해 주세요' : 'Enter a nickname.', tone: 'error' }
-      : {
-          text: ko ? '2~20자 · 한글, 영문, 숫자, 밑줄(_)' : '2 to 20 characters · Korean, letters, numbers, underscore (_)',
-          tone: 'muted',
-        }
+      : null
     : nickFormatError
       ? { text: nickFormatError, tone: 'error' }
       : nickStatus === 'checking'
@@ -192,19 +376,11 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
                   text: ko ? '확인하지 못했습니다. 다시 시도해 주세요' : 'Could not check. Try again',
                   tone: 'muted',
                 }
-              : {
-                  text: ko
-                    ? '2~20자 · 한글, 영문, 숫자, 밑줄(_)'
-                    : '2 to 20 characters · Korean, letters, numbers, underscore (_)',
-                  tone: 'muted',
-                };
+              : null;
 
-  /** 검사가 끝나기 전에 제출을 눌렀는가. 끝나는 대로 이어서 보낸다. */
   const [awaitingCheck, setAwaitingCheck] = useState(false);
   const disabled = pending || problem === 'expired';
 
-  // 기다리던 검사가 끝났다. 쓸 수 있으면 이어서 보내고, 이미 쓰이는 이름이면 그 칸으로 돌려보낸다.
-  // `send` 는 매 렌더 새로 만들어지므로 의존성에 두지 않고 ref 로 최신 값만 참조한다.
   const sendRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!awaitingCheck || nickStatus === 'checking') return;
@@ -222,14 +398,12 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
     send();
   }
 
-
   sendRef.current = send;
 
   function send() {
     if (submitting.current || disabled) return;
     setTouched(true);
     if (!valid || composing) return;
-    // 검사가 아직 돌고 있으면 결과를 기다렸다 이어서 보낸다.
     if (nickStatus === 'checking') {
       setAwaitingCheck(true);
       return;
@@ -242,18 +416,26 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
       submitting.current = false;
       setPending(false);
       if (draft.nickname.trim().toLowerCase() === 'studyclub') {
-        setDuplicate(true);
         document.getElementById('onboarding-nickname')?.focus();
         return;
       }
-      // Playground completion only. Never send a real consent or registration request.
+      const trimmedRealName = draft.realName.trim();
+      const jobCode = resolveJobCode(draft.jobSelection, draft.jobCustom);
       resetMemberData();
+      setRealName(trimmedRealName);
+      setJobTitle(jobCode);
+      setCountryCode(draft.countryCode);
+      setCity(draft.city);
       setTimeZone(draft.timeZone, 'crew@example.com');
       setMarketing(draft.marketingAgreed);
       setUser({
         id: -1001,
         email: 'crew@example.com',
         nickname: draft.nickname.trim(),
+        realName: trimmedRealName,
+        jobTitle: jobCode,
+        countryCode: draft.countryCode,
+        city: draft.city,
         picture: null,
         role: 'MEMBER',
         timeZone: draft.timeZone,
@@ -278,13 +460,13 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
     >
       {problem && (
         <div
-          data-anno='6'
+          data-anno='9'
           role='alert'
           className='mb-6 rounded-control border border-error-600/20 bg-error-50 p-4 type-body-sm text-error-700'
         >
           <div className='flex items-start gap-2'>
             <AlertCircle size={17} className='mt-0.5 shrink-0' />
-            <p className=''>
+            <p>
               {problem === 'expired'
                 ? ko
                   ? '로그인 시간이 만료됐어요. 다시 로그인하면 입력하던 내용을 이어서 작성할 수 있어요.'
@@ -306,41 +488,80 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
         </div>
       )}
 
-      <fieldset disabled={disabled} className='min-w-0 space-y-6'>
+      <fieldset disabled={disabled} className='min-w-0 space-y-5'>
         <legend className='sr-only'>{ko ? '기본 정보와 약관 동의' : 'Profile details and agreements'}</legend>
-        <div data-anno='2'>
+
+        <RealNameField
+          id='onboarding-real-name'
+          annotation='2'
+          value={draft.realName}
+          onChange={(value) => update('realName', value)}
+          onBlur={() => setTouched(true)}
+          locale={locale}
+          disabled={disabled}
+          error={touched ? nameErr : undefined}
+        />
+
+        <div data-anno='3'>
           <Input
             id='onboarding-nickname'
             name='nickname'
             label={ko ? '닉네임' : 'Nickname'}
             required
             autoComplete='nickname'
-            placeholder={ko ? '함께 사용할 이름을 입력해 주세요' : 'Choose a name for the community'}
+            placeholder={ko ? '닉네임을 입력해 주세요' : 'Choose a nickname'}
             value={draft.nickname}
             onChange={(event) => update('nickname', event.target.value)}
             onBlur={() => setTouched(true)}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
-            aria-invalid={nickLine.tone === 'error'}
+            aria-invalid={nickLine?.tone === 'error'}
             labelHint={`${draft.nickname.trim().length}/20`}
-            className={`h-12 ${nickLine.tone === 'error' ? 'border-error-600 focus:border-error-600' : ''}`}
-            aria-describedby='nickname-help'
+            className={`h-12 ${nickLine?.tone === 'error' ? 'border-error-600 focus:border-error-600' : ''}`}
+            aria-describedby={nickLine ? 'nickname-help' : undefined}
           />
-          {/* 도움말 자리를 **교체**한다. 줄을 새로 더하면 상태가 바뀔 때마다 아래가 밀린다. */}
-          <p
-            id='nickname-help'
-            data-anno='2-1'
-            role={nickLine.tone === 'error' ? 'alert' : undefined}
-            className={`mt-2 flex items-center gap-1.5 type-label-sm ${
-              nickLine.tone === 'ok' ? 'text-success-700' : nickLine.tone === 'error' ? 'text-error-700' : 'text-fg-muted'
-            }`}
-          >
-            {nickLine.tone === 'ok' && <Check size={13} aria-hidden='true' />}
-            {nickLine.text}
-          </p>
+          {nickLine && (
+            <p
+              id='nickname-help'
+              role={nickLine.tone === 'error' ? 'alert' : undefined}
+              className={`mt-1.5 flex items-center gap-1.5 type-label-sm ${
+                nickLine.tone === 'ok' ? 'text-success-700' : nickLine.tone === 'error' ? 'text-error-700' : 'text-fg-muted'
+              }`}
+            >
+              {nickLine.tone === 'ok' && <Check size={13} aria-hidden='true' />}
+              {nickLine.text}
+            </p>
+          )}
         </div>
 
-        <TimeZoneField annotation='3'
+        <JobField
+          id='onboarding-job'
+          annotation='4'
+          selection={draft.jobSelection}
+          custom={draft.jobCustom}
+          onSelectionChange={(value) => update('jobSelection', value)}
+          onCustomChange={(value) => update('jobCustom', value)}
+          onBlur={() => setTouched(true)}
+          locale={locale}
+          disabled={disabled}
+          error={touched ? roleErr : undefined}
+        />
+
+        <RegionField
+          id='onboarding-region'
+          annotation='5'
+          countryCode={draft.countryCode}
+          city={draft.city}
+          onCountryChange={(value) => update('countryCode', value)}
+          onCityChange={(value) => update('city', value)}
+          onSuggestedTimeZone={(zone) => update('timeZone', zone)}
+          locale={locale}
+          disabled={disabled}
+          error={touched ? regionErr : undefined}
+        />
+
+        <TimeZoneField
+          annotation='6'
           prioritizeCountries
           value={draft.timeZone}
           onChange={(value) => update('timeZone', value)}
@@ -349,19 +570,16 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           error={
             touched && !isOnboardingTimeZone(draft.timeZone)
               ? ko
-                ? '일정에 사용할 시간대를 선택해 주세요.'
-                : 'Choose a time zone for your schedule.'
+                ? '시간대를 선택해 주세요.'
+                : 'Choose a time zone.'
               : undefined
           }
         />
 
-        <section className='border-t border-border pt-6'>
+        <section className='border-t border-border pt-6' data-anno='7'>
           <h2 className='mb-4 type-title-md'>{ko ? '약관 동의' : 'Terms and agreements'}</h2>
           {!ko && (
-            <p
-              role='note'
-              className='mb-4 rounded-control bg-surface-1 px-3 py-2.5 type-label-sm text-fg-muted'
-            >
+            <p role='note' className='mb-4 rounded-control bg-surface-1 px-3 py-2.5 type-label-sm text-fg-muted'>
               The documents below are currently available in Korean. English versions have not been provided yet.
             </p>
           )}
@@ -395,7 +613,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
         </section>
       </fieldset>
 
-      <div className='mt-7' data-anno='5'>
+      <div className='mt-7' data-anno='8'>
         <Button
           type='submit'
           size='lg'

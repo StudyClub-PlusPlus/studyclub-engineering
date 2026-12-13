@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { getUser } from '@core/lib/auth';
+import { getUser, needsProfileBackfill } from '@core/lib/auth';
 import { clearDrafts, LOGIN_SCENARIOS, ONBOARDING_SCENARIOS, SUCCESS_KEY } from '@core/lib/onboarding';
 import { Button, IconButton, Select } from '@studyclub/ui';
 import { CheckCircle2, RotateCcw, X } from 'lucide-react';
@@ -12,6 +12,7 @@ import { CheckCircle2, RotateCcw, X } from 'lucide-react';
 const LABELS = {
   ko: {
     default: '기본 화면',
+    backfill: '기존 회원 보충 입력',
     empty: '필수값 누락',
     nickname: '닉네임 형식 오류',
     duplicate: '닉네임 중복',
@@ -26,6 +27,7 @@ const LABELS = {
   },
   en: {
     default: 'Default',
+    backfill: 'Existing member backfill',
     empty: 'Missing fields',
     nickname: 'Invalid nickname',
     duplicate: 'Nickname taken',
@@ -111,8 +113,13 @@ export function RegistrationFeedback() {
       return;
     }
     const locale = path.includes('/core/en') ? 'en' : 'ko';
-    if (/^\/proto\/core\/(ko|en)\/my(?:\/|$)/.test(path) && getUser()?.onboardingCompletedAt === null) {
-      router.replace(`/proto/core/${locale}/onboarding?next=${encodeURIComponent(path)}`);
+    const currentUser = getUser();
+    if (/^\/proto\/core\/(ko|en)\/my(?:\/|$)/.test(path)) {
+      if (currentUser?.onboardingCompletedAt === null) {
+        router.replace(`/proto/core/${locale}/onboarding?next=${encodeURIComponent(path)}`);
+      } else if (needsProfileBackfill(currentUser)) {
+        router.replace(`/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(path)}`);
+      }
     }
     try {
       const value = sessionStorage.getItem(SUCCESS_KEY);

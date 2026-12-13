@@ -2,6 +2,7 @@
 
 import { seedMyAttendance } from '@core/lib/attendance';
 import { getUser } from '@core/lib/auth';
+import { defaultLocationForTimeZone } from '@core/lib/profile-fields';
 import { resolveDisplayZone } from '@core/lib/schedule-timezone';
 import { studies } from '@studyclub/mock';
 import type { MemberRegion } from '@studyclub/types';
@@ -23,6 +24,10 @@ const APPLICATION_KEY = 'sc_applications';
 const REGION_KEY = 'sc_region';
 const ZONE_KEY = 'sc_timezone';
 const NAME_KEY = 'sc_display_name';
+const REAL_NAME_KEY = 'sc_real_name';
+const JOB_TITLE_KEY = 'sc_job_title';
+const COUNTRY_KEY = 'sc_country_code';
+const CITY_KEY = 'sc_city';
 const DISCORD_KEY = 'sc_discord';
 const DISCORD_NICK_KEY = 'sc_discord_nickname';
 const MARKETING_KEY = 'sc_marketing';
@@ -162,6 +167,44 @@ export function setDisplayName(name: string) {
   writeJSON(NAME_KEY, name.trim());
 }
 
+/* ── 이름(실명) · 직군 · 거주 지역(국가·도시) ────────────────────────────── */
+
+export function getRealName(): string | undefined {
+  const v = readJSON<string>(REAL_NAME_KEY, '');
+  return v.trim() || undefined;
+}
+
+export function setRealName(realName: string) {
+  writeJSON(REAL_NAME_KEY, realName.trim());
+}
+
+export function getJobTitle(): string | undefined {
+  const v = readJSON<string>(JOB_TITLE_KEY, '');
+  return v.trim() || undefined;
+}
+
+export function setJobTitle(jobTitle: string) {
+  writeJSON(JOB_TITLE_KEY, jobTitle.trim());
+}
+
+export function getCountryCode(): string | undefined {
+  const v = readJSON<string>(COUNTRY_KEY, '');
+  return v.trim() || undefined;
+}
+
+export function setCountryCode(countryCode: string) {
+  writeJSON(COUNTRY_KEY, countryCode.trim().toUpperCase());
+}
+
+export function getCity(): string | undefined {
+  const v = readJSON<string>(CITY_KEY, '');
+  return v.trim() || undefined;
+}
+
+export function setCity(city: string) {
+  writeJSON(CITY_KEY, city.trim());
+}
+
 /* ── 디스코드 연결 ───────────────────────────────────────────────────────── */
 
 /**
@@ -226,7 +269,7 @@ export function setDiscordNickname(nickname: string) {
  */
 const SEED_KEY = 'sc_demo_seed';
 /** 더미 내용을 바꾸면 올린다 — 이미 한 번 열어본 브라우저에도 새 더미가 들어간다. */
-const SEED_VERSION = 13;
+const SEED_VERSION = 15;
 
 /** A newly registered preview member must not inherit the demo member's studies or Discord. */
 export function resetMemberData() {
@@ -236,6 +279,10 @@ export function resetMemberData() {
   writeJSON(DISCORD_KEY, '');
   writeJSON(DISCORD_NICK_KEY, '');
   writeJSON(NAME_KEY, '');
+  writeJSON(REAL_NAME_KEY, '');
+  writeJSON(JOB_TITLE_KEY, '');
+  writeJSON(COUNTRY_KEY, '');
+  writeJSON(CITY_KEY, '');
   writeJSON(ZONE_KEY, '');
   writeJSON(REGION_KEY, 'KR');
   writeJSON(MARKETING_KEY, false);
@@ -290,6 +337,13 @@ export function seedDemoData() {
       .map((a) => a.studyId),
   );
   writeJSON(BOOKMARK_KEY, ['pytorch-ai-coding', 'system-design-interview']);
+  const demoZone = getTimeZone();
+  const demoLoc = defaultLocationForTimeZone(demoZone);
+  writeJSON(REAL_NAME_KEY, '서준호');
+  writeJSON(JOB_TITLE_KEY, 'SWE');
+  writeJSON(COUNTRY_KEY, demoLoc.countryCode);
+  writeJSON(CITY_KEY, demoLoc.city);
+  writeJSON(ZONE_KEY, demoZone);
   writeJSON(DISCORD_KEY, 'jiwon_dev');
   writeJSON(DISCORD_NICK_KEY, DISCORD_NICKNAME_EXAMPLE);
 }

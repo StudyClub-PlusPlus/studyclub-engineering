@@ -3,7 +3,7 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { getUser, setUser } from '@core/lib/auth';
+import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { clearDrafts, LOGIN_SCENARIOS, returnPath, type LoginScenario } from '@core/lib/onboarding';
 import { Button } from '@studyclub/ui';
@@ -62,7 +62,8 @@ function LoginForm({
     [],
   );
   useEffect(() => {
-    if (!forcedPreview && getUser()?.onboardingCompletedAt) router.replace(next);
+    const current = getUser();
+    if (!forcedPreview && current?.onboardingCompletedAt && !needsProfileBackfill(current)) router.replace(next);
   }, [forcedPreview, next, router]);
 
   function startLogin() {
@@ -74,16 +75,27 @@ function LoginForm({
     timer.current = setTimeout(() => {
       if (scenario !== 'returning') clearDrafts();
       const existing = scenario === 'existing';
+      const backfill = scenario === 'backfill';
       setUser({
         id: -1001,
         email: 'crew@example.com',
-        nickname: existing ? 'Journey' : null,
+        nickname: existing || backfill ? 'Journey' : null,
+        realName: existing ? '서준호' : null,
+        jobTitle: existing ? 'SWE' : null,
+        countryCode: existing ? 'KR' : null,
+        city: existing ? 'Seoul' : null,
         picture: null,
         role: 'MEMBER',
-        timeZone: existing ? 'Asia/Seoul' : null,
-        onboardingCompletedAt: existing ? '2026-09-01T00:00:00Z' : null,
+        timeZone: existing || backfill ? 'Asia/Seoul' : null,
+        onboardingCompletedAt: existing || backfill ? '2026-09-01T00:00:00Z' : null,
       });
-      router.replace(existing ? next : `/proto/core/${locale}/onboarding?next=${encodeURIComponent(next)}`);
+      router.replace(
+        existing
+          ? next
+          : backfill
+            ? `/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(next)}`
+            : `/proto/core/${locale}/onboarding?next=${encodeURIComponent(next)}`,
+      );
     }, 700);
   }
 

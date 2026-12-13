@@ -25,6 +25,10 @@ export const PREVIEW_USER: SessionUser = {
   id: PREVIEW_ID,
   email: 'gildongHong@example.com',
   nickname: '홍길동',
+  realName: '서준호',
+  jobTitle: 'SWE',
+  countryCode: 'KR',
+  city: 'Seoul',
   picture: null,
   role: 'MEMBER',
 };
@@ -40,7 +44,14 @@ export function isPreview(user: SessionUser | null): boolean {
 export function syncPreview(): SessionUser | null {
   const u = getUser();
   if (!isPreview(u)) return u;
-  if (u!.nickname !== PREVIEW_USER.nickname || u!.email !== PREVIEW_USER.email) {
+  if (
+    u!.nickname !== PREVIEW_USER.nickname ||
+    u!.email !== PREVIEW_USER.email ||
+    !u!.realName ||
+    !u!.jobTitle ||
+    !u!.countryCode ||
+    !u!.city
+  ) {
     setUser(PREVIEW_USER);
     return PREVIEW_USER;
   }
