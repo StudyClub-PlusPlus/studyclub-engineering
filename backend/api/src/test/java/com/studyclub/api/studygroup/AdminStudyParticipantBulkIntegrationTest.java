@@ -498,6 +498,30 @@ class AdminStudyParticipantBulkIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 킥오프 반으로 이동 → 404 NOT_FOUND (크루를 배정하는 반이 아니다)")
+    void kickoffGroupNotAssignable() {
+        StudyGroup kickoff = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+
+        var response =
+                patch(
+                        Map.of(
+                                "changes",
+                                List.of(
+                                        Map.of(
+                                                "participantId",
+                                                crew1.getId(),
+                                                "groupId",
+                                                kickoff.getId()))),
+                        ADMIN_ID,
+                        study.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).containsEntry("errorCode", "NOT_FOUND");
+        assertThat(studyParticipantRepo.findById(crew1.getId()).orElseThrow().getStudyGroupId())
+                .isNotEqualTo(kickoff.getId());
+    }
+
+    @Test
     @DisplayName("실패 - 다른 스터디의 반으로 이동 → 400 INVALID_INPUT")
     void groupFromDifferentStudy() {
         StudyProgram otherProgram =

@@ -3,6 +3,7 @@
 > ERD: [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md) · [POL-0006 시간대와 지역](../../01-planning/_registry/policies/POL-0006-timezone.md)
 > 생성일: 2026-10-06
+> 갱신: 2026-12-11 — 참여 명단 `groups[]` 에서 킥오프 반(`GROUP_TYPE = KICKOFF`)을 뺀다 — 신청자 탭에 킥오프 반 카드 · 수정 · 삭제가 보이지 않게. 반 · 역할 한 번에 바꾸기도 킥오프 반으로 옮기면 404, 신청자가 들어가는 기본 반도 처음 만든 일반 반
 > 갱신: 2026-12-08 — 반마다 네비게이터 2명 제한 · 참여 명단 `groups[]` 반별 스터디 시간 구현완료. 신청자 탭 「반 편성안 만들기」가 이 API 들을 쓴다 (프론트엔드 사용처)
 > 갱신: 2026-12-06 — 반 수정의 `moveUpcomingMeetings` 는 끝난 스터디면 409 `STUDY_ENDED`, 옮긴 회차가 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END` ([회차 스펙 결정 15](../study-meeting/spec.md#끝난-스터디--종료일))
 > 갱신: 2026-12-02 — 반 · 역할 한 번에 바꾸기에 반마다 네비게이터 2명 제한 · 넘으면 409 `NAVIGATOR_LIMIT_EXCEEDED` ([captain-suggest-classes PRD](../../01-planning/stories/captain-suggest-classes/PRD.md)). 상태: 구현완료 (2026-12-08)
@@ -104,8 +105,8 @@
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |
-| groups[] | Array | N | 그 스터디의 분반. 만든 순서(`ID` 오름차순) | STUDY_GROUP |
-| groups[].isDefault | Boolean | N | 기본 반(그 스터디에서 처음 만든 반)이면 true — 「기본」 칩. 「반 삭제」의 `DEFAULT_GROUP_NOT_DELETABLE` 과 같은 판정 | 계산 |
+| groups[] | Array | N | 그 스터디의 분반. 만든 순서(`ID` 오름차순). 킥오프 반(`GROUP_TYPE = KICKOFF`)은 넣지 않는다 — 크루를 배정하는 반이 아니다 | STUDY_GROUP |
+| groups[].isDefault | Boolean | N | 기본 반(그 스터디에서 처음 만든 일반 반)이면 true — 「기본」 칩. 「반 삭제」의 `DEFAULT_GROUP_NOT_DELETABLE` 과 같은 판정 | 계산 |
 | groups[].daysOfWeek | String[] | N | 스터디 요일 `mon` ~ `sun`, 월 → 일 순서. 정하지 않았으면 `[]` — 반 편성안이 시각이 정해진 기존 반을 후보로 넣는다 (2026-12-02) | STUDY_GROUP.DAYS_OF_WEEK |
 | groups[].startTime | String (HH:mm, 분반 현지) | Y | 스터디 시각. 정하지 않았으면 null. 아래 `timezone` 현지 시각이다 — 시간대가 저장되지 않은 반도 `Asia/Seoul` 로 읽어 시각을 준다(반 수정 응답은 이때 `startTime` · `timezone` 을 null 로 준다) | STUDY_GROUP.START_AT 을 `timezone` 현지 시각으로 |
 | groups[].timezone | String (IANA) | N | 반 기준 시간대. `startTime` 을 읽는 기준. 저장된 값이 없으면 `Asia/Seoul` (반 수정과 같은 기본값) | STUDY_GROUP.TIMEZONE |
@@ -121,7 +122,7 @@
 | participants[].captain | Boolean | N | 이 행이 담당 캡틴이면 true — 「캡틴」 칩. 담당 캡틴은 신청했을 때만 행이 있다 | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
 | participants[].status | String | N | `ACTIVE` · `COMPLETED` · `WITHDRAWN`(`includeLeft=true` 일 때만). `COMPLETED` 행은 반 · 역할을 바꾸지 못한다(아래 409 `PARTICIPANT_NOT_ACTIVE`) | STUDY_PARTICIPANT.STATUS |
 
-정렬: 네비게이터 → 반 이름 → 닉네임.
+정렬: 담당 캡틴 → 네비게이터 → 반 이름 → 닉네임. `groupId` 가 `groups[]` 에 없는 행(킥오프 반 등)은 반 이름 기준 맨 뒤다.
 
 ### Error Responses
 
@@ -216,7 +217,7 @@
 |------|-----------|------|
 | 400 | INVALID_INPUT | `changes` 비었음 · 같은 행 두 번 · 한 줄에 바꿀 값 없음 · 역할 값 목록 밖 · 다른 스터디의 반 · 반 없는 행을 `LEADER` 로 |
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
-| 404 | NOT_FOUND | 없는 스터디 · 그 스터디의 명부 행이 아님 · 없는 반 |
+| 404 | NOT_FOUND | 없는 스터디 · 그 스터디의 명부 행이 아님 · 없는 반 · 킥오프 반(`GROUP_TYPE = KICKOFF` — 크루를 배정하는 반이 아니다) |
 | 409 | PARTICIPANT_NOT_ACTIVE | 하차 · 탈퇴 · 완료한 행 |
 | 409 | NAVIGATOR_LIMIT_EXCEEDED | 바뀐 뒤 네비게이터(`LEADER`)가 2명을 넘는 반이 있음 (원래 넘어 있던 반은 바뀌기 전보다 늘 때만) |
 
@@ -368,7 +369,7 @@
 - 반 행을 `FOR UPDATE` 로 잠그고 시작한다 — 트랜잭션의 첫 조회. 회차 API 와 같은 순서다 ([회차 스펙 「잠금」](../study-meeting/spec.md#잠금))
 - 출석은 건드리지 않는다. 회차를 만들거나 지우지 않는다
 - `moveUpcomingMeetings` 가 없거나 false 면 이미 있는 회차의 시각은 따라 바뀌지 않는다 — 회차마다 `SCHEDULED_AT` 을 갖는다
-- `moveUpcomingMeetings: true` 이고 `timezone` · `startTime` 중 하나라도 보냈으면, 반 회차를 `FOR UPDATE` 로 잠근 뒤 **시작 전 회차**(`START_AT IS NULL AND SCHEDULED_AT > now`, 킥오프 포함)의 `SCHEDULED_AT` 을 다시 계산한다
+- `moveUpcomingMeetings: true` 이고 `timezone` · `startTime` 중 하나라도 보냈으면, 반 회차를 `FOR UPDATE` 로 잠근 뒤 **시작 전 회차**(`START_AT IS NULL AND SCHEDULED_AT > now`. 킥오프는 별도 반이라 옮기지 않는다 — 스터디 수정의 `kickoffAt` 으로 고친다)의 `SCHEDULED_AT` 을 다시 계산한다
   - 날짜: 옛 시간대의 현지 날짜 그대로
   - 시각: `startTime` 을 보냈으면 그 시각, 시간대만 보냈으면 회차마다의 옛 벽시계 시각
   - 새 시간대(보내지 않았으면 지금 시간대)로 UTC 를 계산한다. 서머타임으로 같은 시각이 두 번 있으면 앞쪽, 없는 시각이면 그만큼 뒤로 민다 — 반별 스터디 시간 저장과 같은 `java.time` 기본 규칙
@@ -388,7 +389,7 @@
 |------|-----------|------|
 | 400 | INVALID_INPUT | 이름 길이 밖 · 요일 0개 · 요일 키 밖 · startTime HH:mm 형식 밖 · 시간대 목록 밖 · 회차를 옮기면 지난 시각이 되는 회차가 있음 |
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
-| 404 | NOT_FOUND | 없는 스터디 · 반 |
+| 404 | NOT_FOUND | 없는 스터디 · 반 · 킥오프 반(`GROUP_TYPE = KICKOFF`) |
 | 400 | MEETING_AFTER_STUDY_END | 회차를 옮기면 종료일과 같거나 뒤가 되는 회차가 있음 |
 | 409 | CONFLICT | 이 스터디의 다른 반과 이름이 같음 |
 | 409 | MEETING_DATE_CONFLICT | 회차를 옮기면 다른 회차와 같은 날이 됨 |
@@ -410,9 +411,9 @@
 
 ### 서버 동작
 
-- 기본 반(그 스터디에서 처음 만든 반)은 명부가 비어 있어도 409 `DEFAULT_GROUP_NOT_DELETABLE` — 신청자가 들어가는 반이다 (2026-10-20)
+- 기본 반(그 스터디에서 처음 만든 일반 반)은 명부가 비어 있어도 409 `DEFAULT_GROUP_NOT_DELETABLE` — 신청자가 들어가는 반이다 (2026-10-20)
 - `ACTIVE` · `COMPLETED` · `WITHDRAWN` 명부 행이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 수료 · 참여 중단 크루가 어느 반이었는지 기록이 끊기지 않게 지우지 않는다. 참여 중단 크루의 반은 출석률(`LEFT_AT` 까지의 회차) 계산에도 쓰인다
-- 그 반 회차에 출석 행이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 반을 지우려고 출석 기록을 지우지 않는다. 다른 반으로 옮긴 크루의 지난 출석은 옛 반에 남아 있어(「반 · 역할 한 번에 바꾸기」 서버 동작 5), 명부가 비어도 출석 기록은 남을 수 있다. 회원 탈퇴(그 스터디 명부 행이 `DELETED`)한 사람의 출석 행은 세지 않는다 (2026-10-21)
+- 그 반 출석 행(`STUDY_ATTENDANCE.STUDY_GROUP_ID` = 그 반 — 그 반 크루가 적은 킥오프 출석 포함, 2026-12-11)이 하나라도 있으면 409 `GROUP_NOT_EMPTY` — 반을 지우려고 출석 기록을 지우지 않는다. 다른 반으로 옮긴 크루의 지난 출석은 옛 반에 남아 있어(「반 · 역할 한 번에 바꾸기」 서버 동작 5), 명부가 비어도 출석 기록은 남을 수 있다. 회원 탈퇴(그 스터디 명부 행이 `DELETED`)한 사람의 출석 행은 세지 않는다 (2026-10-21)
 - 회원 탈퇴로 남은 `DELETED` 행만 있고 위 출석 행도 없으면 지울 수 있다
 - 지우면 그 반의 회차와, 탈퇴 회원의 출석 행만 함께 지운다
 
@@ -423,7 +424,7 @@
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
 | 401 · 403 | UNAUTHORIZED · FORBIDDEN | |
-| 404 | NOT_FOUND | 없는 스터디 · 반 |
+| 404 | NOT_FOUND | 없는 스터디 · 반 · 킥오프 반(`GROUP_TYPE = KICKOFF` — 지울 수 없다) |
 | 409 | DEFAULT_GROUP_NOT_DELETABLE | 기본 반 (명부가 비어 있어도) |
 | 409 | GROUP_NOT_EMPTY | `ACTIVE` · `COMPLETED` · `WITHDRAWN` 크루가 있음, 또는 탈퇴 회원 밖의 출석 기록이 남아 있음 |
 

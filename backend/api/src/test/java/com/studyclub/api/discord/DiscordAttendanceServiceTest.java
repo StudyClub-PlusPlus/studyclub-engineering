@@ -23,6 +23,8 @@ import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
+import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import java.time.Instant;
@@ -48,6 +50,7 @@ class DiscordAttendanceServiceTest {
     private static final Long STUDY_ID = 7L;
     private static final Long GROUP_A = 70L;
     private static final Long GROUP_B = 71L;
+    private static final Long KICKOFF_GROUP = 79L;
     private static final Long LEADER_ACCOUNT_ID = 700L;
     private static final Long MEMBER_ACCOUNT_ID = 701L;
     private static final Long OTHER_GROUP_ACCOUNT_ID = 702L;
@@ -231,6 +234,91 @@ class DiscordAttendanceServiceTest {
                             assertThat(g.meetingTitle()).isEqualTo("OT");
                         });
         verifyMarkedOn(GROUP_A, 28L);
+    }
+
+    @Test
+    @DisplayName("반에_열린_회차가_없고_지금이_킥오프면_킥오프에_찍는다")
+    void 반에_열린_회차가_없고_지금이_킥오프면_킥오프에_찍는다() {
+        // 일반 회차는 킥오프 날짜 뒤로만 만들 수 있어 킥오프 날에는 반에 열린 회차가 없다
+        StudyMeeting first = meeting(2L, GROUP_A, Instant.now().plus(7, ChronoUnit.DAYS), false);
+        StudyMeeting kickoff =
+                meeting(90L, KICKOFF_GROUP, Instant.now().minus(30, ChronoUnit.MINUTES), false);
+        givenOneGroupStudy();
+        givenMeetings(GROUP_A, List.of(first));
+        givenKickoff(List.of(kickoff));
+        givenAccounts();
+
+        DiscordAttendanceResponse response = service.mark(DISCORD_STUDY_ID, request());
+
+        assertThat(response.groups())
+                .singleElement()
+                .satisfies(
+                        g -> {
+                            assertThat(g.studyGroupId()).isEqualTo(GROUP_A);
+                            assertThat(g.studyMeetingNumber()).isZero();
+                            assertThat(g.meetingType()).isEqualTo("KICKOFF");
+                            assertThat(g.meetingStarted()).isTrue();
+                        });
+        assertThat(response.noMeeting()).isEmpty();
+        // 출석 행의 반은 크루의 반이다 (화면 출석 저장과 같다)
+        verifyMarkedOn(GROUP_A, 90L);
+        assertThat(kickoff.getStartAt()).isNotNull();
+        assertThat(first.getStartAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("킥오프가_2시간_밖이면_찍지_않는다_지금_통화가_킥오프가_아니다")
+    void 킥오프가_2시간_밖이면_찍지_않는다() {
+        StudyMeeting kickoff =
+                meeting(90L, KICKOFF_GROUP, Instant.now().minus(1, ChronoUnit.DAYS), false);
+        givenOneGroupStudy();
+        givenMeetings(GROUP_A, List.of());
+        givenKickoff(List.of(kickoff));
+        givenAccounts();
+
+        DiscordAttendanceResponse response = service.mark(DISCORD_STUDY_ID, request());
+
+        assertThat(response.groups()).isEmpty();
+        assertThat(response.noMeeting())
+                .containsExactlyInAnyOrder(LEADER_DISCORD_ID, MEMBER_DISCORD_ID);
+        assertThat(kickoff.getStartAt()).isNull();
+        verify(studyAttendanceRepository, never()).markPresent(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("끝난_킥오프에는_소급_입력하지_않는다")
+    void 끝난_킥오프에는_소급_입력하지_않는다() {
+        Instant scheduledAt = Instant.now().minus(30, ChronoUnit.MINUTES);
+        StudyMeeting kickoff =
+                withId(
+                        new StudyMeeting(KICKOFF_GROUP, scheduledAt, scheduledAt, Instant.now()),
+                        90L);
+        givenOneGroupStudy();
+        givenMeetings(GROUP_A, List.of());
+        givenKickoff(List.of(kickoff));
+        givenAccounts();
+
+        DiscordAttendanceResponse response = service.mark(DISCORD_STUDY_ID, request());
+
+        assertThat(response.groups()).isEmpty();
+        verify(studyAttendanceRepository, never()).markPresent(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("반에_열린_회차가_있으면_킥오프를_보지_않는다")
+    void 반에_열린_회차가_있으면_킥오프를_보지_않는다() {
+        StudyMeeting inProgress =
+                meeting(1L, GROUP_A, Instant.now().minus(1, ChronoUnit.HOURS), true);
+        givenOneGroupStudy();
+        givenMeetings(GROUP_A, List.of(inProgress));
+        givenAccounts();
+
+        DiscordAttendanceResponse response = service.mark(DISCORD_STUDY_ID, request());
+
+        assertThat(response.groups())
+                .singleElement()
+                .satisfies(g -> assertThat(g.meetingType()).isEqualTo("REGULAR"));
+        verify(studyGroupRepository, never()).findByStudyIdAndGroupType(any(), any());
     }
 
     @Test
@@ -471,6 +559,13 @@ class DiscordAttendanceServiceTest {
 
     private void givenMeetings(Long groupId, List<StudyMeeting> meetings) {
         when(studyMeetingRepository.findByStudyGroupIdForUpdate(groupId)).thenReturn(meetings);
+    }
+
+    private void givenKickoff(List<StudyMeeting> kickoffMeetings) {
+        when(studyGroupRepository.findByStudyIdAndGroupType(STUDY_ID, GroupType.KICKOFF))
+                .thenReturn(Optional.of(withId(StudyGroup.createKickoff(STUDY_ID), KICKOFF_GROUP)));
+        when(studyMeetingRepository.findByStudyGroupIdForUpdate(KICKOFF_GROUP))
+                .thenReturn(kickoffMeetings);
     }
 
     /** 응답은 번호만 주므로 어느 회차 행에 찍혔는지는 출석 쓰기로 본다. */

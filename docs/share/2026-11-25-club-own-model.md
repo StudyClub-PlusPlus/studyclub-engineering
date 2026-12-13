@@ -1,12 +1,12 @@
 ---
-상태: 방향 결정 · 설계 검토 요청
-물어볼 사람: 백엔드 · 프론트 · 기획
+상태: R2 보류 — R1 은 이 문서를 따르지 않는다
+물어볼 사람: 기획 (세은)
 반영:
-  - 01-planning/_registry/policies/POL-0012-club-cohort.md — 안 됨 (이 문서 승인 뒤)
-  - specs/club-cohort/spec.md 데이터 · 스케줄러 · 출석 · 신청 절 — 안 됨 (이 문서 승인 뒤)
-  - 01-planning/stories/captain-carry-over-club-members · captain-club-monthly-attendance PRD — 안 됨 (이 문서 승인 뒤)
-  - playground 프로토 (클럽 기수의 스터디 상세 분기 정리) — 안 됨
+  - R1 은 2026-11-29 「구글 시트만 대체」 결정으로 기존 모델(기수 = 스터디, 날마다 회차, 기존 출석 API)을 쓴다 — POL-0012 「R1 에서 하지 않는 것」 · specs/club-cohort 「날마다 회차」
+  - 이 문서의 `CLUB_MEMBER` · `CLUB_CHECKIN` · `CLUB_MONTH_RESULT` 는 R2 에서 다시 본다
 ---
+
+> **R1 에서는 이 설계를 쓰지 않는다.** 클럽 출석은 날마다 회차 + 기존 출석 API 다 ([specs/club-cohort](../../specs/club-cohort/spec.md#날마다-회차--기수를-만들-때-함께-만든다)). 아래는 R2 검토용으로 남긴다.
 
 # 클럽은 「참여 이후」를 클럽 전용 모델로 — 모집 · 신청만 스터디와 함께 쓴다
 

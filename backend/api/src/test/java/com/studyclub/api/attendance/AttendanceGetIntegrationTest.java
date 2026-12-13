@@ -291,6 +291,20 @@ class AttendanceGetIntegrationTest {
                         (List<?>) response.getBody().get("participants"), participantB.getId());
         // 킥오프 결석이 들어갔다면 1/3 — 빠져야 그대로 0.5
         assertThat((Double) pB.get("attendanceRate")).isCloseTo(0.5, within(0.001));
+        // 출석부 칸에는 킥오프가 맨 앞에 있고, 적어 둔 킥오프 출석이 보인다
+        List<?> meetings = (List<?>) response.getBody().get("meetings");
+        assertThat(((Number) ((Map<?, ?>) meetings.get(0)).get("id")).longValue())
+                .isEqualTo(kickoffMeeting.getId());
+        assertThat(((Map<?, ?>) meetings.get(0)).get("type")).isEqualTo("KICKOFF");
+        assertThat(((Map<?, ?>) meetings.get(1)).get("type")).isEqualTo("REGULAR");
+        assertThat((List<?>) pB.get("attendances"))
+                .anySatisfy(
+                        a -> {
+                            Map<?, ?> entry = (Map<?, ?>) a;
+                            assertThat(((Number) entry.get("meetingId")).longValue())
+                                    .isEqualTo(kickoffMeeting.getId());
+                            assertThat(entry.get("status")).isEqualTo("ABSENT");
+                        });
     }
 
     @Test

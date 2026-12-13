@@ -11,6 +11,7 @@ import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
@@ -49,6 +50,9 @@ public class DiscordAttendanceService {
 
     /** 진행 중 회차로 인정하는 최대 경과 시간. 이 창을 넘긴 회차는 오래전에 끝난 것으로 보고 자동으로 닫는다. */
     static final Duration MEETING_CLOSE_WINDOW = Duration.ofHours(4);
+
+    private static final String REGULAR = "REGULAR";
+    private static final String KICKOFF = "KICKOFF";
 
     private static final Set<ParticipantRole> LEADER_ROLES = EnumSet.of(ParticipantRole.LEADER);
 
@@ -172,10 +176,27 @@ public class DiscordAttendanceService {
         List<Long> groupIds = new ArrayList<>(classified.byGroupId().keySet());
         Collections.sort(groupIds);
 
+        // 1) 반마다 그 반의 회차를 먼저 고른다 (반 id 오름차순 잠금)
+        Map<Long, Optional<PickedMeeting>> pickedByGroup = new LinkedHashMap<>();
+        for (Long groupId : groupIds) {
+            pickedByGroup.put(groupId, pickMeeting(groupId));
+        }
+        // 2) 지금 열린 회차가 없는 반이 있으면 킥오프가 지금인지 본다. 킥오프는 스터디에 하나인 킥오프 반의 회차라
+        //    크루의 반 회차 목록에 없다. 킥오프 반은 일반 반을 모두 잠근 뒤에 잠근다 — 화면 출석 저장
+        //    (요청한 반 → 킥오프 반)과 같은 순서라 교착하지 않는다
+        Optional<PickedMeeting> kickoff =
+                pickedByGroup.values().stream().anyMatch(Optional::isEmpty)
+                        ? pickKickoff(link.getStudyId())
+                        : Optional.empty();
+
         for (Long groupId : groupIds) {
             List<String> discordUserIds = classified.byGroupId().get(groupId);
 
-            Optional<PickedMeeting> picked = pickMeeting(groupId);
+            Optional<PickedMeeting> picked = pickedByGroup.get(groupId);
+            if (picked.isEmpty()) {
+                // 그 반에 지금 열린 회차가 없고, 지금이 킥오프면 킥오프에 찍는다
+                picked = kickoff;
+            }
             if (picked.isEmpty()) {
                 // 옆 반 사람이 공부방에 앉아 있을 뿐인 흔한 경우다. 전체를 실패시키지 않는다.
                 noMeeting.addAll(discordUserIds);
@@ -198,7 +219,7 @@ public class DiscordAttendanceService {
                     new DiscordAttendanceResponse.MarkedGroup(
                             groupId,
                             picked.get().number(),
-                            "REGULAR",
+                            picked.get().type(),
                             picked.get().meeting().getTitle(),
                             picked.get().started(),
                             marked));
@@ -248,8 +269,28 @@ public class DiscordAttendanceService {
         // 잠금 조회 — 여기부터 출석 쓰기까지가 한 덩어리라 반 단위로 직렬화한다.
         List<StudyMeeting> meetings =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId);
+        return pickFrom(meetings, MeetingSchedule.numbersOf(meetings), REGULAR);
+    }
+
+    /**
+     * 킥오프가 「지금」인지 — 일반 회차와 같은 규칙이다. 진행 중이거나, 아직 시작 안 했고 예정 시각이 지금 ±2h 일 때만 킥오프를 돌려준다. 끝났거나 창 밖이면
+     * 비어서 돌아가 그 반은 noMeeting 이 된다. 킥오프는 킥오프 반의 SCHEDULED_AT 순 첫 회차 (회차 목록 · 출석부와 같은 기준), 번호 0.
+     */
+    private Optional<PickedMeeting> pickKickoff(Long studyId) {
+        return studyGroupRepository
+                .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                .flatMap(
+                        kg ->
+                                studyMeetingRepository
+                                        .findByStudyGroupIdForUpdate(kg.getId())
+                                        .stream()
+                                        .findFirst())
+                .flatMap(m -> pickFrom(List.of(m), Map.of(m.getId(), 0), KICKOFF));
+    }
+
+    private Optional<PickedMeeting> pickFrom(
+            List<StudyMeeting> meetings, Map<Long, Integer> numbers, String type) {
         Instant now = Instant.now();
-        Map<Long, Integer> numbers = MeetingSchedule.numbersOf(meetings);
 
         // 4시간 이상 열려 있는 회차는 오래전에 끝난 것으로 보고 닫는다.
         // END_AT 이 없어서 영원히 「진행 중」에 걸려 2주차 이후 출석이 1주차에 쌓이는 버그를 막는다
@@ -273,7 +314,7 @@ public class DiscordAttendanceService {
         if (inProgress.isPresent()) {
             return Optional.of(
                     new PickedMeeting(
-                            inProgress.get(), false, numbers.get(inProgress.get().getId())));
+                            inProgress.get(), false, numbers.get(inProgress.get().getId()), type));
         }
 
         // 시작할 회차도 같은 규칙 — 예정 시각이 지금에 가장 가까운 것.
@@ -290,7 +331,7 @@ public class DiscordAttendanceService {
 
         StudyMeeting meeting = startable.get();
         meeting.start(now);
-        return Optional.of(new PickedMeeting(meeting, true, numbers.get(meeting.getId())));
+        return Optional.of(new PickedMeeting(meeting, true, numbers.get(meeting.getId()), type));
     }
 
     private boolean withinWindow(Instant scheduledAt, Instant now) {
@@ -311,5 +352,6 @@ public class DiscordAttendanceService {
             List<String> notParticipant,
             Map<String, Long> accountIdByDiscordId) {}
 
-    private record PickedMeeting(StudyMeeting meeting, boolean started, int number) {}
+    /** {@code type} — 응답 {@code meetingType}. 킥오프면 KICKOFF, 그 반의 회차면 REGULAR. */
+    private record PickedMeeting(StudyMeeting meeting, boolean started, int number, String type) {}
 }
