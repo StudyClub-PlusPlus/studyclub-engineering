@@ -55,7 +55,8 @@ export function RealNameField({
         onBlur={onBlur}
         labelHint={hideLabel ? undefined : `${value.trim().length}/${REAL_NAME_MAX}`}
         error={error}
-        className={size === 'lg' ? 'h-12' : 'h-10'}
+        size={size}
+        className={size === 'md' ? 'type-label-lg' : undefined}
       />
     </div>
   );
@@ -143,7 +144,8 @@ export function JobField({
           onBlur={onBlur}
           labelHint={`${custom.trim().length}/${JOB_CUSTOM_MAX}`}
           error={error}
-          className={size === 'lg' ? 'h-12' : 'h-10'}
+          size={size}
+          className={size === 'md' ? 'type-label-lg' : undefined}
         />
       )}
     </div>
@@ -255,15 +257,5 @@ export function RegionField({
         </div>
       </FieldShell>
     </div>
-  );
-}
-
-export function DiscordProfileNotice({ locale }: { locale: Locale }) {
-  return (
-    <p className='break-keep rounded-control bg-surface-1 px-3 py-2.5 type-body-sm text-fg-secondary'>
-      {locale === 'ko'
-        ? '디스코드를 연동하면 이름, 직군, 도시가 스터디클럽 서버 별명에 사용돼 다른 서버 회원에게 보일 수 있어요.'
-        : 'When you connect Discord, other members of the StudyClub server may see your name, role, and city in your server nickname.'}
-    </p>
   );
 }
