@@ -378,7 +378,15 @@ export default function MyPage() {
           <Field label='시간대' anno='profile:3' saved={false}>
             {editing ? (
               <div className='w-full max-w-xs'>
-                <TimeZoneField annotation='3' value={draftZone} onChange={setDraftZone} locale={locale} hideLabel prioritizeCountries />
+                <TimeZoneField
+                  annotation='3'
+                  value={draftZone}
+                  onChange={setDraftZone}
+                  locale={locale}
+                  hideLabel
+                  size='md'
+                  prioritizeCountries
+                />
               </div>
             ) : (
               <span className='font-semibold text-fg'>{zoneName(timeZone, locale) ?? timeZone}</span>
