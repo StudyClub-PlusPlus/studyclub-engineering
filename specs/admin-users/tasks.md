@@ -97,3 +97,104 @@
 - [ ] 모든 Phase 완료
 - [ ] spec.md 상태를 `구현완료` 로 변경
 - [ ] `/spec review admin-users` 검증 통과
+
+---
+
+# 유저 상세 (ST-057) Tasks
+
+> Plan: [plan.md 「유저 상세」](./plan.md#유저-상세-st-057-구현-계획) | Spec: [spec.md 「유저 상세」](./spec.md#유저-상세) | PRD: [captain-view-user-detail](../../01-planning/stories/captain-view-user-detail/PRD.md)
+> 날짜: 2026-12-13 · 기준 `beta` @ `8a5c2648`
+>
+> **BE 1명 · FE 1명이 처음부터 병렬로 간다.** 둘이 맞추는 것은 스펙의 응답 JSON 뿐이다 — 다르면 스펙을 먼저 고친다. 경로 약어는 위 포맷 절과 같다. 스키마 · 에러 코드 · 외부 라이브러리 추가 없음.
+
+## BE 트랙 — PR 1
+
+### Phase UB1: 재료 조회
+
+- [ ] T300 공용 출석 재료 조회 — `api/participant/MyStudyQueryService.java` 의 일괄 조회(명부 `findByAccountId` → 스터디 `findAllById` · 프로그램 `findAllByIdIn` · 회차 `findByStudyGroupIdInOrderByScheduledAt` · 출석 `findByAccountIdAndStudyIdIn`)를 공용 컴포넌트(예: `api/participant/ParticipationAttendanceLoader.java`)로 빼고 반 이름(`StudyGroupRepository.findAllById`)도 함께 싣는다. `MyStudyQueryService` 는 이것을 쓰게 바꾸고 동작은 그대로 — 기존 내 스터디 테스트 그대로 통과
+- [ ] T301 [P] 담당 스터디 조회 — `domain/study/StudyRepository.java` 에 `List<Study> findByOwnerCaptainId(Long accountId)` (상태 무관)
+- [ ] T302 [P] 최근 로그인 — `api/account/AdminAccountDao.java` · `AdminAccountJpqlDao.java` 에 `Instant findLastLoginAt(Long accountId)` — 목록 행 쿼리와 같은 `MAX(i.lastLoginAt)`
+- [ ] T303 [P] 행사 · 문의 집계 — `ClubEventRegistrationRepository` 에 `countByAccountId` · `countByAccountIdAndStatus`, `FeedbackRepository` 에 `countByAccountId` · `countByAccountIdAndStatus` (이미 있으면 재사용)
+- [ ] T304 [P] 행사 이력 DAO — `api/account/AdminUserEventJpqlDao.java`: `ClubEventRegistration r JOIN ClubEvent e ON e.id = r.clubEventId WHERE r.accountId = :id ORDER BY r.createdAt DESC, r.id DESC`, offset/limit (`setFirstResult` · `setMaxResults`), 생성자 표현식으로 행 record
+- [ ] T305 [P] 문의 이력 조회 — `FeedbackRepository`(또는 api DAO)에 `ACCOUNT_ID = :id ORDER BY createdAt DESC, id DESC` offset/limit 조회. 본문 · 회신 · 메모는 SELECT 하지 않는다(projection)
+
+### Phase UB2: 단건 상세 (GET `/api/admin/users/{accountId}`)
+
+- [ ] T310 응답 DTO — `api/account/AdminUserDetailResponse.java` (record + 중첩 `Summary` · `MarketingConsent`). 필드 이름 · 순서 · null 규칙은 spec 「유저 상세 조회 › Response」 표 그대로
+- [ ] T311 서비스 — `api/account/AdminUserDetailService.java` `getDetail(requesterId, accountId)`: 계정 없으면 404 「회원을 찾을 수 없습니다.」 → 잠금 사유(`countBySystemRole(ADMIN)` · `findOwnerCaptainIdsWithStatusNotIn(List.of(id), ENDED_STATUSES)` · `superAdmins.includes` × 2 → `Account.roleChangeBlockedReason`) → 휴면(`findLastLoginAt` · `getParticipationPeriods(List.of(id))` → `Account.isDormant`) → 온보딩 전 null 처리 → `legacyDiscordNickname` 조건 → 마케팅(`MARKETING` 최신 행) → 로그인 수단(enum 순서) → `summary` 집계(spec 표의 계산 그대로, `DELETED` 제외, `uniqueStudyCount` = 담당 ∪ 명부 STUDY_ID)
+- [ ] T312 엔드포인트 — `api/account/AdminUserController.java` 에 `GET /users/{accountId}` (`@PathVariable Long`), `Cache-Control: no-store`, `@Operation` 요약
+- [ ] T313 통합 테스트 — `api-test/account/AdminUserDetailIntegrationTest.java`: spec 「유저 상세 — 테스트 케이스」 GET 상세 행 전부. 특히 **같은 회원의 `GET /api/admin/users` 행과 `roleChangeBlockedReason` · `dormant` · `superAdmin` 이 같다**, 응답 본문 문자열에 이메일 원본 · `DISCORD_HANDLE` · `DISCORD_ID` 없음, `no-store`, 404/403/401/400(`/users/abc`)
+
+### Phase UB3: 스터디 · 클럽 (GET `…/studies`)
+
+- [ ] T320 [P] 클럽 기수 날짜 — `api/account/ClubCohortDates.java`(순수 함수: `startAt` KST 날짜 · `endAt − 1ns` KST 날짜, null 안전) + 단위 테스트 `api-test/account/ClubCohortDatesTest.java` (12월 · 2월 윤년 · `END_AT` null)
+- [ ] T321 [P] 참여 끝 판정 — `participationPeriod` 재사용 + `ACTIVE` null + `endedBy`(`LEFT`/`STUDY_END`) 를 DTO 조립 함수로. 단위 테스트(COMPLETED · WITHDRAWN 이른 쪽 둘 · `LEFT_AT` null)
+- [ ] T322 응답 DTO — `api/account/AdminUserStudiesResponse.java` (`OwnedStudy` · `Participation`)
+- [ ] T323 서비스 — `getStudies(accountId)`: 404 확인 → T300 재료 → 행마다 `AttendanceRateCalculator.components` · `rate` → 클럽은 `groupName = null` · 기수 날짜 → 담당 스터디(T301) + 프로그램 kind → spec 정렬 두 개. 참조 스터디 · 프로그램 · 반이 없는 행은 건너뛴다. `DELETED` 제외
+- [ ] T324 엔드포인트 — `GET /users/{accountId}/studies`, `no-store`
+- [ ] T325 통합 테스트 — `api-test/account/AdminUserStudiesIntegrationTest.java`: 정렬 · kind · 클럽 날짜 · 출석률이 같은 회원의 `GET /api/admin/studies/{id}/attendances` 명부 `attendanceRate` 와 같다 · 분모 0 null · 끝난 담당 칸 비운 스터디 없음 · 404/403
+
+### Phase UB4: 행사 · 문의 (GET `…/events` · `…/feedbacks`)
+
+- [ ] T330 응답 DTO — `AdminUserEventPageResponse.java` · `AdminUserFeedbackPageResponse.java` (`{items, total, offset, limit}`)
+- [ ] T331 서비스 — `getEvents(accountId, offset, limit)` · `getFeedbacks(...)`: 404 확인 → 검증(offset ≥ 0, limit 1~100, 기본 20 — 400 `INVALID_INPUT`) → T304 · T305 · count
+- [ ] T332 엔드포인트 — `GET /users/{accountId}/events` · `GET /users/{accountId}/feedbacks` (`offset` 기본 0 · `limit` 기본 20), `no-store`
+- [ ] T333 통합 테스트 — `api-test/account/AdminUserEventsIntegrationTest.java` · `AdminUserFeedbacksIntegrationTest.java`: 재신청 두 행 · 취소 사유 · 25건 페이지 · `offset ≥ total` 빈 목록 · `limit=0`/`101` 400 · 404/403, 문의 응답에 본문 · 회신 · 메모 필드 없음
+
+### Phase UB5: 정리
+
+- [ ] T340 쿼리 수 상한 — 참여 10건 · 행사 20건 회원으로 상세 · `studies` · `events` 의 SELECT 수가 행 수에 비례하지 않음 (Hibernate `Statistics` 등, 새 라이브러리 없이)
+- [ ] T341 `cd backend && ./gradlew check` 통과 (spotless 포함)
+- [ ] T342 spec 엔드포인트 표 4줄 상태 `구현중`, PRD 「개발 범위」 BE 줄 (구현 PR 에서 — 기획 문서 수정은 그 PR 범위)
+
+## FE 트랙 — PR 2 (BE 와 동시에 개발, BE 다음 머지)
+
+### Phase UF1: 목 · 타입 · API
+
+- [ ] T400 [P] 목 데이터 · 핸들러 — `mock/msw/handlers/accounts.ts` 의 `/api/admin/users` 그룹에 `GET /:id` · `/:id/studies` · `/:id/events` · `/:id/feedbacks` (offset/limit 흉내). 응답은 spec JSON 그대로. 데이터는 가상 닉네임 · `example.com` 만, 실명 예시는 쓰지 않는다(`realName` 은 목에서도 기본 null, 「실명 있음」 시나리오에서만 가상 값)
+- [ ] T401 [P] 시나리오 프리셋 — DevTool 에서 고르는 것: 정상(담당 · 참여 · 클럽 · 재신청 · 취소 사유) · 온보딩 미완료 · 개편 전 가입자(`legacyDiscordNickname`) · 휴면 · 최고 관리자 · 활동 없음 · 404 · 상세 500 · 탭 500 · 디스코드 보기 404
+- [ ] T402 타입 · 스키마 · 저장소 — `bo/features/users/types.ts`(spec 응답 4개), `response-schema.ts`(Zod), `repository.ts`(`userDetail` · `userStudies` · `userEvents` · `userFeedbacks`)
+- [ ] T403 쿼리 — `bo/features/users/queries.ts`: `userKeys.detail/studies/events/feedbacks` 를 `userKeys.all` 아래에, `useUserDetail(id)` · `useUserStudies(id, enabled)` · `useUserEvents(id, offset, enabled)` · `useUserFeedbacks(id, offset, enabled)` (페이지는 `keepPreviousData`). `useRevealDiscord` 에 404 기본 토스트를 끄는 옵션(plan 기술 결정)
+
+### Phase UF2: 라우트 · 진입 · 복귀
+
+- [ ] T410 라우트 — `bo/app/users/[id]/page.tsx` + `bo/features/users/components/UserDetail.tsx`(`<Suspense>`). id 검증 `^[1-9][0-9]{0,18}$` 실패면 API 없이 404 화면
+- [ ] T411 목록 복귀 — `bo/features/users/list-return.ts`(`rememberUsersListSearch` · `useUsersListHref`, sessionStorage 키 하나, 쿼리 문자열만). `bo/features/users/components/UsersTable.tsx` 이름 칸을 `/users/{id}` 링크로 + 클릭 때 저장
+- [ ] T412 404 · 오류 화면 — 「유저를 찾을 수 없습니다.」 · 「탈퇴했거나 존재하지 않는 회원입니다.」 · 「유저 목록으로」(`ButtonLink`), 상세 실패 「정보를 불러오지 못했습니다. 다시 시도하세요.」 + 「다시 시도」, 로딩 스켈레톤. 어느 쿼리 · mutation 의 404 도 이 화면으로
+
+### Phase UF3: 상단 (헤더 · 기본 정보 · 요약)
+
+- [ ] T420 헤더 — 아바타(사진 · 이니셜 폴백, 테두리: 캡틴 → `navigatorCount > 0` → 크루), 닉네임(`name` null 이면 `maskedEmail` 로컬파트) · `(realName)` · 배지(온보딩 미완료 · 휴면+툴팁 · 최고 관리자), 보조 줄(온보딩 완료일 · 최근 로그인 · `legacyDiscordNickname`)
+- [ ] T421 권한 배지 — 기존 `RoleBadgeSelect` + `useChangeAccountRole(id)`. 잠금 사유 툴팁(`labels.ts`), 대기 중 재선택 차단, 성공 토스트 「변경 성공. 디스코드 권한은 별도로 변경해야 합니다.」, 실패 토스트(사유 있는 4xx 는 `errorMessage`, 그 밖 「권한을 바꾸지 못했습니다. 다시 시도하세요.」), 404 는 화면 전환. 상세 재조회는 기존 `userKeys.all` 무효화로
+- [ ] T422 기본 정보 2열 × 4줄 — 직군 · 지역(`Intl.DisplayNames('ko')` + 도시) · 이메일 · 시간대(`zoneLabel(tz,'ko')`) · 디스코드 · 가입일 · 로그인 수단 · 마케팅. null 은 `—`
+- [ ] T423 이메일 · 디스코드 보기 — 가린 채 시작, `IconButton size='xs'` 눈 아이콘, 요청 중 비활성화 + 「확인 중…」, 받으면 `reset()`, 가리기는 API 없음, 디스코드 404 문구. 원본은 `useState` 둘뿐이고 `accountId` 변경 · 상세 `dataUpdatedAt` 변경 · 언마운트 때 null
+- [ ] T424 요약 4칸 — 참여 중 / 참여 · 운영, 누적(완주 · 중단, 전체 참여), 행사(확정, 전체 신청), 문의(수, 미확인 또는 「누적 접수 기록」). 단위 없음
+
+### Phase UF4: 탭
+
+- [ ] T430 탭 틀 — `Tabs` 배지는 `summary`(`uniqueStudyCount` · `totalEventsCount` · `feedbackCount`). `?tab=events|feedbacks` (`useUrlState`, 기본 쿼리 없음, `router.replace`). 탭별 로딩 · 실패(「목록을 불러오지 못했습니다. 다시 시도하세요.」 + 「다시 시도」) · 빈 문구
+- [ ] T431 스터디 · 클럽 탭 — 담당 캡틴 스터디 표(있을 때만: 스터디명 링크 · 구분 · 상태 라벨 · 진행 기간), 참여 필터(전체 · 참여 중 · 완주 · 참여 중단 + 건수) · 표(스터디명 링크 · 구분 · 소속 반 · 역할 · 참여 상태 · 출석률 · 참여 기간). 출석률 `79% (9.5/12)` / 클럽 `88%` / null `—`. 기간은 spec 「일시 · 날짜」 표(`endAtToLastDay` · `endedBy` · 클럽 기수 문자열 그대로)
+- [ ] T432 행사 탭 — 행사명 링크 · 행사 일시(`YYYY-MM-DD HH:mm 약칭`) · 참여 방식 · 신청 상태 + 취소 사유 · 신청일. 20건 `Pagination`(한 페이지면 숨김), 탭 전환 시 1페이지
+- [ ] T433 문의 탭 — 접수 시각 · 유형 배지 · 제목 링크 · 상태 배지(문의 목록 라벨 재사용). 20건 페이지
+- [ ] T434 라벨 — `bo/features/users/labels.ts` 에 참여 상태 · 행사 상태 · 취소 사유 · 채널 · 로그인 수단 맵. 스터디 상태 · 문의 라벨은 기존 것을 import
+
+### Phase UF5: 테스트 · 검사
+
+- [ ] T440 [P] 컴포넌트 테스트 — `bo/features/users/user-detail.test.tsx`: spec 「FE 컴포넌트 · 동작」 표의 표기 행(헤더 상태별 · 지역 · 시간대 · 요약 · 출석률 · 클럽 기간 · 취소 사유)
+- [ ] T441 [P] 동작 테스트 — `bo/features/users/user-detail.behavior.test.tsx` (MSW): 잘못된 ID 무호출 · 404 · 500 · 보기 열기/가리기/재요청 · 중복 클릭 1회 · 디스코드 404 · 권한 변경 성공 시 재조회 + 원본 지움 · 409 · 404 전환 · `?tab=events` 진입 · 탭 500 · 목록 복귀 쿼리 유지/직접 진입
+- [ ] T442 `frontend/` 에서 `pnpm --filter back-office-front lint` · `typecheck` · `test`, `pnpm --filter @studyclub/mock typecheck`, 레포 루트 `node scripts/check-component-drift.mjs` (날 `<button>` · 폼 요소 0)
+- [ ] T443 Prober 테스트 케이스 — `.prober/tests/admin-user-detail.md`: 목록 → 상세 → 복귀(필터 유지), 이메일 보기 · 가리기, 권한 변경 후 재조회, 탭 URL 복원, 잘못된 ID. 가상 계정만 (AGENT.md 개발 규칙 5)
+- [ ] T444 spec 엔드포인트 표 상태 · PRD 「개발 범위」 FE 줄 · `specs/README.md` (구현 PR 에서)
+
+## 마무리 (메인 세션)
+
+- [ ] T450 BE · FE 검사를 메인이 다시 돌려 확인
+- [ ] T451 로컬에서 BE + 백오피스를 함께 띄워 실제 API 로 확인 — 캡틴(담당 + 참여) · 크루 · 온보딩 전 · 클럽 참여자 · 탈퇴 직후(404)
+- [ ] T452 리뷰 — 전체 1회 + `AdminUserDetailService`(목록과 같은 재료 · 개인정보 필드) 집중 1회
+- [ ] T453 머지 뒤 `develop` 에 합쳐 stage 에서 기획 · 디자인 확인, spec 상태 `구현완료`
+
+## Checkpoint (유저 상세)
+
+- [ ] UB · UF Phase 완료
+- [ ] spec 유저 상세 4줄 `구현완료`
+- [ ] `/spec review admin-users` 통과
