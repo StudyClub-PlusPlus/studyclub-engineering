@@ -13,6 +13,7 @@ import { useDiscordLink } from '@core/components/useDiscordLink';
 import { getUser, setUser as saveSessionUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
 import { hasDiscordParticipation } from '@core/lib/discord-preview';
+import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { PAGE } from '@core/lib/layout';
 import {
   getDiscord,
@@ -392,45 +393,68 @@ export default function MyPage() {
               <span className='font-semibold text-fg'>{zoneName(timeZone, locale) ?? timeZone}</span>
             )}
           </Field>
+        </dl>
+        {editing && (
+          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
+            <Button size='sm' variant='tertiary' onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <Button size='sm' onClick={saveProfile} disabled={profileBlocked}>
+              저장
+            </Button>
+          </div>
+        )}
+      </section>
 
+      <section
+        aria-label={locale === 'ko' ? '디스코드 및 마케팅 수신 설정' : 'Discord and marketing preferences'}
+        data-clarity-mask='true'
+        className='card mt-4'
+      >
+        <dl className='divide-y divide-border type-body-sm'>
           <Field label='디스코드' anno='profile:4' saved={savedRow === 'discord'}>
             <div className='min-w-0 flex-1'>
-            <div className='flex flex-wrap items-center gap-2'>
-            {discord ? (
-              <>
-                <span className='truncate font-semibold text-fg'>@{discord.handle}</span>
-                <Button size='sm' variant='tertiary' onClick={disconnectDiscord}>
-                  연결 해제
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className='text-fg-muted'>연결 안 됨</span>
-                <Button size='sm' variant='secondary' onClick={connectDiscord} loading={linking}>
-                  연결하기
-                </Button>
-              </>
-            )}
-            </div>
-            {discordError && <p data-anno='profile:4-2' role='alert' className='mt-3 type-body-sm text-error-700'>{discordError}</p>}
-            {disconnectBlocked && (
-              <div data-anno='profile:4-1' className='mt-3 rounded-control bg-error-50 p-3 type-body-sm'>
-                {/*
-                  첫 줄(「해제할 수 없어요」)은 뺀다 — 눌렀는데 안 됐다는 건 화면이 이미 말한다.
-                  남길 것은 **그래서 무엇을 해야 하는가**다.
-                  **「캡틴」이라고 부른다** — 스터디마다 배정된 운영진이라는 개념이 아직 없고,
-                  참여 중단은 백오피스에서만 되는데 백오피스는 캡틴만 들어온다. 화면에서 사람을
-                  가리킬 때는 역할 이름(캡틴 · 네비게이터 · 크루)으로 적는다.
-                */}
-                <p role='alert' className='leading-relaxed text-error-700'>
-                  참여 중인 모든 스터디의 참여를 중단한 뒤 다시 시도해 주세요.
-                  <br />참여 중단은 캡틴에게 문의해 주세요.
-                </p>
-                <Link href={`/proto/core/${locale}/my/joined`} className='mt-2 inline-flex min-h-9 items-center font-semibold text-fg underline underline-offset-4'>
-                  내 스터디 확인하기
-                </Link>
+              <div className='flex flex-wrap items-center gap-2'>
+              {discord ? (
+                <>
+                  <span className='truncate font-semibold text-fg'>@{discord.handle}</span>
+                  <Button size='sm' variant='tertiary' onClick={disconnectDiscord}>
+                    연결 해제
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <span className='text-fg-muted'>연결 안 됨</span>
+                  <Button size='sm' variant='secondary' onClick={connectDiscord} loading={linking}>
+                    연결하기
+                  </Button>
+                </>
+              )}
               </div>
-            )}
+              {(!discord || editing) && (
+                <p className='mt-1.5 break-keep type-body-sm text-fg-secondary'>
+                  {discord ? LINKED_DISCORD_NICKNAME_NOTICE[locale] : DISCORD_NICKNAME_NOTICE[locale]}
+                </p>
+              )}
+              {discordError && <p data-anno='profile:4-2' role='alert' className='mt-3 type-body-sm text-error-700'>{discordError}</p>}
+              {disconnectBlocked && (
+                <div data-anno='profile:4-1' className='mt-3 rounded-control bg-error-50 p-3 type-body-sm'>
+                  {/*
+                    첫 줄(「해제할 수 없어요」)은 뺀다 — 눌렀는데 안 됐다는 건 화면이 이미 말한다.
+                    남길 것은 **그래서 무엇을 해야 하는가**다.
+                    **「캡틴」이라고 부른다** — 스터디마다 배정된 운영진이라는 개념이 아직 없고,
+                    참여 중단은 백오피스에서만 되는데 백오피스는 캡틴만 들어온다. 화면에서 사람을
+                    가리킬 때는 역할 이름(캡틴 · 네비게이터 · 크루)으로 적는다.
+                  */}
+                  <p role='alert' className='leading-relaxed text-error-700'>
+                    참여 중인 모든 스터디의 참여를 중단한 뒤 다시 시도해 주세요.
+                    <br />참여 중단은 캡틴에게 문의해 주세요.
+                  </p>
+                  <Link href={`/proto/core/${locale}/my/joined`} className='mt-2 inline-flex min-h-9 items-center font-semibold text-fg underline underline-offset-4'>
+                    내 스터디 확인하기
+                  </Link>
+                </div>
+              )}
             </div>
           </Field>
 
@@ -447,16 +471,6 @@ export default function MyPage() {
             />
           </Field>
         </dl>
-        {editing && (
-          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
-            <Button size='sm' variant='tertiary' onClick={() => setEditing(false)}>
-              취소
-            </Button>
-            <Button size='sm' onClick={saveProfile} disabled={profileBlocked}>
-              저장
-            </Button>
-          </div>
-        )}
       </section>
 
       {/* 찾을 수 있되 눈에 띄지 않게 — 카드 안 한 줄을 통째로 내주면 링크 하나에 무게가 실린다 */}

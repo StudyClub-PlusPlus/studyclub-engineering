@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { getUser, memberEntryPath } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { withoutApplyIntent } from '@core/lib/discord-preview';
+import { DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { getDiscord } from '@core/lib/me';
 import { Button } from '@studyclub/ui';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
@@ -45,7 +46,7 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
           <h1 className='type-headline-sm'>
             {ko ? '스터디는 디스코드에서 진행돼요. 지금 연결할까요?' : 'Studies happen on Discord. Connect now?'}
           </h1>
-          {/* 부제를 두지 않는다 — 아래 두 버튼이 「언제 연결하나」를 이미 말한다 */}
+          <p className='mt-3 break-keep type-body-sm text-fg-secondary'>{DISCORD_NICKNAME_NOTICE[locale]}</p>
         </div>
         {error && <p data-anno='onboarding-discord:4' role='alert' className='mt-5 type-body-sm text-error-700'>{error}</p>}
         <div className='mt-7 flex flex-col gap-3'>

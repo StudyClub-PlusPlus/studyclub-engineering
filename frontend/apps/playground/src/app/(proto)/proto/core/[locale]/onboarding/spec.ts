@@ -1,3 +1,5 @@
+import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
+
 import type { ScreenSpec } from '@/proto/annotate';
 
 export const SPEC: ScreenSpec = {
@@ -130,10 +132,24 @@ export const BACKFILL_SPEC: ScreenSpec = {
     {
       n: '3',
       title: '입력 완료 (강제 게이트)',
-      display: ['입력 완료 버튼만 표시한다'],
+      display: [
+        '입력 완료 버튼 바로 위에 디스코드 연결 상태에 맞는 문구를 표시한다',
+        `미연결 시 「${DISCORD_NICKNAME_NOTICE.ko}」`,
+        `연결한 회원에게는 「${LINKED_DISCORD_NICKNAME_NOTICE.ko}」`,
+      ],
       behavior: ['3개 항목을 모두 채워 저장해야 스터디 신청·마이페이지 등 회원 기능을 이용할 수 있으며, 저장 후 원래 화면과 신청·문의 작성 등의 동작을 복원한다'],
       policy: ['입력 전에도 공개 화면을 볼 수 있고, 로고로 홈에 이동해 프로필 메뉴에서 로그아웃할 수 있다'],
       data: ['PATCH /api/me 또는 전용 보충 저장 API'],
+    },
+    {
+      n: '4',
+      title: '회원 탈퇴',
+      display: ['입력 카드 아래에 작은 회원 탈퇴 링크를 둔다'],
+      behavior: [
+        '입력값을 저장하지 않고 탈퇴 화면으로 이동한다. 링크를 누르는 것만으로는 탈퇴되지 않는다',
+        '탈퇴 화면에서 취소하면 보충 입력으로 돌아오며 입력 완료 후 복귀할 경로를 유지한다',
+      ],
+      policy: ['로그인한 회원은 보충 입력을 마치지 않아도 탈퇴할 수 있다'],
     },
   ],
 };
@@ -148,10 +164,10 @@ export const DISCORD_SPEC: ScreenSpec = {
     {
       n: '1',
       title: '가입 완료와 연결 안내',
-      display: ['홈페이지 가입이 완료됐어요', '스터디는 디스코드에서 진행돼요. 지금 연결할까요?'],
+      display: ['홈페이지 가입이 완료됐어요', '스터디는 디스코드에서 진행돼요. 지금 연결할까요?', DISCORD_NICKNAME_NOTICE.ko],
       policy: [
         '온보딩 저장 성공 후에만 노출한다. 디스코드 연결 선택과 홈페이지 가입 완료는 독립적이다',
-        '부제를 두지 않는다',
+        '지금 연결 버튼 위에서 서버 별명에 표시되는 정보를 안내한다',
       ],
     },
     {

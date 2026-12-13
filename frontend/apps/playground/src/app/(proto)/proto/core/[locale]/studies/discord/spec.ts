@@ -1,3 +1,5 @@
+import { DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
+
 import type { ScreenSpec } from '@/proto/annotate';
 
 export const SPEC: ScreenSpec = {
@@ -18,6 +20,7 @@ export const SPEC: ScreenSpec = {
       display: [
         '"스터디 신청 전 디스코드 연동은 필수입니다."',
         '스터디가 디스코드에서 진행된다는 설명',
+        DISCORD_NICKNAME_NOTICE.ko,
       ],
       policy: ['연동이 끝나기 전에는 신청 폼을 열지 않는다'],
       when: '디스코드가 연동되지 않은 채로 신청하기를 눌렀을 때',

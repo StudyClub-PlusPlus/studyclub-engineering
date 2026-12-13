@@ -9,7 +9,9 @@ import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
 import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
+import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import {
+  getDiscord,
   getTimeZone,
   resetMemberData,
   setMarketing,
@@ -64,6 +66,21 @@ function OnboardingScreen() {
     }
     const current = getUser();
     if (scenario === 'backfill') {
+      // 단독 미리보기에서도 저장 전 탈퇴 절차를 확인할 수 있도록 동일한 예시 회원을 쓴다.
+      if (!current && !search.has('next')) {
+        setUser({
+          id: -1001,
+          email: 'crew@example.com',
+          nickname: locale === 'ko' ? '해솔' : 'Journey',
+          picture: null,
+          role: 'MEMBER',
+          timeZone: getTimeZone(),
+          onboardingCompletedAt: '2026-09-01T00:00:00Z',
+        });
+      } else if (!current) {
+        router.replace(`/proto/core/${locale}/login?next=${encodeURIComponent(next)}`);
+        return;
+      }
       setBackfillMode(true);
       setReady(true);
       return;
@@ -79,7 +96,7 @@ function OnboardingScreen() {
     }
     setBackfillMode(false);
     setReady(true);
-  }, [discordStep, forcedPreview, next, router, scenario]);
+  }, [discordStep, forcedPreview, locale, next, router, scenario, search]);
 
   if (discordStep) return <OnboardingDiscord locale={locale} next={next} />;
 
@@ -146,6 +163,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
   const nickname = current?.nickname || (ko ? '해솔' : 'Journey');
   // 직접 연 예시 화면은 빈 양식으로 시작하고, 실제 보충 입력에서는 이미 저장한 값을 유지한다.
   const saved = needsProfileBackfill(current) ? current : null;
+  const notice = getDiscord() ? LINKED_DISCORD_NICKNAME_NOTICE : DISCORD_NICKNAME_NOTICE;
   const job = splitStoredJob(saved?.jobTitle);
   const [realName, setRealNameValue] = useState(saved?.realName ?? '');
   const [jobSelection, setJobSelection] = useState(job.selection);
@@ -183,15 +201,11 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
     const jobCode = resolveJobCode(jobSelection, jobCustom);
     timer.current = setTimeout(() => {
       setPending(false);
-      const base = getUser() ?? {
-        id: -1001,
-        email: 'crew@example.com',
-        nickname,
-        picture: null,
-        role: 'MEMBER',
-        timeZone: 'Asia/Seoul',
-        onboardingCompletedAt: '2026-09-01T00:00:00Z',
-      };
+      const base = getUser();
+      if (!base) {
+        router.replace(`/proto/core/${locale}/login?next=${encodeURIComponent(next)}`);
+        return;
+      }
       setUser({
         ...base,
         onboardingCompletedAt: base.onboardingCompletedAt ?? new Date().toISOString(),
@@ -259,7 +273,8 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
           />
         </fieldset>
 
-        <div className='mt-7' data-anno='3'>
+        <div className='mt-6' data-anno='3'>
+          <p className='mb-4 break-keep type-body-sm text-fg-secondary'>{notice[locale]}</p>
           <Button
             type='submit'
             size='lg'
@@ -272,6 +287,14 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
           </Button>
         </div>
       </form>
+      <div className='mt-3 px-1' data-anno='4'>
+        <Link
+          href={{ pathname: `/proto/core/${locale}/my/leave`, query: { next } }}
+          className='inline-flex min-h-9 items-center type-label-sm text-fg-muted underline-offset-4 hover:text-fg-secondary hover:underline'
+        >
+          {ko ? '회원 탈퇴' : 'Delete account'}
+        </Link>
+      </div>
     </>
   );
 }

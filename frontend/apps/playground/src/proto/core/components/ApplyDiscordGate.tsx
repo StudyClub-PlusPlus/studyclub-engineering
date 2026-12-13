@@ -1,7 +1,7 @@
 'use client';
 
 import type { Locale } from '@core/lib/content';
-import { t } from '@core/lib/i18n';
+import { DISCORD_NICKNAME_NOTICE, t } from '@core/lib/i18n';
 import { Button, Modal } from '@studyclub/ui';
 import { MessageCircle } from 'lucide-react';
 
@@ -69,6 +69,7 @@ export function ApplyDiscordGate({
             locale,
           )}
         </p>
+        <p className='break-keep type-body-sm text-fg-secondary'>{DISCORD_NICKNAME_NOTICE[locale]}</p>
       </div>
     </Modal>
   );

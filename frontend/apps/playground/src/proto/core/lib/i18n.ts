@@ -14,6 +14,16 @@ export function t(value: L10n | undefined, locale: Locale): string {
   return value[locale] || value.ko || '';
 }
 
+export const DISCORD_NICKNAME_NOTICE = {
+  ko: '디스코드에 연결하면 이름·직군·도시가 스터디클럽 서버 별명에 표시돼요.',
+  en: 'When you connect Discord, your name, role, and city will appear in your StudyClub server nickname.',
+};
+
+export const LINKED_DISCORD_NICKNAME_NOTICE = {
+  ko: '스터디클럽 디스코드 서버 별명에 이름·직군·도시가 표시돼요.',
+  en: 'Your StudyClub Discord server nickname includes your name, role, and city.',
+};
+
 type Dict = Record<string, L10n>;
 
 export const MESSAGES: Dict = {

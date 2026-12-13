@@ -20,3 +20,17 @@ test('프로필 일부가 비어 있으면 신청 의도, 쿼리, 해시를 보�
   assert.match(memberEntryPath({ ...member, onboardingCompletedAt: null }, 'ko', target)!, /\/onboarding\?next=/);
   assert.equal(memberEntryPath(PREVIEW_USER, 'ko', target), null);
 });
+
+test('로그인한 회원은 프로필 완성 전에도 탈퇴 화면만 열 수 있다', () => {
+  for (const locale of ['ko', 'en'] as const) {
+    const path = `/proto/core/${locale}/my/leave`;
+    const incomplete = { ...PREVIEW_USER, realName: null };
+    assert.equal(memberEntryPath(incomplete, locale, path), null);
+    assert.equal(memberEntryPath(incomplete, locale, path + '?navigator=0#reason'), null);
+    assert.equal(memberEntryPath({ ...incomplete, onboardingCompletedAt: null }, locale, path), null);
+    assert.match(memberEntryPath(null, locale, path)!, /\/login\?next=/);
+    for (const suffix of ['', '/joined', '/feedbacks?write=1', '/leave/other', '?next=' + path]) {
+      assert.match(memberEntryPath(incomplete, locale, `/proto/core/${locale}/my${suffix}`)!, /scenario=backfill/);
+    }
+  }
+});
