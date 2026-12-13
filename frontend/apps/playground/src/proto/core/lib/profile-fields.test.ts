@@ -107,6 +107,11 @@ test('247개 국가·지역마다 도시를 제공하고 폐지된 국가 코드
 
 test('대표 도시와 기존 회원의 국가를 시간대 별칭 및 도시 표시 순서와 무관하게 찾는다', () => {
   for (const [country, city, zone] of [
+    ['KR', 'Hanam', 'Asia/Seoul'],
+    ['US', 'Irvine', 'America/Los_Angeles'],
+    ['US', 'St. Louis', 'America/Chicago'],
+    ['CA', 'Victoria', 'America/Vancouver'],
+    ['SC', 'Victoria', 'Indian/Mahe'],
     ['DE', 'Berlin', 'Europe/Berlin'],
     ['CN', 'Shanghai', 'Asia/Shanghai'],
     ['CN', 'Beijing', 'Asia/Shanghai'],
