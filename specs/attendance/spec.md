@@ -240,6 +240,7 @@ countable_meetings = G 의 미팅 중
   G.group_type = 'REGULAR'           // 킥오프 반(GROUP_TYPE = KICKOFF) 회차는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
   AND scheduled_at <= upper_bound
   AND scheduled_at >= lower_bound
+  AND NOT 클럽 기수의 시작 전 날      // START_AT 의 KST 날짜보다 앞선 날 — 명부 · 요약 · 내 스터디 모두 뺀다 (2026-12-13, club-cohort 「날마다 회차」)
 
 스터디 평균 = 분모 0인 참가자는 제외하고 Σ(이 반 구간 분자) / Σ(이 반 구간 분모)   // 가중평균. 반을 옮긴 적 없으면 개인 분자 · 분모와 같다
 ```
@@ -410,6 +411,7 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 | 400 | INVALID_INPUT | updates[].participantId가 스터디 소속 아님 |
 | 400 | INVALID_INPUT | updates[].status 허용값 외 |
 | 400 | INVALID_INPUT | updates[] 내 (meetingId, participantId) 중복 |
+| 400 | INVALID_INPUT | 클럽 기수 규칙 — 시작 전 날에 non-null 값(「기수 시작 전 날에는 출석을 저장할 수 없습니다.」) · 참여 중단 뒤의 회차 · 오늘 뒤 회차에 `EXCUSED` 외 값. `status: null` 은 시작 전 날에도 받는다 ([club-cohort](../club-cohort/spec.md) 「출석」) |
 
 ### 킥오프 출석 (2026-12-11)
 

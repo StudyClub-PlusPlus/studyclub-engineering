@@ -19,7 +19,7 @@ public record AttendanceResponse(
     public record MeetingSummary(
             long id,
             Instant scheduledAt,
-            /** 클럽 기수 전용 — 분반 타임존 기준 날짜. 일반 스터디는 null. */
+            /** 클럽 기수 전용 — 회차의 KST 날짜(클럽의 하루는 KST 로 센다). 일반 스터디는 null. */
             LocalDate date,
             /**
              * {@code KICKOFF} · {@code REGULAR} — 킥오프 반 소속 회차면 KICKOFF (출석률에서 뺀다). 화면이 이 값으로 킥오프 칸을
