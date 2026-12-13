@@ -168,7 +168,11 @@ public class AttendanceUpsertService {
             Map<Long, StudyMeeting> meetingById =
                     meetings.stream().collect(Collectors.toMap(StudyMeeting::getId, m -> m));
             validateClubCohortDateRules(
-                    upsertRequests, validRequestContext.statuses(), meetingById, participantById);
+                    study.getStartAt(),
+                    upsertRequests,
+                    validRequestContext.statuses(),
+                    meetingById,
+                    participantById);
         }
 
         Instant now = Instant.now();
@@ -201,6 +205,7 @@ public class AttendanceUpsertService {
     }
 
     private void validateClubCohortDateRules(
+            Instant cohortStartAt,
             List<AttendanceUpsertRequest.AttendanceUpsertItem> items,
             List<AttendanceStatus> statuses,
             Map<Long, StudyMeeting> meetingById,
@@ -213,6 +218,11 @@ public class AttendanceUpsertService {
             StudyParticipant participant = participantById.get(item.participantId());
 
             LocalDate meetingDate = LocalDate.ofInstant(meeting.getScheduledAt(), KST);
+
+            // 시작 전 날(회색 칸)은 입력하는 곳이 아니다. 지우기(null)는 받는다 — 예전에 들어간 값을 치울 수 있게
+            if (status != null && meeting.isBeforeCohortStart(cohortStartAt)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "기수 시작 전 날에는 출석을 저장할 수 없습니다.");
+            }
 
             if (participant.getLeftAt() != null) {
                 LocalDate withdrawalDate = LocalDate.ofInstant(participant.getLeftAt(), KST);

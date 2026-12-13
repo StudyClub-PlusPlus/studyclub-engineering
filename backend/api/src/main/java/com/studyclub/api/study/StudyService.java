@@ -263,11 +263,11 @@ public class StudyService {
         // 신청자가 들어갈 반 — 반을 나눌지는 신청자를 보고 캡틴이 정한다
         StudyGroup defaultGroup = studyGroupRepository.save(StudyGroup.defaultOf(study.getId()));
 
-        // 클럽 기수는 기간의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다 회차」)
+        // 클럽 기수는 시작하는 달의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
         if (program.getStudyKind() == StudyKind.CLUB) {
             studyMeetingRepository.saveAll(
-                    StudyMeeting.clubDaily(
-                            defaultGroup.getId(), study.getStartAt(), study.getEndAt()));
+                    StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
         }
 
         // STUDY 종류는 킥오프 일시 필수 — 클럽은 킥오프 없음

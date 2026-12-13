@@ -450,7 +450,7 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 클럽 기수는 기간의 날마다 회차를 기본 반에 함께 만들고, 출석 행은 넣지 않는다")
+    @DisplayName("성공 - 클럽 기수는 시작하는 달의 날마다 회차를 기본 반에 함께 만들고, 출석 행은 넣지 않는다")
     void clubCohortCreatesDailyMeetings() {
         Map<String, Object> body = bodyWith("studyKind", "CLUB", "1월 클럽");
         // 2027-01-01 0시 KST ~ 2027-02-01 0시 KST — 1월 한 달
@@ -489,7 +489,26 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 기간이 없는 클럽 기수는 회차를 만들지 않는다")
+    @DisplayName("성공 - 종료일 없이 달 중간에 시작하는 클럽 기수도 그 달 1일~말일 회차를 만든다")
+    void clubCohortMidMonthWithoutEnd() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "3월 중간 시작 클럽");
+        // 2027-03-15 0시 KST, 종료일 없음
+        body.put("startAt", "2027-03-14T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Timestamp> scheduled =
+                jdbcTemplate.queryForList(
+                        "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                        Timestamp.class,
+                        studyId);
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0).toInstant()).isEqualTo(Instant.parse("2027-02-28T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("성공 - 시작일이 없는 클럽 기수는 회차를 만들지 않는다")
     void clubCohortWithoutPeriodCreatesNoMeetings() {
         Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "기간 없는 클럽"));
 
