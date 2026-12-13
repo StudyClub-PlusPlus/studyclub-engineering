@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   allCountries,
@@ -68,7 +68,6 @@ export function JobField({
   custom,
   onSelectionChange,
   onCustomChange,
-  onBlur,
   locale,
   disabled,
   error,
@@ -81,7 +80,6 @@ export function JobField({
   custom: string;
   onSelectionChange: (selection: string) => void;
   onCustomChange: (custom: string) => void;
-  onBlur?: () => void;
   locale: Locale;
   disabled?: boolean;
   error?: string;
@@ -106,7 +104,9 @@ export function JobField({
     ];
   }, [ko]);
 
+  const [customTouched, setCustomTouched] = useState(false);
   const isCustom = selection === CUSTOM_JOB_VALUE;
+  const customId = `${id}-custom`;
 
   return (
     <div data-anno={annotation} className='space-y-2'>
@@ -114,8 +114,14 @@ export function JobField({
         id={id}
         value={selection}
         onChange={(next) => {
+          setCustomTouched(false);
           onSelectionChange(next);
-          if (next !== CUSTOM_JOB_VALUE && custom) onCustomChange('');
+          if (next === CUSTOM_JOB_VALUE) {
+            // 선택 직후 드롭다운이 버튼으로 돌려놓은 포커스를 새 입력칸으로 옮긴다.
+            requestAnimationFrame(() => document.getElementById(customId)?.focus());
+          } else if (custom) {
+            onCustomChange('');
+          }
         }}
         options={options}
         label={ko ? '직군' : 'Role'}
@@ -133,19 +139,24 @@ export function JobField({
       />
       {isCustom && (
         <Input
-          id={`${id}-custom`}
+          id={customId}
           name='jobCustom'
-          label={ko ? '직군 직접 입력' : 'Custom role'}
+          aria-label={ko ? '직군 직접 입력' : 'Custom role'}
+          aria-describedby={`${customId}-count`}
           required
           disabled={disabled}
-          placeholder={ko ? '직군을 직접 입력해 주세요' : 'Enter your role'}
+          placeholder={ko ? '직군을 입력해 주세요' : 'Enter your role'}
           value={custom}
           onChange={(event) => onCustomChange(event.target.value)}
-          onBlur={onBlur}
-          labelHint={`${custom.trim().length}/${JOB_CUSTOM_MAX}`}
-          error={error}
+          onBlur={() => setCustomTouched(true)}
+          suffix={
+            <span id={`${customId}-count`} className='type-label-sm tabular-nums'>
+              {custom.trim().length}/{JOB_CUSTOM_MAX}
+            </span>
+          }
+          error={customTouched || custom ? error : undefined}
           size={size}
-          className={size === 'md' ? 'type-label-lg' : undefined}
+          className={size === 'md' ? 'pr-16 type-label-lg' : 'pr-16'}
         />
       )}
     </div>
