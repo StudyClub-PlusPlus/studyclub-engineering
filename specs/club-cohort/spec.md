@@ -19,7 +19,7 @@
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
 | POST | /api/admin/studies/{studyId}/next-cohort | 다음 달 기수 만들기 — 복사 · 이어서 참여 · 미공개. **클럽 기수를 이어서 만드는 유일한 API** | O (ADMIN) | 스펙작성중 |
-| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다 | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
+| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다. 클럽이면 날마다 회차도 만든다(아래 「날마다 회차」) | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
 | GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
@@ -36,7 +36,19 @@
 | `STUDY_PARTICIPANT.CARRIED_FROM_ID` | BIGINT NULL 추가 | 이어서 참여로 만든 행의 이전 기수 참여 ID. 재참여율을 이것으로 센다 |
 | 신청 폼 질문 `showInRoster` | `STUDY.APPLICATION_FORM` JSON 의 질문마다 boolean (새 칼럼 없음 · 없으면 false) | 폼에 **2개까지** — 3개 이상이면 저장 400. 고른 질문의 답을 클럽 기수 출석부 응답의 `rosterAnswers`(폼 질문 순서대로) 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다. 화면: 운영 콘솔 신청 폼 탭의 「출석부 표시」 체크박스(클럽 기수만) · 신청 창의 공개 안내 · 출석부 닉네임 옆 열(질문마다 한 열, 열 이름 = 질문 제목) |
 | 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `showInRoster`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
-| `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다 |
+| `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다. 만드는 때는 아래 「날마다 회차」 |
+
+## 날마다 회차 — 기수를 만들 때 함께 만든다
+
+2026-12-13 결정 ([#613 논의](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/613#issuecomment-7667318919)). 출석 판의 칸은 회차마다 하나라, 회차가 없으면 판에 칸이 없다.
+
+- 클럽 기수는 **그 달 1일~말일, 날마다 회차 하나**를 갖는다. 별도 테이블(`CLUB_CHECKIN`)은 두지 않는다 — [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md) 「R1 에서 하지 않는 것」
+- 만드는 곳은 두 군데이고 같은 처리를 부른다
+  - 클럽의 첫 기수 — `POST /api/admin/studies` 로 클럽 기수를 등록할 때 (기본 반에)
+  - 다음 기수 — `POST /api/admin/studies/{studyId}/next-cohort` (아래 「처리」 2)
+- **출석 행을 미리 넣지 않는다.** 스터디는 회차를 만들 때와 반을 옮길 때 명부 전원에게 `ABSENT` 를 미리 넣는데, 클럽 기수는 넣지 않는다. 캡틴이 디스코드 인증을 보고 나중에 몰아서 입력하므로, 아직 입력하지 않은 날은 「기록 없음」이다 — 미리 넣으면 입력 전의 날이 모두 결석으로 보이고 출석률이 떨어진다
+- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다
+- 이미 만들어진 클럽 기수(stage 등)에 회차가 없으면 한 번 채워 넣는다
 
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 
@@ -97,10 +109,11 @@
 - 클럽 기수의 회차는 날마다 하나라 출석부의 열이 곧 날짜다. 응답에 회차 `date` 를 함께 준다
 - 참여자 줄에 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답 — 폼 질문 순서대로, 답이 없으면 그 자리는 null · 고른 질문이 없으면 빈 목록)를 더한다
 - 허용 값 · 출석률은 스터디와 같다 — `PRESENT` · `LATE` · `ABSENT` · `EXCUSED`, 출석률 산식 그대로. 킥오프 회차가 없다
+- 출석 행이 없는 날은 「기록 없음」이다 — 출석률의 센 날에 들지 않는다(POL-0012). `status: null` 은 행을 지워 「기록 없음」으로 되돌린다. 오늘 뒤에 미리 낸 휴가를 취소할 때도 같다 — `ABSENT` 로 바꾸지 않는다 (2026-12-13)
 - 오늘(KST) 뒤의 회차는 휴가(`EXCUSED`)만 받는다 — 다른 값이면 400 (2026-12-06, 미리 내는 휴가). 참여 중단 뒤의 회차면 값과 상관없이 400
-- 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 409
-- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
-- 클럽 회차는 회차 상태 판정(`MISSED`)과 회차 시작 전 알림에서 뺀다
+- 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 `409 STUDY_ENDED`
+- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 `409 STUDY_ENDED` — `withdrawals[]` · 회차 변경과 같은 코드) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
+- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다 (위 「날마다 회차」)
 - **크루 조회**(`GET /api/me/studies/{studyId}/attendances`) — 클럽 기수는 분반이 하나라 그 기수 참여자 전원이 멤버 전원의 줄을 본다. 쓰기 API 는 크루에게 열지 않는다(기존 그대로 — 네비게이터가 없다)
 
 ---
