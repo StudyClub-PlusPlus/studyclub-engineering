@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -195,5 +196,49 @@ class StudyMeetingTest {
 
     private static void assertCode(Throwable e, ErrorCode code) {
         assertThat(((BusinessException) e).errorCode()).isEqualTo(code);
+    }
+
+    @Test
+    @DisplayName("클럽 날마다 회차 — 2월 기수는 1일~28일, 예정 시각은 그 날 0시 KST")
+    void clubDailyCoversMonth() {
+        List<StudyMeeting> meetings =
+                StudyMeeting.clubDaily(
+                        7L,
+                        Instant.parse("2027-01-31T15:00:00Z"),
+                        Instant.parse("2027-02-28T15:00:00Z"));
+
+        assertThat(meetings).hasSize(28);
+        assertThat(meetings.get(0).getScheduledAt())
+                .isEqualTo(Instant.parse("2027-01-31T15:00:00Z"));
+        assertThat(meetings.get(27).getScheduledAt())
+                .isEqualTo(Instant.parse("2027-02-27T15:00:00Z"));
+        assertThat(meetings).allSatisfy(m -> assertThat(m.getStudyGroupId()).isEqualTo(7L));
+    }
+
+    @Test
+    @DisplayName("클럽 날마다 회차 — 시작이 0시가 아니어도 그 날부터, 종료가 0시가 아니면 그 날까지")
+    void clubDailyUsesKstDates() {
+        // 1월 3일 10:00 KST ~ 1월 5일 12:00 KST → 3 · 4 · 5일
+        List<StudyMeeting> meetings =
+                StudyMeeting.clubDaily(
+                        1L,
+                        Instant.parse("2027-01-03T01:00:00Z"),
+                        Instant.parse("2027-01-05T03:00:00Z"));
+
+        assertThat(meetings)
+                .extracting(StudyMeeting::getScheduledAt)
+                .containsExactly(
+                        Instant.parse("2027-01-02T15:00:00Z"),
+                        Instant.parse("2027-01-03T15:00:00Z"),
+                        Instant.parse("2027-01-04T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("클럽 날마다 회차 — 기간이 없거나 거꾸로면 만들지 않는다")
+    void clubDailyEmptyWithoutPeriod() {
+        Instant at = Instant.parse("2027-01-01T00:00:00Z");
+        assertThat(StudyMeeting.clubDaily(1L, null, at)).isEmpty();
+        assertThat(StudyMeeting.clubDaily(1L, at, null)).isEmpty();
+        assertThat(StudyMeeting.clubDaily(1L, at, at)).isEmpty();
     }
 }

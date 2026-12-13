@@ -11,7 +11,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 @Entity
 @Table(
@@ -76,6 +79,30 @@ public class StudyMeeting extends BaseEntity {
         meeting.title = normalizeTitle(title);
         meeting.seriesId = seriesId;
         return meeting;
+    }
+
+    /**
+     * 클럽 기수의 날마다 회차 — {@code startAt} 의 날부터 마지막 진행일까지 하루 하나, 예정 시각은 그 날 0시(KST). 마지막 진행일은 {@code
+     * endAt} 의 1ms 앞을 KST 달력으로 본 날이다 — 다음 달 1일 0시면 그 달 말일 (specs/club-cohort/spec.md 「날마다 회차」). 기간이
+     * 없거나 거꾸로면 빈 목록. 출석 행은 만들지 않는다 — 입력하지 않은 날은 「기록 없음」이다 (POL-0012).
+     *
+     * <p>예정 시각 오름차순으로 돌려준다 — 저장도 이 순서로 한다(회차 추가와 같은 이유, 디스코드 출석 잠금과 교착하지 않게).
+     */
+    public static List<StudyMeeting> clubDaily(Long studyGroupId, Instant startAt, Instant endAt) {
+        if (startAt == null || endAt == null || !endAt.isAfter(startAt)) {
+            return List.of();
+        }
+        LocalDate first = LocalDate.ofInstant(startAt, MeetingSchedule.DEFAULT_ZONE);
+        LocalDate last = LocalDate.ofInstant(endAt.minusMillis(1), MeetingSchedule.DEFAULT_ZONE);
+        List<StudyMeeting> meetings = new ArrayList<>();
+        for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
+            meetings.add(
+                    schedule(
+                            studyGroupId,
+                            day.atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant(),
+                            null));
+        }
+        return meetings;
     }
 
     /** 킥오프 일자를 옮긴다. 지난 시각도 받는다 — 이미 운영 중인 스터디의 킥오프를 나중에 적는다. */
