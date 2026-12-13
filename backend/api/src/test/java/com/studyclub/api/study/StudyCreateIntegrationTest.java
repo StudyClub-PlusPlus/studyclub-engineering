@@ -450,6 +450,59 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽 기수는 기간의 날마다 회차를 기본 반에 함께 만들고, 출석 행은 넣지 않는다")
+    void clubCohortCreatesDailyMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "1월 클럽");
+        // 2027-01-01 0시 KST ~ 2027-02-01 0시 KST — 1월 한 달
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        body.put("endAt", "2027-01-31T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Instant> scheduled =
+                jdbcTemplate
+                        .queryForList(
+                                "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                                Timestamp.class,
+                                studyId)
+                        .stream()
+                        .map(Timestamp::toInstant)
+                        .toList();
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0)).isEqualTo(Instant.parse("2026-12-31T15:00:00Z"));
+        assertThat(scheduled.get(30)).isEqualTo(Instant.parse("2027-01-30T15:00:00Z"));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(DISTINCT m.STUDY_GROUP_ID) FROM STUDY_MEETING m JOIN"
+                                        + " STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?"
+                                        + " AND g.GROUP_TYPE = 'REGULAR'",
+                                Integer.class,
+                                studyId))
+                .isEqualTo(1);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_ATTENDANCE WHERE STUDY_ID = ?",
+                                Integer.class,
+                                studyId))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("성공 - 기간이 없는 클럽 기수는 회차를 만들지 않는다")
+    void clubCohortWithoutPeriodCreatesNoMeetings() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "기간 없는 클럽"));
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?",
+                                Integer.class,
+                                studyId))
+                .isZero();
+    }
+
+    @Test
     @DisplayName("실패 - 스터디 프로그램에는 새 기수를 붙일 수 없다 (기수가 1개다)")
     void rejectsNewCohortOnStudyProgram() {
         StudyProgram program = saveProgram("한 번 하는 스터디", StudyKind.STUDY);

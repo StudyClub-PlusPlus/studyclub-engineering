@@ -312,6 +312,10 @@ public class StudyMeetingService {
                                                 StudyMeeting.schedule(
                                                         group.getId(), at, title, seriesId))
                                 .toList());
+        // 클럽 회차에는 출석 행을 미리 넣지 않는다 — 캡틴이 나중에 몰아서 입력하므로 입력 전의 날은 「기록 없음」이다 (POL-0012)
+        if (studyRepository.isClub(studyId)) {
+            return;
+        }
         // 시작 전 ABSENT 는 결석이 아니다 — 내 스터디는 빈칸으로 보이고, 출석률은 지난 회차만 센다
         List<StudyParticipant> roster =
                 studyParticipantRepository.findByStudyGroupIdAndStatusIn(

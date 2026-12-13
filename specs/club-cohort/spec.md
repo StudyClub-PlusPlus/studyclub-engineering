@@ -19,7 +19,7 @@
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
 | POST | /api/admin/studies/{studyId}/next-cohort | 다음 달 기수 만들기 — 복사 · 이어서 참여 · 미공개. **클럽 기수를 이어서 만드는 유일한 API** | O (ADMIN) | 스펙작성중 |
-| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다. 클럽이면 날마다 회차도 만든다(아래 「날마다 회차」) | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
+| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다. 클럽이면 날마다 회차도 만든다(아래 「날마다 회차」, 구현완료) | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
 | GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
@@ -47,8 +47,10 @@
   - 클럽의 첫 기수 — `POST /api/admin/studies` 로 클럽 기수를 등록할 때 (기본 반에)
   - 다음 기수 — `POST /api/admin/studies/{studyId}/next-cohort` (아래 「처리」 2)
 - **출석 행을 미리 넣지 않는다.** 스터디는 회차를 만들 때와 반을 옮길 때 명부 전원에게 `ABSENT` 를 미리 넣는데, 클럽 기수는 넣지 않는다. 캡틴이 디스코드 인증을 보고 나중에 몰아서 입력하므로, 아직 입력하지 않은 날은 「기록 없음」이다 — 미리 넣으면 입력 전의 날이 모두 결석으로 보이고 출석률이 떨어진다
-- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다
-- 이미 만들어진 클럽 기수(stage 등)에 회차가 없으면 한 번 채워 넣는다
+- 기간은 기수의 `START_AT` 의 날부터 마지막 진행일(`END_AT` 의 1ms 앞을 KST 로 본 날)까지다. 클럽 기수는 1일 0시 ~ 다음 달 1일 0시라 「그 달 1일~말일」과 같다. 기간이 없으면 만들지 않는다 (2026-12-13, ZAPP #232). 구현: `StudyMeeting.clubDaily` — 다음 기수 만들기도 이것을 부른다
+- 클럽 기수에 회차를 추가할 때(회차 추가 API)와 반을 옮길 때도 출석 행을 넣지 않는다
+- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다. 2026-12-13 현재 셋 다 구현되지 않았다 — 만들 때 클럽 회차를 뺀다
+- 이미 만들어진 클럽 기수(stage 등)에 회차가 없으면 한 번 채워 넣는다 — Flyway `V79__club_cohort_daily_meetings`
 
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 

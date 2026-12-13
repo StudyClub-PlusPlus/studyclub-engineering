@@ -469,6 +469,27 @@ class StudyMeetingIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽 기수에 회차를 추가하면 출석 행을 미리 넣지 않는다 (입력 전의 날은 기록 없음)")
+    void clubMeetingsCreateNoAttendance() {
+        jdbcTemplate.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+        long before = studyAttendanceRepo.count();
+
+        var admin =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/admin/studies/{studyId}/groups/{groupId}/meetings",
+                        Map.of("scheduledAts", List.of(daysFromNowAt(10).toString())),
+                        CAPTAIN_ID,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(admin.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(group.getId())).hasSize(3);
+        assertThat(studyAttendanceRepo.count()).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("성공 - 백오피스 회차 수정 · 일괄 삭제 · 규칙 저장: 스터디를 만들지 않은 캡틴도 한다")
     void adminUpdatesDeletesAndSavesRules() {
         var update =
