@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
-import { DiscordProfileNotice, JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
+import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { clearSession, getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import {
@@ -259,7 +259,6 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             disabled={pending}
             error={touched ? regionErr : undefined}
           />
-          <DiscordProfileNotice locale={locale} />
         </fieldset>
 
         <div className='mt-7' data-anno='3'>
@@ -576,8 +575,6 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
               : undefined
           }
         />
-
-        <DiscordProfileNotice locale={locale} />
 
         <section className='border-t border-border pt-6' data-anno='7'>
           <h2 className='mb-4 type-title-md'>{ko ? '약관 동의' : 'Terms and agreements'}</h2>
