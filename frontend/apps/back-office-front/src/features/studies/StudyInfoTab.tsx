@@ -1,13 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Modal } from '@studyclub/ui';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { detailToForm, formToPayload, serverErrorToField, type StudyFormValues } from '@/features/studies/form-schema';
 import { studiesListHref } from '@/features/studies/list-return';
-import { useDeleteStudy, useUpdateStudy } from '@/features/studies/queries';
+import { studyKeys, useDeleteStudy, useUpdateStudy } from '@/features/studies/queries';
 import { StudyDiscordLinkDialog } from '@/features/studies/StudyDiscordLinkDialog';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import type { ApiStudyDetail } from '@/features/studies/types';
@@ -22,15 +23,26 @@ import { useDisplayTimeZone, useLockDisplayTimeZone } from '@/lib/use-display-ti
  */
 export function StudyInfoTab({
   detail,
+  detailRefreshFailed = false,
   onSavingChange,
+  onDirtyChange,
 }: {
   detail: ApiStudyDetail;
+  detailRefreshFailed?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const displayTz = useDisplayTimeZone();
-  const initial = useMemo(() => detailToForm(detail, displayTz), [detail, displayTz]);
+  const [submitted, setSubmitted] = useState<StudyFormValues | null>(null);
+  const serverValues = useMemo(() => detailToForm(detail, displayTz), [detail, displayTz]);
+  const initial = detailRefreshFailed && submitted ? submitted : serverValues;
+  useEffect(() => {
+    if (!detailRefreshFailed) setSubmitted(null);
+  }, [detailRefreshFailed]);
   const {
+    formState: { dirtyFields },
     value: form,
     errors,
     isDirty: dirty,
@@ -39,6 +51,7 @@ export function StudyInfoTab({
     handleSubmit: submitForm,
     setServerErrors,
   } = useStudyForm(initial);
+  const hasDirtyFields = Object.keys(dirtyFields).length > 0;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -51,6 +64,11 @@ export function StudyInfoTab({
   const busy = uploading || update.isPending || remove.isPending;
 
   useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
     onSavingChange?.(busy);
     return () => onSavingChange?.(false);
   }, [busy, onSavingChange]);
@@ -60,10 +78,15 @@ export function StudyInfoTab({
     if (detail.discordLinked) setShowDiscordLink(false);
   }, [detail.discordLinked]);
 
-  // 저장 뒤 서버 값을 다시 받으면 그 값으로 폼을 맞춘다 — 서버가 다듬은 값(공백 제거 등)을 보여 준다
+  // 편집 중 재조회에서는 입력한 칸을 보존하고 나머지 칸은 최신 원본과 동기화한다.
+  const previousSync = useRef({ initial, saved });
   useEffect(() => {
-    reset(initial);
-  }, [initial, reset]);
+    const previous = previousSync.current;
+    previousSync.current = { initial, saved };
+    if (initial !== previous.initial || (saved && !previous.saved)) {
+      reset(initial, { keepDirtyValues: !saved && hasDirtyFields });
+    }
+  }, [initial, saved, reset, hasDirtyFields]);
 
   function change(next: StudyFormValues) {
     setForm(next);
@@ -75,18 +98,23 @@ export function StudyInfoTab({
     if (busy || !dirty) return;
     setSaveError(null);
 
-    update.mutate(formToPayload(form, initial), {
-      onSuccess: () => {
-        setSaved(true);
-        // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.
-        router.refresh();
+    update.mutate(
+      { patch: formToPayload(form, initial), thumbnailUrl: form.thumbnailUrl || null },
+      {
+        onSuccess: () => {
+          const query = queryClient.getQueryState([...studyKeys.detail(detail.id), displayTz]);
+          setSubmitted(query?.status === 'error' ? { ...form, thumbnailFileId: null } : null);
+          setSaved(true);
+          // 상세는 React Query, 목록은 서버 컴포넌트이므로 양쪽 캐시를 갱신한다.
+          router.refresh();
+        },
+        onError: (err) => {
+          const fieldError = serverErrorToField(err.message);
+          if (fieldError) setServerErrors(fieldError);
+          else setSaveError(err.message);
+        },
       },
-      onError: (err) => {
-        const fieldError = serverErrorToField(err.message);
-        if (fieldError) setServerErrors(fieldError);
-        else setSaveError(err.message);
-      },
-    });
+    );
   });
 
   function confirmRemove() {

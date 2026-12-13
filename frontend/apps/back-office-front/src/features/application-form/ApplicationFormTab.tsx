@@ -13,8 +13,10 @@ import { ApiError } from '@/lib/http';
 export function ApplicationFormTab({
   study,
   onSavingChange,
+  onDirtyChange,
 }: {
   study: ApiStudyDetail;
+  onDirtyChange?: (dirty: boolean) => void;
   onSavingChange: (saving: boolean) => void;
 }) {
   const query = useApplicationForm(study.id);
@@ -70,6 +72,7 @@ export function ApplicationFormTab({
       readOnly={readOnly}
       saved={mutation.isSuccess}
       message={message}
+      onDirtyChange={onDirtyChange}
       club={study.studyKind === 'CLUB'}
       onSave={async (values) => {
         await mutation.mutateAsync(values);

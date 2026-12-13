@@ -38,6 +38,7 @@ public record StudyDetailResponse(
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
+        boolean canCopy,
         boolean canClose,
         StudyCloseBlockedReason closeBlockedReason,
         String discordChannelUrl,
@@ -108,6 +109,7 @@ public record StudyDetailResponse(
                         ? null
                         : StudyDateInput.lastDayOf(study.getEndAt(), displayTimeZone).toString(),
                 study.canChangeEndAt(now),
+                study.canCopy(program.getStudyKind(), now),
                 canClose,
                 closeBlocked,
                 study.getDiscordChannelUrl(),
@@ -146,6 +148,7 @@ public record StudyDetailResponse(
                 endAt,
                 endDate,
                 canChangeEndAt,
+                canCopy,
                 canClose,
                 closeBlockedReason,
                 null,

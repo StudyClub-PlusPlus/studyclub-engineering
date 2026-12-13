@@ -53,6 +53,10 @@ class StudyServiceTest {
     @Mock StudyBookmarkRepository studyBookmarkRepository;
     @Mock StudyCaptainGuard studyCaptainGuard;
 
+    @org.mockito.Spy
+    org.springframework.transaction.support.TransactionOperations registrationTransaction =
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction();
+
     @InjectMocks StudyService studyService;
 
     // ── create ────────────────────────────────────────────────────────────────

@@ -35,13 +35,13 @@ export function HeaderTimeZone() {
     }
   }
   return (
-    <div className='flex items-center gap-2'>
+    <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2'>
       {candidates.isError && (
         <Button variant='tertiary' size='sm' onClick={() => void candidates.refetch()}>
           회원 시간대 다시 불러오기
         </Button>
       )}
-      <div className='w-48'>
+      <div className='w-48 max-w-full'>
         <TimeZoneField
           value={zone}
           onChange={select}
