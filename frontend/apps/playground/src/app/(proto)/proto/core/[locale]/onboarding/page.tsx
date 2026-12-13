@@ -7,7 +7,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
 import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
-import { clearSession, getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
+import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import {
   getTimeZone,
@@ -159,7 +159,6 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
   });
   const [touched, setTouched] = useState(false);
   const [nameTouched, setNameTouched] = useState(false);
-  const [jobTouched, setJobTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -243,10 +242,9 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             custom={jobCustom}
             onSelectionChange={setJobSelection}
             onCustomChange={setJobCustom}
-            onBlur={() => setJobTouched(true)}
             locale={locale}
             disabled={pending}
-            error={touched || jobTouched || jobCustom ? roleErr : undefined}
+            error={touched || jobSelection ? roleErr : undefined}
           />
 
           <RegionField
@@ -272,18 +270,6 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
           >
             {pending ? (ko ? '저장 중…' : 'Saving…') : ko ? '입력 완료' : 'Complete'}
           </Button>
-          <Button
-            type='button'
-            variant='tertiary'
-            className='mt-2 w-full'
-            disabled={pending}
-            onClick={() => {
-              clearSession();
-              router.replace(`/proto/core/${locale}/login`);
-            }}
-          >
-            {ko ? '로그아웃' : 'Log out'}
-          </Button>
         </div>
       </form>
     </>
@@ -296,7 +282,6 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
   const [draft, setDraft] = useState<OnboardingRequest>(() => initialDraft(scenario));
   const [touched, setTouched] = useState(['empty', 'nickname'].includes(scenario));
   const [nameTouched, setNameTouched] = useState(false);
-  const [jobTouched, setJobTouched] = useState(false);
   const [nicknameTouched, setNicknameTouched] = useState(false);
   const [composing, setComposing] = useState(false);
   const [problem, setProblem] = useState<'server' | 'expired' | null>(
@@ -541,10 +526,9 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           custom={draft.jobCustom}
           onSelectionChange={(value) => update('jobSelection', value)}
           onCustomChange={(value) => update('jobCustom', value)}
-          onBlur={() => setJobTouched(true)}
           locale={locale}
           disabled={disabled}
-          error={touched || jobTouched || draft.jobCustom ? roleErr : undefined}
+          error={touched || draft.jobSelection ? roleErr : undefined}
         />
 
         <RegionField
