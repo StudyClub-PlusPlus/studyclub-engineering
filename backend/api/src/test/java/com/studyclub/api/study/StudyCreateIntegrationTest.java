@@ -216,7 +216,8 @@ class StudyCreateIntegrationTest {
                 rest.postForEntity(
                         "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
         assertThat(early.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(early.getBody()).contains("startAt", "endAt");
+        // 시작일이 마감일 앞이어도 된다(진행 중 모집, ST-049) — 막히는 건 마지막 진행일이 마감일과 같은 날인 종료일이다
+        assertThat(early.getBody()).contains("endAt").doesNotContain("startAt");
         var endAt =
                 Instant.now()
                         .plusSeconds(10 * 86400)

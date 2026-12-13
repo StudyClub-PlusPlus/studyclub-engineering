@@ -165,6 +165,18 @@ public class Study extends BaseEntity {
     }
 
     /**
+     * 새 모집 마감일이 이 기수의 종료일과 맞는지 — 추가 모집이 새 회차를 열 때 쓴다. 마지막 진행일이 마감일보다 뒤여야 한다는 {@link #changePeriod}
+     * 의 규칙과 같다. 시작일과는 견주지 않는다 — 진행 중에도 모집할 수 있다.
+     *
+     * @param recruitDeadlineDayEnd 마감일이 끝나는 순간(마감일 다음 날 0시)
+     */
+    public static List<String> recruitDeadlineViolations(
+            Instant endAt, Instant recruitDeadlineDayEnd) {
+        return periodViolations(
+                null, endAt, recruitDeadlineDayEnd, false, false, true, Instant.now());
+    }
+
+    /**
      * 진행 기간 규칙을 어긴 필드를 「필드: 사유」로 모은다. 바꾸지 않은 값끼리의 순서는 보지 않는다 — 다른 칸만 고친 저장이 옛 데이터 때문에 막히지 않게.
      *
      * <ul>
@@ -291,24 +303,29 @@ public class Study extends BaseEntity {
      * 목록 탭 단계를 계산한다. {@code DRAFT} 는 공개 목록에 나오지 않아 {@code null} 이다.
      *
      * <p>판정 순서: 종료(운영자 종료 또는 {@code END_AT} 경과) → 진행 중({@code START_AT} 경과) → 모집 중(모집 상태가 {@code
-     * RECRUITING}) → 나머지는 종료. 시작 전인데 모집이 마감된 스터디는 신청할 수 없으니 종료로 본다.
+     * RECRUITING}) → 나머지는 시작 예정. 진행 중인 스터디의 모집 여부는 단계가 아니라 {@link #canApply} 가 말한다.
      */
     public StudyPhase phase(
             long crewCount, Instant recruitDeadlineAt, Integer recruitmentCapacity) {
+        return phase(crewCount, recruitDeadlineAt, recruitmentCapacity, Instant.now());
+    }
+
+    /** {@link #phase(long, Instant, Integer)} 와 같되 {@code asOf} 시각으로 판정한다. */
+    public StudyPhase phase(
+            long crewCount, Instant recruitDeadlineAt, Integer recruitmentCapacity, Instant asOf) {
         if (status == StudyStatus.DRAFT) {
             return null;
         }
-        Instant now = Instant.now();
-        if (isEnded(now)) {
+        if (isEnded(asOf)) {
             return StudyPhase.CLOSED;
         }
-        if (startAt != null && !now.isBefore(startAt)) {
+        if (startAt != null && !asOf.isBefore(startAt)) {
             return StudyPhase.ONGOING;
         }
-        return recruitStatus(crewCount, recruitDeadlineAt, recruitmentCapacity)
+        return recruitStatus(crewCount, recruitDeadlineAt, recruitmentCapacity, asOf)
                         == RecruitStatus.RECRUITING
                 ? StudyPhase.RECRUITING
-                : StudyPhase.CLOSED;
+                : StudyPhase.UPCOMING;
     }
 
     /** 담당 캡틴인가 — {@code STUDY.OWNER_CAPTAIN_ID} 하나로 판정한다 (POL-0001). 비어 있으면 아무도 아니다. */

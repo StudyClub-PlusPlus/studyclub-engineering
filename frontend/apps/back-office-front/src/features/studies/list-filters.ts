@@ -26,7 +26,7 @@ export type FormFilter = 'all' | 'has' | 'none';
 export const STATUS_OPTIONS: { value: StudyStatusFilter; label: string }[] = [
   { value: 'all', label: '상태 전체' },
   { value: 'DRAFT', label: '작성 중' },
-  { value: 'OPEN', label: '개설' },
+  { value: 'OPEN', label: '시작 전' },
   { value: 'ONGOING', label: '진행 중' },
   { value: 'ENDED', label: '종료' },
   { value: 'CLOSED', label: '운영 종료' },
@@ -98,7 +98,7 @@ export function nextSortFor(current: SortOrder, key: SortColumn): SortOrder {
   return `${key}:${dir}`;
 }
 
-/** 모집 마감순은 「개설」 스터디에만 뜻이 있다 — 다른 상태면 최근 등록순으로 바꾼다 (spec 4.4). */
+/** 모집 마감순은 「시작 전」 스터디에만 뜻이 있다 — 다른 상태면 최근 등록순으로 바꾼다 (spec 4.4). */
 export function effectiveSort(sort: SortOrder, status: StudyStatusFilter): SortOrder {
   return sort === 'recruitment' && status !== 'OPEN' ? 'id' : sort;
 }
@@ -135,7 +135,7 @@ export type ListFilters = typeof URL_DEFAULTS;
  * | view | 필터 · 정렬 |
  * |---|---|
  * | ongoing | 진행 중 · 이름순 (카테고리가 있으면 + 공개) |
- * | recruitment | 개설 · 모집 마감순 |
+ * | recruitment | 시작 전 · 모집 마감순 |
  * | cumulative | 공개 · 최근 등록순 (카테고리 행에서만) |
  */
 export function entryFilters(view: string | null, categoryCode: string | null): Partial<ListFilters> | null {

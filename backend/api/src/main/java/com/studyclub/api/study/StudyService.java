@@ -4,7 +4,6 @@ import com.studyclub.api.application.StudyApplicationFormService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
-import com.studyclub.common.time.TimeZoneFormatService;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -135,15 +134,6 @@ public class StudyService {
         // 복제는 늘 STUDY 라 킥오프가 필수다. 원본 썸네일을 복사하기 전에 거른다 — 복사본을 만들었다 지우지 않도록
         if (source != null && request.kickoffAt() == null) {
             violations.add("kickoffAt: 킥오프 일시를 입력하세요.");
-        }
-        if (source != null
-                && recruitDeadline != null
-                && startAt != null
-                && TimeZoneFormatService.localDate(startAt, displayTimeZone)
-                        .isBefore(
-                                TimeZoneFormatService.localDate(
-                                        recruitDeadline, displayTimeZone))) {
-            violations.add("startAt: 진행 시작일은 모집 마감일보다 빠를 수 없어요.");
         }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
             violations.add("recruitDeadline: 모집 마감일은 미래여야 합니다.");
