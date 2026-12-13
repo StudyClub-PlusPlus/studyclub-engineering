@@ -6,10 +6,10 @@
 <!-- NUMBER LEDGER — 모든 ID의 단일 발급처. 수동 편집 금지(에이전트가 갱신). -->
 | prefix | next |
 |---|---|
-| ST | 57 |
+| ST | 58 |
 | EP | 1 |
 | FN | 1 |
-| IA | 46 |
+| IA | 47 |
 | SRC | 1 |
 | POL | 14 |
 
@@ -39,7 +39,7 @@
 | ST-005 | 크루는 Google 계정으로 로그인하고 온보딩을 마칠 수 있다. | 크루 | [PRD](../stories/crew-google-login-onboarding/PRD.md) | [로그인](https://playground.studyclub.life/proto/core/ko/login) | [auth-google-login](../../specs/auth-google-login/spec.md) · [user-onboarding](../../specs/user-onboarding/spec.md) | | |
 | ST-006 | 크루는 스터디를 키워드로 검색하고 카테고리별로 나눠 볼 수 있다. | 크루 | [PRD](../stories/crew-browse-studies/PRD.md) | [스터디 목록](https://playground.studyclub.life/proto/core/ko/studies) | [study](../../specs/study/spec.md) · [study-recruit-status](../../specs/study-recruit-status/spec.md) | | 노션 스토리 2건(키워드 검색 · 카테고리별 보기)을 한 PRD 로 |
 | ST-007 | 크루는 스터디 상세 정보를 볼 수 있다. | 크루 | [PRD](../stories/crew-view-study-detail/PRD.md) | [스터디 상세](https://playground.studyclub.life/proto/core/ko/studies/1) | [study](../../specs/study/spec.md) | | |
-| ST-008 | 크루는 스터디 신청 폼을 제출할 수 있다. | 크루 | [PRD](../stories/crew-submit-application/PRD.md) | [스터디 상세 › 신청하기](https://playground.studyclub.life/proto/core/ko/studies/1) | [study-application](../../specs/study-application/spec.md) | | |
+| ST-008 | 크루는 스터디 신청 폼을 제출할 수 있다. | 크루 | [PRD](../stories/crew-submit-application/PRD.md) | [스터디 상세 › 신청하기](https://playground.studyclub.life/proto/core/ko/studies/1) | [study-application](../../specs/study-application/spec.md) | | ZAPP #220 — 2026-11-21 회의 사용성 제보로 스터디 소개 접기와 완료 창의 다음 길 둘을 반영 |
 | ST-009 | 크루는 참여 중인 스터디를 모아 볼 수 있다. | 크루 | [PRD](../stories/crew-joined-studies/PRD.md) | [내 스터디](https://playground.studyclub.life/proto/core/ko/my/joined) | [my-studies](../../specs/my-studies/spec.md) | | |
 | ST-010 | 크루는 스터디별 출석 기록을 볼 수 있다. | 크루 | [PRD](../stories/crew-view-attendance-record/PRD.md) | [내 스터디 › 스터디 일정 › 출석](https://playground.studyclub.life/proto/core/ko/my/joined) | [attendance](../../specs/attendance/spec.md) | | 스터디 일정 출석 탭의 크루 보기 |
 | ST-011 | 크루는 발표자를 신청할 수 있다. | 크루 | [PRD](../stories/crew-apply-presenter/PRD.md) | [내 스터디 › 스터디 일정](https://playground.studyclub.life/proto/core/ko/my/joined) | [study-meeting](../../specs/study-meeting/spec.md) | | |
@@ -88,3 +88,4 @@
 | ST-054 | 크루는 관심 있는 스터디를 찜하고 모아 볼 수 있다. | 크루 |  |  | [study-bookmark](../../specs/study-bookmark/spec.md) | | R1 · ZAPP #105. 번호만 먼저 받았다. 화면은 IA-012 찜한 스터디 |
 | ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |
 | ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(35개 예시) 반영, N13은 담당자 수동 출결 변경만 안내. 실제 앱·서버 API 구현 대기 |
+| ST-057 | 캡틴은 개별 회원의 상세 정보와 활동 이력을 조회할 수 있다. | 캡틴 | [PRD](../stories/captain-view-user-detail/PRD.md) | [콘솔 › 유저 상세](https://playground.studyclub.life/proto/console/users/alex) | [admin-users](../../specs/admin-users/spec.md) | | 유저 목록 이름 클릭 → 상세(프로필 · 직군/지역 · 스터디/클럽 · 행사 · 문의 · 권한 변경). 회고는 익명 정책으로 제외, 알림 이력 · 타 화면 진입 연결은 2차 |

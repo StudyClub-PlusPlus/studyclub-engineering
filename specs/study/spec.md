@@ -96,7 +96,7 @@
 
 복제 원본 목록은 `GET /api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&offset=0&limit=20`으로 조회한다. `statuses`는 쉼표로 구분한 상태 목록이다. 기존 `status`와 함께 지정하면 400을 반환한다. 서버는 상태를 합쳐 필터링한 후 스터디 ID 내림차순으로 정렬하고 페이지를 나눈다. 프론트는 다음 페이지를 같은 조건으로 조회한다.
 
-- **AC-1 · 글과 모집 값.** 제목·한 줄 소개·상세 설명·카테고리는 편집 후 제출한 값을 저장한다. 제목 중복을 허용한다. 모집 마감일·정원·일정·시작일·종료일·디스코드·드라이브는 원본에서 상속하지 않는다. 종료일은 새 모집의 `endAt`을 사용하며, 비우면 종료일 없이 등록한다. 복제할 때 `recruitDeadline`은 필수이며 기존 미래 시각 검증을 따른다. 복제 요청에 시작일이 있으면 요청의 표시 시간대에서 달력 날짜를 비교한다. 시작일이 마감일 전날이거나 그보다 이르면 400, 같은 날이면 다른 등록 조건을 충족할 때 201 Created를 반환한다.
+- **AC-1 · 글과 모집 값.** 제목·한 줄 소개·상세 설명·카테고리는 편집 후 제출한 값을 저장한다. 제목 중복을 허용한다. 모집 마감일·정원·일정·시작일·종료일·킥오프 일시·디스코드·드라이브는 원본에서 상속하지 않는다. 복제본은 STUDY 이므로 `kickoffAt` 이 필수이며, 새 킥오프 반·회차를 요청 값으로 만든다. 누락은 원본 썸네일을 복사하기 전에 400 으로 거절한다. 종료일은 새 모집의 `endAt`을 사용하며, 비우면 종료일 없이 등록한다. 복제할 때 `recruitDeadline`은 필수이며 기존 미래 시각 검증을 따른다. 복제 요청에 시작일이 있으면 요청의 표시 시간대에서 달력 날짜를 비교한다. 시작일이 마감일 전날이거나 그보다 이르면 400, 같은 날이면 다른 등록 조건을 충족할 때 201 Created를 반환한다.
 - **AC-2 · 썸네일 수명.** 복제 요청의 `keepSourceThumbnail`은 기본 true다. true면 원본 이미지를 새 키로 복사하고, false면 `thumbnailFileId`가 있으면 새 이미지, 없으면 기본 이미지를 사용한다. true와 새 파일 ID를 함께 보내면 400이다. 기존 일반 등록의 `thumbnailFileId` 계약은 유지한다. 유지 시 서버가 원본으로부터 이미지를 확보한다. 다른 캡틴이 올린 파일도 원본 스터디의 복제 권한으로 처리한다. 새 이미지를 선택한 경우 기존 업로드 계약의 `thumbnailFileId`를 검증해 사용한다. 원본 또는 복제본의 썸네일을 나중에 교체·제거하거나 스터디를 삭제해도 **다른 쪽의 이미지 URL에서 실제 파일을 계속 읽을 수 있어야 한다.** 기존 교체 경로가 이전 파일을 삭제하므로 URL 문자열만 복사하는 구현은 이 조건을 충족하지 않는다. 서버에서 원본 파일을 새 키로 복사하여 수명을 독립시킨다.
 - **AC-3 · 신청 질문.** 서버가 원본에서 질문 순서·유형·문구·필수 여부·선택지·기타 허용·도움말·플레이스홀더를 읽어 복제한다. 원본 폼 제목·폼 설명·응답·신청자·참여자·반·출석은 복사하지 않는다. 질문이 없으면 빈 폼으로 등록한다. 복제 후 한쪽의 질문을 수정해도 상대 질문은 그대로다.
 - **AC-4 · 저장과 실패.** 새 프로그램, DRAFT 스터디, 모집 정보, 새 기본 반과 질문을 하나의 등록 트랜잭션에서 저장한다. 질문 저장 등 중간 실패 시 모두 롤백하고 원본을 보존한다. 커밋 실패 시 디스코드 연동을 시작하지 않으며, 복제를 위해 별도 생성한 파일이 있다면 실패 시 정리한다.
@@ -110,6 +110,7 @@
 4. 선택지·필수 여부가 있는 질문과 응답이 있는 원본으로 복제한다. 질문 정의만 복사되고 응답 건수는 0인지, 빈 폼 원본도 등록되는지 확인한다.
 5. 질문 저장 중 실패를 주입한다. 프로그램·스터디·모집·기본 반의 건수가 모두 이전과 같고 원본 질문·이미지가 유지되는지 확인한 뒤 같은 입력으로 재시도한다.
 6. 복제 요청의 마감일 누락·null·과거 시각은 400으로 거절하고 미래 마감일은 해당 순간까지 모집한다.
+   `kickoffAt` 누락도 400 이며, 성공한 복제본의 킥오프는 요청 값이고 원본 킥오프는 바뀌지 않는다.
 7. 종료 시각이 됐지만 저장 상태가 OPEN인 일반 스터디에서 상세의 `canCopy`, 원본 목록 포함 여부, 복제 등록 허용 여부가 일치하는지 확인한다. 종료 시각이 지난 DRAFT와 종료된 클럽은 모두 복제할 수 없다.
 
 [ST-042 PRD](../../01-planning/stories/captain-reuse-ended-study/PRD.md)
@@ -378,6 +379,8 @@ private StudyDetailResponse toDetail(Study study) {
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
 | discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다 | STUDY_DISCORD_LINK 행 존재 여부 |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
+| kickoffAt | String | Y | 킥오프 일시 (ISO 8601 UTC). 킥오프 반·회차가 없으면 null(클럽은 늘 null). 사이트 상세 · 백오피스 상세 모두 싣는다 — 사이트 상세 화면이 「킥오프」 칸으로 보인다 (2026-12-10) | 계산: `StudyService.kickoffAtOf` — 킥오프 반(`GROUP_TYPE=KICKOFF`)의 첫 회차 `SCHEDULED_AT` |
+| kickoffAtFormatted | Object | Y | `kickoffAt` 을 `displayTimeZone` 으로 포맷한 `FormattedInstant`. `kickoffAt` 이 null 이면 null | timezone §3.3 |
 
 > **소스**: 이 필드가 어느 테이블·컬럼에서 오는지. 계산 필드는 `계산: {로직}`
 
@@ -506,6 +509,7 @@ private StudyDetailResponse toDetail(Study study) {
 | endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
+| kickoffAt         | String  | Y (`STUDY`) / N (`CLUB`) | ISO 8601 UTC. 킥오프 일시. `STUDY` 종류는 필수 — 없으면 400. `CLUB` 에는 없다. 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
 
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**
 
@@ -792,6 +796,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 | discordChannelUrl | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DISCORD_CHANNEL_URL                                    |
 | driveUrl          | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DRIVE_URL                                              |
 | thumbnailFileId   | Long    | N    | 새로 올린 번호, 또는 `null`(썸네일 지움). **백오피스 PATCH 에서만** 반영. 옛 파일은 커밋 뒤 지운다 — 다른 운영자가 올린 것이어도 | STUDY.THUMBNAIL_URL |
+| kickoffAt         | String  | N    | ISO 8601 UTC. 킥오프 일시. **백오피스 PATCH 에서만** 받는다. 킥오프 반·회차가 없으면 만들고, 있으면 `SCHEDULED_AT` 만 바꾼다. 지난 시각도 받는다 — 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`. 끝난 스터디는 409 `STUDY_ENDED` | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING |
 
 **수정 불가 필드:**
 

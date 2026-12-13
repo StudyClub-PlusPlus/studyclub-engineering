@@ -40,7 +40,13 @@ public record StudyDetailResponse(
         StudyCloseBlockedReason closeBlockedReason,
         String discordChannelUrl,
         String driveUrl,
-        boolean discordLinked) {
+        boolean discordLinked,
+        /** 킥오프 일시 — STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. */
+        Instant kickoffAt,
+        /**
+         * {@code kickoffAt} 을 {@code displayTimeZone} 으로 포맷한 값. {@code kickoffAt} 이 null 이면 null.
+         */
+        FormattedInstant kickoffAtFormatted) {
 
     /**
      * {@code recruitmentTimeZones} 는 최신 모집 회차의 값 그대로다. {@code *Formatted} 는 {@code displayTimeZone}
@@ -63,7 +69,8 @@ public record StudyDetailResponse(
             boolean discordLinked,
             Long latestStudyIdInProgram,
             String displayTimeZone,
-            Instant now) {
+            Instant now,
+            Instant kickoffAt) {
         StudyCloseBlockedReason closeBlocked =
                 latestStudyIdInProgram == null
                         ? null
@@ -103,7 +110,9 @@ public record StudyDetailResponse(
                 closeBlocked,
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
-                discordLinked);
+                discordLinked,
+                kickoffAt,
+                TimeZoneFormatService.format(kickoffAt, displayTimeZone));
     }
 
     /** 디스코드 채널·자료실 링크를 비운 사본 — 볼 권한이 없는 사람에게 준다. */
@@ -139,6 +148,8 @@ public record StudyDetailResponse(
                 closeBlockedReason,
                 null,
                 null,
-                discordLinked);
+                discordLinked,
+                kickoffAt,
+                kickoffAtFormatted);
     }
 }

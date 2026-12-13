@@ -257,7 +257,8 @@ class StudyDiscordLinkIntegrationTest {
                                 Map.of(
                                         "title", title,
                                         "oneLineSummary", "한 줄 소개",
-                                        "category", "ALGORITHM")),
+                                        "category", "ALGORITHM",
+                                        "studyKind", "CLUB")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

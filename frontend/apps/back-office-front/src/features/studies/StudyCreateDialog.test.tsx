@@ -46,6 +46,7 @@ const legacyDetail: ApiStudyDetail = {
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
+  kickoffAt: null,
 };
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
@@ -79,6 +80,7 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
           category: 'AI_ML',
           deadline: '2030-12-01',
           endAt: '2030-12-31',
+          kickoffAt: '2030-12-05',
         }}
       />
     </QueryClientProvider>,
@@ -92,6 +94,7 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
     sourceStudyId: 22,
     keepSourceThumbnail: false,
     endAt: '2030-12-31',
+    kickoffAt: '2030-12-05T00:00:00Z',
   });
 });
 
@@ -102,6 +105,7 @@ const copiedForm = {
   summary: '소개',
   category: 'AI_ML',
   deadline: '2030-12-01',
+  kickoffAt: '2030-12-05',
 };
 
 function renderCopyDialog() {

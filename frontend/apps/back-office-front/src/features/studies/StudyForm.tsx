@@ -543,6 +543,21 @@ export function StudyForm({
         />
       </div>
 
+      {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다. 진행 기간 바로 아래 같은 두 칸 그리드에 둔다 */}
+      {value.kind === 'STUDY' && (
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <DatePicker
+            id='kickoffAt'
+            label='킥오프 일시'
+            required
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+            helper='킥오프 반 회차가 이 날로 만들어집니다'
+          />
+        </div>
+      )}
+
       <Input
         label='디스코드 채널 주소'
         value={value.discordUrl}

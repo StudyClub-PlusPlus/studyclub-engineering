@@ -843,7 +843,8 @@ class AdminStudyCrudIntegrationTest {
     }
 
     private static Map<String, Object> createBody(String title) {
-        return Map.of("title", title, "oneLineSummary", "소개", "category", "DATA");
+        return Map.of(
+                "title", title, "oneLineSummary", "소개", "category", "DATA", "studyKind", "CLUB");
     }
 
     @SuppressWarnings("rawtypes")

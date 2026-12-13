@@ -669,6 +669,7 @@ test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 
     '백엔드 스터디 · #20',
   );
   await dialog.locator('#deadline').fill('2030-10-01');
+  await dialog.locator('#kickoffAt').fill('2030-10-05');
   detail.thumbnailUrl = '/second.png';
   const submit = dialog.getByRole('button', { name: '미공개로 등록' });
   await submit.click();
@@ -683,6 +684,7 @@ test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 
   expect(requests[1]).toMatchObject({
     title: '새 모집 제목',
     recruitDeadline: '2030-10-01',
+    kickoffAt: '2030-10-05T00:00:00Z',
     keepSourceThumbnail: true,
   });
 });

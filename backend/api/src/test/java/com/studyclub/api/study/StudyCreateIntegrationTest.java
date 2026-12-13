@@ -70,6 +70,7 @@ class StudyCreateIntegrationTest {
                                 "DATA",
                                 "studyKind",
                                 kind));
+        body.put("kickoffAt", kickoff());
         var created =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         var path = created.getHeaders().getLocation().getPath();
@@ -107,6 +108,7 @@ class StudyCreateIntegrationTest {
         var body =
                 new HashMap<String, Object>(
                         Map.of("title", "원본", "oneLineSummary", "소개", "category", "DATA"));
+        body.put("kickoffAt", kickoff());
         var created =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         var path = created.getHeaders().getLocation().getPath();
@@ -130,6 +132,7 @@ class StudyCreateIntegrationTest {
     void preservesLegacyArrayQuestionOrderAndDefinitions() {
         Map<String, Object> body =
                 new HashMap<>(Map.of("title", "배열 원본", "oneLineSummary", "소개", "category", "DATA"));
+        body.put("kickoffAt", kickoff());
         var source =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         String sourcePath = source.getHeaders().getLocation().getPath();
@@ -176,7 +179,9 @@ class StudyCreateIntegrationTest {
                                         "oneLineSummary",
                                         "소개",
                                         "category",
-                                        "DATA")),
+                                        "DATA",
+                                        "kickoffAt",
+                                        SOURCE_KICKOFF)),
                         Void.class);
         var path = source.getHeaders().getLocation().getPath();
         long sourceId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
@@ -219,6 +224,14 @@ class StudyCreateIntegrationTest {
         body.put("endAt", endAt.toString());
 
         body.put("startAt", deadline.toString());
+        // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
+        var noKickoff =
+                rest.postForEntity(
+                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
+        assertThat(noKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(noKickoff.getBody()).contains("kickoffAt");
+        String newKickoff = kickoff();
+        body.put("kickoffAt", newKickoff);
         long before = studyRepository.count();
         body.put("expectedSourceThumbnailUrl", "/previous.png");
         var changed =
@@ -243,6 +256,31 @@ class StudyCreateIntegrationTest {
         assertThat(copy.getStatus().name()).isEqualTo("DRAFT");
         assertThat(copy.getApplicationForm()).contains("지원 동기").doesNotContain("원본 폼", "원본 설명");
         assertThat(original.getApplicationForm()).contains("원본 폼");
+        assertThat(kickoffOf(copy.getId())).isEqualTo(newKickoff);
+        assertThat(kickoffOf(sourceId)).isEqualTo(SOURCE_KICKOFF);
+    }
+
+    private static final String SOURCE_KICKOFF =
+            Instant.now()
+                    .plusSeconds(86_400)
+                    .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                    .toString();
+
+    private static String kickoff() {
+        return Instant.now()
+                .plusSeconds(5 * 86_400)
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                .toString();
+    }
+
+    private Object kickoffOf(long studyId) {
+        return rest.exchange(
+                        "/api/admin/studies/" + studyId,
+                        HttpMethod.GET,
+                        authenticated(ADMIN_ID, null),
+                        Map.class)
+                .getBody()
+                .get("kickoffAt");
     }
 
     @Test
@@ -252,7 +290,8 @@ class StudyCreateIntegrationTest {
                 Map.of(
                         "title", "AI 논문 스터디",
                         "oneLineSummary", "AI 논문을 함께 읽고 토론합니다.",
-                        "category", "AI_ML");
+                        "category", "AI_ML",
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -297,7 +336,9 @@ class StudyCreateIntegrationTest {
                                         "oneLineSummary",
                                         "소개",
                                         "category",
-                                        "DATA")),
+                                        "DATA",
+                                        "studyKind",
+                                        "CLUB")),
                         Void.class);
         String path = created.getHeaders().getLocation().getPath();
 
@@ -335,7 +376,8 @@ class StudyCreateIntegrationTest {
                         "title", "백엔드 스터디",
                         "oneLineSummary", "백엔드 심화 학습",
                         "category", "SOFTWARE",
-                        "recruitDeadline", futureDeadline);
+                        "recruitDeadline", futureDeadline,
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -355,7 +397,8 @@ class StudyCreateIntegrationTest {
                 Map.of(
                         "title", "오픈 스터디",
                         "oneLineSummary", "상시 모집 스터디",
-                        "category", "ALGORITHM");
+                        "category", "ALGORITHM",
+                        "studyKind", "CLUB");
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -396,7 +439,9 @@ class StudyCreateIntegrationTest {
     @DisplayName("성공 - studyKind 를 주면 그 종류로 새 프로그램이 만들어진다 (기본은 STUDY)")
     void adminCreatesNewProgramWithKind() {
         Long clubStudyId = createdStudyId(bodyWith("studyKind", "CLUB", "클럽으로 등록"));
-        Long defaultStudyId = createdStudyId(body("기본 종류"));
+        Map<String, Object> studyBody = new HashMap<>(body("기본 종류"));
+        studyBody.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+        Long defaultStudyId = createdStudyId(studyBody);
 
         assertThat(programOf(clubStudyId).getStudyKind()).isEqualTo(StudyKind.CLUB);
         // 종류를 안 보내면 STUDY 다 — 대부분의 프로그램이 이쪽이다

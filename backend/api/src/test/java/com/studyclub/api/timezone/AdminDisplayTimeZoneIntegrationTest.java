@@ -90,6 +90,7 @@ class AdminDisplayTimeZoneIntegrationTest {
         body.put("oneLineSummary", "소개");
         body.put("category", "DATA");
         body.put("recruitDeadline", deadline.toString());
+        body.put("studyKind", "CLUB");
         var created =
                 rest.exchange(
                         "/api/admin/studies",

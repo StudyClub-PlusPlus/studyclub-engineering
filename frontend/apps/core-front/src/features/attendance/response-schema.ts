@@ -12,6 +12,8 @@ export const apiAttendanceSchema = z.object({
     z.object({
       id: z.number(),
       scheduledAt: z.string(),
+      /** 킥오프 반 소속 회차면 KICKOFF — 출석률에서 뺀다. 옛 서버는 안 내린다 */
+      type: z.enum(['KICKOFF', 'REGULAR']).optional(),
     }),
   ),
   participants: z.array(

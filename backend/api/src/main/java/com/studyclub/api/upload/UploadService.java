@@ -308,11 +308,11 @@ public class UploadService {
                 throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR, "원본 썸네일을 읽을 수 없습니다.");
             }
             ObjectStorage destination = activeStorage();
+            int dot = sourceKey.get().lastIndexOf('.');
+            String extension =
+                    dot > sourceKey.get().lastIndexOf('/') ? sourceKey.get().substring(dot) : "";
             String key =
-                    StoragePurpose.STUDY_THUMBNAIL.folder()
-                            + "/"
-                            + UUID.randomUUID()
-                            + sourceKey.get().substring(sourceKey.get().lastIndexOf('.'));
+                    StoragePurpose.STUDY_THUMBNAIL.folder() + "/" + UUID.randomUUID() + extension;
             // PENDING 행은 복제 트랜잭션이 실패해도 정리 배치가 찾을 수 있어야 한다.
             StorageObject copy =
                     newTransaction.execute(
