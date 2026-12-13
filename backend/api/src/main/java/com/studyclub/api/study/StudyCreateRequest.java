@@ -24,6 +24,8 @@ import java.time.Instant;
  * <p>썸네일은 주소가 아니라 {@code POST /api/uploads/images} 가 준 번호({@code thumbnailFileId})로 받는다
  * (docs/flows/image-upload.md). 비우면 썸네일 없음.
  *
+ * <p>{@code recruitDeadline} 은 필수다 — 상시 모집은 없다 (POL-0002).
+ *
  * <p>{@code recruitmentTimeZones} 를 비우면 모집 시간대 미정({@code unset})이다. {@code recruitDeadline} ·
  * {@code startAt} · {@code endAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code
  * displayTimeZone} 으로 해석한다 (specs/timezone/spec.md §7). {@code endAt} 을 비우면 끝나지 않는다.

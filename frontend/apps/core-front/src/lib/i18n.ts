@@ -158,7 +158,6 @@ export const MESSAGES: Dict = {
   // recruitment status
   'recruit.open': { ko: '모집 중', en: 'Open' },
   'recruit.monthly': { ko: '매달 모집', en: 'Monthly' },
-  'recruit.always': { ko: '상시 모집', en: 'Always open' },
   'recruit.closed': { ko: '모집 마감', en: 'Closed' },
 
   // detail sections

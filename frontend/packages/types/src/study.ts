@@ -75,8 +75,12 @@ export type Study = {
   deadlineDays?: number | null;
   deadlineReadAt?: number;
   startLocalDate?: string;
-  /** 킥오프 일시 — 서버가 표시 시간대로 포맷한 「날짜 시각 약칭」. 상세에만 있다 */
+  /** 킥오프 일시 — 서버가 표시 시간대로 포맷한 「날짜 시각 약칭」. 상세 화면용 */
   kickoffLabel?: string;
+  /** 목록 카드의 킥오프 날짜(`YYYY-MM-DD`, 표시 시간대). 킥오프가 없는 스터디는 비어 있다 */
+  kickoffLocalDate?: string;
+  /** 킥오프 일시(UTC ISO) — 예시 데이터에만 있다 */
+  kickoffAt?: string;
   displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };

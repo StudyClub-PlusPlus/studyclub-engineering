@@ -24,6 +24,7 @@ export type ApiStudy = {
   startAt: string | null;
   endAt: string | null;
   closingSoon: boolean;
+  kickoffAtFormatted: ReturnType<typeof mockLocalTime> | null;
 };
 
 export type ApiStudyDetail = {
@@ -169,6 +170,7 @@ export function studyToApiStudy(s: Study): ApiStudy {
     startAt: isoDate(s.startAt),
     endAt: isoEnd(s.date),
     closingSoon: false,
+    kickoffAtFormatted: s.kickoffAt ? mockLocalTime(s.kickoffAt, 'Asia/Seoul') : null,
   };
 }
 
@@ -208,7 +210,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
       discordLinked: Boolean(s.discord_url),
-      kickoffAt: null,
+      kickoffAt: s.kickoffAt ?? null,
     } satisfies ApiStudyDetail,
     zone,
   );

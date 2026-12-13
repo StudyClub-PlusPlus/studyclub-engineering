@@ -35,6 +35,7 @@ export function toStudy(api: ApiStudy): Study {
     deadlineReadAt: api.recruitDeadlineFormatted ? Date.now() : undefined,
     displayTimeZone: api.recruitDeadlineFormatted?.displayTimeZone ?? api.startAtFormatted?.displayTimeZone,
     startLocalDate: api.startAtFormatted?.localDate,
+    kickoffLocalDate: api.kickoffAtFormatted?.localDate,
     date: api.endAt?.slice(0, 10),
     startAt: api.startAt ?? undefined,
     seats: api.capacity ? { total: api.capacity, taken: api.currentApplicants } : undefined,

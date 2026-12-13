@@ -52,6 +52,18 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** 좁은 카드에서 날짜 줄은 자르지 않고 줄을 바꾼다 */
+export const NarrowDates: Story = {
+  args: { details: [{ icon: Rocket, label: '킥오프\u00a012/28\u00a0· 시작\u00a001/04', wrap: true }] },
+  decorators: [
+    (Story) => (
+      <div className='w-40'>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const ClosingSoon: Story = {
   args: { category: 'AI · ML', badge: { label: '마감임박 D-1', dotClassName: 'bg-closingsoon-dot' } },
 };

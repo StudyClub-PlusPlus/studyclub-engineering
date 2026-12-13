@@ -314,10 +314,16 @@ class StudyUpdateIntegrationTest {
     private Long createStudy(String title, String oneLineSummary, String category) {
         Map<String, Object> body =
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", oneLineSummary,
-                        "category", category,
-                        "studyKind", "CLUB");
+                        "title",
+                        title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        oneLineSummary,
+                        "category",
+                        category,
+                        "studyKind",
+                        "CLUB");
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         String path = response.getHeaders().getLocation().getPath();
