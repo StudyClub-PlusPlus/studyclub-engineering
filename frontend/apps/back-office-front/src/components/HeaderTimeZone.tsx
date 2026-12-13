@@ -19,7 +19,7 @@ export function HeaderTimeZone() {
     document.cookie = entry + '; Path=/; SameSite=Lax';
     if (pathname === '/studies') router.refresh();
   }, [zone, pathname, router]);
-  const candidates = useMemberTimeZones(true);
+  const candidates = useMemberTimeZones();
   const locked = useIsDisplayTimeZoneLocked();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
