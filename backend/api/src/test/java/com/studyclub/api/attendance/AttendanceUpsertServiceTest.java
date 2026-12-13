@@ -308,6 +308,54 @@ class AttendanceUpsertServiceTest {
                                         .isEqualTo(ErrorCode.INVALID_INPUT));
     }
 
+    @Test
+    @DisplayName("클럽 기수 시작 전 날(회색 칸)에 출석을 저장하면 INVALID_INPUT")
+    void 클럽_기수_시작_전_날에_저장하면_400() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        StudyMeeting meeting = givenMeetingInClubCohort(yesterdayKstMidnight());
+        when(meeting.isBeforeCohortStart(any())).thenReturn(true);
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        var request =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "PRESENT")));
+
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    @DisplayName("클럽 기수 시작 전 날이라도 null(지우기)는 허용 — 예전에 들어간 값을 치운다")
+    void 클럽_기수_시작_전_날에_null은_허용() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        StudyMeeting meeting = givenMeetingInClubCohort(yesterdayKstMidnight());
+        // 지우기는 시작 전 날인지 묻지 않고 통과한다 — 판정이 true 여도 막지 않음을 보이려고 남겨 둔다
+        org.mockito.Mockito.lenient().when(meeting.isBeforeCohortStart(any())).thenReturn(true);
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, null))));
+
+        verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(MEETING_ID, ACCOUNT_ID);
+    }
+
     private static final Long CLUB_PROGRAM_ID = 999L;
 
     private void givenClubCohort() {
@@ -320,7 +368,7 @@ class AttendanceUpsertServiceTest {
         when(studyProgramRepository.findById(CLUB_PROGRAM_ID)).thenReturn(Optional.of(program));
     }
 
-    private void givenMeetingInClubCohort(Instant scheduledAt) {
+    private StudyMeeting givenMeetingInClubCohort(Instant scheduledAt) {
         StudyMeeting meeting = mock(StudyMeeting.class);
         when(meeting.getId()).thenReturn(MEETING_ID);
         when(meeting.getStudyGroupId()).thenReturn(GROUP_ID);
@@ -329,6 +377,14 @@ class AttendanceUpsertServiceTest {
                 .thenReturn(List.of(meeting));
         when(studyMeetingRepository.findByStudyGroupIdForUpdate(GROUP_ID))
                 .thenReturn(List.of(meeting));
+        return meeting;
+    }
+
+    private static Instant yesterdayKstMidnight() {
+        return LocalDate.now(ZoneId.of("Asia/Seoul"))
+                .minusDays(1)
+                .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                .toInstant();
     }
 
     private static Instant tomorrowKstMidnight() {
