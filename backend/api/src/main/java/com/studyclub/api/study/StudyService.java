@@ -31,7 +31,9 @@ import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -261,7 +263,14 @@ public class StudyService {
         recruitment.changeTimeZones(recruitmentTimeZones);
 
         // 신청자가 들어갈 반 — 반을 나눌지는 신청자를 보고 캡틴이 정한다
-        studyGroupRepository.save(StudyGroup.defaultOf(study.getId()));
+        StudyGroup defaultGroup = studyGroupRepository.save(StudyGroup.defaultOf(study.getId()));
+
+        // 클럽 기수는 시작하는 달의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
+        if (program.getStudyKind() == StudyKind.CLUB) {
+            studyMeetingRepository.saveAll(
+                    StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
+        }
 
         // STUDY 종류는 킥오프 일시 필수 — 클럽은 킥오프 없음
         if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() == null) {
@@ -439,6 +448,49 @@ public class StudyService {
         uploadService.deleteAfterCommit(old.stream().toList());
     }
 
+    /**
+     * 클럽 기수의 시작일 수정이 날마다 회차의 달을 바꾸는지. 같은 달 안에서 날만 바꾸면 회차는 그대로다 — 시작 전 날 판정만 따라 바뀐다. 달이 바뀌는데 기수가 이미
+     * 시작했으면 400 — 출석이 쌓인 회차를 옮길 수 없다. 기수 시작 전에는 출석 저장을 막으므로 다시 만들 때 지울 출석이 없다.
+     */
+    private boolean clubMonthChanges(Study study, Instant newStartAt, Instant now) {
+        if (!studyRepository.isClub(study.getId())) {
+            return false;
+        }
+        Instant oldStartAt = study.getStartAt();
+        if (Objects.equals(
+                StudyMeeting.clubMonthOf(oldStartAt), StudyMeeting.clubMonthOf(newStartAt))) {
+            return false;
+        }
+        if (oldStartAt != null && !now.isBefore(oldStartAt)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "startAt: 시작한 클럽 기수는 다른 달로 옮길 수 없습니다.");
+        }
+        return true;
+    }
+
+    /** 기본 반의 회차를 지우고 지금 시작일의 달로 날마다 회차를 다시 만든다. 시작일이 없으면 지우기만 한다. */
+    private void rebuildClubDailyMeetings(Study study) {
+        studyGroupRepository.findByStudyId(study.getId()).stream()
+                .filter(g -> !g.isKickoff())
+                .min(Comparator.comparing(StudyGroup::getId))
+                .ifPresent(
+                        group -> {
+                            // 디스코드 출석 · 회차 삭제와 같은 순서로 회차를 먼저 잠근다 — 출석 DELETE 가 먼저 잡으면 디스코드 출석과 교착한다
+                            List<StudyMeeting> old =
+                                    studyMeetingRepository.findByStudyGroupIdForUpdate(
+                                            group.getId());
+                            if (!old.isEmpty()) {
+                                studyMeetingRepository.deleteAll(old);
+                                // 기수 시작 전에는 화면 출석을 받지 않아 보통 비어 있다 — 남은 행(디스코드 출석 등)은 회차와 함께 지운다.
+                                // 영속성 컨텍스트를 비우지 않는 DELETE 다 — 비우면 뒤이은 study 수정(링크 · 썸네일)이 저장되지 않는다
+                                studyAttendanceRepository.deleteByStudyMeetingIdInKeepingContext(
+                                        old.stream().map(StudyMeeting::getId).toList());
+                            }
+                            studyMeetingRepository.saveAll(
+                                    StudyMeeting.clubDaily(group.getId(), study.getStartAt()));
+                        });
+    }
+
     // 수정 본문 — 권한을 검사하지 않는다. 진입 메서드가 검사한 뒤에만 부른다
     // 마감을 보내지 않은 수정은 저장된 마감 UTC 를 그대로 둔다 — 표시 시간대가 바뀌어도 (PRD §6)
     private void applyUpdate(Study study, StudyUpdateRequest request, String displayTimeZone) {
@@ -483,6 +535,9 @@ public class StudyService {
                 request.description(),
                 request.category(),
                 request.schedule());
+        // 클럽 기수의 달이 바뀌면 날마다 회차를 다시 만든다 — 기수 시작 전에만. 시작한 뒤면 400 (specs/club-cohort/spec.md 「날마다 회차」)
+        boolean clubMonthChanged =
+                request.startAtPresent() && clubMonthChanges(study, startAt, Instant.now());
         if (request.startAtPresent() || request.endAtPresent() || recruitDeadline != null) {
             // 마감일은 최신 모집 회차 기준 — 이 요청이 바꾸면 새 값, 아니면 저장된 값
             Instant deadline =
@@ -497,6 +552,9 @@ public class StudyService {
                     StudyDateInput.dayEndOf(deadline, displayTimeZone),
                     recruitDeadline != null,
                     Instant.now());
+        }
+        if (clubMonthChanged) {
+            rebuildClubDailyMeetings(study);
         }
         if (request.discordChannelUrlPresent()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());

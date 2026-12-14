@@ -24,6 +24,15 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
     Long findLatestIdByProgramId(@Param("programId") Long programId);
 
     /**
+     * 클럽 기수인지 — 프로그램 종류로 판정한다. 클럽 회차에는 출석 행(ABSENT)을 미리 넣지 않는다 (specs/club-cohort/spec.md 「날마다
+     * 회차」).
+     */
+    @Query(
+            "SELECT COUNT(s) > 0 FROM Study s, StudyProgram p WHERE p.id = s.programId"
+                    + " AND s.id = :studyId AND p.studyKind = com.studyclub.domain.study.StudyKind.CLUB")
+    boolean isClub(@Param("studyId") Long studyId);
+
+    /**
      * 스터디 삭제와 디스코드 연결 저장을 직렬화한다. 둘 다 이 행을 먼저 잠가야, 봇을 기다리던 연결 저장이 이미 지워진 스터디에 행을 만들지 않는다
      * (specs/discord-study-link/spec.md).
      */

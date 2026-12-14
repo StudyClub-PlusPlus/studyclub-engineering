@@ -61,6 +61,7 @@ class DiscordAttendanceServiceTest {
     @Mock StudyAttendanceRepository studyAttendanceRepository;
     @Mock AccountRepository accountRepository;
     @Mock com.studyclub.domain.study.StudyGroupRepository studyGroupRepository;
+    @Mock com.studyclub.domain.study.StudyRepository studyRepository;
 
     @InjectMocks DiscordAttendanceService service;
 

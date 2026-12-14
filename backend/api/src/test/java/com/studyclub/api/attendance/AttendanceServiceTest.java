@@ -17,7 +17,6 @@ import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.util.List;
@@ -45,7 +44,6 @@ class AttendanceServiceTest {
     @Mock StudyMeetingRepository studyMeetingRepository;
     @Mock StudyAttendanceRepository studyAttendanceRepository;
     @Mock AccountRepository accountRepository;
-    @Mock StudyProgramRepository studyProgramRepository;
     @Mock StudyApplicationRepository studyApplicationRepository;
     @Mock ApplicationFormQuestionReader formQuestionReader;
     @Mock ObjectMapper objectMapper;

@@ -450,6 +450,187 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽 기수는 시작하는 달의 날마다 회차를 기본 반에 함께 만들고, 출석 행은 넣지 않는다")
+    void clubCohortCreatesDailyMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "1월 클럽");
+        // 2027-01-01 0시 KST ~ 2027-02-01 0시 KST — 1월 한 달
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        body.put("endAt", "2027-01-31T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Instant> scheduled =
+                jdbcTemplate
+                        .queryForList(
+                                "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                                Timestamp.class,
+                                studyId)
+                        .stream()
+                        .map(Timestamp::toInstant)
+                        .toList();
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0)).isEqualTo(Instant.parse("2026-12-31T15:00:00Z"));
+        assertThat(scheduled.get(30)).isEqualTo(Instant.parse("2027-01-30T15:00:00Z"));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(DISTINCT m.STUDY_GROUP_ID) FROM STUDY_MEETING m JOIN"
+                                        + " STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?"
+                                        + " AND g.GROUP_TYPE = 'REGULAR'",
+                                Integer.class,
+                                studyId))
+                .isEqualTo(1);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_ATTENDANCE WHERE STUDY_ID = ?",
+                                Integer.class,
+                                studyId))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("성공 - 종료일 없이 달 중간에 시작하는 클럽 기수도 그 달 1일~말일 회차를 만든다")
+    void clubCohortMidMonthWithoutEnd() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "3월 중간 시작 클럽");
+        // 2027-03-15 0시 KST, 종료일 없음
+        body.put("startAt", "2027-03-14T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Timestamp> scheduled =
+                jdbcTemplate.queryForList(
+                        "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                        Timestamp.class,
+                        studyId);
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0).toInstant()).isEqualTo(Instant.parse("2027-02-28T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("성공 - 시작일이 없는 클럽 기수는 회차를 만들지 않는다")
+    void clubCohortWithoutPeriodCreatesNoMeetings() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "기간 없는 클럽"));
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?",
+                                Integer.class,
+                                studyId))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("성공 - 시작 전 클럽 기수의 시작일을 다른 달로 옮기면 날마다 회차를 새 달로 다시 만든다")
+    void clubMonthChangeBeforeStartRebuildsMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "옮길 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z"); // 2027-01-01 KST
+        Long studyId = createdStudyId(body);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-31T15:00:00Z")); // 2/1 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        List<Instant> scheduled = clubMeetingTimes(studyId);
+        assertThat(scheduled).hasSize(28);
+        assertThat(scheduled.get(0)).isEqualTo(Instant.parse("2027-01-31T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("성공 - 달을 옮기면서 디스코드 링크도 함께 고치면 둘 다 저장된다 (회차 다시 만들기가 수정을 잃지 않는다)")
+    void clubMonthChangeKeepsOtherChangesInSameRequest() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "링크도 고치는 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+
+        var response =
+                patchStudy(
+                        studyId,
+                        Map.of(
+                                "startAt", "2027-01-31T15:00:00Z",
+                                "discordChannelUrl", "https://discord.gg/moved"));
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingTimes(studyId)).hasSize(28);
+        assertThat(studyRepository.findById(studyId).orElseThrow().getDiscordChannelUrl())
+                .isEqualTo("https://discord.gg/moved");
+    }
+
+    @Test
+    @DisplayName("성공 - 같은 달 안에서 시작일만 바꾸면 회차는 그대로다")
+    void clubSameMonthChangeKeepsMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "같은 달 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+        List<Long> before = clubMeetingIds(studyId);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-14T15:00:00Z")); // 1/15 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingIds(studyId)).hasSize(31).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("성공 - 시작일 없이 등록한 클럽 기수에 시작일을 넣으면 그 달 회차를 만든다")
+    void clubFirstStartCreatesMeetings() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "나중에 시작일"));
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-02-28T15:00:00Z")); // 3/1 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingTimes(studyId)).hasSize(31);
+    }
+
+    @Test
+    @DisplayName("실패 - 시작한 클럽 기수는 다른 달로 옮길 수 없다 (400) · 회차는 그대로")
+    void clubMonthChangeAfterStartRejected() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "시작한 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+        // 이미 시작한 기수로 만든다
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ? WHERE ID = ?",
+                Timestamp.from(Instant.now().minusSeconds(86400)),
+                studyId);
+        List<Long> before = clubMeetingIds(studyId);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-31T15:00:00Z"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).contains("startAt");
+        assertThat(clubMeetingIds(studyId)).isEqualTo(before);
+    }
+
+    private ResponseEntity<String> patchStudy(Long studyId, Map<String, Object> body) {
+        return rest.exchange(
+                "/api/admin/studies/{studyId}",
+                HttpMethod.PATCH,
+                authenticated(ADMIN_ID, body),
+                String.class,
+                studyId);
+    }
+
+    private List<Instant> clubMeetingTimes(Long studyId) {
+        return jdbcTemplate
+                .queryForList(
+                        "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                        Timestamp.class,
+                        studyId)
+                .stream()
+                .map(Timestamp::toInstant)
+                .toList();
+    }
+
+    private List<Long> clubMeetingIds(Long studyId) {
+        return jdbcTemplate.queryForList(
+                "SELECT m.ID FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID"
+                        + " WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                Long.class,
+                studyId);
+    }
+
+    @Test
     @DisplayName("실패 - 스터디 프로그램에는 새 기수를 붙일 수 없다 (기수가 1개다)")
     void rejectsNewCohortOnStudyProgram() {
         StudyProgram program = saveProgram("한 번 하는 스터디", StudyKind.STUDY);
