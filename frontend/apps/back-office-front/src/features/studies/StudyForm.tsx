@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Checkbox, Input, Select, Textarea, useImageUpload, Button, FilterChip, DatePicker } from '@studyclub/ui';
+import {
+  Checkbox,
+  Input,
+  Select,
+  Textarea,
+  useImageUpload,
+  Button,
+  FilterChip,
+  DatePicker,
+  Segmented,
+  TimePicker,
+} from '@studyclub/ui';
 import { useForm } from 'react-hook-form';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
@@ -50,7 +61,8 @@ export function useStudyForm(initial: StudyFormValues, baseline: StudyFormValues
   const baselineRef = useRef(baseline);
   baselineRef.current = baseline;
   const methods = useForm<StudyFormValues>({
-    resolver: (values, context, options) => zodResolver(studyFormSchemaFor(baselineRef.current))(values, context, options),
+    resolver: (values, context, options) =>
+      zodResolver(studyFormSchemaFor(baselineRef.current))(values, context, options),
     defaultValues: initial,
     reValidateMode: 'onSubmit',
   });
@@ -229,19 +241,14 @@ function ProgramField({
       {value.programMode === 'new' ? (
         <div className='flex flex-wrap items-center gap-2 type-body-sm'>
           <span className='type-label-sm text-fg-muted'>종류</span>
-          <div role='radiogroup' aria-label='종류' className='inline-flex gap-1'>
-            {(['STUDY', 'CLUB'] as StudyKind[]).map((k) => (
-              <FilterChip
-                key={k}
-                role='radio'
-                selected={value.kind === k}
-                selectMode='single'
-                onClick={() => onChange({ ...value, kind: k })}
-              >
-                {KIND_LABEL[k]}
-              </FilterChip>
-            ))}
-          </div>
+          <Segmented
+            aria-label='종류'
+            selectionRole='radio'
+            size='sm'
+            options={(['STUDY', 'CLUB'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            value={value.kind}
+            onChange={(kind) => onChange({ ...value, kind })}
+          />
           <span className='type-label-sm text-fg-muted'>
             {value.kind === 'CLUB' ? '이전 기수 참여자가 다음 기수에 이어집니다' : '한 번 모집해 한 번 진행'}
           </span>
@@ -431,7 +438,8 @@ export function StudyForm({
       {/* 어느 프로그램의 기수인지부터 정한다 — 기존 클럽을 고르면 아래 칸들이 채워진다 */}
       <ProgramField mode={mode} value={value} errors={errors} onChange={onChange} />
 
-      {/* 무엇을 만드는지부터 적고 날짜는 뒤에 받는다 */}
+      <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
+
       <Input
         label='제목'
         required
@@ -440,6 +448,12 @@ export function StudyForm({
         placeholder='AI 논문 스터디'
         error={errors.title}
         labelHint={<CharCount len={value.title.trim().length} max={TITLE_RECOMMENDED} />}
+      />
+
+      <RecruitmentTimeZoneField
+        value={value.recruitmentTimeZones}
+        error={errors.recruitmentTimeZones}
+        onChange={(next) => set('recruitmentTimeZones', next)}
       />
 
       <Input
@@ -452,48 +466,37 @@ export function StudyForm({
         labelHint={<CharCount len={value.summary.trim().length} max={SUMMARY_RECOMMENDED} />}
       />
 
-      <ThumbnailField
-        value={value}
-        error={errors.thumbnailUrl}
-        onChange={onChange}
-        onUploadingChange={onUploadingChange}
-      />
-
-      <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
-
-      <Textarea
-        label='상세 설명'
-        rows={8}
-        value={value.description}
-        onChange={(ev) => set('description', ev.target.value)}
-        helper={MARKDOWN_HINT}
-      />
-
       <Input
         label='진행 일정'
         value={value.schedule}
         onChange={(ev) => set('schedule', ev.target.value)}
         placeholder='매주 목 20:00 KST · 8주 과정'
-        labelHint='비우면 신청 화면에 일정 미정으로 안내합니다'
       />
 
-      <RecruitmentTimeZoneField
-        value={value.recruitmentTimeZones}
-        error={errors.recruitmentTimeZones}
-        onChange={(next) => set('recruitmentTimeZones', next)}
-      />
+      <TimezoneNote subject='킥오프 일시, 모집 마감일, 진행 시작일 · 종료일은' />
+      {value.kind === 'STUDY' && (
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <DatePicker
+            id='kickoffAt'
+            label='킥오프 일시'
+            required
+            max={value.startAt || undefined}
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+          />
+          <TimePicker
+            id='kickoffTime'
+            label='킥오프 시각'
+            required
+            value={value.kickoffTime}
+            onChange={(v) => set('kickoffTime', v)}
+            error={errors.kickoffTime}
+          />
+        </div>
+      )}
 
-      <TimezoneNote subject='모집 마감일과 진행 시작일 · 종료일은' />
       <div className='grid gap-3 sm:grid-cols-2'>
-        <DatePicker
-          id='deadline'
-          label='모집 마감일'
-          required
-          value={value.deadline}
-          onChange={(value) => set('deadline', value)}
-          error={errors.deadline}
-        />
-
         <Input
           label='모집 정원'
           inputMode='numeric'
@@ -513,9 +516,18 @@ export function StudyForm({
             />
           }
         />
+
+        <DatePicker
+          id='deadline'
+          label='모집 마감일'
+          required
+          value={value.deadline}
+          onChange={(value) => set('deadline', value)}
+          error={errors.deadline}
+          helper='사이트 공개를 켜면 모집이 시작됩니다'
+        />
       </div>
 
-      {/* 모집 마감일과 같은 두 칸 그리드 — 시작일과 종료일을 나란히 둔다 */}
       <div className='grid gap-3 sm:grid-cols-2'>
         <DatePicker
           id='startAt'
@@ -523,7 +535,6 @@ export function StudyForm({
           value={value.startAt}
           onChange={(value) => set('startAt', value)}
           error={errors.startAt}
-          helper='모임이 실제로 시작하는 날. 미정이면 비워 둡니다'
         />
 
         <DatePicker
@@ -542,20 +553,20 @@ export function StudyForm({
         />
       </div>
 
-      {/* 스터디는 킥오프 반 회차가 필요하다 — 클럽에는 없다. 진행 기간 바로 아래 같은 두 칸 그리드에 둔다 */}
-      {value.kind === 'STUDY' && (
-        <div className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker
-            id='kickoffAt'
-            label='킥오프 일시'
-            required
-            value={value.kickoffAt}
-            onChange={(v) => set('kickoffAt', v)}
-            error={errors.kickoffAt}
-            helper='킥오프 반 회차가 이 날로 만들어집니다'
-          />
-        </div>
-      )}
+      <Textarea
+        label='상세 설명'
+        rows={8}
+        value={value.description}
+        onChange={(ev) => set('description', ev.target.value)}
+        helper={MARKDOWN_HINT}
+      />
+
+      <ThumbnailField
+        value={value}
+        error={errors.thumbnailUrl}
+        onChange={onChange}
+        onUploadingChange={onUploadingChange}
+      />
 
       <Input
         label='디스코드 채널 주소'
@@ -563,7 +574,6 @@ export function StudyForm({
         onChange={(ev) => set('discordUrl', ev.target.value)}
         placeholder='https://discord.com/channels/…'
         error={errors.discordUrl}
-        labelHint='채널을 아직 안 만들었으면 비워 둡니다'
       />
 
       <Input

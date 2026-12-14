@@ -224,7 +224,7 @@ class StudyCreateIntegrationTest {
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         body.put("endAt", endAt.toString());
 
-        body.put("startAt", deadline.toString());
+        body.put("startAt", deadline.plusDays(3).toString());
         // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
         var noKickoff =
                 rest.postForEntity(
@@ -282,6 +282,29 @@ class StudyCreateIntegrationTest {
                         Map.class)
                 .getBody()
                 .get("kickoffAt");
+    }
+
+    @Test
+    @DisplayName("실패 - 킥오프가 진행 시작일보다 늦으면 등록 · 수정 모두 400")
+    void rejectsKickoffAfterStart() {
+        Map<String, Object> body = new HashMap<>(body("킥오프 순서"));
+        body.put("studyKind", "STUDY");
+        body.put("startAt", "2030-03-10");
+        body.put("kickoffAt", "2030-03-11T03:00:00Z");
+        var late = createForError(body);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(late.getBody().toString()).contains("kickoffAt");
+
+        body.put("kickoffAt", "2030-03-10T03:00:00Z");
+        long studyId = createdStudyId(body);
+
+        var earlierStart = patchStudy(studyId, Map.of("startAt", "2030-03-09"));
+        assertThat(earlierStart.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(earlierStart.getBody()).contains("startAt");
+        var laterKickoff = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
+        assertThat(laterKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(laterKickoff.getBody()).contains("kickoffAt");
+        assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
     }
 
     @Test

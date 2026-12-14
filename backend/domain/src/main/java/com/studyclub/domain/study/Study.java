@@ -165,6 +165,23 @@ public class Study extends BaseEntity {
     }
 
     /**
+     * 킥오프는 진행 시작일 당일까지만 잡는다.
+     *
+     * @param startDayEnd 진행 시작일이 끝나는 순간(시작일 다음 날 0시)
+     * @param kickoffChanged 이 요청이 킥오프를 바꾸는가 — 오류를 어느 필드에 붙일지 정한다
+     */
+    public static List<String> kickoffViolations(
+            Instant kickoffAt, Instant startDayEnd, boolean kickoffChanged) {
+        if (kickoffAt == null || startDayEnd == null || kickoffAt.isBefore(startDayEnd)) {
+            return List.of();
+        }
+        return List.of(
+                kickoffChanged
+                        ? "kickoffAt: 킥오프는 진행 시작일보다 늦을 수 없습니다."
+                        : "startAt: 진행 시작일은 킥오프보다 빠를 수 없습니다.");
+    }
+
+    /**
      * 새 모집 마감일이 이 기수의 종료일과 맞는지 — 추가 모집이 새 회차를 열 때 쓴다. 마지막 진행일이 마감일보다 뒤여야 한다는 {@link #changePeriod}
      * 의 규칙과 같다. 시작일과는 견주지 않는다 — 진행 중에도 모집할 수 있다.
      *

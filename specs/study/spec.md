@@ -365,7 +365,7 @@ private StudyDetailResponse toDetail(Study study) {
 | recruitDeadline | String | N | 모집 마감 (ISO 8601 UTC). 상시 모집은 없다 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT — id 최대인 회차 1건 |
 | schedule | String | Y | 진행 일정 (자유 텍스트) | STUDY.SCHEDULE |
 | recruitmentTimeZones | Object | N | `{ mode, zones }` — 최신 모집 회차 값 그대로, 없으면 `unset`. 추정하지 않는다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| recruitmentTimeZoneLabel | String | N | `미정` · `모든 시간대에서 모집` · 짧은 이름을 ` / ` 로 (timezone §3.2) | 계산 |
+| recruitmentTimeZoneLabel | String | N | `미정` · `동시` · 짧은 이름을 ` / ` 로 (timezone §3.2) | 계산 |
 | canApply | Boolean | N | 지금 신청할 수 있는가 = `recruitStatus == RECRUITING`. 끝난 스터디(`Study.isEnded`)는 `recruitStatus` 가 `RECRUIT_CLOSED`(종료일이 지나 `ENDED` 로 저장된 뒤에는 `null`)라 모집 회차가 열려 있어도 false (2026-12-05) ([study-recruit-status](../study-recruit-status/spec.md)). 조회 시간대와 무관 | `Study.canApply` |
 | displayTimeZone | String | N | `*Formatted` 를 만든 시간대 | timezone §3.4 |
 | recruitDeadlineFormatted · startAtFormatted | Object | Y | `FormattedInstant` (마감은 `dDay` 포함). 원본 UTC 가 null 이면 null | timezone §3.3 |
@@ -509,7 +509,7 @@ private StudyDetailResponse toDetail(Study study) {
 | endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
-| kickoffAt         | String  | Y (`STUDY`) / N (`CLUB`) | ISO 8601 UTC. 킥오프 일시. `STUDY` 종류는 필수 — 없으면 400. `CLUB` 에는 없다. 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
+| kickoffAt         | String  | Y (`STUDY`) / N (`CLUB`) | ISO 8601 UTC. 킥오프 일시. `STUDY` 종류는 필수 — 없으면 400. `startAt` 이 있으면 `displayTimeZone` 기준 시작일 당일까지만 받는다(늦으면 400 `kickoffAt: …`). `CLUB` 에는 없다. 킥오프 반(`GROUP_TYPE = KICKOFF`)과 회차를 함께 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
 
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**
 
@@ -796,7 +796,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 | discordChannelUrl | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DISCORD_CHANNEL_URL                                    |
 | driveUrl          | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DRIVE_URL                                              |
 | thumbnailFileId   | Long    | N    | 새로 올린 번호, 또는 `null`(썸네일 지움). **백오피스 PATCH 에서만** 반영. 옛 파일은 커밋 뒤 지운다 — 다른 운영자가 올린 것이어도 | STUDY.THUMBNAIL_URL |
-| kickoffAt         | String  | N    | ISO 8601 UTC. 킥오프 일시. **백오피스 PATCH 에서만** 받는다. 킥오프 반·회차가 없으면 만들고, 있으면 `SCHEDULED_AT` 만 바꾼다. 지난 시각도 받는다 — 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`. 끝난 스터디는 409 `STUDY_ENDED` | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING |
+| kickoffAt         | String  | N    | ISO 8601 UTC. 킥오프 일시. **백오피스 PATCH 에서만** 받는다. 킥오프 반·회차가 없으면 만들고, 있으면 `SCHEDULED_AT` 만 바꾼다. 지난 시각도 받는다. `kickoffAt` 이나 `startAt` 이 바뀌는 요청은 킥오프가 시작일 당일 이내인지 본다(400. 사이트 수정의 `startAt` 도 같다) — 종료일과 같거나 뒤면 400 `MEETING_AFTER_STUDY_END`, 다른 회차와 같은 날이면 409 `MEETING_DATE_CONFLICT`. 끝난 스터디는 409 `STUDY_ENDED` | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING |
 
 **수정 불가 필드:**
 

@@ -85,7 +85,7 @@ export function StudyCreateDialog({
       const draft = !editing ? await saveReusedDraft(form, source, zone) : undefined;
       if (study) saveRecruitmentZones(study.id, form.recruitmentTimeZones);
       close();
-      toast.success(editing ? '저장되었습니다' : '미공개로 등록되었습니다');
+      toast.success(editing ? '저장되었습니다' : '등록되었습니다');
       if (draft) router.push(`/proto/console/studies/${draft.study_id}`);
     } catch (error) {
       if (error instanceof RangeError) {
@@ -109,7 +109,7 @@ export function StudyCreateDialog({
         footer={
           <>
             <Button data-anno='9 reuse:3' onClick={handleSubmit} loading={saving}>
-              {editing ? '저장' : '미공개로 등록'}
+              {editing ? '저장' : '등록'}
             </Button>
           </>
         }

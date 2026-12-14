@@ -81,12 +81,13 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
           deadline: '2030-12-01',
           endAt: '2030-12-31',
           kickoffAt: '2030-12-05',
+          kickoffTime: '09:00',
         }}
       />
     </QueryClientProvider>,
   );
 
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
   await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92'));
   expect(onClose).toHaveBeenCalledOnce();
   const request = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
@@ -94,7 +95,7 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
     sourceStudyId: 22,
     keepSourceThumbnail: false,
     endAt: '2030-12-31',
-    kickoffAt: '2030-12-05T00:00:00Z',
+    kickoffAt: '2030-12-05T00:00:00.000Z',
   });
 });
 
@@ -106,6 +107,7 @@ const copiedForm = {
   category: 'AI_ML',
   deadline: '2030-12-01',
   kickoffAt: '2030-12-05',
+  kickoffTime: '09:00',
 };
 
 function renderCopyDialog() {
@@ -150,7 +152,7 @@ it.each([
       : Response.json({ items: [], total: 0 }),
   );
   const onClose = renderCopyDialog();
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
   expect(await screen.findByText(notice)).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
   expect(onClose).not.toHaveBeenCalled();
@@ -211,7 +213,7 @@ it.each(['원본 해제', '등록 모드 전환'])('%s를 확정하면 이전 �
       : Response.json({ items: [], total: 0 }),
   );
   renderCopyDialog();
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
   const notice = '원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.';
   expect(await screen.findByText(notice)).toBeVisible();
   if (action === '원본 해제') {

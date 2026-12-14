@@ -82,17 +82,17 @@ describe('formToPayload', () => {
   const initial = detailToForm(detail, 'Asia/Seoul');
 
   it('아무것도 안 바꾸면 빈 바디다 — 지난 마감일을 다시 보내지 않는다', () => {
-    expect(formToPayload(initial, initial)).toEqual({});
+    expect(formToPayload(initial, initial, 'Asia/Seoul')).toEqual({});
   });
 
   it('바뀐 칸만 보낸다', () => {
     const form: StudyFormValues = { ...initial, title: '  새 제목 ' };
-    expect(formToPayload(form, initial)).toEqual({ title: '새 제목' });
+    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({ title: '새 제목' });
   });
 
   it('마감일과 시작일은 헤더에서 입력한 달력 날짜로 보낸다', () => {
     const form: StudyFormValues = { ...initial, deadline: '2026-11-01', startAt: '2026-11-10' };
-    expect(formToPayload(form, initial)).toEqual({
+    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({
       recruitDeadline: '2026-11-01',
       startAt: '2026-11-10',
     });
@@ -100,26 +100,32 @@ describe('formToPayload', () => {
 
   it('정원을 정하면 숫자로, 다시 제한 없음으로 돌리면 null 로 보낸다', () => {
     const limited: StudyFormValues = { ...initial, unlimited: false, capacity: '12' };
-    expect(formToPayload(limited, initial)).toEqual({ capacity: 12 });
-    expect(formToPayload({ ...limited, unlimited: true, capacity: '' }, limited)).toEqual({ capacity: null });
+    expect(formToPayload(limited, initial, 'Asia/Seoul')).toEqual({ capacity: 12 });
+    expect(formToPayload({ ...limited, unlimited: true, capacity: '' }, limited, 'Asia/Seoul')).toEqual({
+      capacity: null,
+    });
   });
 
   it('종료일을 넣으면 달력 날짜로, 비우면 null 로 보낸다', () => {
-    expect(formToPayload({ ...initial, endAt: '2026-12-31' }, initial)).toEqual({ endAt: '2026-12-31' });
+    expect(formToPayload({ ...initial, endAt: '2026-12-31' }, initial, 'Asia/Seoul')).toEqual({ endAt: '2026-12-31' });
     const withEnd = { ...initial, endAt: '2026-12-31' };
-    expect(formToPayload({ ...withEnd, endAt: '' }, withEnd)).toEqual({ endAt: null });
+    expect(formToPayload({ ...withEnd, endAt: '' }, withEnd, 'Asia/Seoul')).toEqual({ endAt: null });
   });
 
   it('비운 주소·시작일은 null 로 보내 서버 값도 비운다', () => {
     const form: StudyFormValues = { ...initial, discordUrl: '  ', startAt: '' };
-    expect(formToPayload(form, initial)).toEqual({ discordChannelUrl: null, startAt: null });
+    expect(formToPayload(form, initial, 'Asia/Seoul')).toEqual({ discordChannelUrl: null, startAt: null });
   });
 
   it('시간대를 바꾸면 값을, 미정으로 돌리면 null 을 보낸다', () => {
-    expect(formToPayload({ ...initial, recruitmentTimeZones: { mode: 'all', zones: [] } }, initial)).toEqual({
+    expect(
+      formToPayload({ ...initial, recruitmentTimeZones: { mode: 'all', zones: [] } }, initial, 'Asia/Seoul'),
+    ).toEqual({
       recruitmentTimeZones: { mode: 'all', zones: [] },
     });
-    expect(formToPayload({ ...initial, recruitmentTimeZones: { mode: 'unset', zones: [] } }, initial)).toEqual({
+    expect(
+      formToPayload({ ...initial, recruitmentTimeZones: { mode: 'unset', zones: [] } }, initial, 'Asia/Seoul'),
+    ).toEqual({
       recruitmentTimeZones: { mode: 'unset', zones: [] },
     });
   });
@@ -166,7 +172,9 @@ describe('validateStudyForm', () => {
   it('수정은 바꾼 칸이 있을 때만 날짜 순서를 보고, 오류를 바꾼 칸에 붙인다 (서버 같은 기준)', () => {
     const saved = { ...valid, deadline: '2026-12-31', startAt: '', endAt: '2026-12-10' };
     expect(validateStudyForm({ ...saved, title: '새 제목' }, saved)).toEqual({});
-    expect(validateStudyForm({ ...saved, deadline: '2026-12-20' }, saved)).toEqual({ deadline: END_NOT_AFTER_DEADLINE });
+    expect(validateStudyForm({ ...saved, deadline: '2026-12-20' }, saved)).toEqual({
+      deadline: END_NOT_AFTER_DEADLINE,
+    });
     expect(validateStudyForm({ ...saved, endAt: '2026-12-11' }, saved)).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
     const started = { ...valid, startAt: '2026-11-01', endAt: '2026-12-10' };
     expect(validateStudyForm({ ...started, startAt: '2026-12-11' }, started)).toEqual({
@@ -211,28 +219,31 @@ describe('formToCreatePayload', () => {
   };
 
   it('새 프로그램이면 studyKind 를 보내고 studyProgramId 는 안 보낸다', () => {
-    const payload = formToCreatePayload({ ...base, programMode: 'new', kind: 'CLUB' });
+    const payload = formToCreatePayload({ ...base, programMode: 'new', kind: 'CLUB' }, 'Asia/Seoul');
     expect(payload.studyKind).toBe('CLUB');
     expect(payload).not.toHaveProperty('studyProgramId');
   });
 
   it('기존 클럽의 새 기수면 studyProgramId 만 보낸다 — 종류는 바꿀 수 없어 함께 보내면 서버가 400 이다', () => {
-    const payload = formToCreatePayload({ ...base, programMode: 'existing', programId: '3', kind: 'CLUB' });
+    const payload = formToCreatePayload(
+      { ...base, programMode: 'existing', programId: '3', kind: 'CLUB' },
+      'Asia/Seoul',
+    );
     expect(payload.studyProgramId).toBe(3);
     expect(payload).not.toHaveProperty('studyKind');
   });
 
   it('마감일은 달력 날짜로 보낸다', () => {
-    expect(formToCreatePayload(base).recruitDeadline).toBe('2026-11-01');
+    expect(formToCreatePayload(base, 'Asia/Seoul').recruitDeadline).toBe('2026-11-01');
   });
 
   it('종료일은 달력 날짜로 싣고, 비우면 싣지 않는다', () => {
-    expect(formToCreatePayload({ ...base, endAt: '2026-12-31' }).endAt).toBe('2026-12-31');
-    expect(formToCreatePayload(base)).not.toHaveProperty('endAt');
+    expect(formToCreatePayload({ ...base, endAt: '2026-12-31' }, 'Asia/Seoul').endAt).toBe('2026-12-31');
+    expect(formToCreatePayload(base, 'Asia/Seoul')).not.toHaveProperty('endAt');
   });
 
   it('비어 있는 선택 칸은 싣지 않는다', () => {
-    const payload = formToCreatePayload(base);
+    const payload = formToCreatePayload(base, 'Asia/Seoul');
     expect(payload).not.toHaveProperty('schedule');
     expect(payload).not.toHaveProperty('description');
     expect(payload).not.toHaveProperty('timezone');
@@ -240,8 +251,10 @@ describe('formToCreatePayload', () => {
 
   it('고른 시간대를 싣는다', () => {
     expect(
-      formToCreatePayload({ ...base, recruitmentTimeZones: { mode: 'selected', zones: ['America/Los_Angeles'] } })
-        .recruitmentTimeZones?.zones,
+      formToCreatePayload(
+        { ...base, recruitmentTimeZones: { mode: 'selected', zones: ['America/Los_Angeles'] } },
+        'Asia/Seoul',
+      ).recruitmentTimeZones?.zones,
     ).toEqual(['America/Los_Angeles']);
   });
 });
@@ -294,16 +307,59 @@ describe('썸네일', () => {
 
   it('새로 올렸으면 번호를 보낸다 — 등록과 수정 둘 다', () => {
     const uploaded = { ...withThumb, thumbnailFileId: 7, thumbnailUrl: 'https://cdn.test/gigs/thumbnails/b.jpg' };
-    expect(formToPayload(uploaded, withThumb)).toEqual({ thumbnailFileId: 7 });
-    expect(formToCreatePayload({ ...uploaded, programMode: 'new' }).thumbnailFileId).toBe(7);
+    expect(formToPayload(uploaded, withThumb, 'Asia/Seoul')).toEqual({ thumbnailFileId: 7 });
+    expect(formToCreatePayload({ ...uploaded, programMode: 'new' }, 'Asia/Seoul').thumbnailFileId).toBe(7);
   });
 
   it('있던 것을 지웠으면 null 을 보낸다', () => {
-    expect(formToPayload({ ...withThumb, thumbnailUrl: '' }, withThumb)).toEqual({ thumbnailFileId: null });
+    expect(formToPayload({ ...withThumb, thumbnailUrl: '' }, withThumb, 'Asia/Seoul')).toEqual({
+      thumbnailFileId: null,
+    });
   });
 
   it('그대로면 보내지 않는다 — 같은 번호를 두 번 연결하면 400', () => {
-    expect(formToPayload(withThumb, withThumb)).toEqual({});
-    expect(formToCreatePayload({ ...withThumb, programMode: 'new' })).not.toHaveProperty('thumbnailFileId');
+    expect(formToPayload(withThumb, withThumb, 'Asia/Seoul')).toEqual({});
+    expect(formToCreatePayload({ ...withThumb, programMode: 'new' }, 'Asia/Seoul')).not.toHaveProperty(
+      'thumbnailFileId',
+    );
+  });
+});
+
+describe('킥오프 일시', () => {
+  const base: StudyFormValues = {
+    ...EMPTY_FORM,
+    title: '제목',
+    summary: '소개',
+    category: 'DATA',
+    deadline: '2026-11-01',
+    kickoffAt: '2026-11-05',
+    kickoffTime: '20:30',
+  };
+
+  it('날짜와 시각을 헤더 시간대의 순간으로 보낸다', () => {
+    expect(formToCreatePayload(base, 'Asia/Seoul').kickoffAt).toBe('2026-11-05T11:30:00.000Z');
+  });
+
+  it('저장된 순간을 날짜와 시각으로 되돌리고, 시각만 바꿔도 보낸다', () => {
+    const initial = detailToForm({ ...detail, kickoffAt: '2026-11-05T11:30:00Z' }, 'Asia/Seoul');
+    expect([initial.kickoffAt, initial.kickoffTime]).toEqual(['2026-11-05', '20:30']);
+    expect(formToPayload({ ...initial, kickoffTime: '21:00' }, initial, 'Asia/Seoul')).toEqual({
+      kickoffAt: '2026-11-05T12:00:00.000Z',
+    });
+  });
+
+  it('스터디 등록에는 시각도 필수다', () => {
+    expect(validateStudyForm({ ...base, kickoffTime: '' }).kickoffTime).toBe('킥오프 시각을 입력하세요.');
+  });
+
+  it('진행 시작일 당일까지만 잡고, 오류는 바꾼 칸에 붙인다', () => {
+    expect(validateStudyForm({ ...base, startAt: '2026-11-05' }).kickoffAt).toBeUndefined();
+    expect(validateStudyForm({ ...base, startAt: '2026-11-04' }).kickoffAt).toBe(
+      '킥오프는 진행 시작일보다 늦을 수 없어요.',
+    );
+    const saved = { ...base, startAt: '2026-11-10' };
+    expect(validateStudyForm({ ...saved, startAt: '2026-11-04' }, saved).startAt).toBe(
+      '진행 시작일은 킥오프보다 빠를 수 없어요.',
+    );
   });
 });

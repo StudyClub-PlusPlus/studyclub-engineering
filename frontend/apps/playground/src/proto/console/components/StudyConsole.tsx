@@ -45,7 +45,7 @@ import {
 } from '@studyclub/utils';
 import { ArrowLeft, CalendarPlus, Plus } from 'lucide-react';
 
-import { canCopyStudy } from '../lib/reused-drafts';
+import { canCopyStudy, isReusedDraft, reusedDraftVisibility } from '../lib/reused-drafts';
 import { useAnnotate } from '@/proto/annotate';
 import { recruitState, recruitmentDeadlineLabel, recruitmentDaysLeft } from '@/proto/lib/recruitment-deadline';
 import { useRecruitmentStudies } from '@/proto/lib/recruitment-zone-store';
@@ -106,9 +106,23 @@ function splitBook(book: AttendanceBook, assign: Record<string, string>): Record
   return out;
 }
 
-export function StudyConsole({ study }: { study: Study }) {
+export function StudyConsole({
+  study,
+  onSave,
+}: {
+  study: Study;
+  /** 화면에서 등록한 스터디만 — 고친 값을 탭 저장분에 남긴다. */
+  onSave?: (patch: Partial<Study>) => void;
+}) {
   const router = useRouter();
-  const initial = useMemo(() => getStudyCrew(study), [study]);
+  // 방금 등록한 스터디에는 신청자가 없다 — 데모 명단을 만들지 않는다
+  const initial = useMemo(
+    () =>
+      isReusedDraft(study)
+        ? { capacity: study.recruitment?.capacity ?? 0, crew: [], meetings: [], attendance: {} }
+        : getStudyCrew(study),
+    [study],
+  );
   // 모집 지역 — 정보 탭에서 고친 값이 있으면 그 값. 반 편성안의 반 시간대 후보가 된다
   const [recruitStudy] = useRecruitmentStudies(useMemo(() => [study], [study]));
   // 반 (ERD STUDY_CLASS). 회차·출석은 반에 붙는다 — 반이 다르면 모이는 날이 다르다.
@@ -588,7 +602,10 @@ export function StudyConsole({ study }: { study: Study }) {
             </Button>
             <Button
               onClick={() => {
-                if (publishConfirm !== null) setPublished(publishConfirm);
+                if (publishConfirm !== null) {
+                  setPublished(publishConfirm);
+                  onSave?.(reusedDraftVisibility(study, publishConfirm));
+                }
                 setPublishConfirm(null);
               }}
             >
@@ -829,10 +846,14 @@ export function StudyConsole({ study }: { study: Study }) {
           </div>
         )}
         {tab === 'form' && (
-          <ApplicationFormTab study={study} club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined} />
+          <ApplicationFormTab
+            study={study}
+            club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined}
+            onSave={onSave}
+          />
         )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
-        {tab === 'info' && <StudyInfoTab study={study} />}
+        {tab === 'info' && <StudyInfoTab study={study} onSave={onSave} />}
       </div>
 
       {reusable && <StudyCreateDialog open={reuseOpen} onClose={() => setReuseOpen(false)} reuseOf={study} />}

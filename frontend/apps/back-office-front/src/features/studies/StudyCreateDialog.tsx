@@ -17,6 +17,7 @@ import {
 import { useCreateStudy } from '@/features/studies/queries';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import { ApiError } from '@/lib/http';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 스터디 등록 팝업.
@@ -52,6 +53,7 @@ export function StudyCreateDialog({
   } = useStudyForm(initial, EMPTY_FORM);
   const [failure, setFailure] = useState<string | { thumbnailChanged: string } | null>(null);
   const router = useRouter();
+  const zone = useDisplayTimeZone();
   const [sources, setSources] = useState<Awaited<ReturnType<typeof copySources>>['items']>([]);
   const [total, setTotal] = useState(0);
   const [sourceLoading, setSourceLoading] = useState(false);
@@ -192,9 +194,9 @@ export function StudyCreateDialog({
 
     setFailure(null);
     try {
-      const id = await create.mutateAsync(formToCreatePayload(form));
+      const id = await create.mutateAsync(formToCreatePayload(form, zone));
       onClose();
-      toast.success('미공개로 등록되었습니다');
+      toast.success('등록되었습니다');
       if (id) router.push(`/studies/${id}`);
       else {
         router.push('/studies');
@@ -245,7 +247,7 @@ export function StudyCreateDialog({
             </>
           ) : (
             <Button onClick={handleSubmit} loading={saving} disabled={busy}>
-              미공개로 등록
+              등록
             </Button>
           )
         }
@@ -253,9 +255,10 @@ export function StudyCreateDialog({
         {pending && <p>선택을 바꾸면 작성한 내용이 바뀝니다.</p>}
         <div hidden={pending !== null} inert={pending !== null}>
           {canChooseSource && (
-            <>
+            <div className='mb-4 flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-3'>
               <Select
-                aria-label='지난 스터디 불러오기'
+                label='지난 스터디 불러오기'
+                helper='끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다'
                 value={form.sourceStudyId ?? ''}
                 disabled={busy}
                 onChange={(event) => {
@@ -263,7 +266,7 @@ export function StudyCreateDialog({
                   confirmReplace(() => void selectSource(id));
                 }}
               >
-                <option value=''>지난 스터디 불러오기 (선택)</option>
+                <option value=''>선택 안 함 (새로 작성)</option>
                 {form.sourceStudyId !== undefined && !sources.some((item) => item.studyId === form.sourceStudyId) && (
                   <option value={form.sourceStudyId}>
                     {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
@@ -280,7 +283,7 @@ export function StudyCreateDialog({
                   {sourceError ? '원본 목록 다시 불러오기' : '원본 더 보기'}
                 </Button>
               )}
-            </>
+            </div>
           )}
           {failure && (
             <div role='alert' className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>

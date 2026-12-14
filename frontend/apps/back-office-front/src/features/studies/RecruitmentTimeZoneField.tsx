@@ -45,7 +45,7 @@ export function RecruitmentTimeZoneField({
         {(
           [
             ['unset', '미정'],
-            ['all', '모든 시간대에서 모집'],
+            ['all', '동시'],
             ['selected', '특정 시간대 선택'],
           ] as const
         ).map(([mode, label]) => (

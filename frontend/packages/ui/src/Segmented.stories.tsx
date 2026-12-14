@@ -52,6 +52,17 @@ export const WithIcons: Story = {
   },
 };
 
+export const FormValue: Story = {
+  render: () => {
+    const [kind, setKind] = useState('study');
+    const options = [
+      { value: 'study', label: '스터디' },
+      { value: 'club', label: '클럽' },
+    ];
+    return <Segmented aria-label='종류' selectionRole='radio' options={options} value={kind} onChange={setKind} />;
+  },
+};
+
 export const SmallSize: Story = {
   render: () => <Segmented options={basicOptions} size='sm' shape='pill' defaultValue='all' />,
 };

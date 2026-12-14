@@ -20,6 +20,8 @@ export interface SegmentedProps<T extends string = string> {
   shape?: 'rounded' | 'pill';
   fullWidth?: boolean;
   className?: string;
+  /** 화면을 바꾸면 `tab`(기본), 폼 값을 고르면 `radio` — 묶음은 radiogroup, 상태는 aria-checked 로 알린다. */
+  selectionRole?: 'tab' | 'radio';
   /** 탭 묶음의 이름 — 스크린리더가 무엇을 고르는 탭인지 읽는다 (예: 「일정 표시 시간대」). */
   'aria-label'?: string;
 }
@@ -40,6 +42,7 @@ export function Segmented<T extends string = string>({
   shape = 'rounded',
   fullWidth = false,
   className,
+  selectionRole = 'tab',
   'aria-label': ariaLabel,
 }: SegmentedProps<T>) {
   const [internalValue, setInternalValue] = useState<T>(defaultValue ?? options[0]?.value as T);
@@ -59,7 +62,7 @@ export function Segmented<T extends string = string>({
 
   return (
     <div
-      role='tablist'
+      role={selectionRole === 'radio' ? 'radiogroup' : 'tablist'}
       aria-label={ariaLabel}
       className={cx(
         'inline-flex items-center gap-1 bg-surface-2 p-1',
@@ -74,10 +77,11 @@ export function Segmented<T extends string = string>({
         return (
           <button
             key={opt.value}
-            role='tab'
+            role={selectionRole}
             type='button'
             disabled={opt.disabled}
-            aria-selected={active}
+            aria-selected={selectionRole === 'tab' ? active : undefined}
+            aria-checked={selectionRole === 'radio' ? active : undefined}
             onClick={() => handleClick(opt.value, opt.disabled)}
             className={cx(
               'inline-flex items-center justify-center gap-1.5 font-semibold transition-all duration-fast focus-visible:outline-none focus-visible:shadow-(--ring)',
