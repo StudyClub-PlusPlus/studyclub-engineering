@@ -6,25 +6,31 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { OnboardingConsent } from '@core/components/OnboardingConsent';
 import { OnboardingDiscord } from '@core/components/OnboardingDiscord';
+import { ProfileBackfillConsent } from '@core/components/ProfileConsent';
 import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { getUser, needsProfileBackfill, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
-import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
+import { hasDiscordParticipation } from '@core/lib/discord-preview';
 import {
   getDiscord,
   getTimeZone,
   resetMemberData,
+  setDiscord,
   setMarketing,
   setTimeZone,
+  type DiscordLink,
 } from '@core/lib/me';
 import { checkNicknameAvailability } from '@core/lib/nickname-availability';
 import {
+  clearBackfillDraft,
   clearDrafts,
   initialDraft,
   isOnboardingTimeZone,
   nicknameError,
   ONBOARDING_SCENARIOS,
+  readBackfillDraft,
   returnPath,
+  saveBackfillDraft,
   saveDraft,
   SUCCESS_KEY,
   type OnboardingRequest,
@@ -161,24 +167,37 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
   const router = useRouter();
   const current = getUser();
   const nickname = current?.nickname || (ko ? '해솔' : 'Journey');
-  // 직접 연 예시 화면은 빈 양식으로 시작하고, 실제 보충 입력에서는 이미 저장한 값을 유지한다.
+  // 직접 연 예시 화면은 빈 양식으로 시작하고, 실제 보충 입력에서는 이미 저장한 값·임시 저장값을 유지한다.
   const saved = needsProfileBackfill(current) ? current : null;
-  const notice = getDiscord() ? LINKED_DISCORD_NICKNAME_NOTICE : DISCORD_NICKNAME_NOTICE;
+  const restored = readBackfillDraft();
+  const [discord, setDiscordState] = useState<DiscordLink>(() => getDiscord());
   const job = splitStoredJob(saved?.jobTitle);
-  const [realName, setRealNameValue] = useState(saved?.realName ?? '');
-  const [jobSelection, setJobSelection] = useState(job.selection);
-  const [jobCustom, setJobCustom] = useState(job.custom);
+  const [realName, setRealNameValue] = useState(() => restored?.realName ?? saved?.realName ?? '');
+  const [jobSelection, setJobSelection] = useState(() => restored?.jobSelection ?? job.selection);
+  const [jobCustom, setJobCustom] = useState(() => restored?.jobCustom ?? job.custom);
   const [countryCode, setCountryCodeValue] = useState(
-    () => findCountry(saved?.countryCode)?.code ?? countryCodeForTimeZone(current?.timeZone ?? getTimeZone()),
+    () =>
+      findCountry(restored?.countryCode)?.code ??
+      findCountry(saved?.countryCode)?.code ??
+      countryCodeForTimeZone(current?.timeZone ?? getTimeZone()),
   );
   const [city, setCityValue] = useState(() => {
-    const stored = saved?.city ?? '';
-    return regionError(countryCode, stored, locale) ? '' : stored;
+    const candidate = restored?.city ?? saved?.city ?? '';
+    return regionError(countryCode, candidate, locale) ? '' : candidate;
   });
+  const [privacyAgreed, setPrivacyAgreed] = useState(false);
+  const [discordAgreed, setDiscordAgreed] = useState(false);
+  const [unlinkBlocked, setUnlinkBlocked] = useState(false);
+  const [unlinkedNotice, setUnlinkedNotice] = useState(false);
+  const [problem, setProblem] = useState<'server' | 'expired' | null>(null);
   const [touched, setTouched] = useState(false);
   const [nameTouched, setNameTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    saveBackfillDraft({ realName, jobSelection, jobCustom, countryCode, city });
+  }, [realName, jobSelection, jobCustom, countryCode, city]);
 
   useEffect(
     () => () => {
@@ -190,20 +209,36 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
   const nameErr = realNameError(realName, locale);
   const roleErr = jobError(jobSelection, jobCustom, locale);
   const regionErr = regionError(countryCode, city, locale);
-  const valid = !nameErr && !roleErr && !regionErr;
+  const consentsValid = privacyAgreed && (!discord || discordAgreed);
+  const valid = !nameErr && !roleErr && !regionErr && consentsValid;
+  const disabled = pending || problem === 'expired';
+
+  function handleDisconnectDiscord() {
+    if (hasDiscordParticipation()) {
+      setUnlinkBlocked(true);
+      return;
+    }
+    setUnlinkBlocked(false);
+    setDiscord(null);
+    setDiscordState(null);
+    setDiscordAgreed(false);
+    setUnlinkedNotice(true);
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
-    if (!valid || pending) return;
+    if (!valid || disabled) return;
     setPending(true);
+    setProblem(null);
     const trimmedName = realName.trim();
     const jobCode = resolveJobCode(jobSelection, jobCustom);
     timer.current = setTimeout(() => {
       setPending(false);
       const base = getUser();
       if (!base) {
-        router.replace(`/proto/core/${locale}/login?next=${encodeURIComponent(next)}`);
+        saveBackfillDraft({ realName, jobSelection, jobCustom, countryCode, city });
+        setProblem('expired');
         return;
       }
       setUser({
@@ -214,6 +249,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
         countryCode,
         city,
       });
+      clearBackfillDraft();
       router.replace(next);
     }, 600);
   }
@@ -231,13 +267,55 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
         </p>
       </header>
 
+      {unlinkedNotice && (
+        <div role='status' className='mb-4 rounded-card border border-border bg-bg p-4 type-body-sm shadow-xs'>
+          <p className='font-semibold text-success-700'>
+            {ko ? '디스코드 연결이 해제되었어요.' : 'Discord has been disconnected.'}
+          </p>
+          <p className='mt-1 break-keep text-fg-secondary'>
+            {ko
+              ? '이제 개인정보 추가 수집·이용 동의만으로 계속 이용할 수 있어요. 이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않습니다.'
+              : 'You can continue with just the additional personal information agreement. Any nickname already set on the Discord server is not removed automatically.'}
+          </p>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         noValidate
         aria-label={ko ? '추가 프로필 정보 입력' : 'Complete missing profile details'}
         className='rounded-card border border-border bg-bg p-5 shadow-xs sm:p-8'
       >
-        <fieldset disabled={pending} className='min-w-0 space-y-6' data-anno='2'>
+        {problem && (
+          <div
+            role='alert'
+            className='mb-6 rounded-control border border-error-600/20 bg-error-50 p-4 type-body-sm text-error-700'
+          >
+            <div className='flex items-start gap-2'>
+              <AlertCircle size={17} className='mt-0.5 shrink-0' />
+              <p>
+                {problem === 'expired'
+                  ? ko
+                    ? '로그인 시간이 만료됐어요. 다시 로그인하면 입력하던 내용을 이어서 작성할 수 있어요.'
+                    : 'Your session has expired. Log in again to continue where you left off.'
+                  : ko
+                    ? '저장하지 못했어요. 입력한 내용은 유지됐으니 다시 시도해 주세요.'
+                    : 'We couldn’t save your details. Your entries are still here. Please try again.'}
+              </p>
+            </div>
+            {problem === 'expired' && (
+              <Link
+                onClick={() => saveBackfillDraft({ realName, jobSelection, jobCustom, countryCode, city })}
+                href={`/proto/core/${locale}/login?scenario=backfill&next=${encodeURIComponent(next)}`}
+                className='mt-3 inline-flex font-semibold underline underline-offset-4'
+              >
+                {ko ? '다시 로그인' : 'Log in again'} <ArrowRight size={15} className='ml-1' />
+              </Link>
+            )}
+          </div>
+        )}
+
+        <fieldset disabled={disabled} className='min-w-0 space-y-6' data-anno='2'>
           <legend className='sr-only'>{ko ? '이름, 직군, 거주 지역' : 'Name, role, and location'}</legend>
 
           <RealNameField
@@ -246,8 +324,8 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             onChange={setRealNameValue}
             onBlur={() => setNameTouched(true)}
             locale={locale}
-            disabled={pending}
-            error={touched || nameTouched ? nameErr : undefined}
+            disabled={disabled}
+            error={touched || nameTouched || realName.trim() ? nameErr : undefined}
           />
 
           <JobField
@@ -257,7 +335,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             onSelectionChange={setJobSelection}
             onCustomChange={setJobCustom}
             locale={locale}
-            disabled={pending}
+            disabled={disabled}
             error={touched || jobSelection ? roleErr : undefined}
           />
 
@@ -268,32 +346,84 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
             onCountryChange={setCountryCodeValue}
             onCityChange={setCityValue}
             locale={locale}
-            disabled={pending}
+            disabled={disabled}
             error={touched ? regionErr : undefined}
           />
         </fieldset>
 
-        <div className='mt-6' data-anno='3'>
-          <p className='mb-4 break-keep type-body-sm text-fg-secondary'>{notice[locale]}</p>
+        <div className='mt-6 space-y-5' data-anno='3'>
+          <ProfileBackfillConsent
+            locale={locale}
+            discordLinked={Boolean(discord)}
+            privacyAgreed={privacyAgreed}
+            discordAgreed={discordAgreed}
+            onPrivacyChange={setPrivacyAgreed}
+            onDiscordChange={setDiscordAgreed}
+            disabled={disabled}
+            error={
+              touched && !consentsValid
+                ? ko
+                  ? '필수 동의 항목을 확인해 주세요.'
+                  : 'Please agree to the required terms.'
+                : undefined
+            }
+          />
+          {unlinkBlocked && (
+            <div role='alert' className='rounded-control bg-error-50 p-3 type-body-sm text-error-700'>
+              <p className='leading-relaxed'>
+                {ko
+                  ? '참여 중인 모든 스터디의 참여를 중단한 뒤 다시 시도해 주세요.'
+                  : 'Please leave all active studies before disconnecting Discord.'}
+                <br />
+                {ko
+                  ? '참여 중단은 디스코드 또는 contact@studyclub.life로 캡틴에게 문의해 주세요.'
+                  : 'Contact a captain on Discord or at contact@studyclub.life to leave a study.'}
+              </p>
+            </div>
+          )}
           <Button
             type='submit'
             size='lg'
             className='w-full'
-            disabled={!valid}
+            disabled={!valid || problem === 'expired'}
             loading={pending}
             trailingIcon={!pending ? <ArrowRight size={17} aria-hidden='true' /> : undefined}
           >
-            {pending ? (ko ? '저장 중…' : 'Saving…') : ko ? '입력 완료' : 'Complete'}
+            {pending
+              ? ko
+                ? '저장 중…'
+                : 'Saving…'
+              : problem === 'server'
+                ? ko
+                  ? '다시 시도'
+                  : 'Try again'
+                : ko
+                  ? '입력 완료'
+                  : 'Complete'}
           </Button>
         </div>
       </form>
-      <div className='mt-3 px-1' data-anno='4'>
+      <div className='mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-1' data-anno='4'>
         <Link
           href={{ pathname: `/proto/core/${locale}/my/leave`, query: { next } }}
           className='inline-flex min-h-9 items-center type-label-sm text-fg-muted underline-offset-4 hover:text-fg-secondary hover:underline'
         >
           {ko ? '회원 탈퇴' : 'Delete account'}
         </Link>
+        {discord && (
+          <>
+            <span aria-hidden='true' className='type-label-sm text-fg-muted'>
+              ·
+            </span>
+            <button
+              type='button'
+              onClick={handleDisconnectDiscord}
+              className='inline-flex min-h-9 cursor-pointer items-center type-label-sm text-fg-secondary underline-offset-4 hover:text-fg hover:underline'
+            >
+              {ko ? '디스코드 연결 해제' : 'Disconnect Discord'}
+            </button>
+          </>
+        )}
       </div>
     </>
   );
@@ -371,10 +501,13 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
     isOnboardingTimeZone(draft.timeZone) &&
     requiredAgreed;
 
-  const nickLine: { text: string; tone: 'muted' | 'error' | 'ok' } | null = !trimmedNick
+  const nickLine: { text: string; tone: 'muted' | 'error' | 'ok' } = !trimmedNick
     ? touched || nicknameTouched
       ? { text: ko ? '닉네임을 입력해 주세요' : 'Enter a nickname.', tone: 'error' }
-      : null
+      : {
+          text: ko ? '2~20자 · 한글, 영문, 숫자, 밑줄(_)' : '2 to 20 characters · Korean, letters, numbers, underscore (_)',
+          tone: 'muted',
+        }
     : nickFormatError
       ? { text: nickFormatError, tone: 'error' }
       : nickStatus === 'checking'
@@ -388,7 +521,10 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
                   text: ko ? '확인하지 못했습니다. 다시 시도해 주세요' : 'Could not check. Try again',
                   tone: 'muted',
                 }
-              : null;
+              : {
+                  text: ko ? '2~20자 · 한글, 영문, 숫자, 밑줄(_)' : '2 to 20 characters · Korean, letters, numbers, underscore (_)',
+                  tone: 'muted',
+                };
 
   const [awaitingCheck, setAwaitingCheck] = useState(false);
   const disabled = pending || problem === 'expired';
@@ -507,7 +643,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
           onBlur={() => setNameTouched(true)}
           locale={locale}
           disabled={disabled}
-          error={touched || nameTouched ? nameErr : undefined}
+          error={touched || nameTouched || draft.realName.trim() ? nameErr : undefined}
         />
 
         <div data-anno='3'>
@@ -523,23 +659,21 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
             onBlur={() => setNicknameTouched(true)}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
-            aria-invalid={nickLine?.tone === 'error'}
+            aria-invalid={nickLine.tone === 'error'}
             labelHint={`${draft.nickname.trim().length}/20`}
-            className={`h-12 ${nickLine?.tone === 'error' ? 'border-error-600 focus:border-error-600' : ''}`}
-            aria-describedby={nickLine ? 'nickname-help' : undefined}
+            className={`h-12 ${nickLine.tone === 'error' ? 'border-error-600 focus:border-error-600' : ''}`}
+            aria-describedby='nickname-help'
           />
-          {nickLine && (
-            <p
-              id='nickname-help'
-              role={nickLine.tone === 'error' ? 'alert' : undefined}
-              className={`mt-1.5 flex items-center gap-1.5 type-label-sm ${
-                nickLine.tone === 'ok' ? 'text-success-700' : nickLine.tone === 'error' ? 'text-error-700' : 'text-fg-muted'
-              }`}
-            >
-              {nickLine.tone === 'ok' && <Check size={13} aria-hidden='true' />}
-              {nickLine.text}
-            </p>
-          )}
+          <p
+            id='nickname-help'
+            role={nickLine.tone === 'error' ? 'alert' : undefined}
+            className={`mt-1.5 flex items-center gap-1.5 type-label-sm ${
+              nickLine.tone === 'ok' ? 'text-success-700' : nickLine.tone === 'error' ? 'text-error-700' : 'text-fg-muted'
+            }`}
+          >
+            {nickLine.tone === 'ok' && <Check size={13} aria-hidden='true' />}
+            {nickLine.text}
+          </p>
         </div>
 
         <JobField

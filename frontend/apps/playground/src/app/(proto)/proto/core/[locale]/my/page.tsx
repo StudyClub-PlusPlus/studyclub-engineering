@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { DiscordTransferConsentRow } from '@core/components/ProfileConsent';
 import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { useDiscordLink } from '@core/components/useDiscordLink';
 import { getUser, setUser as saveSessionUser, type SessionUser } from '@core/lib/auth';
@@ -37,8 +38,8 @@ import {
   resolveJobCode,
   splitStoredJob,
 } from '@core/lib/profile-fields';
-import { TimeZoneField, zoneName, Button, Checkbox, IconButton } from '@studyclub/ui';
-import { Check, Pencil } from 'lucide-react';
+import { TimeZoneField, zoneName, Button, Checkbox, IconButton, Modal } from '@studyclub/ui';
+import { Check, MessageCircle, Pencil } from 'lucide-react';
 
 import { MY_EVENTS_SPEC, SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -67,7 +68,9 @@ export default function MyPage() {
   const city = user?.city ?? '';
   const [discord, setDiscordState] = useState<DiscordLink>(null);
   const [disconnectBlocked, setDisconnectBlocked] = useState(false);
-  const { linking, error: discordError, connect } = useDiscordLink(locale);
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectAgreed, setConnectAgreed] = useState(false);
+  const { linking, error: discordError, connect, cancel: cancelDiscordLink } = useDiscordLink(locale);
   // 닉네임·이름·직군·거주 지역·시간대를 함께 편집하고 저장한다.
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState('');
@@ -213,10 +216,23 @@ export default function MyPage() {
     // 「저장됨」을 띄우지 않는다 — 체크 상태가 곧 결과다
   }
 
+  function openConnectModal() {
+    setConnectAgreed(false);
+    setConnectModalOpen(true);
+  }
+
+  function closeConnectModal() {
+    cancelDiscordLink();
+    setConnectModalOpen(false);
+    setConnectAgreed(false);
+  }
+
   function connectDiscord() {
     connect(() => {
       setDiscordState(getDiscord());
       setDisconnectBlocked(false);
+      setConnectModalOpen(false);
+      setConnectAgreed(false);
       flash('discord');
     });
   }
@@ -425,7 +441,7 @@ export default function MyPage() {
               ) : (
                 <>
                   <span className='text-fg-muted'>연결 안 됨</span>
-                  <Button size='sm' variant='secondary' onClick={connectDiscord} loading={linking}>
+                  <Button size='sm' variant='secondary' onClick={openConnectModal} loading={linking}>
                     연결하기
                   </Button>
                 </>
@@ -472,6 +488,47 @@ export default function MyPage() {
           </Field>
         </dl>
       </section>
+
+      <Modal
+        open={connectModalOpen}
+        onClose={closeConnectModal}
+        title={locale === 'ko' ? '디스코드 연결' : 'Connect Discord'}
+        footer={
+          <>
+            <Button variant='secondary' onClick={closeConnectModal}>
+              {locale === 'ko' ? '취소' : 'Cancel'}
+            </Button>
+            <Button
+              disabled={!connectAgreed}
+              loading={linking}
+              leadingIcon={<MessageCircle size={16} />}
+              onClick={connectDiscord}
+            >
+              {locale === 'ko' ? '디스코드 연결하기' : 'Connect Discord'}
+            </Button>
+          </>
+        }
+      >
+        <div className='flex flex-col gap-3 py-2'>
+          {discordError && (
+            <p role='alert' className='type-body-sm text-error-700'>
+              {discordError}
+            </p>
+          )}
+          <p className='type-body-sm text-fg-secondary'>
+            {locale === 'ko'
+              ? '스터디는 디스코드에서 진행됩니다. 연결 전에 아래 내용을 확인해 주세요.'
+              : 'Studies run on Discord. Please review the agreement below before connecting.'}
+          </p>
+          <DiscordTransferConsentRow
+            id='my-discord-transfer-consent'
+            locale={locale}
+            agreed={connectAgreed}
+            onChange={setConnectAgreed}
+            disabled={linking}
+          />
+        </div>
+      </Modal>
 
       {/* 찾을 수 있되 눈에 띄지 않게 — 카드 안 한 줄을 통째로 내주면 링크 하나에 무게가 실린다 */}
       <div className='mt-3 px-1'>

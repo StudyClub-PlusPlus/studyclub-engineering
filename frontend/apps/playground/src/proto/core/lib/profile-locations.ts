@@ -37,12 +37,12 @@ export const PROFILE_LOCATIONS: Record<string, Location> = {
   },
   AR: {
     cities: [
+      ['Buenos Aires', '부에노스아이레스', 'America/Argentina/Buenos_Aires'],
       ['Córdoba', '코르도바', 'America/Argentina/Cordoba'],
       ['Mendoza', '멘도사', 'America/Argentina/Mendoza'],
       ['Salta', '살타', 'America/Argentina/Salta'],
     ],
     otherZones: [
-      'America/Argentina/Buenos_Aires',
       'America/Argentina/Jujuy',
       'America/Argentina/Tucuman',
       'America/Argentina/Catamarca',

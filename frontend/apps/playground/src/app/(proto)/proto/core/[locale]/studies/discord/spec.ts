@@ -1,5 +1,3 @@
-import { DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
-
 import type { ScreenSpec } from '@/proto/annotate';
 
 export const SPEC: ScreenSpec = {
@@ -20,15 +18,22 @@ export const SPEC: ScreenSpec = {
       display: [
         '"스터디 신청 전 디스코드 연동은 필수입니다."',
         '스터디가 디스코드에서 진행된다는 설명',
-        DISCORD_NICKNAME_NOTICE.ko,
+        '「[필수] 개인정보 제3자 제공 및 국외 이전 동의」 체크박스와 보기 버튼',
       ],
-      policy: ['연동이 끝나기 전에는 신청 폼을 열지 않는다'],
+      policy: [
+        '연동이 끝나기 전에는 신청 폼을 열지 않는다',
+        '연동 전 디스코드 서버 별명 및 참여 중인 스터디 화면 표시·국외 이전 동의를 받는다',
+      ],
       when: '디스코드가 연동되지 않은 채로 신청하기를 눌렀을 때',
     },
     {
       n: '2',
       title: '디스코드 연동하기 버튼',
-      behavior: ['연결 성공 후 선택했던 스터디의 신청 폼을 연다', '실패·인증 취소 시 안내를 표시하고 재시도할 수 있다'],
+      behavior: [
+        '개인정보 제3자 제공 및 국외 이전 동의에 체크해야 눌린다',
+        '연결 성공 후 선택했던 스터디의 신청 폼을 연다',
+        '실패·인증 취소 시 안내를 표시하고 재시도할 수 있다',
+      ],
       data: ['setDiscord() — 프로토는 고정 핸들 jiwon_dev'],
       when: '디스코드 연동 팝업이 열려 있을 때',
     },

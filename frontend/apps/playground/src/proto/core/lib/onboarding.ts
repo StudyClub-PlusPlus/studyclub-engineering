@@ -1,4 +1,5 @@
 import type { Locale } from './content';
+import { suggestRealName } from './profile-fields';
 import { isValidZone } from './schedule-timezone';
 import { availableZones } from './time-zones';
 
@@ -34,7 +35,54 @@ export const LOGIN_SCENARIOS = ['new', 'returning', 'backfill', 'existing', 'can
 export type LoginScenario = (typeof LOGIN_SCENARIOS)[number];
 
 const DRAFT_PREFIX = 'playground_onboarding_draft_v2_';
+const BACKFILL_DRAFT_KEY = 'playground_onboarding_backfill_draft_v1';
 export const SUCCESS_KEY = 'playground_onboarding_success';
+
+export type BackfillDraft = {
+  realName: string;
+  jobSelection: string;
+  jobCustom: string;
+  countryCode: string;
+  city: string;
+};
+
+export function readBackfillDraft(): BackfillDraft | null {
+  try {
+    const raw = sessionStorage.getItem(BACKFILL_DRAFT_KEY);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object') return null;
+    const d = value as Record<string, unknown>;
+    if (
+      typeof d.realName !== 'string' ||
+      typeof d.jobSelection !== 'string' ||
+      typeof d.jobCustom !== 'string' ||
+      typeof d.countryCode !== 'string' ||
+      typeof d.city !== 'string'
+    ) {
+      return null;
+    }
+    return d as BackfillDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBackfillDraft(draft: BackfillDraft) {
+  try {
+    sessionStorage.setItem(BACKFILL_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage may be disabled. The current form still works in React state.
+  }
+}
+
+export function clearBackfillDraft() {
+  try {
+    sessionStorage.removeItem(BACKFILL_DRAFT_KEY);
+  } catch {
+    // Preview storage is optional.
+  }
+}
 
 export function readDraft(scenario: OnboardingScenario): OnboardingRequest | null {
   try {
@@ -73,6 +121,7 @@ export function saveDraft(scenario: OnboardingScenario, draft: OnboardingRequest
 export function clearDrafts() {
   try {
     for (const scenario of ONBOARDING_SCENARIOS) sessionStorage.removeItem(DRAFT_PREFIX + scenario);
+    sessionStorage.removeItem(BACKFILL_DRAFT_KEY);
   } catch {
     // Preview storage is optional.
   }
@@ -94,7 +143,7 @@ export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
   }
   const prefilled = ['server', 'expired', 'loading'].includes(scenario);
   return {
-    realName: scenario === 'empty' || scenario === 'backfill' ? '' : '서준호',
+    realName: scenario === 'empty' || scenario === 'backfill' ? '' : suggestRealName('서준호'),
     nickname:
       scenario === 'empty'
         ? ''

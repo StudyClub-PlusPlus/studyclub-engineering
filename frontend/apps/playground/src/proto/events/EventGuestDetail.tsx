@@ -73,6 +73,29 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
     setFormQuestions(currentQuestions);
     setQuestionsUpdated(true);
   }, [currentQuestions, formQuestions, open]);
+  useEffect(() => {
+    if (!state) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('apply') !== '1') return;
+    const entry = currentMemberEntry(locale);
+    if (entry) {
+      router.replace(entry);
+      return;
+    }
+    url.searchParams.delete('apply');
+    window.history.replaceState(window.history.state, '', url);
+    const target = state.events.find((item) => item.id === id);
+    if (!target || !isEventPublic(target)) return;
+    const reg = latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id);
+    const st = eventStatus(state, target, now);
+    if (st !== '모집 중' || (reg && reg.status !== 'CANCELLED')) return;
+    setChannel(channels(target).find((mode) => seatInfo(state, target, mode).remaining > 0) ?? channels(target)[0]!);
+    setAnswers({});
+    setFormQuestions(target.questions);
+    setQuestionsUpdated(false);
+    setError('');
+    setOpen(true);
+  }, [id, locale, now, router, state]);
   if (!state)
     return (
       <div className={`${PAGE} py-12`} role='status'>
@@ -101,7 +124,7 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const currentZone = displayTimeZone;
   const canApply = status === '모집 중' && (!registration || registration.status === 'CANCELLED');
   function startApplication() {
-    const entry = currentMemberEntry(locale);
+    const entry = currentMemberEntry(locale, ['apply', '1']);
     if (entry) {
       router.push(entry);
       return;

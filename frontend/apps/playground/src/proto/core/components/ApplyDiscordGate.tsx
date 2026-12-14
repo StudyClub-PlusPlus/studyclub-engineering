@@ -1,10 +1,13 @@
 'use client';
 
+import { useState } from 'react';
+
 import type { Locale } from '@core/lib/content';
-import { DISCORD_NICKNAME_NOTICE, t } from '@core/lib/i18n';
+import { t } from '@core/lib/i18n';
 import { Button, Modal } from '@studyclub/ui';
 import { MessageCircle } from 'lucide-react';
 
+import { DiscordTransferConsentRow } from './ProfileConsent';
 import { useDiscordLink } from './useDiscordLink';
 
 /**
@@ -25,9 +28,11 @@ export function ApplyDiscordGate({
   onClose: () => void;
   onLinked: () => void;
 }) {
+  const [transferAgreed, setTransferAgreed] = useState(false);
   const { linking, error, connect, cancel } = useDiscordLink(locale);
   function close() {
     cancel();
+    setTransferAgreed(false);
     onClose();
   }
 
@@ -43,7 +48,11 @@ export function ApplyDiscordGate({
           </Button>
           <Button
             data-anno='discord:2'
-            onClick={() => connect(onLinked)}
+            disabled={!transferAgreed}
+            onClick={() => connect(() => {
+              setTransferAgreed(false);
+              onLinked();
+            })}
             loading={linking}
             leadingIcon={<MessageCircle size={16} />}
           >
@@ -69,7 +78,13 @@ export function ApplyDiscordGate({
             locale,
           )}
         </p>
-        <p className='break-keep type-body-sm text-fg-secondary'>{DISCORD_NICKNAME_NOTICE[locale]}</p>
+        <DiscordTransferConsentRow
+          id='apply-discord-transfer-consent'
+          locale={locale}
+          agreed={transferAgreed}
+          onChange={setTransferAgreed}
+          disabled={linking}
+        />
       </div>
     </Modal>
   );

@@ -44,8 +44,8 @@ export function RealNameField({
       <Input
         id={id}
         name='realName'
-        label={hideLabel ? undefined : ko ? '이름' : 'Full name'}
-        aria-label={hideLabel ? (ko ? '이름' : 'Full name') : undefined}
+        label={hideLabel ? undefined : ko ? '이름' : 'Name'}
+        aria-label={hideLabel ? (ko ? '이름' : 'Name') : undefined}
         required
         disabled={disabled}
         autoComplete='name'
@@ -262,7 +262,11 @@ export function RegionField({
             placeholder={ko ? '도시 선택' : 'Select city'}
             searchPlaceholder={ko ? '도시 검색' : 'Search city'}
             searchAriaLabel={ko ? '도시 검색' : 'Search city'}
-            emptyText={ko ? '검색 결과가 없습니다.' : 'No matching cities.'}
+            emptyText={
+              ko
+                ? '검색 결과가 없습니다. 목록에 없으면 가까운 주요 도시를 선택해 주세요.'
+                : 'No matching cities. Select the nearest major city.'
+            }
             error={error && Boolean(countryCode) && !city ? ' ' : undefined}
           />
         </div>

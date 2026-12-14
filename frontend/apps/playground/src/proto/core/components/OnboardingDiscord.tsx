@@ -6,11 +6,11 @@ import { useEffect, useState } from 'react';
 import { getUser, memberEntryPath } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { withoutApplyIntent } from '@core/lib/discord-preview';
-import { DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { getDiscord } from '@core/lib/me';
 import { Button } from '@studyclub/ui';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
 
+import { DiscordTransferConsentRow } from './ProfileConsent';
 import { useDiscordLink } from './useDiscordLink';
 import { DISCORD_SPEC } from '@/app/(proto)/proto/core/[locale]/onboarding/spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -19,6 +19,7 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
   const ko = locale === 'ko';
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [transferAgreed, setTransferAgreed] = useState(false);
   const { linking, error, connect, cancel } = useDiscordLink(locale);
 
   useEffect(() => {
@@ -46,11 +47,26 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
           <h1 className='type-headline-sm'>
             {ko ? '스터디는 디스코드에서 진행돼요. 지금 연결할까요?' : 'Studies happen on Discord. Connect now?'}
           </h1>
-          <p className='mt-3 break-keep type-body-sm text-fg-secondary'>{DISCORD_NICKNAME_NOTICE[locale]}</p>
+          <div className='mt-5'>
+            <DiscordTransferConsentRow
+              id='onboarding-discord-transfer-consent'
+              locale={locale}
+              agreed={transferAgreed}
+              onChange={setTransferAgreed}
+              disabled={linking}
+            />
+          </div>
         </div>
         {error && <p data-anno='onboarding-discord:4' role='alert' className='mt-5 type-body-sm text-error-700'>{error}</p>}
-        <div className='mt-7 flex flex-col gap-3'>
-          <Button data-anno='onboarding-discord:2' size='lg' loading={linking} leadingIcon={<MessageCircle size={18} />} onClick={() => connect(() => router.replace(next))}>
+        <div className='mt-6 flex flex-col gap-3'>
+          <Button
+            data-anno='onboarding-discord:2'
+            size='lg'
+            disabled={!transferAgreed}
+            loading={linking}
+            leadingIcon={<MessageCircle size={18} />}
+            onClick={() => connect(() => router.replace(next))}
+          >
             {ko ? '지금 연결' : 'Connect now'}
           </Button>
           <Button data-anno='onboarding-discord:3' size='lg' variant='secondary' onClick={() => { cancel(); router.replace(withoutApplyIntent(next)); }}>

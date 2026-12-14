@@ -7,15 +7,20 @@ import {
   countryCodeForTimeZone,
   CUSTOM_JOB_VALUE,
   defaultLocationForTimeZone,
+  DISCORD_NICKNAME_MAX,
   findCity,
+  formatDiscordNickname,
   formatRegionDisplay,
   JOB_PRESETS,
   jobDisplayLabel,
   jobError,
+  NICKNAME_CITY_MAX,
+  nicknameCityFor,
   realNameError,
   regionError,
   resolveJobCode,
   splitStoredJob,
+  suggestRealName,
   suggestedTimeZoneForLocation,
 } from './profile-fields';
 
@@ -51,9 +56,11 @@ test('단일 시간대는 국가 선택 시, 여러 시간대는 도시 선택 �
   assert.deepEqual(defaultLocationForTimeZone('Asia/Seoul'), { countryCode: 'KR', city: 'Seoul' });
 });
 
-test('이름과 직군의 필수값, 길이, 슬래시 금지를 확인한다', () => {
+test('이름과 직군의 필수값, 길이, 금지 문자(슬래시·제어문자·이모지)를 확인한다', () => {
   assert.ok(realNameError('', 'ko'));
   assert.ok(realNameError('홍/길동', 'ko'));
+  assert.ok(realNameError('홍\n길동', 'ko'));
+  assert.ok(realNameError('서준호😀', 'ko'));
   assert.ok(realNameError('일이삼사오육칠팔구십일이삼', 'ko'));
   assert.equal(realNameError('서준호', 'ko'), undefined);
   assert.equal(realNameError('Junho Seo', 'en'), undefined);
@@ -63,8 +70,35 @@ test('이름과 직군의 필수값, 길이, 슬래시 금지를 확인한다', 
   assert.equal(jobError('SWE', '', 'ko'), undefined);
   assert.ok(jobError(CUSTOM_JOB_VALUE, '', 'ko'));
   assert.ok(jobError(CUSTOM_JOB_VALUE, 'BE/AI', 'ko'));
+  assert.ok(jobError(CUSTOM_JOB_VALUE, 'BE\nAI', 'ko'));
+  assert.ok(jobError(CUSTOM_JOB_VALUE, 'Founder🚀', 'ko'));
   assert.ok(jobError(CUSTOM_JOB_VALUE, '1234567890123', 'ko'));
   assert.equal(jobError(CUSTOM_JOB_VALUE, 'Founder', 'ko'), undefined);
+});
+
+test('소셜 계정 이름 초기 제안값은 금지 문자를 제거하고 12자를 넘으면 빈칸으로 둔다', () => {
+  assert.equal(suggestRealName('서준호'), '서준호');
+  assert.equal(suggestRealName('  Junho  Seo  '), 'Junho Seo');
+  assert.equal(suggestRealName('Junho/Seo😀\n'), 'Junho Seo');
+  assert.equal(suggestRealName('서준호😀\n'), '서준호');
+  assert.equal(suggestRealName('Christopher Alexander'), '');
+  assert.equal(suggestRealName('///😀'), '');
+});
+
+test('도시 검색 키워드에 주요 약어와 같은 행정구역 별칭을 포함한다', () => {
+  const us = citiesForCountry('US');
+  const kr = citiesForCountry('KR');
+  assert.match(us.find((c) => c.value === 'Los Angeles')?.keywords ?? '', /\bLA\b/);
+  assert.match(us.find((c) => c.value === 'San Francisco')?.keywords ?? '', /\bSF\b/);
+  assert.match(us.find((c) => c.value === 'New York')?.keywords ?? '', /\bNYC\b/);
+  assert.match(us.find((c) => c.value === 'Washington, D.C.')?.keywords ?? '', /\bDC\b/);
+  assert.match(us.find((c) => c.value === 'San Jose')?.keywords ?? '', /\bSJ\b/);
+  assert.match(kr.find((c) => c.value === 'Seongnam')?.keywords ?? '', /판교/);
+  assert.match(kr.find((c) => c.value === 'Seongnam')?.keywords ?? '', /분당/);
+  assert.match(kr.find((c) => c.value === 'Goyang')?.keywords ?? '', /일산/);
+  assert.match(kr.find((c) => c.value === 'Incheon')?.keywords ?? '', /송도/);
+  assert.match(kr.find((c) => c.value === 'Hwaseong')?.keywords ?? '', /동탄/);
+  assert.match(kr.find((c) => c.value === 'Suwon')?.keywords ?? '', /광교/);
 });
 
 test('직군 기본 항목은 코드로 저장하고 직접 입력은 원문을 유지한다', () => {
@@ -137,4 +171,36 @@ test('대표 도시와 기존 회원의 국가를 시간대 별칭 및 도시 �
   assert.equal(countryCodeForTimeZone('Africa/Asmera'), 'ER');
   assert.ok(citiesForCountry('CA').every((c) => !/미시사가|Mississauga|버나비|Burnaby/i.test(c.keywords)));
   assert.equal(findCity('CA', 'Seattle'), undefined);
+});
+
+test('모든 도시의 별명용 지역명은 8자 이하이며 최대 길이 이름·직군과 합쳐도 32자를 넘지 않는다', () => {
+  assert.equal(nicknameCityFor('KR', 'Seoul'), '서울');
+  assert.equal(nicknameCityFor('CA', 'Vancouver'), '밴쿠버');
+  assert.equal(nicknameCityFor('US', 'San Francisco'), 'SF');
+  assert.equal(nicknameCityFor('US', 'Los Angeles'), 'LA');
+  assert.equal(nicknameCityFor('US', 'Washington, D.C.'), 'DC');
+  assert.equal(nicknameCityFor('LK', 'Sri Jayawardenepura Kotte'), '코테');
+  assert.equal(nicknameCityFor('AR', 'Buenos Aires'), '부에노스아이레스');
+
+  assert.equal(
+    formatDiscordNickname({ realName: '서준호', jobTitle: 'SWE', countryCode: 'KR', city: 'Seoul' }),
+    '서준호/SWE/서울',
+  );
+  assert.equal(
+    formatDiscordNickname({ realName: '서준호', jobTitle: 'SWE', countryCode: 'US', city: 'San Francisco' }),
+    '서준호/SWE/SF',
+  );
+
+  const maxName = 'Alexander Li'; // 12자
+  const maxJob = '1234567890'; // 10자
+  for (const { code } of allCountries()) {
+    for (const city of citiesForCountry(code)) {
+      const tag = nicknameCityFor(code, city.value);
+      assert.ok(tag.length > 0, `${code}:${city.value}`);
+      assert.ok(!tag.includes('/'), `${code}:${city.value}`);
+      assert.ok([...tag].length <= NICKNAME_CITY_MAX, `${code}:${city.value} -> ${tag} (${[...tag].length})`);
+      const combined = formatDiscordNickname({ realName: maxName, jobTitle: maxJob, countryCode: code, city: city.value });
+      assert.ok([...combined].length <= DISCORD_NICKNAME_MAX, `${combined} (${[...combined].length})`);
+    }
+  }
 });

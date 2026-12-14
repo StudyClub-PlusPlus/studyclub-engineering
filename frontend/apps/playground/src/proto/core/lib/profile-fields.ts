@@ -5,7 +5,41 @@ import { PROFILE_LOCATIONS } from './profile-locations';
 
 export const REAL_NAME_MAX = 12;
 export const JOB_CUSTOM_MAX = 10;
+export const NICKNAME_CITY_MAX = 8;
+export const DISCORD_NICKNAME_MAX = 32;
 export const CUSTOM_JOB_VALUE = '__custom__';
+
+/**
+ * 디스코드 서버 별명(`이름/직군/지역`)의 지역 표기 예외 매핑.
+ * 기본은 한국어 도시명을 쓰고, 8자 초과 도시(`스리자야와르데네푸라코테`)와
+ * 관용 약칭이 더 자연스러운 주요 미국 도시는 짧은 표기를 사용한다.
+ */
+const NICKNAME_CITY_OVERRIDES: Record<string, string> = {
+  'LK:Sri Jayawardenepura Kotte': '코테',
+  'US:San Francisco': 'SF',
+  'US:Los Angeles': 'LA',
+  'US:Washington, D.C.': 'DC',
+};
+
+/**
+ * 주요 도시의 관용 약칭과 동일 시 내 대표 생활권 검색어.
+ * 다른 시에 속한 해외 위성도시(Mississauga·Burnaby 등)는 포함하지 않는다.
+ */
+const CITY_SEARCH_ALIASES: Record<string, string> = {
+  'US:Los Angeles': 'LA 엘에이 로스엔젤레스',
+  'US:San Francisco': 'SF 샌프란',
+  'US:New York': 'NYC 뉴욕시',
+  'US:Washington, D.C.': 'DC 워싱턴DC 워싱턴',
+  'US:San Jose': 'SJ 새너제이',
+  'KR:Seongnam': '판교 분당',
+  'KR:Goyang': '일산',
+  'KR:Incheon': '송도',
+  'KR:Hwaseong': '동탄',
+  'KR:Suwon': '광교 영통',
+};
+
+const CONTROL_CHAR = /\p{Cc}/u;
+const EMOJI_CHAR = /\p{Extended_Pictographic}/u;
 
 export type JobPreset = {
   /** DB·디스코드 조합에 넘길 짧은 표준 코드 (예: SWE, BE, PM, 학생). */
@@ -74,14 +108,17 @@ const countryByZone = new Map<string, string>();
 
 // 국가 코드는 번역된 국가명에서 역추적하지 않는다. 도시를 줄여도 기존 시간대는 유지한다.
 for (const [code, location] of Object.entries(PROFILE_LOCATIONS)) {
-  const cities = location.cities.map(([en, ko, timeZone]) => ({
-    value: en,
-    countryCode: code,
-    ko,
-    en,
-    timeZone,
-    keywords: ko + ' ' + en,
-  }));
+  const cities = location.cities.map(([en, ko, timeZone]) => {
+    const alias = CITY_SEARCH_ALIASES[`${code}:${en}`];
+    return {
+      value: en,
+      countryCode: code,
+      ko,
+      en,
+      timeZone,
+      keywords: alias ? `${ko} ${en} ${alias}` : `${ko} ${en}`,
+    };
+  });
   citiesByCountry.set(code, cities);
   const zones = new Set([...cities.map((city) => city.timeZone), ...(location.otherZones ?? [])]);
   for (const zone of [...zones, ...(location.aliases ?? [])]) countryByZone.set(zone, code);
@@ -187,12 +224,60 @@ export function formatRegionDisplay(
   return `${countryName}/${cityName}`;
 }
 
+/**
+ * 디스코드 서버 별명(`이름/직군/지역`)에 붙일 8자 이하 지역명.
+ * 정본 `ACCOUNT.CITY`(표준 영문명)는 그대로 두고, 별명 조합 시에만 이 표기를 사용한다.
+ */
+export function nicknameCityFor(
+  countryCode: string | null | undefined,
+  cityValue: string | null | undefined,
+): string {
+  const city = findCity(countryCode, cityValue);
+  if (!city) return '';
+  return NICKNAME_CITY_OVERRIDES[`${city.countryCode}:${city.value}`] ?? city.ko;
+}
+
+/**
+ * 백엔드 `ACCOUNT.DISCORD_NICKNAME` 생성 규칙 (`이름/직군/지역`, 최대 32자).
+ * 이름(최대 12) + `/` + 직군(최대 10) + `/` + 지역(최대 8) = 최대 32자를 보장한다.
+ */
+export function formatDiscordNickname(profile: {
+  realName?: string | null;
+  jobTitle?: string | null;
+  countryCode?: string | null;
+  city?: string | null;
+}): string {
+  const realName = (profile.realName ?? '').trim();
+  const jobTitle = (profile.jobTitle ?? '').trim();
+  const region = nicknameCityFor(profile.countryCode, profile.city);
+  if (!realName || !jobTitle || !region) return '';
+  return `${realName}/${jobTitle}/${region}`;
+}
+
+/**
+ * 소셜 계정 이름에서 온보딩 초기 제안 이름을 만든다.
+ * 슬래시(`/`)·제어문자·이모지를 제거하고, 정제 후 비거나 12자를 넘으면 빈칸으로 둔다.
+ */
+export function suggestRealName(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .replaceAll('/', ' ')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || [...cleaned].length > REAL_NAME_MAX) return '';
+  return cleaned;
+}
+
 export function realNameError(raw: string, locale: Locale): string | undefined {
   const value = raw.trim();
   const ko = locale === 'ko';
   if (!value) return ko ? '이름을 입력해 주세요' : 'Enter your name.';
   if (value.includes('/')) return ko ? '슬래시(/)는 사용할 수 없습니다' : 'Slashes (/) are not allowed.';
-  if (value.length > REAL_NAME_MAX)
+  if (CONTROL_CHAR.test(raw)) return ko ? '줄바꿈이나 제어 문자는 사용할 수 없습니다' : 'Line breaks and control characters are not allowed.';
+  if (EMOJI_CHAR.test(value)) return ko ? '이모지는 사용할 수 없습니다' : 'Emoji are not allowed.';
+  if ([...value].length > REAL_NAME_MAX)
     return ko ? `${REAL_NAME_MAX}자 이내로 입력해 주세요` : `Use ${REAL_NAME_MAX} characters or fewer.`;
 }
 
@@ -204,7 +289,10 @@ export function jobError(selection: string, custom: string, locale: Locale): str
     const value = custom.trim();
     if (!value) return ko ? '직군을 입력해 주세요' : 'Enter your role.';
     if (value.includes('/')) return ko ? '슬래시(/)는 사용할 수 없습니다' : 'Slashes (/) are not allowed.';
-    if (value.length > JOB_CUSTOM_MAX)
+    if (CONTROL_CHAR.test(custom))
+      return ko ? '줄바꿈이나 제어 문자는 사용할 수 없습니다' : 'Line breaks and control characters are not allowed.';
+    if (EMOJI_CHAR.test(value)) return ko ? '이모지는 사용할 수 없습니다' : 'Emoji are not allowed.';
+    if ([...value].length > JOB_CUSTOM_MAX)
       return ko ? `${JOB_CUSTOM_MAX}자 이내로 입력해 주세요` : `Use ${JOB_CUSTOM_MAX} characters or fewer.`;
   }
 }

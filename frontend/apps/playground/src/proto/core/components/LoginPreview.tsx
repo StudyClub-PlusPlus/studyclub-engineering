@@ -74,7 +74,7 @@ function LoginForm({
     setError(null);
     // Simulate a Google response. Playground never opens real OAuth.
     timer.current = setTimeout(() => {
-      if (scenario !== 'returning') clearDrafts();
+      if (scenario !== 'returning' && scenario !== 'backfill') clearDrafts();
       const existing = scenario === 'existing';
       const backfill = scenario === 'backfill';
       const user = {
