@@ -537,6 +537,26 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 달을 옮기면서 디스코드 링크도 함께 고치면 둘 다 저장된다 (회차 다시 만들기가 수정을 잃지 않는다)")
+    void clubMonthChangeKeepsOtherChangesInSameRequest() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "링크도 고치는 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+
+        var response =
+                patchStudy(
+                        studyId,
+                        Map.of(
+                                "startAt", "2027-01-31T15:00:00Z",
+                                "discordChannelUrl", "https://discord.gg/moved"));
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingTimes(studyId)).hasSize(28);
+        assertThat(studyRepository.findById(studyId).orElseThrow().getDiscordChannelUrl())
+                .isEqualTo("https://discord.gg/moved");
+    }
+
+    @Test
     @DisplayName("성공 - 같은 달 안에서 시작일만 바꾸면 회차는 그대로다")
     void clubSameMonthChangeKeepsMeetings() {
         Map<String, Object> body = bodyWith("studyKind", "CLUB", "같은 달 클럽");

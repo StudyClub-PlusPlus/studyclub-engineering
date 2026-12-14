@@ -264,7 +264,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 - **Method**: POST
 - **Path**: `/api/studies/{studyId}/meetings`
 - **인증**: 필요 — 그 분반 네비게이터 · 캡틴
-- **설명**: 한 분반에 회차를 하나 또는 여럿 만든다. 반복은 화면이 날짜로 펼쳐 보낸다. 새 회차마다 분반 참여자 출석을 `ABSENT` 로 만든다.
+- **설명**: 한 분반에 회차를 하나 또는 여럿 만든다. 반복은 화면이 날짜로 펼쳐 보낸다. 새 회차마다 분반 참여자 출석을 `ABSENT` 로 만든다. 클럽 기수는 만들지 않는다 — 입력 전의 날은 「기록 없음」이다 ([club-cohort](../club-cohort/spec.md) 「날마다 회차」, 2026-12-13).
 
 ### Path Parameters
 
@@ -302,7 +302,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 2. 권한 판정 (위 「권한 판정」) → 끝난 스터디면 409 `STUDY_ENDED` (결정 15) → 종료일과 같거나 뒤가 섞이면 400 `MEETING_AFTER_STUDY_END` — 하나도 만들지 않는다. 보낸 시각만으로 정해지는 검사라 기존 회차와 견주기 전에 본다 → 분반 회차를 읽는다.
 3. 위 검증 + 기존 회차와 같은 날 → 409 `MEETING_DATE_CONFLICT`.
 4. `STUDY_MEETING` INSERT (`START_AT`·`END_AT` 은 비운다 — 보이스룸·디스코드가 기록). `scheduledAts` 가 2개 이상이면 UUID 하나를 만들어 모든 행의 `SERIES_ID` 에 넣고, 1개면 null (결정 2). 회차 종류는 반의 `GROUP_TYPE` 으로 판정하므로 회차에 `MEETING_TYPE` 을 저장하지 않는다 (V78).
-5. 분반 참여자 중 `STATUS = ACTIVE` 인 사람마다 새 회차 × 참여자 `STUDY_ATTENDANCE(STATUS = ABSENT)` INSERT. `STUDY_ID`·`STUDY_GROUP_ID` 는 비정규화 값으로 채운다.
+5. 분반 참여자 중 `STATUS = ACTIVE` 인 사람마다 새 회차 × 참여자 `STUDY_ATTENDANCE(STATUS = ABSENT)` INSERT. `STUDY_ID`·`STUDY_GROUP_ID` 는 비정규화 값으로 채운다. 클럽 기수면 이 단계를 건너뛴다 (2026-12-13).
 6. `STUDY.STATUS` 는 건드리지 않는다 (결정 5).
 7. 킥오프는 만들지 않는다 — 캡틴이 백오피스에서 정한다 (결정 11, 아래 「킥오프 정하기」). 회차 없는 분반에 처음 추가해도 정규 회차만 생긴다. 킥오프가 아직 없으면 순서 규칙(킥오프 뒤로만)은 걸지 않는다.
 
