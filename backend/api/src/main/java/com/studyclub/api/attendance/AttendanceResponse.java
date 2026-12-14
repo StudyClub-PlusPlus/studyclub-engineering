@@ -25,12 +25,7 @@ public record AttendanceResponse(
              * {@code KICKOFF} · {@code REGULAR} — 킥오프 반 소속 회차면 KICKOFF (출석률에서 뺀다). 화면이 이 값으로 킥오프 칸을
              * 판정한다.
              */
-            String type,
-            /**
-             * 클럽 기수의 시작 전 날인지 — 시작이 12/15 면 12/1~14 가 true. 출석 판은 회색 칸으로 보이고 입력을 막는다. 출석률에서 빠지고
-             * 저장하면 400. 일반 스터디는 항상 false.
-             */
-            boolean beforeStart) {}
+            String type) {}
 
     public record ParticipantAttendance(
             long participantId,

@@ -243,8 +243,8 @@ class AttendanceGetIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 클럽 기수는 시작 전 날 회차에 beforeStart=true 를 주고 출석률에서 뺀다 (반 시간대가 비어도 날짜는 KST)")
-    void clubBeforeStartDaysAreFlaggedAndExcluded() {
+    @DisplayName("성공 - 클럽 기수는 시작 전 날 회차를 출석률 · 회차 수에서 뺀다 (반 시간대가 비어도 날짜는 KST)")
+    void clubBeforeStartDaysAreExcludedFromRate() {
         jdbcTemplate.update(
                 "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", program.getId());
         // 기수 시작을 두 회차 사이로 — meeting1(14일 전)은 시작 전, meeting2(7일 전)는 시작 뒤
@@ -268,8 +268,10 @@ class AttendanceGetIntegrationTest {
         List<?> meetings = (List<?>) response.getBody().get("meetings");
         Map<?, ?> m1 = (Map<?, ?>) meetings.get(0);
         Map<?, ?> m2 = (Map<?, ?>) meetings.get(1);
-        assertThat(m1.get("beforeStart")).isEqualTo(true);
-        assertThat(m2.get("beforeStart")).isEqualTo(false);
+        assertThat(m1.containsKey("beforeStart")).isFalse();
+        // 회차 칸은 둘 다 보이고, 회차 수는 시작 전 날을 빼고 센다
+        assertThat(meetings).hasSize(2);
+        assertThat(((Map<?, ?>) response.getBody().get("study")).get("totalMeetings")).isEqualTo(1);
         assertThat(m1.get("date"))
                 .isEqualTo(
                         java.time.LocalDate.ofInstant(
