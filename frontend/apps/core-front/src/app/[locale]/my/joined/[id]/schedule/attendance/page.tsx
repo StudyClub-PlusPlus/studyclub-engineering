@@ -1,11 +1,19 @@
 'use client';
 
 import { AttendanceTabContent } from '@/features/attendance/AttendanceTabContent';
+import { ClubAttendanceSection } from '@/features/attendance/ClubAttendanceSection';
 import { useStudyAttendance } from '@/features/attendance/queries';
 import { useStudyMeetings } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
 
 export default function StudyManageAttendancePage() {
+  const { study } = useManage();
+  // 클럽 기수의 출석은 스터디 일정 첫 탭이다 — 예전 주소로 와도 같은 판을 보인다
+  if (study.kind === 'club') return <ClubAttendanceSection />;
+  return <StudyAttendance />;
+}
+
+function StudyAttendance() {
   const { study, group, groupId, canEdit } = useManage();
   const meetingQuery = useStudyMeetings(Number(study.id), groupId);
   const attendanceQuery = useStudyAttendance(Number(study.id), groupId);

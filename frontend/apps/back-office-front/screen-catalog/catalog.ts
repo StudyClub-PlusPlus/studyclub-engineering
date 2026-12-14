@@ -1,4 +1,5 @@
 import { authScreenStates } from './features/auth/login.meta';
+import { prdClubAttendanceStates } from './features/prd/club-attendance.meta';
 import { prdDashboardStates } from './features/prd/dashboard.meta';
 import { prdOperationStates } from './features/prd/operations.meta';
 import { prdRetroStates } from './features/prd/retros.meta';
@@ -11,6 +12,7 @@ const screenStates: ScreenStateDef[] = [
   ...authScreenStates,
   ...studyScreenStates,
   ...prdStudyStates,
+  ...prdClubAttendanceStates,
   ...prdOperationStates,
   ...prdDashboardStates,
   ...prdRetroStates,

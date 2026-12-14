@@ -41,9 +41,11 @@ import {
   TimeZonePicker,
   TimeZoneField,
   HeatGrid,
+  MonthStepper,
+  DayAttendanceBoard,
   TableCard,
 } from '@studyclub/ui';
-import type { HeatGridCell } from '@studyclub/ui';
+import type { DayAttendanceBook, DayBoardMember, HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
 import { BookOpen, CalendarClock, CalendarDays, Globe, LayoutDashboard, Rocket, Search, Users } from 'lucide-react';
 
@@ -881,6 +883,20 @@ export default function ComponentsCatalog() {
         </Case>
 
         <Case
+          title='MonthStepper'
+          note='출석 판 제목 옆 달 넘기기. 고를 수 있는 달만 오가고, 저장 안 한 고침이 있으면 두 화살표가 닫힌다.'
+        >
+          <MonthStepperDemo />
+        </Case>
+
+        <Case
+          title='DayAttendanceBoard'
+          note='클럽 기수의 날짜 출석 판(멤버 × 1일~말일). 위는 캡틴 편집, 아래는 크루 보기(내 줄 맨 위).'
+        >
+          <DayAttendanceBoardDemo />
+        </Case>
+
+        <Case
           title='TableCard'
           note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다.'
         >
@@ -979,6 +995,56 @@ function HeatGridDemo() {
         unit='명'
         describe={(r, c) => `${HEAT_DAYS[r]} ${c}시 · 0명`}
         hint='값이 없으면 모든 칸이 빈 칸 색이다'
+      />
+    </div>
+  );
+}
+
+const DAY_MONTH = '2026-12';
+const DAY_TODAY = '2026-12-09';
+const DAY_MEMBERS: DayBoardMember[] = [
+  { id: 'a', name: '새벽세시', extras: ['오전 5시'] },
+  { id: 'b', name: '모닝커피', extras: ['오전 6시'] },
+  { id: 'c', name: '꾸준함', extras: ['오전 5시'], leftOn: '2026-12-05' },
+];
+const DAY_BOOK: DayAttendanceBook = {
+  a: { '2026-12-01': 'present', '2026-12-02': 'late', '2026-12-03': 'present', '2026-12-04': 'excused' },
+  b: { '2026-12-01': 'absent', '2026-12-02': 'present', '2026-12-03': 'present' },
+  c: { '2026-12-01': 'present', '2026-12-02': 'present' },
+};
+
+function MonthStepperDemo() {
+  const [month, setMonth] = useState('2026-12');
+  return (
+    <div className='flex flex-wrap items-center gap-6'>
+      <MonthStepper months={['2026-10', '2026-11', '2026-12']} value={month} onChange={setMonth} />
+      <MonthStepper months={['2026-10', '2026-11', '2026-12']} value='2026-11' onChange={() => {}} locked />
+    </div>
+  );
+}
+
+function DayAttendanceBoardDemo() {
+  const [book, setBook] = useState(DAY_BOOK);
+  return (
+    <div className='flex w-full flex-col gap-8'>
+      <DayAttendanceBoard
+        month={DAY_MONTH}
+        today={DAY_TODAY}
+        members={DAY_MEMBERS}
+        book={book}
+        extraLabels={['목표 시간']}
+        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 오늘 뒤 날짜는 휴가만 미리 넣을 수 있습니다.'
+        current
+        onSubmit={(s) => setBook(s.book)}
+      />
+      <DayAttendanceBoard
+        month={DAY_MONTH}
+        today={DAY_TODAY}
+        members={DAY_MEMBERS}
+        book={book}
+        extraLabels={['목표 시간']}
+        meId='b'
+        note='출석은 캡틴이 디스코드 인증을 보고 입력합니다.'
       />
     </div>
   );
