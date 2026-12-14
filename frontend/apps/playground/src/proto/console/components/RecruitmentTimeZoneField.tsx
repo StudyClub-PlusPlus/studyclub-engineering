@@ -2,27 +2,22 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { memberTimeZones, zoneLabel, zoneSearchText } from '@core/lib/time-zones';
 import type { RecruitmentTimeZones } from '@studyclub/types';
 import { Button, Checkbox, FilterChip, Input } from '@studyclub/ui';
+import { memberTimeZones, recruitmentZoneCandidates, zoneLabel, zoneSearchText } from '@studyclub/utils';
 import { ChevronDown } from 'lucide-react';
-
-import { useMemberTimeZones } from '@/proto/lib/use-member-timezones';
-
 
 export function RecruitmentTimeZoneField({ value, onChange, error }: {
   value: RecruitmentTimeZones;
   onChange: (value: RecruitmentTimeZones) => void;
   error?: string;
 }) {
-  const usedZones = useMemberTimeZones();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [worldwide, setWorldwide] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const searchId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const options = useMemo(() => memberTimeZones('', 'ko', worldwide ? undefined : [...usedZones, ...value.zones]), [worldwide, value.zones, usedZones]);
+  const options = useMemo(() => recruitmentZoneCandidates(value.zones), [value.zones]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const groups = new Map<string, string[]>();
   for (const zone of options.filter((zone) => words.every((word) => zoneSearchText(zone).includes(word)))) {
@@ -56,7 +51,7 @@ export function RecruitmentTimeZoneField({ value, onChange, error }: {
         <button
           // ui-native: 선택값을 표시하고 체크박스 검색 패널을 여는 시간대 전용 선택기
           ref={trigger} type='button' aria-label='모집 시간대 선택' aria-expanded={open} aria-haspopup='dialog'
-          onClick={() => { if (!open) setWorldwide(false); setOpen(!open); setQuery(''); }}
+          onClick={() => { setOpen(!open); setQuery(''); }}
           className='flex min-h-10 w-full items-center justify-between gap-3 rounded-control border border-border-strong bg-bg px-3.5 py-2 text-left type-label-lg'>
           <span>{value.zones.length ? memberTimeZones('', 'ko', value.zones).map((zone) => zoneLabel(zone, 'ko')).join(' / ') : '시간대를 선택해 주세요'}</span>
           <ChevronDown size={16} className='shrink-0 text-fg-muted' />
@@ -77,8 +72,7 @@ export function RecruitmentTimeZoneField({ value, onChange, error }: {
             </div>)}
             {!groups.size && <p role='status' className='px-3 py-2.5 type-label-sm text-fg-muted'>검색 결과가 없습니다.</p>}
           </div>
-          <div className='mt-2 flex items-center justify-between border-t border-border pt-2'>
-            <Button size='sm' variant='tertiary' onClick={() => setWorldwide(!worldwide)}>{worldwide ? '회원이 있는 시간대만 보기' : '전체 시간대에서 찾기'}</Button>
+          <div className='mt-2 flex justify-end border-t border-border pt-2'>
             <Button size='sm' variant='secondary' onClick={() => { setOpen(false); trigger.current?.focus(); }}>완료</Button>
           </div>
         </div>}

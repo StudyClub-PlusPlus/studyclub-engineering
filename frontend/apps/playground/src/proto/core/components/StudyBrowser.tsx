@@ -22,12 +22,13 @@ import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
  */
 const STUDIES_PER_PAGE = 12;
 
-type RecruitmentFilter = 'all' | 'recruiting' | 'ongoing' | 'closed';
+type RecruitmentFilter = 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed';
 type TimezoneFilter = string;
 
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'recruiting', label: '모집 중' },
+  { value: 'upcoming', label: '시작 예정' },
   { value: 'ongoing', label: '진행 중' },
   { value: 'closed', label: '종료' },
 ];
@@ -47,8 +48,10 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
 ];
 
 function statusOf(study: Study, now = Date.now()): Exclude<RecruitmentFilter, 'all'> {
+  if (study.status === 'closed') return 'closed';
   if (study.status === 'ongoing') return 'ongoing';
-  if (study.status === 'closed' || recruitState(study, now) === 'closed') return 'closed';
+  // 시작 전인데 모집이 마감됐으면 종료가 아니라 시작 예정이다 (ST-049)
+  if (study.status === 'upcoming' || recruitState(study, now) === 'closed') return 'upcoming';
   return 'recruiting';
 }
 function categoryMatches(study: Study, value: string): boolean {

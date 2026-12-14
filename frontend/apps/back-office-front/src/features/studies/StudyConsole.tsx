@@ -9,6 +9,7 @@ import { formattedTimeLabel } from '@studyclub/utils';
 import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 
+import { CopyStudyButton } from './CopyStudyButton';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
 import { useStudyAttendanceRate } from '@/features/attendance/api';
@@ -23,8 +24,10 @@ import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
 import { PublishSwitch } from '@/features/studies/PublishSwitch';
+import { RecruitmentControl } from '@/features/studies/RecruitmentControl';
+import { canControlRecruitment, STAGE_LABEL, STAGE_TONE, stageOf } from '@/features/studies/study-stage';
 import { StudyInfoTab } from '@/features/studies/StudyInfoTab';
-import { CATEGORY_OPTIONS, STATUS_LABEL, type ApiStudyDetail } from '@/features/studies/types';
+import { CATEGORY_OPTIONS, type ApiStudyDetail } from '@/features/studies/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 import { useUrlState } from '@/lib/use-url-state';
 
@@ -46,20 +49,30 @@ type TabKey = (typeof TABS)[number]['key'];
 
 /** 나가기 전 확인 창의 문구 — 고친 것이 있는 탭마다. */
 const LEAVE_COPY: Partial<Record<TabKey, string>> = {
+  info: '저장하지 않은 스터디 정보 변경이 사라집니다.',
+  form: '저장하지 않은 신청 폼 변경이 사라집니다.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다.',
   attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
 };
 
 const categoryLabel = (code: string) => CATEGORY_OPTIONS.find((c) => c.value === code)?.label ?? code;
 
-export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
+export function StudyConsole({
+  detail,
+  detailRefreshFailed = false,
+}: {
+  detail: ApiStudyDetail;
+  detailRefreshFailed?: boolean;
+}) {
   const [{ tab: urlTab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
   // 클럽 기수는 날마다 회차가 저절로 있어 일정 탭이 없다 — 출석 탭의 날짜 판이 그 달 전체다 (ST-043)
   const club = detail.studyKind === 'CLUB';
   const tabs = club ? TABS.filter((tb) => tb.key !== 'schedule') : TABS;
   const tab = club && urlTab === 'schedule' ? 'attendance' : urlTab;
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
-  const [pendingTab, setPendingTab] = useState<TabKey | null>(null);
+  const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
+  const [dirtyEditor, setDirtyEditor] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [savingForm, setSavingForm] = useState(false);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
@@ -172,21 +185,23 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   // 모든 반을 합친 출석률 — 서버가 출석 탭과 같은 산식으로 계산한다(specs/attendance 「스터디 출석률 요약」)
   const attendanceRate = useStudyAttendanceRate(detail.id).data;
   const open = detail.recruitStatus === 'RECRUITING';
+  const stage = stageOf(detail);
   const deadline = detail.recruitDeadlineFormatted ? formattedTimeLabel(detail.recruitDeadlineFormatted) : null;
   // 목록에 걸어 둔 필터 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
   const unpublished = detail.status === 'DRAFT';
+  const canCopy = detail.canCopy ?? (detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status));
 
   return (
     <div>
       <DiscardGroupChangesDialog
-        open={pendingTab !== null}
+        open={pendingParticipantAction !== null}
         busy={savingParticipants}
-        onClose={() => setPendingTab(null)}
+        onClose={() => setPendingParticipantAction(null)}
         onConfirm={() => {
           if (savingParticipants) return;
-          if (pendingTab) setTab(pendingTab);
-          setPendingTab(null);
+          pendingParticipantAction?.();
+          setPendingParticipantAction(null);
           setDirtyParticipants(false);
         }}
       />
@@ -216,14 +231,41 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
         <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
           <div className='flex flex-wrap items-center justify-end gap-2'>
             {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+            {canCopy && (
+              <CopyStudyButton
+                detail={detail}
+                guard={(open) => {
+                  if (savingParticipants || savingForm) return;
+                  const openCopy = () => {
+                    if (dirty || dirtyParticipants) setTab('info');
+                    if (dirtyEditor) setEditorVersion((version) => version + 1);
+                    open();
+                  };
+                  if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
+                  else if (dirtyEditor) {
+                    pendingLeave.current = openCopy;
+                    setLeaving(true);
+                  } else guard(openCopy);
+                }}
+              />
+            )}
             {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
-            <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
-              {detail.status === 'OPEN' ? (open ? '모집중' : '모집 마감') : STATUS_LABEL[detail.status]}
+            {/* 스터디 상태와 모집 상태는 따로 본다 — 진행 중에도 모집중일 수 있다 (POL-0002) */}
+            <Badge tone={STAGE_TONE[stage]} dot className='px-2.5 py-1 font-semibold'>
+              {STAGE_LABEL[stage]}
             </Badge>
-            {deadline && <span className='tnum type-label-sm text-fg-muted'>~{deadline}</span>}
+            {canControlRecruitment(stage) && (
+              <>
+                <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
+                  {open ? '모집중' : '모집 마감'}
+                </Badge>
+                {deadline && <span className='tnum type-label-sm text-fg-muted'>~{deadline}</span>}
+              </>
+            )}
           </div>
           {/* 공개(= 모집 시작) 전환 — 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업 */}
           <PublishSwitch detail={detail} />
+          <RecruitmentControl detail={detail} />
           <CloseStudyButton detail={detail} />
         </div>
       </header>
@@ -256,7 +298,7 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
           const next = key as (typeof TABS)[number]['key'];
           if (next === tab) return;
           // 신청자 탭(반 편성)과 일정 탭은 저장 전 고침을 따로 묻는다 — 한 번에 한 탭만 열려 있다
-          if (dirtyParticipants) setPendingTab(next);
+          if (dirtyParticipants) setPendingParticipantAction(() => () => setTab(next));
           else guard(() => setTab(next));
         }}
       />
@@ -293,8 +335,23 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
             onStartedAdding={startedAdding}
           />
         )}
-        {tab === 'form' && <ApplicationFormTab study={detail} onSavingChange={setSavingForm} />}
-        {tab === 'info' && <StudyInfoTab detail={detail} onSavingChange={setSavingForm} />}
+        {tab === 'form' && (
+          <ApplicationFormTab
+            key={editorVersion}
+            study={detail}
+            onSavingChange={setSavingForm}
+            onDirtyChange={setDirtyEditor}
+          />
+        )}
+        {tab === 'info' && (
+          <StudyInfoTab
+            key={editorVersion}
+            detail={detail}
+            detailRefreshFailed={detailRefreshFailed}
+            onSavingChange={setSavingForm}
+            onDirtyChange={setDirtyEditor}
+          />
+        )}
       </div>
 
       <Modal

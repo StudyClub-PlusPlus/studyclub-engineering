@@ -2,7 +2,7 @@
 // 전체 대응표: docs/frontend-development-guide/admin-e2e-prd-map.md
 import { expect, test } from '@playwright/test';
 
-test('진행 시작일이 모집 마감일보다 빠르면 등록을 막는다', async ({ page, context }) => {
+test('진행 종료일이 모집 마감일 뒤가 아니면 등록을 막는다 — 시작일은 마감일 앞이어도 된다', async ({ page, context }) => {
   await context.route('**/api/admin/study-programs?*', (route) => route.fulfill({ json: { items: [] } }));
   let createRequests = 0;
   page.on('request', (request) => {
@@ -19,18 +19,20 @@ test('진행 시작일이 모집 마감일보다 빠르면 등록을 막는다',
   await page.getByRole('radiogroup', { name: '카테고리', exact: true }).getByRole('radio', { name: '데이터' }).click();
   await page.locator('#deadline').fill('2026-11-10');
 
-  // 진행 시작일 달력은 모집 마감일 앞 날을 막는다. 칸에 바로 치는 값은 등록할 때 검증한다
+  // 모집과 진행은 따로다 — 진행 시작일 달력은 모집 마감일 앞 날도 고를 수 있다 (ST-049)
   const startAt = page.locator('#startAt');
   await page.getByRole('button', { name: '진행 시작일 달력 열기' }).click();
   const calendar = page.getByRole('dialog', { name: '진행 시작일 날짜 고르기' });
-  await expect(calendar.getByRole('button', { name: /2026년 11월 9일/ })).toBeDisabled();
-  await expect(calendar.getByRole('button', { name: /2026년 11월 10일/ })).toBeEnabled();
+  await expect(calendar.getByRole('button', { name: /2026년 11월 9일/ })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
   await startAt.fill('2026-11-09');
+  const endAt = page.locator('#endAt');
+  await endAt.fill('2026-11-10');
   await page.getByRole('button', { name: '등록', exact: true }).click();
 
-  await expect(page.getByText('진행 시작일은 모집 마감일보다 빠를 수 없어요.')).toBeVisible();
-  await expect(startAt).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('진행 종료일은 모집 마감일 다음 날부터 고를 수 있어요.')).toBeVisible();
+  await expect(endAt).toHaveAttribute('aria-invalid', 'true');
+  await expect(startAt).not.toHaveAttribute('aria-invalid', 'true');
   expect(createRequests).toBe(0);
 });

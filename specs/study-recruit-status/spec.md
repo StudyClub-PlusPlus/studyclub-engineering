@@ -3,7 +3,8 @@
 > ERD: [STUDY](../../docs/erd/STUDY.md) § "모집 상태" · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · 관련 스펙: [study/spec.md](../study/spec.md)
 > Story PRD: [스터디 목록](../../01-planning/stories/crew-browse-studies/PRD.md) · [콘솔 스터디 목록](../../01-planning/stories/captain-list-all-studies/PRD.md)
 > 생성일: 2026-09-15
-> 상태: 구현완료 (`UPCOMING` 은 없다 — 예약 공개가 없어 모집 예정 판정이 필요 없다)
+> 상태: 구현완료. 모집 · 진행 분리(ST-049, ZAPP #147)는 스펙작성중 — 아래 [모집과 진행을 따로 본다](#모집과-진행을-따로-본다-st-049)
+> 갱신: 2026-12-11 — 목록 단계에 `UPCOMING`(시작 예정) 추가, 상세에 `phase` 추가, 캡틴의 「즉시 마감」 · 「추가 모집」 API 추가 (결정 #D20)
 > 이슈: Notion 51 「[기능] 모집 마감 (정원 도달 or 기한 만료 시 자동)」
 > 시간대 확장 (2026-11-27 BE 반영): 판정은 그대로 **저장된 UTC 순간 하나**(`now >= RECRUIT_DEADLINE_AT`)로 한다 — 조회자 시간대를 보지 않는다. 목록 · 상세에 같은 판정의 `canApply`(= `recruitStatus == RECRUITING`, `Study.canApply`)와 조회 시간대로 포맷한 `recruitDeadlineFormatted`(`FormattedInstant` + `dDay`)를 더했다. `dDay` 는 표시용이라 판정에 쓰지 않고 마감 뒤에는 null 이다. 레거시 마감 UTC 는 이관하지 않는다 ([timezone §3.3 · §4.5](../timezone/spec.md)).
 
@@ -29,6 +30,27 @@
 `recruitStatus` 는 `status = OPEN` 일 때만 값이 있다. 그 밖에서는 **`null`** —
 "마감됐다"가 아니라 "모집 상태라는 개념이 없다"다. `DRAFT` 는 아직 공개 전이고 `ONGOING`·`ENDED`·`CLOSED` 는
 모집 이후 단계이니, 그 넷은 `status` 가 이미 다 말해준다.
+
+## 모집과 진행을 따로 본다 (ST-049)
+
+스터디 상태(진행)와 모집 상태는 서로 다른 축이다. 진행 중이어도 모집을 열 수 있고, 시작 전이어도 모집이 마감될 수 있다 (2026-12-10 결정 #D20, ZAPP #147).
+
+- **스터디 상태(진행 축)**: 작성 중 → 시작 전 → 진행 중 → 종료 → 운영 종료. 작성 중 · 운영 종료는 캡틴이, 나머지는 날짜(`START_AT` · `END_AT`)가 정한다. `STUDY.STATUS` 의 `ONGOING` 값은 저장하지 않는다 — 진행 중은 `START_AT` 경과로 계산한다 ([ERD](../../docs/erd/STUDY.md))
+- **모집 상태**: 모집중 / 마감. 마감일 · 정원 자동 판정 위에 캡틴의 「즉시 마감」 · 「추가 모집」을 얹는다. 시작 전 · 진행 중에만 있다
+- 사용자 사이트 목록 단계(`phase`)는 둘을 묶어 보인다
+
+| `phase` | 진행 | 모집 | 사이트 탭 | 카드 배지 |
+|---|---|---|---|---|
+| `RECRUITING` | 시작 전 | 모집중 | 모집 중 | 모집중 (D-N) |
+| `UPCOMING` | 시작 전 | 마감 | 시작 예정 | 모집 마감 |
+| `ONGOING` | 진행 중 | 모집중이면 `canApply = true` | 진행 중 | 진행중 · 추가 모집 / 진행중 |
+| `CLOSED` | 종료 · 운영 종료 | 없음 | 종료 | 모집 마감 |
+
+판정 순서(`Study.phase`, 목록 JPQL `PHASE_RANK` 가 같은 규칙): 끝났다 → `CLOSED`, 시작했다 → `ONGOING`, 모집중 → `RECRUITING`, 나머지 → `UPCOMING`. 기본 정렬은 선언 순서(모집 중 → 시작 예정 → 진행 중 → 종료)다.
+
+예전에는 시작 전인데 마감된 스터디가 `CLOSED`(종료 탭)로 나왔다. 마감일부터 시작일까지 모든 스터디가 이 구간을 거쳐, 합격한 크루가 자기 스터디를 「종료」에서 찾았다.
+
+신청 가능 여부는 `canApply` 하나로 정한다. 시작일은 보지 않는다 — 진행 중 추가 모집이면 신청을 받는다. 화면도 `phase` 로 신청을 다시 막지 않고 `canApply` 를 따른다.
 
 ## 판정 규칙
 
@@ -120,6 +142,7 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | cohort.recruitStatus | String | Y | `RECRUITING` / `RECRUIT_CLOSED`. `status != OPEN` 이면 null | 계산: 위 [판정 규칙](#판정-규칙) |
+| phase | String | N | `RECRUITING` / `UPCOMING` / `ONGOING` / `CLOSED`. 필터 `?status=` 도 같은 값을 받는다. `UPCOMING` 은 2026-12-11 추가 | 계산: [모집과 진행을 따로 본다](#모집과-진행을-따로-본다-st-049) |
 | cohort.currentApplicants | long | N | 참여 중이거나 완료한 크루 수 (명부 ACTIVE · COMPLETED + CAPACITY_ROLES). 끝나지 않은 스터디는 정원 판정과 같은 수 | 계산: `STUDY_PARTICIPANT.STATUS IN (ACTIVE, COMPLETED) AND ROLE IN (MEMBER, LEADER)` |
 
 ### Error Responses
@@ -154,6 +177,7 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | cohort.recruitStatus | String | Y | 목록과 같은 규칙·같은 신청자 수 쿼리 | 계산: 위 [판정 규칙](#판정-규칙) |
+| phase | String | Y | 목록과 같은 단계. 작성 중이면 null. 백오피스 상세(`GET /api/admin/studies/{studyId}`)도 같은 값을 준다 (2026-12-11) | 계산: `Study.phase` |
 
 상세는 `currentApplicants` 를 **원래부터 안 내려준다.** 이번에 추가하지 않았다 —
 `recruitStatus` 계산에만 쓰고 버린다. 상세에서 `18/20` 을 그려야 하면 그때 추가한다.
@@ -170,9 +194,72 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 
 ---
 
+## 모집 즉시 마감 (ST-049)
+
+### 기본 정보
+
+- **Method**: POST
+- **Path**: `/api/admin/studies/{studyId}/recruitment/close`
+- **인증**: 캡틴(ADMIN)
+- **동작**: 최신 모집 회차의 `RECRUIT_DEADLINE_AT` 을 지금으로 당긴다. 진행 중이어도 된다. 응답 204
+
+스터디 행 → 모집 회차 행 순서로 잠근다. 신청 제출(계정 → 스터디 → 회차)과 같은 방향이라 마지막 한 자리 신청과 겹쳐도 한쪽이 기다린다.
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|---|---|---|
+| 403 | FORBIDDEN | 캡틴이 아니다 |
+| 404 | NOT_FOUND | 스터디나 모집 회차가 없다 |
+| 409 | STUDY_NOT_PUBLISHED | 작성 중(`DRAFT`) |
+| 409 | STUDY_ENDED | 끝났다(`Study.isEnded`) |
+| 409 | RECRUITMENT_ALREADY_CLOSED | 이미 마감 — 마감일 경과 또는 정원 도달. 두 번 누름 |
+
+## 추가 모집 (ST-049)
+
+### 기본 정보
+
+- **Method**: POST
+- **Path**: `/api/admin/studies/{studyId}/recruitments`
+- **Query**: `displayTimeZone` (선택) — 날짜만 보낸 마감을 해석할 시간대. 없으면 백오피스 표시 시간대 규칙
+- **인증**: 캡틴(ADMIN)
+- **동작**: 새 모집 회차(`STUDY_RECRUITMENT` 행)를 연다. 응답 201, `Location: /api/admin/studies/{studyId}`
+
+### Request
+
+```json
+{ "recruitDeadline": "2027-01-10", "capacity": 15 }
+```
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| recruitDeadline | String | Y | 날짜(`YYYY-MM-DD`, 표시 시간대 23:59:59) 또는 ISO-8601 순간. 지금보다 뒤여야 하고, 마지막 진행일이 마감일보다 뒤여야 한다 |
+| capacity | Integer | N | 기수 전체 정원 — 이미 참여 중인 크루도 센다. 지금 참여 인원(명부 ACTIVE · 정원 역할)보다 커야 한다. null 이면 제한 없음 |
+
+새 회차의 제목은 「N차 모집」(N = 이 기수의 회차 수 + 1), 설명 · 모집 시간대는 직전 회차에서 물려받는다. `START_AT` 은 지금이다. 신청서와 질문은 기수(`STUDY.APPLICATION_FORM`)에 있어 그대로 쓴다. 판정은 이미 id 최대 회차를 보므로 여는 순간부터 새 회차로 판정하고 신청도 새 회차로 들어간다.
+
+정원을 기수 전체로 두는 이유: 정원 판정이 회차와 관계없이 명부 ACTIVE 전체를 센다(결정 D4-A). 회차별 추가 인원으로 받으면 판정 쿼리를 회차별로 나눠야 한다.
+
+### Error Responses
+
+| 상태 | errorCode | 조건 |
+|---|---|---|
+| 400 | INVALID_INPUT | `recruitDeadline` 누락 · 과거 · 마지막 진행일 이후(`recruitDeadline:`), `capacity` 1 미만 · 지금 인원 이하(`capacity:`) |
+| 403 | FORBIDDEN | 캡틴이 아니다 |
+| 404 | NOT_FOUND | 스터디나 모집 회차가 없다 |
+| 409 | STUDY_NOT_PUBLISHED | 작성 중(`DRAFT`) |
+| 409 | STUDY_ENDED | 끝났다 |
+| 409 | RECRUITMENT_STILL_OPEN | 모집이 열려 있다 — 마감일 · 정원은 정보 탭(`PATCH /api/admin/studies/{studyId}`)에서 바꾼다 |
+
+### 프론트엔드 사용처
+
+- 백오피스 스터디 상세 머리 `RecruitmentControl` — 모집중이면 「모집 즉시 마감」, 마감이면 「추가 모집 열기」 하나만 보인다. 시작 전 · 진행 중에만 그린다
+- 백오피스 스터디 상세 머리 배지 — 스터디 상태(시작 전 · 진행 중 …)와 모집 상태(모집중 · 모집 마감)를 따로 보인다
+- 백오피스 등록 · 수정 폼 — 「진행 시작일은 모집 마감일보다 빠를 수 없어요」 규칙을 지웠다. 서버도 이 순서를 보지 않는다. 종료일이 마감일 뒤여야 한다는 규칙은 그대로다
+
 ## 스키마 변경
 
-**없다.** 파생 상태라 컬럼을 만들지 않았으므로 `V12__*.sql` 도 없다.
+**없다.** 파생 상태라 컬럼을 만들지 않았으므로 `V12__*.sql` 도 없다. ST-049 도 스키마를 바꾸지 않는다 — 즉시 마감은 마감일을 당기고, 추가 모집은 기존 `STUDY_RECRUITMENT` 에 행을 더한다.
 엔티티 필드도 안 늘었다 (`StudyCohort` 에 메서드만 추가).
 
 ## 테스트
@@ -180,15 +267,24 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 위치 | 덮는 것 |
 |---|---|
 | `domain/.../StudyCohortTest` | 판정 규칙 단위 — 마감 시각 정확히 now / 1초 전 / 경과, 정원 도달·초과, `recruitmentCapacity` null, `DRAFT`·`CLOSED` → null |
+| `domain/.../StudyTest` | `phase` — 시작 전 마감 `UPCOMING`, 진행 중 + 모집중 `ONGOING` · `canApply`, `recruitDeadlineViolations` |
+| `api/.../StudyListIntegrationTest` | 목록 4단계 필터와 응답 `phase` 일치, 정렬, 종료 임박 필터가 진행 중 추가 모집을 포함 |
+| `api/.../AdminStudyRecruitmentIntegrationTest` | 즉시 마감 · 추가 모집 성공과 409 · 400 |
 | `api/.../StudyRecruitStatusIntegrationTest` | 목록·상세 응답에 필드가 실제로 실리는지, 마감 시각·정원 도달·무제한 정원·`STATUS != OPEN` 케이스 종단 검증 (명부 WITHDRAWN 하차 후 빈자리 오픈 케이스는 `AdminStudyListIntegrationTest`·`AdminStudyQueryIntegrationTest` 참조) |
 
 ## 퍼널·계측
 
-해당 없음 — 모집 상태 판정에 전용 이벤트가 없다. 마감된 스터디는 신청 버튼이 막혀 `Study Apply CTA Clicked` 이후 단계가 줄어든다.
+- 퍼널 단계: 활성화(신청). 진행 중 추가 모집이 열리면 진행 중 스터디에서도 신청이 생긴다
+- 이벤트 추가 · 변경: 이벤트 이름은 그대로다. 값이 하나 늘었다 — `Study Filter Tab Changed` 의 `tab` 과 `study_status` 속성(`Study Card Clicked` · `Study Apply CTA Clicked` · `Study Apply Completed` 등 `StudyBaseProps`)에 `upcoming`
+- OMTM 기대: 진행 중 스터디의 신청 수가 0 에서 늘어난다. 측정은 `Study Apply Completed` 를 `study_status = ongoing` 으로 나눠 배포 전후 4주를 비교한다
+- 실험: 하지 않는다. 캡틴이 손으로 여는 기능이라 대조군을 만들 수 없다
+- 캡틴의 즉시 마감 · 추가 모집은 운영 동작이라 이벤트를 보내지 않는다
 
 ## 미확정
 
+- `UPCOMING` 은 2026-12-11 에 **다른 뜻으로** 다시 생겼다 — 「모집 예정」이 아니라 「모집 마감 · 시작 전(시작 예정)」이다. 아래 줄은 옛 「모집 예정」 이야기다
 - ~~`UPCOMING`(모집예정)~~ → **폐지**: 예약 공개는 없다. 공개 = 모집 시작이라 캡틴이 모집을 시작하는 순간(`STATUS: DRAFT → OPEN`) 모집도 함께 시작되고, `DRAFT` 는 목록에 나오지 않는다. 그래서 모집예정으로 판정할 구간이 없다
+- ~~`ONGOING` 저장~~ → **2026-12-10 결정 #D20 으로 대체**: 진행 중은 `START_AT` 경과로 계산하고 `STATUS` 에 저장하지 않는다. 모집 판정을 `STATUS` 에서 떼어 낸 대신이다
 - ~~`ONGOING` / `ENDED`~~ → **결정(2026-09-22 제안)**: 진행·종료는 모집 상태가 아니라 라이프사이클 `STATUS` 로 **저장**한다 (`DRAFT → OPEN → ONGOING → ENDED → CLOSED`, [전이 규칙](../../docs/erd/STUDY.md#상태--status-운영진행-라이프사이클)). 날짜로 계산하지 않고 사람·이벤트가 바꾼다. `RecruitStatus` 는 모집중/마감 둘만 유지하고 `status != OPEN` 이면 `null` 이라는 규칙은 그대로다
 - **[NEEDS CLARIFICATION] 서버측 `recruitStatus` 필터 파라미터.**
   목록은 필터 → 정렬 → `offset/limit` 순으로 **서버에서** 자르므로, 프론트가 받은 페이지만
@@ -209,3 +305,4 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | 2026-09-22 | 상시 모집·`UPCOMING`·`STUDY.CAPACITY`·`IS_HIDDEN` 폐지, `status` 5단계로 확장 (제안 — 백엔드 미반영) | 스키마 정리 제안 |
 | 2026-11-07 | 정원 판정 기준을 신청 건수 → 명부 ACTIVE 로 변경 (결정 D4-A). 하차 후 빈자리가 열린다 | P1-10 |
 | 2026-12-05 | 보이는 인원(`currentApplicants` · 백오피스 인원 정렬)에 완료(`COMPLETED`)를 더한다. 정원 판정은 ACTIVE 그대로. 끝난 스터디는 `RECRUIT_CLOSED` · `canApply = false`. 종료일이 지나면 `ENDED` 로 저장해 `null` 이 된다 | ZAPP #193 |
+| 2026-12-11 | 모집과 진행을 따로 본다 — 목록 단계 `UPCOMING`(시작 예정) 추가, 상세 `phase` 추가, 즉시 마감 · 추가 모집 API, 시작일과 마감일 순서 규칙 삭제 | ZAPP #147 · 결정 #D20 |

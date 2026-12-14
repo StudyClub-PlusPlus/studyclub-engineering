@@ -8,12 +8,15 @@ import { t } from '@/lib/i18n';
 export { toISODate };
 export type { RecruitState };
 
-/** 모집 상태 — 마감일(서울 날짜)이 오늘(서울)보다 앞이면 마감. 마감일이 없으면 모집중. */
+/**
+ * 모집 상태 — 서버의 `canApply` 를 따른다. 진행 중이어도 추가 모집이면 신청할 수 있다.
+ * 페이지를 열어 둔 사이 마감 시각이 지나면 마감으로 바꾼다. `canApply` 가 없는 mock 만 마감일(서울 날짜)로 판정한다.
+ */
 export function recruitState(study: Study, now: Date = new Date()): RecruitState {
   if (study.canApply === false || (study.recruitDeadlineAt && now.getTime() >= Date.parse(study.recruitDeadlineAt)))
     return 'closed';
-  if (study.status !== 'recruiting' || study.recruitment?.status === 'closed') return 'closed';
   if (study.canApply === true) return 'apply';
+  if (study.status === 'closed' || study.status === 'upcoming' || study.recruitment?.status === 'closed') return 'closed';
   const deadline = toISODate(study.recruitment?.deadline);
   if (!deadline) return 'apply';
   return deadline >= seoulToday(now) ? 'apply' : 'closed';
@@ -69,7 +72,9 @@ export function recruitBadge(
   now: Date = new Date(),
 ): { label: string; dotClass: string } {
   if (study.status === 'ongoing') {
-    return { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
+    return recruitState(study, now) === 'apply'
+      ? { label: t({ ko: '진행중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
+      : { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
   }
   if (recruitState(study, now) === 'closed') {
     return { label: t({ ko: '모집 마감', en: 'Closed' }, locale), dotClass: 'bg-closed-dot' };

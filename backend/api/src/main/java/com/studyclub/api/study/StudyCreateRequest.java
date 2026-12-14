@@ -27,9 +27,12 @@ import java.time.Instant;
  * <p>{@code recruitmentTimeZones} 를 비우면 모집 시간대 미정({@code unset})이다. {@code recruitDeadline} ·
  * {@code startAt} · {@code endAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code
  * displayTimeZone} 으로 해석한다 (specs/timezone/spec.md §7). {@code endAt} 을 비우면 끝나지 않는다.
- */
-/**
- * {@code kickoffAt} — STUDY 종류 스터디의 킥오프 일시. UTC Instant. CLUB 에는 없다. 등록 시 STUDY 종류면 필수 (스펙 §킥오프).
+ *
+ * <p>{@code kickoffAt} — STUDY 종류 스터디의 킥오프 일시. UTC Instant. CLUB 에는 없다. 등록 시 STUDY 종류면 필수 (스펙
+ * §킥오프). 복제 등록도 STUDY 라서 필수이고, 원본의 킥오프는 가져오지 않는다.
+ *
+ * <p>{@code sourceStudyId} · {@code keepSourceThumbnail} · {@code expectedSourceThumbnailUrl} — 종료된
+ * 스터디 복제 등록 (specs/study/spec.md ST-042).
  */
 public record StudyCreateRequest(
         Long studyProgramId,
@@ -47,4 +50,47 @@ public record StudyCreateRequest(
         StudyDateInput endAt,
         @Size(max = 2048) String discordChannelUrl,
         @Size(max = 2048) String driveUrl,
-        Instant kickoffAt) {}
+        Instant kickoffAt,
+        Long sourceStudyId,
+        Boolean keepSourceThumbnail,
+        String expectedSourceThumbnailUrl) {
+    /** 복제가 아닌 등록 — 복제 칸 셋을 비운다. */
+    public StudyCreateRequest(
+            Long studyProgramId,
+            StudyKind studyKind,
+            @NotBlank @Size(max = 60) String title,
+            @NotBlank @Size(max = 255) String oneLineSummary,
+            String description,
+            @NotNull StudyCategory category,
+            Long thumbnailFileId,
+            StudyDateInput recruitDeadline,
+            String schedule,
+            RecruitmentTimeZonesRequest recruitmentTimeZones,
+            Integer capacity,
+            StudyDateInput startAt,
+            StudyDateInput endAt,
+            @Size(max = 2048) String discordChannelUrl,
+            @Size(max = 2048) String driveUrl,
+            Instant kickoffAt) {
+        this(
+                studyProgramId,
+                studyKind,
+                title,
+                oneLineSummary,
+                description,
+                category,
+                thumbnailFileId,
+                recruitDeadline,
+                schedule,
+                recruitmentTimeZones,
+                capacity,
+                startAt,
+                endAt,
+                discordChannelUrl,
+                driveUrl,
+                kickoffAt,
+                null,
+                null,
+                null);
+    }
+}

@@ -2,6 +2,7 @@ import { seoulDay } from '@studyclub/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  closeRecruitment,
   clubCohorts,
   closeStudy,
   clubPrograms,
@@ -9,6 +10,7 @@ import {
   deleteStudy,
   linkStudyDiscord,
   publishStudy,
+  reopenRecruitment,
   studyDetail,
   updateStudy,
 } from '@/features/studies/repository';
@@ -94,11 +96,27 @@ export function useCreateStudy() {
 
 /** 바뀐 필드만 관리자 수정 API에 보낸다. */
 export function useUpdateStudy(studyId: number) {
+  const zone = useDisplayTimeZone();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: StudyUpdatePayload) => updateStudy(studyId, payload),
-    // 목록의 정원·마감도 바뀌므로 상세만이 아니라 스터디 전체를 무효화한다
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+    mutationFn: ({ patch }: { patch: StudyUpdatePayload; thumbnailUrl: string | null }) => updateStudy(studyId, patch),
+    onSuccess: async (_, { patch, thumbnailUrl }) => {
+      const queryKey = [...studyKeys.detail(studyId), zone];
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<ApiStudyDetail>(
+        queryKey,
+        (detail) =>
+          detail && {
+            ...detail,
+            title: patch.title ?? detail.title,
+            oneLineSummary: patch.oneLineSummary ?? detail.oneLineSummary,
+            description: patch.description ?? detail.description,
+            category: patch.category ?? detail.category,
+            thumbnailUrl: patch.thumbnailFileId === undefined ? detail.thumbnailUrl : thumbnailUrl,
+          },
+      );
+      await queryClient.invalidateQueries({ queryKey: studyKeys.all });
+    },
   });
 }
 
@@ -161,6 +179,22 @@ export function useCloseStudy(studyId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => closeStudy(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useCloseRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => closeRecruitment(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useReopenRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { recruitDeadline: string; capacity: number | null }) => reopenRecruitment(studyId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
   });
 }

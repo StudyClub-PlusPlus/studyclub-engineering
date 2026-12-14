@@ -3,8 +3,9 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { getUser, setUser } from '@core/lib/auth';
+import { getUser, memberEntryPath, setUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
+import { setTimeZone } from '@core/lib/me';
 import { clearDrafts, LOGIN_SCENARIOS, returnPath, type LoginScenario } from '@core/lib/onboarding';
 import { Button } from '@studyclub/ui';
 import { AlertCircle } from 'lucide-react';
@@ -62,8 +63,9 @@ function LoginForm({
     [],
   );
   useEffect(() => {
-    if (!forcedPreview && getUser()?.onboardingCompletedAt) router.replace(next);
-  }, [forcedPreview, next, router]);
+    const current = getUser();
+    if (!forcedPreview && current) router.replace(memberEntryPath(current, locale, next) ?? next);
+  }, [forcedPreview, locale, next, router]);
 
   function startLogin() {
     if (busy.current) return;
@@ -72,18 +74,25 @@ function LoginForm({
     setError(null);
     // Simulate a Google response. Playground never opens real OAuth.
     timer.current = setTimeout(() => {
-      if (scenario !== 'returning') clearDrafts();
+      if (scenario !== 'returning' && scenario !== 'backfill') clearDrafts();
       const existing = scenario === 'existing';
-      setUser({
+      const backfill = scenario === 'backfill';
+      const user = {
         id: -1001,
         email: 'crew@example.com',
-        nickname: existing ? 'Journey' : null,
+        nickname: existing || backfill ? 'Journey' : null,
+        realName: existing ? '서준호' : null,
+        jobTitle: existing ? 'SWE' : null,
+        countryCode: existing ? 'KR' : null,
+        city: existing ? 'Seoul' : null,
         picture: null,
         role: 'MEMBER',
-        timeZone: existing ? 'Asia/Seoul' : null,
-        onboardingCompletedAt: existing ? '2026-09-01T00:00:00Z' : null,
-      });
-      router.replace(existing ? next : `/proto/core/${locale}/onboarding?next=${encodeURIComponent(next)}`);
+        timeZone: existing || backfill ? 'Asia/Seoul' : null,
+        onboardingCompletedAt: existing || backfill ? '2026-09-01T00:00:00Z' : null,
+      };
+      setUser(user);
+      if (user.timeZone) setTimeZone(user.timeZone);
+      router.replace(memberEntryPath(user, locale, next) ?? next);
     }, 700);
   }
 

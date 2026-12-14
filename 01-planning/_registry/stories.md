@@ -80,7 +80,7 @@
 | ST-046 | 캡틴은 신청자의 참여 가능 요일로 자동 제안된 반 편성안을 확인하고 적용할 수 있다. | 캡틴 | [PRD](../stories/captain-suggest-classes/PRD.md) | [콘솔 › 스터디 상세 › 신청자 › 반 편성안 만들기](https://playground.studyclub.life/proto/console/studies/1) | [study-group](../../specs/study-group/spec.md) | | ZAPP #145. 기획 · 프로토는 R1, 구현은 R2. 편성은 규칙만으로 하고 LLM 보조는 ZAPP #166 결정 뒤. ST-025 참여 가능 시간 표의 후속 — 같은 가능 시간 가정([share 12-02](../../docs/share/2026-12-02-workday-availability.md)) |
 | ST-047 | 캡틴은 AI 가 만든 회차 일정안을 확인하고 한 번에 등록할 수 있다. | 캡틴 |  |  | [study-meeting](../../specs/study-meeting/spec.md) | | R1 · ZAPP #151. 번호만 먼저 받았다 |
 | ST-048 | 캡틴은 스터디를 등록할 때 AI 로 썸네일과 상세 설명 초안을 만들 수 있다. | 캡틴 |  |  | [study](../../specs/study/spec.md) | | R1 · ZAPP #163. 번호만 먼저 받았다 |
-| ST-049 | 캡틴은 스터디의 모집과 진행을 따로 켜고 끌 수 있다. | 캡틴 |  |  | [study-recruit-status](../../specs/study-recruit-status/spec.md) | | R1 · ZAPP #147. 번호만 먼저 받았다. ST-050 · ST-051 의 전제 |
+| ST-049 | 캡틴은 스터디의 모집과 진행을 따로 켜고 끌 수 있다. | 캡틴 |  | [콘솔 › 스터디 상세 머리 › 모집 즉시 마감 · 추가 모집 열기](https://playground.studyclub.life/proto/console/studies/1) | [study-recruit-status](../../specs/study-recruit-status/spec.md) | 스펙작성중 | R1 · ZAPP #147 · 결정 #D20. 2026-12-11 구현 — 진행은 날짜, 모집은 마감일 · 정원 + 즉시 마감 · 추가 모집(새 회차). 사이트 「시작 예정」 탭. ST-050 · ST-051 의 전제 |
 | ST-050 | 크루는 이미 시작한 스터디에 중간에 신청해 참여할 수 있다. | 크루 |  |  | [study-application](../../specs/study-application/spec.md) · [attendance](../../specs/attendance/spec.md) | | R1 · ZAPP #104. 번호만 먼저 받았다. ST-049 다음 |
 | ST-051 | 캡틴은 진행 중인 스터디에 회원을 초대할 수 있다. | 캡틴 |  |  | | | R1 추후 고려 · ZAPP #148. 번호만 먼저 받았다. ST-050 다음 |
 | ST-052 | 크루는 회차별 상세 페이지에서 일정 확인부터 출석 · 회고까지 이어서 할 수 있다. | 크루 |  |  | [study-meeting](../../specs/study-meeting/spec.md) · [meeting-retro](../../specs/meeting-retro/spec.md) | | R1 · ZAPP #149. 번호만 먼저 받았다 |

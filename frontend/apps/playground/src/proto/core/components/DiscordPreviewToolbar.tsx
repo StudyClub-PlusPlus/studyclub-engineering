@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { getUser, setUser } from '@core/lib/auth';
 import { getDiscordOutcome, setDiscordFixture, setDiscordOutcome, type DiscordOutcome } from '@core/lib/discord-preview';
+import { PREVIEW_USER } from '@core/lib/preview';
 import { Select } from '@studyclub/ui';
 
 /** Reviewer controls live in the playground shell, outside the product UI. */
@@ -20,7 +21,7 @@ export function DiscordPreviewToolbar() {
   function fixture(value: string) {
     if (!value) return;
     const current = getUser();
-    setUser({ id: -1001, email: 'crew@example.com', nickname: current?.nickname || 'Journey', picture: null, role: 'MEMBER', onboardingCompletedAt: new Date().toISOString() });
+    setUser({ ...PREVIEW_USER, id: -1001, email: 'crew@example.com', nickname: current?.nickname || 'Journey' });
     setDiscordFixture(value === 'signup' ? 'unlinked' : value as 'unlinked' | 'linked' | 'participating' | 'ended');
     if (value === 'signup') router.push(`/proto/core/${locale}/onboarding?step=discord`);
     else window.location.assign(`/proto/core/${locale}/my`);

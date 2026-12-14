@@ -47,3 +47,26 @@ describe('서울 날짜로 읽는다', () => {
     expect(recruitState(due, new Date('2026-11-05T14:00:00Z'))).toBe('apply');
   });
 });
+
+// 모집과 진행을 따로 본다 — specs/study-recruit-status/spec.md
+describe('진행 중 추가 모집', () => {
+  const now = new Date('2026-12-11T00:00:00Z');
+
+  it('진행 중이어도 서버가 신청을 받으면 신청할 수 있고 배지가 추가 모집을 말한다', () => {
+    const ongoing = { ...base, status: 'ongoing' as const, canApply: true, recruitDeadlineAt: '2026-12-20T14:59:59Z' };
+    expect(recruitState(ongoing, now)).toBe('apply');
+    expect(recruitBadge(ongoing, 'ko', now)).toEqual({ label: '진행중 · 추가 모집', dotClass: 'bg-recruiting-dot' });
+  });
+
+  it('진행 중이고 모집이 닫혔으면 진행중 배지만', () => {
+    const ongoing = { ...base, status: 'ongoing' as const, canApply: false };
+    expect(recruitState(ongoing, now)).toBe('closed');
+    expect(recruitBadge(ongoing, 'ko', now).label).toBe('진행중');
+  });
+
+  it('시작 예정(시작 전 마감)은 신청할 수 없고 모집 마감 배지', () => {
+    const upcoming = { ...base, status: 'upcoming' as const, canApply: false };
+    expect(recruitState(upcoming, now)).toBe('closed');
+    expect(recruitBadge(upcoming, 'ko', now).label).toBe('모집 마감');
+  });
+});
