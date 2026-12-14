@@ -417,6 +417,7 @@ function ProfileBackfillForm({ locale, next }: { locale: Locale; next: string })
               ·
             </span>
             <button
+              // ui-native: 카드 하단 회원 탈퇴 링크와 나란히 두는 보조 텍스트 액션
               type='button'
               onClick={handleDisconnectDiscord}
               className='inline-flex min-h-9 cursor-pointer items-center type-label-sm text-fg-secondary underline-offset-4 hover:text-fg hover:underline'

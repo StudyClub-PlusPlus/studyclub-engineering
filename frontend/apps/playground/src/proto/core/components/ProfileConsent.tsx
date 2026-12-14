@@ -265,7 +265,7 @@ function ConsentDetailModal({
         </>
       }
     >
-      <div lang='ko' className='max-h-[60vh] space-y-3 overflow-auto overscroll-contain pr-1 text-[13px] leading-relaxed'>
+      <div lang='ko' className='max-h-[60vh] space-y-3 overflow-auto overscroll-contain pr-1 text-sm leading-relaxed'>
         {!ko && (
           <p role='note' className='rounded-control bg-surface-1 px-3 py-2 text-xs text-fg-muted'>
             The consent notice below is currently provided in Korean.
@@ -284,7 +284,7 @@ function PrivacyAdditionBody() {
         스터디클럽은 원활한 회원 확인과 스터디 운영을 위해 아래 개인정보를 추가로 수집·이용합니다.
       </p>
       <div className='overflow-x-auto rounded-control border border-border'>
-        <table className='w-full border-collapse text-left text-[13px]'>
+        <table className='w-full border-collapse text-left text-sm'>
           <tbody className='divide-y divide-border'>
             <tr>
               <th className='w-32 bg-surface-1 p-3 align-top font-semibold text-fg'>수집·이용 목적</th>
@@ -297,7 +297,7 @@ function PrivacyAdditionBody() {
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>보유 및 이용 기간</th>
               <td className='p-3'>
-                <span className='block text-[17px] font-bold leading-snug text-fg'>회원 탈퇴 시 즉시 파기</span>
+                <span className='block text-lg font-bold leading-snug text-fg'>회원 탈퇴 시 즉시 파기</span>
               </td>
             </tr>
             <tr>
@@ -323,12 +323,12 @@ function DiscordTransferBody() {
         스터디클럽 디스코드 서버 별명 자동 설정과 참여자 확인을 위해 아래 정보가 국외 제3자에게 제공·이전됩니다.
       </p>
       <div className='overflow-x-auto rounded-control border border-border'>
-        <table className='w-full border-collapse text-left text-[13px]'>
+        <table className='w-full border-collapse text-left text-sm'>
           <tbody className='divide-y divide-border'>
             <tr>
               <th className='w-32 bg-surface-1 p-3 align-top font-semibold text-fg'>제공·이전받는 자</th>
               <td className='p-3'>
-                <span className='block text-[17px] font-bold leading-snug text-fg'>Discord Inc. (미국)</span>
+                <span className='block text-lg font-bold leading-snug text-fg'>Discord Inc. (미국)</span>
                 <span className='mt-0.5 block text-xs text-fg-muted'>
                   연락처: privacy@discord.com · 정책: discord.com/privacy
                 </span>
@@ -348,7 +348,7 @@ function DiscordTransferBody() {
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>이용 목적</th>
               <td className='p-3'>
-                <span className='block text-[17px] font-bold leading-snug text-fg'>
+                <span className='block text-lg font-bold leading-snug text-fg'>
                   스터디클럽 디스코드 서버 별명 자동 설정·동기화 및 참여자 확인
                 </span>
               </td>
@@ -363,7 +363,7 @@ function DiscordTransferBody() {
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>보유 및 이용 기간</th>
               <td className='space-y-1.5 p-3'>
-                <span className='block text-[17px] font-bold leading-snug text-fg'>
+                <span className='block text-lg font-bold leading-snug text-fg'>
                   디스코드 연동 해제 또는 회원 탈퇴 시까지 (클럽의 자동 동기화 중단)
                 </span>
                 <p className='text-xs text-fg-muted'>
