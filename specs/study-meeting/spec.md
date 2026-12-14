@@ -49,7 +49,7 @@ PRD 「4. 미확정」 을 아래로 닫는다. 1~6 · 9~12 는 기획(세은님
 | 3 | 권한 | 그 분반의 `STUDY_PARTICIPANT.PARTICIPANT_ROLE = LEADER` 또는 **그 스터디의 담당 캡틴**(`STUDY.OWNER_CAPTAIN_ID = 나`, 2026-11-16 — 그전엔 `CREATED_BY`). 다른 캡틴(ADMIN)은 이 사용자 사이트 API 에서 특별 대우하지 않는다 — 참여했으면 크루, 아니면 403. 서버에서 검증 | PRD 권한 절 + POL-0001 「회차 관리 — 담당 반에 한해 캡틴, 네비게이터」. 「담당 캡틴」을 스터디를 만든 캡틴으로 정했다 (기획 답변 2026-10-06). 운영자 전체 관리는 백오피스(`/api/admin`) 몫 |
 | 4 | 회차 변경 알림 | 범위 밖 | 알림 스펙([notification](../notification/spec.md))에 이벤트가 생기면 따로 붙인다 |
 | 5 | 첫 회차 등록 시 `STUDY.STATUS` | **`OPEN → ONGOING` 으로 바꾸지 않는다** | `Study.recruitStatus()` 가 `status == OPEN` 일 때만 값을 주고 그 밖엔 null 이라, 모집 중에 회차를 미리 깔면 모집이 닫힌다 (`phase()` 도 시작 전 ONGOING 을 「종료」 로 판정한다). 공개 여부는 #174 이후 `isPubliclyVisible()` 이 `status != DRAFT` 라 영향이 없다. 「진행 중」 은 지금처럼 `Study.phase()` 가 `STUDY.START_AT` 경과로 판정한다. [STUDY ERD 전이표](../../docs/erd/STUDY.md)와 어긋나 ERD 에 메모를 남겼다 |
-| 6 | 클럽(모임형이 아닌 출석) | 범위 밖. 이 API 는 분반에 회차를 까는 스터디만 다룬다 | 클럽의 출석 단위가 회차인지부터 정해지지 않았다 |
+| 6 | 클럽(모임형이 아닌 출석) | ~~범위 밖~~ → 2026-12-13 클럽 기수도 회차가 출석 단위다 — 날마다 회차 하나를 기수를 만들 때 함께 만든다([club-cohort](../club-cohort/spec.md) 「날마다 회차」). 이 API 로 클럽 기수에 회차를 추가할 수도 있고, 그때는 출석 행(`ABSENT`)을 미리 넣지 않는다 | 클럽의 출석 단위가 회차인지부터 정해지지 않았다 (2026-12-13 #613 논의에서 회차로 정함) |
 | 7 | API 경로 | `/api/studies/{studyId}/meetings` (+ `/{meetingId}`) | 아래 「경로」 |
 | 8 | 반복 전달 방식 | **날짜 목록**(`scheduledAts[]`, UTC)으로 보낸다. 규칙(매일·매주·요일·종료일)은 보내지 않는다 | 아래 「반복을 날짜 목록으로 보내는 이유」 |
 | 9 | 누가 보나 | **그 분반 참여자 전원이 목록을 본다.** 고치기(추가·수정·삭제·규칙)는 네비게이터·캡틴 | 구글 시트 출석부를 참가자 모두가 보던 것을 옮긴다. 아래 「권한 판정」 |
@@ -264,7 +264,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 - **Method**: POST
 - **Path**: `/api/studies/{studyId}/meetings`
 - **인증**: 필요 — 그 분반 네비게이터 · 캡틴
-- **설명**: 한 분반에 회차를 하나 또는 여럿 만든다. 반복은 화면이 날짜로 펼쳐 보낸다. 새 회차마다 분반 참여자 출석을 `ABSENT` 로 만든다.
+- **설명**: 한 분반에 회차를 하나 또는 여럿 만든다. 반복은 화면이 날짜로 펼쳐 보낸다. 새 회차마다 분반 참여자 출석을 `ABSENT` 로 만든다. 클럽 기수는 만들지 않는다 — 입력 전의 날은 「기록 없음」이다 ([club-cohort](../club-cohort/spec.md) 「날마다 회차」, 2026-12-13).
 
 ### Path Parameters
 
@@ -302,7 +302,7 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 2. 권한 판정 (위 「권한 판정」) → 끝난 스터디면 409 `STUDY_ENDED` (결정 15) → 종료일과 같거나 뒤가 섞이면 400 `MEETING_AFTER_STUDY_END` — 하나도 만들지 않는다. 보낸 시각만으로 정해지는 검사라 기존 회차와 견주기 전에 본다 → 분반 회차를 읽는다.
 3. 위 검증 + 기존 회차와 같은 날 → 409 `MEETING_DATE_CONFLICT`.
 4. `STUDY_MEETING` INSERT (`START_AT`·`END_AT` 은 비운다 — 보이스룸·디스코드가 기록). `scheduledAts` 가 2개 이상이면 UUID 하나를 만들어 모든 행의 `SERIES_ID` 에 넣고, 1개면 null (결정 2). 회차 종류는 반의 `GROUP_TYPE` 으로 판정하므로 회차에 `MEETING_TYPE` 을 저장하지 않는다 (V78).
-5. 분반 참여자 중 `STATUS = ACTIVE` 인 사람마다 새 회차 × 참여자 `STUDY_ATTENDANCE(STATUS = ABSENT)` INSERT. `STUDY_ID`·`STUDY_GROUP_ID` 는 비정규화 값으로 채운다.
+5. 분반 참여자 중 `STATUS = ACTIVE` 인 사람마다 새 회차 × 참여자 `STUDY_ATTENDANCE(STATUS = ABSENT)` INSERT. `STUDY_ID`·`STUDY_GROUP_ID` 는 비정규화 값으로 채운다. 클럽 기수면 이 단계를 건너뛴다 (2026-12-13).
 6. `STUDY.STATUS` 는 건드리지 않는다 (결정 5).
 7. 킥오프는 만들지 않는다 — 캡틴이 백오피스에서 정한다 (결정 11, 아래 「킥오프 정하기」). 회차 없는 분반에 처음 추가해도 정규 회차만 생긴다. 킥오프가 아직 없으면 순서 규칙(킥오프 뒤로만)은 걸지 않는다.
 
@@ -700,7 +700,6 @@ PRD 는 `SCHEDULED_AT` 경과만 말하지만, 디스코드 출석 체크가 예
 ## 범위 밖
 
 - 회차 변경 알림 (결정 4)
-- 클럽(비모임형 출석) 회차 (결정 6)
 - 묶음(`SERIES_ID`) 단위 삭제·수정 · 목록의 반복 표시 (결정 2 — 묶음 ID 는 저장해 둔다). 고른 회차 일괄 삭제는 결정 13
 - 출석부 편집 — [명부·출석](../attendance/spec.md)
 - 회차 취소 표현(`CANCELED_AT`) — 지금은 삭제만 있다

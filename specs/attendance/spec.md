@@ -185,13 +185,13 @@ STUDY_ATTENDANCE {
 | study.id | Long | N | 스터디 ID | STUDY.ID |
 | study.title | String | N | 스터디 제목 | STUDY.TITLE |
 | study.participantCount | Int | N | 해당 그룹 참가자 수 | 계산: STUDY_PARTICIPANT count (그룹 스코프) |
-| study.totalMeetings | Int | N | 해당 그룹 회차 수. 킥오프는 세지 않는다 | 계산: STUDY_MEETING count (그룹 스코프) |
+| study.totalMeetings | Int | N | 해당 그룹 회차 수. 킥오프는 세지 않는다. 클럽 기수의 시작 전 날도 세지 않는다 — 출석률 분모와 같은 기준 (2026-12-13) | 계산: STUDY_MEETING count (그룹 스코프) |
 | study.avgAttendanceRate | Double | Y | 그룹 가중평균. 분모 0이면 null | 계산: 출석률 산식 참고 |
 | meetings[].id | Long | N | 미팅 ID. 킥오프가 있으면 맨 앞이 킥오프 회차다(조회 로직 4-1) | STUDY_MEETING.ID |
 | meetings[].scheduledAt | String | N | 예정 시각 (ISO 8601) | STUDY_MEETING.SCHEDULED_AT |
 | meetings[].type | String | N | `KICKOFF` · `REGULAR`. 킥오프 반(`GROUP_TYPE = KICKOFF`) 소속 회차면 `KICKOFF` — 화면은 이 값으로 킥오프 칸을 그리고 미리보기 출석률에서 뺀다 (2026-12-11, core-front `features/attendance/AttendanceTabContent.tsx`. 이 값이 없는 옛 응답만 회차 목록과 시각을 맞춰 판정한다) | 계산: STUDY_GROUP.GROUP_TYPE |
 | meetings[].date | String | Y | 클럽 기수 전용 — 회차의 KST 날짜 `YYYY-MM-DD`. 일반 스터디는 null ([club-cohort](../club-cohort/spec.md) 「출석」) | 계산: STUDY_MEETING.SCHEDULED_AT |
-| meetings[].beforeStart | Boolean | N | 클럽 기수의 시작 전 날이면 true — 화면은 회색 칸 · 입력 막기, 출석률에서 빠지고 저장은 400. 일반 스터디는 항상 false (2026-12-13, ZAPP #232) | 계산: STUDY.START_AT |
+| meetings[].beforeStart | Boolean | N | 클럽 기수의 시작 전 날이면 true — 화면은 그 칸의 입력을 막는다, 출석률에서 빠지고 저장은 400. 일반 스터디는 항상 false (2026-12-13, ZAPP #232) | 계산: STUDY.START_AT |
 | participants[].participantId | Long | N | | STUDY_PARTICIPANT.ID |
 | participants[].displayName | String | N | 사이트 닉네임 | ACCOUNT.NICKNAME |
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 연동 안 했거나 회원 탈퇴면 null (share D6) | ACCOUNT.DISCORD_NICKNAME |
@@ -240,6 +240,7 @@ countable_meetings = G 의 미팅 중
   G.group_type = 'REGULAR'           // 킥오프 반(GROUP_TYPE = KICKOFF) 회차는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
   AND scheduled_at <= upper_bound
   AND scheduled_at >= lower_bound
+  AND NOT 클럽 기수의 시작 전 날      // START_AT 의 KST 날짜보다 앞선 날 — 명부 · 요약 · 내 스터디 모두 뺀다 (2026-12-13, club-cohort 「날마다 회차」)
 
 스터디 평균 = 분모 0인 참가자는 제외하고 Σ(이 반 구간 분자) / Σ(이 반 구간 분모)   // 가중평균. 반을 옮긴 적 없으면 개인 분자 · 분모와 같다
 ```
@@ -410,6 +411,7 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 | 400 | INVALID_INPUT | updates[].participantId가 스터디 소속 아님 |
 | 400 | INVALID_INPUT | updates[].status 허용값 외 |
 | 400 | INVALID_INPUT | updates[] 내 (meetingId, participantId) 중복 |
+| 400 | INVALID_INPUT | 클럽 기수 규칙 — 기수가 시작하기 전(지금 < `START_AT` 또는 `START_AT` 없음)에 non-null 값(「기수가 시작하기 전에는 출석을 저장할 수 없습니다.」) · 시작 전 날에 non-null 값(「기수 시작 전 날에는 출석을 저장할 수 없습니다.」) · 참여 중단 뒤의 회차 · 오늘 뒤 회차에 `EXCUSED` 외 값. `status: null` 은 시작 전 날에도 받는다 ([club-cohort](../club-cohort/spec.md) 「출석」) |
 
 ### 킥오프 출석 (2026-12-11)
 

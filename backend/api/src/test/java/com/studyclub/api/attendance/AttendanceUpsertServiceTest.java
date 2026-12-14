@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,11 +21,8 @@ import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgram;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,7 +45,6 @@ class AttendanceUpsertServiceTest {
     @Mock StudyParticipantRepository studyParticipantRepository;
     @Mock StudyMeetingRepository studyMeetingRepository;
     @Mock StudyAttendanceRepository attendanceRepository;
-    @Mock StudyProgramRepository studyProgramRepository;
 
     @InjectMocks AttendanceUpsertService service;
 
@@ -340,7 +337,7 @@ class AttendanceUpsertServiceTest {
         givenGroupBelongsToStudy();
         StudyMeeting meeting = givenMeetingInClubCohort(yesterdayKstMidnight());
         // 지우기는 시작 전 날인지 묻지 않고 통과한다 — 판정이 true 여도 막지 않음을 보이려고 남겨 둔다
-        org.mockito.Mockito.lenient().when(meeting.isBeforeCohortStart(any())).thenReturn(true);
+        lenient().when(meeting.isBeforeCohortStart(any())).thenReturn(true);
         when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
                 .thenReturn(List.of(stubParticipant()));
 
@@ -356,16 +353,48 @@ class AttendanceUpsertServiceTest {
         verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(MEETING_ID, ACCOUNT_ID);
     }
 
-    private static final Long CLUB_PROGRAM_ID = 999L;
+    @Test
+    @DisplayName("클럽 기수가 시작하기 전에는 미리 내는 휴가도 저장하면 INVALID_INPUT — 지우기는 허용")
+    void 클럽_기수_시작_전에는_저장_400() {
+        givenClubCohort();
+        Study notStarted = studyRepository.findById(STUDY_ID).orElseThrow();
+        when(notStarted.getStartAt()).thenReturn(Instant.now().plusSeconds(10L * 86400));
+        givenGroupBelongsToStudy();
+        givenMeetingInClubCohort(tomorrowKstMidnight());
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        var excused =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "EXCUSED")));
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, excused))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, null))));
+        verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(MEETING_ID, ACCOUNT_ID);
+    }
 
     private void givenClubCohort() {
         Study study = mock(Study.class);
-        when(study.getProgramId()).thenReturn(CLUB_PROGRAM_ID);
+        // 기수는 이미 시작했다 — 시작 전에는 출석을 받지 않는다
+        lenient().when(study.getId()).thenReturn(STUDY_ID);
+        lenient().when(study.getStartAt()).thenReturn(Instant.now().minusSeconds(30L * 86400));
         when(studyRepository.findById(STUDY_ID)).thenReturn(Optional.of(study));
-
-        StudyProgram program = mock(StudyProgram.class);
-        when(program.getStudyKind()).thenReturn(StudyKind.CLUB);
-        when(studyProgramRepository.findById(CLUB_PROGRAM_ID)).thenReturn(Optional.of(program));
+        when(studyRepository.isClub(STUDY_ID)).thenReturn(true);
     }
 
     private StudyMeeting givenMeetingInClubCohort(Instant scheduledAt) {

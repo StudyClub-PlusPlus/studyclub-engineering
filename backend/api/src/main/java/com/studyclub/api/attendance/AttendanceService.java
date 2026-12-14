@@ -18,10 +18,8 @@ import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,7 +51,6 @@ public class AttendanceService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
-    private final StudyProgramRepository studyProgramRepository;
     private final StudyApplicationRepository studyApplicationRepository;
     private final ApplicationFormQuestionReader formQuestionReader;
     private final ObjectMapper objectMapper;
@@ -65,7 +62,6 @@ public class AttendanceService {
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             AccountRepository accountRepository,
-            StudyProgramRepository studyProgramRepository,
             StudyApplicationRepository studyApplicationRepository,
             ApplicationFormQuestionReader formQuestionReader,
             ObjectMapper objectMapper) {
@@ -75,7 +71,6 @@ public class AttendanceService {
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.accountRepository = accountRepository;
-        this.studyProgramRepository = studyProgramRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.formQuestionReader = formQuestionReader;
         this.objectMapper = objectMapper;
@@ -167,13 +162,9 @@ public class AttendanceService {
                         .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
 
         // 클럽 기수 여부 — rosterAnswers · 회차 date 를 붙이기 위해 판정
-        boolean isClub =
-                study.getProgramId() != null
-                        && studyProgramRepository
-                                .findById(study.getProgramId())
-                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                                .orElse(false);
-        // 클럽 기수의 시작 전 날(시작이 12/15 면 12/1~14)은 회색 칸이고 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다 회차」)
+        boolean isClub = studyRepository.isClub(study.getId());
+        // 클럽 기수의 시작 전 날(시작이 12/15 면 12/1~14)은 입력을 막는 칸이고 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
         Instant cohortStartAt = isClub ? study.getStartAt() : null;
         List<StudyMeeting> rateMeetings =
                 allMeetings.stream().filter(m -> !m.isBeforeCohortStart(cohortStartAt)).toList();
@@ -254,7 +245,7 @@ public class AttendanceService {
                         study.getId(),
                         study.getTitle(),
                         allParticipants.size(),
-                        allMeetings.size(),
+                        rateMeetings.size(),
                         avgRate),
                 meetingSummaries,
                 participantAttendances);
