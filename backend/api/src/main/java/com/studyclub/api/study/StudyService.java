@@ -13,6 +13,7 @@ import com.studyclub.domain.notice.StudyNoticeRepository;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.StudyParticipantGroupMoveRepository;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.storage.StorageObject;
 import com.studyclub.domain.storage.StoragePurpose;
 import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.RecruitmentTimeZones;
@@ -30,10 +31,14 @@ import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * 스터디 등록·조회·수정·삭제. 백오피스({@code /api/admin/studies})와 사용자 사이트({@code /api/studies})가 같이 쓴다.
@@ -64,6 +69,7 @@ public class StudyService {
     private final StudyNoticeRepository studyNoticeRepository;
     private final StudyApplicationFormService studyApplicationFormService;
     private final UploadService uploadService;
+    private final TransactionOperations registrationTransaction;
 
     public StudyService(
             StudyRepository studyRepository,
@@ -81,7 +87,8 @@ public class StudyService {
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyNoticeRepository studyNoticeRepository,
             StudyApplicationFormService studyApplicationFormService,
-            UploadService uploadService) {
+            UploadService uploadService,
+            TransactionOperations registrationTransaction) {
         this.studyRepository = studyRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
@@ -98,14 +105,17 @@ public class StudyService {
         this.studyNoticeRepository = studyNoticeRepository;
         this.studyApplicationFormService = studyApplicationFormService;
         this.uploadService = uploadService;
+        this.registrationTransaction = registrationTransaction;
     }
 
     /**
      * @param displayTimeZone 날짜만 보낸 마감 · 시작일을 해석할 시간대 — 이 탭의 헤더 기준 (specs/timezone/spec.md §7)
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Long create(Long accountId, StudyCreateRequest request, String displayTimeZone) {
+        studyCaptainGuard.assertCaptain(accountId, "스터디 등록 권한이 없습니다.");
         Instant now = Instant.now();
+        Study source = resolveCopySource(request, now);
         Instant recruitDeadline =
                 request.recruitDeadline() == null
                         ? null
@@ -120,6 +130,13 @@ public class StudyService {
         Instant recruitDeadlineDayEnd = StudyDateInput.dayEndOf(recruitDeadline, displayTimeZone);
         // 저장 전에 어긴 필드를 모두 모아 한 번에 답한다 — 하나씩 답하면 고쳐 보낼 때마다 다음 오류가 나온다 (스펙 등록 400)
         List<String> violations = new ArrayList<>();
+        if (source != null && recruitDeadline == null) {
+            violations.add("recruitDeadline: 모집 마감일을 입력하세요.");
+        }
+        // 복제는 늘 STUDY 라 킥오프가 필수다. 원본 썸네일을 복사하기 전에 거른다 — 복사본을 만들었다 지우지 않도록
+        if (source != null && request.kickoffAt() == null) {
+            violations.add("kickoffAt: 킥오프 일시를 입력하세요.");
+        }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
             violations.add("recruitDeadline: 모집 마감일은 미래여야 합니다.");
         }
@@ -137,6 +154,74 @@ public class StudyService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
         }
 
+        StorageObject preparedThumbnail = null;
+        if (source != null && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
+            String expected = request.expectedSourceThumbnailUrl();
+            if (expected != null
+                    && !expected.equals(java.util.Objects.toString(source.getThumbnailUrl(), ""))) {
+                throw new BusinessException(ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
+            }
+            try {
+                preparedThumbnail =
+                        uploadService.prepareStudyThumbnail(source.getThumbnailUrl(), accountId);
+            } catch (BusinessException e) {
+                verifyUnchangedThumbnail(source, findStudy(request.sourceStudyId()));
+                throw new BusinessException(
+                        ErrorCode.STUDY_COPY_THUMBNAIL_FAILED,
+                        "원본 썸네일을 복사할 수 없습니다. 썸네일을 교체하거나 제거한 뒤 다시 시도해 주세요.");
+            }
+        }
+        Long fileId =
+                preparedThumbnail != null ? preparedThumbnail.getId() : request.thumbnailFileId();
+        try {
+            return registrationTransaction.execute(
+                    transaction -> {
+                        Instant registrationTime = Instant.now();
+                        if (recruitDeadline != null && !recruitDeadline.isAfter(registrationTime)) {
+                            throw new BusinessException(
+                                    ErrorCode.INVALID_INPUT, "recruitDeadline: 모집 마감일은 미래여야 합니다.");
+                        }
+                        Study currentSource = resolveCopySource(request, registrationTime);
+                        if (source != null
+                                && !Boolean.FALSE.equals(request.keepSourceThumbnail())) {
+                            verifyUnchangedThumbnail(source, currentSource);
+                        }
+                        return saveRegistration(
+                                accountId,
+                                request,
+                                currentSource,
+                                fileId,
+                                recruitDeadline,
+                                startAt,
+                                endAt,
+                                recruitDeadlineDayEnd,
+                                recruitmentTimeZones,
+                                registrationTime);
+                    });
+        } catch (RuntimeException e) {
+            if (preparedThumbnail != null)
+                uploadService.discardPendingStudyThumbnail(preparedThumbnail);
+            throw e;
+        }
+    }
+
+    private void verifyUnchangedThumbnail(Study previous, Study current) {
+        if (!java.util.Objects.equals(previous.getThumbnailUrl(), current.getThumbnailUrl())) {
+            throw new BusinessException(ErrorCode.STUDY_COPY_THUMBNAIL_CHANGED);
+        }
+    }
+
+    private Long saveRegistration(
+            Long accountId,
+            StudyCreateRequest request,
+            Study source,
+            Long fileId,
+            Instant recruitDeadline,
+            Instant startAt,
+            Instant endAt,
+            Instant recruitDeadlineDayEnd,
+            RecruitmentTimeZones recruitmentTimeZones,
+            Instant now) {
         String trimmedTitle = request.title().trim();
         StudyProgram program = resolveProgram(request, trimmedTitle);
 
@@ -149,8 +234,7 @@ public class StudyService {
                                 .description(request.description())
                                 .category(request.category())
                                 .status(StudyStatus.DRAFT)
-                                .thumbnailUrl(
-                                        attachThumbnail(request.thumbnailFileId(), accountId, now))
+                                .thumbnailUrl(attachThumbnail(fileId, accountId, now))
                                 .schedule(request.schedule())
                                 .createdBy(accountId)
                                 // 처음 담당 캡틴은 만든 캡틴 — 신청자 탭에서 바꾼다 (POL-0001)
@@ -158,6 +242,7 @@ public class StudyService {
                                 .build());
 
         study.changePeriod(startAt, endAt, recruitDeadlineDayEnd, true, now);
+        if (source != null) studyApplicationFormService.copyQuestions(source, study);
         if (request.discordChannelUrl() != null && !request.discordChannelUrl().isBlank()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());
         }
@@ -178,7 +263,14 @@ public class StudyService {
         recruitment.changeTimeZones(recruitmentTimeZones);
 
         // 신청자가 들어갈 반 — 반을 나눌지는 신청자를 보고 캡틴이 정한다
-        studyGroupRepository.save(StudyGroup.defaultOf(study.getId()));
+        StudyGroup defaultGroup = studyGroupRepository.save(StudyGroup.defaultOf(study.getId()));
+
+        // 클럽 기수는 시작하는 달의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
+        if (program.getStudyKind() == StudyKind.CLUB) {
+            studyMeetingRepository.saveAll(
+                    StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
+        }
 
         // STUDY 종류는 킥오프 일시 필수 — 클럽은 킥오프 없음
         if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() == null) {
@@ -197,6 +289,34 @@ public class StudyService {
         }
 
         return study.getId();
+    }
+
+    private Study resolveCopySource(StudyCreateRequest request, Instant now) {
+        if (request.sourceStudyId() == null) {
+            if (request.keepSourceThumbnail() != null) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT, "keepSourceThumbnail: 복제 요청에만 사용할 수 있습니다.");
+            }
+            return null;
+        }
+        if (request.studyProgramId() != null
+                || request.studyKind() == StudyKind.CLUB
+                || (!Boolean.FALSE.equals(request.keepSourceThumbnail())
+                        && request.thumbnailFileId() != null)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "sourceStudyId: 복제 요청의 프로그램 또는 썸네일 옵션이 올바르지 않습니다.");
+        }
+        Study source = findStudy(request.sourceStudyId());
+        StudyKind kind =
+                studyProgramRepository
+                        .findById(source.getProgramId())
+                        .map(StudyProgram::getStudyKind)
+                        .orElse(null);
+        if (!source.canCopy(kind, now)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "sourceStudyId: 종료된 일반 스터디만 복제할 수 있습니다.");
+        }
+        return source;
     }
 
     /**
@@ -328,6 +448,49 @@ public class StudyService {
         uploadService.deleteAfterCommit(old.stream().toList());
     }
 
+    /**
+     * 클럽 기수의 시작일 수정이 날마다 회차의 달을 바꾸는지. 같은 달 안에서 날만 바꾸면 회차는 그대로다 — 시작 전 날 판정만 따라 바뀐다. 달이 바뀌는데 기수가 이미
+     * 시작했으면 400 — 출석이 쌓인 회차를 옮길 수 없다. 기수 시작 전에는 출석 저장을 막으므로 다시 만들 때 지울 출석이 없다.
+     */
+    private boolean clubMonthChanges(Study study, Instant newStartAt, Instant now) {
+        if (!studyRepository.isClub(study.getId())) {
+            return false;
+        }
+        Instant oldStartAt = study.getStartAt();
+        if (Objects.equals(
+                StudyMeeting.clubMonthOf(oldStartAt), StudyMeeting.clubMonthOf(newStartAt))) {
+            return false;
+        }
+        if (oldStartAt != null && !now.isBefore(oldStartAt)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "startAt: 시작한 클럽 기수는 다른 달로 옮길 수 없습니다.");
+        }
+        return true;
+    }
+
+    /** 기본 반의 회차를 지우고 지금 시작일의 달로 날마다 회차를 다시 만든다. 시작일이 없으면 지우기만 한다. */
+    private void rebuildClubDailyMeetings(Study study) {
+        studyGroupRepository.findByStudyId(study.getId()).stream()
+                .filter(g -> !g.isKickoff())
+                .min(Comparator.comparing(StudyGroup::getId))
+                .ifPresent(
+                        group -> {
+                            // 디스코드 출석 · 회차 삭제와 같은 순서로 회차를 먼저 잠근다 — 출석 DELETE 가 먼저 잡으면 디스코드 출석과 교착한다
+                            List<StudyMeeting> old =
+                                    studyMeetingRepository.findByStudyGroupIdForUpdate(
+                                            group.getId());
+                            if (!old.isEmpty()) {
+                                studyMeetingRepository.deleteAll(old);
+                                // 기수 시작 전에는 화면 출석을 받지 않아 보통 비어 있다 — 남은 행(디스코드 출석 등)은 회차와 함께 지운다.
+                                // 영속성 컨텍스트를 비우지 않는 DELETE 다 — 비우면 뒤이은 study 수정(링크 · 썸네일)이 저장되지 않는다
+                                studyAttendanceRepository.deleteByStudyMeetingIdInKeepingContext(
+                                        old.stream().map(StudyMeeting::getId).toList());
+                            }
+                            studyMeetingRepository.saveAll(
+                                    StudyMeeting.clubDaily(group.getId(), study.getStartAt()));
+                        });
+    }
+
     // 수정 본문 — 권한을 검사하지 않는다. 진입 메서드가 검사한 뒤에만 부른다
     // 마감을 보내지 않은 수정은 저장된 마감 UTC 를 그대로 둔다 — 표시 시간대가 바뀌어도 (PRD §6)
     private void applyUpdate(Study study, StudyUpdateRequest request, String displayTimeZone) {
@@ -372,6 +535,9 @@ public class StudyService {
                 request.description(),
                 request.category(),
                 request.schedule());
+        // 클럽 기수의 달이 바뀌면 날마다 회차를 다시 만든다 — 기수 시작 전에만. 시작한 뒤면 400 (specs/club-cohort/spec.md 「날마다 회차」)
+        boolean clubMonthChanged =
+                request.startAtPresent() && clubMonthChanges(study, startAt, Instant.now());
         if (request.startAtPresent() || request.endAtPresent() || recruitDeadline != null) {
             // 마감일은 최신 모집 회차 기준 — 이 요청이 바꾸면 새 값, 아니면 저장된 값
             Instant deadline =
@@ -386,6 +552,9 @@ public class StudyService {
                     StudyDateInput.dayEndOf(deadline, displayTimeZone),
                     recruitDeadline != null,
                     Instant.now());
+        }
+        if (clubMonthChanged) {
+            rebuildClubDailyMeetings(study);
         }
         if (request.discordChannelUrlPresent()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());

@@ -14,6 +14,8 @@ export const apiAttendanceSchema = z.object({
       scheduledAt: z.string(),
       /** 클럽 기수의 그 날 「YYYY-MM-DD」(KST). 스터디 회차에는 없다 (specs/club-cohort 「출석」). */
       date: z.string().nullish(),
+      /** 킥오프 반 소속 회차면 KICKOFF — 출석률에서 뺀다. 옛 서버는 안 내린다 */
+      type: z.enum(['KICKOFF', 'REGULAR']).optional(),
     }),
   ),
   participants: z.array(

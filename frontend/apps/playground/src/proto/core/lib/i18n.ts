@@ -14,6 +14,16 @@ export function t(value: L10n | undefined, locale: Locale): string {
   return value[locale] || value.ko || '';
 }
 
+export const DISCORD_NICKNAME_NOTICE = {
+  ko: '디스코드에 연결하면 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.',
+  en: 'When you connect Discord, your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
+};
+
+export const LINKED_DISCORD_NICKNAME_NOTICE = {
+  ko: '이름·직군·도시를 바꾸면 디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.',
+  en: 'Changes to your name, role, or city are automatically reflected in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
+};
+
 type Dict = Record<string, L10n>;
 
 export const MESSAGES: Dict = {
@@ -76,6 +86,7 @@ export const MESSAGES: Dict = {
   'notice_tag.event': { ko: '행사', en: 'Event' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
+  'status.upcoming': { ko: '시작 예정', en: 'Starting soon' },
   'status.ongoing': { ko: '진행 중', en: 'Ongoing' },
   'status.closed': { ko: '종료', en: 'Closed' },
 

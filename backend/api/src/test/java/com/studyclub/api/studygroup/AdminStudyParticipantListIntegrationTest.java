@@ -347,6 +347,25 @@ class AdminStudyParticipantListIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 킥오프 반(GROUP_TYPE = KICKOFF)은 groups 에 넣지 않는다")
+    @SuppressWarnings("unchecked")
+    void excludesKickoffGroup() {
+        StudyGroup kickoff = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+
+        var groups =
+                (List<Map<String, Object>>)
+                        get(ADMIN_ID, study.getId(), null).getBody().get("groups");
+
+        assertThat(groups)
+                .extracting(g -> ((Number) g.get("groupId")).longValue())
+                .doesNotContain(kickoff.getId())
+                .hasSize(5);
+        assertThat(groups)
+                .extracting(g -> g.get("isDefault"))
+                .containsExactly(true, false, false, false, false);
+    }
+
+    @Test
     @DisplayName(
             "성공 - groups 의 반별 스터디 시간 — 요일은 월 → 일, 시각은 반 시간대의 HH:mm. 정하지 않았으면 [] · null · Asia/Seoul")
     @SuppressWarnings("unchecked")

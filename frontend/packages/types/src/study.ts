@@ -1,6 +1,7 @@
 import type { L10n } from './i18n';
 
-export type StudyStatus = 'recruiting' | 'ongoing' | 'closed';
+/** 사용자 사이트 목록 단계 — 모집중 · 시작 예정(시작 전인데 모집 마감) · 진행중 · 종료. 진행 중의 추가 모집은 `canApply` 가 말한다. */
+export type StudyStatus = 'recruiting' | 'upcoming' | 'ongoing' | 'closed';
 export type StudyFormat = 'online' | 'offline' | 'hybrid';
 export type StudyKind = 'study' | 'club';
 export type StudyTimezone = 'KST' | 'PST' | 'both';

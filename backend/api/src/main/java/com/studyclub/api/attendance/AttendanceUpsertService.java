@@ -9,13 +9,12 @@ import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,7 +38,6 @@ public class AttendanceUpsertService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final ParticipantWithdrawalService participantWithdrawalService;
-    private final StudyProgramRepository studyProgramRepository;
     private final StudyCaptainGuard studyCaptainGuard;
 
     public AttendanceUpsertService(
@@ -49,7 +47,6 @@ public class AttendanceUpsertService {
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             ParticipantWithdrawalService participantWithdrawalService,
-            StudyProgramRepository studyProgramRepository,
             StudyCaptainGuard studyCaptainGuard) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
@@ -57,7 +54,6 @@ public class AttendanceUpsertService {
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.participantWithdrawalService = participantWithdrawalService;
-        this.studyProgramRepository = studyProgramRepository;
         this.studyCaptainGuard = studyCaptainGuard;
     }
 
@@ -167,7 +163,11 @@ public class AttendanceUpsertService {
             Map<Long, StudyMeeting> meetingById =
                     meetings.stream().collect(Collectors.toMap(StudyMeeting::getId, m -> m));
             validateClubCohortDateRules(
-                    upsertRequests, validRequestContext.statuses(), meetingById, participantById);
+                    study.getStartAt(),
+                    upsertRequests,
+                    validRequestContext.statuses(),
+                    meetingById,
+                    participantById);
         }
 
         Instant now = Instant.now();
@@ -192,19 +192,17 @@ public class AttendanceUpsertService {
     }
 
     private boolean isClubCohort(Study study) {
-        return study.getProgramId() != null
-                && studyProgramRepository
-                        .findById(study.getProgramId())
-                        .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                        .orElse(false);
+        return studyRepository.isClub(study.getId());
     }
 
     private void validateClubCohortDateRules(
+            Instant cohortStartAt,
             List<AttendanceUpsertRequest.AttendanceUpsertItem> items,
             List<AttendanceStatus> statuses,
             Map<Long, StudyMeeting> meetingById,
             Map<Long, StudyParticipant> participantById) {
-        LocalDate today = LocalDate.now(KST);
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, KST);
         for (int i = 0; i < items.size(); i++) {
             AttendanceUpsertRequest.AttendanceUpsertItem item = items.get(i);
             AttendanceStatus status = statuses.get(i);
@@ -212,6 +210,18 @@ public class AttendanceUpsertService {
             StudyParticipant participant = participantById.get(item.participantId());
 
             LocalDate meetingDate = LocalDate.ofInstant(meeting.getScheduledAt(), KST);
+
+            // 기수가 시작하기 전에는 출석을 받지 않는다 — 미리 내는 휴가도 시작한 뒤부터. 시작 전에 달을 옮기면 회차를 다시 만드는데, 그때 지울
+            // 출석이 생기지 않게 한다 (2026-12-13, specs/club-cohort/spec.md 「출석」)
+            if (status != null && (cohortStartAt == null || now.isBefore(cohortStartAt))) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT, "기수가 시작하기 전에는 출석을 저장할 수 없습니다.");
+            }
+
+            // 시작 전 날은 입력하는 곳이 아니다. 지우기(null)는 받는다 — 예전에 들어간 값을 치울 수 있게
+            if (status != null && meeting.isBeforeCohortStart(cohortStartAt)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "기수 시작 전 날에는 출석을 저장할 수 없습니다.");
+            }
 
             if (participant.getLeftAt() != null) {
                 LocalDate withdrawalDate = LocalDate.ofInstant(participant.getLeftAt(), KST);
@@ -251,13 +261,7 @@ public class AttendanceUpsertService {
                         .findById(studyId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 
-        boolean isClub =
-                study.getProgramId() != null
-                        && studyProgramRepository
-                                .findById(study.getProgramId())
-                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                                .orElse(false);
-        if (!isClub) {
+        if (!isClubCohort(study)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "undoWithdrawals 는 클럽 기수 전용입니다.");
         }
         studyCaptainGuard.assertOwnerCaptain(
@@ -334,16 +338,35 @@ public class AttendanceUpsertService {
         if (meetings.size() != meetingIds.size()) {
             throw meetingNotInStudy();
         }
+        // 킥오프는 스터디에 하나인 킥오프 반의 회차다 — 크루는 그 반에 없으므로, 어느 반의 출석부에서든 그 반 크루의 킥오프 출석을 적는다
+        // (study-meeting 스펙 결정 11 「출석은 찍고 출석률에서 뺀다」)
+        Long kickoffGroupId =
+                studyGroupRepository
+                        .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                        .map(StudyGroup::getId)
+                        .orElse(null);
         boolean mixedOrWrongGroup =
-                meetings.stream().anyMatch(m -> !studyGroupId.equals(m.getStudyGroupId()));
+                meetings.stream()
+                        .anyMatch(
+                                m ->
+                                        !studyGroupId.equals(m.getStudyGroupId())
+                                                && !m.getStudyGroupId().equals(kickoffGroupId));
         if (mixedOrWrongGroup) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "회차가 서로 다른 분반이거나 studyGroupId와 일치하지 않습니다.");
         }
+        // 잠금 순서: 요청한 반의 회차 → 킥오프 반의 회차 (킥오프를 함께 적을 때만)
         Set<Long> lockedIds =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId).stream()
                         .map(StudyMeeting::getId)
                         .collect(Collectors.toSet());
+        if (kickoffGroupId != null
+                && !kickoffGroupId.equals(studyGroupId)
+                && meetings.stream().anyMatch(m -> kickoffGroupId.equals(m.getStudyGroupId()))) {
+            studyMeetingRepository.findByStudyGroupIdForUpdate(kickoffGroupId).stream()
+                    .map(StudyMeeting::getId)
+                    .forEach(lockedIds::add);
+        }
         if (!lockedIds.containsAll(meetingIds)) {
             throw meetingNotInStudy();
         }

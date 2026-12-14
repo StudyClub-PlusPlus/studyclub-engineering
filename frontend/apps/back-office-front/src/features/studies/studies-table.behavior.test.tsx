@@ -73,7 +73,7 @@ const ongoing = (id: number, title: string, category = 'AI · ML') =>
   study(id, title, { status: 'ongoing', lifecycleStatus: 'ONGOING', category, recruitment: { status: 'closed' } });
 
 const STUDIES: Study[] = [
-  // 개설 — 모집중 셋(같은 날 다른 시각 · 마감 없음), 마감 둘
+  // 시작 전 — 모집중 셋(같은 날 다른 시각 · 마감 없음), 마감 둘
   study(1, '모집 늦은 시각', { recruitment: { status: 'open', deadline: '2026-09-18T14:59:00Z' } }),
   study(2, '모집 이른 시각', { recruitment: { status: 'open', deadline: '2026-09-18T01:00:00Z' } }),
   study(3, '모집 마감 없음', { recruitment: { status: 'open' } }),
@@ -146,10 +146,10 @@ describe('대시보드 진입 주소 → 목록 필터·정렬 (specs/dashboard 
     await waitFor(() => expect(urlParams()).toEqual({ status: 'OPEN', sort: 'recruitment' }));
   });
 
-  it('개설 외 상태를 선택하면 모집 보드 전용 정렬을 해제하고 첫 페이지를 요청한다', () => {
+  it('시작 전 외 상태를 선택하면 모집 보드 전용 정렬을 해제하고 첫 페이지를 요청한다', () => {
     memoryUrl.set('status=OPEN&sort=recruitment&page=2');
     render(<StudiesTable list={page(STUDIES)} />);
-    fireEvent.change(screen.getByDisplayValue('개설'), { target: { value: 'all' } });
+    fireEvent.change(screen.getByDisplayValue('시작 전'), { target: { value: 'all' } });
     // 최근 등록순이 기본이라 주소에 싣지 않는다
     expect(urlParams()).toEqual({});
   });
@@ -250,7 +250,7 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
     published: false,
     hasApplicationForm: false,
   });
-  const open = study(22, '개설');
+  const open = study(22, '시작 전');
   const running = ongoing(23, '진행 중');
   const list = page([draft, draftNoForm, open, running]);
   const rowOf = (title: string) => screen.getByRole('link', { name: title }).closest('tr')!;
@@ -280,12 +280,12 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     render(<StudiesTable list={list} />);
 
-    fireEvent.click(toggleOf('개설'));
+    fireEvent.click(toggleOf('시작 전'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '취소' }));
     expect(fetchMock).not.toHaveBeenCalled();
 
-    fireEvent.click(toggleOf('개설'));
-    expect(screen.getByText('‘개설’ 스터디를 비공개로 전환하시겠습니까?')).toBeInTheDocument();
+    fireEvent.click(toggleOf('시작 전'));
+    expect(screen.getByText('‘시작 전’ 스터디를 비공개로 전환하시겠습니까?')).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '비공개로 전환' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(

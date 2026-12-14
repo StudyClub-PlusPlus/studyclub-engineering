@@ -124,6 +124,10 @@ public class MyStudyQueryService {
             Instant now) {
         MyStudyRelation relation = relation(participant.getStatus(), study.getStartAt(), now);
         boolean withdrawn = relation == MyStudyRelation.WITHDRAWN;
+        // 클럽 기수의 시작 전 날은 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다 회차」)
+        Instant cohortStartAt = studyKind == StudyKind.CLUB ? study.getStartAt() : null;
+        List<StudyMeeting> rateMeetings =
+                meetings.stream().filter(m -> !m.isBeforeCohortStart(cohortStartAt)).toList();
 
         // 킥오프는 0, 정규 회차는 1부터 — 스터디 일정 화면과 같은 번호 (specs/study-meeting/spec.md 결정 11)
         Map<Long, Integer> numbers = MeetingSchedule.numbersOf(meetings);
@@ -137,7 +141,9 @@ public class MyStudyQueryService {
                             meeting.getStartAt(),
                             meeting.getEndAt(),
                             visibleStatus(meeting, attendanceByMeetingId.get(meeting.getId()), now),
-                            AttendanceRateCalculator.countsToward(participant, meeting, now)));
+                            !meeting.isBeforeCohortStart(cohortStartAt)
+                                    && AttendanceRateCalculator.countsToward(
+                                            participant, meeting, now)));
         }
 
         return new MyStudy(
@@ -155,7 +161,7 @@ public class MyStudyQueryService {
                 withdrawn ? null : study.getDriveUrl(),
                 AttendanceRateCalculator.rate(
                         AttendanceRateCalculator.components(
-                                participant, meetings, attendanceByMeetingId, now)),
+                                participant, rateMeetings, attendanceByMeetingId, now)),
                 meetingViews);
     }
 

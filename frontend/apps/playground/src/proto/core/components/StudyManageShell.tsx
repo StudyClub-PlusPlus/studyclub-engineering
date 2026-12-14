@@ -6,10 +6,13 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
+import { ProfileBackfillBanner } from '@core/components/ProfileConsent';
 import { StudyBoard } from '@core/components/StudyBoard';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
-import { getUser } from '@core/lib/auth';
+import { getUser, needsProfileBackfill } from '@core/lib/auth';
 import { t } from '@core/lib/i18n';
+import { endKindOf } from '@core/lib/joined';
+import { getApplication } from '@core/lib/me';
 import { scheduleAccessOf, type NavigatorGroup, type ScheduleRole } from '@core/lib/meetings';
 import { retroStatuses } from '@core/lib/retros';
 import { otherGroupView, otherGroupsOf, type OtherGroupView } from '@core/lib/study-groups';
@@ -39,6 +42,7 @@ type ManageCtx = {
   captain: boolean;
   /** 캡틴·네비게이터만 true. 크루는 조회(+ 발표 신청)만. */
   canEdit: boolean;
+  scheduleOnly: boolean;
   setDirty: (dirty: boolean) => void;
   /** 반 칩으로 고른 다른 반. 내 반을 보고 있으면 undefined. */
   otherGroup?: OtherGroupView;
@@ -101,15 +105,23 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const access = study ? scheduleAccessOf(study) : undefined;
   // 내가 지금 쓸 수 있는데 안 쓴 회고 수 — 회고 탭 옆 점. 명부에 없는 캡틴은 쓰지 않는다(iWrite 가 false). 화면을 옮길 때마다 다시 센다(쓰고 돌아오면 사라진다)
   const [pendingRetros, setPendingRetros] = useState(0);
-  const myRole = access?.role;
+  const scheduleOnly = needsProfileBackfill(getUser());
+  // 클럽의 첫 탭은 일정이 아니라 출석판이다.
+  const needsClubProfile = scheduleOnly && study && !kindRules(study).meetings;
+  useEffect(() => {
+    if (!needsClubProfile) return;
+    const next = pathname + window.location.search + window.location.hash;
+    router.replace(`/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(next)}`);
+  }, [locale, needsClubProfile, pathname, router]);
+  const myRole = scheduleOnly ? undefined : access?.role;
   useEffect(() => {
     if (!study || !myRole) return setPendingRetros(0);
     setPendingRetros(retroStatuses(study).filter((s) => s.iWrite && s.open && !s.mine).length);
   }, [study, myRole, pathname]);
 
-  if (!ready) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
+  if (!ready || needsClubProfile) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
-  if (!study || !access) {
+  if (!study || !access || (scheduleOnly && ((!getApplication(study.id) && access.role !== 'captain') || endKindOf(study) === 'withdrawn'))) {
     return <NotificationUnavailable kind='study' locale={locale} />;
   }
 
@@ -123,7 +135,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   // 다른 반은 보기만 — 캡틴도 사용자 사이트에서는 다른 반을 고치지 않는다(백오피스 몫)
   const role: ScheduleRole = otherGroup && !captain ? 'crew' : access.role;
   const group = otherGroup?.group ?? access.group;
-  const canEdit = otherGroup ? false : access.canEdit;
+  const canEdit = !scheduleOnly && !otherGroup && access.canEdit;
   const groupQs = otherGroup ? `?group=${otherGroup.cls.id}` : '';
   function pickGroup(id: string | null) {
     const to = id ? `${pathname}?group=${id}` : pathname;
@@ -144,7 +156,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, setDirty, otherGroup }}>
+    <Ctx.Provider value={{ study, group, locale, role, captain, canEdit, scheduleOnly, setDirty, otherGroup }}>
       <NotificationReadReceipt target={pathname.replace(`/proto/core/${locale}`, '')} />
       {/* 일정 표(일자·시각·제목·발표자 두 칸)가 가로 스크롤 없이 들어가는 폭 */}
       <div className='mx-auto max-w-6xl px-6 pb-16 pt-8'>
@@ -159,6 +171,8 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
+
+        {scheduleOnly && <ProfileBackfillBanner locale={locale} next={`${pathname}${groupQs}`} />}
 
         {others.length > 0 && (
           // 백오피스 반 칩과 같은 모양 — 내 반이 첫 칩이자 기본값

@@ -226,7 +226,7 @@ export function setDiscordNickname(nickname: string) {
  */
 const SEED_KEY = 'sc_demo_seed';
 /** 더미 내용을 바꾸면 올린다 — 이미 한 번 열어본 브라우저에도 새 더미가 들어간다. */
-const SEED_VERSION = 13;
+const SEED_VERSION = 15;
 
 /** A newly registered preview member must not inherit the demo member's studies or Discord. */
 export function resetMemberData() {
@@ -290,6 +290,7 @@ export function seedDemoData() {
       .map((a) => a.studyId),
   );
   writeJSON(BOOKMARK_KEY, ['pytorch-ai-coding', 'system-design-interview']);
+  writeJSON(ZONE_KEY, getTimeZone());
   writeJSON(DISCORD_KEY, 'jiwon_dev');
   writeJSON(DISCORD_NICK_KEY, DISCORD_NICKNAME_EXAMPLE);
 }

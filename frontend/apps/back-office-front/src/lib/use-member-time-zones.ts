@@ -5,7 +5,7 @@ import { http } from './http';
 import { getUser } from '@/features/auth/auth';
 
 const candidates = z.object({ items: z.array(z.object({ timeZone: z.string(), memberCount: z.number() })) });
-export function useMemberTimeZones(pageEntry = false) {
+export function useMemberTimeZones() {
   return useQuery({
     queryKey: ['member-time-zones', getUser()?.id],
     queryFn: async () =>
@@ -13,7 +13,7 @@ export function useMemberTimeZones(pageEntry = false) {
         .filter((item) => item.memberCount > 0)
         .map((item) => item.timeZone),
     staleTime: 0,
-    refetchOnMount: pageEntry ? 'always' : false,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

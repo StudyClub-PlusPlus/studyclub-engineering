@@ -59,6 +59,9 @@ const studyFields = z.object({
   endAt: z.string(),
   discordUrl: z.string(),
   driveUrl: z.string(),
+  sourceStudyId: z.number().optional(),
+  sourceTitle: z.string().optional(),
+  keepSourceThumbnail: z.boolean().optional(),
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
   kickoffAt: z.string(),
@@ -145,9 +148,6 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
  * 전부 보내면 이미 마감이 지난 스터디의 다른 칸을 고칠 때 지난 마감일이 함께 가서 서버가
  * 「마감일은 미래여야 합니다」로 거절한다. 비운 칸은 `null` 로 보내 서버 값도 비운다.
  */
-/**
- * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
- */
 export function formToPayload(form: StudyFormValues, initial: StudyFormValues): StudyUpdatePayload {
   const p: StudyUpdatePayload = {};
   const changed = (key: keyof StudyFormValues) => form[key] !== initial[key];
@@ -178,12 +178,23 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
   return p;
 }
 
+export function copyStudyForm(detail: ApiStudyDetail): StudyFormValues {
+  return {
+    ...EMPTY_FORM,
+    sourceStudyId: detail.id,
+    sourceTitle: detail.title,
+    keepSourceThumbnail: true,
+    title: detail.title,
+    summary: detail.oneLineSummary ?? '',
+    description: detail.description ?? '',
+    category: detail.category ?? '',
+    thumbnailUrl: detail.thumbnailUrl ?? '',
+  };
+}
+
 /**
  * 등록 바디. 프로그램은 **둘 중 하나만** 보낸다 — 새 프로그램이면 `studyKind`, 기존 클럽의 새 기수면
  * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
- */
-/**
- * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
  */
 export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   const payload: StudyCreatePayload = {
@@ -192,6 +203,11 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
     category: form.category,
     recruitDeadline: form.deadline,
   };
+  if (form.sourceStudyId !== undefined) {
+    payload.sourceStudyId = form.sourceStudyId;
+    payload.keepSourceThumbnail = form.keepSourceThumbnail ?? true;
+    if (payload.keepSourceThumbnail) payload.expectedSourceThumbnailUrl = form.thumbnailUrl;
+  }
   if (form.programMode === 'existing') payload.studyProgramId = Number(form.programId);
   else payload.studyKind = form.kind;
   if (form.description.trim()) payload.description = form.description;
@@ -255,9 +271,6 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
     if (f.programMode === 'new' && f.kind === 'STUDY' && !f.kickoffAt) e.kickoffAt = '킥오프 일시를 입력하세요.';
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
-    if (f.deadline && f.startAt && f.startAt < f.deadline) {
-      e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';
-    }
     const endChanged = f.endAt !== initial.endAt;
     if ((endChanged || f.startAt !== initial.startAt) && f.startAt && f.endAt && f.endAt < f.startAt) {
       e[endChanged ? 'endAt' : 'startAt'] ??= '진행 종료일은 진행 시작일보다 빠를 수 없어요.';

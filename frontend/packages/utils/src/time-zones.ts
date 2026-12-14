@@ -39,7 +39,8 @@ export function zoneLabel(zone: string, locale: Locale): string {
 export function zoneSearchText(zone: string): string {
   const aliases: Record<string, string> = {
     'America/Los_Angeles': 'LA 엘에이 로스엔젤레스',
-    'America/Vancouver': '밴쿠버',
+    'America/Vancouver': '벤쿠버',
+    'Canada/Pacific': '벤쿠버',
   };
   return `${zone} ${zoneLabel(zone, 'ko')} ${zoneLabel(zone, 'en')} ${aliases[zone] ?? ''}`
     .replaceAll('_', ' ')

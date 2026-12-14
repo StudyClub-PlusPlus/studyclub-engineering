@@ -104,6 +104,12 @@ public enum ErrorCode {
     STUDY_NOT_LATEST_COHORT(409, "가장 최신 기수만 운영 종료할 수 있습니다."),
     /** 이미 운영 종료(CLOSED)한 스터디 — 두 번 누름 */
     STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다."),
+    /** 이미 마감된 모집을 즉시 마감하려 함 — 마감일이 지났거나 정원이 찼다 (specs/study-recruit-status 「즉시 마감」) */
+    RECRUITMENT_ALREADY_CLOSED(409, "이미 마감된 모집입니다."),
+    /** 모집이 열려 있는데 추가 모집을 열려 함. 마감일 · 정원은 정보 탭에서 바꾼다 (specs/study-recruit-status 「추가 모집」) */
+    RECRUITMENT_STILL_OPEN(409, "모집이 아직 열려 있습니다. 마감일과 정원은 정보 탭에서 바꾸세요."),
+    /** 작성 중(DRAFT) 스터디의 모집을 열거나 닫으려 함 — 공개가 곧 모집 시작이다 */
+    STUDY_NOT_PUBLISHED(409, "공개한 스터디만 모집을 열거나 닫을 수 있습니다."),
     /** 스터디 공지를 너무 자주 보냈다 — 같은 반 직전 발송 1분 안, 또는 하루 한도 (specs/study-notice). 화면은 보내기를 끄고 사유를 보여 준다 */
     STUDY_NOTICE_RATE_LIMITED(429, "공지를 너무 자주 보냈습니다. 잠시 뒤에 다시 보내 주세요."),
     /** 회신 없이 문의를 완료로 바꾸려 함 — 완료는 회신으로만 된다. 화면은 「완료」를 막고 같은 문구를 보인다 (specs/feedback/spec.md) */
@@ -159,6 +165,8 @@ public enum ErrorCode {
     EMAIL_CODE_EXPIRED(400, "코드가 만료됐어요. 새 코드를 받아 주세요."),
     /** 짧은 시간에 같은 요청을 반복함 (문의 제출 rate limit). 화면은 입력을 남긴 채 같은 문구를 보인다 */
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
+    STUDY_COPY_THUMBNAIL_CHANGED(409, "원본 썸네일이 변경되었습니다. 원본 썸네일을 다시 선택해 주세요."),
+    STUDY_COPY_THUMBNAIL_FAILED(503, "원본 썸네일을 복사할 수 없습니다."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
     EXTERNAL_SERVICE_ERROR(503, "외부 서비스와 통신하지 못했습니다."),
     /** 회원 시간대 후보 집계 실패 — 빈 집계와 다르다. 화면은 이전 후보를 두고 재시도를 보인다 (specs/timezone §6) */

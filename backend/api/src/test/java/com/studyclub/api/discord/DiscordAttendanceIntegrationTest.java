@@ -269,6 +269,65 @@ class DiscordAttendanceIntegrationTest {
     }
 
     @Test
+    @DisplayName("클럽_기수가_시작하기_전이면_출석을_찍지_않고_noMeeting_으로_돌아온다")
+    void 클럽_기수_시작_전이면_찍지_않는다() {
+        makeClub(Instant.now().plus(3, ChronoUnit.DAYS));
+
+        var response =
+                post(DISCORD_STUDY_ID, validBody(), API_KEY, DiscordAttendanceResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().noMeeting()).containsExactly(LEADER_DISCORD_ID);
+        assertThat(studyAttendanceRepo.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("클럽_기수의_시작_전_날_회차에는_출석을_찍지_않는다")
+    void 클럽_시작_전_날_회차에는_찍지_않는다() {
+        java.time.ZoneId kst = java.time.ZoneId.of("Asia/Seoul");
+        Instant todayKst = java.time.LocalDate.now(kst).atStartOfDay(kst).toInstant();
+        // 기수는 오늘 0시(KST)에 시작했고, 진행 중인 회차는 어제 날짜 — 시작 전 날이다
+        makeClub(todayKst);
+        jdbcTemplate.update(
+                "UPDATE STUDY_MEETING SET SCHEDULED_AT = ? WHERE ID = ?",
+                Timestamp.from(todayKst.minus(1, ChronoUnit.DAYS)),
+                meeting.getId());
+
+        var response =
+                post(DISCORD_STUDY_ID, validBody(), API_KEY, DiscordAttendanceResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().noMeeting()).containsExactly(LEADER_DISCORD_ID);
+        assertThat(studyAttendanceRepo.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("클럽_기수가_시작한_뒤의_회차에는_출석을_찍는다")
+    void 클럽_시작_뒤_회차에는_찍는다() {
+        makeClub(Instant.now().minus(30, ChronoUnit.DAYS));
+
+        var response =
+                post(DISCORD_STUDY_ID, validBody(), API_KEY, DiscordAttendanceResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().noMeeting()).isEmpty();
+        assertThat(studyAttendanceRepo.findAll())
+                .singleElement()
+                .satisfies(a -> assertThat(a.getStudyMeetingId()).isEqualTo(meeting.getId()));
+    }
+
+    private void makeClub(Instant cohortStartAt) {
+        jdbcTemplate.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID ="
+                        + " (SELECT PROGRAM_ID FROM STUDY WHERE ID = ?)",
+                studyId);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ? WHERE ID = ?",
+                Timestamp.from(cohortStartAt),
+                studyId);
+    }
+
+    @Test
     @DisplayName("실패_API_키가_없으면_401")
     void 실패_API_키가_없으면_401() {
         var response = post(DISCORD_STUDY_ID, validBody(), null, String.class);

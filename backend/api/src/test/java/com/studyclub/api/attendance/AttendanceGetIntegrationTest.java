@@ -243,6 +243,55 @@ class AttendanceGetIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽 기수는 시작 전 날 회차에 beforeStart=true 를 주고 출석률에서 뺀다 (반 시간대가 비어도 날짜는 KST)")
+    void clubBeforeStartDaysAreFlaggedAndExcluded() {
+        jdbcTemplate.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", program.getId());
+        // 기수 시작을 두 회차 사이로 — meeting1(14일 전)은 시작 전, meeting2(7일 전)는 시작 뒤
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ? WHERE ID = ?",
+                java.sql.Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)),
+                study.getId());
+        // 클럽 기본 반은 시간대가 비어 있다
+        jdbcTemplate.update("UPDATE STUDY_GROUP SET TIMEZONE = NULL WHERE ID = ?", group.getId());
+
+        var response =
+                rest.exchange(
+                        "/api/me/studies/{studyId}/attendances?studyGroupId={groupId}",
+                        HttpMethod.GET,
+                        authenticatedRequest(ACCOUNT_A_ID),
+                        Map.class,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<?> meetings = (List<?>) response.getBody().get("meetings");
+        Map<?, ?> m1 = (Map<?, ?>) meetings.get(0);
+        Map<?, ?> m2 = (Map<?, ?>) meetings.get(1);
+        assertThat(m1.get("beforeStart")).isEqualTo(true);
+        assertThat(m2.get("beforeStart")).isEqualTo(false);
+        assertThat(m1.get("date"))
+                .isEqualTo(
+                        java.time.LocalDate.ofInstant(
+                                        meeting1.getScheduledAt(),
+                                        java.time.ZoneId.of("Asia/Seoul"))
+                                .toString());
+
+        List<?> participants = (List<?>) response.getBody().get("participants");
+        // A: M1 PRESENT(시작 전 — 빠짐) + M2 LATE → 0.5 / B: M1 PRESENT(빠짐) + M2 ABSENT → 0
+        assertThat(
+                        (Double)
+                                findParticipant(participants, participantA.getId())
+                                        .get("attendanceRate"))
+                .isCloseTo(0.5, within(0.001));
+        assertThat(
+                        (Double)
+                                findParticipant(participants, participantB.getId())
+                                        .get("attendanceRate"))
+                .isCloseTo(0.0, within(0.001));
+    }
+
+    @Test
     @DisplayName("성공 - 크루(분반 활성 참여자)도 내 분반 출석부를 본다 — 고치기는 네비게이터만")
     void memberCanViewOwnGroup() {
         var response =
@@ -291,6 +340,20 @@ class AttendanceGetIntegrationTest {
                         (List<?>) response.getBody().get("participants"), participantB.getId());
         // 킥오프 결석이 들어갔다면 1/3 — 빠져야 그대로 0.5
         assertThat((Double) pB.get("attendanceRate")).isCloseTo(0.5, within(0.001));
+        // 출석부 칸에는 킥오프가 맨 앞에 있고, 적어 둔 킥오프 출석이 보인다
+        List<?> meetings = (List<?>) response.getBody().get("meetings");
+        assertThat(((Number) ((Map<?, ?>) meetings.get(0)).get("id")).longValue())
+                .isEqualTo(kickoffMeeting.getId());
+        assertThat(((Map<?, ?>) meetings.get(0)).get("type")).isEqualTo("KICKOFF");
+        assertThat(((Map<?, ?>) meetings.get(1)).get("type")).isEqualTo("REGULAR");
+        assertThat((List<?>) pB.get("attendances"))
+                .anySatisfy(
+                        a -> {
+                            Map<?, ?> entry = (Map<?, ?>) a;
+                            assertThat(((Number) entry.get("meetingId")).longValue())
+                                    .isEqualTo(kickoffMeeting.getId());
+                            assertThat(entry.get("status")).isEqualTo("ABSENT");
+                        });
     }
 
     @Test

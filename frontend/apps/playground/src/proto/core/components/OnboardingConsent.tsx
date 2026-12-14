@@ -148,12 +148,27 @@ export function OnboardingConsent({
               aria-label={ko ? item.ko : item.en}
             />
             <div className='min-w-0 flex-1'>
-              <label htmlFor={`consent-${item.key}`} className='block cursor-pointer break-keep type-label-lg'>
-                <span className={`mr-1.5 font-semibold ${item.required ? 'text-brand' : 'text-fg-muted'}`}>
-                  {item.required ? (ko ? '[필수]' : '[Required]') : ko ? '[선택]' : '[Optional]'}
-                </span>
-                {ko ? item.ko : item.en}
-              </label>
+              <div className='flex items-center justify-between gap-2'>
+                <label htmlFor={`consent-${item.key}`} className='min-w-0 flex-1 cursor-pointer break-keep type-label-lg'>
+                  <span className={`mr-1.5 font-semibold ${item.required ? 'text-brand' : 'text-fg-muted'}`}>
+                    {item.required ? (ko ? '[필수]' : '[Required]') : ko ? '[선택]' : '[Optional]'}
+                  </span>
+                  {ko ? item.ko : item.en}
+                </label>
+                {item.doc && (
+                  <Button
+                    type='button'
+                    variant='tertiary'
+                    size='sm'
+                    data-anno='4-3'
+                    className='-my-1.5'
+                    trailingIcon={<ChevronRight />}
+                    onClick={() => setReading(item.doc)}
+                  >
+                    {ko ? '보기' : 'Read'}
+                  </Button>
+                )}
+              </div>
               {/* 설명은 아랫줄에 통째로 둔다 — 제목 옆에 붙이면 좁은 화면에서 제목이 중간에 끊긴다 */}
               {(ko ? item.koNote : item.enNote) && (
                 <p className='mt-1 break-keep type-label-sm text-fg-muted'>{ko ? item.koNote : item.enNote}</p>
@@ -175,18 +190,6 @@ export function OnboardingConsent({
                 </div>
               )}
             </div>
-            {item.doc && (
-              <Button
-                type='button'
-                variant='tertiary'
-                size='sm'
-                data-anno='4-3'
-                trailingIcon={<ChevronRight />}
-                onClick={() => setReading(item.doc)}
-              >
-                {ko ? '보기' : 'Read'}
-              </Button>
-            )}
           </div>
         ))}
       </div>
