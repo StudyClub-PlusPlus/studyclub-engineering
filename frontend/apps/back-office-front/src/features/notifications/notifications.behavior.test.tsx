@@ -882,7 +882,7 @@ describe('시각마다 헤더 시간대의 약칭을 표시한다', () => {
     fakeServer([row({ id: 1, createdAt: '2026-07-15T09:00:00Z', sentAt: null })]);
     renderPage();
     await screen.findByText('h***@example.com');
-    expect(screen.getByTestId('timezone-note')).toHaveTextContent('캐나다 · 벤쿠버');
+    expect(screen.getByTestId('timezone-note')).toHaveTextContent('캐나다 · 밴쿠버');
     const cells = within(table().getAllByRole('row')[1]!).getAllByRole('cell');
     expect(cells[0]!.textContent).toBe('2026-07-15 02:00 PCT');
   });

@@ -37,7 +37,7 @@ export function ProtoShell({ children, eventNoticeBody }: { children: React.Reac
   // useState 초기화 함수는 자식이 렌더되기 전에 한 번 돌아서 순서가 맞는다.
   // (서버 렌더에는 localStorage·document 가 없으므로 브라우저에서만.)
   useState(() => {
-    if (typeof window !== 'undefined' && !/\/(login|onboarding)$/.test(pathname) && !getUser()) enterPreview();
+    if (typeof window !== 'undefined' && !/\/(login|onboarding|my\/leave)$/.test(pathname) && !getUser()) enterPreview();
     return null;
   });
 

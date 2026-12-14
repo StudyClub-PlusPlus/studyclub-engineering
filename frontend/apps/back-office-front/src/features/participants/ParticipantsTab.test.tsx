@@ -124,7 +124,7 @@ async function pickZoneFilter(zone: string) {
     all: '전체 시간대',
     'Asia/Seoul': '한국 · 서울',
     'America/New_York': '미국 · 뉴욕',
-    'America/Vancouver': '캐나다 · 벤쿠버',
+    'America/Vancouver': '캐나다 · 밴쿠버',
     'America/Los_Angeles': '미국 · 로스앤젤레스',
   };
   await userEvent.click(screen.getByLabelText('시간대 필터'));
@@ -483,7 +483,7 @@ describe('참여자 반 편성', () => {
     expect(table.queryByRole('columnheader', { name: '지역' })).not.toBeInTheDocument();
     const cellOf = (nickname: string) => table.getByText(nickname).closest('tr')!;
     expect(within(cellOf('한국크루')).getByText('한국 · 서울')).toBeVisible();
-    expect(within(cellOf('북미캡틴')).getByText('캐나다 · 벤쿠버')).toBeVisible();
+    expect(within(cellOf('북미캡틴')).getByText('캐나다 · 밴쿠버')).toBeVisible();
     expect(within(cellOf('시간대없음')).getByText('미설정')).toBeVisible();
 
     await pickZoneFilter('America/Vancouver');

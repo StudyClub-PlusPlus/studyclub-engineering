@@ -117,7 +117,7 @@ const SESSION = {
     nickname: '홍길동',
     picture: null,
     role: 'MEMBER',
-    onboardingCompletedAt: '2026-01-01T00:00:00Z',
+    realName: '서준호', jobTitle: 'SWE', countryCode: 'KR', city: 'Seoul', onboardingCompletedAt: '2026-01-01T00:00:00Z',
   },
   bo_user: { id: -2001, email: 'captain@example.com', nickname: '캡틴', picture: null, role: 'ADMIN' },
 };

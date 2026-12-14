@@ -11,7 +11,7 @@ import { CLUBBOOK_SPEC } from '@/proto/specs/club-cohort';
 
 /** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜 — 크루는 보기만, 캡틴은 고친다). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
-  const { study, group, role, canEdit, setDirty, locale, otherGroup } = useManage();
+  const { study, group, role, canEdit, scheduleOnly, setDirty, locale, otherGroup } = useManage();
   const club = clubOfStudy(study);
   if (club)
     return (
@@ -34,6 +34,7 @@ export default function StudyManageSchedulePage() {
         source={otherGroup?.source}
         calendarLocale={locale === 'en' ? 'en' : 'ko'}
         canEdit={canEdit}
+        allowPresenterSignup={!scheduleOnly}
         onDirtyChange={setDirty}
       />
     </>

@@ -9,6 +9,7 @@
     "start": "next start -p 4702",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "test:profile-fields": "node scripts/check-profile-fields.mjs",
     "test:timezones": "node scripts/check-timezones.mjs",
     "test:user-dormancy": "node scripts/check-user-dormancy.mjs",
     "test:notifications": "node scripts/check-notifications.mjs",
