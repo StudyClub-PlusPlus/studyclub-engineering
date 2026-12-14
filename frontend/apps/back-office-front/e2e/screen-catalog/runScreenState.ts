@@ -23,7 +23,7 @@ export async function runScreenState(
   if (state.pageId !== 'login') {
     await page.context().addCookies([{ name: 'bo_access_token', value: 'catalog-test', url: testInfo.project.use.baseURL! }]);
   }
-  const unexpected = recipe.api ? await stubPrd(page, recipe.api) : [];
+  const unexpected = recipe.api ? await stubPrd(page, recipe.api, recipe.now) : [];
   if (!recipe.api) await stubSchedule(page, state.id);
 
   // 2. 브라우저 저장소 시드 — 페이지 스크립트보다 먼저 localStorage 에 넣는다 (서버 API 가 없는 화면의 데이터)
