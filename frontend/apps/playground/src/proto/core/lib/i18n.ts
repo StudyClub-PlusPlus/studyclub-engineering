@@ -15,13 +15,13 @@ export function t(value: L10n | undefined, locale: Locale): string {
 }
 
 export const DISCORD_NICKNAME_NOTICE = {
-  ko: '디스코드에 연결하면 이름·직군·도시가 디스코드 서버 별명과 참여 중인 스터디 화면에 표시돼요.',
-  en: 'When you connect Discord, your name, role, and city appear in your Discord server nickname and active study pages.',
+  ko: '디스코드에 연결하면 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.',
+  en: 'When you connect Discord, your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
 };
 
 export const LINKED_DISCORD_NICKNAME_NOTICE = {
-  ko: '이름·직군·도시를 바꾸면 디스코드 서버 별명과 참여 중인 스터디 화면에도 자동으로 반영돼요.',
-  en: 'Updating your name, role, or city automatically updates your Discord server nickname and active study pages.',
+  ko: '이름·직군·도시를 바꾸면 디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.',
+  en: 'Changes to your name, role, or city are automatically reflected in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
 };
 
 type Dict = Record<string, L10n>;

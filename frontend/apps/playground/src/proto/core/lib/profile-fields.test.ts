@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { initialDraft, nicknameError } from './onboarding';
 import {
   allCountries,
   citiesForCountry,
@@ -20,7 +21,6 @@ import {
   regionError,
   resolveJobCode,
   splitStoredJob,
-  suggestRealName,
   suggestedTimeZoneForLocation,
 } from './profile-fields';
 
@@ -76,13 +76,16 @@ test('이름과 직군의 필수값, 길이, 금지 문자(슬래시·제어문�
   assert.equal(jobError(CUSTOM_JOB_VALUE, 'Founder', 'ko'), undefined);
 });
 
-test('소셜 계정 이름 초기 제안값은 금지 문자를 제거하고 12자를 넘으면 빈칸으로 둔다', () => {
-  assert.equal(suggestRealName('서준호'), '서준호');
-  assert.equal(suggestRealName('  Junho  Seo  '), 'Junho Seo');
-  assert.equal(suggestRealName('Junho/Seo😀\n'), 'Junho Seo');
-  assert.equal(suggestRealName('서준호😀\n'), '서준호');
-  assert.equal(suggestRealName('Christopher Alexander'), '');
-  assert.equal(suggestRealName('///😀'), '');
+test('신규 가입은 이름을 직접 입력하고 소셜 계정 이름은 닉네임에만 제안한다', () => {
+  const draft = initialDraft('default', '  홍길동  ');
+  assert.equal(draft.realName, '');
+  assert.equal(draft.nickname, '홍길동');
+  assert.equal(initialDraft('default', null).nickname, '');
+  assert.equal(initialDraft('default', '   ').nickname, '');
+  assert.ok(nicknameError(initialDraft('default', 'Journey Park').nickname, 'ko'));
+  assert.equal(initialDraft('empty').nickname, '');
+  assert.equal(initialDraft('duplicate').nickname, 'studyclub');
+  assert.equal(initialDraft('expired').realName, '서준호');
 });
 
 test('도시 검색 키워드에 주요 약어와 같은 행정구역 별칭을 포함한다', () => {

@@ -75,6 +75,7 @@ export function ScheduleManager({
   canEdit,
   onDirtyChange,
   source,
+  allowPresenterSignup = true,
   startAdding = false,
   compact = false,
   calendarLocale,
@@ -87,6 +88,7 @@ export function ScheduleManager({
   source?: ScheduleSource;
   /** 열자마자 회차 추가 창을 띄운다 — 백오피스 출석 탭의 「회차 추가」가 이리로 보낸다. */
   startAdding?: boolean;
+  allowPresenterSignup?: boolean;
   onStartedAdding?: () => void;
   /** 제목 · 발표자 열을 좁힌다 — 백오피스는 옆에 메뉴가 있어 본문이 좁다. 가로 스크롤 없이 들어가게. */
   compact?: boolean;
@@ -522,7 +524,7 @@ export function ScheduleManager({
                     const other = slot === 'presenter1' ? m.presenter2 : m.presenter1;
                     const which = slot === 'presenter1' ? '발표자1' : '발표자2';
                     // 크루의 선착순 신청 — 빈 칸은 포인트 색 실선 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
-                    if (!canEdit && !past && onRoster && !id && other !== ME_ID) {
+                    if (allowPresenterSignup && !canEdit && !past && onRoster && !id && other !== ME_ID) {
                       return (
                         <Button
                           type='button'
@@ -537,7 +539,7 @@ export function ScheduleManager({
                         </Button>
                       );
                     }
-                    if (!canEdit && !past && id === ME_ID) {
+                    if (allowPresenterSignup && !canEdit && !past && id === ME_ID) {
                       return (
                         // 「신청」 칩과 같은 너비(칸 너비) — 신청 전후로 칸 모양이 바뀌지 않는다. 이름은 가운데, ×는 오른쪽 끝
                         <span className='inline-flex h-8 w-full min-w-16 items-center gap-1 rounded-pill bg-brand-subtle pl-6 pr-0.5 type-label-sm text-brand'>

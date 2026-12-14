@@ -39,10 +39,25 @@ export function canUseMemberFeatures(user: SessionUser | null): user is SessionU
   return Boolean(user?.onboardingCompletedAt) && !needsProfileBackfill(user);
 }
 
+export function canViewRegistrations(user: SessionUser | null): user is SessionUser {
+  return Boolean(user?.onboardingCompletedAt);
+}
+
+function isExistingActivity(next: string, locale: Locale): boolean {
+  const { pathname, searchParams } = new URL(next, 'https://playground.invalid');
+  const base = `/proto/core/${locale}/`;
+  if (!pathname.startsWith(base) || searchParams.get('apply') === '1' || searchParams.get('feedback') === 'idea') {
+    return false;
+  }
+  const path = pathname.slice(base.length);
+  return path === 'my/joined' || /^my\/joined\/\d+\/schedule$/.test(path) || /^events\/[^/]+$/.test(path);
+}
+
 /** 회원 전용 동작을 시작할 때 필요한 화면을 돌려준다. 완료 후에는 기존 쿼리와 해시까지 복원한다. */
 export function memberEntryPath(user: SessionUser | null, locale: Locale, next: string): string | null {
   if (user && next.split(/[?#]/, 1)[0] === `/proto/core/${locale}/my/leave`) return null;
   if (canUseMemberFeatures(user)) return null;
+  if (needsProfileBackfill(user) && isExistingActivity(next, locale)) return null;
   const step = user ? 'onboarding' : 'login';
   const query = new URLSearchParams();
   if (needsProfileBackfill(user)) query.set('scenario', 'backfill');

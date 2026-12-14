@@ -14,7 +14,7 @@ import { useDiscordLink } from '@core/components/useDiscordLink';
 import { getUser, setUser as saveSessionUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
 import { hasDiscordParticipation } from '@core/lib/discord-preview';
-import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
+import { LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { PAGE } from '@core/lib/layout';
 import {
   getDiscord,
@@ -447,9 +447,9 @@ export default function MyPage() {
                 </>
               )}
               </div>
-              {(!discord || editing) && (
+              {discord && editing && (
                 <p className='mt-1.5 break-keep type-body-sm text-fg-secondary'>
-                  {discord ? LINKED_DISCORD_NICKNAME_NOTICE[locale] : DISCORD_NICKNAME_NOTICE[locale]}
+                  {LINKED_DISCORD_NICKNAME_NOTICE[locale]}
                 </p>
               )}
               {discordError && <p data-anno='profile:4-2' role='alert' className='mt-3 type-body-sm text-error-700'>{discordError}</p>}

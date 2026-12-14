@@ -22,6 +22,7 @@ import {
 } from '@core/lib/me';
 import { checkNicknameAvailability } from '@core/lib/nickname-availability';
 import {
+  afterSignupPath,
   clearBackfillDraft,
   clearDrafts,
   initialDraft,
@@ -591,7 +592,7 @@ function OnboardingForm({ locale, scenario, next }: { locale: Locale; scenario: 
       } catch {
         /* Optional toast. */
       }
-      router.replace(`/proto/core/${locale}/onboarding?step=discord&next=${encodeURIComponent(next)}`);
+      router.replace(afterSignupPath(next, locale));
     }, 900);
   }
 

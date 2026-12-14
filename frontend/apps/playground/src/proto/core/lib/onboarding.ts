@@ -1,5 +1,4 @@
 import type { Locale } from './content';
-import { suggestRealName } from './profile-fields';
 import { isValidZone } from './schedule-timezone';
 import { availableZones } from './time-zones';
 
@@ -132,7 +131,8 @@ export function snapToOnboardingZone(iana: string): OnboardingZone | '' {
   return isValidZone(iana) ? iana : '';
 }
 
-export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
+/** Playground의 Google 로그인 예시는 닉네임 제안값으로 Journey를 반환한다. */
+export function initialDraft(scenario: OnboardingScenario, suggestedNickname: string | null = 'Journey'): OnboardingRequest {
   const saved = readDraft(scenario);
   if (saved) return { ...saved, timeZone: snapToOnboardingZone(saved.timeZone) };
   let timeZone = '';
@@ -143,17 +143,15 @@ export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
   }
   const prefilled = ['server', 'expired', 'loading'].includes(scenario);
   return {
-    realName: scenario === 'empty' || scenario === 'backfill' ? '' : suggestRealName('서준호'),
+    realName: prefilled ? '서준호' : '',
     nickname:
-      scenario === 'empty'
+      scenario === 'empty' || scenario === 'backfill'
         ? ''
         : scenario === 'nickname'
           ? 'Journey Park'
           : scenario === 'duplicate'
             ? 'studyclub'
-            : prefilled
-              ? 'Journey'
-              : '',
+            : suggestedNickname?.trim() ?? '',
     jobSelection: prefilled ? 'SWE' : '',
     jobCustom: '',
     countryCode: prefilled ? 'KR' : '',
@@ -227,4 +225,19 @@ export function returnPath(raw: string | null, locale: Locale): string {
   } catch {
     return fallback;
   }
+}
+
+/** 스터디 상세는 apply=1을 받아 디스코드 연결을 확인한 뒤 신청서를 연다. */
+export function afterSignupPath(raw: string, locale: Locale): string {
+  const next = returnPath(raw, locale);
+  const { pathname, searchParams } = new URL(next, 'https://playground.invalid');
+  const base = `/proto/core/${locale}`;
+  const path = pathname.slice(base.length);
+  const application = /^\/(events|studies)\/[^/]+$/.test(path) && searchParams.get('apply') === '1';
+  const feedback = path === '/my/feedbacks' && searchParams.get('write') === '1';
+  const idea =
+    /^\/(?:studies(?:\/[^/]+)?|my\/saved|my\/joined(?:\/\d+\/schedule(?:\/.*)?)?)$/.test(path) &&
+    searchParams.get('feedback') === 'idea';
+  if (application || feedback || idea) return next;
+  return `${base}/onboarding?step=discord&next=${encodeURIComponent(next)}`;
 }

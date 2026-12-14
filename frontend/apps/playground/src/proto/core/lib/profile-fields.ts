@@ -254,22 +254,6 @@ export function formatDiscordNickname(profile: {
   return `${realName}/${jobTitle}/${region}`;
 }
 
-/**
- * 소셜 계정 이름에서 온보딩 초기 제안 이름을 만든다.
- * 슬래시(`/`)·제어문자·이모지를 제거하고, 정제 후 비거나 12자를 넘으면 빈칸으로 둔다.
- */
-export function suggestRealName(raw: string | null | undefined): string {
-  if (!raw) return '';
-  const cleaned = raw
-    .replaceAll('/', ' ')
-    .replace(/\p{Cc}/gu, ' ')
-    .replace(/\p{Extended_Pictographic}/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned || [...cleaned].length > REAL_NAME_MAX) return '';
-  return cleaned;
-}
-
 export function realNameError(raw: string, locale: Locale): string | undefined {
   const value = raw.trim();
   const ko = locale === 'ko';

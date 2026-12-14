@@ -1,4 +1,4 @@
-import { DISCORD_NICKNAME_NOTICE, LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
+import { LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 
 import type { ScreenSpec } from '@/proto/annotate';
 
@@ -89,11 +89,10 @@ export const SPEC: ScreenSpec = {
       title: '디스코드',
       display: [
         '연결됐으면 계정 이름과 연결 해제, 아니면 연결 안 됨과 연결하기',
-        `미연결 시 「${DISCORD_NICKNAME_NOTICE.ko}」`,
         `연결된 회원이 내 정보를 수정할 때 「${LINKED_DISCORD_NICKNAME_NOTICE.ko}」`,
       ],
       behavior: [
-        '연결하기를 누르면 개인정보 제3자 제공 및 국외 이전 동의 모달을 연다. 동의 후 연결에 성공하면 계정 이름과 연결 해제 버튼을 표시한다',
+        '연결하기를 누르면 개인정보 제3자 제공 및 국외 이전 동의 모달에서 이름·직군·도시의 공개 범위를 안내한다. 동의 후 연결에 성공하면 계정 이름과 연결 해제 버튼을 표시한다',
         '해제 시 참여 스터디를 확인한다. 있으면 연결을 유지하고 4-1을 안내하며, 없으면 해제한다',
       ],
       policy: [

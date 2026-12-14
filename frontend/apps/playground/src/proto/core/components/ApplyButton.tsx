@@ -4,7 +4,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type MouseEvent } from 'react';
 
-import { currentMemberEntry } from '@core/lib/auth';
+import { canViewRegistrations, currentMemberEntry, getUser } from '@core/lib/auth';
 import type { Locale, Study } from '@core/lib/content';
 import { withoutApplyIntent } from '@core/lib/discord-preview';
 import { t } from '@core/lib/i18n';
@@ -50,14 +50,19 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('apply') !== '1') return;
-    const entry = currentMemberEntry(locale);
-    if (entry) {
-      router.replace(entry);
-      return;
+    const alreadyIn =
+      canViewRegistrations(getUser()) &&
+      (Boolean(getApplication(study.id)) || Boolean(carriedFrom(study, getApplications().map((a) => a.studyId))));
+    const eligible = state !== 'closed' && !alreadyIn;
+    if (eligible) {
+      const entry = currentMemberEntry(locale);
+      if (entry) {
+        router.replace(entry);
+        return;
+      }
     }
     router.replace(withoutApplyIntent(`${url.pathname}${url.search}${url.hash}`), { scroll: false });
-    if (state === 'closed' || getApplication(study.id)) return;
-    if (carriedFrom(study, getApplications().map((a) => a.studyId))) return;
+    if (!eligible) return;
     if (getDiscord()) setFormOpen(true);
     else setDiscordOpen(true);
   }, [locale, pathname, router, state, study]);

@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import type { Locale } from '@core/lib/content';
+import { DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { Button, Checkbox, Modal } from '@studyclub/ui';
-import { ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 
 type ConsentDetailKind = 'privacy' | 'discord';
 
@@ -126,8 +128,8 @@ export function ProfileBackfillConsent({
               </div>
               <p className='mt-1 break-keep type-label-sm text-fg-muted'>
                 {ko
-                  ? '디스코드 서버 별명과 참여 중인 스터디 화면에 이름·직군·도시가 표시돼요.'
-                  : 'Your name, role, and city appear in your Discord server nickname and active study pages.'}
+                  ? '디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.'
+                  : 'Your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.'}
               </p>
             </div>
           </div>
@@ -204,9 +206,7 @@ export function DiscordTransferConsentRow({
             </Button>
           </div>
           <p className='mt-1 break-keep type-label-sm text-fg-muted'>
-            {ko
-              ? '연결하면 디스코드 서버 별명과 참여 중인 스터디 화면에 이름·직군·도시가 표시돼요.'
-              : 'Connecting displays your name, role, and city in your Discord server nickname and active study pages.'}
+            {DISCORD_NICKNAME_NOTICE[locale]}
           </p>
         </div>
       </div>
@@ -310,7 +310,7 @@ function PrivacyAdditionBody() {
         </table>
       </div>
       <p className='text-xs text-fg-muted'>
-        ※ 웹사이트 공개 화면에서는 닉네임을 사용하며, 실명·직군·거주 지역은 본인 마이페이지와 캡틴 전용 운영 화면에서 확인할 수 있습니다. 디스코드를 연동해 스터디에 참여하는 경우 디스코드 서버 별명과 참여 중인 스터디 화면(출석부·일정·발표자·네비게이터 등)에 이름·직군·도시가 표시됩니다.
+        ※ 웹사이트 공개 화면에서는 닉네임을 사용하며, 실명·직군·거주 지역은 본인 마이페이지와 캡틴 전용 운영 화면에서 확인할 수 있습니다. 디스코드를 연동하면 디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면(출석부·일정·발표자·네비게이터 등)에 이름·직군·도시가 표시됩니다.
       </p>
     </>
   );
@@ -357,7 +357,7 @@ function DiscordTransferBody() {
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>공개 범위</th>
               <td className='p-3 text-fg'>
                 설정된 서버 별명(이름/직군/도시)은 <strong>스터디클럽 디스코드 서버 참여 회원</strong>과{' '}
-                <strong>참여 중인 스터디 화면(출석부·일정·발표자·네비게이터 등, 같은 스터디 참여자)</strong>에 표시됩니다.
+                <strong>참여 중이거나 완주한 스터디 화면(출석부·일정·발표자·네비게이터 등, 같은 스터디 참여자)</strong>에 표시됩니다.
               </td>
             </tr>
             <tr>
@@ -385,5 +385,29 @@ function DiscordTransferBody() {
         </table>
       </div>
     </>
+  );
+}
+
+/** 보충 입력 전 읽기 전용으로 열린 내 스터디룸·일정 화면 상단의 짧은 안내 줄. */
+export function ProfileBackfillBanner({ locale, next }: { locale: Locale; next: string }) {
+  const ko = locale === 'ko';
+  return (
+    <div
+      role='note'
+      className='mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-surface-1 px-4 py-2.5 type-body-sm text-fg-secondary'
+    >
+      <p className='break-keep'>
+        {ko
+          ? '이름·직군·지역을 입력하면 출석·발표 신청·일정 편집·캘린더 연동까지 이용할 수 있어요.'
+          : 'Add your name, role, and location to unlock attendance, presenter sign-ups, editing, and calendar sync.'}
+      </p>
+      <Link
+        href={`/proto/core/${locale}/onboarding?scenario=backfill&next=${encodeURIComponent(next)}`}
+        className='inline-flex shrink-0 items-center gap-1 type-label-md font-semibold text-brand underline-offset-4 hover:underline'
+      >
+        {ko ? '프로필 완성하기' : 'Complete profile'}
+        <ArrowRight size={14} aria-hidden='true' />
+      </Link>
+    </div>
   );
 }
