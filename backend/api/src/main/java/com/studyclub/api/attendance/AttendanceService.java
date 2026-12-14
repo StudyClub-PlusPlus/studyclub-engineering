@@ -163,7 +163,8 @@ public class AttendanceService {
 
         // 클럽 기수 여부 — rosterAnswers · 회차 date 를 붙이기 위해 판정
         boolean isClub = studyRepository.isClub(study.getId());
-        // 클럽 기수의 시작 전 날(시작이 12/15 면 12/1~14)은 회색 칸이고 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다 회차」)
+        // 클럽 기수의 시작 전 날(시작이 12/15 면 12/1~14)은 입력을 막는 칸이고 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
         Instant cohortStartAt = isClub ? study.getStartAt() : null;
         List<StudyMeeting> rateMeetings =
                 allMeetings.stream().filter(m -> !m.isBeforeCohortStart(cohortStartAt)).toList();

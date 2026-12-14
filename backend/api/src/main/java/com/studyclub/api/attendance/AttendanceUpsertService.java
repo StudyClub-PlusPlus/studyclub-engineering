@@ -218,7 +218,7 @@ public class AttendanceUpsertService {
                         ErrorCode.INVALID_INPUT, "기수가 시작하기 전에는 출석을 저장할 수 없습니다.");
             }
 
-            // 시작 전 날(회색 칸)은 입력하는 곳이 아니다. 지우기(null)는 받는다 — 예전에 들어간 값을 치울 수 있게
+            // 시작 전 날은 입력하는 곳이 아니다. 지우기(null)는 받는다 — 예전에 들어간 값을 치울 수 있게
             if (status != null && meeting.isBeforeCohortStart(cohortStartAt)) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "기수 시작 전 날에는 출석을 저장할 수 없습니다.");
             }
