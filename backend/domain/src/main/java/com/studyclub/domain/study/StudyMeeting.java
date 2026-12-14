@@ -116,8 +116,8 @@ public class StudyMeeting extends BaseEntity {
     }
 
     /**
-     * 클럽 기수의 시작 전 날 회차인지 — 기수 시작을 KST 로 본 날보다 앞선 날. 시작이 12/15 면 12/1~14. 출석률 · 회차 수에서 빼고, 출석 저장은
-     * 400. 시작이 없으면 false. 클럽 기수에만 쓴다 — 스터디 회차에는 이 개념이 없다.
+     * 클럽 기수의 시작 전 날 회차인지 — 기수 시작을 KST 로 본 날보다 앞선 날. 시작이 12/15 면 12/1~14. 출석률에서 빼고, 출석 저장은 400, 출석
+     * 판에서는 회색 칸이다. 시작이 없으면 false. 클럽 기수에만 쓴다 — 스터디 회차에는 이 개념이 없다.
      */
     public boolean isBeforeCohortStart(Instant cohortStartAt) {
         if (cohortStartAt == null) {
