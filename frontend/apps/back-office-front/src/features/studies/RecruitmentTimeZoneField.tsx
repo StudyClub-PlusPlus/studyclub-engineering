@@ -46,7 +46,7 @@ export function RecruitmentTimeZoneField({
           [
             ['unset', '미정'],
             ['all', '동시'],
-            ['selected', '특정 시간대 선택'],
+            ['selected', '특정 시간대'],
           ] as const
         ).map(([mode, label]) => (
           <FilterChip

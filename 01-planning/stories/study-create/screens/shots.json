@@ -3,14 +3,24 @@
     {
       "story": "study-create",
       "name": "register-top",
-      "title": "등록 창: 지난 스터디 불러오기, 종류 Segmented Control",
+      "title": "등록 창: 종료 스터디 재활용, 스터디 종류",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop"
     },
     {
       "story": "study-create",
+      "name": "register-help",
+      "title": "설명은 「?」 안에: 스터디 종류",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "스터디 종류 설명"
+      ]
+    },
+    {
+      "story": "study-create",
       "name": "register-middle",
-      "title": "폼 순서: 진행 일정, 킥오프 일시·시각, 정원, 날짜",
+      "title": "폼 순서: 진행 일정, 킥오프 일자·시각, 정원, 날짜",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop",
       "scrollTo": "[data-anno=\"6\"]"
@@ -35,7 +45,7 @@
       "fill": {
         "제목*": "알고리즘 함께 풀기",
         "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
-        "킥오프 일시*": "2027-01-05",
+        "킥오프 일자*": "2027-01-05",
         "킥오프 시각*": "20:00",
         "모집 마감일*": "2026-12-31",
         "진행 시작일": "2027-01-04"
@@ -57,7 +67,7 @@
       "fill": {
         "제목*": "알고리즘 함께 풀기",
         "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
-        "킥오프 일시*": "2027-01-05",
+        "킥오프 일자*": "2027-01-05",
         "킥오프 시각*": "20:00",
         "모집 마감일*": "2026-12-31"
       },

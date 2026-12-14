@@ -252,7 +252,7 @@ describe('스터디 수정·삭제 API 연결', () => {
       recruitmentTimeZoneLabel: '미국 · LA',
     };
     const user = await open();
-    expect(screen.getByRole('radio', { name: '특정 시간대 선택' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '특정 시간대' })).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('radio', { name: '동시' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
     await screen.findByText('저장되었습니다.');

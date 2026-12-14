@@ -30,7 +30,7 @@
 
 | 상황 | Do ✅ | Don't ❌ |
 |---|---|---|
-| 안내 문구 | "이번 주 세션은 목요일 저녁 8시예요" | "세션 일정 정보를 확인하시기 바랍니다" |
+| 라벨·설명 | "모집 마감일" + 필요하면 「?」 도움말 | 칸 아래에 늘 펼친 문장형 안내 |
 | 버튼/CTA | "스터디 신청하기", "출석 체크" | "제출", "확인" |
 | 빈 상태 | "아직 신청한 스터디가 없어요. 둘러볼까요?" | "데이터가 없습니다" |
 | 오류 | "정원이 방금 찼어요. 대기자로 신청할 수 있어요" | "Error: 요청 실패" |
@@ -441,6 +441,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 선택된 control: border `--color-border-strong`. 포커스: border-interactive + `--shadow-focus-ring`. 에러: border danger-fg + error 링 + helper danger-fg.
 - disabled: disabled-bg / disabled-fg.
 - 라벨 type-label-lg ink · helper type-label-sm text-muted · 입력값 type-body-md(Console은 type-body-sm) · 필수표시 danger-fg `*`.
+- 설명(`help`): 라벨 바로 오른쪽 4px 에 「?」(Help Popover, 9-8). helper 는 오류 · 상태처럼 늘 보여야 하는 것에만 쓴다.
 - 앞 아이콘(`leadingIcon`): 검색 돋보기 등 장식 아이콘을 왼쪽 12px 에 두고 입력값은 pl 36px 에서 시작. 색 text-placeholder, aria-hidden.
 - 뒤 단추(`trailing`): 달력 · 시계 열기처럼 누르는 IconButton xs 를 칸 오른쪽 6px 에 둔다. 입력값은 pr 36px 에서 멈춘다.
 - Console 툴바(검색·필터)는 `size="sm"`(h32, type-body-sm). 값을 고른 필터 Select 는 border-brand + font-semibold 로 「걸려 있음」을 보인다(전체일 때는 border-strong · text-secondary).

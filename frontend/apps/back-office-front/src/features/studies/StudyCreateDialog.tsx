@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Modal, Select, toast } from '@studyclub/ui';
+import { Button, HelpPopover, Modal, Select, toast } from '@studyclub/ui';
 
 import { copySources, studyDetail } from './repository';
 import {
@@ -255,29 +255,42 @@ export function StudyCreateDialog({
         {pending && <p>선택을 바꾸면 작성한 내용이 바뀝니다.</p>}
         <div hidden={pending !== null} inert={pending !== null}>
           {canChooseSource && (
-            <div className='mb-4 flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-3'>
-              <Select
-                label='지난 스터디 불러오기'
-                helper='끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다'
-                value={form.sourceStudyId ?? ''}
-                disabled={busy}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  confirmReplace(() => void selectSource(id));
-                }}
-              >
-                <option value=''>선택 안 함 (새로 작성)</option>
-                {form.sourceStudyId !== undefined && !sources.some((item) => item.studyId === form.sourceStudyId) && (
-                  <option value={form.sourceStudyId}>
-                    {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
-                  </option>
-                )}
-                {sources.map((item) => (
-                  <option key={item.studyId} value={item.studyId}>
-                    {item.title} · #{item.studyId}
-                  </option>
-                ))}
-              </Select>
+            <div className='mb-4 flex flex-col gap-2'>
+              <div className='flex items-center gap-3'>
+                <span className='flex shrink-0 items-center gap-1'>
+                  <label htmlFor='sourceStudy' className='type-label-lg text-neutral-800'>
+                    종료 스터디 재활용
+                  </label>
+                  <HelpPopover label='종료 스터디 재활용 설명'>
+                    끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.
+                  </HelpPopover>
+                </span>
+                <div className='min-w-0 flex-1'>
+                  <Select
+                    id='sourceStudy'
+                    size='sm'
+                    value={form.sourceStudyId ?? ''}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      confirmReplace(() => void selectSource(id));
+                    }}
+                  >
+                    <option value=''>지난 스터디 선택하기</option>
+                    {form.sourceStudyId !== undefined &&
+                      !sources.some((item) => item.studyId === form.sourceStudyId) && (
+                        <option value={form.sourceStudyId}>
+                          {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
+                        </option>
+                      )}
+                    {sources.map((item) => (
+                      <option key={item.studyId} value={item.studyId}>
+                        {item.title} · #{item.studyId}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
               {(sourceError || sources.length < total) && (
                 <Button variant='secondary' disabled={busy} onClick={() => void loadMore()}>
                   {sourceError ? '원본 목록 다시 불러오기' : '원본 더 보기'}
