@@ -185,7 +185,7 @@ STUDY_ATTENDANCE {
 | study.id | Long | N | 스터디 ID | STUDY.ID |
 | study.title | String | N | 스터디 제목 | STUDY.TITLE |
 | study.participantCount | Int | N | 해당 그룹 참가자 수 | 계산: STUDY_PARTICIPANT count (그룹 스코프) |
-| study.totalMeetings | Int | N | 해당 그룹 회차 수. 킥오프는 세지 않는다 | 계산: STUDY_MEETING count (그룹 스코프) |
+| study.totalMeetings | Int | N | 해당 그룹 회차 수. 킥오프는 세지 않는다. 클럽 기수의 시작 전 날도 세지 않는다 — 출석률 분모와 같은 기준 (2026-12-13) | 계산: STUDY_MEETING count (그룹 스코프) |
 | study.avgAttendanceRate | Double | Y | 그룹 가중평균. 분모 0이면 null | 계산: 출석률 산식 참고 |
 | meetings[].id | Long | N | 미팅 ID. 킥오프가 있으면 맨 앞이 킥오프 회차다(조회 로직 4-1) | STUDY_MEETING.ID |
 | meetings[].scheduledAt | String | N | 예정 시각 (ISO 8601) | STUDY_MEETING.SCHEDULED_AT |
@@ -411,7 +411,7 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 | 400 | INVALID_INPUT | updates[].participantId가 스터디 소속 아님 |
 | 400 | INVALID_INPUT | updates[].status 허용값 외 |
 | 400 | INVALID_INPUT | updates[] 내 (meetingId, participantId) 중복 |
-| 400 | INVALID_INPUT | 클럽 기수 규칙 — 시작 전 날에 non-null 값(「기수 시작 전 날에는 출석을 저장할 수 없습니다.」) · 참여 중단 뒤의 회차 · 오늘 뒤 회차에 `EXCUSED` 외 값. `status: null` 은 시작 전 날에도 받는다 ([club-cohort](../club-cohort/spec.md) 「출석」) |
+| 400 | INVALID_INPUT | 클럽 기수 규칙 — 기수가 시작하기 전(지금 < `START_AT` 또는 `START_AT` 없음)에 non-null 값(「기수가 시작하기 전에는 출석을 저장할 수 없습니다.」) · 시작 전 날에 non-null 값(「기수 시작 전 날에는 출석을 저장할 수 없습니다.」) · 참여 중단 뒤의 회차 · 오늘 뒤 회차에 `EXCUSED` 외 값. `status: null` 은 시작 전 날에도 받는다 ([club-cohort](../club-cohort/spec.md) 「출석」) |
 
 ### 킥오프 출석 (2026-12-11)
 

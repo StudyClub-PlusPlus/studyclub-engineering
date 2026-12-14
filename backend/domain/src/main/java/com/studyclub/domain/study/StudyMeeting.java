@@ -94,7 +94,7 @@ public class StudyMeeting extends BaseEntity {
         if (cohortStartAt == null) {
             return List.of();
         }
-        YearMonth month = YearMonth.from(cohortStartAt.atZone(MeetingSchedule.DEFAULT_ZONE));
+        YearMonth month = clubMonthOf(cohortStartAt);
         List<StudyMeeting> meetings = new ArrayList<>(month.lengthOfMonth());
         for (LocalDate day = month.atDay(1);
                 !day.isAfter(month.atEndOfMonth());
@@ -106,6 +106,13 @@ public class StudyMeeting extends BaseEntity {
                             null));
         }
         return meetings;
+    }
+
+    /** 클럽 기수의 달 — 기수 시작을 KST 로 본 달. 시작이 없으면 null. 날마다 회차는 이 달의 1일~말일이다. */
+    public static YearMonth clubMonthOf(Instant cohortStartAt) {
+        return cohortStartAt == null
+                ? null
+                : YearMonth.from(cohortStartAt.atZone(MeetingSchedule.DEFAULT_ZONE));
     }
 
     /**
