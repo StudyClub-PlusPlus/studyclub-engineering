@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Modal, Select, toast } from '@studyclub/ui';
+import { Button, HelpPopover, Modal, Select, toast } from '@studyclub/ui';
 
 import { copySources, studyDetail } from './repository';
 import {
@@ -16,6 +16,7 @@ import {
 import { useCreateStudy } from '@/features/studies/queries';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import { ApiError } from '@/lib/http';
+import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
  * 스터디 등록 팝업.
@@ -48,6 +49,7 @@ export function StudyCreateDialog({
   } = useStudyForm(initial, EMPTY_FORM);
   const [failure, setFailure] = useState<string | { thumbnailChanged: string } | null>(null);
   const router = useRouter();
+  const zone = useDisplayTimeZone();
   const [sources, setSources] = useState<Awaited<ReturnType<typeof copySources>>['items']>([]);
   const [total, setTotal] = useState(0);
   const [sourceLoading, setSourceLoading] = useState(false);
@@ -187,10 +189,10 @@ export function StudyCreateDialog({
 
     setFailure(null);
     try {
-      const id = await create.mutateAsync(formToCreatePayload(form));
+      const id = await create.mutateAsync(formToCreatePayload(form, zone));
       onClose();
-      toast.success('미공개로 등록되었습니다');
-      if (id) router.push(`/studies/${id}`);
+      toast.success('등록되었습니다');
+      if (id) router.push(`/studies/${id}?tab=form`);
       else {
         router.push('/studies');
         onConfirmed?.();
@@ -240,7 +242,7 @@ export function StudyCreateDialog({
             </>
           ) : (
             <Button onClick={handleSubmit} loading={saving} disabled={busy}>
-              미공개로 등록
+              등록
             </Button>
           )
         }
@@ -248,34 +250,48 @@ export function StudyCreateDialog({
         {pending && <p>선택을 바꾸면 작성한 내용이 바뀝니다.</p>}
         <div hidden={pending !== null} inert={pending !== null}>
           {canChooseSource && (
-            <>
-              <Select
-                aria-label='지난 스터디 불러오기'
-                value={form.sourceStudyId ?? ''}
-                disabled={busy}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  confirmReplace(() => void selectSource(id));
-                }}
-              >
-                <option value=''>지난 스터디 불러오기 (선택)</option>
-                {form.sourceStudyId !== undefined && !sources.some((item) => item.studyId === form.sourceStudyId) && (
-                  <option value={form.sourceStudyId}>
-                    {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
-                  </option>
-                )}
-                {sources.map((item) => (
-                  <option key={item.studyId} value={item.studyId}>
-                    {item.title} · #{item.studyId}
-                  </option>
-                ))}
-              </Select>
+            <div className='mb-4 flex flex-col gap-2'>
+              <div className='flex items-center gap-3'>
+                <span className='flex shrink-0 items-center gap-1'>
+                  <label htmlFor='sourceStudy' className='type-label-lg text-neutral-800'>
+                    종료 스터디 재활용
+                  </label>
+                  <HelpPopover label='종료 스터디 재활용 설명'>
+                    끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.
+                  </HelpPopover>
+                </span>
+                <div className='min-w-0 flex-1'>
+                  <Select
+                    id='sourceStudy'
+                    size='sm'
+                    value={form.sourceStudyId ?? ''}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      confirmReplace(() => void selectSource(id));
+                    }}
+                  >
+                    <option value=''>지난 스터디 선택하기</option>
+                    {form.sourceStudyId !== undefined &&
+                      !sources.some((item) => item.studyId === form.sourceStudyId) && (
+                        <option value={form.sourceStudyId}>
+                          {form.sourceTitle ?? initial.title} · #{form.sourceStudyId}
+                        </option>
+                      )}
+                    {sources.map((item) => (
+                      <option key={item.studyId} value={item.studyId}>
+                        {item.title} · #{item.studyId}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
               {(sourceError || sources.length < total) && (
                 <Button variant='secondary' disabled={busy} onClick={() => void loadMore()}>
                   {sourceError ? '원본 목록 다시 불러오기' : '원본 더 보기'}
                 </Button>
               )}
-            </>
+            </div>
           )}
           {failure && (
             <div role='alert' className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>

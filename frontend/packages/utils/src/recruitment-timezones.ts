@@ -40,7 +40,7 @@ export function recruitmentLocationLabel(zone: string, locale: Locale): string {
 
 export function recruitmentZoneLabel(study: Study, locale: Locale): string {
   const value = recruitmentTimeZones(study);
-  if (value.mode === 'all') return locale === 'ko' ? '모든 시간대에서 모집' : 'Open to all time zones';
+  if (value.mode === 'all') return locale === 'ko' ? '동시' : 'Open to all time zones';
   if (value.mode === 'unset' || !value.zones.length) return locale === 'ko' ? '미정' : 'TBD';
   return memberTimeZones('', locale, value.zones)
     .map((zone) => recruitmentLocationLabel(zone, locale))

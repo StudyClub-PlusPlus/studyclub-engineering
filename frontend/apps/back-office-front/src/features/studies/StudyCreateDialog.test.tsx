@@ -81,20 +81,21 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
           deadline: '2030-12-01',
           endAt: '2030-12-31',
           kickoffAt: '2030-12-05',
+          kickoffTime: '09:00',
         }}
       />
     </QueryClientProvider>,
   );
 
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
-  await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92'));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92?tab=form'));
   expect(onClose).toHaveBeenCalledOnce();
   const request = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
     sourceStudyId: 22,
     keepSourceThumbnail: false,
     endAt: '2030-12-31',
-    kickoffAt: '2030-12-05T00:00:00Z',
+    kickoffAt: '2030-12-05T00:00:00.000Z',
   });
 });
 
@@ -106,6 +107,7 @@ const copiedForm = {
   category: 'AI_ML',
   deadline: '2030-12-01',
   kickoffAt: '2030-12-05',
+  kickoffTime: '09:00',
 };
 
 function renderCopyDialog() {
@@ -121,14 +123,14 @@ function renderCopyDialog() {
 it('덮어쓰기 확인에서 Esc를 누르면 등록 입력을 유지한다', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ items: [], total: 0 }));
   const onClose = renderCopyDialog();
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: '지난 스터디 불러오기' }), '');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: '종료 스터디 재활용' }), '');
   expect(screen.getByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).toBeInTheDocument();
 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(screen.queryByRole('textbox', { name: '제목' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
-  expect(screen.getByRole('combobox', { name: '지난 스터디 불러오기' })).toHaveFocus();
+  expect(screen.getByRole('combobox', { name: '종료 스터디 재활용' })).toHaveFocus();
 
   expect(screen.queryByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
@@ -150,7 +152,7 @@ it.each([
       : Response.json({ items: [], total: 0 }),
   );
   const onClose = renderCopyDialog();
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
   expect(await screen.findByText(notice)).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
   expect(onClose).not.toHaveBeenCalled();
@@ -195,11 +197,11 @@ it.each(['원본 해제', '종류 전환'])('%s를 확정하면 이전 복제 �
       : Response.json({ items: [], total: 0 }),
   );
   renderCopyDialog();
-  await userEvent.click(screen.getByRole('button', { name: '미공개로 등록' }));
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
   const notice = '원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.';
   expect(await screen.findByText(notice)).toBeVisible();
   if (action === '원본 해제') {
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '지난 스터디 불러오기' }), '');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '종료 스터디 재활용' }), '');
   } else {
     await userEvent.click(screen.getByRole('radio', { name: '클럽' }));
   }

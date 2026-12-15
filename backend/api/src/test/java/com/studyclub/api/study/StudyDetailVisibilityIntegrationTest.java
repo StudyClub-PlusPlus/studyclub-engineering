@@ -211,7 +211,9 @@ class StudyDetailVisibilityIntegrationTest {
                         "category",
                         "DATA",
                         "studyKind",
-                        "CLUB");
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);

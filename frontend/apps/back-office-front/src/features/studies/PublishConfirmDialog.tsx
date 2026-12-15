@@ -6,10 +6,11 @@ import { Button, Modal } from '@studyclub/ui';
 
 import { usePublishStudy } from '@/features/studies/queries';
 
-export type PublishTarget = { studyId: number; title: string; next: boolean };
+export type PublishTarget = { studyId: number; title: string; next: boolean; afterFormSave?: boolean };
 
 /**
- * 공개 · 비공개 전환 확인 팝업 (captain-publish-study 4). 목록 「스터디 공개」 칸과 상세 머리 스위치가 같이 쓴다.
+ * 공개 · 비공개 전환 확인 팝업 (captain-publish-study 4). 목록 「스터디 공개」 칸과 상세 머리 단추가 같이 쓴다.
+ * 신청 폼을 처음 저장한 직후에는 같은 팝업이 공개를 권한다(`afterFormSave`).
  * 누르면 바로 바뀌지 않는다 — 공개는 모집 시작이라 실수로 눌러도 사이트에 나간다.
  * 성공하면 목록(서버 컴포넌트)을 다시 받고, 상세 캐시는 `usePublishStudy` 가 무효화한다.
  */
@@ -42,12 +43,12 @@ export function PublishConfirmDialog({ target, onClose }: { target: PublishTarge
     <Modal
       open={target !== null}
       onClose={close}
-      title={target?.next ? '스터디 공개' : '스터디 비공개'}
+      title={target?.next ? '사이트 공개' : '사이트 비공개'}
       footer={
         <>
           {/* 결정을 묻는 모달 — 안전한 쪽이 기본 포커스를 받는다. Enter 로 실행되면 안 된다 (POL-0008) */}
           <Button variant='secondary' data-autofocus disabled={mutation.isPending} onClick={close}>
-            취소
+            {target?.afterFormSave ? '닫기' : '취소'}
           </Button>
           <Button loading={mutation.isPending} onClick={apply}>
             {target?.next ? '공개' : '비공개로 전환'}
@@ -57,7 +58,9 @@ export function PublishConfirmDialog({ target, onClose }: { target: PublishTarge
     >
       <div className='py-6 text-center'>
         <p className='type-label-lg text-fg'>
-          ‘{target?.title}’ {target?.next ? '스터디를 공개하시겠습니까?' : '스터디를 비공개로 전환하시겠습니까?'}
+          {target?.afterFormSave
+            ? '신청 폼이 저장되었습니다. 지금 공개할까요?'
+            : `‘${target?.title}’ ${target?.next ? '스터디를 공개하시겠습니까?' : '스터디를 비공개로 전환하시겠습니까?'}`}
         </p>
         <p className='mt-1.5 type-body-sm text-fg-muted'>
           {target?.next

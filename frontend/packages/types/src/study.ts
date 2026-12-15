@@ -83,6 +83,9 @@ export type Study = {
   discord_url?: string;
   driveUrl?: string;
   startAt?: string;
+  endAt?: string;
+  /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분에만 있다. */
+  kickoffAt?: string;
   recruit_url?: string;
   order?: number;
   year?: string;

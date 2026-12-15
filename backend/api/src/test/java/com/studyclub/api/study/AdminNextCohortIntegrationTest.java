@@ -372,6 +372,7 @@ class AdminNextCohortIntegrationTest {
                                 "oneLineSummary", "소개",
                                 "category", "DATA",
                                 "studyKind", "CLUB",
+                                "startAt", YearMonth.now(KST).atDay(1).toString(),
                                 "driveUrl", "https://drive.example.test/club"));
         jdbcTemplate.update(
                 "UPDATE STUDY SET APPLICATION_FORM = CAST(? AS JSON) WHERE ID = ?", FORM, studyId);
