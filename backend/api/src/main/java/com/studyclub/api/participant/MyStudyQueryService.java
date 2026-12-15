@@ -91,7 +91,7 @@ public class MyStudyQueryService {
         List<MyStudy> items = new ArrayList<>();
         for (StudyParticipant participant : participants) {
             Study study = studyById.get(participant.getStudyId());
-            if (study == null) {
+            if (study == null || !study.isPubliclyVisible()) {
                 continue;
             }
             List<StudyMeeting> meetings =
