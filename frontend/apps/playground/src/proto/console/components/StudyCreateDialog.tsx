@@ -86,7 +86,7 @@ export function StudyCreateDialog({
       if (study) saveRecruitmentZones(study.id, form.recruitmentTimeZones);
       close();
       toast.success(editing ? '저장되었습니다' : '등록되었습니다');
-      if (draft) router.push(`/proto/console/studies/${draft.study_id}`);
+      if (draft) router.push(`/proto/console/studies/${draft.study_id}?tab=form`);
     } catch (error) {
       if (error instanceof RangeError) {
         setErrors({ deadline: error.message });

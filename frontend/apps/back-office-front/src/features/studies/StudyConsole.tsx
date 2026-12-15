@@ -11,6 +11,7 @@ import { ArrowLeft } from 'lucide-react';
 
 import { CopyStudyButton } from './CopyStudyButton';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
+import { useApplicationForm } from '@/features/application-form/queries';
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
 import { useStudyAttendanceRate } from '@/features/attendance/api';
 import { AttendanceTab } from '@/features/attendance/AttendanceTab';
@@ -91,9 +92,14 @@ export function StudyConsole({
   const guardEntry = useRef(false);
   /** 새로고침 · 창 닫기 · 페이지 밖 이동 때 브라우저가 물을까. 「나가기」를 고르면 바로 끈다 — 두 번 묻지 않게. */
   const unloadGuard = useRef(false);
+  // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 서버가 공개를 막는다
+  const formQuery = useApplicationForm(detail.id);
+  const formMissing = tab === 'form' && detail.status === 'DRAFT' && formQuery.data?.questions.length === 0;
+  /** 나가기 전에 물어야 하는가. */
+  const blocking = dirty || formMissing;
   useEffect(() => {
-    unloadGuard.current = dirty;
-  }, [dirty]);
+    unloadGuard.current = blocking;
+  }, [blocking]);
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
       if (!unloadGuard.current) return;
@@ -106,7 +112,7 @@ export function StudyConsole({
 
   /** 저장하지 않은 고침이 있으면 확인 창을 띄우고, 없으면 바로 간다. */
   function guard(go: () => void) {
-    if (!dirty) {
+    if (!blocking) {
       go();
       return;
     }
@@ -118,6 +124,8 @@ export function StudyConsole({
     const go = pendingLeave.current;
     pendingLeave.current = null;
     unloadGuard.current = false;
+    // 뒤로가기용 기록 칸은 이동이 갈아 끼우게 둔다 — 여기서 걷으면 탭 이동이 되돌아간다
+    guardEntry.current = false;
     setLeaving(false);
     setDirty(false);
     go?.();
@@ -125,7 +133,7 @@ export function StudyConsole({
 
   // 옆 메뉴 · 목록 링크도 같은 확인을 거친다. 새 창 · 수정키 클릭은 그대로 둔다
   useEffect(() => {
-    if (!dirty) return;
+    if (!blocking) return;
     function onClick(e: MouseEvent) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       const el = (e.target as Element | null)?.closest?.('a[href]');
@@ -153,13 +161,13 @@ export function StudyConsole({
     }
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [dirty, router]);
+  }, [blocking, router]);
 
   // 브라우저 뒤로가기도 같은 확인을 거친다. 저장 전 고침이 생기면 같은 주소의 기록 칸을 하나 더 쌓아 두고,
   // 뒤로가기가 그 칸을 지우면(화면은 그대로) 묻는다. Next 라우터가 읽는 history.state 를 그대로 복사해야
   // 라우터가 낯선 기록으로 보고 새로고침하지 않는다.
   useEffect(() => {
-    if (!dirty || leaving) return;
+    if (!blocking || leaving) return;
     if (!guardEntry.current) {
       window.history.pushState(window.history.state, '', window.location.href);
       guardEntry.current = true;
@@ -171,14 +179,14 @@ export function StudyConsole({
     }
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [dirty, leaving]);
+  }, [blocking, leaving]);
 
   // 저장하거나 고침을 버려 깨끗해졌으면 쌓아 둔 기록 칸을 걷는다 — 남겨 두면 뒤로가기를 두 번 눌러야 나간다
   useEffect(() => {
-    if (dirty || !guardEntry.current) return;
+    if (blocking || !guardEntry.current) return;
     guardEntry.current = false;
     window.history.back();
-  }, [dirty]);
+  }, [blocking]);
 
   const participantQuery = useParticipants(detail.id, tab === 'crew');
   const participantCount = participantQuery.data?.participantCount;
@@ -357,17 +365,21 @@ export function StudyConsole({
       <Modal
         open={leaving}
         onClose={() => setLeaving(false)}
-        title='저장하지 않은 변경이 있습니다'
+        title={formMissing ? '신청 폼이 아직 없습니다' : '저장하지 않은 변경이 있습니다'}
         footer={
           <>
             <Button variant='secondary' onClick={confirmLeave}>
-              저장하지 않고 나가기
+              {formMissing ? '나가기' : '저장하지 않고 나가기'}
             </Button>
-            <Button onClick={() => setLeaving(false)}>이 화면에 머물기</Button>
+            <Button onClick={() => setLeaving(false)}>{formMissing ? '신청 폼 작성하기' : '이 화면에 머물기'}</Button>
           </>
         }
       >
-        <p className='type-body-sm text-fg-secondary'>{LEAVE_COPY[tab as TabKey] ?? LEAVE_COPY.schedule}</p>
+        <p className='type-body-sm text-fg-secondary'>
+          {formMissing
+            ? '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.'
+            : (LEAVE_COPY[tab as TabKey] ?? LEAVE_COPY.schedule)}
+        </p>
       </Modal>
     </div>
   );

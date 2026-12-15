@@ -81,11 +81,12 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 /** 저장하지 않은 고침을 들고 있을 수 있는 탭. */
-type DirtyTab = 'crew' | 'schedule' | 'attendance';
+type DirtyTab = 'crew' | 'schedule' | 'attendance' | 'form';
 
 type LeaveIntent = { kind: 'tab'; tab: TabKey } | { kind: 'href'; href: string } | { kind: 'class'; id: string };
 
 const LEAVE_COPY: Record<DirtyTab, string> = {
+  form: '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.',
   crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장해 주세요.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다. 나가기 전에 저장해 주세요.',
   attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
@@ -182,15 +183,6 @@ export function StudyConsole({
   const [reuseOpen, setReuseOpen] = useState(false);
   /** 출석 탭의 「회차 추가」로 넘어왔으면 일정 탭에서 회차 추가 창을 바로 연다. */
   const [addOnOpen, setAddOnOpen] = useState(false);
-  // 저장 전 고침은 보고 있는 탭에만 있다 — 탭을 옮기거나 반을 바꾸면 사라진다.
-  const dirtyTab: DirtyTab | null =
-    tab === 'crew' && crewDirty
-      ? 'crew'
-      : tab === 'schedule' && scheduleDirty
-        ? 'schedule'
-        : tab === 'attendance' && Object.values(dirtyBooks).some(Boolean)
-          ? 'attendance'
-          : null;
 
   // 스토리 칩을 고르면 그 Story 의 요소가 **보이는 탭**으로 옮겨 준다.
   // 「참석자 목록」을 골랐는데 정보 탭이 떠 있으면 명단 번호가 화면에 없어 대조할 수가 없다.
@@ -265,6 +257,28 @@ export function StudyConsole({
   const [publishConfirm, setPublishConfirm] = useState<boolean | null>(null);
   // 아직 켜지 않은 스터디는 사이트에 없다 — 헤더에서 그 사실을 알린다.
   const draft = !published;
+  // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 모집을 시작할 수 없다
+  const formMissing = tab === 'form' && draft && !study.applicationForm?.some((q) => q.id !== 'discord');
+  // 저장 전 고침은 보고 있는 탭에만 있다 — 탭을 옮기거나 반을 바꾸면 사라진다.
+  const dirtyTab: DirtyTab | null =
+    tab === 'crew' && crewDirty
+      ? 'crew'
+      : tab === 'schedule' && scheduleDirty
+        ? 'schedule'
+        : tab === 'attendance' && Object.values(dirtyBooks).some(Boolean)
+          ? 'attendance'
+          : formMissing
+            ? 'form'
+            : null;
+  useEffect(() => {
+    if (!formMissing) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [formMissing]);
   const reasonId = useId();
   const publishBlocked = published
     ? lifecycleState(study) !== 'OPEN' && lifecycleState(study) !== 'DRAFT'
@@ -870,13 +884,13 @@ export function StudyConsole({
       <Modal
         open={leave !== null}
         onClose={() => setLeave(null)}
-        title='저장하지 않은 변경이 있습니다'
+        title={dirtyTab === 'form' ? '신청 폼이 아직 없습니다' : '저장하지 않은 변경이 있습니다'}
         footer={
           <>
             <Button variant='secondary' onClick={confirmLeave}>
-              저장하지 않고 나가기
+              {dirtyTab === 'form' ? '나가기' : '저장하지 않고 나가기'}
             </Button>
-            <Button onClick={() => setLeave(null)}>이 화면에 머물기</Button>
+            <Button onClick={() => setLeave(null)}>{dirtyTab === 'form' ? '신청 폼 작성하기' : '이 화면에 머물기'}</Button>
           </>
         }
       >

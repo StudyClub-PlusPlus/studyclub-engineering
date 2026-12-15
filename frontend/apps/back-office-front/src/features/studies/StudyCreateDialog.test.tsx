@@ -88,7 +88,7 @@ it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세�
   );
 
   await userEvent.click(screen.getByRole('button', { name: '등록' }));
-  await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92'));
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/studies/92?tab=form'));
   expect(onClose).toHaveBeenCalledOnce();
   const request = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({

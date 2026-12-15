@@ -197,7 +197,7 @@ export function StudyCreateDialog({
       const id = await create.mutateAsync(formToCreatePayload(form, zone));
       onClose();
       toast.success('등록되었습니다');
-      if (id) router.push(`/studies/${id}`);
+      if (id) router.push(`/studies/${id}?tab=form`);
       else {
         router.push('/studies');
         onConfirmed?.();
