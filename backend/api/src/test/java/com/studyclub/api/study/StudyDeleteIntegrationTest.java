@@ -103,10 +103,16 @@ class StudyDeleteIntegrationTest {
     private Long createStudy(String title, String oneLineSummary, String category) {
         Map<String, Object> body =
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", oneLineSummary,
-                        "category", category,
-                        "studyKind", "CLUB");
+                        "title",
+                        title,
+                        "oneLineSummary",
+                        oneLineSummary,
+                        "category",
+                        category,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(tokenFor(ADMIN_ID));

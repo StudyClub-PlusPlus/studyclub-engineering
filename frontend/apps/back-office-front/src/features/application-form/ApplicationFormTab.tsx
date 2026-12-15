@@ -14,10 +14,13 @@ export function ApplicationFormTab({
   study,
   onSavingChange,
   onDirtyChange,
+  onRegistered,
 }: {
   study: ApiStudyDetail;
   onDirtyChange?: (dirty: boolean) => void;
   onSavingChange: (saving: boolean) => void;
+  /** 질문이 없던 폼에 처음으로 질문이 저장됐다. */
+  onRegistered?: () => void;
 }) {
   const query = useApplicationForm(study.id);
   const mutation = useSaveApplicationForm(study.id);
@@ -75,7 +78,9 @@ export function ApplicationFormTab({
       onDirtyChange={onDirtyChange}
       club={study.studyKind === 'CLUB'}
       onSave={async (values) => {
-        await mutation.mutateAsync(values);
+        const first = query.data.questions.length === 0;
+        const saved = await mutation.mutateAsync(values);
+        if (first && saved.questions.length > 0) onRegistered?.();
       }}
     />
   );

@@ -99,7 +99,7 @@ export function StudyInfoTab({
     setSaveError(null);
 
     update.mutate(
-      { patch: formToPayload(form, initial), thumbnailUrl: form.thumbnailUrl || null },
+      { patch: formToPayload(form, initial, displayTz), thumbnailUrl: form.thumbnailUrl || null },
       {
         onSuccess: () => {
           const query = queryClient.getQueryState([...studyKeys.detail(detail.id), displayTz]);

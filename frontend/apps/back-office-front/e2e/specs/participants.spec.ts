@@ -665,13 +665,13 @@ test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 
   const dialog = page.getByRole('dialog', { name: '스터디 복제' });
   const title = dialog.getByRole('textbox', { name: '제목', exact: true });
   await title.fill('새 모집 제목');
-  await expect(dialog.getByRole('combobox', { name: '지난 스터디 불러오기' }).locator('option:checked')).toHaveText(
+  await expect(dialog.getByRole('combobox', { name: '종료 스터디 재활용' }).locator('option:checked')).toHaveText(
     '백엔드 스터디 · #20',
   );
   await dialog.locator('#deadline').fill('2030-10-01');
   await dialog.locator('#kickoffAt').fill('2030-10-05');
   detail.thumbnailUrl = '/second.png';
-  const submit = dialog.getByRole('button', { name: '미공개로 등록' });
+  const submit = dialog.getByRole('button', { name: '등록', exact: true });
   await submit.click();
   await expect(dialog.getByText('원본 썸네일이 변경되었습니다.')).toBeVisible();
   await dialog.getByRole('button', { name: '원본 썸네일 다시 선택' }).click();
