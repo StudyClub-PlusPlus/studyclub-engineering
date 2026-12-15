@@ -1,4 +1,4 @@
-import { form, results, study } from './fixtures';
+import { cohortRoster, form, results, runningCohort, study } from './fixtures';
 import type { Recipe, ScreenStateDef, ScreenStep } from '../../types';
 
 const detailPath = '/api/admin/studies/20';
@@ -25,7 +25,10 @@ export const prdStudyStates: ScreenStateDef[] = [
   ]),
   state('study-detail--unpublished', 'BO-ST-003-V04', '미공개 상세 헤더', '/studies/20', '비공개: 사용자 사이트에 안 보임'),
   state('study-detail--closed', 'BO-ST-003-V03', '모집 마감 헤더', '/studies/20', '모집 마감', [{ path: detailPath, json: { ...study, status: 'OPEN', recruitStatus: 'RECRUIT_CLOSED' } }]),
-  state('study-detail--next-cohort', 'BO-ST-021-S01', '클럽 다음 기수 입력', '/studies/20', '다음 기수 만들기', [{ path: detailPath, json: { ...study, studyKind: 'CLUB' } }], [click('button:has-text("다음 기수 만들기")')]),
+  state('study-detail--next-cohort', 'BO-ST-021-S01', '클럽 다음 달 기수 만들기', '/studies/20', '이어서 참여', [
+    { path: detailPath, json: runningCohort },
+    { path: `${detailPath}/participants`, json: cohortRoster },
+  ], [click('button:has-text("다음 달 기수 만들기")')]),
   state('study-detail--publish-confirm', 'BO-ST-020-V04', '스터디 공개 확인', '/studies/20', '공개하시겠습니까?', [], [click('[role="switch"]')]),
   state('study-detail--unpublish-confirm', 'BO-ST-020-V05', '스터디 비공개 확인', '/studies/20', '비공개로 전환하시겠습니까?', [{ path: detailPath, json: { ...study, status: 'OPEN', recruitStatus: 'RECRUITING' } }], [click('[role="switch"]')]),
   state('study-detail--publish-blocked', 'BO-ST-020-V03', '신청 폼 없어 공개 불가', '/studies/20', '신청 폼을 먼저', [{ path: formPath, json: { ...form, questions: [] } }]),

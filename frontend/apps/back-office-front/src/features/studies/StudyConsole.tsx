@@ -249,7 +249,7 @@ export function StudyConsole({
                 }}
               />
             )}
-            {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
+            <NextCohortButton detail={detail} onGoAttendance={() => guard(() => setTab('attendance'))} />
             {/* 스터디 상태와 모집 상태는 따로 본다 — 진행 중에도 모집중일 수 있다 (POL-0002) */}
             <Badge tone={STAGE_TONE[stage]} dot className='px-2.5 py-1 font-semibold'>
               {STAGE_LABEL[stage]}

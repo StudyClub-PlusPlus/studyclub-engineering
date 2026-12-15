@@ -11,7 +11,6 @@ import {
   copyStudyForm,
   formToCreatePayload,
   serverErrorToField,
-  type FormMode,
   type StudyFormValues,
 } from '@/features/studies/form-schema';
 import { useCreateStudy } from '@/features/studies/queries';
@@ -22,24 +21,21 @@ import { ApiError } from '@/lib/http';
  * 스터디 등록 팝업.
  *
  * 폼 본체는 `StudyForm` 이며 **정보 탭이 같은 것을 쓴다.** 등록과 수정에서 보이는 칸이 달라지면
- * 운영자가 화면마다 다른 것을 외워야 한다. 다른 점은 프로그램 칸뿐이다 — 등록에서만 고를 수 있어
- * `mode` 로 가른다.
+ * 운영자가 화면마다 다른 것을 외워야 한다. 다른 점은 프로그램 칸뿐이다 — 종류는 등록에서만 고른다.
+ * 등록은 늘 새 프로그램이다. 클럽의 다음 기수는 상세의 「다음 달 기수 만들기」가 만든다 (POL-0012).
  */
 export function StudyCreateDialog({
   open,
   onClose,
   onConfirmed,
   initial = EMPTY_FORM,
-  mode = 'create',
   title = '스터디 등록',
 }: {
   open: boolean;
   onClose: () => void;
   onConfirmed?: () => void;
-  /** 열 때 채워 둘 값 — 클럽의 「다음 기수 만들기」는 그 클럽 · 최신 기수 값으로 연다 */
+  /** 열 때 채워 둘 값 — 종료 스터디 복제는 원본 값으로 연다 */
   initial?: StudyFormValues;
-  /** next 면 프로그램 칸이 읽기 전용이다 */
-  mode?: Extract<FormMode, 'create' | 'next'>;
   title?: string;
 }) {
   const {
@@ -66,7 +62,7 @@ export function StudyCreateDialog({
       confirmationTrigger.current = null;
     }
   }, [pending]);
-  const canChooseSource = open && mode === 'create' && form.programMode === 'new' && form.kind === 'STUDY';
+  const canChooseSource = open && form.kind === 'STUDY';
   useEffect(() => {
     if (!canChooseSource) return;
     let active = true;
@@ -103,7 +99,7 @@ export function StudyCreateDialog({
   }
 
   function confirmReplace(action: () => void) {
-    const empty = JSON.stringify({ ...EMPTY_FORM, programMode: form.programMode, kind: form.kind });
+    const empty = JSON.stringify({ ...EMPTY_FORM, kind: form.kind });
     if (JSON.stringify(form) === empty) action();
     else {
       confirmationTrigger.current = document.activeElement as HTMLElement | null;
@@ -150,12 +146,11 @@ export function StudyCreateDialog({
   }
 
   function change(next: StudyFormValues) {
-    const switchMode =
-      next.programMode !== form.programMode || next.kind !== form.kind || next.programId !== form.programId;
+    const switchMode = next.kind !== form.kind;
     if (switchMode && form.sourceStudyId !== undefined) {
       confirmReplace(() => {
         setFailure(null);
-        reset({ ...EMPTY_FORM, programMode: next.programMode, kind: next.kind, programId: next.programId });
+        reset({ ...EMPTY_FORM, kind: next.kind });
       });
     } else {
       if (
@@ -302,7 +297,7 @@ export function StudyCreateDialog({
             </p>
           )}
           <fieldset disabled={busy} className='min-w-0'>
-            <StudyForm mode={mode} value={form} errors={errors} onChange={change} onUploadingChange={setUploading} />
+            <StudyForm value={form} errors={errors} onChange={change} onUploadingChange={setUploading} />
           </fieldset>
         </div>
       </Modal>

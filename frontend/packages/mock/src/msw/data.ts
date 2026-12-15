@@ -52,6 +52,8 @@ export type ApiStudyDetail = {
   /** 종료(ENDED)된 그 프로그램의 최신 기수만 true — 실제 API `StudyDetailResponse.canClose` */
   canClose: boolean;
   closeBlockedReason: 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED' | null;
+  /** 진행 중인 클럽 기수이고 다음 달 기수가 없을 때만 true — 실제 API `StudyDetailResponse.canCreateNextCohort` */
+  canCreateNextCohort: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
   /** 프로그램(시리즈) 이름. 별도 프로그램이 없는 예시 스터디는 자신의 제목을 사용한다. */
@@ -204,6 +206,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       canCopy: s.kind !== 'club' && ended,
       canClose: blocked === null,
       closeBlockedReason: blocked,
+      // mock 은 다음 달 기수를 따로 두지 않는다 — 진행 중인 클럽 기수면 늘 만들 수 있다
+      canCreateNextCohort: s.kind === 'club' && toPhase(s.status) === 'ONGOING',
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
