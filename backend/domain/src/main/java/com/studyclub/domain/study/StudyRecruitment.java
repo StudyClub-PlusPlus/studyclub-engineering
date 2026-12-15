@@ -1,5 +1,7 @@
 package com.studyclub.domain.study;
 
+import com.studyclub.common.error.BusinessException;
+import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -34,6 +36,8 @@ import org.hibernate.annotations.ColumnDefault;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class StudyRecruitment extends BaseEntity {
+
+    public static final String FIRST_TITLE = "1차 모집";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,6 +77,24 @@ public class StudyRecruitment extends BaseEntity {
     @OrderBy("id ASC")
     @BatchSize(size = 100)
     private List<StudyRecruitmentZone> zones = new ArrayList<>();
+
+    public static StudyRecruitment forNextClubCohort(
+            Long studyId, Instant recruitDeadlineAt, Integer capacity, int carriedCount) {
+        if (capacity != null && capacity < carriedCount) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    "capacity: 이어서 참여할 사람 수(" + carriedCount + "명) 이상이어야 합니다.");
+        }
+        StudyRecruitment recruitment =
+                StudyRecruitment.builder()
+                        .studyId(studyId)
+                        .title(FIRST_TITLE)
+                        .description("")
+                        .recruitDeadlineAt(recruitDeadlineAt)
+                        .build();
+        recruitment.updateCapacity(capacity);
+        return recruitment;
+    }
 
     public void updateDeadline(Instant recruitDeadlineAt) {
         this.recruitDeadlineAt = recruitDeadlineAt;

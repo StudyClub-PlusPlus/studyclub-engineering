@@ -63,6 +63,7 @@ public class AdminStudyController {
     private final DisplayTimeZoneResolver displayTimeZoneResolver;
     private final AdminStudyCloseService adminStudyCloseService;
     private final AdminStudyRecruitmentService adminStudyRecruitmentService;
+    private final AdminNextCohortService adminNextCohortService;
 
     public AdminStudyController(
             BackofficeStudyListService backofficeStudyListService,
@@ -70,13 +71,15 @@ public class AdminStudyController {
             StudyDiscordLinkService studyDiscordLinkService,
             DisplayTimeZoneResolver displayTimeZoneResolver,
             AdminStudyCloseService adminStudyCloseService,
-            AdminStudyRecruitmentService adminStudyRecruitmentService) {
+            AdminStudyRecruitmentService adminStudyRecruitmentService,
+            AdminNextCohortService adminNextCohortService) {
         this.backofficeStudyListService = backofficeStudyListService;
         this.studyService = studyService;
         this.studyDiscordLinkService = studyDiscordLinkService;
         this.displayTimeZoneResolver = displayTimeZoneResolver;
         this.adminStudyCloseService = adminStudyCloseService;
         this.adminStudyRecruitmentService = adminStudyRecruitmentService;
+        this.adminNextCohortService = adminNextCohortService;
     }
 
     @Operation(
@@ -265,5 +268,23 @@ public class AdminStudyController {
                 request,
                 displayTimeZone(displayTimeZone, authentication));
         return ResponseEntity.created(URI.create("/api/admin/studies/" + studyId)).build();
+    }
+
+    @Operation(
+            summary = "다음 달 기수 만들기",
+            description =
+                    "ADMIN만 호출 가능. 클럽 기수에서 다음 달 기수를 작성 중(DRAFT)으로 만들고, 이번 기수의 ACTIVE · COMPLETED"
+                            + " 참여자를 기본 반 크루로 이어서 참여시킨다 — 신청 답도 옮긴다. 정원은 이어서 참여할 사람 수 이상."
+                            + " 클럽 기수가 아니면 400, 다음 달 기수가 이미 있으면 409 (specs/club-cohort/spec.md).")
+    @PostMapping("/{studyId}/next-cohort")
+    public ResponseEntity<NextCohortResponse> createNextCohort(
+            @PathVariable Long studyId,
+            @Valid @RequestBody NextCohortRequest request,
+            Authentication authentication) {
+        NextCohortResponse created =
+                adminNextCohortService.create(
+                        (Long) authentication.getPrincipal(), studyId, request);
+        return ResponseEntity.created(URI.create("/api/admin/studies/" + created.studyId()))
+                .body(created);
     }
 }
