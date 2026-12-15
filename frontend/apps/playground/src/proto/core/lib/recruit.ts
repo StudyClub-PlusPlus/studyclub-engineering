@@ -45,25 +45,49 @@ export function studyStartValue(study: Study, locale: Locale): string {
   return toISODate(study.startAt) ?? t({ ko: '미정', en: 'TBD' }, locale);
 }
 
+/** 킥오프 날짜(`YYYY-MM-DD`). 시간대 없는 벽시계 값은 적힌 날짜 그대로, `Z`·오프셋이 붙은 값은 표시 시간대의 날짜로. */
+function kickoffDate(value: string, zone: string): string | undefined {
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(value)) return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return undefined;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+/**
+ * 카드의 날짜 줄 — 신청을 받는 시작 전 스터디는 「킥오프 · 시작」, 그 밖에는 「시작」.
+ * 정해지지 않은 날짜는 적지 않는다. 둘 다 없으면 줄 자체가 없다.
+ */
+export function studyDateLine(study: Study, locale: Locale, zone = 'Asia/Seoul', now = Date.now()): string | undefined {
+  const recruiting = study.status === 'recruiting' && recruitState(study, now) === 'apply';
+  const kickoff = recruiting && study.kickoffAt ? kickoffDate(study.kickoffAt, zone) : undefined;
+  const start = toISODate(study.startAt);
+  const parts = [
+    ...(kickoff ? [[t({ ko: '킥오프', en: 'Kickoff' }, locale), kickoff]] : []),
+    ...(start ? [[t({ ko: '시작', en: 'Starts' }, locale), start]] : []),
+  ].map(([label, date]) => `${label} ${date!.replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1/$2')}`);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
 /**
  * 카드 상단 상태 배지(예: "모집중 (D-3)") — dot 색은 design-system 상태 tone 을 그대로 쓴다.
  * D-day와 임박 색상은 조회자의 달력 기준이며, UTC 마감 판정과 분리한다.
- *
- * 마감일이 없는 경우를 「상시 모집」이라 부르지 않는다 — 상시 모집은 폐지했다(등록 폼에서 마감일은
- * 필수). 여기 걸리는 건 그 결정 이전에 만들어진 옛 시드뿐이라 「미정」으로만 표시한다.
  */
 export function recruitBadge(study: Study, locale: Locale, zone = 'Asia/Seoul', now = Date.now()): { label: string; dotClass: string } {
+  if (study.status === 'closed') {
+    return { label: t({ ko: '종료', en: 'Ended' }, locale), dotClass: 'bg-closed-dot' };
+  }
   if (study.status === 'ongoing') {
     return recruitState(study, now) === 'apply'
       ? { label: t({ ko: '진행중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
       : { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
   }
-  if (recruitState(study, now) === 'closed') {
-    return { label: t({ ko: '모집 마감', en: 'Closed' }, locale), dotClass: 'bg-closed-dot' };
+  // 시작 전인데 모집이 닫힌 스터디는 「시작 예정」 탭에 선다 — 배지도 탭과 같은 말을 쓴다
+  if (study.status === 'upcoming' || recruitState(study, now) === 'closed') {
+    return { label: t({ ko: '시작 예정', en: 'Upcoming' }, locale), dotClass: 'bg-closed-dot' };
   }
   const days = recruitmentDaysLeft(study, zone, now);
   if (days === undefined) {
-    return { label: t({ ko: '모집중 (미정)', en: 'Open (TBD)' }, locale), dotClass: 'bg-recruiting-dot' };
+    return { label: t({ ko: '모집중', en: 'Open' }, locale), dotClass: 'bg-recruiting-dot' };
   }
   const dLabel = days <= 0 ? 'D-DAY' : `D-${days}`;
   const closingSoon = days <= 3;

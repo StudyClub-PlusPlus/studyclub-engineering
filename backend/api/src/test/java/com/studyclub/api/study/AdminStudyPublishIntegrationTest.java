@@ -239,6 +239,8 @@ class AdminStudyPublishIntegrationTest {
                                 Map.of(
                                         "title",
                                         title,
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
                                         "oneLineSummary",
                                         "소개",
                                         "category",

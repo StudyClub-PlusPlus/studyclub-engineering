@@ -105,6 +105,8 @@ class StudyDeleteIntegrationTest {
                 Map.of(
                         "title",
                         title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
                         "oneLineSummary",
                         oneLineSummary,
                         "category",

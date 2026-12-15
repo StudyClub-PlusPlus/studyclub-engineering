@@ -21,6 +21,8 @@ import { categoryArtUrl, categoryMeta, categoryTint } from './StudyThumb';
 export interface StudyCardDetail {
   icon: LucideIcon;
   label: ReactNode;
+  /** 잘리면 안 되는 줄(날짜 등). 기본은 한 줄 말줄임 */
+  wrap?: boolean;
 }
 
 export interface StudyCardProps extends HTMLAttributes<HTMLDivElement> {
@@ -109,10 +111,10 @@ export function StudyCard({
 
         {details.length > 0 && (
           <div className='space-y-1.5 type-label-sm text-fg-muted'>
-            {details.map(({ icon: Icon, label }, i) => (
+            {details.map(({ icon: Icon, label, wrap }, i) => (
               <div key={i} className='flex min-w-0 items-center gap-2'>
                 <Icon size={13} strokeWidth={1.75} className='shrink-0' />
-                <span className='truncate'>{label}</span>
+                <span className={wrap ? 'break-keep' : 'truncate'}>{label}</span>
               </div>
             ))}
           </div>

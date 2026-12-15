@@ -161,7 +161,14 @@ class AdminStudyCrudIntegrationTest {
     @Test
     @DisplayName("실패(등록) - 제목이 없으면 400 + errorCode INVALID_INPUT")
     void createRejectsMissingTitle() {
-        Map<String, Object> body = Map.of("oneLineSummary", "소개", "category", "DATA");
+        Map<String, Object> body =
+                Map.of(
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        "소개",
+                        "category",
+                        "DATA");
 
         var response = exchange(HttpMethod.POST, "/api/admin/studies", ADMIN_ID, body);
 
@@ -846,6 +853,8 @@ class AdminStudyCrudIntegrationTest {
         return Map.of(
                 "title",
                 title,
+                "recruitDeadline",
+                java.time.Instant.now().plusSeconds(86_400).toString(),
                 "oneLineSummary",
                 "소개",
                 "category",

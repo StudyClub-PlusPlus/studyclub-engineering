@@ -15,6 +15,8 @@ public interface StudyGroupRepository extends JpaRepository<StudyGroup, Long> {
 
     Optional<StudyGroup> findByStudyIdAndGroupType(Long studyId, GroupType groupType);
 
+    List<StudyGroup> findByStudyIdInAndGroupType(Collection<Long> studyIds, GroupType groupType);
+
     /** 기본 반 — 그 스터디에서 처음 만든 일반 반. 신청자가 여기로 들어간다. */
     Optional<StudyGroup> findFirstByStudyIdAndGroupTypeOrderByIdAsc(
             Long studyId, GroupType groupType);

@@ -130,7 +130,7 @@ public class StudyService {
         Instant recruitDeadlineDayEnd = StudyDateInput.dayEndOf(recruitDeadline, displayTimeZone);
         // 저장 전에 어긴 필드를 모두 모아 한 번에 답한다 — 하나씩 답하면 고쳐 보낼 때마다 다음 오류가 나온다 (스펙 등록 400)
         List<String> violations = new ArrayList<>();
-        if (source != null && recruitDeadline == null) {
+        if (recruitDeadline == null) {
             violations.add("recruitDeadline: 모집 마감일을 입력하세요.");
         }
         // 복제는 늘 STUDY 라 킥오프가 필수다. 원본 썸네일을 복사하기 전에 거른다 — 복사본을 만들었다 지우지 않도록

@@ -39,7 +39,9 @@ public record StudyListResponse(
             Instant startAt,
             FormattedInstant startAtFormatted,
             Instant endAt,
-            boolean closingSoon) {
+            boolean closingSoon,
+            Instant kickoffAt,
+            FormattedInstant kickoffAtFormatted) {
         /**
          * {@code studyKind} 는 프로그램의 값이라 밖에서 받는다 — docs/erd/STUDY_PROGRAM.md.
          *
@@ -55,7 +57,8 @@ public record StudyListResponse(
                 Integer recruitmentCapacity,
                 RecruitmentTimeZones recruitmentTimeZones,
                 String displayTimeZone,
-                Instant now) {
+                Instant now,
+                Instant kickoffAt) {
             return new StudySummary(
                     study.getId(),
                     study.getTitle(),
@@ -79,7 +82,9 @@ public record StudyListResponse(
                     study.getStartAt(),
                     TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
                     study.getEndAt(),
-                    study.isClosingSoon(recruitDeadlineAt, now));
+                    study.isClosingSoon(recruitDeadlineAt, now),
+                    kickoffAt,
+                    TimeZoneFormatService.format(kickoffAt, displayTimeZone));
         }
     }
 }
