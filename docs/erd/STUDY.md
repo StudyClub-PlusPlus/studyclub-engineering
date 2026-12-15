@@ -31,6 +31,7 @@
 | TIMEZONE | VARCHAR(10) | Y | **읽기 전용 · 폐기 예정** (V71). 옛 기준 시간대 `KST` / `PST` / `BOTH`. V71 이 최신 모집 회차의 [모집 시간대](./STUDY_RECRUITMENT_ZONE.md)로 옮겼고, 앱은 더 읽거나 쓰지 않는다(엔티티 매핑 없음). 이후 컬럼 삭제 마이그레이션으로 지운다 |
 | CREATED_BY | BIGINT | Y | 작성자 — 이 기수를 등록한 계정. ACCOUNT 참조(인덱스만, 외래키 없음 — 애그리거트 밖). 등록 시 서버가 요청 계정으로 채우고 이후 바꾸지 않는다. NULL = 이 컬럼이 생기기 전 데이터. V29 로 구현됨. 「등록한 사람」 기록 — 백오피스 목록 「작성자」 열. **권한 판정에 쓰지 않는다** (2026-11-16, 담당 캡틴은 아래 `OWNER_CAPTAIN_ID`)
 | OWNER_CAPTAIN_ID | BIGINT | Y | **담당 캡틴** — 스터디당 한 명. ACCOUNT 참조(인덱스만, 외래키 없음). 등록 시 서버가 요청 계정으로 채운다. 백오피스 신청자 탭에서 캡틴 누구나 다른 캡틴(`ADMIN`)으로 바꾼다. NULL = 담당 캡틴 없음 → 담당 일을 캡틴 누구나 한다(등록자 기록이 없던 옛 스터디 · 담당 캡틴 탈퇴 · 끝난 스터디에서 캡틴 권한 해제). 명부(`STUDY_PARTICIPANT`)와 상관없다 — 참여하려면 크루처럼 신청한다. V58 에서 `CREATED_BY` 값으로 채운다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md), [share 11-16](../share/2026-11-16-owner-captain-assignable.md))
+| COHORT_MONTH | DATE | Y | **클럽 기수의 달**(그 달 1일). 일반 스터디는 NULL. `UNIQUE(PROGRAM_ID, COHORT_MONTH)` — 한 클럽에 같은 달 기수는 하나다. 클럽 등록 · 시작일 수정 때 시작일을 KST 로 본 달로 채우고(날마다 회차와 같은 달), 같은 달 기수가 있으면 409. 다음 달 기수 만들기가 다음 달로 채운다. V80 이 이미 있는 클럽 기수를 채웠다 — 시작일이 없거나 같은 클럽 · 같은 달 기수가 둘 이상인 기수는 비워 뒀다 ([club-cohort](../../specs/club-cohort/spec.md#데이터), [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md)) |
 
 > URL 식별자(`SLUG`)는 두지 않는다 — 주소에는 `STUDY.ID` 를 쓴다. 이름은 운영 규칙으로 겹치지 않게 관리하지만(드라이브 정리·사용자 식별 목적) URL 의 근거로 삼지 않는다 — 이름을 바꾸면 주소가 깨진다.
 > 정원은 STUDY 에 두지 않는다 — 모집 정원은 [STUDY_RECRUITMENT.RECRUITMENT_CAPACITY](./STUDY_RECRUITMENT.md),

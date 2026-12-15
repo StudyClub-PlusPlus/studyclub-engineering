@@ -15,6 +15,7 @@
 | PARTICIPANT_ROLE | VARCHAR(20) | N | 아래 |
 | JOINED_AT | DATETIME | N | 편입 시각 |
 | LEFT_AT | DATETIME | Y | 참여가 끝난 시각. `WITHDRAWN`·`DELETED` 일 때만 값이 있다(`COMPLETED` 는 비어 있다). 출석률 집계가 이 시각까지의 회차만 분모에 넣는다(2026-10-01) |
+| CARRIED_FROM_ID | BIGINT | Y | **이어서 참여** — 다음 달 클럽 기수로 넘어온 행이면 이전 기수 참여 행의 ID. 같은 테이블이지만 다른 기수라 외래키 없이 둔다. 다른 행은 NULL. 클럽 재참여율을 이것으로 센다. V80 ([club-cohort](../../specs/club-cohort/spec.md#다음-달-기수-만들기)) |
 
 ## 관계
 - N : 1 [ACCOUNT](./ACCOUNT.md), [STUDY_CLASS](./STUDY_CLASS.md)

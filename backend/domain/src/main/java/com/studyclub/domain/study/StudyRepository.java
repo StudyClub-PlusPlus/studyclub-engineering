@@ -1,6 +1,7 @@
 package com.studyclub.domain.study;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,10 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
     List<Study> findByStatusIn(Collection<StudyStatus> statuses);
 
     Optional<Study> findFirstByProgramIdOrderByIdDesc(Long programId);
+
+    boolean existsByProgramIdAndCohortMonth(Long programId, LocalDate cohortMonth);
+
+    boolean existsByProgramIdAndCohortMonthAndIdNot(Long programId, LocalDate cohortMonth, Long id);
 
     /** 프로그램의 최신 기수 ID — 운영 종료 판정({@link Study#closeBlockedReason}). 상태와 관계없이 ID 가 가장 큰 기수다. */
     @Query("SELECT MAX(s.id) FROM Study s WHERE s.programId = :programId")

@@ -41,6 +41,7 @@ public record StudyDetailResponse(
         boolean canCopy,
         boolean canClose,
         StudyCloseBlockedReason closeBlockedReason,
+        boolean canCreateNextCohort,
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked,
@@ -71,6 +72,7 @@ public record StudyDetailResponse(
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
             Long latestStudyIdInProgram,
+            Boolean nextCohortExists,
             String displayTimeZone,
             Instant now,
             Instant kickoffAt) {
@@ -79,6 +81,9 @@ public record StudyDetailResponse(
                         ? null
                         : study.closeBlockedReason(latestStudyIdInProgram);
         boolean canClose = latestStudyIdInProgram != null && closeBlocked == null;
+        boolean canCreateNextCohort =
+                nextCohortExists != null
+                        && study.canCreateNextCohort(program.getStudyKind(), nextCohortExists, now);
         return new StudyDetailResponse(
                 study.getId(),
                 study.getProgramId(),
@@ -112,6 +117,7 @@ public record StudyDetailResponse(
                 study.canCopy(program.getStudyKind(), now),
                 canClose,
                 closeBlocked,
+                canCreateNextCohort,
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked,
@@ -151,6 +157,7 @@ public record StudyDetailResponse(
                 canCopy,
                 canClose,
                 closeBlockedReason,
+                canCreateNextCohort,
                 null,
                 null,
                 discordLinked,

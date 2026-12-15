@@ -10,6 +10,7 @@
 >
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md)
 > Story PRD: [등록](../../01-planning/stories/study-create/PRD.md) · [수정·삭제](../../01-planning/stories/study-edit/PRD.md) · [공개](../../01-planning/stories/captain-publish-study/PRD.md) · [다음 기수](../../01-planning/stories/captain-reregister-cohort/PRD.md) · [운영 콘솔 목록](../../01-planning/stories/captain-list-all-studies/PRD.md) · [사용자 상세](../../01-planning/stories/crew-view-study-detail/PRD.md) · [운영 현황](../../01-planning/stories/study-detail/PRD.md) · [목록](../../01-planning/stories/crew-browse-studies/PRD.md)
+> 갱신: 2026-12-14 — 상세에 `canCreateNextCohort` 추가 (백오피스 상세만 판정, 사이트 상세는 늘 false). 「다음 달 기수 만들기」 버튼을 닫을지 정한다 (ZAPP #172, [club-cohort](../club-cohort/spec.md#다음-달-기수-만들기))
 > 갱신: 2026-12-06 — [운영 종료](#스터디-운영-종료) `POST /api/admin/studies/{studyId}/close` 추가 (`ENDED → CLOSED`, 그 프로그램의 최신 기수만, 되돌릴 수 없음). 상세에 `canClose` · `closeBlockedReason` 추가. 오류 코드 `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT` · `STUDY_ALREADY_CLOSED` (ZAPP #196, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
 > 갱신: 2026-12-06 — 백오피스 등록 · 수정이 종료일(`endAt`)을 받는다. 날짜만 보내면 그다음 날 0시에 끝난다. 지금보다 이르거나 진행 시작일보다 이른 종료일, 모집 마감일과 같은 날이거나 그 전인 종료일은 400, 끝난 스터디의 종료일 변경은 409 `STUDY_ENDED`. 사이트 수정은 `endAt` 을 받지 않는다. 상세에 `endDate` · `canChangeEndAt` 추가. 등록은 어긴 필드를 저장 전에 모두 모아 답한다 (ZAPP #195 · #199, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
 > 갱신: 2026-11-16 — 등록 시 `STUDY.OWNER_CAPTAIN_ID`(담당 캡틴)도 채운다. `CREATED_BY` 는 등록자 기록만 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md))
@@ -341,6 +342,7 @@ private StudyDetailResponse toDetail(Study study) {
   "canCopy": false,
   "canClose": false,
   "closeBlockedReason": null,
+  "canCreateNextCohort": false,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
   "driveUrl": "https://drive.google.com/drive/folders/abc"
@@ -376,6 +378,7 @@ private StudyDetailResponse toDetail(Study study) {
 | canCopy | Boolean | N | 복제 원본으로 쓸 수 있는 스터디인지 나타낸다. 일반 스터디 중 조회 시점에 끝난 경우만 true다. 사이트와 백오피스 상세가 같은 값을 준다. 요청자 권한은 포함하지 않으며 등록 시 캡틴 권한을 따로 확인한다. 백오피스는 이 값으로 「스터디 복제」 버튼을 표시한다. 종료 시각이 지났지만 스케줄러가 아직 상태를 저장하지 않았다면 `status=OPEN`, `canCopy=true`, `canClose=false`일 수 있다 | `studyKind == STUDY` 및 `Study.isEnded(now)` |
 | canClose | Boolean | N | 운영 종료할 수 있는가 = `closeBlockedReason == null`. 종료(`ENDED`)로 저장된 그 프로그램의 최신 기수만 true. 백오피스 상세 머리의 「운영 종료」 버튼을 잠글지 정한다. **사이트 상세(`GET /api/studies/{id}`)는 판정하지 않고 늘 `false` · `closeBlockedReason` null 이다** — `NOT_LATEST_COHORT` 가 공개하지 않은 다음 기수(`DRAFT`)가 있다는 것을 알리지 않게 하고, 공개 상세에 쿼리를 더하지 않는다 ([운영 종료](#스터디-운영-종료)) | `Study.closeBlockedReason` · `StudyService.toDetail` |
 | closeBlockedReason | String | Y | 운영 종료할 수 없는 이유 (enum). `ALREADY_CLOSED` 이미 운영 종료 · `NOT_LATEST_COHORT` 같은 프로그램에 `ID` 가 더 큰 기수가 있다(상태와 관계없이, 종료돼도 풀리지 않는다) · `NOT_ENDED` 아직 `ENDED` 로 저장되지 않았다. 이 순서로 하나만 준다. null = 운영 종료할 수 있다 | `Study.closeBlockedReason` (최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`) |
+| canCreateNextCohort | Boolean | N | 「다음 달 기수 만들기」를 열 수 있는가. 진행 중인 클럽 기수이고 같은 프로그램에 다음 달 기수(`COHORT_MONTH` = 이 기수의 다음 달)가 없을 때만 true. 백오피스 상세 머리의 버튼을 열지, 「다음 달 기수 만듦」으로 닫을지 정한다 ([ST-021 PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md) 명세 0). **사이트 상세는 판정하지 않고 늘 `false` 다** — 백오피스 버튼이고, 공개하지 않은 다음 기수가 있다는 것을 알리지 않는다(`canClose` 와 같다). API 는 이 값을 보지 않는다 — 끝난 기수에서도 만든다 ([다음 달 기수 만들기](../club-cohort/spec.md#다음-달-기수-만들기)) | `Study.canCreateNextCohort` · `StudyService.toDetail` |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
 | discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다 | STUDY_DISCORD_LINK 행 존재 여부 |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
@@ -431,7 +434,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **설명**: 사이트 상세와 같은 응답이되 **DRAFT 도 보여 준다.** 서비스 `getDetailForBackOffice` → 공유 본문 `toDetail`.
   등록 응답의 `Location` 이 가리키는 곳
-- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` 은 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
+- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` 는 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
 - **Error Responses**
 
 | 상태 | errorCode | 조건 |

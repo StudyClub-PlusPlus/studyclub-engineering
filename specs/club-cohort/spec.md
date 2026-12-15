@@ -32,7 +32,7 @@
 
 | 대상 | 변경 | 비고 |
 |---|---|---|
-| `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다 |
+| `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다. 클럽 등록 · 시작일 수정 때 시작일의 달로 채운다(같은 달 기수가 있으면 409). V80 이 이미 있는 기수를 채운다 — 시작일이 없거나 같은 클럽 · 같은 달 기수가 둘 이상이면 비워 둔다 |
 | `STUDY_PARTICIPANT.CARRIED_FROM_ID` | BIGINT NULL 추가 | 이어서 참여로 만든 행의 이전 기수 참여 ID. 재참여율을 이것으로 센다 |
 | 신청 폼 질문 `showInRoster` | `STUDY.APPLICATION_FORM` JSON 의 질문마다 boolean (새 칼럼 없음 · 없으면 false) | 폼에 **2개까지** — 3개 이상이면 저장 400. 고른 질문의 답을 클럽 기수 출석부 응답의 `rosterAnswers`(폼 질문 순서대로) 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다. 화면: 운영 콘솔 신청 폼 탭의 「출석부 표시」 체크박스(클럽 기수만) · 신청 창의 공개 안내 · 출석부 닉네임 옆 열(질문마다 한 열, 열 이름 = 질문 제목) |
 | 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `showInRoster`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
@@ -76,6 +76,7 @@
 
 - **Method**: POST · **Path**: `/api/admin/studies/{studyId}/next-cohort`
 - `studyId` 는 이번 기수. 클럽 기수(`STUDY_KIND = CLUB`)가 아니면 400
+- 버튼을 열지는 백오피스 상세(`GET /api/admin/studies/{studyId}`)의 `canCreateNextCohort` 다 — 진행 중인 클럽 기수이고 다음 달 기수가 없을 때 true ([study 스펙](../study/spec.md)). 사이트 상세는 늘 false
 
 ### Request Body
 
