@@ -58,7 +58,7 @@
     {
       "story": "study-create",
       "name": "register-detail",
-      "title": "등록 후: 일반 스터디 상세의 신청 폼 탭",
+      "title": "등록 후: 신청 폼 탭, 머리의 「작성 중」과 「사이트 공개」",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop",
       "click": [
@@ -74,6 +74,28 @@
       "clickAfter": [
         "등록",
         "신청 폼"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "register-publish-prompt",
+      "title": "신청 폼을 처음 저장하면 공개를 권한다",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "알고리즘"
+      ],
+      "fill": {
+        "제목*": "알고리즘 함께 풀기",
+        "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
+        "킥오프 일자*": "2027-01-05",
+        "킥오프 시각*": "20:00",
+        "모집 마감일*": "2026-12-31"
+      },
+      "clickAfter": [
+        "등록",
+        "질문 추가",
+        "저장"
       ]
     }
   ]

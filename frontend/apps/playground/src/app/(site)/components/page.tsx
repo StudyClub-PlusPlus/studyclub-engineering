@@ -550,10 +550,10 @@ export default function ComponentsCatalog() {
         >
           <div className='flex flex-wrap items-start gap-8'>
             <Switch label='알림 받기' checked={alerts} onCheckedChange={setAlerts} />
-            <Switch label='사이트 공개' tone='success' checked={published} onCheckedChange={setPublished} />
+            <Switch label='알림 받기' tone='success' checked={published} onCheckedChange={setPublished} />
             <div className='flex flex-col items-start gap-1'>
               <Switch
-                label='사이트 공개'
+                label='알림 받기'
                 tone='success'
                 checked={false}
                 aria-disabled

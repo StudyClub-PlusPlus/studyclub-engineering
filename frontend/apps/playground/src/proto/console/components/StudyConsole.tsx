@@ -34,7 +34,7 @@ import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
 import { type AttendanceStatus, type Crew, type Study } from '@studyclub/types';
-import { Badge, Button, DatePicker, Input, Modal, Switch, Tabs } from '@studyclub/ui';
+import { Badge, Button, DatePicker, Input, Modal, Tabs } from '@studyclub/ui';
 import {
   attendancePoint,
   attendanceRate,
@@ -255,6 +255,8 @@ export function StudyConsole({
   // 사이트 공개 — 화면 상태로만 바꾼다(새로고침하면 되돌아간다). 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업
   const [published, setPublished] = useState(() => publishState(study) !== 'draft');
   const [publishConfirm, setPublishConfirm] = useState<boolean | null>(null);
+  /** 신청 폼을 처음 저장해 공개를 권하는 중인가. */
+  const [afterFormSave, setAfterFormSave] = useState(false);
   // 아직 켜지 않은 스터디는 사이트에 없다 — 헤더에서 그 사실을 알린다.
   const draft = !published;
   // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 모집을 시작할 수 없다
@@ -459,11 +461,56 @@ export function StudyConsole({
         헤더가 답할 질문은 둘뿐이다 — 지금 신청을 받는가, 사이트에 보이는가.
       */}
       <header data-anno='attendee:1' className='mt-3 flex flex-wrap items-start justify-between gap-4'>
-        <h1 data-anno='attendee:1-1' className='min-w-0 type-headline-md'>
-          {tx(study.title)}
-        </h1>
-        <div className='flex shrink-0 flex-col items-end gap-2'>
+        <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <h1 data-anno='attendee:1-1' className='min-w-0 type-headline-md'>
+            {tx(study.title)}
+          </h1>
           <div data-anno='attendee:1-2' className='flex items-center gap-2'>
+            {/* 스터디 상태(진행)와 모집 상태는 따로 보인다 — 진행 중이어도 모집중일 수 있다 (ST-049). 미공개는 「작성 중」 하나 */}
+            {draft ? (
+              <Badge tone='neutral' className='px-2.5 py-1 font-semibold'>
+                작성 중
+              </Badge>
+            ) : (
+              <>
+                <Badge tone={LIFECYCLE_TONE[lifecycleState(study)]} className='px-2.5 py-1 font-semibold'>
+                  {LIFECYCLE_LABEL[lifecycleState(study)]}
+                </Badge>
+                <span title={deadline}>
+                  <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
+                    {/* 마감까지 남은 날은 상태의 일부다 — 날짜를 보려고 탭을 옮기게 하지 않는다 */}
+                    {/* 마감일 당일에도 마감 순간 전까지만 신청을 받는다. 운영 화면이라 D-0 으로 적는다 — 「오늘 마감」은 신청을 재촉하는 말이다 */}
+                    {open ? (dday === undefined ? '모집중' : `모집중 · D-${dday}`) : '모집 마감'}
+                  </Badge>
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+        {/* 오른쪽은 동작만 — 공개가 맨 위다 */}
+        <div className='flex shrink-0 flex-col items-end gap-2'>
+          {/* 토글이 아니라 단추인 이유는 design-system.md §9 Switch */}
+          {(draft || lifecycleState(study) === 'OPEN') && (
+            <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
+              <Button
+                size='sm'
+                variant={draft ? 'primary' : 'tertiary'}
+                aria-disabled={publishBlocked ? true : undefined}
+                aria-describedby={publishBlocked ? reasonId : undefined}
+                onClick={() => {
+                  if (!publishBlocked) setPublishConfirm(draft);
+                }}
+              >
+                {draft ? '사이트 공개' : '비공개 전환'}
+              </Button>
+              {publishBlocked && (
+                <p id={reasonId} className='type-label-sm text-fg-muted'>
+                  {publishBlocked}
+                </p>
+              )}
+            </div>
+          )}
+          <div className='flex items-center gap-2'>
             {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
             {reusable && (
               <Button
@@ -488,24 +535,6 @@ export function StudyConsole({
               >
                 {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
               </Button>
-            )}
-            {/* 스터디 상태(진행)와 모집 상태는 따로 보인다 — 진행 중이어도 모집중일 수 있다 (ST-049) */}
-            {!draft && (
-              <Badge tone={LIFECYCLE_TONE[lifecycleState(study)]} className='px-2.5 py-1 font-semibold'>
-                {LIFECYCLE_LABEL[lifecycleState(study)]}
-              </Badge>
-            )}
-            <span title={deadline}>
-              <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
-                {/* 마감까지 남은 날은 상태의 일부다 — 날짜를 보려고 탭을 옮기게 하지 않는다 */}
-                {/* 마감일 당일에도 마감 순간 전까지만 신청을 받는다. 운영 화면이라 D-0 으로 적는다 — 「오늘 마감」은 신청을 재촉하는 말이다 */}
-                {open ? (dday === undefined ? '모집중' : `모집중 · D-${dday}`) : '모집 마감'}
-              </Badge>
-            </span>
-            {draft && (
-              <Badge tone='closingsoon' className='px-2.5 py-1 font-semibold'>
-                미공개
-              </Badge>
             )}
             {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
             {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
@@ -585,34 +614,24 @@ export function StudyConsole({
               />
             </div>
           </Modal>
-          {/* 사이트 공개 스위치 — 상세에서도 켜고 끈다. 제한 사유는 조작할 때 알린다 */}
-          <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
-            <Switch
-              label='사이트 공개'
-              tone='success'
-              checked={published}
-              aria-disabled={publishBlocked ? true : undefined}
-              aria-describedby={publishBlocked ? reasonId : undefined}
-              onCheckedChange={setPublishConfirm}
-            />
-            {publishBlocked && (
-              <p id={reasonId} className='type-label-sm text-fg-muted'>
-                {publishBlocked}
-              </p>
-            )}
-          </div>
         </div>
       </header>
 
       <Modal
         open={publishConfirm !== null}
-        onClose={() => setPublishConfirm(null)}
-        title={publishConfirm ? '스터디 공개' : '스터디 비공개'}
+        onClose={() => {
+          setPublishConfirm(null);
+          setAfterFormSave(false);
+        }}
+        title={publishConfirm ? '사이트 공개' : '사이트 비공개'}
         footer={
           <>
             {/* 결정을 묻는 모달 — 안전한 쪽이 기본 포커스를 받는다. Enter 로 실행되면 안 된다 (POL-0008) */}
-            <Button variant='secondary' data-autofocus onClick={() => setPublishConfirm(null)}>
-              취소
+            <Button variant='secondary' data-autofocus onClick={() => {
+              setPublishConfirm(null);
+              setAfterFormSave(false);
+            }}>
+              {afterFormSave ? '닫기' : '취소'}
             </Button>
             <Button
               onClick={() => {
@@ -621,6 +640,7 @@ export function StudyConsole({
                   onSave?.(reusedDraftVisibility(study, publishConfirm));
                 }
                 setPublishConfirm(null);
+                setAfterFormSave(false);
               }}
             >
               {publishConfirm ? '공개' : '비공개로 전환'}
@@ -630,7 +650,9 @@ export function StudyConsole({
       >
         <div className='py-6 text-center'>
           <p className='type-label-lg text-fg'>
-            ‘{tx(study.title)}’ {publishConfirm ? '스터디를 공개하시겠습니까?' : '스터디를 비공개로 전환하시겠습니까?'}
+            {afterFormSave
+              ? '신청 폼이 저장되었습니다. 지금 공개할까요?'
+              : `‘${tx(study.title)}’ ${publishConfirm ? '스터디를 공개하시겠습니까?' : '스터디를 비공개로 전환하시겠습니까?'}`}
           </p>
           <p className='mt-1.5 type-body-sm text-fg-muted'>
             {publishConfirm
@@ -864,6 +886,11 @@ export function StudyConsole({
             study={study}
             club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined}
             onSave={onSave}
+            onRegistered={() => {
+              if (!draft) return;
+              setAfterFormSave(true);
+              setPublishConfirm(true);
+            }}
           />
         )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}

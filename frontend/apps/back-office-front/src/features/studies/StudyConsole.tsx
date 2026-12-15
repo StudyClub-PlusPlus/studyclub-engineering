@@ -24,7 +24,8 @@ import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
-import { PublishSwitch } from '@/features/studies/PublishSwitch';
+import { PublishButton } from '@/features/studies/PublishButton';
+import { PublishConfirmDialog, type PublishTarget } from '@/features/studies/PublishConfirmDialog';
 import { RecruitmentControl } from '@/features/studies/RecruitmentControl';
 import { canControlRecruitment, STAGE_LABEL, STAGE_TONE, stageOf } from '@/features/studies/study-stage';
 import { StudyInfoTab } from '@/features/studies/StudyInfoTab';
@@ -75,6 +76,8 @@ export function StudyConsole({
   const [dirtyEditor, setDirtyEditor] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [savingForm, setSavingForm] = useState(false);
+  /** 신청 폼을 처음 저장하면 공개를 권한다. */
+  const [publishPrompt, setPublishPrompt] = useState<PublishTarget | null>(null);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
   const router = useRouter();
@@ -197,7 +200,6 @@ export function StudyConsole({
   const deadline = detail.recruitDeadlineFormatted ? formattedTimeLabel(detail.recruitDeadlineFormatted) : null;
   // 목록에 걸어 둔 필터 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
-  const unpublished = detail.status === 'DRAFT';
   const canCopy = detail.canCopy ?? (detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status));
 
   return (
@@ -222,42 +224,8 @@ export function StudyConsole({
 
       <header className='mt-3 flex flex-wrap items-start justify-between gap-4'>
         <div className='min-w-0'>
-          <h1 className='type-headline-md'>{detail.title}</h1>
-          <p className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-body-sm text-fg-secondary'>
-            <span>{categoryLabel(detail.category)}</span>
-            <span className='text-fg-muted'>·</span>
-            <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
-            {unpublished && (
-              <>
-                <span className='text-fg-muted'>·</span>
-                <span className='font-semibold text-warning-700'>비공개: 사용자 사이트에 안 보임</span>
-              </>
-            )}
-          </p>
-        </div>
-        {/* 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 — 내용 폭만 차지하면 가운데처럼 보인다 */}
-        <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
-          <div className='flex flex-wrap items-center justify-end gap-2'>
-            {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-            {canCopy && (
-              <CopyStudyButton
-                detail={detail}
-                guard={(open) => {
-                  if (savingParticipants || savingForm) return;
-                  const openCopy = () => {
-                    if (dirty || dirtyParticipants) setTab('info');
-                    if (dirtyEditor) setEditorVersion((version) => version + 1);
-                    open();
-                  };
-                  if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
-                  else if (dirtyEditor) {
-                    pendingLeave.current = openCopy;
-                    setLeaving(true);
-                  } else guard(openCopy);
-                }}
-              />
-            )}
-            {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1 className='type-headline-md'>{detail.title}</h1>
             {/* 스터디 상태와 모집 상태는 따로 본다 — 진행 중에도 모집중일 수 있다 (POL-0002) */}
             <Badge tone={STAGE_TONE[stage]} dot className='px-2.5 py-1 font-semibold'>
               {STAGE_LABEL[stage]}
@@ -271,8 +239,35 @@ export function StudyConsole({
               </>
             )}
           </div>
-          {/* 공개(= 모집 시작) 전환 — 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업 */}
-          <PublishSwitch detail={detail} />
+          <p className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-body-sm text-fg-secondary'>
+            <span>{categoryLabel(detail.category)}</span>
+            <span className='text-fg-muted'>·</span>
+            <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
+          </p>
+        </div>
+        {/* 오른쪽은 동작만 — 공개가 맨 위다. 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 */}
+        <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
+          <PublishButton detail={detail} />
+          {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+          {canCopy && (
+            <CopyStudyButton
+              detail={detail}
+              guard={(open) => {
+                if (savingParticipants || savingForm) return;
+                const openCopy = () => {
+                  if (dirty || dirtyParticipants) setTab('info');
+                  if (dirtyEditor) setEditorVersion((version) => version + 1);
+                  open();
+                };
+                if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
+                else if (dirtyEditor) {
+                  pendingLeave.current = openCopy;
+                  setLeaving(true);
+                } else guard(openCopy);
+              }}
+            />
+          )}
+          {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
           <RecruitmentControl detail={detail} />
           <CloseStudyButton detail={detail} />
         </div>
@@ -349,6 +344,10 @@ export function StudyConsole({
             study={detail}
             onSavingChange={setSavingForm}
             onDirtyChange={setDirtyEditor}
+            onRegistered={() => {
+              if (detail.status === 'DRAFT')
+                setPublishPrompt({ studyId: detail.id, title: detail.title, next: true, afterFormSave: true });
+            }}
           />
         )}
         {tab === 'info' && (
@@ -361,6 +360,8 @@ export function StudyConsole({
           />
         )}
       </div>
+
+      <PublishConfirmDialog target={publishPrompt} onClose={() => setPublishPrompt(null)} />
 
       <Modal
         open={leaving}
