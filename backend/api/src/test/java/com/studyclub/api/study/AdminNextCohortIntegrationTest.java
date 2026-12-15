@@ -318,12 +318,18 @@ class AdminNextCohortIntegrationTest {
                         authenticated(
                                 ADMIN_ID,
                                 Map.of(
-                                        "studyProgramId", programIdOf(studyId),
-                                        "title", "등록 달 둘",
-                                        "recruitDeadline", Instant.now().plusSeconds(86_400).toString(),
-                                        "oneLineSummary", "소개",
-                                        "category", "DATA",
-                                        "startAt", month.atDay(20).toString())),
+                                        "studyProgramId",
+                                        programIdOf(studyId),
+                                        "title",
+                                        "등록 달 둘",
+                                        "recruitDeadline",
+                                        Instant.now().plusSeconds(86_400).toString(),
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA",
+                                        "startAt",
+                                        month.atDay(20).toString())),
                         Map.class);
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(cohortCount(studyId)).isEqualTo(1L);

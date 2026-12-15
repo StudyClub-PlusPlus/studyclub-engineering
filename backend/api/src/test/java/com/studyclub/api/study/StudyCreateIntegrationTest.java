@@ -486,12 +486,18 @@ class StudyCreateIntegrationTest {
         StudyProgram program = saveProgram("클럽 시리즈", StudyKind.CLUB);
         Map<String, Object> body =
                 Map.of(
-                        "studyProgramId", program.getId(),
-                        "title", "클럽 3기",
-                        "recruitDeadline", Instant.now().plusSeconds(86_400).toString(),
-                        "oneLineSummary", "3기 모집",
-                        "category", "SOFTWARE",
-                        "startAt", CLUB_START);
+                        "studyProgramId",
+                        program.getId(),
+                        "title",
+                        "클럽 3기",
+                        "recruitDeadline",
+                        Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        "3기 모집",
+                        "category",
+                        "SOFTWARE",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
