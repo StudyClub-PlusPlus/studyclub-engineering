@@ -236,9 +236,9 @@ function ProgramField({
           <span className='ml-0.5 text-error-600'>*</span>
         </span>
         <HelpPopover label='스터디 종류 설명' className='-my-0.5'>
-          <span className='block'>스터디: 정해진 시각에 모여 함께 배우는 모임. 한 번 모집해 한 번 진행합니다.</span>
-          <span className='mt-1 block'>클럽: 각자 목표를 매일 인증하며 한 달씩 이어 가는 모임입니다.</span>
-          <span className='mt-1 block'>종류는 한 번 정하면 바꿀 수 없습니다.</span>
+          <span className='block'>스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.</span>
+          <span className='mt-1 block'>클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.</span>
+          <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
         </HelpPopover>
       </span>
       <div role='radiogroup' aria-label='프로그램' className='flex gap-2'>
@@ -535,6 +535,7 @@ export function StudyForm({
         <DatePicker
           id='startAt'
           label='진행 시작일'
+          required={value.kind === 'CLUB'}
           value={value.startAt}
           onChange={(value) => set('startAt', value)}
           error={errors.startAt}

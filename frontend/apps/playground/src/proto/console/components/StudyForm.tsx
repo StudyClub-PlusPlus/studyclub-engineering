@@ -212,6 +212,7 @@ export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   else if (f.deadline && f.endAt && f.endAt <= f.deadline)
     e.endAt = '진행 종료일은 모집 마감일 다음 날부터 고를 수 있어요.';
   if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
+  if (f.kind === 'club' && !f.startAt) e.startAt = '진행 시작일을 입력하세요.';
   if (!f.unlimited && !/^[1-9]\d*$/.test(f.capacity.trim()))
     e.capacity = '1 이상의 정수로 입력하세요. 제한이 없으면 「제한 없음」을 체크하세요.';
   if (
@@ -430,7 +431,13 @@ export function StudyForm({
 
       <div className='grid gap-3 sm:grid-cols-2'>
         <div data-anno='13'>
-          <DatePicker label='진행 시작일' value={value.startAt} onChange={(value) => set('startAt', value)} />
+          <DatePicker
+            label='진행 시작일'
+            required={value.kind === 'club'}
+            value={value.startAt}
+            onChange={(value) => set('startAt', value)}
+            error={errors.startAt}
+          />
         </div>
 
         <div data-anno='19'>
@@ -630,9 +637,9 @@ function ProgramField({
         </span>
         <span data-anno='12-1' className='inline-flex'>
           <HelpPopover label='스터디 종류 설명' className='-my-0.5'>
-            <span className='block'>스터디: 정해진 시각에 모여 함께 배우는 모임. 한 번 모집해 한 번 진행합니다.</span>
-            <span className='mt-1 block'>클럽: 각자 목표를 매일 인증하며 한 달씩 이어 가는 모임입니다.</span>
-            <span className='mt-1 block'>종류는 한 번 정하면 바꿀 수 없습니다.</span>
+            <span className='block'>스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.</span>
+            <span className='mt-1 block'>클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.</span>
+            <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
           </HelpPopover>
         </span>
       </span>

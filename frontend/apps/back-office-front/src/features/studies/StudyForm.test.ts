@@ -139,6 +139,7 @@ describe('validateStudyForm', () => {
     summary: '소개',
     category: 'DATA',
     deadline: '2026-11-01',
+    startAt: '2026-10-01',
   };
 
   it('필수 칸이 차 있으면 통과한다', () => {
@@ -147,6 +148,13 @@ describe('validateStudyForm', () => {
 
   it('마감일은 필수다 — 상시 모집은 없다', () => {
     expect(validateStudyForm({ ...valid, deadline: '' })).toHaveProperty('deadline');
+  });
+
+  it('클럽은 진행 시작일이 필수다 — 그 달 날마다 출석 칸을 만든다. 스터디는 비워도 된다', () => {
+    expect(validateStudyForm({ ...valid, startAt: '' })).toEqual({ startAt: '진행 시작일을 입력하세요.' });
+    expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', programId: '3', startAt: '' })).toEqual(
+      {},
+    );
   });
 
   it('진행 시작일은 모집 마감일 앞이어도 된다 — 진행 중에도 모집할 수 있다 (ST-049)', () => {
@@ -163,14 +171,14 @@ describe('validateStudyForm', () => {
   });
 
   it('진행 종료일은 모집 마감일 다음 날부터다 — 날짜로 비교해 같은 날은 거절한다', () => {
-    const deadline = { ...valid, deadline: '2026-12-10', startAt: '' };
+    const deadline = { ...valid, deadline: '2026-12-10' };
     expect(validateStudyForm({ ...deadline, endAt: '2026-12-10' })).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
     expect(validateStudyForm({ ...deadline, endAt: '2026-12-09' })).toEqual({ endAt: END_NOT_AFTER_DEADLINE });
     expect(validateStudyForm({ ...deadline, endAt: '2026-12-11' })).toEqual({});
   });
 
   it('수정은 바꾼 칸이 있을 때만 날짜 순서를 보고, 오류를 바꾼 칸에 붙인다 (서버 같은 기준)', () => {
-    const saved = { ...valid, deadline: '2026-12-31', startAt: '', endAt: '2026-12-10' };
+    const saved = { ...valid, deadline: '2026-12-31', endAt: '2026-12-10' };
     expect(validateStudyForm({ ...saved, title: '새 제목' }, saved)).toEqual({});
     expect(validateStudyForm({ ...saved, deadline: '2026-12-20' }, saved)).toEqual({
       deadline: END_NOT_AFTER_DEADLINE,

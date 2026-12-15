@@ -237,10 +237,16 @@ class AdminStudyPublishIntegrationTest {
                         authenticated(
                                 ADMIN_ID,
                                 Map.of(
-                                        "title", title,
-                                        "oneLineSummary", "소개",
-                                        "category", "DATA",
-                                        "studyKind", "CLUB")),
+                                        "title",
+                                        title,
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA",
+                                        "studyKind",
+                                        "CLUB",
+                                        "startAt",
+                                        "2099-01-01")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

@@ -505,7 +505,7 @@ private StudyDetailResponse toDetail(Study study) {
 | capacity          | Integer | N    | 1 이상의 정수. 비우면(null) 제한 없음                                                                                                                                | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY                                                    |
 | schedule          | String  | N    | 자유 텍스트                                                                                                                                                          | STUDY.SCHEDULE                                                                            |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`. 생략하면 `unset`. 규칙은 timezone §3.2 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| startAt           | String  | N    | ISO 8601 UTC 시각 또는 `YYYY-MM-DD`. 날짜만 보내면 표시 시간대의 00:00:00으로 해석한다. 진행이 실제로 시작하는 일시 — `recruitDeadline`·`schedule` 과는 다른 값. 등록 시점엔 보통 비어 있고, 등록 후 PATCH로 지정하거나 변경할 수 있다 | STUDY.START_AT                                                                            |
+| startAt           | String  | Y (`CLUB`) / N (`STUDY`) | 클럽(새 프로그램 · 기존 클럽의 새 기수)은 없으면 400 `startAt: …`. ISO 8601 UTC 시각 또는 `YYYY-MM-DD`. 날짜만 보내면 표시 시간대의 00:00:00으로 해석한다. 진행이 실제로 시작하는 일시 — `recruitDeadline`·`schedule` 과는 다른 값. 등록 시점엔 보통 비어 있고, 등록 후 PATCH로 지정하거나 변경할 수 있다 | STUDY.START_AT                                                                            |
 | endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
@@ -791,7 +791,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 | capacity          | Integer | N    | 1 이상의 정수, 또는 `null`(제한 없음)                     | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY — 최신 회차 행 UPDATE |
 | schedule          | String  | N    | 자유 텍스트                                               | STUDY.SCHEDULE                                               |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`, 또는 `null`(`unset` 으로 되돌림). 최신 모집 회차 행을 바꾼다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| startAt           | String  | N    | ISO 8601 UTC, 또는 `null`(미정으로 되돌림). 클럽 기수는 KST 달이 바뀌면 날마다 회차를 다시 만들거나(기수 시작 전) 400(시작 뒤) — 아래 「클럽 기수의 시작일」 | STUDY.START_AT                                               |
+| startAt           | String  | N    | ISO 8601 UTC, 또는 `null`(미정으로 되돌림 — 클럽은 400). 클럽 기수는 KST 달이 바뀌면 날마다 회차를 다시 만들거나(기수 시작 전) 400(시작 뒤) — 아래 「클럽 기수의 시작일」 | STUDY.START_AT                                               |
 | endAt             | String  | N    | 등록과 같다, 또는 `null`(끝나지 않음으로 되돌림). **백오피스 PATCH 에서만** 받는다 — 사이트 PATCH 는 키만 있어도 400. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 바꿀 수 없다(409). 끝나기 전(작성 중 · 모집 중 · 진행 중)이면 늦추고 · 당기고 · 비울 수 있다. 최신 모집 회차의 마감일보다 뒤여야 한다. 보낸 값이 저장된 값과 같으면 바꾸지 않는 것으로 본다 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DISCORD_CHANNEL_URL                                    |
 | driveUrl          | String  | N    | http(s) URL, 또는 `null`                                  | STUDY.DRIVE_URL                                              |
@@ -815,7 +815,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 - `recruitmentTimeZones` 는 최신 모집 회차에 저장한다(V71). 남은 지역 행은 두고 빠진 지역만 지운다. `STUDY.TIMEZONE` 에는 더 쓰지 않는다
 - 마감을 보내지 않은 수정은 `displayTimeZone` 이 달라도 저장된 마감 UTC 를 바꾸지 않는다 (PRD §6)
 - 운영 콘솔(정보 탭)은 **바뀐 칸만** 보낸다. 마감이 지난 스터디의 다른 칸을 고칠 때 지난 `recruitDeadline` 을 다시 보내면 400 이다
-- **클럽 기수의 시작일** (2026-12-13, ZAPP #232) — 백오피스 · 사이트 PATCH 가 같은 `applyUpdate` 를 탄다. `startAt` 의 KST 달이 그대로면 회차는 그대로다. 달이 바뀌거나 처음 넣으면 기수 시작 전(지금 < 기존 `START_AT`, 또는 기존 값 없음)에는 기본 반의 회차를 지우고 새 달로 다시 만든다(비우면 지우기만). 이미 시작했으면 400 — [club-cohort](../club-cohort/spec.md) 「날마다 회차」
+- **클럽 기수의 시작일** (2026-12-13, ZAPP #232) — 백오피스 · 사이트 PATCH 가 같은 `applyUpdate` 를 탄다. `startAt` 의 KST 달이 그대로면 회차는 그대로다. 달이 바뀌거나 처음 넣으면 기수 시작 전(지금 < 기존 `START_AT`, 또는 기존 값 없음)에는 기본 반의 회차를 지우고 새 달로 다시 만든다. 값이 있는 시작일을 `null` 로 비우면 400. 이미 시작했으면 400 — [club-cohort](../club-cohort/spec.md) 「날마다 회차」
 - 프론트엔드 사용처: `frontend/apps/back-office-front/src/features/studies/StudyInfoTab.tsx` (DELETE 도 같은 파일) — 호출은 `features/studies/queries.ts` `useUpdateStudy`. `/api/admin/studies/{studyId}` 로 옮긴다
 
 ### Response — 204 No Content

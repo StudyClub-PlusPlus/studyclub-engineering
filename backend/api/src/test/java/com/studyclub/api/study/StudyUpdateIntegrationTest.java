@@ -263,8 +263,11 @@ class StudyUpdateIntegrationTest {
     void siteRejectsStartAtNotBeforeEndAt() {
         Long studyId = createStudy("사이트 시작일", "소개", "DATA");
         Instant end = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        // 시작일이 비어 있는 옛 기수 — 거절한 뒤에도 비어 있어야 한다
         jdbcTemplate.update(
-                "UPDATE STUDY SET END_AT = ? WHERE ID = ?", Timestamp.from(end), studyId);
+                "UPDATE STUDY SET END_AT = ?, START_AT = NULL WHERE ID = ?",
+                Timestamp.from(end),
+                studyId);
 
         for (Instant startAt : List.of(end, end.plus(1, ChronoUnit.DAYS))) {
             var response = patchForError(studyId, Map.of("startAt", startAt.toString()));
@@ -314,10 +317,16 @@ class StudyUpdateIntegrationTest {
     private Long createStudy(String title, String oneLineSummary, String category) {
         Map<String, Object> body =
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", oneLineSummary,
-                        "category", category,
-                        "studyKind", "CLUB");
+                        "title",
+                        title,
+                        "oneLineSummary",
+                        oneLineSummary,
+                        "category",
+                        category,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         String path = response.getHeaders().getLocation().getPath();

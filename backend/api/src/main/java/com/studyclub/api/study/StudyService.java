@@ -158,6 +158,10 @@ public class StudyService {
                             StudyDateInput.dayEndOf(startAt, displayTimeZone),
                             true));
         }
+        // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다. 기존 프로그램의 새 기수는 종류를 읽은 뒤에 본다
+        if (request.studyKind() == StudyKind.CLUB && startAt == null) {
+            violations.add("startAt: 진행 시작일을 입력하세요.");
+        }
         if (!violations.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
         }
@@ -276,6 +280,9 @@ public class StudyService {
         // 클럽 기수는 시작하는 달의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다
         // 회차」)
         if (program.getStudyKind() == StudyKind.CLUB) {
+            if (startAt == null) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 진행 시작일을 입력하세요.");
+            }
             studyMeetingRepository.saveAll(
                     StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
         }
@@ -508,7 +515,7 @@ public class StudyService {
         return true;
     }
 
-    /** 기본 반의 회차를 지우고 지금 시작일의 달로 날마다 회차를 다시 만든다. 시작일이 없으면 지우기만 한다. */
+    /** 기본 반의 회차를 지우고 지금 시작일의 달로 날마다 회차를 다시 만든다. */
     private void rebuildClubDailyMeetings(Study study) {
         studyGroupRepository.findByStudyId(study.getId()).stream()
                 .filter(g -> !g.isKickoff())
@@ -567,6 +574,14 @@ public class StudyService {
         if (request.driveUrlPresent() && !isHttpUrlOrBlank(request.driveUrl())) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "driveUrl: http(s):// 로 시작하는 주소여야 합니다.");
+        }
+
+        // 클럽의 시작일은 지울 수 없다 — 지우면 날마다 회차가 함께 사라진다. 원래 비어 있던 기수의 다른 칸 수정은 막지 않는다
+        if (request.startAtPresent()
+                && startAt == null
+                && study.getStartAt() != null
+                && studyRepository.isClub(study.getId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 클럽은 진행 시작일을 비울 수 없습니다.");
         }
 
         study.update(

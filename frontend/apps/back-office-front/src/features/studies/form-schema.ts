@@ -285,6 +285,8 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
       else if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
     }
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
+    // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다
+    if (f.kind === 'CLUB' && !f.startAt) e.startAt = '진행 시작일을 입력하세요.';
     const endChanged = f.endAt !== initial.endAt;
     if ((endChanged || f.startAt !== initial.startAt) && f.startAt && f.endAt && f.endAt < f.startAt) {
       e[endChanged ? 'endAt' : 'startAt'] ??= '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
