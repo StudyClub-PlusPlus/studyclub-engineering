@@ -860,7 +860,9 @@ class AdminStudyCrudIntegrationTest {
                 "category",
                 "DATA",
                 "studyKind",
-                "CLUB");
+                "CLUB",
+                "startAt",
+                "2026-01-01");
     }
 
     @SuppressWarnings("rawtypes")

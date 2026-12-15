@@ -264,7 +264,9 @@ class StudyDiscordLinkIntegrationTest {
                                         "category",
                                         "ALGORITHM",
                                         "studyKind",
-                                        "CLUB")),
+                                        "CLUB",
+                                        "startAt",
+                                        "2099-01-01")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

@@ -38,6 +38,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @AutoConfigureTestRestTemplate
 class StudyCreateIntegrationTest {
 
+    private static final String CLUB_START = "2099-01-01";
+
     private static final Long ADMIN_ID = 8001L;
 
     @Autowired TestRestTemplate rest;
@@ -73,6 +75,9 @@ class StudyCreateIntegrationTest {
                                 "studyKind",
                                 kind));
         body.put("kickoffAt", kickoff());
+        if ("CLUB".equals(kind)) {
+            body.put("startAt", CLUB_START);
+        }
         var created =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         var path = created.getHeaders().getLocation().getPath();
@@ -247,7 +252,7 @@ class StudyCreateIntegrationTest {
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         body.put("endAt", endAt.toString());
 
-        body.put("startAt", deadline.toString());
+        body.put("startAt", deadline.plusDays(3).toString());
         // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
         var noKickoff =
                 rest.postForEntity(
@@ -308,6 +313,29 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 킥오프가 진행 시작일보다 늦으면 등록 · 수정 모두 400")
+    void rejectsKickoffAfterStart() {
+        Map<String, Object> body = new HashMap<>(body("킥오프 순서"));
+        body.put("studyKind", "STUDY");
+        body.put("startAt", "2030-03-10");
+        body.put("kickoffAt", "2030-03-11T03:00:00Z");
+        var late = createForError(body);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(late.getBody().toString()).contains("kickoffAt");
+
+        body.put("kickoffAt", "2030-03-10T03:00:00Z");
+        long studyId = createdStudyId(body);
+
+        var earlierStart = patchStudy(studyId, Map.of("startAt", "2030-03-09"));
+        assertThat(earlierStart.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(earlierStart.getBody()).contains("startAt");
+        var laterKickoff = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
+        assertThat(laterKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(laterKickoff.getBody()).contains("kickoffAt");
+        assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
+    }
+
+    @Test
     @DisplayName("성공 - ADMIN 이 필수 항목만 채우면 201 + STUDY·STUDY_RECRUITMENT·기본반 행이 생성된다")
     void adminCreatesStudy() {
         Map<String, Object> body =
@@ -321,7 +349,9 @@ class StudyCreateIntegrationTest {
                         "category",
                         "AI_ML",
                         "studyKind",
-                        "CLUB");
+                        "CLUB",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -370,7 +400,9 @@ class StudyCreateIntegrationTest {
                                         "category",
                                         "DATA",
                                         "studyKind",
-                                        "CLUB")),
+                                        "CLUB",
+                                        "startAt",
+                                        CLUB_START)),
                         Void.class);
         String path = created.getHeaders().getLocation().getPath();
 
@@ -405,11 +437,18 @@ class StudyCreateIntegrationTest {
         String futureDeadline = Instant.now().plusSeconds(86400).toString();
         Map<String, Object> body =
                 Map.of(
-                        "title", "백엔드 스터디",
-                        "oneLineSummary", "백엔드 심화 학습",
-                        "category", "SOFTWARE",
-                        "recruitDeadline", futureDeadline,
-                        "studyKind", "CLUB");
+                        "title",
+                        "백엔드 스터디",
+                        "oneLineSummary",
+                        "백엔드 심화 학습",
+                        "category",
+                        "SOFTWARE",
+                        "recruitDeadline",
+                        futureDeadline,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -433,7 +472,8 @@ class StudyCreateIntegrationTest {
                                 "title", "오픈 스터디",
                                 "oneLineSummary", "마감 없는 스터디",
                                 "category", "ALGORITHM",
-                                "studyKind", "CLUB"));
+                                "studyKind", "CLUB",
+                                "startAt", CLUB_START));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().toString()).contains("recruitDeadline");
@@ -446,16 +486,12 @@ class StudyCreateIntegrationTest {
         StudyProgram program = saveProgram("클럽 시리즈", StudyKind.CLUB);
         Map<String, Object> body =
                 Map.of(
-                        "studyProgramId",
-                        program.getId(),
-                        "title",
-                        "클럽 3기",
-                        "recruitDeadline",
-                        java.time.Instant.now().plusSeconds(86_400).toString(),
-                        "oneLineSummary",
-                        "3기 모집",
-                        "category",
-                        "SOFTWARE");
+                        "studyProgramId", program.getId(),
+                        "title", "클럽 3기",
+                        "recruitDeadline", Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary", "3기 모집",
+                        "category", "SOFTWARE",
+                        "startAt", CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -479,6 +515,210 @@ class StudyCreateIntegrationTest {
         assertThat(programOf(clubStudyId).getStudyKind()).isEqualTo(StudyKind.CLUB);
         // 종류를 안 보내면 STUDY 다 — 대부분의 프로그램이 이쪽이다
         assertThat(programOf(defaultStudyId).getStudyKind()).isEqualTo(StudyKind.STUDY);
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 기수는 시작하는 달의 날마다 회차를 기본 반에 함께 만들고, 출석 행은 넣지 않는다")
+    void clubCohortCreatesDailyMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "1월 클럽");
+        // 2027-01-01 0시 KST ~ 2027-02-01 0시 KST — 1월 한 달
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        body.put("endAt", "2027-01-31T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Instant> scheduled =
+                jdbcTemplate
+                        .queryForList(
+                                "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                                Timestamp.class,
+                                studyId)
+                        .stream()
+                        .map(Timestamp::toInstant)
+                        .toList();
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0)).isEqualTo(Instant.parse("2026-12-31T15:00:00Z"));
+        assertThat(scheduled.get(30)).isEqualTo(Instant.parse("2027-01-30T15:00:00Z"));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(DISTINCT m.STUDY_GROUP_ID) FROM STUDY_MEETING m JOIN"
+                                        + " STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?"
+                                        + " AND g.GROUP_TYPE = 'REGULAR'",
+                                Integer.class,
+                                studyId))
+                .isEqualTo(1);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM STUDY_ATTENDANCE WHERE STUDY_ID = ?",
+                                Integer.class,
+                                studyId))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("성공 - 종료일 없이 달 중간에 시작하는 클럽 기수도 그 달 1일~말일 회차를 만든다")
+    void clubCohortMidMonthWithoutEnd() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "3월 중간 시작 클럽");
+        // 2027-03-15 0시 KST, 종료일 없음
+        body.put("startAt", "2027-03-14T15:00:00Z");
+
+        Long studyId = createdStudyId(body);
+
+        List<Timestamp> scheduled =
+                jdbcTemplate.queryForList(
+                        "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                        Timestamp.class,
+                        studyId);
+        assertThat(scheduled).hasSize(31);
+        assertThat(scheduled.get(0).toInstant()).isEqualTo(Instant.parse("2027-02-28T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다 (새 프로그램 · 기존 클럽의 새 기수)")
+    void clubRequiresStartAt() {
+        Map<String, Object> newProgram = new HashMap<>(body("시작일 없는 클럽"));
+        newProgram.put("studyKind", "CLUB");
+        Map<String, Object> nextCohort = new HashMap<>(body("시작일 없는 기수"));
+        nextCohort.put("studyProgramId", saveProgram("클럽", StudyKind.CLUB).getId());
+
+        for (Map<String, Object> body : List.of(newProgram, nextCohort)) {
+            var response = createForError(body);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
+        }
+    }
+
+    @Test
+    @DisplayName("실패 - 클럽 기수의 시작일은 비울 수 없다 (400) · 회차는 그대로")
+    void clubStartCannotBeCleared() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "비울 수 없는 클럽"));
+        List<Long> before = clubMeetingIds(studyId);
+        Map<String, Object> clear = new HashMap<>();
+        clear.put("startAt", null);
+
+        var response = patchStudy(studyId, clear);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).contains("startAt");
+        assertThat(clubMeetingIds(studyId)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("성공 - 시작 전 클럽 기수의 시작일을 다른 달로 옮기면 날마다 회차를 새 달로 다시 만든다")
+    void clubMonthChangeBeforeStartRebuildsMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "옮길 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z"); // 2027-01-01 KST
+        Long studyId = createdStudyId(body);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-31T15:00:00Z")); // 2/1 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        List<Instant> scheduled = clubMeetingTimes(studyId);
+        assertThat(scheduled).hasSize(28);
+        assertThat(scheduled.get(0)).isEqualTo(Instant.parse("2027-01-31T15:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("성공 - 달을 옮기면서 디스코드 링크도 함께 고치면 둘 다 저장된다 (회차 다시 만들기가 수정을 잃지 않는다)")
+    void clubMonthChangeKeepsOtherChangesInSameRequest() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "링크도 고치는 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+
+        var response =
+                patchStudy(
+                        studyId,
+                        Map.of(
+                                "startAt", "2027-01-31T15:00:00Z",
+                                "discordChannelUrl", "https://discord.gg/moved"));
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingTimes(studyId)).hasSize(28);
+        assertThat(studyRepository.findById(studyId).orElseThrow().getDiscordChannelUrl())
+                .isEqualTo("https://discord.gg/moved");
+    }
+
+    @Test
+    @DisplayName("성공 - 같은 달 안에서 시작일만 바꾸면 회차는 그대로다")
+    void clubSameMonthChangeKeepsMeetings() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "같은 달 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+        List<Long> before = clubMeetingIds(studyId);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-14T15:00:00Z")); // 1/15 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingIds(studyId)).hasSize(31).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("성공 - 시작일이 비어 있는 옛 클럽 기수에 시작일을 넣으면 그 달 회차를 만든다")
+    void clubFirstStartCreatesMeetings() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "나중에 시작일"));
+        // 시작일이 필수가 아니던 때 등록한 기수
+        jdbcTemplate.update(
+                "DELETE FROM STUDY_MEETING WHERE STUDY_GROUP_ID IN"
+                        + " (SELECT ID FROM STUDY_GROUP WHERE STUDY_ID = ?)",
+                studyId);
+        jdbcTemplate.update("UPDATE STUDY SET START_AT = NULL WHERE ID = ?", studyId);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-02-28T15:00:00Z")); // 3/1 KST
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(clubMeetingTimes(studyId)).hasSize(31);
+    }
+
+    @Test
+    @DisplayName("실패 - 시작한 클럽 기수는 다른 달로 옮길 수 없다 (400) · 회차는 그대로")
+    void clubMonthChangeAfterStartRejected() {
+        Map<String, Object> body = bodyWith("studyKind", "CLUB", "시작한 클럽");
+        body.put("startAt", "2026-12-31T15:00:00Z");
+        Long studyId = createdStudyId(body);
+        // 이미 시작한 기수로 만든다
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ? WHERE ID = ?",
+                Timestamp.from(Instant.now().minusSeconds(86400)),
+                studyId);
+        List<Long> before = clubMeetingIds(studyId);
+
+        var response = patchStudy(studyId, Map.of("startAt", "2027-01-31T15:00:00Z"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).contains("startAt");
+        assertThat(clubMeetingIds(studyId)).isEqualTo(before);
+    }
+
+    private ResponseEntity<String> patchStudy(Long studyId, Map<String, Object> body) {
+        return rest.exchange(
+                "/api/admin/studies/{studyId}",
+                HttpMethod.PATCH,
+                authenticated(ADMIN_ID, body),
+                String.class,
+                studyId);
+    }
+
+    private List<Instant> clubMeetingTimes(Long studyId) {
+        return jdbcTemplate
+                .queryForList(
+                        "SELECT m.SCHEDULED_AT FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
+                                + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                        Timestamp.class,
+                        studyId)
+                .stream()
+                .map(Timestamp::toInstant)
+                .toList();
+    }
+
+    private List<Long> clubMeetingIds(Long studyId) {
+        return jdbcTemplate.queryForList(
+                "SELECT m.ID FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID = m.STUDY_GROUP_ID"
+                        + " WHERE g.STUDY_ID = ? ORDER BY m.SCHEDULED_AT",
+                Long.class,
+                studyId);
     }
 
     @Test
@@ -543,6 +783,9 @@ class StudyCreateIntegrationTest {
     private Map<String, Object> bodyWith(String key, Object value, String title) {
         Map<String, Object> body = new HashMap<>(body(title));
         body.put(key, value);
+        if ("CLUB".equals(value)) {
+            body.put("startAt", CLUB_START);
+        }
         return body;
     }
 

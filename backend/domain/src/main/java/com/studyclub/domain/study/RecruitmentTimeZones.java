@@ -63,7 +63,7 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
     /** 카드 · 상세의 모집 시간대 한 줄. Playground {@code recruitmentZoneLabel} 과 같은 문구 · 순서. */
     public String label() {
         return switch (mode) {
-            case ALL -> "모든 시간대에서 모집";
+            case ALL -> "동시";
             case UNSET -> "미정";
             case SELECTED ->
                     String.join(

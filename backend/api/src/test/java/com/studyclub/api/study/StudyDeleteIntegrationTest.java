@@ -112,7 +112,9 @@ class StudyDeleteIntegrationTest {
                         "category",
                         category,
                         "studyKind",
-                        "CLUB");
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(tokenFor(ADMIN_ID));

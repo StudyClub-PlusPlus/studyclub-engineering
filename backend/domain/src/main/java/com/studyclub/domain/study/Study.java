@@ -2,6 +2,7 @@ package com.studyclub.domain.study;
 
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.time.TimeZoneFormatService;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,7 +13,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -33,6 +37,10 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(
         name = "STUDY",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_study_program_cohort_month",
+                        columnNames = {"PROGRAM_ID", "COHORT_MONTH"}),
         indexes =
                 @Index(name = "idx_study_program_study_status", columnList = "PROGRAM_ID, STATUS"))
 @Getter
@@ -103,6 +111,9 @@ public class Study extends BaseEntity {
     @Column(name = "OWNER_CAPTAIN_ID")
     private Long ownerCaptainId;
 
+    @Column(name = "COHORT_MONTH")
+    private LocalDate cohortMonth;
+
     private static final long CLOSING_SOON_DAYS = 3;
     private static final DateTimeFormatter END_LABEL =
             DateTimeFormatter.ofPattern("M/d(E) HH:mm z", Locale.KOREAN);
@@ -162,6 +173,23 @@ public class Study extends BaseEntity {
     public static List<String> newPeriodViolations(
             Instant startAt, Instant endAt, Instant recruitDeadlineDayEnd, Instant now) {
         return periodViolations(startAt, endAt, recruitDeadlineDayEnd, true, true, true, now);
+    }
+
+    /**
+     * 킥오프는 진행 시작일 당일까지만 잡는다.
+     *
+     * @param startDayEnd 진행 시작일이 끝나는 순간(시작일 다음 날 0시)
+     * @param kickoffChanged 이 요청이 킥오프를 바꾸는가 — 오류를 어느 필드에 붙일지 정한다
+     */
+    public static List<String> kickoffViolations(
+            Instant kickoffAt, Instant startDayEnd, boolean kickoffChanged) {
+        if (kickoffAt == null || startDayEnd == null || kickoffAt.isBefore(startDayEnd)) {
+            return List.of();
+        }
+        return List.of(
+                kickoffChanged
+                        ? "kickoffAt: 킥오프는 진행 시작일보다 늦을 수 없습니다."
+                        : "startAt: 진행 시작일은 킥오프보다 빠를 수 없습니다.");
     }
 
     /**
@@ -373,6 +401,64 @@ public class Study extends BaseEntity {
     public boolean isEnded(Instant asOf) {
         StudyStatus current = statusAsOf(asOf);
         return current == StudyStatus.ENDED || current == StudyStatus.CLOSED;
+    }
+
+    public YearMonth clubCohortMonth() {
+        return cohortMonth != null
+                ? YearMonth.from(cohortMonth)
+                : StudyMeeting.clubMonthOf(startAt);
+    }
+
+    public YearMonth nextCohortMonth() {
+        YearMonth month = clubCohortMonth();
+        return month == null ? null : month.plusMonths(1);
+    }
+
+    public void syncCohortMonthToStart() {
+        YearMonth month = StudyMeeting.clubMonthOf(startAt);
+        this.cohortMonth = month == null ? null : month.atDay(1);
+    }
+
+    public boolean canCreateNextCohort(StudyKind kind, boolean nextCohortExists, Instant asOf) {
+        return kind == StudyKind.CLUB && !nextCohortExists && isOngoing(asOf);
+    }
+
+    public Study nextClubCohort(StudyKind kind, String programTitle, Long accountId) {
+        if (kind != StudyKind.CLUB) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "studyId: 클럽 기수가 아닙니다.");
+        }
+        YearMonth next = nextCohortMonth();
+        if (next == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "studyId: 시작일이 없어 이 기수의 달을 알 수 없습니다.");
+        }
+        return Study.builder()
+                .programId(programId)
+                .title(programTitle)
+                .oneLineSummary(oneLineSummary)
+                .description(description)
+                .category(category)
+                .status(StudyStatus.DRAFT)
+                .discordChannelUrl(discordChannelUrl)
+                .driveUrl(driveUrl)
+                .createdBy(accountId)
+                .ownerCaptainId(accountId)
+                .cohortMonth(next.atDay(1))
+                .startAt(firstMomentOf(next))
+                .endAt(firstMomentOf(next.plusMonths(1)))
+                .build();
+    }
+
+    public Instant nextCohortRecruitDeadline() {
+        YearMonth month = clubCohortMonth();
+        return month == null
+                ? null
+                : TimeZoneFormatService.endOfDay(
+                        month.atEndOfMonth(), MeetingSchedule.DEFAULT_ZONE.getId());
+    }
+
+    private static Instant firstMomentOf(YearMonth month) {
+        return month.atDay(1).atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant();
     }
 
     public boolean canCopy(StudyKind kind, Instant asOf) {

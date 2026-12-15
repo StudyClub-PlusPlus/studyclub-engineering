@@ -552,6 +552,20 @@ class StudyTest {
     }
 
     @Test
+    @DisplayName("킥오프: 시작일이 끝나기 전까지만 허용하고, 오류는 바꾼 필드에 붙인다")
+    void kickoffViolations_untilStartDayEnd() {
+        Instant startDayEnd = days(5);
+        assertThat(Study.kickoffViolations(startDayEnd.minusSeconds(1), startDayEnd, true))
+                .isEmpty();
+        assertThat(Study.kickoffViolations(startDayEnd, null, true)).isEmpty();
+        assertThat(Study.kickoffViolations(null, startDayEnd, true)).isEmpty();
+        assertThat(Study.kickoffViolations(startDayEnd, startDayEnd, true))
+                .containsExactly("kickoffAt: 킥오프는 진행 시작일보다 늦을 수 없습니다.");
+        assertThat(Study.kickoffViolations(startDayEnd, startDayEnd, false))
+                .containsExactly("startAt: 진행 시작일은 킥오프보다 빠를 수 없습니다.");
+    }
+
+    @Test
     @DisplayName("기간 변경: 시작일과 종료일을 한 번에 함께 옮기면 새 값끼리 비교한다")
     void changePeriod_movesBothTogether() {
         var study = phased(StudyStatus.DRAFT, days(10), days(20));

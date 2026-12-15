@@ -11,9 +11,11 @@ import { ArrowLeft } from 'lucide-react';
 
 import { CopyStudyButton } from './CopyStudyButton';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
+import { useApplicationForm } from '@/features/application-form/queries';
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
 import { useStudyAttendanceRate } from '@/features/attendance/api';
 import { AttendanceTab } from '@/features/attendance/AttendanceTab';
+import { ClubAttendanceTab } from '@/features/attendance/ClubAttendanceTab';
 import { RetroTab } from '@/features/meeting-retro/RetroTab';
 import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupChangesDialog';
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
@@ -22,7 +24,8 @@ import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
-import { PublishSwitch } from '@/features/studies/PublishSwitch';
+import { PublishButton } from '@/features/studies/PublishButton';
+import { PublishConfirmDialog, type PublishTarget } from '@/features/studies/PublishConfirmDialog';
 import { RecruitmentControl } from '@/features/studies/RecruitmentControl';
 import { canControlRecruitment, STAGE_LABEL, STAGE_TONE, stageOf } from '@/features/studies/study-stage';
 import { StudyInfoTab } from '@/features/studies/StudyInfoTab';
@@ -63,12 +66,18 @@ export function StudyConsole({
   detail: ApiStudyDetail;
   detailRefreshFailed?: boolean;
 }) {
-  const [{ tab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
+  const [{ tab: urlTab }, setUrl] = useUrlState(TAB_DEFAULTS, TAB_ALLOWED);
+  // 클럽 기수는 날마다 회차가 저절로 있어 일정 탭이 없다 — 출석 탭의 날짜 판이 그 달 전체다 (ST-043)
+  const club = detail.studyKind === 'CLUB';
+  const tabs = club ? TABS.filter((tb) => tb.key !== 'schedule') : TABS;
+  const tab = club && urlTab === 'schedule' ? 'attendance' : urlTab;
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
   const [dirtyEditor, setDirtyEditor] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [savingForm, setSavingForm] = useState(false);
+  /** 신청 폼을 처음 저장하면 공개를 권한다. */
+  const [publishPrompt, setPublishPrompt] = useState<PublishTarget | null>(null);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
   const router = useRouter();
@@ -86,9 +95,14 @@ export function StudyConsole({
   const guardEntry = useRef(false);
   /** 새로고침 · 창 닫기 · 페이지 밖 이동 때 브라우저가 물을까. 「나가기」를 고르면 바로 끈다 — 두 번 묻지 않게. */
   const unloadGuard = useRef(false);
+  // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 서버가 공개를 막는다
+  const formQuery = useApplicationForm(detail.id);
+  const formMissing = tab === 'form' && detail.status === 'DRAFT' && formQuery.data?.questions.length === 0;
+  /** 나가기 전에 물어야 하는가. */
+  const blocking = dirty || formMissing;
   useEffect(() => {
-    unloadGuard.current = dirty;
-  }, [dirty]);
+    unloadGuard.current = blocking;
+  }, [blocking]);
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
       if (!unloadGuard.current) return;
@@ -101,7 +115,7 @@ export function StudyConsole({
 
   /** 저장하지 않은 고침이 있으면 확인 창을 띄우고, 없으면 바로 간다. */
   function guard(go: () => void) {
-    if (!dirty) {
+    if (!blocking) {
       go();
       return;
     }
@@ -113,6 +127,8 @@ export function StudyConsole({
     const go = pendingLeave.current;
     pendingLeave.current = null;
     unloadGuard.current = false;
+    // 뒤로가기용 기록 칸은 이동이 갈아 끼우게 둔다 — 여기서 걷으면 탭 이동이 되돌아간다
+    guardEntry.current = false;
     setLeaving(false);
     setDirty(false);
     go?.();
@@ -120,7 +136,7 @@ export function StudyConsole({
 
   // 옆 메뉴 · 목록 링크도 같은 확인을 거친다. 새 창 · 수정키 클릭은 그대로 둔다
   useEffect(() => {
-    if (!dirty) return;
+    if (!blocking) return;
     function onClick(e: MouseEvent) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       const el = (e.target as Element | null)?.closest?.('a[href]');
@@ -148,13 +164,13 @@ export function StudyConsole({
     }
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [dirty, router]);
+  }, [blocking, router]);
 
   // 브라우저 뒤로가기도 같은 확인을 거친다. 저장 전 고침이 생기면 같은 주소의 기록 칸을 하나 더 쌓아 두고,
   // 뒤로가기가 그 칸을 지우면(화면은 그대로) 묻는다. Next 라우터가 읽는 history.state 를 그대로 복사해야
   // 라우터가 낯선 기록으로 보고 새로고침하지 않는다.
   useEffect(() => {
-    if (!dirty || leaving) return;
+    if (!blocking || leaving) return;
     if (!guardEntry.current) {
       window.history.pushState(window.history.state, '', window.location.href);
       guardEntry.current = true;
@@ -166,14 +182,14 @@ export function StudyConsole({
     }
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [dirty, leaving]);
+  }, [blocking, leaving]);
 
   // 저장하거나 고침을 버려 깨끗해졌으면 쌓아 둔 기록 칸을 걷는다 — 남겨 두면 뒤로가기를 두 번 눌러야 나간다
   useEffect(() => {
-    if (dirty || !guardEntry.current) return;
+    if (blocking || !guardEntry.current) return;
     guardEntry.current = false;
     window.history.back();
-  }, [dirty]);
+  }, [blocking]);
 
   const participantQuery = useParticipants(detail.id, tab === 'crew');
   const participantCount = participantQuery.data?.participantCount;
@@ -184,7 +200,6 @@ export function StudyConsole({
   const deadline = detail.recruitDeadlineFormatted ? formattedTimeLabel(detail.recruitDeadlineFormatted) : null;
   // 목록에 걸어 둔 필터 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
-  const unpublished = detail.status === 'DRAFT';
   const canCopy = detail.canCopy ?? (detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status));
 
   return (
@@ -209,41 +224,8 @@ export function StudyConsole({
 
       <header className='mt-3 flex flex-wrap items-start justify-between gap-4'>
         <div className='min-w-0'>
-          <h1 className='type-headline-md'>{detail.title}</h1>
-          <p className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-body-sm text-fg-secondary'>
-            <span>{categoryLabel(detail.category)}</span>
-            <span className='text-fg-muted'>·</span>
-            <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
-            {unpublished && (
-              <>
-                <span className='text-fg-muted'>·</span>
-                <span className='font-semibold text-warning-700'>비공개: 사용자 사이트에 안 보임</span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className='flex shrink-0 flex-col items-end gap-2'>
-          <div className='flex items-center gap-2'>
-            {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-            {canCopy && (
-              <CopyStudyButton
-                detail={detail}
-                guard={(open) => {
-                  if (savingParticipants || savingForm) return;
-                  const openCopy = () => {
-                    if (dirty || dirtyParticipants) setTab('info');
-                    if (dirtyEditor) setEditorVersion((version) => version + 1);
-                    open();
-                  };
-                  if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
-                  else if (dirtyEditor) {
-                    pendingLeave.current = openCopy;
-                    setLeaving(true);
-                  } else guard(openCopy);
-                }}
-              />
-            )}
-            {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1 className='type-headline-md'>{detail.title}</h1>
             {/* 스터디 상태와 모집 상태는 따로 본다 — 진행 중에도 모집중일 수 있다 (POL-0002) */}
             <Badge tone={STAGE_TONE[stage]} dot className='px-2.5 py-1 font-semibold'>
               {STAGE_LABEL[stage]}
@@ -257,8 +239,35 @@ export function StudyConsole({
               </>
             )}
           </div>
-          {/* 공개(= 모집 시작) 전환 — 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업 */}
-          <PublishSwitch detail={detail} />
+          <p className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-body-sm text-fg-secondary'>
+            <span>{categoryLabel(detail.category)}</span>
+            <span className='text-fg-muted'>·</span>
+            <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
+          </p>
+        </div>
+        {/* 오른쪽은 동작만 — 공개가 맨 위다. 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 */}
+        <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
+          <PublishButton detail={detail} />
+          {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+          {canCopy && (
+            <CopyStudyButton
+              detail={detail}
+              guard={(open) => {
+                if (savingParticipants || savingForm) return;
+                const openCopy = () => {
+                  if (dirty || dirtyParticipants) setTab('info');
+                  if (dirtyEditor) setEditorVersion((version) => version + 1);
+                  open();
+                };
+                if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
+                else if (dirtyEditor) {
+                  pendingLeave.current = openCopy;
+                  setLeaving(true);
+                } else guard(openCopy);
+              }}
+            />
+          )}
+          {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
           <RecruitmentControl detail={detail} />
           <CloseStudyButton detail={detail} />
         </div>
@@ -280,14 +289,14 @@ export function StudyConsole({
         <Stat
           label='출석률'
           value={attendanceRate == null ? '-' : `${Math.round(attendanceRate * 100)}%`}
-          sub='모든 반 · 지각 포함'
+          sub={club ? '이번 기수 · 지각 0.5일' : '모든 반 · 지각 포함'}
         />
       </div>
 
       <Tabs
         className='mt-6'
         activeKey={tab}
-        items={TABS.map((tb) => ({ key: tb.key, label: tb.label, disabled: savingForm || savingParticipants }))}
+        items={tabs.map((tb) => ({ key: tb.key, label: tb.label, disabled: savingForm || savingParticipants }))}
         onChange={(key) => {
           const next = key as (typeof TABS)[number]['key'];
           if (next === tab) return;
@@ -299,7 +308,8 @@ export function StudyConsole({
 
       <div className='mt-5'>
         {tab === 'results' && <ApplicationResultsTab studyId={detail.id} onEditForm={() => setTab('form')} />}
-        {tab === 'attendance' && (
+        {tab === 'attendance' && club && <ClubAttendanceTab detail={detail} onDirtyChange={setDirty} />}
+        {tab === 'attendance' && !club && (
           <AttendanceTab
             detail={detail}
             groupId={groupId}
@@ -334,6 +344,10 @@ export function StudyConsole({
             study={detail}
             onSavingChange={setSavingForm}
             onDirtyChange={setDirtyEditor}
+            onRegistered={() => {
+              if (detail.status === 'DRAFT')
+                setPublishPrompt({ studyId: detail.id, title: detail.title, next: true, afterFormSave: true });
+            }}
           />
         )}
         {tab === 'info' && (
@@ -347,20 +361,26 @@ export function StudyConsole({
         )}
       </div>
 
+      <PublishConfirmDialog target={publishPrompt} onClose={() => setPublishPrompt(null)} />
+
       <Modal
         open={leaving}
         onClose={() => setLeaving(false)}
-        title='저장하지 않은 변경이 있습니다'
+        title={formMissing ? '신청 폼이 아직 없습니다' : '저장하지 않은 변경이 있습니다'}
         footer={
           <>
             <Button variant='secondary' onClick={confirmLeave}>
-              저장하지 않고 나가기
+              {formMissing ? '나가기' : '저장하지 않고 나가기'}
             </Button>
-            <Button onClick={() => setLeaving(false)}>이 화면에 머물기</Button>
+            <Button onClick={() => setLeaving(false)}>{formMissing ? '신청 폼 작성하기' : '이 화면에 머물기'}</Button>
           </>
         }
       >
-        <p className='type-body-sm text-fg-secondary'>{LEAVE_COPY[tab as TabKey] ?? LEAVE_COPY.schedule}</p>
+        <p className='type-body-sm text-fg-secondary'>
+          {formMissing
+            ? '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.'
+            : (LEAVE_COPY[tab as TabKey] ?? LEAVE_COPY.schedule)}
+        </p>
       </Modal>
     </div>
   );

@@ -1,17 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { applicationFormKeys } from '@/features/application-form/queries';
 import { StudyConsole } from '@/features/studies/StudyConsole';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
+const nav = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
   usePathname: () => '/studies/7',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.query),
 }));
 // 헤더만 본다 — 기본 탭(정보)은 자체 테스트가 있다
 vi.mock('@/features/studies/StudyInfoTab', () => ({ StudyInfoTab: () => null }));
+vi.mock('@/features/application-form/ApplicationFormTab', () => ({ ApplicationFormTab: () => null }));
 
 const detail: ApiStudyDetail = {
   id: 7,
@@ -56,6 +59,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
+  nav.query = '';
+  nav.replace.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -85,4 +90,18 @@ it('머리에 「운영 종료」 버튼을 서버 판정대로 그린다 — �
 
   renderConsole({ ...detail, status: 'CLOSED', canClose: false, closeBlockedReason: 'ALREADY_CLOSED' });
   expect(screen.queryByRole('button', { name: '운영 종료' })).not.toBeInTheDocument();
+});
+
+it('비공개 스터디는 질문 없는 신청 폼 탭에서 나가려 하면 모집을 시작할 수 없다고 알린다', () => {
+  nav.query = 'tab=form';
+  client.setQueryDefaults(applicationFormKeys.detail(7), { staleTime: Infinity });
+  client.setQueryData(applicationFormKeys.detail(7), { questions: [] });
+  renderConsole({ ...detail, status: 'DRAFT' });
+
+  fireEvent.click(screen.getByRole('tab', { name: '정보' }));
+  expect(screen.getByText('신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.')).toBeInTheDocument();
+  expect(nav.replace).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: '나가기' }));
+  expect(nav.replace).toHaveBeenCalledWith('/studies/7', { scroll: false });
 });

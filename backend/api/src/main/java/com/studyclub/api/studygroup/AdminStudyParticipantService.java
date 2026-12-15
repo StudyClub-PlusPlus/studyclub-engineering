@@ -341,7 +341,8 @@ public class AdminStudyParticipantService {
 
     /**
      * 반 이동 (스펙 서버 동작 5). 옛 반 예정 회차의 출석 행을 상태와 상관없이 지우고 발표자 칸을 비운 뒤, 명부 행의 반을 바꾸고 새 반 예정 회차마다 ABSENT
-     * 를 만든다. 지난 회차 출석은 옛 반에 그대로 둔다. 쿼리는 반 단위로 묶는다 — 사람 · 회차마다 부르지 않는다.
+     * 를 만든다(클럽 기수는 만들지 않는다 — 입력 전의 날은 「기록 없음」). 지난 회차 출석은 옛 반에 그대로 둔다. 쿼리는 반 단위로 묶는다 — 사람 · 회차마다
+     * 부르지 않는다.
      */
     private void applyGroupMoves(
             List<GroupMove> moves, Map<Long, List<StudyMeeting>> meetingsByGroup, Instant now) {
@@ -365,6 +366,10 @@ public class AdminStudyParticipantService {
 
         moves.forEach(move -> move.participant().changeGroup(move.toGroupId()));
 
+        // 클럽 회차에는 출석 행을 미리 넣지 않는다 — 입력 전의 날은 「기록 없음」이다 (specs/club-cohort/spec.md 「날마다 회차」)
+        if (studyRepository.isClub(moves.get(0).participant().getStudyId())) {
+            return;
+        }
         groupBy(moves, GroupMove::toGroupId)
                 .forEach(
                         (groupId, arriving) ->

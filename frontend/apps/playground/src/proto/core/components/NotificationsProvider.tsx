@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { getUser, SESSION_CHANGE } from '@core/lib/auth';
+import { canUseMemberFeatures, getUser, SESSION_CHANGE } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { renderNotificationStudyMail } from '@core/lib/notification-study-mail';
 import { captureUnreadNotifications, loadNotifications, markCapturedNotificationsRead, markNotificationRead, mergeNotificationReadState, notificationFiltersFor, notificationKey, notificationsForRole, saveNotifications, visibleNotifications, type NotificationFilter, type PreviewNotification } from '@core/lib/notifications';
@@ -105,7 +105,7 @@ export function NotificationsProvider({ children, locale, studyNoticeTemplate }:
   useEffect(() => {
     function refresh() {
       const user = getUser();
-      const id = user && user.onboardingCompletedAt !== null ? user.id : null;
+      const id = canUseMemberFeatures(user) ? user.id : null;
       const nextRole = id === null ? undefined : user?.role;
       if (accountRef.current !== id || roleRef.current !== nextRole) {
         setSelectedId(undefined);
@@ -240,7 +240,7 @@ function ReadReceipt({ target }: { target: string }) {
     }
     // 운영 콘솔은 사용자 사이트 Provider 밖에 있다. 실제 목적지가 표시된 뒤 같은 계정의 읽음만 기록한다.
     const user = getUser();
-    if (!user || user.onboardingCompletedAt === null) return;
+    if (!canUseMemberFeatures(user)) return;
     const rows = loadNotifications(user.id);
     if (!notificationsForRole(rows, user.role).some((row) => row.id === id && row.kind === 'management' && row.target === target)) return;
     saveNotifications(user.id, markNotificationRead(rows, id));

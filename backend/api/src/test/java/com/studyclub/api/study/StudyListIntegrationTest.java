@@ -357,7 +357,7 @@ class StudyListIntegrationTest {
                 .containsEntry("studyKind", "STUDY")
                 .containsEntry("phase", "CLOSED")
                 .containsEntry("recruitmentTimeZones", Map.of("mode", "all", "zones", List.of()))
-                .containsEntry("recruitmentTimeZoneLabel", "모든 시간대에서 모집")
+                .containsEntry("recruitmentTimeZoneLabel", "동시")
                 .containsEntry("canApply", false)
                 .containsKeys(
                         "thumbnailUrl",

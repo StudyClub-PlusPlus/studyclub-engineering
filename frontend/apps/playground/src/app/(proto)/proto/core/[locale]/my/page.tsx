@@ -8,28 +8,38 @@ import { useEffect, useState } from 'react';
 
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { DiscordTransferConsentRow } from '@core/components/ProfileConsent';
+import { JobField, RealNameField, RegionField } from '@core/components/ProfileExtraFields';
 import { useDiscordLink } from '@core/components/useDiscordLink';
-import { getUser, type SessionUser } from '@core/lib/auth';
+import { getUser, setUser as saveSessionUser, type SessionUser } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
 import { hasDiscordParticipation } from '@core/lib/discord-preview';
+import { LINKED_DISCORD_NICKNAME_NOTICE } from '@core/lib/i18n';
 import { PAGE } from '@core/lib/layout';
 import {
   getDiscord,
   getDisplayName,
   getMarketing,
   getTimeZone,
-  seedDemoData,
   setDiscord,
-  setMarketing,
   setDisplayName,
+  setMarketing,
   setTimeZone,
   type DiscordLink,
 } from '@core/lib/me';
 import { checkNicknameAvailability, normalizeNickname } from '@core/lib/nickname-availability';
 import { isOnboardingTimeZone, nicknameError, snapToOnboardingZone } from '@core/lib/onboarding';
-import { IS_DEV, syncPreview } from '@core/lib/preview';
-import { TimeZoneField, zoneName, Button, Checkbox, IconButton } from '@studyclub/ui';
-import { Check, Pencil } from 'lucide-react';
+import {
+  formatRegionDisplay,
+  jobDisplayLabel,
+  jobError,
+  realNameError,
+  regionError,
+  resolveJobCode,
+  splitStoredJob,
+} from '@core/lib/profile-fields';
+import { TimeZoneField, zoneName, Button, Checkbox, IconButton, Modal } from '@studyclub/ui';
+import { Check, MessageCircle, Pencil } from 'lucide-react';
 
 import { MY_EVENTS_SPEC, SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -52,12 +62,23 @@ export default function MyPage() {
 
   const [timeZone, setTimeZoneState] = useState('Asia/Seoul');
   const [name, setName] = useState('');
+  const realName = user?.realName ?? '';
+  const jobTitle = user?.jobTitle ?? '';
+  const countryCode = user?.countryCode ?? '';
+  const city = user?.city ?? '';
   const [discord, setDiscordState] = useState<DiscordLink>(null);
   const [disconnectBlocked, setDisconnectBlocked] = useState(false);
-  const { linking, error: discordError, connect } = useDiscordLink(locale);
-  // 서비스와 같이 닉네임·시간대를 함께 편집하고 저장한다.
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectAgreed, setConnectAgreed] = useState(false);
+  const { linking, error: discordError, connect, cancel: cancelDiscordLink } = useDiscordLink(locale);
+  // 닉네임·이름·직군·거주 지역·시간대를 함께 편집하고 저장한다.
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const [draftRealName, setDraftRealName] = useState('');
+  const [draftJobSelection, setDraftJobSelection] = useState('');
+  const [draftJobCustom, setDraftJobCustom] = useState('');
+  const [draftCountryCode, setDraftCountryCode] = useState('');
+  const [draftCity, setDraftCity] = useState('');
   const [draftZone, setDraftZone] = useState('');
   /** 방금 저장된 줄 — 잠깐 「저장됨」을 띄운다 */
   const [savedRow, setSavedRow] = useState<'profile' | 'discord' | null>(null);
@@ -66,16 +87,15 @@ export default function MyPage() {
   const [nickStatus, setNickStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
 
   useEffect(() => {
-    // 로컬 미리보기에서는 세션 정의를 맞추고 더미를 채운다(버전이 같으면 아무것도 하지 않는다)
-    if (IS_DEV) seedDemoData();
-    const u = IS_DEV ? syncPreview() : getUser();
+    const u = getUser();
     if (!u) {
       router.replace(`/proto/core/${locale}/login?next=/proto/core/${locale}/my`);
       return;
     }
     setUser(u);
+    const currentZone = getTimeZone();
     setName(getDisplayName() ?? u.nickname ?? u.email);
-    setTimeZoneState(getTimeZone());
+    setTimeZoneState(currentZone);
     setDiscordState(getDiscord());
     setMarketingState(getMarketing());
     setReady(true);
@@ -119,13 +139,20 @@ export default function MyPage() {
             : { text: '2~20자 · 한글, 영문, 숫자, 밑줄(_)', tone: 'muted' };
 
   const nameBlocked = !unchangedName && (Boolean(nameFormatError) || nickStatus === 'taken' || nickStatus === 'checking');
-  const profileBlocked = composing || nameBlocked || !isOnboardingTimeZone(draftZone);
-
+  const draftRealNameErr = realNameError(draftRealName, locale);
+  const draftJobErr = jobError(draftJobSelection, draftJobCustom, locale);
+  const draftRegionErr = regionError(draftCountryCode, draftCity, locale);
+  const profileBlocked =
+    composing ||
+    nameBlocked ||
+    Boolean(draftRealNameErr) ||
+    Boolean(draftJobErr) ||
+    Boolean(draftRegionErr) ||
+    !isOnboardingTimeZone(draftZone);
 
   if (!ready || !user) {
     return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
   }
-
 
   function flash(row: 'profile' | 'discord') {
     setSavedRow(row);
@@ -133,7 +160,13 @@ export default function MyPage() {
   }
 
   function openEditor() {
+    const splitJob = splitStoredJob(jobTitle);
     setDraftName(name);
+    setDraftRealName(realName);
+    setDraftJobSelection(splitJob.selection);
+    setDraftJobCustom(splitJob.custom);
+    setDraftCountryCode(countryCode);
+    setDraftCity(city);
     setDraftZone(snapToOnboardingZone(timeZone));
     setNickStatus('idle');
     setEditing(true);
@@ -141,6 +174,16 @@ export default function MyPage() {
 
   function saveProfile() {
     if (profileBlocked) return;
+    const nextRealName = draftRealName.trim();
+    const nextJob = resolveJobCode(draftJobSelection, draftJobCustom);
+    const changed =
+      !unchangedName ||
+      nextRealName !== realName ||
+      nextJob !== jobTitle ||
+      draftCountryCode !== countryCode ||
+      draftCity !== city ||
+      draftZone !== timeZone;
+
     if (!unchangedName) {
       setName(trimmedName);
       setDisplayName(trimmedName);
@@ -149,7 +192,20 @@ export default function MyPage() {
       setTimeZoneState(draftZone);
       setTimeZone(draftZone);
     }
-    if (!unchangedName || draftZone !== timeZone) flash('profile');
+    if (changed && user) {
+      const updatedUser: SessionUser = {
+        ...user,
+        nickname: trimmedName,
+        realName: nextRealName,
+        jobTitle: nextJob,
+        countryCode: draftCountryCode,
+        city: draftCity,
+        timeZone: draftZone,
+      };
+      setUser(updatedUser);
+      saveSessionUser(updatedUser);
+      flash('profile');
+    }
     setEditing(false);
   }
 
@@ -160,10 +216,23 @@ export default function MyPage() {
     // 「저장됨」을 띄우지 않는다 — 체크 상태가 곧 결과다
   }
 
+  function openConnectModal() {
+    setConnectAgreed(false);
+    setConnectModalOpen(true);
+  }
+
+  function closeConnectModal() {
+    cancelDiscordLink();
+    setConnectModalOpen(false);
+    setConnectAgreed(false);
+  }
+
   function connectDiscord() {
     connect(() => {
       setDiscordState(getDiscord());
       setDisconnectBlocked(false);
+      setConnectModalOpen(false);
+      setConnectAgreed(false);
       flash('discord');
     });
   }
@@ -264,54 +333,144 @@ export default function MyPage() {
         </div>
 
         <dl className='divide-y divide-border border-t border-border type-body-sm'>
+          <Field label='이름' anno='profile:2-1' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <RealNameField
+                  id='my-real-name'
+                  hideLabel
+                  size='md'
+                  value={draftRealName}
+                  onChange={setDraftRealName}
+                  locale={locale}
+                  error={draftRealNameErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{realName || '—'}</span>
+            )}
+          </Field>
+
+          <Field label='직군' anno='profile:2-2' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <JobField
+                  id='my-job'
+                  hideLabel
+                  size='md'
+                  selection={draftJobSelection}
+                  custom={draftJobCustom}
+                  onSelectionChange={setDraftJobSelection}
+                  onCustomChange={setDraftJobCustom}
+                  locale={locale}
+                  error={draftJobErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{jobDisplayLabel(jobTitle, locale)}</span>
+            )}
+          </Field>
+
+          <Field label='거주 지역' anno='profile:2-3' saved={false}>
+            {editing ? (
+              <div className='w-full max-w-md'>
+                <RegionField
+                  id='my-region'
+                  hideLabel
+                  size='md'
+                  countryCode={draftCountryCode}
+                  city={draftCity}
+                  onCountryChange={setDraftCountryCode}
+                  onCityChange={setDraftCity}
+                  onSuggestedTimeZone={setDraftZone}
+                  locale={locale}
+                  error={draftRegionErr}
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{formatRegionDisplay(countryCode, city, locale)}</span>
+            )}
+          </Field>
+
           <Field label='시간대' anno='profile:3' saved={false}>
             {editing ? (
               <div className='w-full max-w-xs'>
-                <TimeZoneField annotation='3' value={draftZone} onChange={setDraftZone} locale={locale} hideLabel prioritizeCountries />
+                <TimeZoneField
+                  annotation='3'
+                  value={draftZone}
+                  onChange={setDraftZone}
+                  locale={locale}
+                  hideLabel
+                  size='md'
+                  prioritizeCountries
+                />
               </div>
             ) : (
               <span className='font-semibold text-fg'>{zoneName(timeZone, locale) ?? timeZone}</span>
             )}
           </Field>
+        </dl>
+        {editing && (
+          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
+            <Button size='sm' variant='tertiary' onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <Button size='sm' onClick={saveProfile} disabled={profileBlocked}>
+              저장
+            </Button>
+          </div>
+        )}
+      </section>
 
+      <section
+        aria-label={locale === 'ko' ? '디스코드 및 마케팅 수신 설정' : 'Discord and marketing preferences'}
+        data-clarity-mask='true'
+        className='card mt-4'
+      >
+        <dl className='divide-y divide-border type-body-sm'>
           <Field label='디스코드' anno='profile:4' saved={savedRow === 'discord'}>
             <div className='min-w-0 flex-1'>
-            <div className='flex flex-wrap items-center gap-2'>
-            {discord ? (
-              <>
-                <span className='truncate font-semibold text-fg'>@{discord.handle}</span>
-                <Button size='sm' variant='tertiary' onClick={disconnectDiscord}>
-                  연결 해제
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className='text-fg-muted'>연결 안 됨</span>
-                <Button size='sm' variant='secondary' onClick={connectDiscord} loading={linking}>
-                  연결하기
-                </Button>
-              </>
-            )}
-            </div>
-            {discordError && <p data-anno='profile:4-2' role='alert' className='mt-3 type-body-sm text-error-700'>{discordError}</p>}
-            {disconnectBlocked && (
-              <div data-anno='profile:4-1' className='mt-3 rounded-control bg-error-50 p-3 type-body-sm'>
-                {/*
-                  첫 줄(「해제할 수 없어요」)은 뺀다 — 눌렀는데 안 됐다는 건 화면이 이미 말한다.
-                  남길 것은 **그래서 무엇을 해야 하는가**다.
-                  **「캡틴」이라고 부른다** — 스터디마다 배정된 운영진이라는 개념이 아직 없고,
-                  참여 중단은 백오피스에서만 되는데 백오피스는 캡틴만 들어온다. 화면에서 사람을
-                  가리킬 때는 역할 이름(캡틴 · 네비게이터 · 크루)으로 적는다.
-                */}
-                <p role='alert' className='leading-relaxed text-error-700'>
-                  참여 중인 모든 스터디의 참여를 중단한 뒤 다시 시도해 주세요.
-                  <br />참여 중단은 캡틴에게 문의해 주세요.
-                </p>
-                <Link href={`/proto/core/${locale}/my/joined`} className='mt-2 inline-flex min-h-9 items-center font-semibold text-fg underline underline-offset-4'>
-                  내 스터디 확인하기
-                </Link>
+              <div className='flex flex-wrap items-center gap-2'>
+              {discord ? (
+                <>
+                  <span className='truncate font-semibold text-fg'>@{discord.handle}</span>
+                  <Button size='sm' variant='tertiary' onClick={disconnectDiscord}>
+                    연결 해제
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <span className='text-fg-muted'>연결 안 됨</span>
+                  <Button size='sm' variant='secondary' onClick={openConnectModal} loading={linking}>
+                    연결하기
+                  </Button>
+                </>
+              )}
               </div>
-            )}
+              {discord && editing && (
+                <p className='mt-1.5 break-keep type-body-sm text-fg-secondary'>
+                  {LINKED_DISCORD_NICKNAME_NOTICE[locale]}
+                </p>
+              )}
+              {discordError && <p data-anno='profile:4-2' role='alert' className='mt-3 type-body-sm text-error-700'>{discordError}</p>}
+              {disconnectBlocked && (
+                <div data-anno='profile:4-1' className='mt-3 rounded-control bg-error-50 p-3 type-body-sm'>
+                  {/*
+                    첫 줄(「해제할 수 없어요」)은 뺀다 — 눌렀는데 안 됐다는 건 화면이 이미 말한다.
+                    남길 것은 **그래서 무엇을 해야 하는가**다.
+                    **「캡틴」이라고 부른다** — 스터디마다 배정된 운영진이라는 개념이 아직 없고,
+                    참여 중단은 백오피스에서만 되는데 백오피스는 캡틴만 들어온다. 화면에서 사람을
+                    가리킬 때는 역할 이름(캡틴 · 네비게이터 · 크루)으로 적는다.
+                  */}
+                  <p role='alert' className='leading-relaxed text-error-700'>
+                    참여 중인 모든 스터디의 참여를 중단한 뒤 다시 시도해 주세요.
+                    <br />참여 중단은 캡틴에게 문의해 주세요.
+                  </p>
+                  <Link href={`/proto/core/${locale}/my/joined`} className='mt-2 inline-flex min-h-9 items-center font-semibold text-fg underline underline-offset-4'>
+                    내 스터디 확인하기
+                  </Link>
+                </div>
+              )}
             </div>
           </Field>
 
@@ -328,17 +487,48 @@ export default function MyPage() {
             />
           </Field>
         </dl>
-        {editing && (
-          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
-            <Button size='sm' variant='tertiary' onClick={() => setEditing(false)}>
-              취소
-            </Button>
-            <Button size='sm' onClick={saveProfile} disabled={profileBlocked}>
-              저장
-            </Button>
-          </div>
-        )}
       </section>
+
+      <Modal
+        open={connectModalOpen}
+        onClose={closeConnectModal}
+        title={locale === 'ko' ? '디스코드 연결' : 'Connect Discord'}
+        footer={
+          <>
+            <Button variant='secondary' onClick={closeConnectModal}>
+              {locale === 'ko' ? '취소' : 'Cancel'}
+            </Button>
+            <Button
+              disabled={!connectAgreed}
+              loading={linking}
+              leadingIcon={<MessageCircle size={16} />}
+              onClick={connectDiscord}
+            >
+              {locale === 'ko' ? '디스코드 연결하기' : 'Connect Discord'}
+            </Button>
+          </>
+        }
+      >
+        <div className='flex flex-col gap-3 py-2'>
+          {discordError && (
+            <p role='alert' className='type-body-sm text-error-700'>
+              {discordError}
+            </p>
+          )}
+          <p className='type-body-sm text-fg-secondary'>
+            {locale === 'ko'
+              ? '스터디는 디스코드에서 진행됩니다. 연결 전에 아래 내용을 확인해 주세요.'
+              : 'Studies run on Discord. Please review the agreement below before connecting.'}
+          </p>
+          <DiscordTransferConsentRow
+            id='my-discord-transfer-consent'
+            locale={locale}
+            agreed={connectAgreed}
+            onChange={setConnectAgreed}
+            disabled={linking}
+          />
+        </div>
+      </Modal>
 
       {/* 찾을 수 있되 눈에 띄지 않게 — 카드 안 한 줄을 통째로 내주면 링크 하나에 무게가 실린다 */}
       <div className='mt-3 px-1'>
