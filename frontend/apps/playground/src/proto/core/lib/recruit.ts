@@ -45,16 +45,21 @@ export function studyStartValue(study: Study, locale: Locale): string {
   return toISODate(study.startAt) ?? t({ ko: '미정', en: 'TBD' }, locale);
 }
 
+/** 킥오프 날짜(`YYYY-MM-DD`). 시간대 없는 벽시계 값은 적힌 날짜 그대로, `Z`·오프셋이 붙은 값은 표시 시간대의 날짜로. */
+function kickoffDate(value: string, zone: string): string | undefined {
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(value)) return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return undefined;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
 /**
  * 카드의 날짜 줄 — 신청을 받는 시작 전 스터디는 「킥오프 · 시작」, 그 밖에는 「시작」.
  * 정해지지 않은 날짜는 적지 않는다. 둘 다 없으면 줄 자체가 없다.
  */
 export function studyDateLine(study: Study, locale: Locale, zone = 'Asia/Seoul', now = Date.now()): string | undefined {
   const recruiting = study.status === 'recruiting' && recruitState(study, now) === 'apply';
-  const kickoff =
-    recruiting && study.kickoffAt
-      ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(study.kickoffAt))
-      : undefined;
+  const kickoff = recruiting && study.kickoffAt ? kickoffDate(study.kickoffAt, zone) : undefined;
   const start = toISODate(study.startAt);
   const parts = [
     ...(kickoff ? [[t({ ko: '킥오프', en: 'Kickoff' }, locale), kickoff]] : []),

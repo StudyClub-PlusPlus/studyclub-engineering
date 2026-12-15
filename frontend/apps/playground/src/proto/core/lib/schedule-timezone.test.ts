@@ -446,7 +446,8 @@ const before = Date.parse('2026-11-30T14:00:00Z');
 assert.equal(recruitmentDaysLeft(timedRecruit, seoul, before), 1);
 assert.equal(recruitmentDaysLeft(timedRecruit, west, before), 0);
 for (const zone of [seoul, west, 'America/Toronto']) {
-  assert.equal(recruitBadge(timedRecruit, 'ko', zone, cutoff).label, '모집 마감');
+  // 시작 전에 모집이 닫히면 「시작 예정」 탭에 서므로 배지도 같은 말을 쓴다
+  assert.equal(recruitBadge(timedRecruit, 'ko', zone, cutoff).label, '시작 예정');
 }
 assert.equal(recruitState({ ...timedRecruit, recruitment: { ...timedRecruit.recruitment, status: 'closed' } }, before), 'closed');
 assert.equal(recruitmentDeadlineAt({ ...timedRecruit, id: 'unknown-legacy', recruitment: { status: 'open', deadline: '2026-12-01' } }), undefined);

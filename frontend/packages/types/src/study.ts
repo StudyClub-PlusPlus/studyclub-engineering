@@ -79,8 +79,6 @@ export type Study = {
   kickoffLabel?: string;
   /** 목록 카드의 킥오프 날짜(`YYYY-MM-DD`, 표시 시간대). 킥오프가 없는 스터디는 비어 있다 */
   kickoffLocalDate?: string;
-  /** 킥오프 일시(UTC ISO) — 예시 데이터에만 있다 */
-  kickoffAt?: string;
   displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };
@@ -88,7 +86,7 @@ export type Study = {
   driveUrl?: string;
   startAt?: string;
   endAt?: string;
-  /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분에만 있다. */
+  /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분. 예시 데이터는 UTC ISO(`…Z`)라서 읽을 때 둘 다 받는다. */
   kickoffAt?: string;
   recruit_url?: string;
   order?: number;
