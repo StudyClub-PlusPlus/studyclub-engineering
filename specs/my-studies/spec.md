@@ -2,6 +2,7 @@
 
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY](../../docs/erd/STUDY.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
+> 갱신: 2026-12-15 — 미공개(DRAFT) 스터디는 명부 행이 있어도 주지 않는다 (PR #628 기획 답변)
 > 생성일: 2026-09-30
 > 상태: 구현완료 (프론트 core-front `/my/joined` 구현 완료)
 >
@@ -40,6 +41,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 - **인증**: 필요 (온보딩 완료 — `@RequireOnboarding`)
 - **설명**: 로그인 회원의 명부(`STUDY_PARTICIPANT`) 행마다 스터디 하나. 각 스터디에 내 반의 회차와 회차별 내 출석을 붙인다
   - 명부 행이 없는 스터디는 주지 않는다. 내가 만든 스터디라도 신청하지 않았으면 카드가 없다 — 아래 [담당 캡틴](#담당-캡틴)
+  - 미공개(`STATUS = DRAFT`) 스터디는 명부 행이 있어도 주지 않는다. 공개(`publish`)한 뒤부터 보인다 — 클럽 다음 달 기수는 이어서 참여한 사람의 명부 행을 미공개일 때 만든다 ([club-cohort](../club-cohort/spec.md) 「다음 달 기수 만들기」)
 
 ### Query Parameters
 
@@ -163,6 +165,7 @@ PRD 「API (예정)」의 `GET /api/me/studies/{id}/meetings` 는 두지 않는�
 | 시작 전 회차에 EXCUSED 행 있음 | 그 회차 `attendanceStatus` EXCUSED, `countedInRate` false |
 | 편입(`JOINED_AT`) 전 지난 회차 | 격자에 나오고 `countedInRate` false |
 | 다른 회원의 명부·출석 | 응답에 안 나옴 |
+| 미공개(DRAFT) 스터디의 명부 ACTIVE | 응답에 안 나옴 |
 | 내가 담당하는(`OWNER_CAPTAIN_ID = 나`) 스터디, 신청하지 않음(명부 행 없음) | 응답에 안 나옴 |
 | 다른 캡틴이 만든 스터디에 내가 신청해 명부 MEMBER | `captain` false |
 | 담당 캡틴이 신청해 명부 MEMBER 행 있음 | 명부 값(출석률·회차 포함) + `captain` true |
