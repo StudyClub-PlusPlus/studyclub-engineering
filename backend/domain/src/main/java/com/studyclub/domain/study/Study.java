@@ -2,6 +2,7 @@ package com.studyclub.domain.study;
 
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.time.TimeZoneFormatService;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,7 +13,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -33,6 +37,10 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(
         name = "STUDY",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_study_program_cohort_month",
+                        columnNames = {"PROGRAM_ID", "COHORT_MONTH"}),
         indexes =
                 @Index(name = "idx_study_program_study_status", columnList = "PROGRAM_ID, STATUS"))
 @Getter
@@ -102,6 +110,9 @@ public class Study extends BaseEntity {
     /** 담당 캡틴 — 스터디당 한 명. NULL 이면 담당 캡틴의 일을 캡틴 누구나 한다 (POL-0001). */
     @Column(name = "OWNER_CAPTAIN_ID")
     private Long ownerCaptainId;
+
+    @Column(name = "COHORT_MONTH")
+    private LocalDate cohortMonth;
 
     private static final long CLOSING_SOON_DAYS = 3;
     private static final DateTimeFormatter END_LABEL =
@@ -390,6 +401,64 @@ public class Study extends BaseEntity {
     public boolean isEnded(Instant asOf) {
         StudyStatus current = statusAsOf(asOf);
         return current == StudyStatus.ENDED || current == StudyStatus.CLOSED;
+    }
+
+    public YearMonth clubCohortMonth() {
+        return cohortMonth != null
+                ? YearMonth.from(cohortMonth)
+                : StudyMeeting.clubMonthOf(startAt);
+    }
+
+    public YearMonth nextCohortMonth() {
+        YearMonth month = clubCohortMonth();
+        return month == null ? null : month.plusMonths(1);
+    }
+
+    public void syncCohortMonthToStart() {
+        YearMonth month = StudyMeeting.clubMonthOf(startAt);
+        this.cohortMonth = month == null ? null : month.atDay(1);
+    }
+
+    public boolean canCreateNextCohort(StudyKind kind, boolean nextCohortExists, Instant asOf) {
+        return kind == StudyKind.CLUB && !nextCohortExists && isOngoing(asOf);
+    }
+
+    public Study nextClubCohort(StudyKind kind, String programTitle, Long accountId) {
+        if (kind != StudyKind.CLUB) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "studyId: 클럽 기수가 아닙니다.");
+        }
+        YearMonth next = nextCohortMonth();
+        if (next == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "studyId: 시작일이 없어 이 기수의 달을 알 수 없습니다.");
+        }
+        return Study.builder()
+                .programId(programId)
+                .title(programTitle)
+                .oneLineSummary(oneLineSummary)
+                .description(description)
+                .category(category)
+                .status(StudyStatus.DRAFT)
+                .discordChannelUrl(discordChannelUrl)
+                .driveUrl(driveUrl)
+                .createdBy(accountId)
+                .ownerCaptainId(accountId)
+                .cohortMonth(next.atDay(1))
+                .startAt(firstMomentOf(next))
+                .endAt(firstMomentOf(next.plusMonths(1)))
+                .build();
+    }
+
+    public Instant nextCohortRecruitDeadline() {
+        YearMonth month = clubCohortMonth();
+        return month == null
+                ? null
+                : TimeZoneFormatService.endOfDay(
+                        month.atEndOfMonth(), MeetingSchedule.DEFAULT_ZONE.getId());
+    }
+
+    private static Instant firstMomentOf(YearMonth month) {
+        return month.atDay(1).atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant();
     }
 
     public boolean canCopy(StudyKind kind, Instant asOf) {

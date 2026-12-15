@@ -55,6 +55,18 @@ public class StudyApplication extends BaseEntity {
     @Column(name = "QUESTIONS_SNAPSHOT")
     private List<ApplicationQuestionSnapshot> questionsSnapshot;
 
+    public static StudyApplication carryOver(StudyApplication previous, Long recruitmentId) {
+        return StudyApplication.builder()
+                .accountId(previous.accountId)
+                .recruitmentId(recruitmentId)
+                .formAnswer(previous.formAnswer)
+                .questionsSnapshot(
+                        previous.questionsSnapshot == null
+                                ? null
+                                : new ArrayList<>(previous.questionsSnapshot))
+                .build();
+    }
+
     /**
      * 사본을 두기 전에 낸 신청에 저장 전 폼의 질문을 채운다. 그때까지 폼은 신청이 들어오면 잠겼으므로 이 신청은 그 질문으로 답했다. 사본이 이미 있으면 그대로 둔다.
      */

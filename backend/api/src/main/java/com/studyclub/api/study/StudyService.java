@@ -30,6 +30,7 @@ import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -49,7 +50,6 @@ import org.springframework.transaction.support.TransactionOperations;
 @Service
 public class StudyService {
 
-    private static final String DEFAULT_RECRUITMENT_TITLE = "1차 모집";
     private static final Pattern HTTP_URL =
             Pattern.compile("^https?://\\S+$", Pattern.CASE_INSENSITIVE);
 
@@ -266,7 +266,7 @@ public class StudyService {
                 studyRecruitmentRepository.save(
                         StudyRecruitment.builder()
                                 .studyId(study.getId())
-                                .title(DEFAULT_RECRUITMENT_TITLE)
+                                .title(StudyRecruitment.FIRST_TITLE)
                                 .description("")
                                 // 모집 시작 시각은 비워 둔다 — 공개(= 모집 시작)할 때 채운다
                                 .recruitDeadlineAt(recruitDeadline)
@@ -283,6 +283,7 @@ public class StudyService {
             if (startAt == null) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 진행 시작일을 입력하세요.");
             }
+            syncClubCohortMonth(study);
             studyMeetingRepository.saveAll(
                     StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
         }
@@ -515,6 +516,18 @@ public class StudyService {
         return true;
     }
 
+    // 값을 바꾸기 전에 조회한다 — 바꾼 뒤 조회하면 자동 flush 가 UNIQUE 에 먼저 걸린다
+    private void syncClubCohortMonth(Study study) {
+        YearMonth month = StudyMeeting.clubMonthOf(study.getStartAt());
+        if (month != null
+                && studyRepository.existsByProgramIdAndCohortMonthAndIdNot(
+                        study.getProgramId(), month.atDay(1), study.getId())) {
+            throw new BusinessException(
+                    ErrorCode.CONFLICT, "startAt: 이 클럽에 " + month + " 기수가 이미 있습니다.");
+        }
+        study.syncCohortMonthToStart();
+    }
+
     /** 기본 반의 회차를 지우고 지금 시작일의 달로 날마다 회차를 다시 만든다. */
     private void rebuildClubDailyMeetings(Study study) {
         studyGroupRepository.findByStudyId(study.getId()).stream()
@@ -609,6 +622,7 @@ public class StudyService {
                     Instant.now());
         }
         if (clubMonthChanged) {
+            syncClubCohortMonth(study);
             rebuildClubDailyMeetings(study);
         }
         if (request.discordChannelUrlPresent()) {
@@ -717,14 +731,16 @@ public class StudyService {
         Integer recruitmentCapacity =
                 latestRecruitment != null ? latestRecruitment.getRecruitmentCapacity() : null;
         Instant kickoffAt = kickoffAtOf(study.getId());
-        return StudyDetailResponse.from(
-                study,
+        StudyProgram program =
                 studyProgramRepository
                         .findById(study.getProgramId())
                         .orElseThrow(
                                 () ->
                                         new BusinessException(
-                                                ErrorCode.NOT_FOUND, "스터디 프로그램을 찾을 수 없습니다.")),
+                                                ErrorCode.NOT_FOUND, "스터디 프로그램을 찾을 수 없습니다."));
+        return StudyDetailResponse.from(
+                study,
+                program,
                 crewCount(study),
                 recruitDeadlineAt,
                 recruitmentCapacity,
@@ -735,9 +751,18 @@ public class StudyService {
                 withCloseJudgement
                         ? studyRepository.findLatestIdByProgramId(study.getProgramId())
                         : null,
+                withCloseJudgement ? nextClubCohortExists(study, program) : null,
                 displayTimeZone,
                 Instant.now(),
                 kickoffAt);
+    }
+
+    private boolean nextClubCohortExists(Study study, StudyProgram program) {
+        YearMonth next = study.nextCohortMonth();
+        return program.getStudyKind() == StudyKind.CLUB
+                && next != null
+                && studyRepository.existsByProgramIdAndCohortMonth(
+                        study.getProgramId(), next.atDay(1));
     }
 
     /** 킥오프 반의 첫 회차 예정 시각. 킥오프 반·회차가 없으면 null. */
