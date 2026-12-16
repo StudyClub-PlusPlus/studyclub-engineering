@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,13 +25,22 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.GroupType;
+import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgram;
+import com.studyclub.domain.study.StudyProgramRepository;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,13 +57,17 @@ class DiscordAttendanceServiceTest {
     private static final String LEADER_DISCORD_ID = "1327394882193880001";
     private static final String MEMBER_DISCORD_ID = "1327394882193880002";
     private static final String OTHER_GROUP_DISCORD_ID = "1327394882193880003";
+    private static final Long PROGRAM_ID = 3L;
     private static final Long STUDY_ID = 7L;
+    private static final Long NEXT_COHORT_ID = 8L;
+    private static final Long NEXT_COHORT_GROUP = 80L;
     private static final Long GROUP_A = 70L;
     private static final Long GROUP_B = 71L;
     private static final Long KICKOFF_GROUP = 79L;
     private static final Long LEADER_ACCOUNT_ID = 700L;
     private static final Long MEMBER_ACCOUNT_ID = 701L;
     private static final Long OTHER_GROUP_ACCOUNT_ID = 702L;
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     @Mock StudyDiscordLinkRepository studyDiscordLinkRepository;
     @Mock StudyMeetingRepository studyMeetingRepository;
@@ -62,8 +76,15 @@ class DiscordAttendanceServiceTest {
     @Mock AccountRepository accountRepository;
     @Mock com.studyclub.domain.study.StudyGroupRepository studyGroupRepository;
     @Mock com.studyclub.domain.study.StudyRepository studyRepository;
+    @Mock StudyProgramRepository studyProgramRepository;
+    @Mock Clock clock;
 
     @InjectMocks DiscordAttendanceService service;
+
+    @BeforeEach
+    void 지금은_실제_시각() {
+        lenient().when(clock.instant()).thenAnswer(i -> Instant.now());
+    }
 
     @Test
     @DisplayName("진행_중인_회차가_있으면_그_회차에_찍고_새로_시작하지_않는다")
@@ -325,8 +346,7 @@ class DiscordAttendanceServiceTest {
     @Test
     @DisplayName("반이_여러_개면_각자_자기_반_회차에_찍힌다")
     void 반이_여러_개면_각자_자기_반_회차에_찍힌다() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(
@@ -377,8 +397,7 @@ class DiscordAttendanceServiceTest {
     @Test
     @DisplayName("한_반만_모이는_중이면_나머지_반_사람은_noMeeting_이고_전체가_실패하지_않는다")
     void 한_반만_모이는_중이면_나머지_반_사람은_noMeeting_이고_전체가_실패하지_않는다() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(
@@ -413,8 +432,7 @@ class DiscordAttendanceServiceTest {
     @Test
     @DisplayName("옆_반_반장이_쳐도_통과한다_공부방을_같이_쓴다")
     void 옆_반_반장이_쳐도_통과한다_공부방을_같이_쓴다() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(
@@ -441,8 +459,7 @@ class DiscordAttendanceServiceTest {
     @Test
     @DisplayName("호출자가_반장이_아니면_403_회차를_건드리지_않는다")
     void 호출자가_반장이_아니면_403_회차를_건드리지_않는다() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(participant(LEADER_ACCOUNT_ID, GROUP_A, ParticipantRole.MEMBER)));
@@ -458,8 +475,7 @@ class DiscordAttendanceServiceTest {
     @Test
     @DisplayName("하차한_전_반장은_역할이_남아있어도_403")
     void 하차한_전_반장은_역할이_남아있어도_403() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(
@@ -543,19 +559,103 @@ class DiscordAttendanceServiceTest {
         assertThat(response.groups().get(0).marked()).containsExactly(LEADER_DISCORD_ID);
     }
 
+    // ── 클럽: 같은 프로그램의 두 기수 중 그날(KST)이 속한 달의 기수에 찍는다 ─────────────────────
+
+    @Test
+    @DisplayName("클럽은_말일까지_이번_달_기수에_찍는다")
+    void 클럽은_말일까지_이번_달_기수에_찍는다() {
+        Instant lastDay = ZonedDateTime.of(2027, 1, 31, 23, 59, 0, 0, KST).toInstant();
+        givenClubOn(lastDay);
+        givenClubCohort(STUDY_ID, GROUP_A, LocalDate.of(2027, 1, 1), lastDay);
+
+        service.mark(DISCORD_STUDY_ID, request());
+
+        verify(studyAttendanceRepository)
+                .markPresent(eq(LEADER_ACCOUNT_ID), eq(STUDY_ID), eq(GROUP_A), eq(1L), any());
+        verify(studyParticipantRepository, never()).findByStudyId(NEXT_COHORT_ID);
+    }
+
+    @Test
+    @DisplayName("클럽은_1일부터_다음_달_기수에_찍는다")
+    void 클럽은_1일부터_다음_달_기수에_찍는다() {
+        Instant firstDay = ZonedDateTime.of(2027, 2, 1, 0, 0, 0, 0, KST).toInstant();
+        givenClubOn(firstDay);
+        givenClubCohort(NEXT_COHORT_ID, NEXT_COHORT_GROUP, LocalDate.of(2027, 2, 1), firstDay);
+
+        service.mark(DISCORD_STUDY_ID, request());
+
+        verify(studyAttendanceRepository)
+                .markPresent(
+                        eq(LEADER_ACCOUNT_ID),
+                        eq(NEXT_COHORT_ID),
+                        eq(NEXT_COHORT_GROUP),
+                        eq(1L),
+                        any());
+        verify(studyParticipantRepository, never()).findByStudyId(STUDY_ID);
+    }
+
+    @Test
+    @DisplayName("클럽에_그_달_기수가_없으면_404_이고_지난_기수에도_찍지_않는다")
+    void 클럽에_그_달_기수가_없으면_404_이고_지난_기수에도_찍지_않는다() {
+        givenClubOn(ZonedDateTime.of(2027, 2, 1, 9, 0, 0, 0, KST).toInstant());
+        when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, LocalDate.of(2027, 2, 1)))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.mark(DISCORD_STUDY_ID, request()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.NOT_FOUND);
+        verify(studyParticipantRepository, never()).findByStudyId(any());
+        verify(studyAttendanceRepository, never()).markPresent(any(), any(), any(), any(), any());
+    }
+
+    private void givenClubOn(Instant now) {
+        when(clock.instant()).thenReturn(now);
+        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
+                .thenReturn(Optional.of(link()));
+        when(studyProgramRepository.findById(PROGRAM_ID))
+                .thenReturn(Optional.of(program(StudyKind.CLUB)));
+    }
+
+    /** 그 달 기수 — 1일에 시작했고, 반장 · 크루가 한 반에 있으며, 그날 회차가 지금 열려 있다. */
+    private void givenClubCohort(Long studyId, Long groupId, LocalDate month, Instant now) {
+        Study cohort = withId(cohort(month.atStartOfDay(KST).toInstant()), studyId);
+        when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, month))
+                .thenReturn(Optional.of(cohort));
+        when(studyRepository.isClub(studyId)).thenReturn(true);
+        when(studyRepository.findById(studyId)).thenReturn(Optional.of(cohort));
+        when(studyParticipantRepository.findByStudyId(studyId))
+                .thenReturn(
+                        List.of(
+                                participant(LEADER_ACCOUNT_ID, groupId, ParticipantRole.LEADER),
+                                participant(MEMBER_ACCOUNT_ID, groupId, ParticipantRole.MEMBER)));
+        Instant today = LocalDate.ofInstant(now, KST).atStartOfDay(KST).toInstant();
+        givenMeetings(groupId, List.of(withId(new StudyMeeting(groupId, today, now, null), 1L)));
+        givenAccounts();
+    }
+
     private DiscordAttendanceRequest request() {
         return new DiscordAttendanceRequest(
                 LEADER_DISCORD_ID, List.of(LEADER_DISCORD_ID, MEMBER_DISCORD_ID));
     }
 
     private void givenOneGroupStudy() {
-        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
-                .thenReturn(Optional.of(link()));
+        givenLink();
         when(studyParticipantRepository.findByStudyId(STUDY_ID))
                 .thenReturn(
                         List.of(
                                 participant(LEADER_ACCOUNT_ID, GROUP_A, ParticipantRole.LEADER),
                                 participant(MEMBER_ACCOUNT_ID, GROUP_A, ParticipantRole.MEMBER)));
+    }
+
+    /** 일반 스터디 — 프로그램 하나에 기수 하나. */
+    private void givenLink() {
+        when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
+                .thenReturn(Optional.of(link()));
+        when(studyProgramRepository.findById(PROGRAM_ID))
+                .thenReturn(Optional.of(program(StudyKind.STUDY)));
+        when(studyRepository.findFirstByProgramIdOrderByIdDesc(PROGRAM_ID))
+                .thenReturn(Optional.of(withId(cohort(null), STUDY_ID)));
     }
 
     private void givenMeetings(Long groupId, List<StudyMeeting> meetings) {
@@ -584,7 +684,15 @@ class DiscordAttendanceServiceTest {
     }
 
     private StudyDiscordLink link() {
-        return new StudyDiscordLink(STUDY_ID, DISCORD_STUDY_ID, "1327394882193883140");
+        return new StudyDiscordLink(PROGRAM_ID, DISCORD_STUDY_ID, "1327394882193883140");
+    }
+
+    private StudyProgram program(StudyKind kind) {
+        return withId(StudyProgram.builder().title("프로그램").studyKind(kind).build(), PROGRAM_ID);
+    }
+
+    private Study cohort(Instant startAt) {
+        return Study.builder().programId(PROGRAM_ID).title("기수").startAt(startAt).build();
     }
 
     private StudyParticipant participant(Long accountId, Long groupId, ParticipantRole role) {

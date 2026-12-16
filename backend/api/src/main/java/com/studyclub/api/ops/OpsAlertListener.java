@@ -143,14 +143,14 @@ public class OpsAlertListener {
     }
 
     // 운영자가 뗄 role 을 바로 찾게 role 멘션과 ID 를 붙인다 (allowed_mentions 가 비어 있어 아무도 불리지 않는다).
-    // 그 사이 스터디가 지워졌으면 연결 행도 함께 지워져 ID 만 남긴다 — role 은 디스코드에 남아 있다 (StudyService.delete)
+    // role 은 기수가 속한 프로그램의 연결에서 읽는다. 그 사이 스터디가 지워졌으면 ID 만 남긴다 — role 은 디스코드에 남아 있다
     private String studyLine(Long studyId, Study study) {
         if (study == null) {
             return "#" + studyId + " (삭제된 스터디)";
         }
         String role =
                 studyDiscordLinkRepository
-                        .findByStudyId(studyId)
+                        .findByProgramId(study.getProgramId())
                         .map(StudyDiscordLink::getDiscordRoleId)
                         .map(roleId -> "<@&" + roleId + "> (" + roleId + ")")
                         .orElse("디스코드 미연결");
