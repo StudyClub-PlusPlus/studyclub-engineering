@@ -11,12 +11,15 @@ import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,6 +38,8 @@ import tools.jackson.databind.ObjectMapper;
 /** 백오피스 참여 명단 조회 (specs/study-group/spec.md 「참여 명단」). */
 @Service
 public class AdminStudyParticipantQueryService {
+
+    private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     /**
      * 기본 명단 — 참여 중이거나 완료한 행. 인원(participantCount)도 이 상태만 센다. 끝난 스터디는 크루가 완료로 넘어가 완료자가 명단과 인원이 된다.
@@ -92,24 +97,18 @@ public class AdminStudyParticipantQueryService {
                                         new BusinessException(
                                                 ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
 
-        // 만든 순서 — 첫 반이 기본 반이다 (findFirstByStudyIdOrderByIdAsc 와 같은 기준)
+        // 킥오프 반(GROUP_TYPE = KICKOFF)은 크루를 배정하는 반이 아니라 명부에서 뺀다.
+        // 만든 순서 — 일반 반 중 첫 반이 기본 반이다 (반 삭제의 findFirstByStudyIdAndGroupTypeOrderByIdAsc(REGULAR) 와
+        // 같은 기준)
         List<StudyGroup> groups =
                 studyGroupRepository.findByStudyId(studyId).stream()
+                        .filter(g -> !g.isKickoff())
                         .sorted(Comparator.comparing(StudyGroup::getId))
                         .toList();
         Long defaultGroupId = groups.isEmpty() ? null : groups.getFirst().getId();
         // 반 삭제와 같은 판정 — 반은 스터디마다 몇 개라 반마다 센다
         List<StudyParticipantsResponse.Group> groupResponses =
-                groups.stream()
-                        .map(
-                                g ->
-                                        new StudyParticipantsResponse.Group(
-                                                g.getId(),
-                                                g.getName(),
-                                                g.getId().equals(defaultGroupId),
-                                                studyGroupDeletability.canDelete(
-                                                        g.getId(), defaultGroupId)))
-                        .toList();
+                groups.stream().map(g -> toGroup(g, defaultGroupId)).toList();
 
         List<StudyParticipant> rows =
                 studyParticipantRepository.findByStudyIdAndStatusIn(
@@ -190,6 +189,26 @@ public class AdminStudyParticipantQueryService {
                     application.getAccountId(), id -> daysOf(application.getFormAnswer()));
         }
         return days;
+    }
+
+    private StudyParticipantsResponse.Group toGroup(StudyGroup g, Long defaultGroupId) {
+        ZoneId zone = MeetingSchedule.zoneOf(g.getTimezone());
+        return new StudyParticipantsResponse.Group(
+                g.getId(),
+                g.getName(),
+                g.getId().equals(defaultGroupId),
+                studyGroupDeletability.canDelete(g.getId(), defaultGroupId),
+                inWeekOrder(g.getDaysOfWeek() == null ? List.of() : g.getDaysOfWeek()),
+                g.getStartAt() == null ? null : g.getStartAt().atZone(zone).format(HH_MM),
+                zone.getId());
+    }
+
+    /** 요일 키를 월 → 일 순서로. 반 요일은 보낸 순서대로 저장된다. */
+    private static List<String> inWeekOrder(List<String> days) {
+        return Arrays.stream(ApplicationDay.values())
+                .map(ApplicationDay::key)
+                .filter(days::contains)
+                .toList();
     }
 
     /** {@code FORM_ANSWER.availableDays} — 아는 요일 키만, 월 → 일 순서로. 읽을 수 없으면 빈 목록. */

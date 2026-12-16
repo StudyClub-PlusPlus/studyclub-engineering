@@ -9,6 +9,7 @@ export type ApiQuestion = {
   placeholder?: string | null;
   options?: string[] | null;
   allowOther?: boolean | null;
+  showInRoster?: boolean | null;
 };
 
 export type ApplicationFormResponse = {

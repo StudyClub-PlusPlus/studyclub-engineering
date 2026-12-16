@@ -17,7 +17,14 @@ const participants = (groups: { groupId: number; name: string }[]): Participants
   participantCount: 0,
   recruitmentCapacity: null,
   ownerCaptain: null,
-  groups: groups.map((g, i) => ({ ...g, isDefault: i === 0, canDelete: i > 0 })),
+  groups: groups.map((g, i) => ({
+    ...g,
+    isDefault: i === 0,
+    canDelete: i > 0,
+    daysOfWeek: [],
+    startTime: null,
+    timezone: 'Asia/Seoul',
+  })),
   participants: [],
 });
 

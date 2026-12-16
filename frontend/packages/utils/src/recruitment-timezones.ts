@@ -2,7 +2,7 @@ import type { RecruitmentTimeZones, Study } from '@studyclub/types';
 
 import type { Locale } from '@studyclub/types';
 import { isNamedTimeZone as isValidZone } from './time-zones';
-import { memberTimeZones, zoneLabel } from './time-zones';
+import { availableZones, memberTimeZones, zoneLabel } from './time-zones';
 
 export function recruitmentTimeZones(study: Study): RecruitmentTimeZones {
   const saved = study.recruitmentTimeZones;
@@ -23,6 +23,14 @@ export function recruitmentTimeZones(study: Study): RecruitmentTimeZones {
   return { mode: zones.length ? 'selected' : 'unset', zones };
 }
 
+const RECRUITMENT_COUNTRIES = ['한국', '미국'];
+
+/** 모집 시간대 선택 목록. 이미 저장된 지역은 다른 나라여도 해제할 수 있어야 한다. */
+export function recruitmentZoneCandidates(selected: readonly string[]): string[] {
+  const zones = availableZones('').filter((zone) => RECRUITMENT_COUNTRIES.includes(zoneLabel(zone, 'ko').split(' · ')[0]!));
+  return memberTimeZones('', 'ko', [...zones, ...selected]);
+}
+
 /** 모집 안내·목록 필터에서 쓰는 짧은 지역명. 저장하는 IANA ID는 유지한다. */
 export function recruitmentLocationLabel(zone: string, locale: Locale): string {
   if (locale === 'ko' && zone === 'Asia/Seoul') return '한국';
@@ -32,7 +40,7 @@ export function recruitmentLocationLabel(zone: string, locale: Locale): string {
 
 export function recruitmentZoneLabel(study: Study, locale: Locale): string {
   const value = recruitmentTimeZones(study);
-  if (value.mode === 'all') return locale === 'ko' ? '모든 시간대에서 모집' : 'Open to all time zones';
+  if (value.mode === 'all') return locale === 'ko' ? '동시' : 'Open to all time zones';
   if (value.mode === 'unset' || !value.zones.length) return locale === 'ko' ? '미정' : 'TBD';
   return memberTimeZones('', locale, value.zones)
     .map((zone) => recruitmentLocationLabel(zone, locale))

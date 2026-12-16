@@ -45,7 +45,8 @@
   padding: 0.625rem 1rem;
   font-weight: 500;
 }
-.bo-table td {
+.bo-table td,
+.bo-table tbody th {
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--color-border);
   height: var(--row-height);

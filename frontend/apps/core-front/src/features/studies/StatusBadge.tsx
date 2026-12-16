@@ -7,6 +7,7 @@ import { m } from '@/lib/i18n';
  *  ongoing 은 "진행중" = inprogress(info) 로 매핑된다. */
 const STATUS_TONE: Record<Study['status'], BadgeTone> = {
   recruiting: 'recruiting',
+  upcoming: 'closed',
   ongoing: 'inprogress',
   closed: 'closed',
 };

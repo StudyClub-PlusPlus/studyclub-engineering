@@ -1,7 +1,9 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { currentMemberEntry } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
 import { getBookmarks, setBookmarked } from '@core/lib/me';
@@ -20,6 +22,7 @@ export function BookmarkButton({
   tone?: 'onColor' | 'plain';
 }) {
   // 서버 렌더 결과와 어긋나지 않도록 마운트 후에만 실제 상태를 반영한다
+  const router = useRouter();
   const [marked, setMarked] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -32,6 +35,11 @@ export function BookmarkButton({
     // 카드 전체가 링크인 목록에서 상세로 이동해버리지 않게 막는다
     e.preventDefault();
     e.stopPropagation();
+    const entry = currentMemberEntry(locale);
+    if (entry) {
+      router.push(entry);
+      return;
+    }
     const next = !marked;
     setMarked(next);
     setBookmarked(studyId, next);

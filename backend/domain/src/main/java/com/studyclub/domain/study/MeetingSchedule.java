@@ -10,7 +10,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +21,8 @@ import java.util.stream.Collectors;
  *
  * <p>「같은 날」 은 UTC 가 아니라 분반 시간대의 현지 날짜다. 미주반 저녁 회차는 UTC 로 다음 날이 되기 때문이다. 1년도 같은 현지 날짜로 잰다 — UTC 경과
  * 시간으로 재면 서머타임이 낀 기간이 1시간 길어져 정상 요청이 걸린다.
+ *
+ * <p>킥오프 반(GROUP_TYPE=KICKOFF)의 회차는 이 클래스를 통하지 않는다 — 킥오프는 스터디 수정 API 로만 바꾼다.
  */
 public class MeetingSchedule {
 
@@ -71,46 +72,21 @@ public class MeetingSchedule {
                     ErrorCode.INVALID_INPUT, "반복은 시작일부터 " + MAX_SPAN_YEARS + "년 안에서만 만듭니다.");
         }
         for (LocalDate day : days) {
-            assertAfterKickoff(day, null);
-        }
-        for (LocalDate day : days) {
             assertDayFree(day, null);
         }
     }
 
-    /**
-     * 회차 하나를 옮길 때 — 자기 자신을 뺀 다른 회차와 같은 날이면 막는다. 정규 회차는 킥오프 뒤로만, 킥오프는 1회차 앞으로만 옮긴다 (결정 11). 킥오프가 없는
-     * 옛 분반은 순서 규칙이 없다.
-     */
+    /** 회차 하나를 옮길 때 — 자기 자신을 뺀 다른 회차와 같은 날이면 막는다 (결정 11). */
     public void checkReschedule(StudyMeeting target, Instant scheduledAt) {
-        if (target.isKickoff()) {
-            checkKickoff(target, scheduledAt);
-            return;
-        }
         LocalDate day = localDate(scheduledAt);
-        assertAfterKickoff(day, target);
         assertDayFree(day, target);
     }
 
     /**
-     * 캡틴이 킥오프를 정하거나 옮길 때 (결정 11) — 1회차보다 앞, 다른 회차와 다른 날. 지난 시각도 받는다: 이미 운영 중인 반의 킥오프를 나중에 적는다.
-     *
-     * @param current 지금 킥오프. 처음 정하면 null
-     */
-    public void checkKickoff(StudyMeeting current, Instant scheduledAt) {
-        LocalDate day = localDate(scheduledAt);
-        assertBeforeFirstRegular(day, current);
-        assertDayFree(day, current);
-    }
-
-    /**
-     * 고른 회차들을 한꺼번에 지울 수 있는지 — 하나라도 막히면 전부 거절한다 (결정 13). 킥오프는 분반마다 반드시 하나 있어 지우지 않고, 시작한 회차는 출석이 있어
-     * 지우지 않는다. 시작한 회차가 여럿이면 번호를 모두 적어 화면이 어느 줄인지 알린다. {@code targets} 는 이 일정의 회차여야 한다.
+     * 고른 회차들을 한꺼번에 지울 수 있는지 — 하나라도 막히면 전부 거절한다 (결정 13). 시작한 회차는 출석이 있어 지우지 않는다. 시작한 회차가 여럿이면 번호를 모두
+     * 적어 화면이 어느 줄인지 알린다. {@code targets} 는 이 일정의 회차여야 한다.
      */
     public void checkDelete(Collection<StudyMeeting> targets, Instant now) {
-        if (targets.stream().anyMatch(StudyMeeting::isKickoff)) {
-            throw new BusinessException(ErrorCode.KICKOFF_NOT_DELETABLE, "킥오프는 지울 수 없습니다.");
-        }
         Map<StudyMeeting, Integer> numbers = numbersByMeeting();
         List<Integer> started =
                 targets.stream().filter(m -> m.isStarted(now)).map(numbers::get).sorted().toList();
@@ -124,16 +100,18 @@ public class MeetingSchedule {
 
     // 저장 전 회차(ID 없음)도 셀 수 있게 객체로 짝짓는다
     private Map<StudyMeeting, Integer> numbersByMeeting() {
-        Map<StudyMeeting, Integer> numbers = new IdentityHashMap<>();
+        Map<StudyMeeting, Integer> numbers = new java.util.IdentityHashMap<>();
         int next = 1;
         for (StudyMeeting meeting : meetings) {
-            numbers.put(meeting, meeting.isKickoff() ? 0 : next++);
+            numbers.put(meeting, next++);
         }
         return numbers;
     }
 
     /**
-     * 회차 번호 — 저장하지 않고 센다. 킥오프는 0, 정규 회차는 예정 시각 오름차순으로 1부터. {@code meetings} 는 예정 시각 오름차순이어야 한다.
+     * 회차 번호 — 저장하지 않고 센다. 정규 회차는 예정 시각 오름차순으로 1부터. {@code meetings} 는 예정 시각 오름차순이어야 한다.
+     *
+     * <p>킥오프 회차(번호 0)는 별도로 처리한다 — 킥오프 반의 회차는 이 목록에 포함하지 않는다.
      *
      * @return 회차 ID → 번호
      */
@@ -141,37 +119,9 @@ public class MeetingSchedule {
         Map<Long, Integer> numbers = new HashMap<>();
         int next = 1;
         for (StudyMeeting meeting : meetings) {
-            numbers.put(meeting.getId(), meeting.isKickoff() ? 0 : next++);
+            numbers.put(meeting.getId(), next++);
         }
         return numbers;
-    }
-
-    private void assertAfterKickoff(LocalDate day, StudyMeeting except) {
-        for (StudyMeeting meeting : meetings) {
-            if (meeting != except && meeting.isKickoff()) {
-                LocalDate kickoff = localDate(meeting.getScheduledAt());
-                if (!day.isAfter(kickoff)) {
-                    throw new BusinessException(
-                            ErrorCode.INVALID_INPUT,
-                            "킥오프(" + kickoff.format(SHORT_DAY) + ") 뒤로만 회차를 만들 수 있습니다.");
-                }
-            }
-        }
-    }
-
-    private void assertBeforeFirstRegular(LocalDate day, StudyMeeting kickoff) {
-        for (StudyMeeting meeting : meetings) {
-            if (meeting != kickoff && !meeting.isKickoff()) {
-                LocalDate first = localDate(meeting.getScheduledAt());
-                if (!day.isBefore(first)) {
-                    throw new BusinessException(
-                            ErrorCode.INVALID_INPUT,
-                            "킥오프는 1회차(" + first.format(SHORT_DAY) + ")보다 앞이어야 합니다.");
-                }
-                // 오름차순이라 첫 정규 회차만 보면 된다
-                return;
-            }
-        }
     }
 
     /**

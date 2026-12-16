@@ -46,6 +46,7 @@ export function toJoinedStudy(api: ApiMyStudy): JoinedStudy {
     role: api.captain ? 'captain' : api.participantRole === 'LEADER' ? 'navigator' : 'crew',
     meetings,
     myAttendance,
+    attendanceRate: api.attendanceRate,
   };
 }
 

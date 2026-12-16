@@ -19,10 +19,11 @@
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
 | POST | /api/admin/studies/{studyId}/next-cohort | 다음 달 기수 만들기 — 복사 · 이어서 참여 · 미공개. **클럽 기수를 이어서 만드는 유일한 API** | O (ADMIN) | 스펙작성중 |
-| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다 | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
+| POST | /api/admin/studies | 스터디 등록 — `studyProgramId`(기존 클럽의 새 기수)를 받지 않는다. 새 클럽의 첫 기수만 만든다. 클럽이면 날마다 회차도 만든다(아래 「날마다 회차」, 구현완료) | O (ADMIN) | 구현완료 · 변경 예정 ([study](../study/spec.md) AC-7) |
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
 | GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
+| POST | /api/me/studies/{studyId}/attendances | 사용자 사이트 출석 저장 — 기존 출석 (클럽 차이는 아래) | O (캡틴 · 그 반 네비게이터) | 구현완료 · `undoWithdrawals[]` 추가 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
 
@@ -32,11 +33,33 @@
 
 | 대상 | 변경 | 비고 |
 |---|---|---|
-| `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다 |
+| `STUDY.COHORT_MONTH` | DATE NULL 추가 · `UNIQUE(PROGRAM_ID, COHORT_MONTH)` | 클럽 기수의 달(1일). 스터디는 NULL. 같은 달 기수가 둘 생기지 않게 막는다. 클럽 등록 · 시작일 수정 때 시작일의 달로 채운다(같은 달 기수가 있으면 409). V80 이 이미 있는 기수를 채운다 — 시작일이 없거나 같은 클럽 · 같은 달 기수가 둘 이상이면 비워 둔다 |
 | `STUDY_PARTICIPANT.CARRIED_FROM_ID` | BIGINT NULL 추가 | 이어서 참여로 만든 행의 이전 기수 참여 ID. 재참여율을 이것으로 센다 |
-| 신청 폼 질문 `SHOW_IN_ROSTER` | BOOLEAN NOT NULL DEFAULT FALSE 추가 | 켠 질문의 답을 출석부 응답의 `rosterAnswer` 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다 |
-| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `SHOW_IN_ROSTER`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
-| `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다 |
+| 신청 폼 질문 `showInRoster` | `STUDY.APPLICATION_FORM` JSON 의 질문마다 boolean (새 칼럼 없음 · 없으면 false) | 폼에 **2개까지** — 3개 이상이면 저장 400. 고른 질문의 답을 클럽 기수 출석부 응답의 `rosterAnswers`(폼 질문 순서대로) 로 준다(얼리버드 목표 시간). 다음 달 기수가 폼과 함께 복사한다. 화면: 운영 콘솔 신청 폼 탭의 「출석부 표시」 체크박스(클럽 기수만) · 신청 창의 공개 안내 · 출석부 닉네임 옆 열(질문마다 한 열, 열 이름 = 질문 제목) |
+| 이어서 참여의 신청 답 | 이전 기수 신청 답을 **스냅샷(질문 문구 · 답 · `showInRoster`)** 으로 복사 | 질문 ID 로 짝짓지 않는다 — 다음 기수 폼이 바뀌어도 답이 남는다 |
+| `STUDY_MEETING` | 클럽 기수는 날마다 1행 · `SCHEDULED_AT` = 그 날 0시(KST) | 회차는 「그 달의 몇째 날」을 가리키는 칸이다. 하루를 세는 기준은 스터디 규칙 글에 적는다. 만드는 때는 아래 「날마다 회차」 |
+
+## 날마다 회차 — 기수를 만들 때 함께 만든다
+
+2026-12-13 결정 ([#613 논의](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/613#issuecomment-7667318919)). 출석 판의 칸은 회차마다 하나라, 회차가 없으면 판에 칸이 없다.
+
+- 클럽 기수는 **그 달 1일~말일, 날마다 회차 하나**를 갖는다. 별도 테이블(`CLUB_CHECKIN`)은 두지 않는다 — [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md) 「R1 에서 하지 않는 것」
+- 만드는 곳은 두 군데이고 같은 처리를 부른다
+  - 클럽의 첫 기수 — `POST /api/admin/studies` 로 클럽 기수를 등록할 때 (기본 반에)
+  - 다음 기수 — `POST /api/admin/studies/{studyId}/next-cohort` (아래 「처리」 2)
+- **출석 행을 미리 넣지 않는다.** 스터디는 회차를 만들 때와 반을 옮길 때 명부 전원에게 `ABSENT` 를 미리 넣는데, 클럽 기수는 넣지 않는다. 캡틴이 디스코드 인증을 보고 나중에 몰아서 입력하므로, 아직 입력하지 않은 날은 「기록 없음」이다 — 미리 넣으면 입력 전의 날이 모두 결석으로 보이고 출석률이 떨어진다
+- 「그 달」은 `START_AT` 을 KST 로 본 달이다. `END_AT` 은 보지 않는다(비어 있어도 된다). `START_AT` 이 없으면 달을 알 수 없어 만들지 않는다 (2026-12-13, ZAPP #232). 구현: `StudyMeeting.clubDaily` — 다음 기수 만들기도 이것을 부른다
+- **시작 전 날** — `START_AT` 이 달 중간(예: 12/15)이어도 회차는 1일부터 만든다. 1일~시작 전날(12/1~14)은 「시작 전 날」이다 (`StudyMeeting.isBeforeCohortStart`)
+  - 출석률에서 뺀다 — 출석부 · 기수 출석률 요약 · 내 스터디 모두
+  - 출석 저장은 400 `INVALID_INPUT` — 지우기(`status: null`)는 받는다
+  - 출석부 응답의 회차마다 `beforeStart: true` — 화면은 그 칸의 입력을 막는다(색으로 구분하지는 않는다)
+- **시작일을 고칠 때** (2026-12-13) — 같은 달 안에서 날만 바꾸면 회차는 그대로다(시작 전 날 판정만 따라 바뀐다). 달이 바뀌거나 시작일을 처음 넣으면:
+  - 기수 시작 전(지금 < 기존 `START_AT`, 또는 `START_AT` 이 없었음)이면 기본 반의 회차를 지우고 새 달로 다시 만든다. 클럽의 시작일은 지울 수 없다 — 400 `INVALID_INPUT` (`startAt: 클럽은 진행 시작일을 비울 수 없습니다.`). 시작일이 필수가 아니던 때의 빈 기수만 `START_AT` 이 없을 수 있다
+  - 기수가 이미 시작했으면 400 `INVALID_INPUT` (`startAt: 시작한 클럽 기수는 다른 달로 옮길 수 없습니다.`) — 출석이 쌓인 회차를 옮길 수 없다
+  - 종료일만 고치면 회차는 그대로다
+- 클럽 기수에 회차를 추가할 때(회차 추가 API)와 반을 옮길 때도 출석 행을 넣지 않는다
+- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다. 2026-12-13 현재 셋 다 구현되지 않았다 — 만들 때 클럽 회차를 뺀다
+- 이미 만들어진 클럽 기수(stage 등)에는 `START_AT` 달의 1일~말일 중 회차가 없는 날만 채워 넣는다 — Flyway `V79__club_cohort_daily_meetings`. 여러 번 돌려도 중복이 생기지 않는다. stage 는 Flyway 가 꺼져 있어 손으로 한 번 돌린다
 
 ## 기수 상태 — 날짜로 바뀐다 (매일 0시)
 
@@ -54,6 +77,7 @@
 
 - **Method**: POST · **Path**: `/api/admin/studies/{studyId}/next-cohort`
 - `studyId` 는 이번 기수. 클럽 기수(`STUDY_KIND = CLUB`)가 아니면 400
+- 버튼을 열지는 백오피스 상세(`GET /api/admin/studies/{studyId}`)의 `canCreateNextCohort` 다 — 진행 중인 클럽 기수이고 다음 달 기수가 없을 때 true ([study 스펙](../study/spec.md)). 사이트 상세는 늘 false
 
 ### Request Body
 
@@ -73,7 +97,7 @@
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
 2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
-3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`SHOW_IN_ROSTER` 포함)을 복사한다
+3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
 4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
 ### Response
@@ -85,6 +109,9 @@
 ### 만든 뒤
 
 - 공개는 기존 `publish` 다. 공개 조건은 [POL-0003](../../01-planning/_registry/policies/POL-0003-study-fields.md)
+- 디스코드 연결(`STUDY_DISCORD_LINK`)은 새로 만들지 않는다. 연결이 프로그램에 걸려 있어 새 기수도 같은 카테고리 · 역할을 쓴다.
+  새 기수에 들어온 사람은 그 역할을 받고, 역할은 프로그램의 어느 기수에도 참여 중이 아닐 때만 뗀다. 디스코드 출석은 그날이 속한 달의 기수에 찍힌다
+  ([discord-study-link](../discord-study-link/spec.md) 「프로그램 단위 연결」, 2026-12-15)
 - 만든 뒤 이번 기수에서 참여 중단한 사람은 다음 기수에 남는다 — 캡틴이 다음 기수 신청자 탭에서 뺀다 (기존 참여 중단)
 - 이어서 참여한 사람은 다음 기수의 참여자다 — 신청하려 하면 기존 「이미 참여 중」 검사(409)에 걸린다. `GET /api/studies/{studyId}/applications/me` 가 참여 중으로 답하므로 화면은 「신청 완료」로 보인다
 
@@ -94,13 +121,17 @@
 
 [attendance](../attendance/spec.md) 그대로이고 아래만 다르다.
 
-- 클럽 기수의 회차는 날마다 하나라 출석부의 열이 곧 날짜다. 응답에 회차 `date` 를 함께 준다
-- 참여자 줄에 `rosterAnswer`(「명단에 보이기」 질문의 답 — 없으면 null)를 더한다
+- 클럽 기수의 회차는 날마다 하나라 출석부의 열이 곧 날짜다. 응답에 회차 `date`(KST 날짜 — 기본 반은 시간대가 비어 있다)와 `beforeStart`(시작 전 날, 위 「날마다 회차」)를 함께 준다. 일반 스터디는 `date: null` · `beforeStart: false`
+- 참여자 줄에 `rosterAnswers`(「출석부 표시」 질문 2개까지의 답 — 폼 질문 순서대로, 답이 없으면 그 자리는 null · 고른 질문이 없으면 빈 목록)를 더한다
 - 허용 값 · 출석률은 스터디와 같다 — `PRESENT` · `LATE` · `ABSENT` · `EXCUSED`, 출석률 산식 그대로. 킥오프 회차가 없다
-- 오늘(KST) 뒤의 회차 · 참여 중단 뒤의 회차면 400
-- 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 409
-- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 409) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
-- 클럽 회차는 회차 상태 판정(`MISSED`)과 회차 시작 전 알림에서 뺀다
+- 출석 행이 없는 날은 「기록 없음」이다 — 출석률의 센 날에 들지 않는다(POL-0012). `status: null` 은 행을 지워 「기록 없음」으로 되돌린다. 오늘 뒤에 미리 낸 휴가를 취소할 때도 같다 — `ABSENT` 로 바꾸지 않는다 (2026-12-13)
+- **기수가 시작하기 전에는 출석을 받지 않는다** — 지금이 `START_AT` 보다 앞이거나 `START_AT` 이 없으면 값을 보내면 400. 미리 내는 휴가도 기수가 시작한 뒤부터다. 시작 전에 달을 옮기면 회차를 다시 만드는데, 그때 지울 출석이 생기지 않게 한다 (2026-12-13). 지우기(`status: null`)는 받는다
+- 시작 전 날의 회차는 값을 받지 않는다 — 400. 지우기(`status: null`)는 받는다
+- 디스코드 출석도 같은 날을 막는다 — 기수 시작 전이거나 시작 전 날 회차면 찍지 않고 그 반을 `noMeeting[]` 으로 돌린다 ([discord-attendance](../discord-attendance/spec.md) 「클럽 기수」)
+- 오늘(KST) 뒤의 회차는 휴가(`EXCUSED`)만 받는다 — 다른 값이면 400 (2026-12-06, 미리 내는 휴가). 참여 중단 뒤의 회차면 값과 상관없이 400
+- 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 `409 STUDY_ENDED`
+- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 `409 STUDY_ENDED` — `withdrawals[]` · 회차 변경과 같은 코드) · 대상이 `WITHDRAWN` 이 아니거나 다른 기수의 명부 행이면 400 · 클럽 기수가 아니면 400 · 권한은 담당 캡틴만이다. 사용자 사이트 · 백오피스 두 경로 모두 같고, 사이트의 `withdrawals[]` 와 달리 네비게이터 · 담당이 아닌 캡틴은 403
+- 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다 (위 「날마다 회차」)
 - **크루 조회**(`GET /api/me/studies/{studyId}/attendances`) — 클럽 기수는 분반이 하나라 그 기수 참여자 전원이 멤버 전원의 줄을 본다. 쓰기 API 는 크루에게 열지 않는다(기존 그대로 — 네비게이터가 없다)
 
 ---

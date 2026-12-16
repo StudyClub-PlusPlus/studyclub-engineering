@@ -16,7 +16,7 @@ export type ApiStudy = {
   recruitmentTimeZones: NonNullable<Study['recruitmentTimeZones']>;
   recruitmentTimeZoneLabel: string;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
-  phase: 'RECRUITING' | 'ONGOING' | 'CLOSED';
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
   capacity: number | null;
   currentApplicants: number;
@@ -24,6 +24,7 @@ export type ApiStudy = {
   startAt: string | null;
   endAt: string | null;
   closingSoon: boolean;
+  kickoffAtFormatted: ReturnType<typeof mockLocalTime> | null;
 };
 
 export type ApiStudyDetail = {
@@ -37,6 +38,7 @@ export type ApiStudyDetail = {
   thumbnailUrl: string | null;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
   curriculum: string | null;
   capacity: number | null;
   recruitDeadlineAt: string | null;
@@ -47,6 +49,7 @@ export type ApiStudyDetail = {
   endAt: string | null;
   /** 끝나지 않은 스터디(운영 종료가 아니고 종료일이 안 지남)만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
   canChangeEndAt: boolean;
+  canCopy: boolean;
   /** 종료(ENDED)된 그 프로그램의 최신 기수만 true — 실제 API `StudyDetailResponse.canClose` */
   canClose: boolean;
   closeBlockedReason: 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED' | null;
@@ -56,6 +59,8 @@ export type ApiStudyDetail = {
   programTitle: string;
   /** 스터디에 디스코드 채널이 연결됐는지 — 실제 API `StudyDetailResponse.discordLinked` */
   discordLinked: boolean;
+  /** STUDY 종류의 킥오프 일시. CLUB 이면 null. UTC ISO 8601. */
+  kickoffAt: string | null;
 };
 
 export type ApiPage<T> = {
@@ -103,8 +108,16 @@ export function isoEnd(date?: string): string | null {
 
 function toPhase(status: Study['status']): ApiStudy['phase'] {
   if (status === 'recruiting') return 'RECRUITING';
+  if (status === 'upcoming') return 'UPCOMING';
   if (status === 'ongoing') return 'ONGOING';
   return 'CLOSED';
+}
+
+/** 모집 마감 — 진행 중 시드는 `canApply: true` 로 추가 모집을 표시한 것만 열려 있다. 시작 예정은 늘 마감이다. */
+function isRecruitClosed(s: Study): boolean {
+  if (s.status === 'closed' || s.status === 'upcoming') return true;
+  if (s.status === 'ongoing' && s.canApply !== true) return true;
+  return s.recruitment?.status === 'closed';
 }
 
 /** `Study.isEnded` 와 같은 판정 — 작성 중은 종료일이 지나도 끝나지 않는다. */
@@ -137,8 +150,7 @@ function closeBlockedReason(s: Study, status: ApiStudyDetail['status']): ApiStud
 }
 
 export function studyToApiStudy(s: Study): ApiStudy {
-  const recruitClosed =
-    s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   return {
     studyId: s.study_id,
     title: s.title.ko,
@@ -158,18 +170,20 @@ export function studyToApiStudy(s: Study): ApiStudy {
     startAt: isoDate(s.startAt),
     endAt: isoEnd(s.date),
     closingSoon: false,
+    kickoffAtFormatted: s.kickoffAt ? mockLocalTime(s.kickoffAt, 'Asia/Seoul') : null,
   };
 }
 
 export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
-  const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   const endAt = isoEnd(s.date);
   const status = toStudyStatus(s);
   const blocked = closeBlockedReason(s, status);
+  const ended = isEndedMock(status, endAt);
   const detail = studyTimes(
     {
       id: s.study_id,
-      programId: s.study_id,
+      programId: Number(s.program?.id ?? s.study_id),
       title: s.title.ko,
       oneLineSummary: s.summary.ko,
       description: s.description?.ko ?? null,
@@ -178,6 +192,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       thumbnailUrl: s.image ?? null,
       status,
       recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
+      phase: toPhase(s.status),
       curriculum: null,
       capacity: s.seats?.total ?? null,
       recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
@@ -187,17 +202,23 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       startAt: isoDate(s.startAt),
       endAt,
       // 실제 API 처럼 끝난 스터디(종료 · 운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다
-      canChangeEndAt: !isEndedMock(status, endAt),
+      canChangeEndAt: !ended,
+      canCopy: s.kind !== 'club' && ended,
       canClose: blocked === null,
       closeBlockedReason: blocked,
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
       discordLinked: Boolean(s.discord_url),
+      kickoffAt: s.kickoffAt ?? null,
     } satisfies ApiStudyDetail,
     zone,
   );
-  return { ...detail, endDate: detail.endAt ? lastDay(detail.endAt, zone) : null };
+  return {
+    ...detail,
+    endDate: detail.endAt ? lastDay(detail.endAt, zone) : null,
+    kickoffAtFormatted: detail.kickoffAt ? mockLocalTime(detail.kickoffAt, zone) : null,
+  };
 }
 
 export type ApiApplicationFormQuestion = {
@@ -209,6 +230,8 @@ export type ApiApplicationFormQuestion = {
   description?: string;
   options?: string[];
   allowOther?: boolean;
+  /** 클럽 기수 — 이 답을 출석부에서 모든 참여 크루가 본다 (폼에 2개까지) */
+  showInRoster?: boolean;
 };
 
 export type ApiStudyApplicationForm = {
@@ -225,6 +248,22 @@ export type ApiStudyApplicationForm = {
   questionVersion?: string;
 };
 
+const ROSTER_LABEL = '목표 시간';
+
+/**
+ * 클럽 기수 — 출석 판 신청 답 열(목 명부의 목표 시간)의 머리가 되는 「출석부 표시」 질문.
+ * 폼에 「목표 시간」 질문이 이미 있으면(얼리버드) 그 질문에 표시를 켜고, 없을 때만 선택 질문을 하나 더한다.
+ */
+export function withRosterQuestion(
+  questions: ApiApplicationFormQuestion[],
+  club: boolean,
+): ApiApplicationFormQuestion[] {
+  if (!club) return questions;
+  if (questions.some((q) => q.label === ROSTER_LABEL))
+    return questions.map((q) => (q.label === ROSTER_LABEL ? { ...q, showInRoster: true } : q));
+  return [...questions, { id: 'roster-goal', label: ROSTER_LABEL, type: 'TEXT', required: false, showInRoster: true }];
+}
+
 export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm | undefined {
   const s = mockStudies.find((m) => m.study_id === studyId);
   if (!s) return undefined;
@@ -237,10 +276,13 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     category: categoryEnum(s.category ?? ''),
     summary: s.summary.ko,
     detail: s.description?.ko ?? null,
-    questions: (s.applicationForm ?? []).map((q) => ({
-      ...q,
-      type: q.type.toUpperCase() as ApiApplicationFormQuestion['type'],
-    })),
+    questions: withRosterQuestion(
+      (s.applicationForm ?? []).map((q) => ({
+        ...q,
+        type: q.type.toUpperCase() as ApiApplicationFormQuestion['type'],
+      })),
+      s.kind === 'club' && Boolean(s.startAt),
+    ),
     // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
     questionVersion: `mock-${s.study_id}`,
   };

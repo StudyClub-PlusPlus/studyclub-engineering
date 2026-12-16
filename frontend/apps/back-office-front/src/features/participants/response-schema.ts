@@ -13,6 +13,10 @@ export const participantsResponseSchema = z.union([
         name: z.string(),
         isDefault: z.boolean(),
         canDelete: z.boolean(),
+        // 서버 배포 전 응답에는 반별 스터디 시간이 없다 — 정하지 않은 반으로 읽는다
+        daysOfWeek: z.array(z.string()).optional().default([]),
+        startTime: z.union([z.null(), z.string()]).optional().default(null),
+        timezone: z.string().optional().default('Asia/Seoul'),
       }),
     ),
     participants: z.array(

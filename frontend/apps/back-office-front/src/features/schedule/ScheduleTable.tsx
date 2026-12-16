@@ -18,7 +18,6 @@ import { Plus } from 'lucide-react';
 
 import { FoldField } from './FoldField';
 import { AddMeetingDialog } from '@/features/schedule/AddMeetingDialog';
-import { KickoffDialog } from '@/features/schedule/KickoffDialog';
 import {
   isKickoff,
   meetingLabel,
@@ -49,7 +48,6 @@ export function ScheduleTable({
   pickable = people,
   onSave,
   onAdd,
-  onSetKickoff,
   onDelete,
   onDirtyChange,
   startAdding = false,
@@ -64,7 +62,6 @@ export function ScheduleTable({
   /** 저장하지 못한 회차 ID 로 끝난다 — 그 줄의 고침은 남긴다. */
   onSave: (patches: Record<string, MeetingPatch>) => Promise<string[]>;
   onAdd: (input: { scheduledAts: string[]; title: string }) => void;
-  onSetKickoff: (input: { date: string; time: string; scheduledAt: string }) => void;
   onDelete: (ids: string[]) => void;
   onDirtyChange: (dirty: boolean) => void;
   /** 열자마자 회차 추가 창을 띄운다. */
@@ -73,7 +70,6 @@ export function ScheduleTable({
 }) {
   const tz = group.time.tz;
   const [adding, setAdding] = useState(startAdding);
-  const [settingKickoff, setSettingKickoff] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [bulkConfirm, setBulkConfirm] = useState(false);
   /** 화면 문구 없이 스크린리더에만 결과를 알린다. */
@@ -88,7 +84,6 @@ export function ScheduleTable({
 
   const now = Date.now();
   const regular = meetings.filter((m) => !isKickoff(m));
-  const hasKickoff = meetings.some(isKickoff);
   // 서버는 디스코드에서 일찍 시작한 회차도 시작으로 본다 — 시각이 안 됐어도 고치거나 지우지 않는다
   const started = (m: Meeting) => m.started === true || new Date(m.scheduledAt).getTime() <= now;
   const upcomingCount = regular.filter((m) => !started(m)).length;
@@ -232,9 +227,6 @@ export function ScheduleTable({
           </span>
         </h2>
         <div className='flex items-center gap-2'>
-          <Button size='sm' variant='secondary' onClick={() => setSettingKickoff(true)}>
-            {hasKickoff ? '킥오프 수정' : '킥오프 정하기'}
-          </Button>
           {/* 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 */}
           <Button size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
             회차 추가
@@ -255,19 +247,6 @@ export function ScheduleTable({
             onAdd(input);
             setAdding(false);
             setAnnounce(`회차를 추가했습니다. ${label}`);
-          }}
-        />
-      )}
-
-      {settingKickoff && (
-        <KickoffDialog
-          group={group}
-          existing={meetings}
-          onCancel={() => setSettingKickoff(false)}
-          onSave={(input, label) => {
-            onSetKickoff(input);
-            setSettingKickoff(false);
-            setAnnounce(`킥오프를 정했습니다. ${label}`);
           }}
         />
       )}

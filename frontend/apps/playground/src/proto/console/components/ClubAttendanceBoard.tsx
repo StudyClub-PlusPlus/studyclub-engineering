@@ -88,7 +88,7 @@ export function ClubAttendanceBoard({
         sheet={view}
         title='출석'
         titleExtra={titleExtra?.(dirty)}
-        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 「저장」을 눌러야 반영됩니다.'
+        note='칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음 순서로 바뀝니다. 오늘 뒤 날짜는 휴가만 미리 넣을 수 있습니다. 「저장」을 눌러야 반영됩니다.'
         actionBar={
           <TableActionBar
             position='top'

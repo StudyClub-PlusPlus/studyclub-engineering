@@ -7,11 +7,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CLUBS, clubOfStudy } from '@console/lib/clubs';
 import { CalendarSubscription } from '@core/components/CalendarSubscription';
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
+import { ProfileBackfillBanner } from '@core/components/ProfileConsent';
 import { SegmentTabs } from '@core/components/SegmentTabs';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import { meetingWindow, meetingsOf } from '@core/lib/attendance';
 import { bookScore, myAttendanceBook, type MyAttendanceBook } from '@core/lib/attendance-book';
-import { getUser } from '@core/lib/auth';
+import { getUser, needsProfileBackfill } from '@core/lib/auth';
 import { type Locale } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
 import {
@@ -182,9 +183,11 @@ function WeekStrip({
             {locale === 'ko' ? '내 시간대: ' : 'My time zone: '}
             {scheduleZoneTitle(wallTz, locale)}
           </p>
-          <Suspense fallback={null}>
-            <CalendarSubscription studies={studies} locale={locale} />
-          </Suspense>
+          {!needsProfileBackfill(getUser()) && (
+            <Suspense fallback={null}>
+              <CalendarSubscription studies={studies} locale={locale} />
+            </Suspense>
+          )}
           <div className='flex items-center gap-3'>
             <IconButton variant='tertiary' size='sm' aria-label='이전 주' onClick={onPrev} icon={<ChevronLeft />} />
             <IconButton variant='tertiary' size='sm' aria-label='다음 주' onClick={onNext} icon={<ChevronRight />} />
@@ -347,6 +350,13 @@ function MyJoinedContent() {
         <h1 data-anno='1' className='type-headline-lg'>내 스터디룸</h1>
         <StudyFeedbackButton locale={locale} />
       </header>
+
+      {needsProfileBackfill(getUser()) && (
+        <ProfileBackfillBanner
+          locale={locale}
+          next={requestedFilter ? `/proto/core/${locale}/my/joined?status=${requestedFilter}` : `/proto/core/${locale}/my/joined`}
+        />
+      )}
 
       <WeekStrip
         days={days}

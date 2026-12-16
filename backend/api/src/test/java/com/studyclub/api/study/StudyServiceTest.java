@@ -53,6 +53,10 @@ class StudyServiceTest {
     @Mock StudyBookmarkRepository studyBookmarkRepository;
     @Mock StudyCaptainGuard studyCaptainGuard;
 
+    @org.mockito.Spy
+    org.springframework.transaction.support.TransactionOperations registrationTransaction =
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction();
+
     @InjectMocks StudyService studyService;
 
     // ── create ────────────────────────────────────────────────────────────────
@@ -71,6 +75,7 @@ class StudyServiceTest {
                         null,
                         StudyCategory.ALGORITHM,
                         null,
+                        StudyDateInput.of(Instant.now().plusSeconds(86_400)),
                         null,
                         null,
                         null,
@@ -107,6 +112,7 @@ class StudyServiceTest {
                         null,
                         null,
                         null,
+                        null,
                         null);
 
         assertThat(request.studyKind()).isEqualTo(StudyKind.STUDY);
@@ -130,6 +136,7 @@ class StudyServiceTest {
                         null,
                         StudyCategory.ALGORITHM,
                         null,
+                        StudyDateInput.of(Instant.now().plusSeconds(86_400)),
                         null,
                         null,
                         null,
@@ -163,6 +170,7 @@ class StudyServiceTest {
                         null,
                         StudyCategory.ALGORITHM,
                         null,
+                        StudyDateInput.of(Instant.now().plusSeconds(86_400)),
                         null,
                         null,
                         null,
@@ -394,6 +402,7 @@ class StudyServiceTest {
                 "소개",
                 null,
                 StudyCategory.ALGORITHM,
+                null,
                 null,
                 null,
                 null,

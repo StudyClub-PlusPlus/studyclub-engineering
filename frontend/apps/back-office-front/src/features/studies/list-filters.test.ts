@@ -28,7 +28,7 @@ describe('serverListQuery — 목록 필터를 GET /api/admin/studies Query 로 
     ).toBe('category=AI_ML&status=OPEN&recruitFilter=RECRUITING&visibility=PRIVATE&sort=ID_DESC&offset=40&limit=20');
   });
 
-  it('모집 마감순은 「개설」에서만 — 다른 상태면 최근 등록순으로 보낸다', () => {
+  it('모집 마감순은 「시작 전」에서만 — 다른 상태면 최근 등록순으로 보낸다', () => {
     expect(query({ status: 'ONGOING', sort: 'recruitment' })).toBe('status=ONGOING&sort=ID_DESC&offset=0&limit=20');
   });
 

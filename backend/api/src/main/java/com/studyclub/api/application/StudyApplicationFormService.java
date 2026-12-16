@@ -37,6 +37,10 @@ public class StudyApplicationFormService {
     private static final int DESCRIPTION_MAX = 5_000;
     private static final int PLACEHOLDER_MAX = 200;
     private static final int OPTION_MAX = 200;
+
+    /** 「출석부에 표시」를 켤 수 있는 질문 수 (specs/club-cohort) */
+    private static final int MAX_ROSTER_QUESTIONS = 2;
+
     private static final String DISCORD_QUESTION_ID = "discord";
 
     private final StudyRepository studyRepository;
@@ -138,9 +142,10 @@ public class StudyApplicationFormService {
                 questions.stream().map(question -> normalizeQuestion(question, ids)).toList();
         long rosterCount =
                 normalized.stream().filter(q -> Boolean.TRUE.equals(q.showInRoster())).count();
-        if (rosterCount > 1) {
+        if (rosterCount > MAX_ROSTER_QUESTIONS) {
             throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "명단에 보이기(showInRoster)는 질문 하나만 설정할 수 있습니다.");
+                    ErrorCode.INVALID_INPUT,
+                    "출석부에 표시(showInRoster)는 질문 " + MAX_ROSTER_QUESTIONS + "개까지 설정할 수 있습니다.");
         }
         return normalized;
     }
@@ -276,6 +281,19 @@ public class StudyApplicationFormService {
                 .findFirst()
                 .map(recruitment -> recruitment.getRecruitDeadlineAt())
                 .orElse(null);
+    }
+
+    public void copyQuestions(Study source, Study destination) {
+        String raw = source.getApplicationForm();
+        if (raw == null || raw.isBlank()) return;
+        // 원본 JSON의 추가 필드를 보존하되, 신청 시 읽을 수 없는 질문은 복제하지 않는다.
+        formQuestionReader.questionsOf(source);
+        JsonNode form = jsonNodeOf(raw);
+        JsonNode questions = form.isArray() ? form : form.get("questions");
+        if (questions != null && questions.isArray() && !questions.isEmpty()) {
+            destination.replaceApplicationForm(
+                    objectMapper.writeValueAsString(java.util.Map.of("questions", questions)));
+        }
     }
 
     private StoredApplicationForm storedFormOf(String raw) {

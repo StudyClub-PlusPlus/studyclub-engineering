@@ -40,7 +40,6 @@ describe('일정 표', () => {
         people={[]}
         onSave={vi.fn()}
         onAdd={vi.fn()}
-        onSetKickoff={vi.fn()}
         onDelete={vi.fn()}
         onDirtyChange={vi.fn()}
       />,
@@ -60,7 +59,6 @@ describe('일정 표', () => {
         people={[]}
         onSave={vi.fn()}
         onAdd={vi.fn()}
-        onSetKickoff={vi.fn()}
         onDelete={vi.fn()}
         onDirtyChange={vi.fn()}
       />,
@@ -82,7 +80,6 @@ describe('일정 표', () => {
         people={[]}
         onSave={onSave}
         onAdd={vi.fn()}
-        onSetKickoff={vi.fn()}
         onDelete={vi.fn()}
         onDirtyChange={vi.fn()}
       />,

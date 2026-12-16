@@ -13,7 +13,6 @@ import {
   useDeleteMeetings,
   useGroupMeetings,
   useSaveRules,
-  useSetKickoff,
   useUpdateGroupTime,
   useUpdateMeetings,
 } from '@/features/schedule/api';
@@ -105,7 +104,6 @@ export function ScheduleTab({
   const updateMeetings = useUpdateMeetings(studyId, writeGroupId, tz);
   const deleteMeetings = useDeleteMeetings(studyId, writeGroupId);
   const saveRules = useSaveRules(studyId, writeGroupId);
-  const setKickoff = useSetKickoff(studyId, writeGroupId);
   const updateGroupTime = useUpdateGroupTime(studyId, writeGroupId);
   /** 서버가 막으면(403 · 409 · 400) 그 문구를 그대로 띄운다 — 표는 다시 읽어 서버 값으로 돌아간다. */
   const onError = (fallback: string) => (err: Error) => toast.error(err.message || fallback);
@@ -166,11 +164,6 @@ export function ScheduleTab({
             startAdding={startAdding}
             onStartedAdding={onStartedAdding}
             onAdd={(input) => addMeetings.mutate(input, { onError: onError('회차를 추가하지 못했습니다.') })}
-            onSetKickoff={(input) =>
-              setKickoff.mutate(input.scheduledAt, {
-                onError: onError('킥오프를 정하지 못했습니다.'),
-              })
-            }
             onSave={(patches) =>
               updateMeetings.mutateAsync(patches).then(
                 () => [],

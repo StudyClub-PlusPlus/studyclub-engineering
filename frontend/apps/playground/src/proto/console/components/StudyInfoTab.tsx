@@ -13,6 +13,7 @@ import { useDisplayTimeZone, useTimeZoneChangeLock } from '@core/lib/use-display
 import type { Study } from '@studyclub/types';
 import { Button, Modal } from '@studyclub/ui';
 
+import { draftFields } from '../lib/reused-drafts';
 import { saveRecruitmentZones } from '@/proto/lib/recruitment-zone-store';
 
 /**
@@ -24,7 +25,7 @@ import { saveRecruitmentZones } from '@/proto/lib/recruitment-zone-store';
  *
  * TODO(api): PATCH /api/studies/{id} · DELETE /api/studies/{id}
  */
-export function StudyInfoTab({ study }: { study: Study }) {
+export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch: Partial<Study>) => void }) {
   const zone = useDisplayTimeZone();
   const [form, setForm] = useState<StudyFormValues>(() => studyToForm(study, zone));
   const loadedStudyId = useRef(study.id);
@@ -63,6 +64,11 @@ export function StudyInfoTab({ study }: { study: Study }) {
     await new Promise((r) => setTimeout(r, 400));
     dirty.current = false;
     saveRecruitmentZones(study.id, form.recruitmentTimeZones);
+    if (onSave) {
+      const fields = await draftFields(form, zone);
+      // 공개 상태에 딸린 모집 상태는 그대로 둔다
+      onSave({ ...fields, recruitment: { ...fields.recruitment, status: study.recruitment?.status ?? 'closed' } });
+    }
     setSaving(false);
     setSaved(true);
   }

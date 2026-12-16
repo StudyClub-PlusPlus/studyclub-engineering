@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Badge, Button, Modal } from '@studyclub/ui';
 
 import { GroupEditor } from '@/features/participants/GroupEditor';
+import { GroupSuggestDialog } from '@/features/participants/GroupSuggestDialog';
 import { useDeleteGroup } from '@/features/participants/queries';
 import type { ParticipantsResponse } from '@/features/participants/types';
 import { ApiError } from '@/lib/http';
@@ -11,16 +12,29 @@ export function GroupsSection({
   studyId,
   data,
   disabled,
+  dirty,
 }: {
   studyId: number;
   data: ParticipantsResponse;
   disabled: boolean;
+  /** 명단(반 · 역할)에 저장하지 않은 변경이 있다 — 반 편성안은 저장된 명단으로만 만든다 */
+  dirty: boolean;
 }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
   const deletion = useDeleteGroup(studyId);
   const target = data.groups.find((group) => group.groupId === deleting);
   const busy = disabled || deletion.isPending;
+  const suggestReasonId = useId();
+  const deleteReasonId = useId();
+  const defaultGroup = data.groups.find((group) => group.isDefault);
+  // 편성 대상은 기본반에 있고 참여 중(ACTIVE)인 크루다. 잠긴 이유는 버튼 옆에 글로 적는다(마우스를 올려야 보이는 title 에만 두지 않는다)
+  const suggestBlocked = dirty
+    ? '저장하지 않은 변경 있음'
+    : !data.participants.some((p) => p.status === 'ACTIVE' && p.groupId === defaultGroup?.groupId)
+      ? '기본반 크루 없음'
+      : undefined;
   return (
     <section aria-label='반 편성' className='space-y-3'>
       <Modal
@@ -48,11 +62,28 @@ export function GroupsSection({
       >
         <p>「{target?.name}」 반을 삭제하시겠습니까? 연결된 회차도 삭제되며 되돌릴 수 없습니다.</p>
       </Modal>
-      <div className='flex items-center justify-between'>
+      {suggesting && <GroupSuggestDialog studyId={studyId} onClose={() => setSuggesting(false)} />}
+      <div className='flex flex-wrap items-center justify-between gap-2'>
         <h2 className='font-semibold'>반 {data.groups.length}개</h2>
-        <Button size='sm' disabled={busy || editing !== null} onClick={() => setEditing('new')}>
-          반 추가
-        </Button>
+        <div className='flex flex-wrap items-center gap-2'>
+          {suggestBlocked && (
+            <span id={suggestReasonId} className='type-body-sm text-fg-muted'>
+              {suggestBlocked}
+            </span>
+          )}
+          <Button
+            size='sm'
+            variant='secondary'
+            disabled={busy || editing !== null || suggestBlocked !== undefined}
+            aria-describedby={suggestBlocked ? suggestReasonId : undefined}
+            onClick={() => setSuggesting(true)}
+          >
+            반 편성안 만들기
+          </Button>
+          <Button size='sm' disabled={busy || editing !== null} onClick={() => setEditing('new')}>
+            반 추가
+          </Button>
+        </div>
       </div>
       {data.groups.map((group) => (
         <div key={group.groupId} className='card p-4'>
@@ -72,7 +103,13 @@ export function GroupsSection({
                 }
                 명
               </span>
-              <div className='ml-auto flex gap-2'>
+              <div className='ml-auto flex items-center gap-2'>
+                {/* 지울 수 없는 이유는 마우스를 올려야 보이는 title 이 아니라 글로 적는다 */}
+                {!group.canDelete && (
+                  <span id={`${deleteReasonId}-${group.groupId}`} className='type-body-sm text-fg-muted'>
+                    {group.isDefault ? '기본반은 지울 수 없음' : '크루 · 출석 기록이 있어 지울 수 없음'}
+                  </span>
+                )}
                 <Button
                   size='sm'
                   variant='tertiary'
@@ -87,7 +124,7 @@ export function GroupsSection({
                   variant='danger'
                   disabled={busy || editing !== null || !group.canDelete}
                   aria-label={`${group.name} 삭제`}
-                  title={!group.canDelete ? '기본반이거나 크루·출석 기록이 있는 반은 지울 수 없습니다.' : undefined}
+                  aria-describedby={!group.canDelete ? `${deleteReasonId}-${group.groupId}` : undefined}
                   onClick={() => {
                     deletion.reset();
                     setDeleting(group.groupId);

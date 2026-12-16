@@ -53,7 +53,7 @@ export default function StudyAdminDetail() {
           </Button>
         </div>
       )}
-      <StudyConsole key={data.id} detail={data} />
+      <StudyConsole key={data.id} detail={data} detailRefreshFailed={Boolean(error)} />
     </>
   );
 }

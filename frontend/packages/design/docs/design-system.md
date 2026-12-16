@@ -30,7 +30,7 @@
 
 | 상황 | Do ✅ | Don't ❌ |
 |---|---|---|
-| 안내 문구 | "이번 주 세션은 목요일 저녁 8시예요" | "세션 일정 정보를 확인하시기 바랍니다" |
+| 라벨·설명 | "모집 마감일" + 필요하면 「?」 도움말 | 칸 아래에 늘 펼친 문장형 안내 |
 | 버튼/CTA | "스터디 신청하기", "출석 체크" | "제출", "확인" |
 | 빈 상태 | "아직 신청한 스터디가 없어요. 둘러볼까요?" | "데이터가 없습니다" |
 | 오류 | "정원이 방금 찼어요. 대기자로 신청할 수 있어요" | "Error: 요청 실패" |
@@ -115,7 +115,11 @@
 | 마감임박 (정원 80%↑ or D-3) | warning-bg | warning-fg | warning-fg |
 | 모집마감 | neutral-bg | neutral-fg | neutral-fg |
 | 진행중 | info-bg | info-fg | info-fg |
+| 진행중 · 추가 모집 | info-bg | info-fg | success-fg (모집중 dot) |
+| 시작 예정 (모집 마감 · 시작 전) | neutral-bg | neutral-fg | neutral-fg |
 | 종료 | neutral-bg | neutral-fg | neutral-fg |
+
+진행 중에 추가 모집을 받으면 배지 바탕은 진행중(info) 그대로 두고 dot 만 모집중 색으로 바꾼다 — 새 톤을 만들지 않는다. 시작 예정은 신청을 받지 않으므로 모집마감과 같은 톤이다 (2026-12-11, ZAPP #147). 콘솔 상세 머리는 스터디 상태 배지와 모집 상태 배지를 나란히 두 개 보인다.
 
 **역할 (Role)**
 
@@ -437,14 +441,16 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 선택된 control: border `--color-border-strong`. 포커스: border-interactive + `--shadow-focus-ring`. 에러: border danger-fg + error 링 + helper danger-fg.
 - disabled: disabled-bg / disabled-fg.
 - 라벨 type-label-lg ink · helper type-label-sm text-muted · 입력값 type-body-md(Console은 type-body-sm) · 필수표시 danger-fg `*`.
+- 설명(`help`): 라벨 바로 오른쪽 4px 에 「?」(Help Popover, 9-8). helper 는 오류 · 상태처럼 늘 보여야 하는 것에만 쓴다.
 - 앞 아이콘(`leadingIcon`): 검색 돋보기 등 장식 아이콘을 왼쪽 12px 에 두고 입력값은 pl 36px 에서 시작. 색 text-placeholder, aria-hidden.
 - 뒤 단추(`trailing`): 달력 · 시계 열기처럼 누르는 IconButton xs 를 칸 오른쪽 6px 에 둔다. 입력값은 pr 36px 에서 멈춘다.
 - Console 툴바(검색·필터)는 `size="sm"`(h32, type-body-sm). 값을 고른 필터 Select 는 border-brand + font-semibold 로 「걸려 있음」을 보인다(전체일 때는 border-strong · text-secondary).
 - **Checkbox / Radio**: 16px, accent brand, 포커스 링은 입력과 같은 `--shadow-focus-ring`. 라벨 type-label-lg ink, 라벨 클릭으로도 토글. Radio 는 같은 `name` 묶음에서 하나만 고르고, 묶음 제목은 `fieldset`+`legend` 로 단다. 설명(`description`)은 라벨 아래 type-label-sm text-muted. 표의 행 선택처럼 라벨이 안 보이는 자리는 `hideLabel`(라벨은 스크린리더용으로 남긴다).
 - **Date Picker**: 날짜 입력은 브라우저 기본 `<input type="date">` 대신 Input 칸 + 오른쪽 달력 단추(IconButton xs tertiary, CalendarDays)다. 칸에 `YYYY-MM-DD` 를 바로 칠 수 있고(숫자 8자리는 맞춰 준다), 다 치기 전 글자는 칸에만 남았다가 칸을 떠나면 마지막 값으로 돌아간다. 값은 `YYYY-MM-DD` 또는 `''`. 달력 창은 달력 단추 바로 아래 1.5 간격(자리가 모자라면 위)에 단추 오른쪽 끝을 맞춰 뜨고 surface-raised · border · radius-card · shadow-lg · 좌우 16px · 위아래 12px, 폭 20rem. 머리는 이전 · 다음 달 IconButton sm 과 「2026년 11월」(type-label-lg semibold). 요일 머리 type-label-sm text-muted, 일요일부터 6주. 날짜 칸 36px radius-control type-label-lg tnum: 이번 달 ink · 앞뒤 달 text-placeholder · 오늘 border-strong 테두리 + semibold · 고른 날 brand 채움/on-brand · hover primary-light · min · max 밖은 앞뒤 달보다 한 단계 흐린 text-tertiary(neutral-400)로 두고 누를 수 없게 막는다(취소선 없음. 누를 수 없는 칸이라 대비 기준 예외). 아래 줄에 「오늘」 · (필수가 아니면) 「지우기」 Tertiary sm. 방향키 하루 · 한 주, Home/End 주의 처음 · 끝, PageUp/Down 한 달(Shift 면 한 해), Enter 로 고르고 Esc 는 창만 닫아 칸으로 포커스를 돌린다(모달까지 닫지 않는다). 창은 화면 기준(fixed)으로 놓아 표의 가로 스크롤 · 모달 본문에 잘리지 않는다.
-- **Time Picker**: 브라우저 기본 `<input type="time">` 은 OS · 언어마다 모양이 달라 오전/오후 칸이 초처럼 보였다(bug-10). 그래서 Date Picker 와 같은 칸 + 시계 단추(Clock)로 쓴다. 칸에 `HH:mm`(숫자 4자리 가능)을 치거나 창의 시(00~23) · 분(기본 5분 간격) 두 목록(listbox, 칸 32px, 최대 높이 14rem)에서 고른다. 시를 고르면 창이 남아 분 목록으로 넘어가고, 분을 고르면 닫힌다. 고른 칸은 brand 채움. 지금 값의 분이 간격에 안 맞아도 목록에 남긴다. 방향키 위아래로 옮기고 좌우로 시 · 분을 오간다.
+- **Time Picker**: 브라우저 기본 `<input type="time">` 은 OS · 언어마다 모양이 달라 오전/오후 칸이 초처럼 보였다(bug-10). 그래서 Date Picker 와 같은 칸 + 시계 단추(Clock)로 쓴다. 칸에 `HH:mm`(숫자 4자리 가능)을 치거나 창의 시(00~23) · 분(기본 5분 간격) 두 목록(listbox, 칸 32px, 최대 높이 14rem)에서 고른다. 시를 고르면 창이 남아 분 목록으로 넘어가고, 분을 고르면 닫힌다. 고른 칸은 brand 채움. 지금 값의 분이 간격에 안 맞아도 목록에 남긴다. 방향키 위아래로 옮기고 좌우로 시 · 분을 오간다. 시계 단추 · 창의 이름은 칸 이름에 「시각 목록 열기」 · 「시각 고르기」를 붙이되, 칸 이름이 이미 「시각」으로 끝나면(「A반 시각」, 괄호 속 시간대가 뒤에 붙은 「시작 시각 (KST)」도) 「목록 열기」 · 「고르기」만 붙인다 — 「A반 시각 시각 목록 열기」처럼 겹쳐 읽히지 않게.
 - **Time Zone Picker**: 시간대 고르기. Select 모양 단추(sm 32 · md 40 · lg 48, sm 은 제목 줄에서 Button sm 과 나란히 놓을 때, 테두리 · 글자 굵기는 Select 와 같다 — 고른 값도 보통 굵기 text-ink, 테두리는 기본 border)를 누르면 칸 폭과 같은 목록 창이 뜬다. 한 줄은 지역 이름(type-label-lg semibold) + 아래 UTC 차이(type-label-sm text-muted), 고른 줄에 brand 체크. 7개 이상이면 맨 위에 검색 칸(Input sm + 돋보기)이 붙어 이름 · 지역 ID · 별칭으로 좁히고, 같은 국가는 surface-2 머리글 아래 묶는다. 결과가 없으면 「검색 결과가 없습니다.」(role=status). 목록 아래 footer 자리에 「전체 시간대에서 찾기」 같은 Tertiary sm 을 둘 수 있다. 지역 이름표 · 순서는 앱이 `options` 로 넘긴다 — ui 는 이름을 짓지 않는다. 이름표는 「국가 · 도시」(한국 · 서울)로 앱마다 같게 쓴다. 제목 줄 · 툴바처럼 라벨을 숨기면(`hideLabel`) 스크린리더는 이름과 지금 값을 함께 읽는다(「시간대 한국 · 서울」). 몇 개 중 하나를 바로 고르는 폼 값(KST · PST · 동시 진행)은 FilterChip `role="radio"` 묶음을 쓴다.
-- **Switch**: 누르는 즉시 반영되는 설정(사이트 공개 등). 트랙 36×20 radius-full, 꺼짐 surface-3, 켜짐 brand(기본) 또는 success-600(「공개됨」처럼 켜진 상태가 좋은 소식일 때). 손잡이 16px surface-raised + shadow-sm, 이동은 duration-base ease-out. 이름은 트랙 왼쪽 type-label-lg text-secondary. 막힌 상태는 `aria-disabled` + opacity 60% 로 포커스는 남겨 막힌 이유(`aria-describedby`)를 읽게 한다. 제출하는 폼 안의 예/아니오는 Checkbox.
+- **Switch**: 누르는 즉시 반영되고 다시 눌러 그대로 되돌리는 설정. 트랙 36×20 radius-full, 꺼짐 surface-3, 켜짐 brand(기본) 또는 success-600(「공개됨」처럼 켜진 상태가 좋은 소식일 때). 손잡이 16px surface-raised + shadow-sm, 이동은 duration-base ease-out. 이름은 트랙 왼쪽 type-label-lg text-secondary. 막힌 상태는 `aria-disabled` + opacity 60% 로 포커스는 남겨 막힌 이유(`aria-describedby`)를 읽게 한다. 제출하는 폼 안의 예/아니오는 Checkbox.
+- **Switch 대신 Button**: 확인 창을 거치거나, 시점이 지나면 되돌릴 수 없거나, 새 일이 시작되는 동작(사이트 공개 = 모집 시작)은 동사 라벨 Button 을 쓴다. 토글은 「가볍게 켜고 끄는 설정」으로 읽혀 누른 결과를 작게 보이게 하고, 막힌 이유와 다음 할 일을 담기 어렵다. 상태는 Badge 가 따로 말한다
 
 ### 9-3. Card
 
@@ -470,9 +476,9 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 │   ↑ 컬러 헤더 160px — 카테고리 그라디언트 │
 ├───────────────────────────────┤
 │ 한 줄 소개 (2줄 clamp)           │  ← type-body-sm text-fg-secondary
-│ 🗓 매주 목 20:00                 │
-│ 🌐 한국 시간 (KST)               │  ← 정보 줄 type-label-sm text-fg-muted
-│ 🚀 시작 예정일 11/03             │
+│ 🚀 킥오프 12/28 · 시작 01/04     │
+│ 🗓 매주 목 20:00                 │  ← 정보 줄 type-label-sm text-fg-muted
+│ 🌐 한국                          │
 └───────────────────────────────┘
 ```
 - **둘러보기 전용.** 신청하기·찜(북마크)·인기(HOT) 배지·조회수를 두지 않는다. 신청은 상세에서만 한다 —
@@ -480,7 +486,8 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 카드 전체가 링크다(stretched link). 헤더 높이를 고정해 목록의 카드 높이를 맞춘다.
 - 헤더 색·아이콘·라벨은 카테고리를 따라간다(같은 분야 = 같은 색). 공식 11개(`STUDY_CATEGORIES`)는
   `categoryMeta` 의 표에서 정해지고, 표에 없는 옛 자유입력 값만 키워드로 추정한다.
-- 상태 배지(모집중 D-N / 마감임박 / 상시 모집 / 진행중 / 모집 마감)는 목록·상세가 같은 함수로 만든다.
+- 정보 줄은 한 줄 말줄임이 기본이다. 잘리면 뜻이 없는 날짜 줄만 `wrap` 으로 줄을 바꾼다. 값이 없는 줄은 두지 않는다.
+- 상태 배지(모집중 D-N / 마감임박 / 시작 예정 / 진행중 / 진행중 · 추가 모집 / 종료)는 목록·상세가 같은 함수로 만든다.
   모집 마감일은 배지와 겹치므로 본문에 따로 쓰지 않는다.
 
 ### 9-6. Attendance Table (출석부 · 구글시트 대체)
@@ -490,6 +497,19 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 - 행 높이 48~56(콘솔은 44). 헤더 bg cloud/type-label-sm, 셀 type-body-sm ink, 구분선 border.
 - 우측 고정 **출석률 열**: tabular-nums + 임계 색(≥80 success / 60–79 warning / <60 error). 즉시 집계.
 - 정정/휴가는 별도 모달(사유·허가 토글). 변경 이력은 툴팁으로.
+
+### 9-6-1. Day Attendance Board (클럽 날짜 출석 판)
+
+클럽 기수(한 달)의 출석부 — `DayAttendanceBoard`. 구글 시트와 같은 모양이라 **열이 회차가 아니라 날짜**(1일~말일)다. 캡틴은 고치고, 크루는 같은 판을 보기만 한다.
+
+- 제목 줄: 「출석」 type-title-md · 「전체 N」 type-label-lg text-muted · 「?」 Help Popover(입력 주체 · 칸 글자의 뜻) · 바로 오른쪽 Month Stepper
+- 칸: h-8 · radius-sm · 값의 **첫 글자**(출 · 지 · 결 · 휴). 색은 §9-6 과 같다(출석 success-100/700 · 지각 warning-100/700 · 결석 error-50/700 · 휴가 surface-2/fg-secondary · 기록 없음 surface-1). 색만으로 가르지 않는다
+- 날짜 머리: 날짜 tnum + 요일 type-label-sm. 오늘은 text-brand 에 「오늘」, 뒤의 날은 text-muted
+- 왼쪽 고정: (편집이면) 고르기 상자 · 닉네임(내 줄은 맨 위 「나」 text-brand) · 참여 중단은 흐린 글자 「12/10(목) 참여 중단」으로 맨 아래
+- 신청 답 열: 신청 폼에서 「출석부 표시」를 고른 질문마다 한 열(2개까지) — 머리는 그 질문 제목, 답이 없는 칸은 「-」. 닉네임 오른쪽에 두되 고정하지 않는다. 휴대폰(sm 아래)에서는 열을 숨기고 닉네임 아래 type-label-sm text-muted 로 답을 질문 순서대로 줄마다 둔다(빈 답은 「-」로 자리를 지킨다)
+- 오른쪽 고정: 출석률(%) + 「출석 N일」(지각 0.5일). 맨 아래 surface-1 줄은 날마다 출석 · 지각 수
+- 편집: 칸을 누를 때마다 출석 → 지각 → 결석 → 휴가 → 기록 없음. 오늘 뒤 칸은 미리 내는 휴가만 — 휴가 ↔ 기록 없음만 돈다(일괄 변경의 날짜는 오늘까지). 참여 중단 뒤 칸은 누를 수 없다 — 참여 중단할 때 그 사람의 오늘 뒤 휴가는 함께 지운다. 고친 칸은 2px 상태 색 ring(§9-6). 맨 위 Table Action Bar(§9-7-1) — 「전체 N · n명 선택」 · 바꿀 날짜 · 기록 일괄 변경 · 참여 중단(진행 중 기수만) · 저장 안 한 칸 수 · 변경 취소 · 저장
+- 참여 중단 · 참여 중단 취소는 확인 Modal 을 거쳐 그때까지 고친 칸과 함께 저장한다
 
 ### 9-7. Dashboard Stat Card
 
@@ -525,15 +545,16 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 |---|---|
 | Tabs | 언더라인형. active text primary-dark + 2px underline primary, inactive text-muted. 탭이 넘치면 가로로만 스크롤한다 — 바닥 선(inset 1px border) · 밑줄 · 포커스 링(inset 3px focus-ring)은 탭 줄 안에 그려 세로 스크롤바가 생기지 않게 한다 |
 | Filter Chip | pill. 미선택 border/text-secondary/surface-raised · 선택 border-strong + primary-light/primary-dark(다중) 또는 primary solid(단일). 요일 고르기처럼 한 글자면 w-9 정사각에 가깝게. 폼 값으로 하나만 고르는 묶음(카테고리 · 진행 방식 · 시간대)은 `role="radio"` + 묶음 `role="radiogroup"` — 상태는 aria-checked 로 알린다. 화면 전환 탭 줄은 Segmented · Tabs 를 쓴다 |
-| Modal/Dialog | radius `--radius-modal`, `shadow-xl`, 오버레이 rgba(23,25,35,.48), 등장 base/ease-out, 모바일은 바텀시트(상단 radius 24). 머리는 `title`(하는 일) + `description`(대상 · 기준, 작은 글씨) — 대상을 제목에 붙이지 않는다. 저장 · 적용 결과를 기다리는 동안은 `busy` — 닫기(X)를 잠그고(흐리게) Esc 로 닫지 않는다. 창에는 `aria-busy` 를 달지 않는다 — 창 안의 처리 중 안내(role=status)가 읽히지 않을 수 있다 |
+| Modal/Dialog | radius `--radius-modal`, `shadow-xl`, 오버레이 rgba(23,25,35,.48), 등장 base/ease-out, 모바일은 바텀시트(상단 radius 24). 머리는 `title`(하는 일) + `description`(대상 · 기준, 작은 글씨) — 대상을 제목에 붙이지 않는다. 저장 · 적용 결과를 기다리는 동안은 `busy` — 닫기(X)를 잠그고(흐리게) Esc 로 닫지 않는다. 누른 버튼이 잠겨 포커스가 빠지면 창 제목(`h2`, `tabIndex=-1`)으로 옮기고(키보드에서 넘어왔으면 제목에 포커스 링 `--shadow-focus-ring`, 처리가 끝나도 남는다), 잠기지 않은 칸이 없으면 Tab 도 제목에 머문다. 제목에서 Tab 은 첫 칸, Shift+Tab 은 마지막 칸으로 간다. 패널 자체에는 `tabIndex` 를 달지 않는다 — 달면 창 안 팝오버(달력 · 시각)의 빈 곳을 누를 때 패널이 포커스를 받아 팝오버가 닫힌다. 창에는 `aria-busy` 를 달지 않는다 — 창 안의 처리 중 안내(role=status)가 읽히지 않을 수 있다 |
 | Toast | 좌측 상태 색 스트립 4px + 아이콘, bg 흰색, shadow-lg, 자동 4s |
 | Avatar | radius-full, 사이즈 24/32/40, 이니셜 fallback primary-light/primary-dark, 역할 링(캡틴=primary) |
 | Nav | 사이트=상단 가로 네비(surface-raised + border 하단), 콘솔=좌측 사이드바(page-bg, active primary-light/primary-dark) |
 | Empty State | 일러스트/아이콘 + 안내 카피(~해요체) + 주요 CTA. 예: "아직 신청한 스터디가 없어요" |
-| Help Popover | 제목 · 값 옆 IconButton xs(「?」, 기준 안내는 ⓘ)를 누르면 아래 1.5 간격에 뜬다. surface-raised · border · radius-card · shadow-md · p-3, 폭 18rem(화면 폭 -2rem 상한), 글자 type-label-sm text-secondary. 바깥 클릭 · 포커스 이동 · Esc 로 닫고 Esc 는 단추로 포커스를 돌린다. align으로 선호 정렬을 정하고, 화면 양쪽에 최소 16px 여백이 남도록 위치를 자동 보정한다. 화면 크기 변경·스크롤에도 위치를 다시 맞춘다. 늘 펼쳐 두는 안내문 대신 쓴다 |
+| Help Popover | 제목 · 값 옆 IconButton xs(「?」, 기준 안내는 ⓘ)를 누르면 아래 1.5 간격에 뜬다. surface-raised · border · radius-card · shadow-md · p-3, 폭 18rem(화면 폭 -2rem 상한), 글자 type-label-sm text-secondary. 바깥 클릭 · 포커스 이동 · Esc 로 닫고 Esc 는 단추로 포커스를 돌린다. 창(Modal) 안에서도 Esc 는 말풍선만 닫는다(창은 열린 채). align으로 선호 정렬을 정하고, 화면 양쪽에 최소 16px 여백이 남도록 위치를 자동 보정한다. 화면 크기 변경·스크롤에도 위치를 다시 맞춘다. 늘 펼쳐 두는 안내문 대신 쓴다 |
 | Heat Grid | 행 × 열 칸(예: 요일 × 시각)의 많고 적음을 §2-7 히트 단계로 칠한다. 칸 사이 2px 간격 · 칸 radius-xs(2px) · 행 머리 type-label-sm text-secondary · 열 머리는 몇 칸마다만 type-label-sm text-muted. 칸은 누르는 단추 — 고른 칸은 2px `fg` 테두리 + `aria-pressed`, 다시 누르면 풀린다. 마우스 · 포커스가 올라간 칸의 설명을 격자 아래 한 줄(aria-live)에 보이고, `tooltip` 을 주면 칸 옆에 말풍선(surface-raised · border · radius-card · shadow-md, 자리가 모자라면 왼쪽)으로 설명과 내용(예: 사람 이름)을 띄우며, 칸이 넓으면(열 12칸 이하) `showValues` 로 값을 칸 안에 type-label-sm 굵게 적고(0 은 비움, 색은 §2-7), 화살표 키로 칸을 옮긴다(로빙 tabindex). 아래에 「적음 → 많음」 범례와 최대값. 열이 12칸을 넘으면 좁은 화면에서 격자만 가로 스크롤 |
 | Capacity Bar | 높이 6px(h-1.5) · radius pill · 트랙 surface-3. `capacity`(기본)는 정원 대비 — primary, 80% 이상 warning-fg. `goal` 은 목표 대비 진행 — primary, 100% 이상 success-fg, 100% 를 넘어도 가득 찬 데서 멈춘다. `role="progressbar"` · aria-valuenow(%) · 라벨은 아래 type-label-sm text-placeholder |
-| Pagination / Segmented | segmented control은 track cloud, active surface-raised + shadow-xs |
+| Pagination / Segmented | segmented control은 track cloud, active surface-raised + shadow-xs. 화면 전환은 `tablist`, 선택지가 둘셋인 폼 값(프로그램 종류)은 `selectionRole="radio"` (`radiogroup` + aria-checked) |
+| Month Stepper | 「‹ 2026년 12월 ›」. IconButton tertiary sm 두 개 사이에 type-label-lg tnum(min-w-24 가운데). 고를 수 있는 달만 오가고(빠진 달은 건너뜀) 처음 · 끝 달에서는 그쪽 화살표를 닫는다. 저장 안 한 고침이 있으면 `locked` 로 둘 다 닫는다. 달 글자는 aria-live |
 
 ---
 

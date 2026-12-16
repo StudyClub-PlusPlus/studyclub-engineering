@@ -39,6 +39,10 @@ export const ALL_DAY_WINDOW: AvailabilityWindow = { weekday: { from: 0, to: 24 }
 /** 직장인 가정 — 고른 평일은 17 ~ 24시, 고른 주말은 하루 전체 (share 2026-12-02). */
 export const WORKDAY_EVENING_WINDOW: AvailabilityWindow = { weekday: { from: 17, to: 24 }, weekend: { from: 0, to: 24 } };
 
+/** {@link WORKDAY_EVENING_WINDOW} 를 화면에 적는 문장 — 참여 가능 시간 표 · 반 편성안의 「?」 도움말이 이 문장으로 시작한다 */
+export const AVAILABILITY_ASSUMPTION =
+  '신청서는 요일만 받습니다. 크루를 직장인으로 가정해, 고른 평일은 현지 17~24시, 고른 주말은 종일 참여할 수 있다고 봅니다.';
+
 export type AvailabilityRule = {
   /** 가능 시간 규칙. 없으면 {@link ALL_DAY_WINDOW} */
   window?: AvailabilityWindow;
@@ -131,7 +135,24 @@ type ZonedParts = {
   weekday: number;
 };
 
+/**
+ * (시간대, 순간) → 현지 시각 — 같은 입력이면 늘 같은 값이라 담아 둔다. 편성안은 같은 모임 순간을 크루마다 · 반 개수마다 다시 묻는데,
+ * `formatToParts` 가 계산 시간 대부분을 차지한다. 크기가 넘치면 비우고 다시 담는다
+ */
+const partsCache = new Map<string, ZonedParts>();
+const PARTS_CACHE_LIMIT = 50_000;
+
 function partsOf(zone: string, at: number): ZonedParts {
+  const key = `${zone}|${at}`;
+  const hit = partsCache.get(key);
+  if (hit) return hit;
+  if (partsCache.size >= PARTS_CACHE_LIMIT) partsCache.clear();
+  const parts = computeParts(zone, at);
+  partsCache.set(key, parts);
+  return parts;
+}
+
+function computeParts(zone: string, at: number): ZonedParts {
   const get: Record<string, string> = {};
   for (const p of formatterOf(formattingZone(zone, new Date(at))).formatToParts(new Date(at))) get[p.type] = p.value;
   return {
@@ -156,12 +177,16 @@ function zonedToUtc(zone: string, y: number, m: number, d: number, hour: number)
   return guess - offsetMs(zone, guess - offsetMs(zone, guess));
 }
 
+// 틀린 시간대 문자열 — 부를 때마다 생성자가 예외를 던지면 편성 계산이 수십 배 느려진다
+const invalidZones = new Set<string>();
+
 export function isValidTimeZone(zone: string | null | undefined): zone is string {
-  if (!zone) return false;
+  if (!zone || invalidZones.has(zone)) return false;
   try {
     formatterOf(zone);
     return true;
   } catch {
+    invalidZones.add(zone);
     return false;
   }
 }

@@ -19,8 +19,18 @@ public record AttendanceResponse(
     public record MeetingSummary(
             long id,
             Instant scheduledAt,
-            /** 클럽 기수 전용 — 분반 타임존 기준 날짜. 일반 스터디는 null. */
-            LocalDate date) {}
+            /** 클럽 기수 전용 — 회차의 KST 날짜(클럽의 하루는 KST 로 센다). 일반 스터디는 null. */
+            LocalDate date,
+            /**
+             * {@code KICKOFF} · {@code REGULAR} — 킥오프 반 소속 회차면 KICKOFF (출석률에서 뺀다). 화면이 이 값으로 킥오프 칸을
+             * 판정한다.
+             */
+            String type,
+            /**
+             * 클럽 기수의 시작 전 날인지 — 시작이 12/15 면 12/1~14 가 true. 출석 판은 그 칸의 입력을 막는다. 출석률에서 빠지고 저장하면 400.
+             * 일반 스터디는 항상 false.
+             */
+            boolean beforeStart) {}
 
     public record ParticipantAttendance(
             long participantId,
@@ -33,8 +43,11 @@ public record AttendanceResponse(
             Instant leftAt,
             List<AttendanceEntry> attendances,
             Double attendanceRate,
-            /** 클럽 기수 전용 — showInRoster=true 질문의 답. 없으면 null. */
-            String rosterAnswer) {}
+            /**
+             * 클럽 기수 전용 — showInRoster=true 질문(최대 2개)의 답. 폼의 질문 순서대로, 답이 없으면 그 자리는 null. 일반 스터디 · 켠
+             * 질문이 없으면 빈 목록.
+             */
+            List<String> rosterAnswers) {}
 
     public record AttendanceEntry(long meetingId, String status) {}
 }

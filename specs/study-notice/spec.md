@@ -93,7 +93,7 @@ sequenceDiagram
 | recipients[].participantRole | String | N | `MEMBER` · `LEADER` | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | recipients[].participantStatus | String | N | `ACTIVE`. 참여 중만 후보다 | STUDY_PARTICIPANT.STATUS |
 | recipients[].discordLinked | Boolean | N | 디스코드를 연동했는가. 아니면 멘션에서 빠진다 | 계산: `ACCOUNT.DISCORD_ID IS NOT NULL` |
-| discord.available | Boolean | N | 디스코드로 보낼 수 있는가 | 계산: 봇 설정 · `STUDY_DISCORD_LINK` 존재 · 보내는 사람의 `DISCORD_ID` 존재 |
+| discord.available | Boolean | N | 디스코드로 보낼 수 있는가 | 계산: 봇 설정 · 스터디가 속한 프로그램의 `STUDY_DISCORD_LINK` 존재 · 보내는 사람의 `DISCORD_ID` 존재 |
 | discord.unavailableReason | String | Y | `BOT_NOT_CONFIGURED` · `NO_DISCORD_CHANNEL` · `SENDER_NOT_LINKED`(보내는 사람이 연동하지 않았고 봇 ID `DISCORD_BOT_ID` 도 없어 대신 보낼 수도 없을 때). 가능하면 null | 위 계산 |
 | canSend | Boolean | N | 지금 보낼 수 있는가. 끝난 스터디도 `false` 다 — 보내기가 409 로 거절하는 것과 같은 판정이다 | 계산: `StudyNotice.sendBlock(...)` 이 없음 |
 | blockedReason | String | Y | `STUDY_ENDED`(끝난 스터디) · `COOLDOWN` · `DAILY_LIMIT`. 이 순서로 판정한다. 보낼 수 있으면 null | 계산: `StudyNotice.sendBlock(...)` |

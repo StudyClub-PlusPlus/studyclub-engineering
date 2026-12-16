@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
-import { getUser } from '@core/lib/auth';
+import { canViewRegistrations, currentMemberEntry, getUser } from '@core/lib/auth';
 import { googleEventUrl } from '@core/lib/calendar';
 import { PAGE, DETAIL_GRID, DETAIL_ASIDE } from '@core/lib/layout';
 import { getDisplayName } from '@core/lib/me';
@@ -15,7 +16,7 @@ import type { EventChannel, EventQuestion, EventRegistration, Locale } from '@st
 import { Badge, Button, ButtonLink, Checkbox, HelpPopover, Input, Modal, Radio, Select, Textarea } from '@studyclub/ui';
 import { ArrowLeft, CalendarDays, CalendarPlus, CheckCircle2, Clock3, Info, MapPin, Video } from 'lucide-react';
 
-import { useEventWorkspace } from './EventWorkspace';
+import { useEventWorkspace, useMyEventRegistrations } from './EventWorkspace';
 import {
   CHANNEL_LABEL,
   REGISTRATION_LABEL,
@@ -26,7 +27,6 @@ import {
   eventStatus,
   isEventPublic,
   formatDate,
-  latestRegistrationsByEvent,
   occupiesSeat,
   safeWebUrl,
   seatInfo,
@@ -35,6 +35,10 @@ import { SPECS } from '@/app/(proto)/proto/core/[locale]/events/_application/spe
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 
 export function EventGuestDetail({ id, locale }: { id: string; locale: Locale }) {
+  const router = useRouter();
+  const registrations = useMyEventRegistrations();
+  const registration = registrations?.get(id);
+  const ready = registrations !== null;
   const { state, now, dispatch } = useEventWorkspace();
   const displayTimeZone = useDisplayTimeZone();
   const [open, setOpen] = useState(false);
@@ -45,19 +49,9 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const [formQuestions, setFormQuestions] = useState<EventQuestion[]>([]);
   const [questionsUpdated, setQuestionsUpdated] = useState(false);
   const [error, setError] = useState('');
-  const [applicant, setApplicant] = useState(SELF);
   const receiptRef = useRef<HTMLHeadingElement>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const currentQuestions = state?.events.find((item) => item.id === id)?.questions;
-  useEffect(() => {
-    const user = getUser();
-    if (!user) return;
-    setApplicant({
-      ...SELF,
-      name: getDisplayName() ?? user.nickname ?? SELF.name,
-      email: user.email || '',
-    });
-  }, []);
   useEffect(() => {
     if (!focusRequest) return;
     const timer = setTimeout(() => receiptRef.current?.focus(), 0);
@@ -69,6 +63,30 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
     setFormQuestions(currentQuestions);
     setQuestionsUpdated(true);
   }, [currentQuestions, formQuestions, open]);
+  useEffect(() => {
+    if (!state || !ready) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('apply') !== '1') return;
+    const target = state.events.find((item) => item.id === id);
+    const eligible = target && isEventPublic(target) && eventStatus(state, target, now) === '모집 중'
+      && (!registration || registration.status === 'CANCELLED');
+    if (eligible) {
+      const entry = currentMemberEntry(locale);
+      if (entry) {
+        router.replace(entry);
+        return;
+      }
+    }
+    url.searchParams.delete('apply');
+    window.history.replaceState(window.history.state, '', url);
+    if (!eligible) return;
+    setChannel(channels(target).find((mode) => seatInfo(state, target, mode).remaining > 0) ?? channels(target)[0]!);
+    setAnswers({});
+    setFormQuestions(target.questions);
+    setQuestionsUpdated(false);
+    setError('');
+    setOpen(true);
+  }, [id, locale, now, ready, registration, router, state]);
   if (!state)
     return (
       <div className={`${PAGE} py-12`} role='status'>
@@ -78,7 +96,6 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
   const event = state.events.find((item) => item.id === id);
   if (!event || !isEventPublic(event))
     return <NotificationUnavailable kind='event' locale={locale} />;
-  const registration = latestRegistrationsByEvent(state.registrations, SELF.memberId).get(id);
   const status = eventStatus(state, event, now);
   const confirmed = registration?.status === 'CONFIRMED' && event.status !== 'CANCELLED';
   const onlineJoinUrl =
@@ -95,8 +112,13 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
     }, event.endsAt ? detailUrl : `${detailUrl}\n\n${endTimeNote}`);
   }
   const currentZone = displayTimeZone;
-  const canApply = status === '모집 중' && (!registration || registration.status === 'CANCELLED');
+  const canApply = ready && status === '모집 중' && (!registration || registration.status === 'CANCELLED');
   function startApplication() {
+    const entry = currentMemberEntry(locale, ['apply', '1']);
+    if (entry) {
+      router.push(entry);
+      return;
+    }
     setChannel(channels(event!).find((mode) => seatInfo(state!, event!, mode).remaining > 0) ?? channels(event!)[0]!);
     setAnswers({});
     setFormQuestions(event!.questions);
@@ -108,7 +130,13 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
     setAnswers((current) => ({ ...current, [questionId]: value }));
   const submit = () => {
     const user = getUser();
-    const currentApplicant = user ? { ...applicant, name: getDisplayName() ?? user.nickname ?? SELF.name, email: user.email || '' } : applicant;
+    const entry = currentMemberEntry(locale, ['apply', '1']);
+    if (entry) {
+      router.push(entry);
+      return;
+    }
+    if (!user) return;
+    const currentApplicant = { ...SELF, name: getDisplayName() ?? user.nickname ?? SELF.name, email: user.email };
     const failure = dispatch({
       type: 'APPLY', eventId: id, channel, answers, questionVersion: eventQuestionVersion(formQuestions),
       applicant: { ...currentApplicant, timeZone: displayTimeZone },
@@ -467,7 +495,7 @@ export function EventGuestDetail({ id, locale }: { id: string; locale: Locale })
             <Button
               variant='destructive'
               onClick={() => {
-                if (!registration) return;
+                if (!registration || !canViewRegistrations(getUser())) return;
                 const failure = dispatch({ type: 'CANCEL', registrationId: registration.id });
                 setError(failure ?? '');
                 if (!failure) {

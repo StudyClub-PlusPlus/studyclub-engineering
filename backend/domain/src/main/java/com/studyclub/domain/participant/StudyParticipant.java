@@ -79,6 +79,12 @@ public class StudyParticipant extends BaseEntity {
     @Column(name = "LEFT_AT")
     private Instant leftAt;
 
+    @Column(name = "CARRIED_FROM_ID")
+    private Long carriedFromId;
+
+    public static final Set<ParticipantStatus> CARRYABLE_STATUSES =
+            Set.of(ParticipantStatus.ACTIVE, ParticipantStatus.COMPLETED);
+
     /**
      * 휴면 판정에 쓰는 명부 참여 기간. 현재 상태만 보지 않고 스터디 종료·하차 시각까지 본다. 스터디가 없거나 하차 시각이 누락된 옛 기록은 종료 시각 미확인으로
      * 남긴다.
@@ -110,6 +116,22 @@ public class StudyParticipant extends BaseEntity {
                 .status(ParticipantStatus.ACTIVE)
                 .participantRole(ParticipantRole.MEMBER)
                 .joinedAt(joinedAt)
+                .build();
+    }
+
+    public static StudyParticipant carryOver(
+            StudyParticipant previous, Long studyId, Long studyGroupId, Instant joinedAt) {
+        if (!CARRYABLE_STATUSES.contains(previous.status)) {
+            throw new IllegalArgumentException("이어서 참여할 수 없는 상태: " + previous.status);
+        }
+        return StudyParticipant.builder()
+                .accountId(previous.accountId)
+                .studyId(studyId)
+                .studyGroupId(studyGroupId)
+                .status(ParticipantStatus.ACTIVE)
+                .participantRole(ParticipantRole.MEMBER)
+                .joinedAt(joinedAt)
+                .carriedFromId(previous.id)
                 .build();
     }
 

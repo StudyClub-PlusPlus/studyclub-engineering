@@ -8,7 +8,19 @@ import { recruitmentTimeZones } from '@core/lib/recruitment-timezones';
 import { isValidZone } from '@core/lib/schedule-timezone';
 import { programs, studies } from '@studyclub/mock';
 import { type Study, type StudyKind, type RecruitmentTimeZones } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, FilterChip, DatePicker, Modal } from '@studyclub/ui';
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  FilterChip,
+  HelpPopover,
+  Input,
+  Modal,
+  Segmented,
+  Select,
+  Textarea,
+  TimePicker,
+} from '@studyclub/ui';
 import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
@@ -122,6 +134,12 @@ export type StudyFormValues = {
   discordUrl: string;
   /** STUDY.DRIVE_URL. 선택 입력. */
   driveUrl: string;
+  /** STUDY 종류의 킥오프 날짜(`yyyy-mm-dd`). CLUB 에는 없고, STUDY 등록 시 필수. */
+  kickoffAt: string;
+  /** 킥오프 시각(`HH:mm`). */
+  kickoffTime: string;
+  /** 진행 종료일 — 이날까지 진행한다. 선택 입력. */
+  endAt: string;
 };
 
 export const EMPTY_FORM: StudyFormValues = {
@@ -141,6 +159,9 @@ export const EMPTY_FORM: StudyFormValues = {
   startAt: '',
   discordUrl: '',
   driveUrl: '',
+  kickoffAt: '',
+  kickoffTime: '',
+  endAt: '',
 };
 
 /** 기존 스터디를 폼 값으로 되돌린다. 화면에 보이는 값과 폼 값이 같아야 편집이 성립한다. */
@@ -150,6 +171,9 @@ export function studyToForm(study: Study, zone = 'Asia/Seoul'): StudyFormValues 
     programMode: 'existing',
     programId: study.program?.id ?? '',
     kind: study.program?.kind ?? 'study',
+    kickoffAt: study.kickoffAt?.slice(0, 10) ?? '',
+    kickoffTime: study.kickoffAt?.slice(11, 16) ?? '',
+    endAt: toISODate(study.endAt) ?? '',
     title: tx(study.title),
     summary: tx(study.summary),
     description: tx(study.description),
@@ -179,7 +203,16 @@ export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   else if (titleWidth(f.title.trim()) > TITLE_MAX_WIDTH) e.title = '한글 20자(영문 40자) 이내로 입력하세요.';
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
+  const kickoffRequired = f.programMode === 'new' && f.kind === 'study';
+  if (!f.kickoffAt && (kickoffRequired || f.kickoffTime)) e.kickoffAt = '킥오프 일자를 입력하세요.';
+  else if (!f.kickoffTime && (kickoffRequired || f.kickoffAt)) e.kickoffTime = '킥오프 시각을 입력하세요.';
+  else if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt)
+    e.kickoffAt = '킥오프는 진행 시작일보다 늦을 수 없어요.';
+  if (f.startAt && f.endAt && f.endAt < f.startAt) e.endAt = '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
+  else if (f.deadline && f.endAt && f.endAt <= f.deadline)
+    e.endAt = '진행 종료일은 모집 마감일 다음 날부터 고를 수 있어요.';
   if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
+  if (f.kind === 'club' && !f.startAt) e.startAt = '진행 시작일을 입력하세요.';
   if (!f.unlimited && !/^[1-9]\d*$/.test(f.capacity.trim()))
     e.capacity = '1 이상의 정수로 입력하세요. 제한이 없으면 「제한 없음」을 체크하세요.';
   if (
@@ -258,33 +291,45 @@ export function StudyForm({
       >
         작성한 내용이 선택한 스터디의 내용으로 바뀝니다.
       </Modal>
-      {/*
-        **무엇을 만드는지부터 적고 날짜는 마지막에 받는다.** 제목·소개를 쓰기 전에 마감일을 묻는 것은
-        운영자가 아직 정하지 않은 것을 먼저 묻는 일이다.
-      */}
+      {mode === 'create' && value.programMode === 'new' && value.kind === 'study' && (
+        <div data-anno='reuse:2' className='flex items-center gap-3'>
+          <span className='flex shrink-0 items-center gap-1'>
+            <label htmlFor='sourceStudy' className='type-label-lg text-neutral-800'>
+              종료 스터디 재활용
+            </label>
+            <HelpPopover label='종료 스터디 재활용 설명'>
+              끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.
+            </HelpPopover>
+          </span>
+          <div className='min-w-0 flex-1'>
+            <Select
+              id='sourceStudy'
+              size='sm'
+              value={value.sourceId ?? ''}
+              onChange={(event) => {
+                const source = studies.find((study) => study.id === event.target.value);
+                replace(source ? copyStudyForm(source) : EMPTY_FORM);
+              }}
+            >
+              <option value=''>지난 스터디 선택하기</option>
+              {studies
+                .filter(canCopyStudy)
+                .sort((a, b) => b.study_id - a.study_id)
+                .map((study) => (
+                  <option key={study.id} value={study.id}>
+                    {tx(study.title)} · #{study.study_id}
+                  </option>
+                ))}
+            </Select>
+          </div>
+        </div>
+      )}
       <div data-anno='11'>
         <ProgramField mode={mode} value={value} onChange={replace} />
-        {mode === 'create' && value.programMode === 'new' && value.kind === 'study' && (
-          <Select
-            data-anno='reuse:2'
-            aria-label='지난 스터디 불러오기'
-            value={value.sourceId ?? ''}
-            onChange={(event) => {
-              const source = studies.find((study) => study.id === event.target.value);
-              replace(source ? copyStudyForm(source) : EMPTY_FORM);
-            }}
-          >
-            <option value=''>지난 스터디 불러오기 (선택)</option>
-            {studies
-              .filter(canCopyStudy)
-              .sort((a, b) => b.study_id - a.study_id)
-              .map((study) => (
-                <option key={study.id} value={study.id}>
-                  {tx(study.title)} · #{study.study_id}
-                </option>
-              ))}
-          </Select>
-        )}
+      </div>
+
+      <div data-anno='4'>
+        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
       </div>
 
       <div data-anno='2'>
@@ -293,9 +338,16 @@ export function StudyForm({
           required
           value={value.title}
           onChange={(ev) => set('title', ev.target.value)}
-          placeholder='AI 논문 스터디'
           error={errors.title}
           labelHint={<CharCount anno='2-1' len={titleWidth(value.title.trim())} max={TITLE_MAX_WIDTH} />}
+        />
+      </div>
+
+      <div data-anno='16'>
+        <RecruitmentTimeZoneField
+          value={value.recruitmentTimeZones}
+          onChange={(next) => set('recruitmentTimeZones', next)}
+          error={errors.recruitmentTimeZones}
         />
       </div>
 
@@ -311,53 +363,36 @@ export function StudyForm({
         />
       </div>
 
-      <div data-anno='17'>
-        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
-      </div>
-
-      <div data-anno='4'>
-        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
-      </div>
-
-      <div data-anno='5'>
-        <Textarea
-          label='상세 설명'
-          rows={8}
-          value={value.description}
-          onChange={(ev) => set('description', ev.target.value)}
-          helper={MARKDOWN_HINT}
-        />
-      </div>
-
       <div data-anno='6'>
         <Input
           label='진행 일정'
           value={value.schedule}
           onChange={(ev) => set('schedule', ev.target.value)}
           placeholder='매주 목 20:00 KST · 8주 과정'
-          labelHint={<span data-anno='6-1'>비우면 신청 화면에 일정 미정으로 안내합니다</span>}
         />
       </div>
 
-      <div data-anno='16'>
-        <RecruitmentTimeZoneField
-          value={value.recruitmentTimeZones}
-          onChange={(next) => set('recruitmentTimeZones', next)}
-          error={errors.recruitmentTimeZones}
-        />
-      </div>
-
-      <div className='grid gap-3 sm:grid-cols-2'>
-        <div data-anno='7'>
+      {value.kind === 'study' && (
+        <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
           <DatePicker
-            label='모집 마감일'
+            label='킥오프 일자'
             required
-            value={value.deadline}
-            onChange={(value) => set('deadline', value)}
-            error={errors.deadline}
+            max={value.startAt || undefined}
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+          />
+          <TimePicker
+            label='킥오프 시각'
+            required
+            value={value.kickoffTime}
+            onChange={(v) => set('kickoffTime', v)}
+            error={errors.kickoffTime}
           />
         </div>
+      )}
 
+      <div className='grid gap-3 sm:grid-cols-2'>
         <div data-anno='10'>
           <Input
             label='모집 정원'
@@ -381,21 +416,53 @@ export function StudyForm({
             }
           />
         </div>
+
+        <div data-anno='7'>
+          <DatePicker
+            label='모집 마감일'
+            required
+            value={value.deadline}
+            onChange={(value) => set('deadline', value)}
+            error={errors.deadline}
+            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
+          />
+        </div>
       </div>
 
-      {/*
-        진행 시작일은 「모집 마감일」(신청 언제까지)·「진행 일정」(어떤 요일·몇 주짜리인지 알리는 문구)과
-        다른 값이다 — 실제로 모임이 시작하는 날짜 하나다. 셋 다 선택 입력이라 등록 시점에 비워도 된다.
-      */}
       <div className='grid gap-3 sm:grid-cols-2'>
         <div data-anno='13'>
           <DatePicker
             label='진행 시작일'
+            required={value.kind === 'club'}
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
-            helper='모임이 실제로 시작하는 날. 미정이면 비워 둡니다'
+            error={errors.startAt}
           />
         </div>
+
+        <div data-anno='19'>
+          <DatePicker
+            label='진행 종료일'
+            min={value.startAt || undefined}
+            value={value.endAt}
+            onChange={(v) => set('endAt', v)}
+            error={errors.endAt}
+          />
+        </div>
+      </div>
+
+      <div data-anno='5'>
+        <Textarea
+          label='상세 설명'
+          rows={8}
+          value={value.description}
+          onChange={(ev) => set('description', ev.target.value)}
+          help={MARKDOWN_HINT}
+        />
+      </div>
+
+      <div data-anno='17'>
+        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
       </div>
 
       <div data-anno='14'>
@@ -405,7 +472,6 @@ export function StudyForm({
           onChange={(ev) => set('discordUrl', ev.target.value)}
           placeholder='https://discord.com/channels/…'
           error={errors.discordUrl}
-          labelHint={<span data-anno='14-1'>채널을 아직 안 만들었으면 비워 둡니다</span>}
         />
       </div>
 
@@ -448,7 +514,12 @@ export function ThumbnailField({ value, onChange }: { value: string; onChange: (
 
   return (
     <div className='flex flex-col gap-1.5'>
-      <span className='type-label-lg text-neutral-800'>썸네일</span>
+      <span className='flex items-center gap-1'>
+        <span className='type-label-lg text-fg'>썸네일</span>
+        <HelpPopover label='썸네일 설명' className='-my-0.5'>
+          비우면 카테고리에 맞는 기본 이미지가 쓰입니다
+        </HelpPopover>
+      </span>
       <div className='flex items-center gap-3'>
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- blob: 미리보기는 next/image 최적화 대상이 아니다
@@ -474,7 +545,6 @@ export function ThumbnailField({ value, onChange }: { value: string; onChange: (
               </Button>
             )}
           </div>
-          <span className='type-label-sm text-fg-muted'>비우면 카테고리에 맞는 기본 이미지가 쓰입니다</span>
         </div>
         <input ref={inputRef} type='file' accept='image/*' onChange={pick} className='hidden' />
       </div>
@@ -560,30 +630,28 @@ function ProgramField({
 
   return (
     <div className='flex flex-col gap-2'>
-      <span className='type-label-lg text-neutral-800'>
-        프로그램
-        <span className='ml-0.5 text-error-600'>*</span>
+      <span className='flex items-center gap-1'>
+        <span className='type-label-lg text-neutral-800'>
+          스터디 종류
+          <span className='ml-0.5 text-error-600'>*</span>
+        </span>
+        <span data-anno='12-1' className='inline-flex'>
+          <HelpPopover label='스터디 종류 설명' className='-my-0.5'>
+            <span className='block'>스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.</span>
+            <span className='mt-1 block'>클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.</span>
+            <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
+          </HelpPopover>
+        </span>
       </span>
       <div className='flex flex-wrap items-center gap-2 type-body-sm'>
-        <span className='type-label-sm text-fg-muted'>종류</span>
-        <div role='radiogroup' aria-label='종류' className='inline-flex gap-1'>
-          {(['study', 'club'] as StudyKind[]).map((k) => (
-            <FilterChip
-              key={k}
-              role='radio'
-              selected={value.kind === k}
-              selectMode='single'
-              onClick={() => onChange({ ...(value.sourceId && k !== value.kind ? EMPTY_FORM : value), kind: k })}
-            >
-              {KIND_LABEL[k]}
-            </FilterChip>
-          ))}
-        </div>
-        <span data-anno='12-1' className='type-label-sm text-fg-muted'>
-          {value.kind === 'club'
-            ? '첫 기수를 만듭니다. 다음 기수부터는 클럽 운영에서 매달 만듭니다'
-            : '한 번 모집해 한 번 진행'}
-        </span>
+        <Segmented
+          aria-label='스터디 종류'
+          selectionRole='radio'
+          size='sm'
+          options={(['study', 'club'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+          value={value.kind}
+          onChange={(k) => onChange({ ...(value.sourceId && k !== value.kind ? EMPTY_FORM : value), kind: k })}
+        />
       </div>
     </div>
   );

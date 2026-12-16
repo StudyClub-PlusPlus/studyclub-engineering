@@ -1,12 +1,16 @@
+import { seoulDay } from '@studyclub/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  closeRecruitment,
+  clubCohorts,
   closeStudy,
   clubPrograms,
   createStudy,
   deleteStudy,
   linkStudyDiscord,
   publishStudy,
+  reopenRecruitment,
   studyDetail,
   updateStudy,
 } from '@/features/studies/repository';
@@ -49,6 +53,19 @@ export function useClubPrograms(enabled: boolean) {
   });
 }
 
+/** 같은 클럽의 기수 — 달(「YYYY-MM」, 오래된 것부터)과 그 달의 스터디 ID. 시작일이 없는 기수는 뺀다. */
+export function useClubCohorts(programId: number, programTitle: string, enabled = true) {
+  return useQuery({
+    queryKey: [...programKeys.all, programId, 'cohorts'] as const,
+    queryFn: () => clubCohorts(programId, programTitle),
+    select: (items) =>
+      items
+        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+    enabled,
+  });
+}
+
 /**
  * 상세·수정·삭제는 백오피스 경로(`/api/admin/studies/{id}`)를 쓴다 — 캡틴만 통과하고, 상세는 DRAFT 도 보인다.
  * 사용자 사이트(`/api/studies/{id}`)는 네비게이터용 상세·수정을 따로 받는다. 서버 로직은 같다.
@@ -79,11 +96,27 @@ export function useCreateStudy() {
 
 /** 바뀐 필드만 관리자 수정 API에 보낸다. */
 export function useUpdateStudy(studyId: number) {
+  const zone = useDisplayTimeZone();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: StudyUpdatePayload) => updateStudy(studyId, payload),
-    // 목록의 정원·마감도 바뀌므로 상세만이 아니라 스터디 전체를 무효화한다
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+    mutationFn: ({ patch }: { patch: StudyUpdatePayload; thumbnailUrl: string | null }) => updateStudy(studyId, patch),
+    onSuccess: async (_, { patch, thumbnailUrl }) => {
+      const queryKey = [...studyKeys.detail(studyId), zone];
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<ApiStudyDetail>(
+        queryKey,
+        (detail) =>
+          detail && {
+            ...detail,
+            title: patch.title ?? detail.title,
+            oneLineSummary: patch.oneLineSummary ?? detail.oneLineSummary,
+            description: patch.description ?? detail.description,
+            category: patch.category ?? detail.category,
+            thumbnailUrl: patch.thumbnailFileId === undefined ? detail.thumbnailUrl : thumbnailUrl,
+          },
+      );
+      await queryClient.invalidateQueries({ queryKey: studyKeys.all });
+    },
   });
 }
 
@@ -146,6 +179,22 @@ export function useCloseStudy(studyId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => closeStudy(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useCloseRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => closeRecruitment(studyId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
+  });
+}
+
+export function useReopenRecruitment(studyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { recruitDeadline: string; capacity: number | null }) => reopenRecruitment(studyId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: studyKeys.all }),
   });
 }

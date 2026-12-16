@@ -5,6 +5,7 @@ export * from './browser-storage';
 export * from './legacy-domain';
 export * from './seoul-date';
 export * from './availability';
+export * from './group-suggest';
 export * from './time-zones';
 export * from './time-zone-rules';
 export * from './timezone-contract';

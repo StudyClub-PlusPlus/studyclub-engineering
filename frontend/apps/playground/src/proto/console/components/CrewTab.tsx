@@ -7,7 +7,6 @@ import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/co
 import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
 import { DiscordCell } from '@console/components/DiscordCell';
 import { dummyDays } from '@console/lib/availability';
-import { classZones, toMonFirst, toSunFirst, type ExistingClass, type SuggestCrew } from '@console/lib/class-suggest';
 import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { EMPTY_RULE, type ScheduleRule } from '@console/lib/schedule';
@@ -28,7 +27,14 @@ import {
   toast,
   TableCard,
 } from '@studyclub/ui';
-import { availableDaysText } from '@studyclub/utils';
+import {
+  availableDaysText,
+  groupZones,
+  type ExistingGroup,
+  type PresetDays,
+  type SuggestCrew,
+  type UnscheduledGroup,
+} from '@studyclub/utils';
 import { Loader2, Plus, X } from 'lucide-react';
 
 /**
@@ -45,6 +51,10 @@ import { Loader2, Plus, X } from 'lucide-react';
  *
  * **담당 캡틴은 명부와 따로 선다.** 맨 위 「담당 캡틴」 칸은 스터디당 한 명이고, 참여하지 않는 캡틴도 고를 수 있다.
  */
+
+/** 일정 규칙의 요일(0 = 일 … 6 = 토) ↔ 편성안 요일(0 = 월 … 6 = 일) */
+const toMonFirst = (sunFirst: number) => (sunFirst + 6) % 7;
+const toSunFirst = (monFirst: number) => (monFirst + 1) % 7;
 
 export function CrewTab({
   crew,
@@ -140,11 +150,17 @@ export function CrewTab({
   // 반 편성안 (ST-046) — 기본반에 남은 크루를 참여 가능 요일로 나눈 안을 보고 적용한다
   const [suggestOpen, setSuggestOpen] = useState(false);
   const defaultClass = classes[0];
+  const toSuggestCrew = (c: Crew): SuggestCrew => ({
+    id: c.id,
+    name: c.name,
+    days: dummyDays(c),
+    timeZone: crewTimeZone(c),
+  });
   const suggestTargets: SuggestCrew[] = active
     .filter((c) => defaultClass && assign[c.id] === defaultClass.id)
-    .map((c) => ({ id: c.id, name: c.name, days: dummyDays(c), timeZone: crewTimeZone(c) }));
+    .map(toSuggestCrew);
   // 시각이 정해진 반은 후보 반이다. 기본반도 시각이 있으면 든다 — 그 반에 맞는 크루는 옮기지 않고 남는다
-  const suggestExisting: ExistingClass[] = classes
+  const suggestExisting: ExistingGroup[] = classes
     .filter((cls) => hasSchedule(cls) && cls.rule.time)
     .map((cls) => ({
       id: cls.id,
@@ -160,14 +176,45 @@ export function CrewTab({
           ? []
           : active.filter((c) => assign[c.id] === cls.id && navigators.includes(c.id)).map((c) => c.name),
     }));
+  /** 일정 탭에서 시각 없이 정해 둔 요일 — 편성안이 시간을 고르면 바뀌므로 적용 확인에 알린다 */
+  const presetOf = (cls: StudyClass): { presetDays?: PresetDays } =>
+    cls.rule.weekdays.length > 0
+      ? { presetDays: { days: cls.rule.weekdays.map(toMonFirst).sort((a, b) => a - b), zone: cls.rule.tz } }
+      : {};
+  // 반별 스터디 시간이 없는 다른 반 — 「반 추가」로 손수 나눈 반. 크루가 있으면 그 크루는 두고 편성안이 시간을 고른다
+  const unscheduledClasses = classes.filter(
+    (cls) => cls.id !== defaultClass?.id && !(hasSchedule(cls) && cls.rule.time),
+  );
+  const suggestUnscheduled: UnscheduledGroup[] = unscheduledClasses.flatMap((cls) => {
+    const members = active.filter((c) => assign[c.id] === cls.id);
+    if (members.length === 0) return [];
+    return [
+      {
+        id: cls.id,
+        title: classLabel(cls),
+        ...presetOf(cls),
+        members: members.map(toSuggestCrew),
+        navigators: members.filter((c) => navigators.includes(c.id)).map((c) => c.name),
+      },
+    ];
+  });
+  const emptyUnscheduled = unscheduledClasses
+    .filter((cls) => !active.some((c) => assign[c.id] === cls.id))
+    .map(classLabel);
   // 시각이 없는 기본반은 후보 반이 아니다 — 편성안이 반 하나를 맡겨 시각을 정한다
   const unscheduledDefault =
     defaultClass && !(hasSchedule(defaultClass) && defaultClass.rule.time)
-      ? { id: defaultClass.id, title: classLabel(defaultClass), meetingCount: defaultMeetingCount }
+      ? {
+          id: defaultClass.id,
+          title: classLabel(defaultClass),
+          meetingCount: defaultMeetingCount,
+          ...presetOf(defaultClass),
+        }
       : undefined;
-  const suggestZones = classZones(
+  const suggestZones = groupZones(
     recruitment ?? { mode: 'unset', zones: [] },
     suggestTargets.map((c) => c.timeZone),
+    suggestUnscheduled.flatMap((u) => u.members.map((m) => m.timeZone)),
   );
   function applySuggest(plan: SuggestPlan) {
     // 새 반은 제목 · 스터디 시간과 함께 만든다. 기존 반 key 는 `existing-{id}`
@@ -186,6 +233,11 @@ export function CrewTab({
     if (plan.defaultSchedule && defaultClass) {
       const { days, time, zone } = plan.defaultSchedule;
       onSaveRule(defaultClass.id, { ...defaultClass.rule, weekdays: days.map(toSunFirst), time, tz: zone });
+    }
+    // TODO(api): PATCH …/groups/{시간이 없던 반 groupId} { daysOfWeek, startTime, timezone }
+    for (const { classId, days, time, zone } of plan.existingSchedules ?? []) {
+      const cls = classes.find((c) => c.id === classId);
+      if (cls) onSaveRule(cls.id, { ...cls.rule, weekdays: days.map(toSunFirst), time, tz: zone });
     }
     const resolve = (key: string) =>
       ids[key] ?? (key.startsWith('existing-') ? key.slice('existing-'.length) : undefined);
@@ -417,6 +469,8 @@ export function CrewTab({
           takenTitles={classes.map((c) => c.title)}
           zones={suggestZones}
           unscheduledDefault={unscheduledDefault}
+          unscheduledExisting={suggestUnscheduled}
+          emptyUnscheduled={emptyUnscheduled}
           onApply={applySuggest}
         />
       )}

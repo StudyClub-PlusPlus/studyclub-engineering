@@ -9,6 +9,7 @@
 > 갱신: 2026-11-19 — 반 이동을 반영했다. **개인 출석률은 있었던 반의 구간을 모두 합산**하고 **반 평균은 그 반 구간만** 센다. 명부 조회에 `groupMoves` · `movedOut` · 가져온 칸(`recordedGroupName` · `otherGroupAttendances`)을 더한다 — 새 반 출석부가 옛 반 기록을 회차 번호로 맞춰 보여 주고, 옛 반 출석부에는 옮겨 간 사람 줄을 참여 중단처럼 남긴다. 이동 정보는 네비게이터 · 캡틴에게만 준다 ([share 11-19](../../docs/share/2026-11-19-group-move-log.md)). 상태: 이 부분은 구현 전
 > 상태: 스펙확정
 > 갱신: 2026-10-23 — 백오피스 경로 조회에 통합 테스트를 붙여 구현완료. 백오피스 저장도 `withdrawals[]` 를 받는다 — 담당 캡틴이 크루 · 네비게이터를 중단 (2026-10-23 기획 결정)
+> 갱신: 2026-12-11 — 킥오프 출석을 반 출석부에서 적는다. 명부 조회는 킥오프 회차를 칸 맨 앞에 더하고(출석률 · 회차 수에서는 뺀다), 출석 저장은 그 스터디 킥오프 반의 회차를 받는다 — V78 로 킥오프가 별도 반이 된 뒤 「회차가 서로 다른 분반」 400 으로 막혀 있었다
 > 갱신: 2026-11-16 — 스터디 출석률 요약(`GET /api/admin/studies/{studyId}/attendances/summary`) 추가. 백오피스 스터디 상세 위 요약 카드의 「출석률」이 이 값을 그린다 — 운영자가 매일 보는 숫자라 탭을 열지 않아도 보이게 둔다
 
 ## 엔드포인트 목록
@@ -83,7 +84,7 @@ STUDY_ATTENDANCE {
 | 이름 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | studyGroupId | Long | **Y** | 조회할 그룹 ID. 존재하지 않으면 404. studyId 소속이 아니면 400 |
-| meetingId | Long | N | 특정 회차 하나만 필터링. 해당 그룹 소속이 아니거나 존재하지 않으면 404 |
+| meetingId | Long | N | 특정 회차 하나만 필터링. 해당 그룹 소속(조회 로직 4-1 의 킥오프 회차 포함)이 아니거나 존재하지 않으면 404 |
 | includeWithdrawn | Boolean | N | `false`(기본값)이면 ACTIVE · COMPLETED(완료) 참여자. `true`이면 WITHDRAWN·DELETED 포함 전체 |
 
 ### Request Body
@@ -126,11 +127,14 @@ STUDY_ATTENDANCE {
                              - 출석 행은 옮기지도 복사하지도 않는다 — 화면에만 가져온다
 
 4. STUDY_MEETING             WHERE study_group_id = studyGroupId ORDER BY scheduled_at
-                             → 해당 그룹 미팅 목록
+                             → 해당 그룹 미팅 목록 (출석률 · totalMeetings 는 이 목록만 센다)
+4-1. 킥오프                  이 반이 킥오프 반이 아니면, 그 스터디 킥오프 반(GROUP_TYPE = KICKOFF)의 SCHEDULED_AT 순 첫 회차를
+                             4의 맨 앞에 더한다 (2026-12-11). 크루는 킥오프 반에 없으므로 자기 반 출석부에서 킥오프 출석을 보고 적는다.
+                             칸 · 출석 값에만 쓰고 출석률에서는 뺀다 (study-meeting 스펙 결정 11)
 
-5. meetingId 파라미터가 있으면 4의 목록에 속하는지 확인 → 없으면 404
+5. meetingId 파라미터가 있으면 4 · 4-1 의 목록에 속하는지 확인 → 없으면 404
 
-6. STUDY_ATTENDANCE          WHERE study_meeting_id IN (4의 id 목록)
+6. STUDY_ATTENDANCE          WHERE study_meeting_id IN (4 · 4-1 의 id 목록)
                              → 출석 값. (study_meeting_id, account_id)로 매핑
 
 7. 서비스 레이어:
@@ -181,10 +185,13 @@ STUDY_ATTENDANCE {
 | study.id | Long | N | 스터디 ID | STUDY.ID |
 | study.title | String | N | 스터디 제목 | STUDY.TITLE |
 | study.participantCount | Int | N | 해당 그룹 참가자 수 | 계산: STUDY_PARTICIPANT count (그룹 스코프) |
-| study.totalMeetings | Int | N | 해당 그룹 회차 수 | 계산: STUDY_MEETING count (그룹 스코프) |
+| study.totalMeetings | Int | N | 해당 그룹 회차 수. 킥오프는 세지 않는다. 클럽 기수의 시작 전 날도 세지 않는다 — 출석률 분모와 같은 기준 (2026-12-13) | 계산: STUDY_MEETING count (그룹 스코프) |
 | study.avgAttendanceRate | Double | Y | 그룹 가중평균. 분모 0이면 null | 계산: 출석률 산식 참고 |
-| meetings[].id | Long | N | 미팅 ID | STUDY_MEETING.ID |
+| meetings[].id | Long | N | 미팅 ID. 킥오프가 있으면 맨 앞이 킥오프 회차다(조회 로직 4-1) | STUDY_MEETING.ID |
 | meetings[].scheduledAt | String | N | 예정 시각 (ISO 8601) | STUDY_MEETING.SCHEDULED_AT |
+| meetings[].type | String | N | `KICKOFF` · `REGULAR`. 킥오프 반(`GROUP_TYPE = KICKOFF`) 소속 회차면 `KICKOFF` — 화면은 이 값으로 킥오프 칸을 그리고 미리보기 출석률에서 뺀다 (2026-12-11, core-front `features/attendance/AttendanceTabContent.tsx`. 이 값이 없는 옛 응답만 회차 목록과 시각을 맞춰 판정한다) | 계산: STUDY_GROUP.GROUP_TYPE |
+| meetings[].date | String | Y | 클럽 기수 전용 — 회차의 KST 날짜 `YYYY-MM-DD`. 일반 스터디는 null ([club-cohort](../club-cohort/spec.md) 「출석」) | 계산: STUDY_MEETING.SCHEDULED_AT |
+| meetings[].beforeStart | Boolean | N | 클럽 기수의 시작 전 날이면 true — 화면은 그 칸의 입력을 막는다, 출석률에서 빠지고 저장은 400. 일반 스터디는 항상 false (2026-12-13, ZAPP #232) | 계산: STUDY.START_AT |
 | participants[].participantId | Long | N | | STUDY_PARTICIPANT.ID |
 | participants[].displayName | String | N | 사이트 닉네임 | ACCOUNT.NICKNAME |
 | participants[].discordNickname | String | Y | 디스코드 서버 별명. 연동 안 했거나 회원 탈퇴면 null (share D6) | ACCOUNT.DISCORD_NICKNAME |
@@ -230,9 +237,10 @@ checked_meetings = countable_meetings 중 출석 행이 PRESENT · LATE · ABSEN
                 (joined_at 이 이동보다 늦으면 — 재신청이 옮겼다 — 하한 없음)
   upper_bound = min(그 이동의 moved_at, 명부 행 상한)                           // 참여 중단처럼 이동 시각에 끊는다
 countable_meetings = G 의 미팅 중
-  meeting_type = 'REGULAR'            // 킥오프는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
+  G.group_type = 'REGULAR'           // 킥오프 반(GROUP_TYPE = KICKOFF) 회차는 출석만 남기고 출석률에서 뺀다 (study-meeting 스펙 결정 11)
   AND scheduled_at <= upper_bound
   AND scheduled_at >= lower_bound
+  AND NOT 클럽 기수의 시작 전 날      // START_AT 의 KST 날짜보다 앞선 날 — 명부 · 요약 · 내 스터디 모두 뺀다 (2026-12-13, club-cohort 「날마다 회차」)
 
 스터디 평균 = 분모 0인 참가자는 제외하고 Σ(이 반 구간 분자) / Σ(이 반 구간 분모)   // 가중평균. 반을 옮긴 적 없으면 개인 분자 · 분모와 같다
 ```
@@ -362,7 +370,7 @@ DELETED 는 `markDeletedDueToAccountDeletion(deletedAt)` 이 채운다. **하차
 
 | 필드 | 타입 | 필수 | 검증 |
 |------|------|------|------|
-| studyGroupId | Long | Y | 출석을 기록할 분반 ID. 존재하지 않으면 404. studyId 소속이 아니면 400. updates의 모든 meetingId는 이 분반 소속이어야 함 |
+| studyGroupId | Long | Y | 출석을 기록할 분반 ID. 존재하지 않으면 404. studyId 소속이 아니면 400. updates의 모든 meetingId는 이 분반 소속이거나 **그 스터디 킥오프 반의 회차**여야 함 (2026-12-11 — 크루는 킥오프 반에 없어 자기 반 출석부에서 킥오프 출석을 적는다. 출석 행의 `STUDY_GROUP_ID` 는 크루의 반) |
 | updates | array | Y | 1개 이상. 빈 배열 → 400. **`withdrawals` 가 있으면 빈 배열이어도 된다** (두 경로 모두) |
 | updates[].meetingId | Long | Y | studyId에 속한 StudyMeeting.id여야 함 → 아니면 400 |
 | updates[].participantId | Long | Y | studyId에 속한 StudyParticipant.id여야 함 → 아니면 400 |
@@ -399,9 +407,19 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 | 403 | FORBIDDEN | 캡틴(SYSTEM_ROLE=ADMIN)이 아님 · `withdrawals` 가 있는데 담당 캡틴이 아님 |
 | 404 | NOT_FOUND | 존재하지 않는 studyId |
 | 400 | INVALID_INPUT | updates[].meetingId가 스터디 소속 아니거나 존재하지 않음 |
+| 400 | INVALID_INPUT | updates[].meetingId가 이 분반 · 킥오프 반 밖의 회차 (「회차가 서로 다른 분반이거나 studyGroupId와 일치하지 않습니다.」) |
 | 400 | INVALID_INPUT | updates[].participantId가 스터디 소속 아님 |
 | 400 | INVALID_INPUT | updates[].status 허용값 외 |
 | 400 | INVALID_INPUT | updates[] 내 (meetingId, participantId) 중복 |
+| 400 | INVALID_INPUT | 클럽 기수 규칙 — 기수가 시작하기 전(지금 < `START_AT` 또는 `START_AT` 없음)에 non-null 값(「기수가 시작하기 전에는 출석을 저장할 수 없습니다.」) · 시작 전 날에 non-null 값(「기수 시작 전 날에는 출석을 저장할 수 없습니다.」) · 참여 중단 뒤의 회차 · 오늘 뒤 회차에 `EXCUSED` 외 값. `status: null` 은 시작 전 날에도 받는다 ([club-cohort](../club-cohort/spec.md) 「출석」) |
+
+### 킥오프 출석 (2026-12-11)
+
+- 크루는 킥오프 반에 없으므로 **자기 반 출석부에서** 킥오프 출석을 적는다. 이 반 회차와 킥오프 회차를 한 요청에 섞어도 된다. 다른 일반 반의 회차는 지금처럼 400
+- 출석 행의 `STUDY_GROUP_ID` 는 크루의 반이다. **반을 옮겨도 킥오프 행은 처음 적은 반에 남는다 (의도)** — 반 이동은 옛 반의 시작 전 회차 행만 지우고, 킥오프 행은 옮기지 않는다. 그래서 개강 전에 킥오프 출석을 적은 크루를 다른 반으로 옮기면 옛 반은 「출석 기록 있음」으로 지울 수 없다 ([반 삭제](../study-group/spec.md))
+- 출석률 · `totalMeetings` 에는 넣지 않는다 ([출석률 산식](#출석률-산식))
+- 잠금: 요청한 반의 회차 → (킥오프를 함께 적을 때만) 킥오프 반의 회차. 디스코드 출석도 일반 반들 → 킥오프 반 순서다
+- **알려진 한계** — 저장은 킥오프 반의 회차를 모두 받지만, 명부 조회 · 회차 목록은 `SCHEDULED_AT` 순 첫 회차만 킥오프로 보인다. V78 이 반마다 있던 킥오프를 한 반에 모은 스터디(운영 1건)는 둘째 이후 킥오프의 옛 출석이 출석부에 보이지 않는다. 화면은 첫 회차만 보내므로 새 기록은 생기지 않는다. 받아들이기로 했다 (2026-12-11)
 
 ### 미확정
 

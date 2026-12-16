@@ -20,6 +20,7 @@ export const applicationFormResponseSchema = z.object({
       placeholder: z.union([z.undefined(), z.null(), z.string()]).optional(),
       options: z.union([z.undefined(), z.null(), z.array(z.string())]).optional(),
       allowOther: z.union([z.undefined(), z.null(), z.boolean()]).optional(),
+      showInRoster: z.union([z.undefined(), z.null(), z.boolean()]).optional(),
     }),
   ),
 });

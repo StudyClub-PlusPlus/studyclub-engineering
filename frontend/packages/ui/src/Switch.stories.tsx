@@ -24,7 +24,7 @@ export const Success: Story = {
   name: '공개 (success)',
   render: () => {
     const [on, setOn] = useState(true);
-    return <Switch label='사이트 공개' tone='success' checked={on} onCheckedChange={setOn} />;
+    return <Switch label='알림 받기' tone='success' checked={on} onCheckedChange={setOn} />;
   },
 };
 
@@ -32,7 +32,7 @@ export const Blocked: Story = {
   name: '막힘 (이유 표시)',
   render: () => (
     <div className='flex flex-col items-start gap-1'>
-      <Switch label='사이트 공개' tone='success' checked={false} aria-disabled aria-describedby='reason' />
+      <Switch label='알림 받기' tone='success' checked={false} aria-disabled aria-describedby='reason' />
       <p id='reason' className='type-label-sm text-fg-muted'>
         신청 폼을 먼저 연결하세요.
       </p>

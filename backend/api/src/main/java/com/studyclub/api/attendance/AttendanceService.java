@@ -13,16 +13,16 @@ import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
+import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -51,7 +51,6 @@ public class AttendanceService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
-    private final StudyProgramRepository studyProgramRepository;
     private final StudyApplicationRepository studyApplicationRepository;
     private final ApplicationFormQuestionReader formQuestionReader;
     private final ObjectMapper objectMapper;
@@ -63,7 +62,6 @@ public class AttendanceService {
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             AccountRepository accountRepository,
-            StudyProgramRepository studyProgramRepository,
             StudyApplicationRepository studyApplicationRepository,
             ApplicationFormQuestionReader formQuestionReader,
             ObjectMapper objectMapper) {
@@ -73,7 +71,6 @@ public class AttendanceService {
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.accountRepository = accountRepository;
-        this.studyProgramRepository = studyProgramRepository;
         this.studyApplicationRepository = studyApplicationRepository;
         this.formQuestionReader = formQuestionReader;
         this.objectMapper = objectMapper;
@@ -107,21 +104,37 @@ public class AttendanceService {
                         : allParticipants.stream()
                                 .filter(p -> DEFAULT_ROSTER_STATUSES.contains(p.getStatus()))
                                 .toList();
+        // 율(rate) · 회차 수는 이 반의 회차로만 센다 — 킥오프는 출석률에서 뺀다 (study-meeting 스펙 결정 11)
         List<StudyMeeting> allMeetings =
                 studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(studyGroupId);
+        // 출석부 칸은 킥오프를 맨 앞에 더한다 — 크루는 킥오프 반에 없으므로 이 반 출석부에서 킥오프 출석을 보고 적는다.
+        // 킥오프는 킥오프 반의 SCHEDULED_AT 순 첫 회차 (회차 목록 API 와 같은 기준)
+        List<StudyMeeting> rosterMeetings = new ArrayList<>();
+        if (!group.isKickoff()) {
+            studyGroupRepository
+                    .findByStudyIdAndGroupType(studyId, GroupType.KICKOFF)
+                    .flatMap(
+                            kg ->
+                                    studyMeetingRepository
+                                            .findByStudyGroupIdOrderByScheduledAt(kg.getId())
+                                            .stream()
+                                            .findFirst())
+                    .ifPresent(rosterMeetings::add);
+        }
+        rosterMeetings.addAll(allMeetings);
 
         // meetingId가 주어지면 검증 후 응답 범위를 좁힌다; 율(rate) 계산은 항상 그룹 전체 기준
         List<StudyMeeting> meetings;
         if (meetingId != null) {
-            meetings = allMeetings.stream().filter(m -> meetingId.equals(m.getId())).toList();
+            meetings = rosterMeetings.stream().filter(m -> meetingId.equals(m.getId())).toList();
             if (meetings.isEmpty()) {
                 throw new BusinessException(ErrorCode.NOT_FOUND);
             }
         } else {
-            meetings = allMeetings;
+            meetings = rosterMeetings;
         }
 
-        List<Long> meetingIds = allMeetings.stream().map(StudyMeeting::getId).toList();
+        List<Long> meetingIds = rosterMeetings.stream().map(StudyMeeting::getId).toList();
         List<StudyAttendance> allAttendances =
                 meetingIds.isEmpty()
                         ? List.of()
@@ -148,14 +161,16 @@ public class AttendanceService {
                         .filter(a -> a.getDiscordNickname() != null)
                         .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
 
-        // 클럽 기수 여부 — rosterAnswer · 회차 date 를 붙이기 위해 판정
-        boolean isClub =
-                study.getProgramId() != null
-                        && studyProgramRepository
-                                .findById(study.getProgramId())
-                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                                .orElse(false);
-        Map<Long, String> rosterAnswers = isClub ? rosterAnswersOf(study, accountIds) : Map.of();
+        // 클럽 기수 여부 — rosterAnswers · 회차 date 를 붙이기 위해 판정
+        boolean isClub = studyRepository.isClub(study.getId());
+        // 클럽 기수의 시작 전 날(시작이 12/15 면 12/1~14)은 입력을 막는 칸이고 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다
+        // 회차」)
+        Instant cohortStartAt = isClub ? study.getStartAt() : null;
+        List<StudyMeeting> rateMeetings =
+                allMeetings.stream().filter(m -> !m.isBeforeCohortStart(cohortStartAt)).toList();
+        List<String> rosterQuestionIds = isClub ? rosterQuestionIdsOf(study) : List.of();
+        Map<Long, List<String>> rosterAnswers =
+                rosterAnswersOf(study, rosterQuestionIds, accountIds);
 
         Instant now = Instant.now();
         double totalNumerator = 0;
@@ -178,7 +193,8 @@ public class AttendanceService {
                             .toList();
 
             double[] numeratorDenominatorPair =
-                    AttendanceRateCalculator.components(p, allMeetings, meetingIdToAttendance, now);
+                    AttendanceRateCalculator.components(
+                            p, rateMeetings, meetingIdToAttendance, now);
             if (numeratorDenominatorPair[1] > 0) {
                 totalNumerator += numeratorDenominatorPair[0];
                 totalDenominator += (long) numeratorDenominatorPair[1];
@@ -197,7 +213,8 @@ public class AttendanceService {
                             p.getLeftAt(),
                             participantAttendancePerMeeting,
                             AttendanceRateCalculator.rate(numeratorDenominatorPair),
-                            rosterAnswers.get(p.getAccountId())));
+                            rosterAnswers.getOrDefault(
+                                    p.getAccountId(), emptyAnswers(rosterQuestionIds.size()))));
         }
 
         Double avgRate = totalDenominator == 0 ? null : totalNumerator / totalDenominator;
@@ -209,14 +226,18 @@ public class AttendanceService {
                                         new AttendanceResponse.MeetingSummary(
                                                 m.getId(),
                                                 m.getScheduledAt(),
+                                                // 클럽의 날은 KST 날이다 — 기본 반은 시간대가 비어 있다
                                                 isClub
-                                                        ? m.getScheduledAt()
-                                                                .atZone(
-                                                                        ZoneId.of(
-                                                                                group
-                                                                                        .getTimezone()))
-                                                                .toLocalDate()
-                                                        : null))
+                                                        ? LocalDate.ofInstant(
+                                                                m.getScheduledAt(),
+                                                                MeetingSchedule.DEFAULT_ZONE)
+                                                        : null,
+                                                group.isKickoff()
+                                                                || !studyGroupId.equals(
+                                                                        m.getStudyGroupId())
+                                                        ? "KICKOFF"
+                                                        : "REGULAR",
+                                                m.isBeforeCohortStart(cohortStartAt)))
                         .toList();
 
         return new AttendanceResponse(
@@ -224,39 +245,47 @@ public class AttendanceService {
                         study.getId(),
                         study.getTitle(),
                         allParticipants.size(),
-                        allMeetings.size(),
+                        rateMeetings.size(),
                         avgRate),
                 meetingSummaries,
                 participantAttendances);
     }
 
+    /** 클럽 기수 전용 — 「출석부에 표시」를 켠 질문 ID, 폼의 질문 순서대로(최대 2개). */
+    private List<String> rosterQuestionIdsOf(Study study) {
+        return formQuestionReader.questionsOf(study).stream()
+                .filter(q -> Boolean.TRUE.equals(q.showInRoster()))
+                .map(ApplicationFormQuestion::id)
+                .toList();
+    }
+
+    private static List<String> emptyAnswers(int size) {
+        return size == 0 ? List.of() : Collections.nCopies(size, null);
+    }
+
     /**
-     * 클럽 기수 전용 — 계정 ID 별 rosterAnswer(명단에 보이기 질문의 답). showInRoster 질문이 없거나 답이 없으면 해당 계정은 맵에 없다.
+     * 클럽 기수 전용 — 계정 ID 별 rosterAnswers(질문 순서대로, 답이 없으면 null). 신청이 없는 계정은 맵에 없다.
      *
      * <p>같은 studyId 에 신청이 여럿이면 ID 가 큰(나중) 행의 답을 쓴다 — 이어서 참여로 복사된 최신 답이 앞에 온다.
      */
-    private Map<Long, String> rosterAnswersOf(Study study, Set<Long> accountIds) {
-        String rosterQuestionId =
-                formQuestionReader.questionsOf(study).stream()
-                        .filter(q -> Boolean.TRUE.equals(q.showInRoster()))
-                        .map(ApplicationFormQuestion::id)
-                        .findFirst()
-                        .orElse(null);
-        if (rosterQuestionId == null || accountIds.isEmpty()) {
+    private Map<Long, List<String>> rosterAnswersOf(
+            Study study, List<String> questionIds, Set<Long> accountIds) {
+        if (questionIds.isEmpty() || accountIds.isEmpty()) {
             return Map.of();
         }
         List<StudyApplication> applications =
                 studyApplicationRepository.findByStudyIdAndAccountIdInOrderByIdDesc(
                         study.getId(), accountIds);
-        Map<Long, String> result = new HashMap<>();
+        Map<Long, List<String>> result = new HashMap<>();
         for (StudyApplication app : applications) {
             if (result.containsKey(app.getAccountId())) {
                 continue; // ID 가 큰(나중) 행을 이미 저장했다
             }
-            String answer = extractAnswer(app.getFormAnswer(), rosterQuestionId);
-            if (answer != null) {
-                result.put(app.getAccountId(), answer);
+            List<String> answers = new ArrayList<>(questionIds.size());
+            for (String questionId : questionIds) {
+                answers.add(extractAnswer(app.getFormAnswer(), questionId));
             }
+            result.put(app.getAccountId(), answers);
         }
         return result;
     }
@@ -278,7 +307,7 @@ public class AttendanceService {
             }
             return value.asText();
         } catch (JacksonException e) {
-            log.warn("rosterAnswer 추출 실패 — questionId={}", questionId, e);
+            log.warn("rosterAnswers 추출 실패 — questionId={}", questionId, e);
             return null;
         }
     }
@@ -289,9 +318,12 @@ public class AttendanceService {
      */
     @Transactional(readOnly = true)
     public AttendanceSummaryResponse getStudyAttendanceSummary(Long studyId) {
-        if (!studyRepository.existsById(studyId)) {
-            throw new BusinessException(ErrorCode.NOT_FOUND);
-        }
+        Study study =
+                studyRepository
+                        .findById(studyId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        // 클럽 기수의 시작 전 날은 출석률에서 뺀다 (specs/club-cohort/spec.md 「날마다 회차」)
+        Instant cohortStartAt = studyRepository.isClub(studyId) ? study.getStartAt() : null;
 
         List<Long> groupIds =
                 studyGroupRepository.findByStudyId(studyId).stream()
@@ -305,7 +337,9 @@ public class AttendanceService {
             return new AttendanceSummaryResponse(null);
         }
         Map<Long, List<StudyMeeting>> meetingsByGroupId =
-                meetings.stream().collect(Collectors.groupingBy(StudyMeeting::getStudyGroupId));
+                meetings.stream()
+                        .filter(m -> !m.isBeforeCohortStart(cohortStartAt))
+                        .collect(Collectors.groupingBy(StudyMeeting::getStudyGroupId));
 
         List<Long> meetingIds = meetings.stream().map(StudyMeeting::getId).toList();
         Map<Long, Map<Long, StudyAttendance>> accountIdToAttendanceMap =

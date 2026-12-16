@@ -1,13 +1,14 @@
 'use client';
 
 
-import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale, Operator, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { recruitState } from '@core/lib/recruit';
 import { matchesRecruitmentZone, recruitmentLocationLabel, recruitmentZoneOptions } from '@core/lib/recruitment-timezones';
-import { Button, FilterChip, Segmented, TimeZonePicker } from '@studyclub/ui';
+import { Button, FilterChip, Pagination, Segmented, TimeZonePicker } from '@studyclub/ui';
 import { Search, X } from 'lucide-react';
 
 import { StudyFeedbackButton } from './StudyFeedbackButton';
@@ -15,12 +16,19 @@ import { StudyListCard } from './StudyListCard';
 import { useRecruitmentStudies } from '@/proto/lib/recruitment-zone-store';
 import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
 
-type RecruitmentFilter = 'all' | 'recruiting' | 'ongoing' | 'closed';
+/**
+ * 한 페이지에 보여줄 스터디 수 — 3열·2열 둘 다로 나누어떨어져야 마지막 줄이 비지 않는다.
+ * 12 = 3열 × 4줄 = 2열 × 6줄 (POL-0008 「긴 목록 나누기」).
+ */
+const STUDIES_PER_PAGE = 12;
+
+type RecruitmentFilter = 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed';
 type TimezoneFilter = string;
 
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'recruiting', label: '모집 중' },
+  { value: 'upcoming', label: '시작 예정' },
   { value: 'ongoing', label: '진행 중' },
   { value: 'closed', label: '종료' },
 ];
@@ -40,8 +48,10 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
 ];
 
 function statusOf(study: Study, now = Date.now()): Exclude<RecruitmentFilter, 'all'> {
+  if (study.status === 'closed') return 'closed';
   if (study.status === 'ongoing') return 'ongoing';
-  if (study.status === 'closed' || recruitState(study, now) === 'closed') return 'closed';
+  // 시작 전인데 모집이 마감됐으면 종료가 아니라 시작 예정이다 (ST-049)
+  if (study.status === 'upcoming' || recruitState(study, now) === 'closed') return 'upcoming';
   return 'recruiting';
 }
 function categoryMatches(study: Study, value: string): boolean {
@@ -76,9 +86,13 @@ function FilterOption({
   );
 }
 
+/** 입력이 이만큼 멈추면 검색한다 — 글자마다 조회하지 않는다. */
+const SEARCH_DELAY_MS = 300;
+
 function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>) {
   return (
-    <div {...rest} className='flex flex-wrap gap-1.5'>
+    // 좁은 화면에서는 칩을 한 줄에 두고 옆으로 민다 — 여러 줄이 되면 목록이 밀려 내려간다
+    <div {...rest} className='flex gap-1.5 overflow-x-auto p-0.5 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0'>
       {children}
     </div>
   );
@@ -97,8 +111,11 @@ export function StudyBrowser({
   const studies = useRecruitmentStudies(sourceStudies);
   const clock = useRecruitmentClock(studies);
   const timezoneOptions = useMemo(() => recruitmentZoneOptions(studies, locale).map((zone) => ({ value: zone, label: recruitmentLocationLabel(zone, locale) })), [studies, locale]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [recruitment, setRecruitment] = useState<RecruitmentFilter>('all');
   const [category, setCategory] = useState<string>('all');
   const [timezone, setTimezone] = useState<TimezoneFilter>('all');
@@ -154,13 +171,20 @@ export function StudyBrowser({
   }, [timezoneOptions, timezone]);
 
   const hasQuery = query.trim().length > 0;
-  const commitSearch = () => setQuery(input);
+  const commitSearch = (value: string) => {
+    clearTimeout(searchTimer.current);
+    setQuery(value);
+  };
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const typeSearch = (value: string) => {
+    setInput(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => setQuery(value), SEARCH_DELAY_MS);
+  };
   const clearSearch = () => {
+    clearTimeout(searchTimer.current);
     setInput('');
     setQuery('');
-    setRecruitment('all');
-    setCategory('all');
-    setTimezone('all');
   };
 
   // 정렬은 두지 않는다 — 목록은 둘러보기 전용이라 등록 순서 그대로 보인다.
@@ -168,6 +192,30 @@ export function StudyBrowser({
     const list = recruitment === 'all' ? base : base.filter((s) => statusOf(s, clock) === recruitment);
     return [...list].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   }, [base, recruitment, clock]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / STUDIES_PER_PAGE));
+  const askedPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const page = Math.min(askedPage, totalPages);
+  const shown = filtered.slice((page - 1) * STUDIES_PER_PAGE, page * STUDIES_PER_PAGE);
+
+  // 페이지 번호는 주소에 둔다 — 상세를 보고 뒤로 왔을 때 보던 페이지가 그대로여야 한다 (POL-0008).
+  const goPage = useCallback(
+    (next: number) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next <= 1) params.delete('page');
+      else params.set('page', String(next));
+      const qs = params.toString();
+      router.replace(qs ? `?${qs}` : '?', { scroll: false });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [router, searchParams],
+  );
+
+  // 거르면 1페이지로 돌아간다 — 3페이지를 보던 중에 거르면 그 페이지가 없을 수 있다 (POL-0008).
+  // 주소에 적힌 값으로 견준다. 깎은 값으로 견주면 늘 같아서 주소가 그대로 남는다.
+  useEffect(() => {
+    if (askedPage > totalPages) goPage(1);
+  }, [askedPage, totalPages, goPage]);
 
   return (
     <div>
@@ -201,16 +249,19 @@ export function StudyBrowser({
           <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
             <div
               data-anno='1'
-              className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'
+              className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-3 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'
             >
+              <Search size={16} className='shrink-0 text-fg-muted' aria-hidden='true' />
               <input
-                // ui-native: 늘어나는 알약 검색창 — 지우기 · 검색 단추를 품은 고유 검색칸
+                // ui-native: 늘어나는 알약 검색창 — 돋보기와 지우기 단추를 품은 고유 검색칸
+                role='searchbox'
                 type='text'
+                aria-label='검색'
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && commitSearch()}
+                onChange={(e) => typeSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && commitSearch(input)}
                 placeholder={m('filter.search_studies', locale)}
-                className='h-9 min-w-0 flex-1 bg-transparent pl-3 pr-2 type-label-lg outline-none'
+                className='h-9 min-w-0 flex-1 bg-transparent px-2 type-label-lg outline-none'
               />
               {(input || hasQuery) && (
                 <button
@@ -223,18 +274,7 @@ export function StudyBrowser({
                   <X size={14} />
                 </button>
               )}
-              <div className='mx-1 h-5 w-px shrink-0 bg-border-strong' />
-              <button
-                // ui-native: 꾸민 검색창 안의 검색 단추 — 늘어나는 알약 검색창의 일부
-                type='button'
-                onClick={commitSearch}
-                aria-label='검색'
-                className='shrink-0 rounded-lg px-3 py-2 text-fg-secondary hover:text-fg'
-              >
-                <Search size={16} />
-              </button>
             </div>
-            <StudyFeedbackButton locale={locale} />
           </div>
         </div>
         <FilterRow data-anno='4'>
@@ -252,16 +292,19 @@ export function StudyBrowser({
 
       {/* Grid */}
       {filtered.length > 0 ? (
-        <div data-anno='5' className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3'>
-          {filtered.map((s) => (
-            <StudyListCard
-              key={s.id}
-              study={s}
-              locale={locale}
-              lead={s.lead ? leads[s.lead] : undefined}
-            />
-          ))}
-        </div>
+        <>
+          <div data-anno='5' className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3'>
+            {shown.map((s) => (
+              <StudyListCard
+                key={s.id}
+                study={s}
+                locale={locale}
+                lead={s.lead ? leads[s.lead] : undefined}
+              />
+            ))}
+          </div>
+          <Pagination data-anno='8' className='mt-8' page={page} total={totalPages} onChange={goPage} />
+        </>
       ) : hasQuery ? (
         /* 검색 결과 없음 — PRD §2 상태별 화면 empty */
         <div data-anno='6' className='flex min-h-[240px] flex-col items-center justify-center gap-4 text-center'>
@@ -280,6 +323,10 @@ export function StudyBrowser({
           </p>
         </div>
       )}
+
+      <div className='mt-10 flex justify-center'>
+        <StudyFeedbackButton locale={locale} />
+      </div>
     </div>
   );
 }

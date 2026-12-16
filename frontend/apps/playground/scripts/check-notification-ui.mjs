@@ -13,7 +13,7 @@ const manifest = JSON.parse(await readFile(path.join(screens, 'shots.json'), 'ut
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CAPTURE_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
 await context.addInitScript(() => {
-  if (!localStorage.getItem('sc_user')) localStorage.setItem('sc_user', JSON.stringify({ id: -1001, email: 'crew@example.com', nickname: '예시 크루', role: 'MEMBER', picture: null, onboardingCompletedAt: '2026-01-01T00:00:00Z' }));
+  if (!localStorage.getItem('sc_user')) localStorage.setItem('sc_user', JSON.stringify({ id: -1001, email: 'crew@example.com', nickname: '예시 크루', role: 'MEMBER', picture: null, realName: '서준호', jobTitle: 'SWE', countryCode: 'KR', city: 'Seoul', onboardingCompletedAt: '2026-01-01T00:00:00Z' }));
 });
 const page = await context.newPage();
 const errors = [];

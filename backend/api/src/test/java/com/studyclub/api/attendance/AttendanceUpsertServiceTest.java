@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,9 @@ import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -188,6 +192,235 @@ class AttendanceUpsertServiceTest {
                         eq(AttendanceStatus.LATE.name()),
                         any());
         verify(attendanceRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("클럽 기수 미래 회차에 EXCUSED 가 아닌 출석을 저장하면 INVALID_INPUT")
+    void 클럽_기수_미래_회차에_EXCUSED_아닌_출석은_400() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        givenMeetingInClubCohort(tomorrowKstMidnight());
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        var request =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "PRESENT")));
+
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    @DisplayName("클럽 기수 미래 회차에 EXCUSED 는 저장 허용")
+    void 클럽_기수_미래_회차에_EXCUSED는_허용() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        givenMeetingInClubCohort(tomorrowKstMidnight());
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "EXCUSED"))));
+
+        verify(attendanceRepository)
+                .upsertStatus(
+                        any(), any(), any(), any(), eq(AttendanceStatus.EXCUSED.name()), any());
+    }
+
+    @Test
+    @DisplayName("클럽 기수 미래 회차에 null(지우기)는 허용")
+    void 클럽_기수_미래_회차에_null은_허용() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        givenMeetingInClubCohort(tomorrowKstMidnight());
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, null))));
+
+        verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(eq(MEETING_ID), any());
+    }
+
+    @Test
+    @DisplayName("클럽 기수 참여 중단 뒤의 회차는 값과 상관없이 INVALID_INPUT")
+    void 클럽_기수_참여중단_뒤_회차는_400() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        // meeting: 어제 — 미래 회차 규칙은 걸리지 않는다
+        Instant yesterdayKst =
+                LocalDate.now(ZoneId.of("Asia/Seoul"))
+                        .minusDays(1)
+                        .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                        .toInstant();
+        givenMeetingInClubCohort(yesterdayKst);
+        // participant: 2일 전 참여 중단 → 어제 회차는 중단 뒤
+        Instant twoDaysAgo = Instant.now().minus(2, ChronoUnit.DAYS);
+        StudyParticipant withdrawnParticipant =
+                StudyParticipant.builder()
+                        .id(PARTICIPANT_ID)
+                        .accountId(ACCOUNT_ID)
+                        .studyGroupId(GROUP_ID)
+                        .studyId(STUDY_ID)
+                        .status(ParticipantStatus.WITHDRAWN)
+                        .participantRole(ParticipantRole.MEMBER)
+                        .joinedAt(Instant.now().minus(10, ChronoUnit.DAYS))
+                        .leftAt(twoDaysAgo)
+                        .build();
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(withdrawnParticipant));
+
+        var request =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "EXCUSED")));
+
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    @DisplayName("클럽 기수 시작 전 날(회색 칸)에 출석을 저장하면 INVALID_INPUT")
+    void 클럽_기수_시작_전_날에_저장하면_400() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        StudyMeeting meeting = givenMeetingInClubCohort(yesterdayKstMidnight());
+        when(meeting.isBeforeCohortStart(any())).thenReturn(true);
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        var request =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "PRESENT")));
+
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    @DisplayName("클럽 기수 시작 전 날이라도 null(지우기)는 허용 — 예전에 들어간 값을 치운다")
+    void 클럽_기수_시작_전_날에_null은_허용() {
+        givenClubCohort();
+        givenGroupBelongsToStudy();
+        StudyMeeting meeting = givenMeetingInClubCohort(yesterdayKstMidnight());
+        // 지우기는 시작 전 날인지 묻지 않고 통과한다 — 판정이 true 여도 막지 않음을 보이려고 남겨 둔다
+        lenient().when(meeting.isBeforeCohortStart(any())).thenReturn(true);
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, null))));
+
+        verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(MEETING_ID, ACCOUNT_ID);
+    }
+
+    @Test
+    @DisplayName("클럽 기수가 시작하기 전에는 미리 내는 휴가도 저장하면 INVALID_INPUT — 지우기는 허용")
+    void 클럽_기수_시작_전에는_저장_400() {
+        givenClubCohort();
+        Study notStarted = studyRepository.findById(STUDY_ID).orElseThrow();
+        when(notStarted.getStartAt()).thenReturn(Instant.now().plusSeconds(10L * 86400));
+        givenGroupBelongsToStudy();
+        givenMeetingInClubCohort(tomorrowKstMidnight());
+        when(studyParticipantRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(stubParticipant()));
+
+        var excused =
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, "EXCUSED")));
+        assertThatThrownBy(() -> service.upsert(STUDY_ID, GROUP_ID, excused))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((BusinessException) e).errorCode())
+                                        .isEqualTo(ErrorCode.INVALID_INPUT));
+
+        service.upsert(
+                STUDY_ID,
+                GROUP_ID,
+                new AttendanceUpsertRequest(
+                        GROUP_ID,
+                        List.of(
+                                new AttendanceUpsertRequest.AttendanceUpsertItem(
+                                        MEETING_ID, PARTICIPANT_ID, null))));
+        verify(attendanceRepository).deleteByStudyMeetingIdAndAccountId(MEETING_ID, ACCOUNT_ID);
+    }
+
+    private void givenClubCohort() {
+        Study study = mock(Study.class);
+        // 기수는 이미 시작했다 — 시작 전에는 출석을 받지 않는다
+        lenient().when(study.getId()).thenReturn(STUDY_ID);
+        lenient().when(study.getStartAt()).thenReturn(Instant.now().minusSeconds(30L * 86400));
+        when(studyRepository.findById(STUDY_ID)).thenReturn(Optional.of(study));
+        when(studyRepository.isClub(STUDY_ID)).thenReturn(true);
+    }
+
+    private StudyMeeting givenMeetingInClubCohort(Instant scheduledAt) {
+        StudyMeeting meeting = mock(StudyMeeting.class);
+        when(meeting.getId()).thenReturn(MEETING_ID);
+        when(meeting.getStudyGroupId()).thenReturn(GROUP_ID);
+        when(meeting.getScheduledAt()).thenReturn(scheduledAt);
+        when(studyMeetingRepository.findByIdInAndStudyId(any(), eq(STUDY_ID)))
+                .thenReturn(List.of(meeting));
+        when(studyMeetingRepository.findByStudyGroupIdForUpdate(GROUP_ID))
+                .thenReturn(List.of(meeting));
+        return meeting;
+    }
+
+    private static Instant yesterdayKstMidnight() {
+        return LocalDate.now(ZoneId.of("Asia/Seoul"))
+                .minusDays(1)
+                .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                .toInstant();
+    }
+
+    private static Instant tomorrowKstMidnight() {
+        return LocalDate.now(ZoneId.of("Asia/Seoul"))
+                .plusDays(1)
+                .atStartOfDay(ZoneId.of("Asia/Seoul"))
+                .toInstant();
     }
 
     private void givenStudyExists() {

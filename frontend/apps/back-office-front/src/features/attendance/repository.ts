@@ -20,10 +20,12 @@ export type ApiAttendance = {
     totalMeetings: number;
     avgAttendanceRate: number | null;
   };
-  meetings: { id: number; scheduledAt: string }[];
+  meetings: { id: number; scheduledAt: string; date?: string | null }[];
   participants: {
     participantId: number;
     displayName: string;
+    /** 클럽 기수 — 「출석부 표시」 질문(2개까지)의 답, 폼 질문 순서대로. 답이 없으면 그 자리는 null · 스터디는 빈 목록. */
+    rosterAnswers?: Array<string | null>;
     participantRole: string;
     captain: boolean;
     /** ACTIVE · COMPLETED · WITHDRAWN · DELETED. 뒤 둘은 `includeWithdrawn=true` 일 때만 온다. */
@@ -45,6 +47,8 @@ export type AttendanceSavePayload = {
   updates: AttendanceUpdate[];
   /** 참여를 중단할 명부 행 ID. 둘 다 비면 400. */
   withdrawals: number[];
+  /** 참여 중단을 취소할 명부 행 ID — 진행 중인 클럽 기수만 (specs/club-cohort 「출석」). */
+  undoWithdrawals?: number[];
 };
 
 const BASE = (studyId: number) => `/api/admin/studies/${studyId}/attendances`;

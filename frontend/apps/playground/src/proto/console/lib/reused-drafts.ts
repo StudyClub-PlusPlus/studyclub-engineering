@@ -47,38 +47,48 @@ export function updateReusedDraft(study: Study) {
   sessionStorage.setItem(key, JSON.stringify(drafts));
 }
 
-export async function saveReusedDraft(form: StudyFormValues, source: Study | undefined, zone: string) {
+/** 폼 값 → 저장본에 덮어쓸 필드. 등록과 정보 탭 저장이 같이 쓴다. */
+export async function draftFields(form: StudyFormValues, zone: string) {
   const image = await persistThumbnail(form.thumbnail);
   const deadline = form.deadline ? zonedInstant(form.deadline, '23:59', zone) : undefined;
   deadline?.setUTCSeconds(59);
-  if (deadline && deadline.getTime() <= Date.now()) throw new RangeError('모집 마감일은 미래여야 합니다.');
-  const drafts = readReusedDrafts();
-  const number = Math.max(Date.now(), (drafts[0]?.study_id ?? 0) + 1);
   const localized = (value: string) => ({ ko: value, en: value });
-  const title = localized(form.title);
-  const draft: Study = {
-    id: `reused-draft-${number}`,
-    study_id: number,
-    kind: form.kind,
-    format: 'online',
-    program: { id: form.programId || String(number), title, kind: form.kind },
-    title,
+  return {
+    title: localized(form.title),
     summary: localized(form.summary),
     description: localized(form.description),
     category: form.category,
-    published: false,
-    status: 'recruiting',
-    recruitment: {
-      status: 'closed',
-      deadline: deadline?.toISOString(),
-      capacity: form.unlimited ? undefined : Number(form.capacity),
-    },
-    schedule: localized(form.schedule),
+    schedule: form.schedule.trim() ? localized(form.schedule) : undefined,
     startAt: form.startAt,
+    endAt: form.endAt,
+    kickoffAt: form.kickoffAt ? `${form.kickoffAt}T${form.kickoffTime}` : undefined,
     recruitmentTimeZones: form.recruitmentTimeZones,
     image,
     discord_url: form.discordUrl,
     driveUrl: form.driveUrl,
+    recruitment: {
+      status: 'closed' as const,
+      deadline: deadline?.toISOString(),
+      capacity: form.unlimited ? undefined : Number(form.capacity),
+    },
+  };
+}
+
+export async function saveReusedDraft(form: StudyFormValues, source: Study | undefined, zone: string) {
+  const fields = await draftFields(form, zone);
+  if (fields.recruitment.deadline && Date.parse(fields.recruitment.deadline) <= Date.now())
+    throw new RangeError('모집 마감일은 미래여야 합니다.');
+  const drafts = readReusedDrafts();
+  const number = Math.max(Date.now(), (drafts[0]?.study_id ?? 0) + 1);
+  const draft: Study = {
+    ...fields,
+    id: `reused-draft-${number}`,
+    study_id: number,
+    kind: form.kind,
+    format: 'online',
+    program: { id: form.programId || String(number), title: fields.title, kind: form.kind },
+    published: false,
+    status: 'recruiting',
     applicationForm: structuredClone(source?.applicationForm ?? []),
     applicantCount: 0,
     stats: { participants: 0 },

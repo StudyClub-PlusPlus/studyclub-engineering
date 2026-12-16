@@ -2,12 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { canViewRegistrations, getUser, SESSION_CHANGE } from '@core/lib/auth';
 import { getTimeZone } from '@core/lib/me';
 import { createEventPreviewState, EVENT_NOTICE_TEMPLATE } from '@studyclub/mock';
 import type { EventPreviewState } from '@studyclub/types';
 
 import { populateEventExamples } from './examples';
-import { SELF, isEventNoticeTemplate, mergeNotificationTemplates, settleEndedRegistrations, transition, type EventAction } from './model';
+import { SELF, isEventNoticeTemplate, latestRegistrationsByEvent, mergeNotificationTemplates, settleEndedRegistrations, transition, type EventAction } from './model';
 import { EVENT_WORKSPACE_STORAGE_KEY as STORAGE_KEY } from './storage';
 
 const LEGACY_PREVIEW_EMAIL = 'me@example.test';
@@ -282,4 +283,18 @@ export function useEventWorkspace() {
   const value = useContext(Context);
   if (!value) throw new Error('EventWorkspaceProvider가 필요합니다.');
   return value;
+}
+
+/** 신규 신청과 달리 이미 접수한 행사는 프로필 보충 전에도 관리할 수 있다. */
+export function useMyEventRegistrations() {
+  const { state } = useEventWorkspace();
+  const [member, setMember] = useState<boolean | null>(null);
+  useEffect(() => {
+    const refresh = () => setMember(canViewRegistrations(getUser()));
+    refresh();
+    window.addEventListener(SESSION_CHANGE, refresh);
+    return () => window.removeEventListener(SESSION_CHANGE, refresh);
+  }, []);
+  if (member === null || !state) return null;
+  return latestRegistrationsByEvent(member ? state.registrations : [], SELF.memberId);
 }

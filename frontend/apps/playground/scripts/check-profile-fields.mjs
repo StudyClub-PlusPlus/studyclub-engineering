@@ -5,11 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const temp = await mkdtemp(path.join(tmpdir(), 'class-suggest-'));
+const temp = await mkdtemp(path.join(tmpdir(), 'profile-fields-'));
 try {
   const output = path.join(temp, 'check.cjs');
   await build({
-    entryPoints: [path.join(root, 'src/proto/console/lib/class-suggest.test.ts')],
+    stdin: {
+      contents: "import './profile-fields.test'; import './member-access.test';",
+      resolveDir: path.join(root, 'src/proto/core/lib'),
+    },
     outfile: output,
     bundle: true,
     format: 'cjs',

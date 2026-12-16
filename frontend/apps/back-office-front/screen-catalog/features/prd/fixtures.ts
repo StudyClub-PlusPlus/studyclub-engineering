@@ -32,6 +32,7 @@ export const study: ApiStudyDetail = {
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
+  kickoffAt: null,
 };
 export const form: ApplicationFormResponse = {
   studyId: 20,

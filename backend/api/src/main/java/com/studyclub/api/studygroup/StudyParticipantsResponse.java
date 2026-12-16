@@ -15,7 +15,17 @@ public record StudyParticipantsResponse(
         List<Group> groups,
         List<Participant> participants) {
 
-    public record Group(Long groupId, String name, boolean isDefault, boolean canDelete) {}
+    public record Group(
+            Long groupId,
+            String name,
+            boolean isDefault,
+            boolean canDelete,
+            /** 반별 스터디 시간의 요일 키, 월 → 일 순서. 정하지 않았으면 빈 목록. */
+            List<String> daysOfWeek,
+            /** {@code timezone} 기준 {@code HH:mm}. 정하지 않았으면 null. */
+            String startTime,
+            /** IANA 시간대. 정하지 않았으면 {@code Asia/Seoul}. */
+            String timezone) {}
 
     public record Participant(
             Long participantId,

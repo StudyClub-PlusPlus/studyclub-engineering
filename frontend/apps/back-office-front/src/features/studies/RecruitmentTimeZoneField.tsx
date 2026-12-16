@@ -4,10 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { RecruitmentTimeZones } from '@studyclub/types';
 import { Button, Checkbox, FilterChip, Input } from '@studyclub/ui';
-import { memberTimeZones, zoneLabel, zoneSearchText } from '@studyclub/utils';
+import { memberTimeZones, recruitmentZoneCandidates, zoneLabel, zoneSearchText } from '@studyclub/utils';
 import { ChevronDown } from 'lucide-react';
-
-import { useMemberTimeZones } from '@/lib/use-member-time-zones';
 
 export function RecruitmentTimeZoneField({
   value,
@@ -18,18 +16,12 @@ export function RecruitmentTimeZoneField({
   onChange: (value: RecruitmentTimeZones) => void;
   error?: string;
 }) {
-  const candidates = useMemberTimeZones();
-  const usedZones = candidates.data;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [worldwide, setWorldwide] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const searchId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const options = useMemo(
-    () => memberTimeZones('', 'ko', worldwide ? undefined : [...(usedZones ?? []), ...value.zones]),
-    [worldwide, value.zones, usedZones],
-  );
+  const options = useMemo(() => recruitmentZoneCandidates(value.zones), [value.zones]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const groups = new Map<string, string[]>();
   for (const zone of options.filter((zone) => words.every((word) => zoneSearchText(zone).includes(word)))) {
@@ -53,8 +45,8 @@ export function RecruitmentTimeZoneField({
         {(
           [
             ['unset', '미정'],
-            ['all', '모든 시간대에서 모집'],
-            ['selected', '특정 시간대 선택'],
+            ['all', '동시'],
+            ['selected', '특정 시간대'],
           ] as const
         ).map(([mode, label]) => (
           <FilterChip
@@ -94,7 +86,6 @@ export function RecruitmentTimeZoneField({
             aria-expanded={open}
             aria-haspopup='dialog'
             onClick={() => {
-              if (!open) setWorldwide(false);
               setOpen(!open);
               setQuery('');
             }}
@@ -152,10 +143,7 @@ export function RecruitmentTimeZoneField({
                   </p>
                 )}
               </div>
-              <div className='mt-2 flex items-center justify-between border-t border-border pt-2'>
-                <Button size='sm' variant='tertiary' onClick={() => setWorldwide(!worldwide)}>
-                  {worldwide ? '회원이 있는 시간대만 보기' : '전체 시간대에서 찾기'}
-                </Button>
+              <div className='mt-2 flex justify-end border-t border-border pt-2'>
                 <Button
                   size='sm'
                   variant='secondary'
@@ -170,11 +158,6 @@ export function RecruitmentTimeZoneField({
             </div>
           )}
         </div>
-      )}
-      {candidates.isError && (
-        <Button size='sm' variant='tertiary' onClick={() => void candidates.refetch()}>
-          회원 시간대 다시 불러오기
-        </Button>
       )}
       {error && (
         <p role='alert' className='type-label-sm text-error-700'>
