@@ -8,6 +8,7 @@ import com.studyclub.domain.discord.StudyDiscordLinkRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.util.List;
 import org.slf4j.Logger;
@@ -17,7 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 봇 create-study 를 불러 STUDY_DISCORD_LINK 를 만든다 (specs/discord-study-link/spec.md).
+ * 봇 create-study 를 불러 STUDY_DISCORD_LINK 를 만든다 (specs/discord-study-link/spec.md). 연결은 기수가 속한 프로그램에
+ * 걸린다 — 클럽의 다음 기수는 같은 연결을 쓰므로 새로 만들지 않는다.
  *
  * <p><b>일부러 {@code @Transactional} 을 붙이지 않는다.</b> 봇은 느려질 수 있어서 그동안 DB 커넥션을 잡고 있으면 안 되고, 봇이 성공한 뒤 우리
  * 쪽이 롤백되면 디스코드에 고아 카테고리가 남는다. 조회와 저장은 리포지토리 각자의 짧은 트랜잭션이다.
@@ -32,6 +34,7 @@ public class StudyDiscordLinkService {
     private final DiscordBotClient discordBotClient;
     private final StudyDiscordLinkRepository studyDiscordLinkRepository;
     private final StudyRepository studyRepository;
+    private final StudyProgramRepository studyProgramRepository;
     private final AccountRepository accountRepository;
     private final StudyParticipantRepository studyParticipantRepository;
     private final TransactionTemplate transactionTemplate;
@@ -41,6 +44,7 @@ public class StudyDiscordLinkService {
             DiscordBotClient discordBotClient,
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyRepository studyRepository,
+            StudyProgramRepository studyProgramRepository,
             AccountRepository accountRepository,
             StudyParticipantRepository studyParticipantRepository,
             TransactionTemplate transactionTemplate,
@@ -49,6 +53,7 @@ public class StudyDiscordLinkService {
         this.discordBotClient = discordBotClient;
         this.studyDiscordLinkRepository = studyDiscordLinkRepository;
         this.studyRepository = studyRepository;
+        this.studyProgramRepository = studyProgramRepository;
         this.accountRepository = accountRepository;
         this.studyParticipantRepository = studyParticipantRepository;
         this.transactionTemplate = transactionTemplate;
@@ -56,11 +61,15 @@ public class StudyDiscordLinkService {
 
     /**
      * 스터디 등록이 커밋된 뒤 부른다. 어떻게 실패해도 던지지 않는다 — 스터디는 이미 만들어졌고, 연결 없는 스터디는 정상 상태다. 봇이 설정되지 않은
-     * 환경(로컬·테스트)에서는 부르지도 않는다.
+     * 환경(로컬·테스트)과, 기존 클럽에 붙인 새 기수처럼 프로그램이 이미 연결된 경우에는 부르지도 않는다.
      */
     public void linkAfterCreate(Long accountId, Long studyId) {
         if (!discordBotClient.isConfigured()) {
             log.info("스터디 {} 디스코드 연결 건너뜀: 봇 설정 없음", studyId);
+            return;
+        }
+        if (studyDiscordLinkRepository.existsForStudy(studyId)) {
+            log.info("스터디 {} 디스코드 연결 건너뜀: 같은 프로그램이 이미 연결됨", studyId);
             return;
         }
         try {
@@ -92,8 +101,8 @@ public class StudyDiscordLinkService {
                                 () ->
                                         new BusinessException(
                                                 ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
-        // 봇을 먼저 부르면 STUDY_ID UNIQUE 에 막혀 저장만 실패하고 디스코드에 고아 카테고리가 남는다
-        if (studyDiscordLinkRepository.existsByStudyId(studyId)) {
+        // 봇을 먼저 부르면 PROGRAM_ID UNIQUE 에 막혀 저장만 실패하고 디스코드에 고아 카테고리가 남는다
+        if (studyDiscordLinkRepository.existsByProgramId(study.getProgramId())) {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 디스코드에 연결된 스터디입니다.");
         }
         String discordUserId = accountRepository.findById(accountId).orElseThrow().getDiscordId();
@@ -106,7 +115,7 @@ public class StudyDiscordLinkService {
         DiscordBotClient.CreatedStudy created = discordBotClient.createStudy(name, discordUserId);
 
         try {
-            saveLink(studyId, created);
+            saveLink(studyId, study.getProgramId(), created);
         } catch (RuntimeException e) {
             log.error(
                     "스터디 {} 디스코드는 만들어졌는데 연결 저장 실패, 손으로 붙이거나 정리: category {}, role {}",
@@ -122,7 +131,11 @@ public class StudyDiscordLinkService {
                 created.discordStudyId(),
                 created.discordRoleId());
         try {
-            syncExistingParticipants(studyId, created.discordStudyId(), created.discordRoleId());
+            syncExistingParticipants(
+                    studyId,
+                    study.getProgramId(),
+                    created.discordStudyId(),
+                    created.discordRoleId());
         } catch (RuntimeException e) {
             log.warn("스터디 {} 기존 참여자 role 부여 실패 ({}), 손으로 맞춘다", studyId, e.getClass().getName());
         }
@@ -160,13 +173,14 @@ public class StudyDiscordLinkService {
     }
 
     /**
-     * 연결 직후 이미 ACTIVE 인 참여자에게 디스코드 role 을 부여한다. 늦게 연결된 스터디에서 기존 참여자가 음성 채널에 들어가지 못하는 문제를 해소한다. 실패해도
-     * 던지지 않는다 — 연결은 이미 저장됐고, 어긋난 role 은 손으로 맞춘다.
+     * 연결 직후 이미 ACTIVE 인 참여자에게 디스코드 role 을 부여한다. 늦게 연결된 스터디에서 기존 참여자가 음성 채널에 들어가지 못하는 문제를 해소한다. 연결이
+     * 프로그램 단위라 같은 프로그램의 모든 기수에서 모은다. 실패해도 던지지 않는다 — 연결은 이미 저장됐고, 어긋난 role 은 손으로 맞춘다.
      */
     private void syncExistingParticipants(
-            Long studyId, String discordStudyId, String discordRoleId) {
+            Long studyId, Long programId, String discordStudyId, String discordRoleId) {
         List<Long> accountIds =
-                studyParticipantRepository.findAccountIdsByStudyIdAndStatusIn(studyId, HOLDS_ROLE);
+                studyParticipantRepository.findAccountIdsByProgramIdAndStatusIn(
+                        programId, HOLDS_ROLE);
         if (accountIds.isEmpty()) {
             return;
         }
@@ -190,22 +204,24 @@ public class StudyDiscordLinkService {
 
     /**
      * 봇을 기다리는 동안 스터디가 지워졌거나 다른 요청이 먼저 연결했을 수 있다. 스터디 행을 잠그고 다시 확인한 뒤 저장한다 — 삭제({@code
-     * StudyService.delete})도 같은 행을 먼저 잠그므로 둘이 엇갈리지 않는다. 트랜잭션은 이 저장만 감싸고 봇 호출은 밖에 둔다.
+     * StudyService.delete})도 같은 행을 먼저 잠그므로 둘이 엇갈리지 않는다. 같은 클럽의 다른 기수에서 들어온 연결과는 프로그램 행 잠금으로 줄을 선다.
+     * 트랜잭션은 이 저장만 감싸고 봇 호출은 밖에 둔다.
      */
-    private void saveLink(Long studyId, DiscordBotClient.CreatedStudy created) {
+    private void saveLink(Long studyId, Long programId, DiscordBotClient.CreatedStudy created) {
         transactionTemplate.execute(
                 status -> {
                     if (studyRepository.findByIdForUpdate(studyId).isEmpty()) {
                         throw new BusinessException(
                                 ErrorCode.NOT_FOUND, "디스코드를 만드는 사이 스터디가 삭제되었습니다.");
                     }
-                    if (studyDiscordLinkRepository.existsByStudyId(studyId)) {
+                    studyProgramRepository.findByIdForUpdate(programId);
+                    if (studyDiscordLinkRepository.existsByProgramId(programId)) {
                         throw new BusinessException(
                                 ErrorCode.CONFLICT, "디스코드를 만드는 사이 다른 요청이 먼저 연결했습니다.");
                     }
                     return studyDiscordLinkRepository.save(
                             new StudyDiscordLink(
-                                    studyId, created.discordStudyId(), created.discordRoleId()));
+                                    programId, created.discordStudyId(), created.discordRoleId()));
                 });
     }
 }

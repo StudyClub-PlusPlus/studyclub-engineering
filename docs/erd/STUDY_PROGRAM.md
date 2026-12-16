@@ -47,6 +47,7 @@
 - 1 : N [STUDY](./STUDY.md) — 실제 회차/기수. 반이 하나뿐인 스터디도, 클럽도 STUDY 를 1개 가진다
 - 1 : N [STUDY_BOOKMARK](./STUDY_BOOKMARK.md) — 스터디 시리즈 자체를 북마크 (기수 무관)
 - 1 : N [STUDY_REVIEW](./STUDY_REVIEW.md) — 정본 FK 는 STUDY_ID, STUDY_PROGRAM_ID 는 스터디 상세 페이지 후기 조회용 비정규화 컬럼
+- 1 : 0..1 [STUDY_DISCORD_LINK](./STUDY_DISCORD_LINK.md) — 디스코드 카테고리 · 역할. 클럽의 기수들이 같이 쓴다
 
 ## 제약
 

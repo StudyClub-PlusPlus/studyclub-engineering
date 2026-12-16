@@ -94,7 +94,7 @@ class StudyDiscordLinkIntegrationTest {
         assertThat(studyDiscordLinkRepository.findByDiscordStudyId(CATEGORY_ID))
                 .hasValueSatisfying(
                         link -> {
-                            assertThat(link.getStudyId()).isEqualTo(studyId);
+                            assertThat(link.getProgramId()).isEqualTo(programIdOf(studyId));
                             assertThat(link.getDiscordRoleId()).isEqualTo(ROLE_ID);
                         });
         assertThat(bot.requests).hasSize(1);
@@ -114,7 +114,7 @@ class StudyDiscordLinkIntegrationTest {
         Long studyId = createStudy("알고리즘 스터디");
 
         assertThat(studyRepository.existsById(studyId)).isTrue();
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isFalse();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
     }
 
     @Test
@@ -125,7 +125,7 @@ class StudyDiscordLinkIntegrationTest {
         Long studyId = createStudy("알고리즘 스터디");
 
         assertThat(studyRepository.existsById(studyId)).isTrue();
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isFalse();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
     }
 
     @Test
@@ -146,7 +146,7 @@ class StudyDiscordLinkIntegrationTest {
         assertThat(response.getBody())
                 .containsEntry("discordStudyId", CATEGORY_ID)
                 .containsEntry("discordRoleId", ROLE_ID);
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isTrue();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isTrue();
         assertThat(bot.requests.getFirst().body()).contains("\"studyName\":\"알고리즘 스터디 2기\"");
     }
 
@@ -166,6 +166,24 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공_기존_클럽에_새_기수를_등록하면_봇을_부르지_않고_클럽의_연결을_같이_쓴다")
+    void 성공_기존_클럽에_새_기수를_등록하면_봇을_부르지_않고_클럽의_연결을_같이_쓴다() {
+        bot.respond(201, created());
+        Long firstCohort = createStudy("알고리즘 클럽");
+        bot.reset();
+
+        Long nextCohort = createCohortOf(programIdOf(firstCohort), "2099-02-01");
+        var retry =
+                rest.postForEntity(linkPath(nextCohort), authenticated(ADMIN_ID, null), Map.class);
+
+        assertThat(bot.requests).isEmpty();
+        assertThat(studyDiscordLinkRepository.findForStudy(nextCohort))
+                .hasValueSatisfying(
+                        link -> assertThat(link.getDiscordStudyId()).isEqualTo(CATEGORY_ID));
+        assertThat(retry.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
     @DisplayName("실패_재시도에서_봇이_409_를_주면_409")
     void 실패_재시도에서_봇이_409_를_주면_409() {
         bot.respond(409, DUPLICATE_NAME);
@@ -175,7 +193,7 @@ class StudyDiscordLinkIntegrationTest {
                 rest.postForEntity(linkPath(studyId), authenticated(ADMIN_ID, null), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isFalse();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
     }
 
     @Test
@@ -202,7 +220,7 @@ class StudyDiscordLinkIntegrationTest {
                 rest.postForEntity(linkPath(studyId), authenticated(ADMIN_ID, null), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isFalse();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
     }
 
     @Test
@@ -263,6 +281,36 @@ class StudyDiscordLinkIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();
         return Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+    }
+
+    /** 기존 클럽의 새 기수 — 프로그램을 골라 등록한다 (POST /api/admin/studies 의 studyProgramId). */
+    private Long createCohortOf(Long programId, String startAt) {
+        var response =
+                rest.postForEntity(
+                        "/api/admin/studies",
+                        authenticated(
+                                ADMIN_ID,
+                                Map.of(
+                                        "title",
+                                        "알고리즘 클럽 2월",
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                                        "oneLineSummary",
+                                        "한 줄 소개",
+                                        "category",
+                                        "ALGORITHM",
+                                        "studyProgramId",
+                                        programId,
+                                        "startAt",
+                                        startAt)),
+                        Void.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String path = response.getHeaders().getLocation().getPath();
+        return Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+    }
+
+    private Long programIdOf(Long studyId) {
+        return studyRepository.findById(studyId).orElseThrow().getProgramId();
     }
 
     private static String linkPath(Long studyId) {

@@ -8,6 +8,7 @@
 > Story PRD: [출석 상태 수정](../../01-planning/stories/navigator-edit-attendance/PRD.md) (ST-017) — 같은 출석을 디스코드에서 찍는 진입점
 > 생성일: 2026-09-21
 > 갱신: 2026-12-11 — 반에 열린 회차가 없고 킥오프가 「지금」(진행 중 · ±2h)이면 킥오프에 찍는다. V78 뒤 킥오프가 별도 반이 되어 킥오프 날 출석이 모두 `noMeeting` 으로 빠지던 문제 (회차 판정 규칙 「킥오프」)
+> 갱신: 2026-12-16 — 디스코드 연결이 프로그램 단위가 되어, 클럽은 그날(KST)이 속한 달의 기수에 찍는다 (아래 「기수 고르기」, ZAPP #235)
 > 상태: 구현완료 (백엔드 · 봇 커맨드 양쪽)
 > 이슈: Notion 113 「[기능] Discord 일괄 출석 체크」 · Notion 134 「[기능] Discord DB Table in BE」
 >  · Notion 136 「[기능] Discord Bot cmd - attendance」
@@ -22,6 +23,26 @@
 `STUDY_ATTENDANCE` 애그리거트 그대로고, 디스코드 유저 → 회원 변환은 `ACCOUNT.DISCORD_ID`
 (V3 부터 있는 `VARCHAR(64) UNIQUE NULL`) 그대로다. 새로 만드는 건 **디스코드 진입점 하나**와
 **스터디 ↔ 디스코드 식별자 매핑 테이블 하나**뿐이다.
+
+## 기수 고르기 — 연결은 프로그램, 출석은 그날의 기수 (2026-12-15)
+
+`discordStudyId` 로 찾은 연결은 프로그램(`STUDY_PROGRAM`)을 가리킨다 ([discord-study-link](../discord-study-link/spec.md) 「프로그램 단위 연결」).
+출석을 찍을 기수는 이렇게 고른다. 그 뒤(반장 확인 · 반 가르기 · 회차 판정)는 고른 기수 안에서 그대로다.
+
+- **클럽** — 같은 프로그램 기수 중 **그날(KST)이 속한 달**의 기수(`STUDY.COHORT_MONTH` = 그 달 1일). 말일 23:59 까지는 이번 달 기수, 1일 0시부터는 다음 달 기수다.
+  반장도 그 기수의 명부로 본다 — 지난 기수의 반장은 다음 달 1일부터 403 이다. 이어서 참여한 사람은 다음 기수에 크루(`MEMBER`)로 들어가므로
+  (`StudyParticipant.carryOver`), 다음 기수에서도 치려면 캡틴이 그 기수에서 반장(`LEADER`)으로 다시 정해야 한다
+- **스터디** — 프로그램의 기수 하나 (`ID` 가 가장 큰 기수. 스터디 프로그램에는 기수를 더 붙일 수 없다)
+- **고를 기수가 없으면 404** (`NOT_FOUND`) — 다음 달 기수를 아직 만들지 않은 클럽이 1일에 출석을 치는 경우다. 연결이 없을 때와 같이 아무 기수에도 찍지 않는다.
+  지난 기수로 돌리지 않는다 — 그 기수에는 그날의 회차가 없다. 기획 확인 필요 (아래 「미확정」)
+- `COHORT_MONTH` 가 빈 클럽 기수(V80 이 비워 둔 기수 — 시작일이 없거나 같은 클럽 · 같은 달 기수가 둘)는 고르지 않는다. 그 달에 다른 기수가 없으면 404 다.
+  시작일이 없는 기수는 이전에도 회차를 고르지 못해 `noMeeting[]` 이었다 (아래 「클럽 기수」)
+
+| 경계 (클럽, 1월 · 2월 기수가 있음) | 찍히는 기수 |
+|---|---|
+| 1월 31일 23:59 KST | 1월 기수 |
+| 2월 1일 00:00 KST | 2월 기수 |
+| 2월 1일, 2월 기수를 아직 만들지 않음 | 없음 — 404 |
 
 ## 봇은 회차를 모른다 — 백엔드가 정한다
 
@@ -156,7 +177,7 @@ cross-group 출석을 만들지 않고, 자기 반이 모이는 중이 아니면
 
 ## 새 테이블 — STUDY_DISCORD_LINK (이슈 134)
 
-봇이 아는 식별자는 `discordStudyId`(카테고리) 뿐이다. 그걸 `STUDY.ID` 로 바꿀 자리가 필요하다.
+봇이 아는 식별자는 `discordStudyId`(카테고리) 뿐이다. 그걸 `STUDY.ID` 로 바꿀 자리가 필요하다 (V81 부터는 `STUDY_PROGRAM.ID` 로 바꾼다 — 위 「기수 고르기」).
 
 ```sql
 CREATE TABLE STUDY_DISCORD_LINK (
@@ -174,7 +195,8 @@ CREATE TABLE STUDY_DISCORD_LINK (
 
 - snowflake 는 봇 계약대로 **문자열**이다 (`^[0-9]{17,20}$`). `BIGINT` 로 받으면 JS 정밀도에서
   깨진다.
-- 스터디 하나에 디스코드 카테고리 하나. 양쪽 다 `UNIQUE` 다.
+- 위 DDL(V21)은 스터디 하나에 디스코드 카테고리 하나였다. 양쪽 다 `UNIQUE` 다. **V81 에서 `STUDY_ID` 를 `PROGRAM_ID` 로 옮겨 지금은 프로그램 하나에
+  카테고리 하나다** — 지금 구조는 [STUDY_DISCORD_LINK](../../docs/erd/STUDY_DISCORD_LINK.md) 가 정본이다.
 - `create-study` 응답의 `discordStudyId` · `discordRoleId` 쌍을 그대로 저장한다.
 - **채널 목록(`discordChannelId`/`Name`/`Type`)은 저장하지 않는다.**
   [get-study-channels](../../docs/discord-development-guide/api/get-study-channels.md) 로
@@ -272,7 +294,7 @@ CREATE TABLE STUDY_DISCORD_LINK (
 | 400 | `INVALID_INPUT` | 배열이 비었거나 snowflake 형식 위반 |
 | 401 | `UNAUTHORIZED` | `X-API-Key` 없음·불일치 |
 | 403 | `FORBIDDEN` | 호출자가 그 반의 반장이 아님 |
-| 404 | `NOT_FOUND` | `discordStudyId` 에 연결된 스터디 없음 |
+| 404 | `NOT_FOUND` | `discordStudyId` 에 연결된 프로그램 없음, 또는 클럽에 그날이 속한 달의 기수가 없음 (「기수 고르기」) |
 
 ## 테스트
 
@@ -282,6 +304,8 @@ CREATE TABLE STUDY_DISCORD_LINK (
 - 단위(`DiscordAttendanceServiceTest`): 회차 선택 경계 — 진행 중 우선, ±2h 안/밖, 종료된 회차만,
   후보 2건, 분반 2개, 403 일 때 회차를 시작시키지 않는지, 하차한 전 반장 403
 - 단위: `LATE`·`EXCUSED` 를 덮어쓰지 않고 `ABSENT` 만 올리는지, 미연동 유저가 `unmatched` 인지
+- 단위: 클럽 두 기수 — 말일 23:59 KST 는 이번 달 기수, 1일 0시 KST 는 다음 달 기수, 그 달 기수가 없으면 404 (시계를 고정한다)
+- 통합: 클럽의 연결을 만든 지난 기수가 아니라 오늘이 속한 달의 기수에 찍히는지, 그 달 기수가 없으면 404 인지
 - **봇 없이 전부 돌아간다.** 마이그레이션은 빈 MySQL 8 + `ddl-auto=validate` 부팅으로 따로 확인했다
   (`backend-migration-check` 와 같은 절차)
 
@@ -290,6 +314,10 @@ CREATE TABLE STUDY_DISCORD_LINK (
 해당 없음 — 디스코드 일괄 출석은 봇 → 서버 수신이라 분석 이벤트가 없다.
 
 ## 미확정
+
+- **클럽에 그날이 속한 달의 기수가 없을 때** (기획 확인 필요, 2026-12-16) — 지금은 404 로 아무 기수에도 찍지 않는다(「기수 고르기」).
+  봇은 404 를 「아직 백오피스에 연결되지 않았습니다」로 옮기므로, 이 경우 반장이 보는 안내가 실제 이유(이번 달 기수 없음)와 다르다. 봇 문구는 이번 변경에서 건드리지 않았다
+- **그 달 기수가 미공개(`DRAFT`)일 때** (기획 확인 필요) — 상태는 보지 않고 찍는다. 다음 달 기수를 만들고 공개하지 않은 채 1일이 되면, 이어서 참여한 사람의 출석이 미공개 기수에 쌓인다
 
 - ~~**`STUDY_DISCORD_LINK` 행을 누가 만드는가.**~~ 해소됐다 — 스터디 등록이 봇의
   `create-study` 를 부르고 응답을 저장한다 (#145). 봇이 실패해도 스터디 등록은 되고, 연결은
@@ -318,7 +346,7 @@ CREATE TABLE STUDY_DISCORD_LINK (
 | `create-study` 가 만드는 `로비-{스터디}` 도 막힌다 | 판단 기준이 스터디 소속이 아니라 채널 종류다 |
 | **봇 계정은 `discordUserIds` 에 넣지 않는다** | 공부방에 앉아 있는 봇이 `unmatched` 로 돌아와 "계정 미연동 N명" 을 오염시킨다. 사람은 백엔드가 `notParticipant` 로 걸러 주지만 봇은 봇이 걸러야 한다 |
 | **결과는 멘션이 아니라 닉네임으로 적는다** | `unmatched`·`notParticipant`·`noMeeting` 은 문제를 알리는 목록이지 호출하는 게 아니다. `AllowedMentions.none()` 으로 한 번 더 막는다 |
-| **404 는 "아직 백오피스에 연결되지 않았습니다" 로 옮긴다** | 봇이 보내는 카테고리 ID 는 디스코드가 준 값이라 형식이 틀릴 수 없다. 그래서 404 는 사실상 `STUDY_DISCORD_LINK` 에 행이 없다는 뜻 하나뿐이다 |
+| **404 는 "아직 백오피스에 연결되지 않았습니다" 로 옮긴다** | 봇이 보내는 카테고리 ID 는 디스코드가 준 값이라 형식이 틀릴 수 없다. 그래서 404 는 사실상 `STUDY_DISCORD_LINK` 에 행이 없다는 뜻 하나뿐이었다. 2026-12-16 부터는 클럽에 그날이 속한 달의 기수가 없을 때도 404 다 (위 「미확정」) |
 
 `discordStudyId` 는 커맨드를 받은 음성 채널의 `category_id` 라 추가 조회가 없다.
 

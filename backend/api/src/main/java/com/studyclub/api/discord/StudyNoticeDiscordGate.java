@@ -34,7 +34,7 @@ public class StudyNoticeDiscordGate {
         if (!discordBotClient.isConfigured()) {
             return Optional.of(DiscordSkipReason.BOT_NOT_CONFIGURED);
         }
-        if (!studyDiscordLinkRepository.existsByStudyId(studyId)) {
+        if (!studyDiscordLinkRepository.existsForStudy(studyId)) {
             return Optional.of(DiscordSkipReason.NO_DISCORD_CHANNEL);
         }
         // 연동하지 않은 사람은 시스템 ID(봇 ID)로 대신 보낸다. 봇 ID 도 없을 때만 보낼 길이 없다

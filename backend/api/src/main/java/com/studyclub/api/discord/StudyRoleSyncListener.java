@@ -31,7 +31,9 @@ import org.springframework.util.StringUtils;
  * DSC-08)·참여 중단({@code study_participant.withdrawn}, DSC-09)이 커밋되면 디스코드 role 을 명부에 맞춘다.
  *
  * <ul>
- *   <li>스터디 role — 명부에 있으면(ACTIVE) 붙이고, 없으면 뗀다 (DSC-07 · DSC-09)
+ *   <li>스터디 role — 기수가 속한 프로그램의 연결로 맞춘다. 그 프로그램의 어느 기수에든 명부에 있으면(ACTIVE) 붙이고, 어느 기수에도 없으면 뗀다
+ *       (DSC-07 · DSC-09). 클럽은 다음 달 기수도 같은 카테고리·역할을 쓰므로, 다음 기수에서만 빠진 사람은 이번 기수에 참여 중이라 role 이 남는다.
+ *       참여 완료(COMPLETED)는 회수 신호가 아니다 — 끝난 기수의 role 은 캡틴이 손으로 뗀다
  *   <li>navigator role — 진행 중 스터디(OPEN·ONGOING) 어디서든 활성 LEADER 면 붙이고, 아니면 뗀다 (DSC-08 · DSC-09). 길드에
  *       하나라 스터디 A 에서 LEADER 가 아니어도 B 에서 LEADER 면 role 을 유지한다
  * </ul>
@@ -40,8 +42,8 @@ import org.springframework.util.StringUtils;
  * role 창구가 멱등이라 같은 신호가 두 번 와도 안전하다. 신호 순서는 뒤바뀔 수 있으므로({@code joined} 직후 {@code withdrawn}) 이벤트가 아니라
  * 명부의 지금 상태를 따른다.
  *
- * <p>같은 스터디·계정은 {@link #roleLock} 으로 줄 세운다. 잠금 안에서 최신 명부를 읽고 봇을 부르므로, 커밋마다 구독자가 하나씩 뒤따르는 한 마지막 구독자가
- * 최신 상태를 반영한다.
+ * <p>같은 프로그램·계정은 {@link #roleLock} 으로 줄 세운다 — role 이 프로그램 단위라 기수가 달라도 같은 role 을 바꾼다. 잠금 안에서 최신 명부를
+ * 읽고 봇을 부르므로, 커밋마다 구독자가 하나씩 뒤따르는 한 마지막 구독자가 최신 상태를 반영한다.
  */
 @Component
 public class StudyRoleSyncListener {
@@ -110,8 +112,14 @@ public class StudyRoleSyncListener {
             return;
         }
         try {
-            synchronized (roleLock(studyId, accountId)) {
-                syncStudyRole(eventName, meta, studyId, accountId, discordIdAtWithdrawal);
+            Optional<StudyDiscordLink> link = studyDiscordLinkRepository.findForStudy(studyId);
+            if (link.isEmpty()) {
+                log.info("{} {}: 스터디 {} 는 디스코드 연결 없음", eventName, meta.eventId(), studyId);
+                return;
+            }
+            synchronized (roleLock(link.get().getProgramId(), accountId)) {
+                syncStudyRole(
+                        eventName, meta, link.get(), studyId, accountId, discordIdAtWithdrawal);
             }
         } catch (BusinessException e) {
             log.warn(
@@ -136,17 +144,14 @@ public class StudyRoleSyncListener {
     private void syncStudyRole(
             String eventName,
             EventMeta meta,
+            StudyDiscordLink link,
             Long studyId,
             Long accountId,
             String discordIdAtWithdrawal) {
-        Optional<StudyDiscordLink> link = studyDiscordLinkRepository.findByStudyId(studyId);
-        if (link.isEmpty()) {
-            log.info("{} {}: 스터디 {} 는 디스코드 연결 없음", eventName, meta.eventId(), studyId);
-            return;
-        }
+        Long programId = link.getProgramId();
         boolean holds =
-                studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                        studyId, accountId, HOLDS_ROLE);
+                studyParticipantRepository.existsByProgramIdAndAccountIdAndStatusIn(
+                        programId, accountId, HOLDS_ROLE);
         // 뗄 때는 중단 시점의 ID 가 먼저다 — 그사이 연결을 해제했으면 지금 계정에는 ID 가 없다
         Optional<String> discordUserId =
                 Optional.ofNullable(holds ? null : discordIdAtWithdrawal)
@@ -161,9 +166,9 @@ public class StudyRoleSyncListener {
             log.info("{} {}: 계정 {} 은 디스코드 미연동", eventName, meta.eventId(), accountId);
             return;
         }
-        if (!holds && heldByAnotherAccount(discordUserId.get(), accountId, studyId)) {
+        if (!holds && heldByAnotherAccount(discordUserId.get(), accountId, programId)) {
             log.info(
-                    "{} {}: 스터디 {} 계정 {} 의 디스코드 ID 는 이 스터디에 참여 중인 다른 계정으로 옮겨 가 role 을 둔다",
+                    "{} {}: 스터디 {} 계정 {} 의 디스코드 ID 는 같은 프로그램에 참여 중인 다른 계정으로 옮겨 가 role 을 둔다",
                     eventName,
                     meta.eventId(),
                     studyId,
@@ -172,8 +177,8 @@ public class StudyRoleSyncListener {
         }
 
         String requesterId = discordBotClient.systemUserId();
-        String roleId = link.get().getDiscordRoleId();
-        String discordStudyId = link.get().getDiscordStudyId();
+        String roleId = link.getDiscordRoleId();
+        String discordStudyId = link.getDiscordStudyId();
         List<String> users = List.of(discordUserId.get());
         DiscordBotClient.RoleChangeResult result =
                 holds
@@ -284,15 +289,15 @@ public class StudyRoleSyncListener {
         log.info("{} {}: 계정 {} navigator role {}", eventName, meta.eventId(), accountId, action);
     }
 
-    // 연결 해제 뒤 같은 디스코드 ID 를 다른 계정이 연동해 이 스터디에 들어왔으면, 옛 계정의 중단으로 그 role 을 떼지 않는다
-    private boolean heldByAnotherAccount(String discordUserId, Long accountId, Long studyId) {
+    // 연결 해제 뒤 같은 디스코드 ID 를 다른 계정이 연동해 같은 프로그램에 들어왔으면, 옛 계정의 중단으로 그 role 을 떼지 않는다
+    private boolean heldByAnotherAccount(String discordUserId, Long accountId, Long programId) {
         return accountRepository
                 .findByDiscordId(discordUserId)
                 .filter(owner -> !owner.getId().equals(accountId))
                 .filter(
                         owner ->
-                                studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                                        studyId, owner.getId(), HOLDS_ROLE))
+                                studyParticipantRepository.existsByProgramIdAndAccountIdAndStatusIn(
+                                        programId, owner.getId(), HOLDS_ROLE))
                 .isPresent();
     }
 
@@ -308,8 +313,8 @@ public class StudyRoleSyncListener {
                 .isPresent();
     }
 
-    /** 같은 스터디·계정의 스터디 role 을 바꾸는 구독자가 잡는 잠금. */
-    static Object roleLock(Long studyId, Long accountId) {
-        return ROLE_LOCKS[Math.floorMod(Objects.hash(studyId, accountId), ROLE_LOCKS.length)];
+    /** 같은 프로그램·계정의 스터디 role 을 바꾸는 구독자가 잡는 잠금. navigator role 은 프로그램 자리에 null 을 넣는다. */
+    static Object roleLock(Long programId, Long accountId) {
+        return ROLE_LOCKS[Math.floorMod(Objects.hash(programId, accountId), ROLE_LOCKS.length)];
     }
 }
