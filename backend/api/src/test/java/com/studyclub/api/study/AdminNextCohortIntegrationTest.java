@@ -318,11 +318,18 @@ class AdminNextCohortIntegrationTest {
                         authenticated(
                                 ADMIN_ID,
                                 Map.of(
-                                        "studyProgramId", programIdOf(studyId),
-                                        "title", "등록 달 둘",
-                                        "oneLineSummary", "소개",
-                                        "category", "DATA",
-                                        "startAt", month.atDay(20).toString())),
+                                        "studyProgramId",
+                                        programIdOf(studyId),
+                                        "title",
+                                        "등록 달 둘",
+                                        "recruitDeadline",
+                                        Instant.now().plusSeconds(86_400).toString(),
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA",
+                                        "startAt",
+                                        month.atDay(20).toString())),
                         Map.class);
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(cohortCount(studyId)).isEqualTo(1L);
@@ -372,6 +379,7 @@ class AdminNextCohortIntegrationTest {
                                 "oneLineSummary", "소개",
                                 "category", "DATA",
                                 "studyKind", "CLUB",
+                                "startAt", YearMonth.now(KST).atDay(1).toString(),
                                 "driveUrl", "https://drive.example.test/club"));
         jdbcTemplate.update(
                 "UPDATE STUDY SET APPLICATION_FORM = CAST(? AS JSON) WHERE ID = ?", FORM, studyId);
@@ -422,7 +430,10 @@ class AdminNextCohortIntegrationTest {
                 defaultGroupOf(studyId));
     }
 
-    private Long createClub(Map<String, Object> body) {
+    private Long createClub(Map<String, Object> given) {
+        // 모집 마감일은 필수다 — 안 준 테스트는 내일로 채운다
+        Map<String, Object> body = new java.util.HashMap<>(given);
+        body.putIfAbsent("recruitDeadline", Instant.now().plusSeconds(86_400).toString());
         var response =
                 rest.exchange(
                         "/api/admin/studies?displayTimeZone=Asia/Seoul",

@@ -273,10 +273,18 @@ class StudyDiscordLinkIntegrationTest {
                         authenticated(
                                 ADMIN_ID,
                                 Map.of(
-                                        "title", title,
-                                        "oneLineSummary", "한 줄 소개",
-                                        "category", "ALGORITHM",
-                                        "studyKind", "CLUB")),
+                                        "title",
+                                        title,
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                                        "oneLineSummary",
+                                        "한 줄 소개",
+                                        "category",
+                                        "ALGORITHM",
+                                        "studyKind",
+                                        "CLUB",
+                                        "startAt",
+                                        "2099-01-01")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

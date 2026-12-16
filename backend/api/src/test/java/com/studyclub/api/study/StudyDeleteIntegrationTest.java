@@ -146,10 +146,18 @@ class StudyDeleteIntegrationTest {
     private Long createStudy(String title, String oneLineSummary, String category) {
         return createStudy(
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", oneLineSummary,
-                        "category", category,
-                        "studyKind", "CLUB"));
+                        "title",
+                        title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        oneLineSummary,
+                        "category",
+                        category,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01"));
     }
 
     private Long createStudy(Map<String, Object> body) {

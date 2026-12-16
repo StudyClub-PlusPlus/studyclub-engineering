@@ -58,7 +58,7 @@ export type Study = {
 export const RECRUITMENT_STATUS_LABEL: Record<RecruitmentStatus, L10n> = {
   open: { ko: '모집 중', en: 'Open' },
   monthly: { ko: '매달 모집', en: 'Monthly' },
-  always: { ko: '상시 모집', en: 'Always open' },
+  always: { ko: '모집 중', en: 'Open' },
   closed: { ko: '모집 마감', en: 'Closed' },
 };
 

@@ -22,6 +22,13 @@
    - §9 에 없는 부품이면 **같은 PR 에서 §9 에 스펙을 추가**한다 (9-8 표 한 줄 또는 새 절). 필요한 토큰이 없으면 `tokens.css` 와 §2~§7 에 먼저 추가한다 — 문서에 없는 값을 부품에서 지어내지 않는다
 4. **검사** — 레포 루트에서 `node scripts/check-component-drift.mjs`. 스토리가 없거나 `/components` 카탈로그에 안 보이는 ui 부품이 하나라도 있으면, 또는 날 HTML 폼 요소·날 `<button>`·같은 이름 사본·토큰 우회가 기준선보다 늘면 실패한다 (PR 의 `design-drift` CI 도 같은 검사)
 
+## 화면 문구 — 짧은 라벨, 설명은 「?」 안에
+
+- 화면(core-front · back-office-front · playground)에는 **직관적인 짧은 제목·라벨**을 쓴다. 문장형 안내를 늘 펼쳐 두지 않는다
+- 설명이 없어도 되면 넣지 않는다. **반드시 필요하면 툴팁**(`Input`·`Select`·`Textarea`·`DatePicker` 의 `help`, 그 밖에는 `HelpPopover`)에 넣는다
+- 칸 아래 `helper` 는 오류·진행 상태·막힌 이유처럼 지금 알아야 하는 것에만 쓴다. 화면 작업을 마치기 전에 새로 넣은 문장을 훑는다
+- 단어·말끝은 [`POL-0011 UX 라이팅`](01-planning/_registry/policies/POL-0011-ux-writing.md)
+
 ## 그로스 계측 — 기능을 만들 때 퍼널까지 본다
 
 - 이 레포의 트래킹 플랜(이벤트 목록의 정본): `specs/analytics/spec.md`

@@ -9,7 +9,11 @@ import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyCategory;
+import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyKind;
+import com.studyclub.domain.study.StudyMeeting;
+import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRecruitment;
@@ -37,7 +41,7 @@ import org.springframework.http.HttpStatus;
  *   <li>데일리 리트코드: ALGORITHM · 모집 중 · 마감 2일 후(종료 임박) · 모집 한국 + LA · 참여 2
  *   <li>Spring 딥다이브: SOFTWARE · 진행 중 · 모집 토론토 · 참여 5
  *   <li>지난 알고리즘: ALGORITHM · 종료 · 모집 전 지역(all)
- *   <li>북클럽: BOOK_CLUB · 모집 중 · 상시 모집(마감 없음) · 소개에 "독서" · 모집 미정(unset)
+ *   <li>북클럽: BOOK_CLUB · 모집 중 · 마감 없는 옛 데이터 · 소개에 "독서" · 모집 미정(unset)
  *   <li>준비 중 스터디: DRAFT — 목록 제외 · 모집 런던 (필터 후보에도 없어야 한다)
  *   <li>영어 회화 3기 · 4기: 같은 프로그램. 3기 모집 한국, 4기 미정
  * </ul>
@@ -51,6 +55,8 @@ class StudyListIntegrationTest {
     @Autowired StudyRepository studyRepo;
     @Autowired StudyRecruitmentRepository recruitmentRepo;
     @Autowired StudyParticipantRepository participantRepo;
+    @Autowired StudyGroupRepository groupRepo;
+    @Autowired StudyMeetingRepository meetingRepo;
 
     private final AtomicLong accountSeq = new AtomicLong(1);
 
@@ -351,7 +357,7 @@ class StudyListIntegrationTest {
                 .containsEntry("studyKind", "STUDY")
                 .containsEntry("phase", "CLOSED")
                 .containsEntry("recruitmentTimeZones", Map.of("mode", "all", "zones", List.of()))
-                .containsEntry("recruitmentTimeZoneLabel", "모든 시간대에서 모집")
+                .containsEntry("recruitmentTimeZoneLabel", "동시")
                 .containsEntry("canApply", false)
                 .containsKeys(
                         "thumbnailUrl",
@@ -380,6 +386,23 @@ class StudyListIntegrationTest {
                 .containsEntry("phase", "UPCOMING")
                 .containsEntry("recruitStatus", "RECRUIT_CLOSED")
                 .containsEntry("canApply", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 킥오프가 있으면 일시를 내려주고, 없으면 null")
+    @SuppressWarnings("unchecked")
+    void kickoff() {
+        Instant at = Instant.parse("2027-01-04T11:00:00Z");
+        var study = studyRepo.findAll().stream().filter(s -> s.getTitle().equals("데일리 리트코드"));
+        var group =
+                groupRepo.save(StudyGroup.createKickoff(study.findFirst().orElseThrow().getId()));
+        meetingRepo.save(StudyMeeting.schedule(group.getId(), at, StudyGroup.KICKOFF_GROUP_NAME));
+
+        var leetcode = items(get("?keyword=리트코드")).getFirst();
+        assertThat(leetcode).containsEntry("kickoffAt", at.toString());
+        assertThat((Map<String, Object>) leetcode.get("kickoffAtFormatted"))
+                .containsEntry("localDate", "2027-01-04");
+        assertThat(items(get("?keyword=북클럽")).getFirst()).containsEntry("kickoffAt", null);
     }
 
     @Test

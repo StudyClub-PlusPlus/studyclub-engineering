@@ -20,6 +20,7 @@ export const apiStudySchema = z.object({
   startAt: z.union([z.string(), z.null()]),
   endAt: z.union([z.string(), z.null()]),
   closingSoon: z.boolean(),
+  kickoffAtFormatted: formattedInstantSchema.nullish(),
 });
 
 export const apiStudyDetailSchema = z.object({

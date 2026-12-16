@@ -57,6 +57,20 @@ export function studyStartValue(study: Study, locale: Locale): string {
   return study.startLocalDate ?? seoulDate(study.startAt) ?? t({ ko: '미정', en: 'TBD' }, locale);
 }
 
+/**
+ * 카드의 날짜 줄 — 신청을 받는 시작 전 스터디는 「킥오프 · 시작」, 그 밖에는 「시작」.
+ * 정해지지 않은 날짜는 적지 않는다. 둘 다 없으면 줄 자체가 없다.
+ */
+export function studyDateLine(study: Study, locale: Locale, now: Date = new Date()): string | undefined {
+  const recruiting = study.status === 'recruiting' && recruitState(study, now) === 'apply';
+  const start = study.startLocalDate ?? seoulDate(study.startAt);
+  const parts = [
+    ...(recruiting && study.kickoffLocalDate ? [[t({ ko: '킥오프', en: 'Kickoff' }, locale), study.kickoffLocalDate]] : []),
+    ...(start ? [[t({ ko: '시작', en: 'Starts' }, locale), start]] : []),
+  ].map(([label, date]) => `${label} ${date!.replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1/$2')}`);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
 export function studyTimezoneLabel(study: Study, locale: Locale): string {
   return (locale === 'ko' && study.recruitmentTimeZoneLabel) || recruitmentZoneLabel(study, locale);
 }
@@ -71,17 +85,21 @@ export function recruitBadge(
   locale: Locale,
   now: Date = new Date(),
 ): { label: string; dotClass: string } {
+  if (study.status === 'closed') {
+    return { label: t({ ko: '종료', en: 'Ended' }, locale), dotClass: 'bg-closed-dot' };
+  }
   if (study.status === 'ongoing') {
     return recruitState(study, now) === 'apply'
       ? { label: t({ ko: '진행중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
       : { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
   }
-  if (recruitState(study, now) === 'closed') {
-    return { label: t({ ko: '모집 마감', en: 'Closed' }, locale), dotClass: 'bg-closed-dot' };
+  // 시작 전인데 모집이 닫힌 스터디는 「시작 예정」 탭에 선다 — 배지도 탭과 같은 말을 쓴다
+  if (study.status === 'upcoming' || recruitState(study, now) === 'closed') {
+    return { label: t({ ko: '시작 예정', en: 'Upcoming' }, locale), dotClass: 'bg-closed-dot' };
   }
   const deadline = toISODate(study.recruitment?.deadline);
   if (!deadline) {
-    return { label: t({ ko: '상시 모집', en: 'Always open' }, locale), dotClass: 'bg-recruiting-dot' };
+    return { label: t({ ko: '모집중', en: 'Open' }, locale), dotClass: 'bg-recruiting-dot' };
   }
   const localDate = (at: Date) => study.displayTimeZone ? new Intl.DateTimeFormat('en-CA', {
     timeZone: formattingZone(study.displayTimeZone, at), year:'numeric', month:'2-digit', day:'2-digit',

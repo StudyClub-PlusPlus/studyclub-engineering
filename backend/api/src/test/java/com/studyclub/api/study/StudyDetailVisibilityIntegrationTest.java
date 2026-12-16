@@ -206,12 +206,16 @@ class StudyDetailVisibilityIntegrationTest {
                 Map.of(
                         "title",
                         title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
                         "oneLineSummary",
                         "소개",
                         "category",
                         "DATA",
                         "studyKind",
-                        "CLUB");
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);

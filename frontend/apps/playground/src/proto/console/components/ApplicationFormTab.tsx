@@ -82,11 +82,14 @@ export function ApplicationFormTab({
   study,
   club,
   onSave,
+  onRegistered,
 }: {
   study: Study;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스. 값은 클럽 설정의 명단 질문 제목 */
   club?: { rosterLabel?: string };
   onSave?: (patch: Partial<Study>) => void;
+  /** 질문이 없던 폼에 처음으로 질문이 저장됐다. */
+  onRegistered?: () => void;
 }) {
   const [questions, setQuestions] = useState<ApplicationQuestion[]>(() => extrasOf(study, club?.rosterLabel));
   const [formTitle, setFormTitle] = useState(() => study.applicationFormTitle ?? tx(study.title));
@@ -210,11 +213,13 @@ export function ApplicationFormTab({
     // TODO(api): PUT /api/admin/studies/{studyId}/application-form
     await new Promise((r) => setTimeout(r, 400));
     const next = reassignIdsOnAnswerShapeChange(savedQuestions.current, questions);
+    const first = savedQuestions.current.length === 0;
     savedQuestions.current = next;
     setQuestions(next);
     onSave?.({ applicationForm: [DISCORD_QUESTION, ...next], applicationFormTitle: formTitle, applicationFormDescription: formDescription });
     setSaving(false);
     setSaved(true);
+    if (first && next.length > 0) onRegistered?.();
   }
 
   return (

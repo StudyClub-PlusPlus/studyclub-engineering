@@ -38,6 +38,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @AutoConfigureTestRestTemplate
 class StudyCreateIntegrationTest {
 
+    private static final String CLUB_START = "2099-01-01";
+
     private static final Long ADMIN_ID = 8001L;
 
     @Autowired TestRestTemplate rest;
@@ -64,6 +66,8 @@ class StudyCreateIntegrationTest {
                         Map.of(
                                 "title",
                                 "종료 시각 경과",
+                                "recruitDeadline",
+                                java.time.Instant.now().plusSeconds(86_400).toString(),
                                 "oneLineSummary",
                                 "소개",
                                 "category",
@@ -71,6 +75,9 @@ class StudyCreateIntegrationTest {
                                 "studyKind",
                                 kind));
         body.put("kickoffAt", kickoff());
+        if ("CLUB".equals(kind)) {
+            body.put("startAt", CLUB_START);
+        }
         var created =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         var path = created.getHeaders().getLocation().getPath();
@@ -107,7 +114,15 @@ class StudyCreateIntegrationTest {
     void rejectsUnreadableStoredQuestionsWithoutLeavingNewStudy() {
         var body =
                 new HashMap<String, Object>(
-                        Map.of("title", "원본", "oneLineSummary", "소개", "category", "DATA"));
+                        Map.of(
+                                "title",
+                                "원본",
+                                "recruitDeadline",
+                                java.time.Instant.now().plusSeconds(86_400).toString(),
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA"));
         body.put("kickoffAt", kickoff());
         var created =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -131,7 +146,16 @@ class StudyCreateIntegrationTest {
     @Test
     void preservesLegacyArrayQuestionOrderAndDefinitions() {
         Map<String, Object> body =
-                new HashMap<>(Map.of("title", "배열 원본", "oneLineSummary", "소개", "category", "DATA"));
+                new HashMap<>(
+                        Map.of(
+                                "title",
+                                "배열 원본",
+                                "recruitDeadline",
+                                java.time.Instant.now().plusSeconds(86_400).toString(),
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA"));
         body.put("kickoffAt", kickoff());
         var source =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -176,6 +200,8 @@ class StudyCreateIntegrationTest {
                                 Map.of(
                                         "title",
                                         "종료 원본",
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
                                         "oneLineSummary",
                                         "소개",
                                         "category",
@@ -198,6 +224,8 @@ class StudyCreateIntegrationTest {
                         Map.of(
                                 "title",
                                 "종료 원본",
+                                "recruitDeadline",
+                                java.time.Instant.now().plusSeconds(86_400).toString(),
                                 "oneLineSummary",
                                 "새 소개",
                                 "category",
@@ -224,7 +252,7 @@ class StudyCreateIntegrationTest {
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         body.put("endAt", endAt.toString());
 
-        body.put("startAt", deadline.toString());
+        body.put("startAt", deadline.plusDays(3).toString());
         // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
         var noKickoff =
                 rest.postForEntity(
@@ -285,14 +313,45 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 킥오프가 진행 시작일보다 늦으면 등록 · 수정 모두 400")
+    void rejectsKickoffAfterStart() {
+        Map<String, Object> body = new HashMap<>(body("킥오프 순서"));
+        body.put("studyKind", "STUDY");
+        body.put("startAt", "2030-03-10");
+        body.put("kickoffAt", "2030-03-11T03:00:00Z");
+        var late = createForError(body);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(late.getBody().toString()).contains("kickoffAt");
+
+        body.put("kickoffAt", "2030-03-10T03:00:00Z");
+        long studyId = createdStudyId(body);
+
+        var earlierStart = patchStudy(studyId, Map.of("startAt", "2030-03-09"));
+        assertThat(earlierStart.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(earlierStart.getBody()).contains("startAt");
+        var laterKickoff = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
+        assertThat(laterKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(laterKickoff.getBody()).contains("kickoffAt");
+        assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
+    }
+
+    @Test
     @DisplayName("성공 - ADMIN 이 필수 항목만 채우면 201 + STUDY·STUDY_RECRUITMENT·기본반 행이 생성된다")
     void adminCreatesStudy() {
         Map<String, Object> body =
                 Map.of(
-                        "title", "AI 논문 스터디",
-                        "oneLineSummary", "AI 논문을 함께 읽고 토론합니다.",
-                        "category", "AI_ML",
-                        "studyKind", "CLUB");
+                        "title",
+                        "AI 논문 스터디",
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        "AI 논문을 함께 읽고 토론합니다.",
+                        "category",
+                        "AI_ML",
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -311,7 +370,7 @@ class StudyCreateIntegrationTest {
 
         var recruitment = recruitmentRepository.findFirstByStudyIdOrderByIdDesc(studyId);
         assertThat(recruitment).isPresent();
-        assertThat(recruitment.get().getRecruitDeadlineAt()).isNull();
+        assertThat(recruitment.get().getRecruitDeadlineAt()).isNotNull();
         // 모집 시작 시각은 공개할 때 채운다 — 등록 직후엔 비어 있다
         assertThat(recruitment.get().getStartAt()).isNull();
 
@@ -334,12 +393,16 @@ class StudyCreateIntegrationTest {
                                 Map.of(
                                         "title",
                                         "폼 먼저",
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
                                         "oneLineSummary",
                                         "소개",
                                         "category",
                                         "DATA",
                                         "studyKind",
-                                        "CLUB")),
+                                        "CLUB",
+                                        "startAt",
+                                        CLUB_START)),
                         Void.class);
         String path = created.getHeaders().getLocation().getPath();
 
@@ -374,11 +437,18 @@ class StudyCreateIntegrationTest {
         String futureDeadline = Instant.now().plusSeconds(86400).toString();
         Map<String, Object> body =
                 Map.of(
-                        "title", "백엔드 스터디",
-                        "oneLineSummary", "백엔드 심화 학습",
-                        "category", "SOFTWARE",
-                        "recruitDeadline", futureDeadline,
-                        "studyKind", "CLUB");
+                        "title",
+                        "백엔드 스터디",
+                        "oneLineSummary",
+                        "백엔드 심화 학습",
+                        "category",
+                        "SOFTWARE",
+                        "recruitDeadline",
+                        futureDeadline,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -392,26 +462,22 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - recruitDeadline 없으면 STUDY_RECRUITMENT 행의 deadline 이 null 이다 (상시 모집)")
-    void adminCreatesStudyWithoutDeadline() {
-        Map<String, Object> body =
-                Map.of(
-                        "title", "오픈 스터디",
-                        "oneLineSummary", "상시 모집 스터디",
-                        "category", "ALGORITHM",
-                        "studyKind", "CLUB");
+    @DisplayName("실패 - recruitDeadline 이 없으면 400 — 상시 모집은 없다")
+    void rejectsCreationWithoutDeadline() {
+        long before = studyRepository.count();
 
         var response =
-                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+                createForError(
+                        Map.of(
+                                "title", "오픈 스터디",
+                                "oneLineSummary", "마감 없는 스터디",
+                                "category", "ALGORITHM",
+                                "studyKind", "CLUB",
+                                "startAt", CLUB_START));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        String path = response.getHeaders().getLocation().getPath();
-        Long studyId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-        var recruitment = recruitmentRepository.findFirstByStudyIdOrderByIdDesc(studyId);
-        assertThat(recruitment).isPresent();
-        assertThat(recruitment.get().getRecruitDeadlineAt()).isNull();
-        // 모집 시작 시각은 공개할 때 채운다 — 등록 직후엔 비어 있다
-        assertThat(recruitment.get().getStartAt()).isNull();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().toString()).contains("recruitDeadline");
+        assertThat(studyRepository.count()).isEqualTo(before);
     }
 
     @Test
@@ -420,10 +486,18 @@ class StudyCreateIntegrationTest {
         StudyProgram program = saveProgram("클럽 시리즈", StudyKind.CLUB);
         Map<String, Object> body =
                 Map.of(
-                        "studyProgramId", program.getId(),
-                        "title", "클럽 3기",
-                        "oneLineSummary", "3기 모집",
-                        "category", "SOFTWARE");
+                        "studyProgramId",
+                        program.getId(),
+                        "title",
+                        "클럽 3기",
+                        "recruitDeadline",
+                        Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        "3기 모집",
+                        "category",
+                        "SOFTWARE",
+                        "startAt",
+                        CLUB_START);
 
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
@@ -508,17 +582,34 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 시작일이 없는 클럽 기수는 회차를 만들지 않는다")
-    void clubCohortWithoutPeriodCreatesNoMeetings() {
-        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "기간 없는 클럽"));
+    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다 (새 프로그램 · 기존 클럽의 새 기수)")
+    void clubRequiresStartAt() {
+        Map<String, Object> newProgram = new HashMap<>(body("시작일 없는 클럽"));
+        newProgram.put("studyKind", "CLUB");
+        Map<String, Object> nextCohort = new HashMap<>(body("시작일 없는 기수"));
+        nextCohort.put("studyProgramId", saveProgram("클럽", StudyKind.CLUB).getId());
 
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                "SELECT COUNT(*) FROM STUDY_MEETING m JOIN STUDY_GROUP g ON g.ID ="
-                                        + " m.STUDY_GROUP_ID WHERE g.STUDY_ID = ?",
-                                Integer.class,
-                                studyId))
-                .isZero();
+        for (Map<String, Object> body : List.of(newProgram, nextCohort)) {
+            var response = createForError(body);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
+        }
+    }
+
+    @Test
+    @DisplayName("실패 - 클럽 기수의 시작일은 비울 수 없다 (400) · 회차는 그대로")
+    void clubStartCannotBeCleared() {
+        Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "비울 수 없는 클럽"));
+        List<Long> before = clubMeetingIds(studyId);
+        Map<String, Object> clear = new HashMap<>();
+        clear.put("startAt", null);
+
+        var response = patchStudy(studyId, clear);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).contains("startAt");
+        assertThat(clubMeetingIds(studyId)).isEqualTo(before);
     }
 
     @Test
@@ -571,9 +662,15 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 시작일 없이 등록한 클럽 기수에 시작일을 넣으면 그 달 회차를 만든다")
+    @DisplayName("성공 - 시작일이 비어 있는 옛 클럽 기수에 시작일을 넣으면 그 달 회차를 만든다")
     void clubFirstStartCreatesMeetings() {
         Long studyId = createdStudyId(bodyWith("studyKind", "CLUB", "나중에 시작일"));
+        // 시작일이 필수가 아니던 때 등록한 기수
+        jdbcTemplate.update(
+                "DELETE FROM STUDY_MEETING WHERE STUDY_GROUP_ID IN"
+                        + " (SELECT ID FROM STUDY_GROUP WHERE STUDY_ID = ?)",
+                studyId);
+        jdbcTemplate.update("UPDATE STUDY SET START_AT = NULL WHERE ID = ?", studyId);
 
         var response = patchStudy(studyId, Map.of("startAt", "2027-02-28T15:00:00Z")); // 3/1 KST
 
@@ -678,12 +775,23 @@ class StudyCreateIntegrationTest {
     }
 
     private Map<String, Object> body(String title) {
-        return Map.of("title", title, "oneLineSummary", "한 줄 소개", "category", "SOFTWARE");
+        return Map.of(
+                "title",
+                title,
+                "recruitDeadline",
+                java.time.Instant.now().plusSeconds(86_400).toString(),
+                "oneLineSummary",
+                "한 줄 소개",
+                "category",
+                "SOFTWARE");
     }
 
     private Map<String, Object> bodyWith(String key, Object value, String title) {
         Map<String, Object> body = new HashMap<>(body(title));
         body.put(key, value);
+        if ("CLUB".equals(value)) {
+            body.put("startAt", CLUB_START);
+        }
         return body;
     }
 

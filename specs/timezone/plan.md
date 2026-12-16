@@ -43,7 +43,7 @@
 | N+1 | 목록은 `findLatestByStudyIdIn` 한 번 + 자식 `@BatchSize(100)` 한 번 | 페이지 크기만큼 자식 쿼리를 내지 않는다 |
 | 목록 필터 | JPQL: 최신 모집 회차가 없거나, 모드가 `selected` 가 아니거나(`all` · `unset`), `selected` 이고 자식에 그 지역이 있으면 통과 | §3.2 OR 규칙. 모집 회차 없는 스터디는 `unset` 과 같다 |
 | 필터 후보 | `GET /api/studies/recruitment-zones` — 공개(`STATUS <> DRAFT`) 스터디의 최신 모집 회차 중 `selected` 지역 distinct. 정렬은 `TimeZoneLabels.order`(한국 → 미국 → 캐나다 → 오스트레일리아 → 영국 → 나머지 이름순) | PRD §4. 다른 필터 · 페이지와 무관 |
-| 라벨 | `TimeZoneLabels` 가 CLDR 한국어 도시명 표(Playground `time-zone-labels.json` 를 TSV 로 옮김, Unicode 라이선스 동봉)를 읽는다. `recruitmentZoneShortLabel`: 서울 `한국`, LA `미국 · LA`, 나머지 `국가 · 도시`. `recruitmentTimeZoneLabel`: `all` `모든 시간대에서 모집` · `unset` `미정` · `selected` 짧은 라벨을 정렬해 ` / ` 로 | Playground `recruitment-timezones.ts` 와 같은 문구 · 순서 |
+| 라벨 | `TimeZoneLabels` 가 CLDR 한국어 도시명 표(Playground `time-zone-labels.json` 를 TSV 로 옮김, Unicode 라이선스 동봉)를 읽는다. `recruitmentZoneShortLabel`: 서울 `한국`, LA `미국 · LA`, 나머지 `국가 · 도시`. `recruitmentTimeZoneLabel`: `all` `동시` · `unset` `미정` · `selected` 짧은 라벨을 정렬해 ` / ` 로 | Playground `recruitment-timezones.ts` 와 같은 문구 · 순서 |
 | `canApply` | `Study.canApply(crewCount, deadline, capacity, asOf)` = `recruitStatus == RECRUITING`. 목록 · 상세에 싣는다 | 스펙 §10 「한국 · LA · 토론토 `canApply` 동일」. 판정은 엔티티 메서드 하나 |
 | `STUDY.TIMEZONE` | 컬럼은 남기고 엔티티 매핑 · `StudyTimezone` enum · 일정 문구 추정(`Study.timezone()`)을 지운다 | §4.3 「읽기 전용 · 폐기 예정, 신규 쓰기 중단」. 이관 SQL 만 읽는다 |
 | 백오피스 `TIMEZONE_*` 정렬 | 이름을 유지하고 식을 `selected → all → unset`(모집 회차 없음 = unset) 으로 | 정렬 enum 은 FE 가 보내는 값이다. 지운 컬럼을 정렬에 쓸 수 없다 |

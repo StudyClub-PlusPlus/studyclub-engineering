@@ -66,7 +66,9 @@ export const InputSuffix: Story = {
 
 export const InputLeadingIcon: Story = {
   name: 'Input / 앞 아이콘 (검색)',
-  render: () => <Input type='search' size='sm' aria-label='검색' placeholder='제목 검색' leadingIcon={<Search size={15} />} />,
+  render: () => (
+    <Input type='search' size='sm' aria-label='검색' placeholder='제목 검색' leadingIcon={<Search size={15} />} />
+  ),
 };
 
 export const SelectDefault: Story = {
@@ -166,4 +168,9 @@ export const FieldShellWithCheckbox: Story = {
       </div>
     </FieldShell>
   ),
+};
+
+export const InputHelp: Story = {
+  name: 'Input / 라벨 옆 도움말',
+  render: () => <Input label='모집 마감일' help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.' />,
 };
