@@ -23,6 +23,7 @@
 | POST | /api/admin/studies/{studyId}/publish | 모집 시작 — 기존 공개 그대로 | O (ADMIN) | 구현완료 |
 | GET · POST | /api/admin/studies/{studyId}/attendances | 캡틴 출석부 — 기존 출석 (클럽 차이는 아래) | O (ADMIN) | 구현완료 · `undoWithdrawals[]` 추가 |
 | GET | /api/me/studies/{studyId}/attendances | 크루 출석 판 — 기존 출석 명부 조회. 클럽 기수는 멤버 전원 · 보기만 | O (그 기수 참여자) | 구현완료 · 클럽 차이 |
+| POST | /api/me/studies/{studyId}/attendances | 사용자 사이트 출석 저장 — 기존 출석 (클럽 차이는 아래) | O (캡틴 · 그 반 네비게이터) | 구현완료 · `undoWithdrawals[]` 추가 |
 
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
 
@@ -126,7 +127,7 @@
 - 디스코드 출석도 같은 날을 막는다 — 기수 시작 전이거나 시작 전 날 회차면 찍지 않고 그 반을 `noMeeting[]` 으로 돌린다 ([discord-attendance](../discord-attendance/spec.md) 「클럽 기수」)
 - 오늘(KST) 뒤의 회차는 휴가(`EXCUSED`)만 받는다 — 다른 값이면 400 (2026-12-06, 미리 내는 휴가). 참여 중단 뒤의 회차면 값과 상관없이 400
 - 끝난 기수도 `updates[]` 를 받는다. `withdrawals[]` 는 진행 중 기수만 — 끝난 기수면 `409 STUDY_ENDED`
-- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 `409 STUDY_ENDED` — `withdrawals[]` · 회차 변경과 같은 코드) · 대상이 `WITHDRAWN` 이 아니면 400 · 권한은 `withdrawals[]` 와 같다(담당 캡틴)
+- **`undoWithdrawals[]` (새로)** — 참여 중단 취소할 명부 행 ID. `WITHDRAWN → ACTIVE` · `LEFT_AT` 비움. 진행 중 기수만(끝난 기수면 `409 STUDY_ENDED` — `withdrawals[]` · 회차 변경과 같은 코드) · 대상이 `WITHDRAWN` 이 아니거나 다른 기수의 명부 행이면 400 · 클럽 기수가 아니면 400 · 권한은 담당 캡틴만이다. 사용자 사이트 · 백오피스 두 경로 모두 같고, 사이트의 `withdrawals[]` 와 달리 네비게이터 · 담당이 아닌 캡틴은 403
 - 클럽 회차는 회차 상태 판정(`MISSED`) · 결석 알림 · 회차 시작 전 알림에서 뺀다 (위 「날마다 회차」)
 - **크루 조회**(`GET /api/me/studies/{studyId}/attendances`) — 클럽 기수는 분반이 하나라 그 기수 참여자 전원이 멤버 전원의 줄을 본다. 쓰기 API 는 크루에게 열지 않는다(기존 그대로 — 네비게이터가 없다)
 
