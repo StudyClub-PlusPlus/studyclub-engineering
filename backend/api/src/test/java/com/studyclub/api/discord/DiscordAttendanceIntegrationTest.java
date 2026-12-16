@@ -26,6 +26,9 @@ import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +55,7 @@ class DiscordAttendanceIntegrationTest {
 
     static final String API_KEY = "discord-integration-test-key";
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final String DISCORD_STUDY_ID = "1327394882193883136";
     private static final String LEADER_DISCORD_ID = "1327394882193880001";
     private static final String MEMBER_DISCORD_ID = "1327394882193880002";
@@ -116,7 +120,7 @@ class DiscordAttendanceIntegrationTest {
                                 "Asia/Seoul",
                                 10));
         studyDiscordLinkRepo.save(
-                new StudyDiscordLink(study.getId(), DISCORD_STUDY_ID, "1327394882193883140"));
+                new StudyDiscordLink(program.getId(), DISCORD_STUDY_ID, "1327394882193883140"));
         studyId = study.getId();
         studyGroupId = group.getId();
 
@@ -316,14 +320,100 @@ class DiscordAttendanceIntegrationTest {
                 .satisfies(a -> assertThat(a.getStudyMeetingId()).isEqualTo(meeting.getId()));
     }
 
+    @Test
+    @DisplayName("클럽은_연결을_만든_지난_기수가_아니라_오늘이_속한_달의_기수에_찍는다")
+    void 클럽은_오늘이_속한_달의_기수에_찍는다() {
+        makeClub(Instant.now().minus(40, ChronoUnit.DAYS));
+        YearMonth thisMonth = YearMonth.now(KST);
+        jdbcTemplate.update(
+                "UPDATE STUDY SET COHORT_MONTH = ? WHERE ID = ?",
+                thisMonth.minusMonths(1).atDay(1),
+                studyId);
+        Long programId = studyRepo.findById(studyId).orElseThrow().getProgramId();
+        Study current =
+                studyRepo.save(
+                        Study.builder()
+                                .programId(programId)
+                                .title("디스코드 테스트 클럽 이번 달")
+                                .oneLineSummary("테스트용")
+                                .category(StudyCategory.ALGORITHM)
+                                .description("설명")
+                                .status(StudyStatus.OPEN)
+                                .startAt(thisMonth.atDay(1).atStartOfDay(KST).toInstant())
+                                .cohortMonth(thisMonth.atDay(1))
+                                .build());
+        StudyGroup currentGroup =
+                studyGroupRepo.save(
+                        new StudyGroup(
+                                current.getId(), "기본반", current.getStartAt(), "Asia/Seoul", 10));
+        StudyMeeting today =
+                studyMeetingRepo.save(
+                        new StudyMeeting(
+                                currentGroup.getId(),
+                                LocalDate.now(KST).atStartOfDay(KST).toInstant(),
+                                Instant.now().minus(25, ChronoUnit.MINUTES),
+                                null));
+        for (Long accountId : List.of(LEADER_ACCOUNT_ID, MEMBER_ACCOUNT_ID)) {
+            studyParticipantRepo.save(
+                    StudyParticipant.builder()
+                            .accountId(accountId)
+                            .studyGroupId(currentGroup.getId())
+                            .studyId(current.getId())
+                            .status(ParticipantStatus.ACTIVE)
+                            .participantRole(
+                                    accountId.equals(LEADER_ACCOUNT_ID)
+                                            ? ParticipantRole.LEADER
+                                            : ParticipantRole.MEMBER)
+                            .joinedAt(current.getStartAt())
+                            .build());
+        }
+
+        var response =
+                post(
+                        DISCORD_STUDY_ID,
+                        Map.of(
+                                "callerDiscordUserId",
+                                LEADER_DISCORD_ID,
+                                "discordUserIds",
+                                List.of(LEADER_DISCORD_ID, MEMBER_DISCORD_ID)),
+                        API_KEY,
+                        DiscordAttendanceResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyAttendanceRepo.findAll())
+                .hasSize(2)
+                .allSatisfy(
+                        a -> {
+                            assertThat(a.getStudyId()).isEqualTo(current.getId());
+                            assertThat(a.getStudyMeetingId()).isEqualTo(today.getId());
+                        });
+    }
+
+    @Test
+    @DisplayName("클럽에_오늘이_속한_달의_기수가_없으면_404_이고_지난_기수에도_찍지_않는다")
+    void 클럽에_오늘이_속한_달의_기수가_없으면_404() {
+        makeClub(Instant.now().minus(40, ChronoUnit.DAYS));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET COHORT_MONTH = ? WHERE ID = ?",
+                YearMonth.now(KST).minusMonths(1).atDay(1),
+                studyId);
+
+        var response = post(DISCORD_STUDY_ID, validBody(), API_KEY, String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(studyAttendanceRepo.findAll()).isEmpty();
+    }
+
+    /** 디스코드 출석은 오늘(KST)이 속한 달의 기수를 고르므로, 그 달 기수로 만든다. 시작 시각만 경우마다 바꾼다. */
     private void makeClub(Instant cohortStartAt) {
         jdbcTemplate.update(
                 "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID ="
                         + " (SELECT PROGRAM_ID FROM STUDY WHERE ID = ?)",
                 studyId);
         jdbcTemplate.update(
-                "UPDATE STUDY SET START_AT = ? WHERE ID = ?",
+                "UPDATE STUDY SET START_AT = ?, COHORT_MONTH = ? WHERE ID = ?",
                 Timestamp.from(cohortStartAt),
+                YearMonth.now(KST).atDay(1),
                 studyId);
     }
 

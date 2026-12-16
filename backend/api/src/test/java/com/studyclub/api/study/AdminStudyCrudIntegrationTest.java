@@ -95,7 +95,10 @@ class AdminStudyCrudIntegrationTest {
         assertThat(unlinked.getBody()).containsEntry("discordLinked", false);
 
         studyDiscordLinkRepository.save(
-                new StudyDiscordLink(studyId, "1327394882193883136", "1327394882193883140"));
+                new StudyDiscordLink(
+                        studyRepository.findById(studyId).orElseThrow().getProgramId(),
+                        "1327394882193883136",
+                        "1327394882193883140"));
         jdbcTemplate.update("UPDATE STUDY SET DISCORD_CHANNEL_URL = NULL WHERE ID = ?", studyId);
         var linked = exchange(HttpMethod.GET, "/api/admin/studies/" + studyId, ADMIN_ID, null);
         assertThat(linked.getBody()).containsEntry("discordLinked", true);

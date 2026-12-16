@@ -686,8 +686,10 @@ public class StudyService {
         }
         studyRecruitmentRepository.deleteByStudyId(studyId);
         studyBookmarkRepository.deleteByStudyId(studyId);
-        // 디스코드 카테고리·역할은 남는다 — 봇에 삭제 API 가 없다
-        studyDiscordLinkRepository.deleteByStudyId(studyId);
+        // 디스코드 연결은 프로그램에 걸려 있어 클럽의 다른 기수가 남아 있으면 그대로 둔다. 디스코드 카테고리·역할은 남는다 — 봇에 삭제 API 가 없다
+        if (!studyRepository.existsByProgramIdAndIdNot(study.getProgramId(), studyId)) {
+            studyDiscordLinkRepository.deleteByProgramId(study.getProgramId());
+        }
         studyRepository.deleteById(studyId);
     }
 
@@ -747,7 +749,7 @@ public class StudyService {
                 latestRecruitment != null
                         ? latestRecruitment.timeZones()
                         : RecruitmentTimeZones.UNSET,
-                studyDiscordLinkRepository.existsByStudyId(study.getId()),
+                studyDiscordLinkRepository.existsByProgramId(study.getProgramId()),
                 withCloseJudgement
                         ? studyRepository.findLatestIdByProgramId(study.getProgramId())
                         : null,

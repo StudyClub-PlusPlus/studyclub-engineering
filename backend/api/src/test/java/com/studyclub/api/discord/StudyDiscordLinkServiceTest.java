@@ -21,6 +21,7 @@ import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.discord.StudyDiscordLinkRepository;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,7 @@ class StudyDiscordLinkServiceTest {
 
     private static final Long ADMIN_ID = 1L;
     private static final Long STUDY_ID = 10L;
+    private static final Long PROGRAM_ID = 4L;
     private static final String DISCORD_USER_ID = "1327394882193880001";
     private static final DiscordBotClient.CreatedStudy CREATED =
             new DiscordBotClient.CreatedStudy("1327394882193883136", "1327394882193883140");
@@ -46,6 +48,7 @@ class StudyDiscordLinkServiceTest {
     @Mock DiscordBotClient discordBotClient;
     @Mock StudyDiscordLinkRepository studyDiscordLinkRepository;
     @Mock StudyRepository studyRepository;
+    @Mock StudyProgramRepository studyProgramRepository;
     @Mock AccountRepository accountRepository;
     @Mock StudyParticipantRepository studyParticipantRepository;
     @Mock TransactionTemplate transactionTemplate;
@@ -78,10 +81,22 @@ class StudyDiscordLinkServiceTest {
     }
 
     @Test
-    @DisplayName("이미_연결된_스터디는_봇을_부르지_않고_409")
-    void 이미_연결된_스터디는_봇을_부르지_않고_409() {
+    @DisplayName("같은_프로그램이_이미_연결됐으면_등록_경로는_봇을_부르지_않는다")
+    void 같은_프로그램이_이미_연결됐으면_등록_경로는_봇을_부르지_않는다() {
+        when(discordBotClient.isConfigured()).thenReturn(true);
+        when(studyDiscordLinkRepository.existsForStudy(STUDY_ID)).thenReturn(true);
+
+        service.linkAfterCreate(ADMIN_ID, STUDY_ID);
+
+        verify(discordBotClient, never()).createStudy(anyString(), anyString());
+        verify(studyDiscordLinkRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("같은_프로그램이_이미_연결됐으면_봇을_부르지_않고_409")
+    void 같은_프로그램이_이미_연결됐으면_봇을_부르지_않고_409() {
         givenStudy("알고리즘 스터디");
-        when(studyDiscordLinkRepository.existsByStudyId(STUDY_ID)).thenReturn(true);
+        when(studyDiscordLinkRepository.existsByProgramId(PROGRAM_ID)).thenReturn(true);
 
         assertThatThrownBy(() -> service.link(ADMIN_ID, STUDY_ID, null))
                 .isInstanceOf(BusinessException.class)
@@ -117,7 +132,7 @@ class StudyDiscordLinkServiceTest {
                 .save(
                         argThat(
                                 link ->
-                                        link.getStudyId().equals(STUDY_ID)
+                                        link.getProgramId().equals(PROGRAM_ID)
                                                 && link.getDiscordStudyId()
                                                         .equals(CREATED.discordStudyId())
                                                 && link.getDiscordRoleId()
@@ -138,6 +153,22 @@ class StudyDiscordLinkServiceTest {
     }
 
     @Test
+    @DisplayName("봇을_기다리는_사이_같은_클럽의_다른_기수가_먼저_연결하면_409")
+    void 봇을_기다리는_사이_같은_클럽의_다른_기수가_먼저_연결하면_409() {
+        givenStudy("알고리즘 클럽");
+        givenAccount(DISCORD_USER_ID);
+        when(discordBotClient.createStudy("알고리즘 클럽", DISCORD_USER_ID)).thenReturn(CREATED);
+        givenStudyStillExists(true);
+        when(studyDiscordLinkRepository.existsByProgramId(PROGRAM_ID)).thenReturn(false, true);
+
+        assertThatThrownBy(() -> service.link(ADMIN_ID, STUDY_ID, null))
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CONFLICT);
+        verify(studyProgramRepository).findByIdForUpdate(PROGRAM_ID);
+        verify(studyDiscordLinkRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("봇을_기다리는_사이_스터디가_삭제되면_연결을_만들지_않는다")
     void 봇을_기다리는_사이_스터디가_삭제되면_연결을_만들지_않는다() {
         givenStudy("알고리즘 스터디");
@@ -152,15 +183,15 @@ class StudyDiscordLinkServiceTest {
     }
 
     @Test
-    @DisplayName("연결_후_기존_참여자에게_디스코드_role_을_부여한다")
-    void 연결_후_기존_참여자에게_디스코드_role_을_부여한다() {
+    @DisplayName("연결_후_같은_프로그램의_기존_참여자에게_디스코드_role_을_부여한다")
+    void 연결_후_같은_프로그램의_기존_참여자에게_디스코드_role_을_부여한다() {
         givenStudy("알고리즘 스터디");
         givenAccount(DISCORD_USER_ID);
         when(discordBotClient.createStudy("알고리즘 스터디", DISCORD_USER_ID)).thenReturn(CREATED);
         givenStudyStillExists(true);
 
-        when(studyParticipantRepository.findAccountIdsByStudyIdAndStatusIn(
-                        eq(STUDY_ID), anyCollection()))
+        when(studyParticipantRepository.findAccountIdsByProgramIdAndStatusIn(
+                        eq(PROGRAM_ID), anyCollection()))
                 .thenReturn(List.of(2L));
         when(accountRepository.findDiscordIdsByIdIn(anyCollection()))
                 .thenReturn(List.of("1327394882193880002"));
@@ -190,8 +221,8 @@ class StudyDiscordLinkServiceTest {
         when(discordBotClient.createStudy("알고리즘 스터디", DISCORD_USER_ID)).thenReturn(CREATED);
         givenStudyStillExists(true);
 
-        when(studyParticipantRepository.findAccountIdsByStudyIdAndStatusIn(
-                        eq(STUDY_ID), anyCollection()))
+        when(studyParticipantRepository.findAccountIdsByProgramIdAndStatusIn(
+                        eq(PROGRAM_ID), anyCollection()))
                 .thenReturn(List.of(2L));
         when(accountRepository.findDiscordIdsByIdIn(anyCollection())).thenReturn(List.of());
 
@@ -271,6 +302,7 @@ class StudyDiscordLinkServiceTest {
                 discordBotClient,
                 studyDiscordLinkRepository,
                 studyRepository,
+                studyProgramRepository,
                 accountRepository,
                 studyParticipantRepository,
                 transactionTemplate,
@@ -298,6 +330,7 @@ class StudyDiscordLinkServiceTest {
     private void givenStudy(String title) {
         Study study = mock(Study.class);
         lenient().when(study.getTitle()).thenReturn(title);
+        lenient().when(study.getProgramId()).thenReturn(PROGRAM_ID);
         when(studyRepository.findById(STUDY_ID)).thenReturn(Optional.of(study));
     }
 
