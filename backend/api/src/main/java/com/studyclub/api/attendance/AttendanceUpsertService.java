@@ -267,7 +267,7 @@ public class AttendanceUpsertService {
         studyCaptainGuard.assertOwnerCaptain(
                 actorAccountId, study.getOwnerCaptainId(), "담당 캡틴만 참여 중단을 취소할 수 있습니다.");
         if (study.isEnded()) {
-            throw new BusinessException(ErrorCode.CONFLICT, "끝난 기수의 참여 중단은 취소할 수 없습니다.");
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "끝난 기수의 참여 중단은 취소할 수 없습니다.");
         }
 
         Set<Long> ids = new HashSet<>(participantIds);
