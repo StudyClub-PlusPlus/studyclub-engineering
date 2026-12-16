@@ -8,6 +8,9 @@ import type { Metadata } from 'next';
 import { EVENT_DETAILS } from '@/features/events/content';
 import { EventDetailView } from '@/features/events/EventDetailView';
 import { fetchEventDetailServer, getEvent } from '@/features/events/server';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
+import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { FEATURES } from '@/lib/features';
 import { m, t } from '@/lib/i18n';
 import { JsonLd, breadcrumbJsonLd, eventJsonLd } from '@/lib/jsonld';
@@ -156,15 +159,34 @@ async function ArchiveEventDetail({ locale, id }: { locale: Locale; id: string }
   );
 }
 
-export default async function EventDetailPage({ params }: { params: Promise<{ locale: Locale; id: string }> }) {
+export default async function EventDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: Locale; id: string }>;
+  searchParams: Promise<{ notification?: string | string[] }>;
+}) {
   if (!FEATURES.EVENTS) notFound();
   const { locale, id } = await params;
 
   if (/^\d+$/.test(id)) {
     const eventId = Number(id);
     const initial = await fetchEventDetailServer(eventId);
-    if (!initial) notFound();
-    return <EventDetailView eventId={eventId} locale={locale} initial={initial} />;
+    if (!initial) {
+      // 행사 알림에서 왔으면 「알림 대상 조회 불가」 — 읽음은 부르지 않는다 (PRD §2-7)
+      const { notification } = await searchParams;
+      if (parseNotificationParam(typeof notification === 'string' ? notification : null) !== null) {
+        return <NotificationUnavailable kind='event' locale={locale} />;
+      }
+      notFound();
+    }
+    return (
+      <>
+        {/* 행사 알림(N15~N21)의 목적지 — 행사를 정상으로 불러온 뒤에만 읽음 */}
+        <NotificationReadReceipt />
+        <EventDetailView eventId={eventId} locale={locale} initial={initial} />
+      </>
+    );
   }
 
   return <ArchiveEventDetail locale={locale} id={id} />;

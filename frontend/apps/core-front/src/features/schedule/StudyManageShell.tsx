@@ -14,6 +14,9 @@ import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { pendingRetroCount } from '@/features/meeting-retro/model';
 import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
+import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meetings';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
@@ -117,6 +120,10 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   }
 
   if (isError || !study || groupError || !groupInfo || !viewInfo) {
+    // 알림에서 온 길이면 「알림 대상 조회 불가」 — 읽음은 부르지 않는다 (PRD §2-7)
+    if (parseNotificationParam(searchParams.get('notification')) !== null) {
+      return <NotificationUnavailable kind='study' locale={locale} />;
+    }
     return (
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
         <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
@@ -160,6 +167,8 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, setDirty }}>
+      {/* 일정 · 출석 · 회고가 알림의 목적지 — 스터디를 정상으로 불러온 뒤에만 읽음 (tasks T076) */}
+      <NotificationReadReceipt />
       <div className='mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6'>
         <Link
           href={`/${locale}/my/joined`}

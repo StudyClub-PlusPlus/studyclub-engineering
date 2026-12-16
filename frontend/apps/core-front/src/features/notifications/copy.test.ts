@@ -174,9 +174,14 @@ describe('분반 · 완주 · 행사 · 문의', () => {
     expect(notificationMessage(of('FEEDBACK_REPLIED', { feedbackType: 'IDEA' }), 'en')).toBe('You have a reply to your suggestion.');
   });
 
+  it('탈퇴한 작성자는 화면 언어로 「탈퇴한 회원」', () => {
+    expect(senderLabel('탈퇴한 회원', true, 'ko')).toBe('탈퇴한 회원');
+    expect(senderLabel('탈퇴한 회원', true, 'en')).toBe('Withdrawn member');
+  });
+
   it('행사 메일 보낸 사람은 운영진으로 번역한다', () => {
-    expect(senderLabel('STUDYCLUB_TEAM', 'ko')).toBe('스터디클럽 운영진');
-    expect(senderLabel('STUDYCLUB_TEAM', 'en')).toBe('StudyClub team');
-    expect(senderLabel('탈퇴한 회원', 'en')).toBe('탈퇴한 회원');
+    expect(senderLabel('STUDYCLUB_TEAM', false, 'ko')).toBe('스터디클럽 운영진');
+    expect(senderLabel('STUDYCLUB_TEAM', false, 'en')).toBe('StudyClub team');
+    expect(senderLabel('목요일반 네비게이터', false, 'en')).toBe('목요일반 네비게이터');
   });
 });

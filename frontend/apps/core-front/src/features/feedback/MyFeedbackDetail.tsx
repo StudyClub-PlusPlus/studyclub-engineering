@@ -20,6 +20,7 @@ import { FeedbackStatusBadge, FeedbackTypeBadge } from './FeedbackBadges';
 import { useMyFeedback, type MyFeedbackDetail as Detail } from './queries';
 import { RetryableImage } from './RetryableImage';
 import { useOnboardedAccount } from './useOnboardedAccount';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { PAGE, READ } from '@/lib/layout';
 
 /**
@@ -61,7 +62,13 @@ export function MyFeedbackDetail() {
       </div>
     );
   } else {
-    body = <FeedbackArticle feedback={data} />;
+    body = (
+      <>
+        {/* 문의 답변 알림(N22)의 목적지 — 문의를 정상으로 그린 뒤에만 읽음 */}
+        <NotificationReadReceipt />
+        <FeedbackArticle feedback={data} />
+      </>
+    );
   }
 
   return (

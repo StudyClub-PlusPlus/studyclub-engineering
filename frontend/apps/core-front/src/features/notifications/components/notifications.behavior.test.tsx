@@ -11,14 +11,17 @@ import { NotificationInbox } from './NotificationInbox';
 
 const account = vi.hoisted(() => ({ id: 7 as number | null }));
 
+const nav = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/ko',
+  usePathname: () => '/ko/events/7',
   useParams: () => ({ locale: 'ko' }),
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
-vi.mock('../use-notification-account', () => ({ useNotificationAccount: () => account.id }));
-vi.mock('@/features/feedback/useOnboardedAccount', () => ({
-  useOnboardedAccount: () => account.id ?? undefined,
+vi.mock('../use-notification-account', () => ({
+  useNotificationAccount: () => account.id,
+  useNotificationInboxAccount: () => account.id,
 }));
 
 function renderWithClient(ui: ReactNode) {
@@ -33,6 +36,9 @@ const COUNT = (unreadCount: number, availableCategories = ['STUDY', 'EVENT', 'FE
 
 beforeEach(() => {
   account.id = 7;
+  nav.search = '';
+  nav.replace.mockReset();
+  window.sessionStorage.clear();
   vi.stubGlobal('IntersectionObserver', undefined);
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
@@ -216,6 +222,9 @@ describe('내 알림함', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /새로운 공지가 도착했어요/ })).toBeInTheDocument());
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('button', { name: /새로운 공지가 도착했어요/ })).toBeNull());
+    // 마지막 안 읽은 알림을 읽었으면 「N개의 알림」도 줄어 빈 목록과 어긋나지 않는다
+    expect(screen.getByText('0개의 알림')).toBeInTheDocument();
+    expect(screen.getByText('조건에 맞는 알림이 없어요.')).toBeInTheDocument();
   });
 });
 
@@ -256,7 +265,8 @@ describe('원문 팝업', () => {
     fireEvent.load(frame);
     await waitFor(() => expect(reads).toHaveLength(1));
     fireEvent.load(frame);
-    expect(screen.getByRole('link', { name: '행사 상세 보기' })).toHaveAttribute('href', '/ko/events/7?notification=8');
+    // 팝업 아래 상세 버튼은 원문을 본 것이 아니라 읽음 쿼리를 붙이지 않는다
+    expect(screen.getByRole('link', { name: '행사 상세 보기' })).toHaveAttribute('href', '/ko/events/7');
   });
 
   it('원문이 없으면 안내만 보이고 읽음을 부르지 않는다', async () => {
@@ -268,8 +278,274 @@ describe('원문 팝업', () => {
       return undefined;
     });
     renderWithClient(<NotificationContentModal accountId={7} item={mail as never} locale='ko' onClose={() => {}} />);
-    expect(await screen.findByText('안내 메일을 불러올 수 없어요.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('안내 메일을 불러올 수 없어요. 행사 상세에서 현재 안내를 확인해 주세요.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '행사 상세 보기' })).toBeInTheDocument();
     expect(reads).toHaveLength(0);
+  });
+});
+
+// ── PR #606 리뷰 반영 ─────────────────────────────────────────────────────
+
+const NOTICE_ACTION = {
+  type: 'POPUP_NOTICE',
+  destination: 'STUDY_SCHEDULE',
+  target: { studyId: 42, studyGroupId: 7, meetingId: null, eventId: null, feedbackId: null },
+};
+
+function noticeContent(over: Record<string, unknown> = {}) {
+  return {
+    notificationId: 5, contentType: 'STUDY_NOTICE', sourceId: 77, title: '이번 주 안내', body: '읽을 논문\nhttps://arxiv.org/abs/1706.03762',
+    contentFormat: 'TEXT', senderName: '탈퇴한 회원', senderWithdrawn: true, sentAt: '2026-12-05T08:00:00Z',
+    subject: rawItem().subject, detailAction: { ...NOTICE_ACTION, type: 'NAVIGATE' },
+    ...over,
+  };
+}
+
+/** 화면에 보이면 곧바로 교차했다고 알리는 IntersectionObserver — 끝까지 내려 둔 상태를 흉내 낸다. */
+class InstantObserver {
+  constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.callback([{ isIntersecting: true }]);
+  }
+  disconnect() {}
+  unobserve() {}
+}
+
+describe('원문 팝업 — 리뷰 반영', () => {
+  const notice = rawItem({ id: 5, type: 'STUDY_NOTICE', payload: { noticeId: 77 }, action: NOTICE_ACTION });
+
+  it('헤더 밖 body 로 옮겨 그리고, 제목까지 Clarity 마스킹 안에 있다', async () => {
+    stubApi((url) => (url.pathname.endsWith('/5/content') ? { status: 200, body: noticeContent() } : undefined));
+    const { container } = renderWithClient(
+      <NotificationContentModal accountId={7} item={notice as never} locale='ko' onClose={() => {}} />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.closest('[data-clarity-mask="true"]')).not.toBeNull();
+  });
+
+  it('공지는 메일 양식으로 그리고, 본문 링크 · 「내 스터디 보러 가기」는 새 탭(읽음 쿼리 없음), 탈퇴한 작성자는 「탈퇴한 회원」', async () => {
+    stubApi((url) => {
+      if (url.pathname.endsWith('/5/content')) return { status: 200, body: noticeContent() };
+      if (url.pathname.endsWith('/5/read')) return { status: 200, body: { notificationId: 5, readAt: '2026-12-05T10:00:00Z', unreadCount: 0 } };
+      return undefined;
+    });
+    renderWithClient(<NotificationContentModal accountId={7} item={notice as never} locale='en' onClose={() => {}} />);
+    const study = await screen.findByRole('link', { name: 'Go to my study' });
+    expect(study).toHaveAttribute('href', '/en/my/joined/42/schedule');
+    expect(study).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'https://arxiv.org/abs/1706.03762' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByText(/Sent by Withdrawn member\./)).toBeInTheDocument();
+  });
+
+  it('읽음 요청이 실패하면 다시 열 때 다시 보낸다', async () => {
+    let reads = 0;
+    stubApi((url) => {
+      if (url.pathname.endsWith('/5/content')) return { status: 200, body: noticeContent() };
+      if (url.pathname.endsWith('/5/read')) {
+        reads += 1;
+        return reads === 1
+          ? { status: 500, body: { errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류' } }
+          : { status: 200, body: { notificationId: 5, readAt: '2026-12-05T10:00:00Z', unreadCount: 0 } };
+      }
+      return undefined;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (item: unknown) => (
+      <QueryClientProvider client={client}>
+        <NotificationContentModal accountId={7} item={item as never} locale='ko' onClose={() => {}} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(notice));
+    await waitFor(() => expect(reads).toBe(1));
+    rerender(view(null));
+    rerender(view(notice));
+    await waitFor(() => expect(reads).toBe(2));
+  });
+});
+
+describe('헤더 패널 — 리뷰 반영', () => {
+  it('원문 알림을 누르면 패널을 먼저 닫고 팝업만 연다 — Escape 는 팝업만 닫는다', async () => {
+    const notice = rawItem({ id: 5, type: 'STUDY_NOTICE', payload: { noticeId: 77 }, action: NOTICE_ACTION });
+    stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(1);
+      if (url.pathname.endsWith('/5/content')) return { status: 200, body: noticeContent() };
+      if (url.pathname.endsWith('/5/read')) return { status: 200, body: { notificationId: 5, readAt: '2026-12-05T10:00:00Z', unreadCount: 0 } };
+      if (url.pathname.endsWith('/api/me/notifications')) return { status: 200, body: page([notice]) };
+      return undefined;
+    });
+    renderWithClient(<NotificationBell locale='ko' />);
+    fireEvent.click(await screen.findByRole('button', { name: /알림/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /새로운 공지가 도착했어요/ }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '최근 알림' })).toBeNull();
+  });
+
+  it('다시 읽기가 실패하면 목록은 두고 오류와 「다시 시도」를 보인다', async () => {
+    let fail = false;
+    stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(1);
+      if (url.pathname.endsWith('/api/me/notifications'))
+        return fail ? { status: 500, body: { errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류' } } : { status: 200, body: page([rawItem()]) };
+      return undefined;
+    });
+    renderWithClient(<NotificationBell locale='ko' />);
+    const trigger = await screen.findByRole('button', { name: /알림/ });
+    fireEvent.click(trigger);
+    expect(await screen.findByText('3회차 일정이 변경되었어요. 변경된 일시를 확인해 주세요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '알림 패널 닫기' }));
+    fail = true;
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.getByText('3회차 일정이 변경되었어요. 변경된 일시를 확인해 주세요.')).toBeInTheDocument();
+  });
+});
+
+describe('내 알림함 — 리뷰 반영', () => {
+  const second = (id: number) =>
+    rawItem({ id, payload: { count: 1, meetings: [{ meetingId: id, meetingKind: 'REGULAR', meetingNumber: 5 }] } });
+
+  it('다음 페이지가 실패하면 목록은 두고 자동으로 다시 부르지 않으며, 「알림 더 보기」가 같은 커서로 다시 부른다', async () => {
+    vi.stubGlobal('IntersectionObserver', InstantObserver);
+    let nextCalls = 0;
+    const fetch = stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(2);
+      if (url.pathname.endsWith('/api/me/notifications')) {
+        if (url.searchParams.get('cursor') === 'c1') {
+          nextCalls += 1;
+          return nextCalls === 1
+            ? { status: 500, body: { errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류' } }
+            : { status: 200, body: page([second(2)], { totalCount: 21 }) };
+        }
+        return { status: 200, body: page([rawItem({ id: 1 })], { totalCount: 21, hasNext: true, nextCursor: 'c1' }) };
+      }
+      return undefined;
+    });
+    renderWithClient(<NotificationInbox />);
+    expect(await screen.findByText('다음 알림을 불러오지 못했어요. 「알림 더 보기」를 다시 눌러 주세요.')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(nextCalls).toBe(1);
+    expect(screen.getByText('3회차 일정이 변경되었어요. 변경된 일시를 확인해 주세요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '알림 더 보기' }));
+    expect(await screen.findByText('5회차 일정이 변경되었어요. 변경된 일시를 확인해 주세요.')).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([input]) => String(input).includes('cursor=c1'))).toHaveLength(2);
+  });
+
+  it('오래된 커서(NOTIFICATION_SNAPSHOT_EXPIRED)면 열어 둔 페이지를 버리고 첫 20건부터 다시 읽는다', async () => {
+    let firstCalls = 0;
+    stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(2);
+      if (url.pathname.endsWith('/api/me/notifications')) {
+        if (url.searchParams.get('cursor') === 'c1')
+          return { status: 400, body: { errorCode: 'NOTIFICATION_SNAPSHOT_EXPIRED', errorMessage: '만료' } };
+        firstCalls += 1;
+        return { status: 200, body: page([rawItem({ id: 1 })], { totalCount: 21, hasNext: true, nextCursor: 'c1' }) };
+      }
+      return undefined;
+    });
+    renderWithClient(<NotificationInbox />);
+    fireEvent.click(await screen.findByRole('button', { name: '알림 더 보기' }));
+    const before = firstCalls;
+    await waitFor(() => expect(firstCalls).toBeGreaterThan(before));
+    expect(await screen.findByRole('button', { name: '알림 더 보기' })).toBeEnabled();
+    expect(screen.queryByText('다음 알림을 불러오지 못했어요. 「알림 더 보기」를 다시 눌러 주세요.')).toBeNull();
+  });
+
+  it('N24 는 운영 콘솔 신청자 탭을 새 탭으로 연다', async () => {
+    const n24 = rawItem({
+      id: 31,
+      type: 'STUDY_APPLICATION_RECEIVED',
+      category: 'MANAGEMENT',
+      payload: { applicationId: 502 },
+      action: { type: 'ADMIN_TAB', destination: 'ADMIN_STUDY_APPLICANTS', target: { studyId: 9, studyGroupId: null, meetingId: null, eventId: null, feedbackId: null } },
+    });
+    stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(1, ['STUDY', 'EVENT', 'FEEDBACK', 'ACCOUNT', 'MANAGEMENT']);
+      if (url.pathname.endsWith('/api/me/notifications')) return { status: 200, body: page([n24]) };
+      return undefined;
+    });
+    renderWithClient(<NotificationInbox />);
+    const link = await screen.findByRole('link', { name: /담당 스터디에 새 신청이 도착했어요/ });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link.getAttribute('href')).toMatch(/\/studies\/9\?tab=crew&notification=31$/);
+  });
+
+  it('「전체 종류」를 보던 캡틴의 권한이 풀리면 운영 필터와 기존 운영 알림이 모두 사라진다', async () => {
+    let captain = true;
+    const n24 = rawItem({
+      id: 31,
+      type: 'STUDY_APPLICATION_RECEIVED',
+      category: 'MANAGEMENT',
+      payload: { applicationId: 502 },
+      action: { type: 'ADMIN_TAB', destination: 'ADMIN_STUDY_APPLICANTS', target: { studyId: 9, studyGroupId: null, meetingId: null, eventId: null, feedbackId: null } },
+    });
+    const categories = () => (captain ? ['STUDY', 'EVENT', 'FEEDBACK', 'ACCOUNT', 'MANAGEMENT'] : ['STUDY', 'EVENT', 'FEEDBACK', 'ACCOUNT']);
+    stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(2, categories());
+      if (url.pathname.endsWith('/api/me/notifications'))
+        return { status: 200, body: page(captain ? [n24, rawItem()] : [rawItem()], { availableCategories: categories() }) };
+      return undefined;
+    });
+    const { container } = renderWithClient(<NotificationInbox />);
+    expect(await screen.findByRole('link', { name: /담당 스터디에 새 신청이 도착했어요/ })).toBeInTheDocument();
+    captain = false;
+    // 탭으로 돌아와 개수를 다시 읽는 상황 — 권한 변경 응답을 받는다
+    const { focusManager } = await import('@tanstack/react-query');
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(screen.queryByRole('link', { name: /담당 스터디에 새 신청이 도착했어요/ })).toBeNull());
+    expect(within(container).queryByRole('option', { name: '스터디 운영' })).toBeNull();
+    focusManager.setFocused(undefined);
+  });
+
+  it('상세에서 돌아오면 저장해 둔 필터 · 페이지 수만큼 다시 읽는다', async () => {
+    window.sessionStorage.setItem(
+      'sc_notification_inbox_v1_7_ko',
+      JSON.stringify({ read: 'unread', category: null, pages: 2, scrollY: 300 }),
+    );
+    const fetch = stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(2);
+      if (url.pathname.endsWith('/api/me/notifications')) {
+        return url.searchParams.get('cursor') === 'c1'
+          ? { status: 200, body: page([second(2)], { totalCount: 21 }) }
+          : { status: 200, body: page([rawItem({ id: 1 })], { totalCount: 21, hasNext: true, nextCursor: 'c1' }) };
+      }
+      return undefined;
+    });
+    renderWithClient(<NotificationInbox />);
+    expect(await screen.findByText('5회차 일정이 변경되었어요. 변경된 일시를 확인해 주세요.')).toBeInTheDocument();
+    const calls = fetch.mock.calls.map(([input]) => String(input)).filter((input) => input.includes('/api/me/notifications?'));
+    expect(calls.every((input) => input.includes('unreadOnly=true'))).toBe(true);
+    expect(calls.some((input) => input.includes('cursor=c1'))).toBe(true);
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'instant' }));
+  });
+});
+
+describe('목적지 읽음 (T076)', () => {
+  it('알림에서 온 화면이면 한 번 읽음을 부르고 주소에서 notification 을 지운다', async () => {
+    const { NotificationReadReceipt } = await import('./NotificationReadReceipt');
+    nav.search = 'notification=9&tab=info';
+    const reads: string[] = [];
+    stubApi((url) => {
+      if (url.pathname.endsWith('/9/read')) {
+        reads.push(url.pathname);
+        return { status: 200, body: { notificationId: 9, readAt: '2026-12-05T10:00:00Z', unreadCount: 0 } };
+      }
+      return undefined;
+    });
+    renderWithClient(<NotificationReadReceipt />);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/ko/events/7?tab=info', { scroll: false }));
+    expect(reads).toHaveLength(1);
+  });
+
+  it('알림에서 온 길이 아니면 아무것도 부르지 않는다', async () => {
+    const { NotificationReadReceipt } = await import('./NotificationReadReceipt');
+    const fetch = stubApi(() => undefined);
+    renderWithClient(<NotificationReadReceipt />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
   });
 });

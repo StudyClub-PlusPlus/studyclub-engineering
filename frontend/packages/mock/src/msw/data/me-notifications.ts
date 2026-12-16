@@ -5,7 +5,7 @@
  * 시나리오(프리셋)마다 알림함이 따로 있고, 읽음 · 모두 읽음은 그 알림함의 메모리 상태를 바꾼다. 새로고침하면 처음으로 돌아간다.
  */
 
-export type MockNotificationScenario = 'crew' | 'captain' | 'empty' | 'many';
+export type MockNotificationScenario = 'crew' | 'captain' | 'revoked' | 'empty' | 'many';
 
 type Category = 'STUDY' | 'EVENT' | 'FEEDBACK' | 'ACCOUNT' | 'MANAGEMENT';
 type Subject = {
@@ -117,7 +117,15 @@ function manyRows(): Row[] {
   }));
 }
 
-const ROWS: Record<MockNotificationScenario, () => Row[]> = { crew: crewRows, captain: captainRows, empty: () => [], many: manyRows };
+// 캡틴 해제: 캡틴일 때 받은 운영 알림(N24)이 저장돼 있지만 지금 권한으로는 보이지 않는다 — 목록 · 개수 · 모두 읽음에서 빠지고
+// 운영 필터를 보내면 403 이다 (spec 「역할 범위」)
+const ROWS: Record<MockNotificationScenario, () => Row[]> = {
+  crew: crewRows,
+  captain: captainRows,
+  revoked: captainRows,
+  empty: () => [],
+  many: manyRows,
+};
 
 const states = new Map<MockNotificationScenario, MockNotification[]>();
 

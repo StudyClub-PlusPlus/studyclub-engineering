@@ -14,6 +14,7 @@ import { ApplicationResultsTab } from '@/features/application-results/Applicatio
 import { useStudyAttendanceRate } from '@/features/attendance/api';
 import { AttendanceTab } from '@/features/attendance/AttendanceTab';
 import { RetroTab } from '@/features/meeting-retro/RetroTab';
+import { useMemberNotificationRead } from '@/features/notifications/member-read';
 import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupChangesDialog';
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
@@ -163,6 +164,8 @@ export function StudyConsole({ detail }: { detail: ApiStudyDetail }) {
   }, [dirty]);
 
   const participantQuery = useParticipants(detail.id, tab === 'crew');
+  // 회원 알림 N24(담당 캡틴 새 신청)에서 온 신청자 탭 — 목록을 정상으로 불러온 뒤 그 알림을 읽음으로 (spec web-notification)
+  useMemberNotificationRead(tab === 'crew' && participantQuery.isSuccess);
   const participantCount = participantQuery.data?.participantCount;
   // 모든 반을 합친 출석률 — 서버가 출석 탭과 같은 산식으로 계산한다(specs/attendance 「스터디 출석률 요약」)
   const attendanceRate = useStudyAttendanceRate(detail.id).data;

@@ -18,6 +18,7 @@ import { mockClient, type MockPreset, type MockResolveContext } from '../utils';
 const SCENARIOS: { label: string; scenario: MockNotificationScenario }[] = [
   { label: '크루', scenario: 'crew' },
   { label: '캡틴 (운영 알림 포함)', scenario: 'captain' },
+  { label: '캡틴 해제 (운영 알림 숨김 · 운영 필터 403)', scenario: 'revoked' },
   { label: '빈 알림함', scenario: 'empty' },
   { label: '알림 120건 (99+ · 이어보기)', scenario: 'many' },
 ];

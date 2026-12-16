@@ -5,9 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { ButtonLink, IconButton } from '@studyclub/ui';
+import { Button, ButtonLink, IconButton } from '@studyclub/ui';
 import { ArrowRight, Bell, X } from 'lucide-react';
-
 
 import { useRecentNotifications, useRefreshNotifications, useUnreadNotificationCount } from '../queries';
 import type { NotificationItem } from '../schemas';
@@ -17,6 +16,8 @@ import { NotificationEmpty, NotificationList } from './NotificationList';
 import { announceMenuOpen, closeOnOtherMenu } from '@/lib/header-menus';
 
 const MENU_ID = 'notifications';
+/** 패널이 보이는 너비 — 이보다 좁으면 버튼이 알림함 링크로 바뀌므로 열린 패널을 닫는다 */
+const PANEL_MEDIA = '(min-width: 640px)';
 
 /** 배지 표시 형식 — 0 이면 숨기고, 100 이상은 `99+`. 숫자 자체는 서버 값 그대로 쓴다. */
 export function badgeText(count: number) {
@@ -57,16 +58,22 @@ export function NotificationBell({ locale }: { locale: Locale }) {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     }
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
+      // 원문 팝업이 먼저 Escape 를 받는다 — 팝업은 패널을 닫은 뒤 열리지만, 다른 곳이 처리한 키는 건드리지 않는다
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia(PANEL_MEDIA) : null;
+    function resize() {
+      if (media && !media.matches) setOpen(false);
     }
     document.addEventListener('pointerdown', pointer);
     document.addEventListener('keydown', key);
+    media?.addEventListener('change', resize);
     return () => {
       document.removeEventListener('pointerdown', pointer);
       document.removeEventListener('keydown', key);
+      media?.removeEventListener('change', resize);
     };
   }, [open]);
 
@@ -95,7 +102,14 @@ export function NotificationBell({ locale }: { locale: Locale }) {
     setOpen((v) => !v);
   }
 
+  /** 원문 팝업을 열 때는 패널을 먼저 닫는다 — Escape 한 번에 둘이 같이 닫히지 않게 (PR #606 리뷰). */
+  function openContent(item: NotificationItem) {
+    setOpen(false);
+    setSelected(item);
+  }
+
   const items = recent.data?.items ?? [];
+  const failed = recent.isError;
 
   return (
     <div className='relative shrink-0' ref={ref}>
@@ -137,24 +151,31 @@ export function NotificationBell({ locale }: { locale: Locale }) {
             />
           </div>
           <div className='min-h-0 overflow-y-auto overscroll-contain'>
-            {recent.isPending ? (
+            {failed && (
+              // 이미 불러온 목록이 있어도 새로 읽기가 실패하면 알린다 — 목록은 그대로 둔다 (POL-0013 §6)
+              <div role='alert' className='flex items-center justify-between gap-3 border-b border-border px-5 py-3'>
+                <p className='type-body-sm text-danger-fg'>
+                  {ko ? '알림을 불러오지 못했어요.' : 'Could not load notifications.'}
+                </p>
+                <Button variant='secondary' size='sm' loading={recent.isFetching} onClick={() => void recent.refetch()}>
+                  {ko ? '다시 시도' : 'Try again'}
+                </Button>
+              </div>
+            )}
+            {recent.isPending && !failed ? (
               <p role='status' className='px-5 py-10 text-center type-body-sm text-fg-muted'>
                 {ko ? '알림을 불러오고 있어요.' : 'Loading notifications…'}
-              </p>
-            ) : recent.isError && !recent.data ? (
-              <p role='alert' className='px-5 py-10 text-center type-body-sm text-danger-fg'>
-                {ko ? '알림을 불러오지 못했어요. 다시 열어 주세요.' : 'Could not load notifications. Open again to retry.'}
               </p>
             ) : items.length ? (
               <NotificationList
                 items={items}
                 locale={locale}
                 compact
-                onOpenContent={setSelected}
+                onOpenContent={openContent}
                 onNavigate={() => setOpen(false)}
               />
             ) : (
-              <NotificationEmpty locale={locale} />
+              !failed && <NotificationEmpty locale={locale} />
             )}
           </div>
           <div className='border-t border-border p-2'>

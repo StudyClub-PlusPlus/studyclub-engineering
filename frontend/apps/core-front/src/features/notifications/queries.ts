@@ -46,7 +46,10 @@ export function useRecentNotifications(accountId: number | null, enabled: boolea
   });
 }
 
-/** 내 알림함 — 20건씩 커서 이어보기. 필터가 바뀌면 키가 바뀌어 커서 없이 첫 페이지부터 다시 읽는다. */
+/**
+ * 내 알림함 — 20건씩 커서 이어보기. 필터가 바뀌면 키가 바뀌어 커서 없이 첫 페이지부터 다시 읽는다. 탭을 다시 활성화하면
+ * 목록도 다시 읽는다 — 다른 기기에서 읽은 알림이 개수만 바뀌고 목록에 남지 않게 (PR #606 리뷰).
+ */
 export function useNotificationsInfinite(
   accountId: number | null,
   unreadOnly: boolean,
@@ -59,7 +62,7 @@ export function useNotificationsInfinite(
     getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
     enabled: accountId !== null,
     staleTime: 0,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -91,10 +94,20 @@ function applyRead(
     items: page.items.map((item) => (item.id === notificationId && !item.readAt ? { ...item, readAt } : item)),
   });
   qc.setQueryData<NotificationPage>(notificationKeys.recent(accountId), (prev) => (prev ? markPage(prev) : prev));
-  qc.setQueriesData<InfiniteData<NotificationPage>>(
-    { queryKey: [...notificationKeys.account(accountId), 'inbox'] },
-    (prev) => (prev ? { ...prev, pages: prev.pages.map(markPage) } : prev),
-  );
+  for (const [key, data] of qc.getQueriesData<InfiniteData<NotificationPage>>({
+    queryKey: [...notificationKeys.account(accountId), 'inbox'],
+  })) {
+    if (!data) continue;
+    const wasUnread = data.pages.some((page) => page.items.some((item) => item.id === notificationId && !item.readAt));
+    const pages = data.pages.map(markPage);
+    // 안 읽음 필터 목록에서 미읽음이 읽음으로 바뀌면 그 줄이 빠지므로 「N개의 알림」도 하나 준다 — 남은 줄 없이 「1개의
+    // 알림」이 보이지 않게 (PR #606 리뷰). totalCount 는 첫 페이지 값만 화면이 쓴다
+    const unreadOnly = (key[3] as { unreadOnly?: boolean } | undefined)?.unreadOnly === true;
+    if (unreadOnly && wasUnread && pages[0]) {
+      pages[0] = { ...pages[0], totalCount: Math.max(0, pages[0].totalCount - 1) };
+    }
+    qc.setQueryData<InfiniteData<NotificationPage>>(key, { ...data, pages });
+  }
 }
 
 export function useMarkNotificationRead(accountId: number | null) {

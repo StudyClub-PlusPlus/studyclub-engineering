@@ -33,6 +33,7 @@ import {
 } from '@/features/my-studies/model';
 import { useMyStudies } from '@/features/my-studies/queries';
 import { type JoinedStudy } from '@/features/my-studies/types';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { scheduleZoneTitle } from '@/features/schedule/timezone';
 import { t } from '@/lib/i18n';
@@ -434,6 +435,8 @@ function MyJoinedPageContent() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
+      {/* 완주 알림(N06)의 목적지(?status=ended) — 내 스터디를 정상으로 불러온 뒤에만 읽음 */}
+      <NotificationReadReceipt />
       <div className='flex items-center justify-between gap-3'>
         <h1 className='min-w-0 type-headline-lg'>내 스터디룸</h1>
         <StudyFeedbackButton locale={locale} />

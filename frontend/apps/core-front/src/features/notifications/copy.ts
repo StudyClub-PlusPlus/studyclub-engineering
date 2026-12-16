@@ -248,8 +248,12 @@ export const CATEGORY_LABELS: Record<NotificationCategory, Copy> = {
   MANAGEMENT: { ko: '스터디 운영', en: 'Study management' },
 };
 
-/** 원문 팝업의 보낸 사람. 행사 메일은 서버가 고정값을 주고 화면이 번역한다. */
-export function senderLabel(senderName: string, locale: Locale) {
+/**
+ * 원문 팝업의 보낸 사람. 행사 메일은 서버가 고정값을 주고 화면이 번역한다. 탈퇴한 작성자는 서버가 한국어 고정 문구를 주므로
+ * `senderWithdrawn` 으로 화면 언어에 맞춘다.
+ */
+export function senderLabel(senderName: string, senderWithdrawn: boolean, locale: Locale) {
+  if (senderWithdrawn) return locale === 'ko' ? '탈퇴한 회원' : 'Withdrawn member';
   if (senderName === 'STUDYCLUB_TEAM') return locale === 'ko' ? '스터디클럽 운영진' : 'StudyClub team';
   return senderName;
 }
