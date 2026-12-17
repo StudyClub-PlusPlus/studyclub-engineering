@@ -87,13 +87,13 @@
 
 #### 원본에서 복사해 등록 (ST-042 · 스펙작성중)
 
-기존 `POST /api/admin/studies`를 확장한다. 다음은 복제 기능의 구현 계약이며, 일반 등록과 클럽 기수 추가의 기존 계약은 유지한다.
+기존 `POST /api/admin/studies`를 확장한다. 다음은 복제 기능의 구현 계약이며, 일반 등록의 기존 계약은 유지한다.
 
 | 조건 | 처리 |
 | --- | --- |
 | `sourceStudyId` 생략 또는 null | 기존 등록 분기. 기존 API와 동일하게 마감일 생략·null 허용. 값이 있으면 미래 시각 검증 |
 | `sourceStudyId` 지정, `studyProgramId` 생략 또는 null, `studyKind` 생략 또는 `STUDY` | 캡틴 권한을 확인하고 서버에서 원본을 조회한다. 일반 STUDY의 ENDED·CLOSED만 복제할 수 있다. 원본 목록과 등록 검증은 종료 시각을 반영한 상태로 판단한다. 공개 스터디는 종료 시각이 되면 스케줄러가 ENDED를 저장하기 전에도 복제할 수 있다 |
-| 원본 ID와 기존 프로그램 ID를 함께 지정하거나 복제에 `studyKind=CLUB` 지정 | 잘못된 등록 모드 조합으로 400. 생성 작업을 시작하지 않는다 |
+| 복제에 `studyKind=CLUB` 지정 | 잘못된 등록 모드 조합으로 400. 생성 작업을 시작하지 않는다 |
 
 복제 원본 목록은 `GET /api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&offset=0&limit=20`으로 조회한다. `statuses`는 쉼표로 구분한 상태 목록이다. 기존 `status`와 함께 지정하면 400을 반환한다. 서버는 상태를 합쳐 필터링한 후 스터디 ID 내림차순으로 정렬하고 페이지를 나눈다. 프론트는 다음 페이지를 같은 조건으로 조회한다.
 
@@ -105,7 +105,7 @@
 
 **백엔드 인수 테스트 (구현 시)**
 
-1. 기존 일반 등록과 클럽 기수 추가 요청을 그대로 재실행한다. 복제의 마감일 생략·null은 400으로 거절한다.
+1. 기존 일반 등록 요청을 그대로 재실행한다. 복제의 마감일 생략·null은 400으로 거절한다.
 2. ENDED·CLOSED 각각에서 동일 제목으로 등록하고 원본과 다른 프로그램·스터디 ID, DRAFT 상태, 응답 Location을 확인한다. 권한 없음, 없는 원본, 진행 중 원본, 클럽 원본, 모드 조합 오류에서는 생성 건수가 증가하지 않아야 한다.
 3. 원본 썸네일을 유지해 복제한 뒤 원본/복제본을 번갈아 교체·삭제하는 독립 케이스에서 상대 이미지의 실제 조회 성공을 검증한다. 원본 이미지 없음, 명시적 제거, 새 업로드 교체도 확인한다.
 4. 선택지·필수 여부가 있는 질문과 응답이 있는 원본으로 복제한다. 질문 정의만 복사되고 응답 건수는 0인지, 빈 폼 원본도 등록되는지 확인한다.
@@ -538,7 +538,7 @@ Location: /api/admin/studies/{id}
 
 | 상태 | errorCode     | 조건                                                                                                                                                                                                                                                                                                                                                                       |
 | ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400  | INVALID_INPUT | title·oneLineSummary·category 누락, recruitDeadline 누락·null, 복제 요청에서 kickoffAt 누락, title 60자 초과, category 가 유효하지 않은 enum 값, recruitDeadline 이 현재 시각이거나 과거, capacity 가 1 미만, studyKind 가 유효하지 않은 값, recruitmentTimeZones 규칙 위반(timezone §3.2), recruitDeadline · startAt · endAt 형식 오류, endAt 이 현재 시각보다 늦지 않거나 startAt 보다 늦지 않음, endAt 의 마지막 진행일이 recruitDeadline 과 같은 날이거나 그 전, displayTimeZone 무효, `studyProgramId` 를 보냄(다른 필드보다 먼저 보고 이 오류만 답한다). 복제 요청의 원본이 STUDY의 ENDED·CLOSED가 아님, 복제에 `studyKind=CLUB` 지정. 실패한 필드 전부를 `필드명: 사유` 형태로 응답(입력 값 검사 기준, 범위는 「종료일」 절) |
+| 400  | INVALID_INPUT | title·oneLineSummary·category 누락, recruitDeadline 누락·null, 복제 요청에서 kickoffAt 누락, title 60자 초과, category 가 유효하지 않은 enum 값, recruitDeadline 이 현재 시각이거나 과거, capacity 가 1 미만, studyKind 가 유효하지 않은 값, recruitmentTimeZones 규칙 위반(timezone §3.2), recruitDeadline · startAt · endAt 형식 오류, endAt 이 현재 시각보다 늦지 않거나 startAt 보다 늦지 않음, endAt 의 마지막 진행일이 recruitDeadline 과 같은 날이거나 그 전, displayTimeZone 무효, `studyProgramId` 를 보냄(본문 형식 · title·oneLineSummary·category 같은 필수 칸 · displayTimeZone 을 통과한 뒤 나머지보다 먼저 보고, 이 오류만 답한다). 복제 요청의 원본이 STUDY의 ENDED·CLOSED가 아님, 복제에 `studyKind=CLUB` 지정. 실패한 필드 전부를 `필드명: 사유` 형태로 응답(입력 값 검사 기준, 범위는 「종료일」 절) |
 | 401  | UNAUTHORIZED  | 로그인 필요                                                                                                                                                                                                                                                                                                                                                                |
 | 403  | FORBIDDEN     | `SYSTEM_ROLE` 이 `ADMIN` 아님                                                                                                                                                                                                                                                                                                                                              |
 

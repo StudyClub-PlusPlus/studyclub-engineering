@@ -8,6 +8,7 @@
 |---|---|---|
 | NC-DETAIL-01 | 캡틴으로 `GET /api/admin/studies/{A}` | `canCreateNextCohort` 가 `true` |
 | NC-DETAIL-02 | `GET /api/studies/{A}` (사이트 상세) | `canCreateNextCohort` 가 `false` |
+| NC-DIALOG-01 | 백오피스에서 A 상세의 「다음 달 기수 만들기」를 누르고 「복사 항목」 옆 「?」를 누른다. 확인한 뒤 만들지 않고 창을 닫는다 | 처음에는 「이번 기수와 같음」만 보이고, 누르면 가져오는 항목과 가져오지 않는 항목(썸네일 · 진행 일정 · 모집 시간대)이 말풍선에 나온다 |
 | NC-CREATE-01 | 캡틴으로 `POST /api/admin/studies/{A}/next-cohort` 본문 `{ "capacity": 20 }` | 201. `Location` 이 `/api/admin/studies/{새 ID}`, 본문 `carried` 가 A 의 `ACTIVE` · `COMPLETED` 인원 수(참여 중단한 크루는 세지 않는다) |
 | NC-CREATE-02 | `GET /api/admin/studies/{새 ID}` | `status` 가 `DRAFT`. 제목은 클럽 프로그램 제목, 시작일은 다음 달 1일, 종료일은 그다음 달 1일 0시(KST). 소개 · 상세 설명 · 카테고리 · 디스코드 · 드라이브가 A 와 같다. 모집 회차 「1차 모집」의 마감이 A 달의 말일 23:59(KST), 정원 20 |
 | NC-CREATE-03 | 새 기수의 신청 폼 탭 | A 의 질문이 그대로 있고 「출석부 표시」도 켜져 있다 |
@@ -21,6 +22,5 @@
 | NC-AUTH-01 | 로그인하지 않고 / 캡틴 권한이 없는 계정으로 / 없는 `studyId` 로 | 401 / 403 / 404 |
 | NC-MONTH-01 | 캡틴으로 새 클럽 첫 기수를 등록하고, 시작일을 이미 기수가 있는 달로 바꿔 `PATCH /api/admin/studies/{id}` | 등록은 201. 달을 옮기는 수정은 409 |
 | NC-REGISTER-01 | 캡틴으로 `POST /api/admin/studies` 에 정상 등록 값과 A 의 `studyProgramId` 를 함께 보낸다 | 400. `errorMessage` 가 `studyProgramId:` 로 시작하고 새 기수가 생기지 않는다 |
-| NC-DIALOG-01 | 백오피스에서 A 상세의 「다음 달 기수 만들기」를 누르고 「복사 항목」 옆 「?」를 누른다 | 처음에는 「이번 기수와 같음」만 보이고, 누르면 복사하는 항목이 말풍선에 나온다 |
 
 로컬 회귀 테스트: `backend/api/src/test/java/com/studyclub/api/study/AdminNextCohortIntegrationTest`, `backend/domain/src/test/java/com/studyclub/domain/study/` (`StudyNextClubCohortTest` · `StudyRecruitmentNextClubCohortTest`), `backend/domain/src/test/java/com/studyclub/domain/participant/StudyParticipantCarryOverTest`.
