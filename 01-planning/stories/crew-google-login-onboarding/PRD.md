@@ -337,7 +337,7 @@ erDiagram
 |---|---|---|---|
 | Playground | `/onboarding` (1페이지 폼 · 보충 입력 · 디스코드 연결) | 있음 — 이름·직군·국가/도시·시간대 자동 제안·기존 회원 강제 보충 반영 | 없음 |
 | FE | core-front `/login` · `/onboarding` | 닉네임·시간대·약관·디스코드 연결 구현완료 | 이름·직군·거주 지역 2단 드롭다운·시간대 자동 제안·기존 회원 보충 입력 및 탈퇴 진입 연결, 기존 행사·일정 접근 유지, 가입 목적별 복귀, 완주한 스터디를 포함한 디스코드 별명 안내 |
-| BE | `POST /accounts/onboarding` · `GET /api/me` · 보충 저장 API | 닉네임·시간대·약관 구현완료 | `ACCOUNT.REAL_NAME` 마이그레이션, `realName`·`jobTitle`·`countryCode`·`city` 검증/저장, 기존 회원 보충 게이트와 기존 행사·일정 조회 및 행사 취소 예외 스펙 작성·구현 |
+| BE | `POST /accounts/onboarding` · `GET /api/me` · 보충 저장 API | 닉네임·시간대·약관 구현완료 · 이름·직군·거주 지역·보충 입력 스펙작성중 ([profile-fields](../../../specs/profile-fields/spec.md)) | `ACCOUNT.REAL_NAME` 마이그레이션, `realName`·`jobTitle`·`countryCode`·`city` 검증/저장, 보충 저장 `POST /api/me/profile-completion`, 프로필 게이트(`403 PROFILE_REQUIRED`)와 기존 행사·일정 조회 및 행사 취소 예외 구현 |
 | 정책·법무 | `POL-0007` · 개인정보 처리방침 | `POL-0007`과 미리보기 문구 반영 | 실제 개인정보 처리방침 개정·공지 및 디스코드 연동 시 정보 전달 범위 검토 |
 
 ### 데이터
