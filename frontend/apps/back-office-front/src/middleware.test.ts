@@ -39,3 +39,16 @@ it('보호 화면의 쿠키는 해당 환경 이름으로만 확인한다', () =
   request.cookies.set('bo_stage_access_token', 'stage-token');
   expect(middleware(request).headers.get('x-middleware-next')).toBe('1');
 });
+
+it('비로그인 사용자가 신청 알림으로 오면 갱신과 로그인을 거쳐도 탭과 알림 번호가 next에 남는다', async () => {
+  const { GET } = await import('./app/api/auth/refresh/route');
+  const { safeNext } = await import('./lib/safe-next');
+  const path = '/studies/7?tab=crew&notification=31';
+  const request = new NextRequest(new URL(path, 'https://back-office-stage.studyclub.life'));
+  const refreshUrl = new URL(middleware(request).headers.get('location')!);
+  expect(refreshUrl.pathname).toBe('/api/auth/refresh');
+  const response = await GET(new NextRequest(refreshUrl));
+  const loginUrl = new URL(response.headers.get('location')!, request.url);
+  expect(loginUrl.pathname).toBe('/login');
+  expect(safeNext(loginUrl.searchParams.get('next'))).toBe(path);
+});

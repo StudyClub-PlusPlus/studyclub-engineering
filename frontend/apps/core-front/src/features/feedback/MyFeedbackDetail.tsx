@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { Button, Modal } from '@studyclub/ui';
+import { Button, ButtonLink, Card, Modal } from '@studyclub/ui';
 import { ChevronLeft } from 'lucide-react';
 
 import {
@@ -21,6 +21,7 @@ import { useMyFeedback, type MyFeedbackDetail as Detail } from './queries';
 import { RetryableImage } from './RetryableImage';
 import { useOnboardedAccount } from './useOnboardedAccount';
 import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { PAGE, READ } from '@/lib/layout';
 
 /**
@@ -31,6 +32,14 @@ import { PAGE, READ } from '@/lib/layout';
  * 제출 환경 · 캡틴 전용 메모는 응답에 없다.
  */
 export function MyFeedbackDetail() {
+  return (
+    <Suspense fallback={null}>
+      <FeedbackDetail />
+    </Suspense>
+  );
+}
+
+function FeedbackDetail() {
   const params = useParams();
   const router = useRouter();
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
@@ -38,19 +47,32 @@ export function MyFeedbackDetail() {
   // 숫자가 아닌 번호는 서버에 묻지 않는다 — 없는 번호와 같다
   const id = /^\d+$/.test(rawId) ? Number(rawId) : null;
   const base = `/${locale}/my/feedbacks`;
-  const accountId = useOnboardedAccount(locale, `${base}/${rawId}`);
-  const { data, error, isPending, isError, isFetching, refetch } = useMyFeedback(accountId, id);
+  const notificationId = parseNotificationParam(useSearchParams().get('notification'));
+  const next = `${base}/${rawId}${notificationId === null ? '' : `?notification=${notificationId}`}`;
+  const accountId = useOnboardedAccount(locale, next);
+  const { data, error, isPending, isError, fetchStatus, isFetching, refetch } = useMyFeedback(accountId, id);
 
   useEffect(() => {
     if (isOnboardingRequired(error)) {
-      router.replace(`/${locale}/onboarding?next=${encodeURIComponent(`${base}/${rawId}`)}`);
+      router.replace(`/${locale}/onboarding?next=${encodeURIComponent(next)}`);
     }
-  }, [error, locale, base, rawId, router]);
+  }, [error, locale, next, router]);
 
+  // 알림으로 다시 들어왔을 때 이전 문의가 캐시에 남아 있어도 현재 계정의 조회가 끝나야 한다.
+  const checkingAccess = notificationId !== null && fetchStatus !== 'idle' && !isError;
   let body: React.ReactNode;
   if (id === null || isNotFound(error)) {
-    body = <p className='mt-16 text-center text-sm text-fg-muted'>{NOT_FOUND_MESSAGE}</p>;
-  } else if (accountId === undefined || (isPending && !isError)) {
+    body = notificationId === null ? (
+      <p className='mt-16 text-center text-sm text-fg-muted'>{NOT_FOUND_MESSAGE}</p>
+    ) : (
+      <Card className='mt-4 flex flex-col items-center gap-6 py-12 text-center'>
+        <h1 className='type-headline-sm text-fg'>{locale === 'en' ? 'This inquiry is unavailable.' : NOT_FOUND_MESSAGE}</h1>
+        <ButtonLink linkAs={Link} href={`/${locale}/my/notifications`}>
+          {locale === 'en' ? 'Back to notifications' : '알림함으로 돌아가기'}
+        </ButtonLink>
+      </Card>
+    );
+  } else if (accountId === undefined || isPending || checkingAccess) {
     body = <div className={`mt-4 h-60 animate-pulse rounded-card bg-surface-2 ${READ}`} />;
   } else if (isError || !data) {
     body = (
@@ -64,8 +86,7 @@ export function MyFeedbackDetail() {
   } else {
     body = (
       <>
-        {/* 문의 답변 알림(N22)의 목적지 — 문의를 정상으로 그린 뒤에만 읽음 */}
-        <NotificationReadReceipt />
+        {notificationId !== null && data.reply && <NotificationReadReceipt />}
         <FeedbackArticle feedback={data} />
       </>
     );

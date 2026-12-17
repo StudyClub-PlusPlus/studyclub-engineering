@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-
 import type { Locale } from '@studyclub/types';
 import { ButtonLink, Modal } from '@studyclub/ui';
 import { ExternalLink } from 'lucide-react';
@@ -121,7 +120,7 @@ export function NotificationContentModal({
 }) {
   const ko = locale === 'ko';
   const [mounted, setMounted] = useState(false);
-  const { data, error, isPending, isError } = useNotificationContent(accountId, item?.id ?? null);
+  const { data, error, fetchStatus, isPending, isError } = useNotificationContent(accountId, item?.id ?? null);
   const markRead = useMarkNotificationRead(accountId);
   // 같은 알림의 읽음을 두 번 보내지 않게 — 닫거나 실패하면 비워서 다시 열 때 다시 시도한다
   const readFor = useRef<number | null>(null);
@@ -131,7 +130,9 @@ export function NotificationContentModal({
     if (item === null) readFor.current = null;
   }, [item]);
 
-  const shown = data && item && data.notificationId === item.id ? data : null;
+  // 오래된 원문이 캐시에 있어도 권한과 원문을 다시 확인 중이면 표시·읽음을 기다린다.
+  const loading = isPending || fetchStatus !== 'idle';
+  const shown = !loading && !isError && data && item && data.notificationId === item.id ? data : null;
 
   function acknowledge() {
     if (!item || !shown || item.readAt || readFor.current === item.id) return;
@@ -183,7 +184,7 @@ export function NotificationContentModal({
           ) : undefined
         }
       >
-        {isPending && !shown && (
+        {loading && (
           <p role='status' className='py-10 text-center type-body-sm text-fg-muted'>
             {ko ? '불러오고 있어요.' : 'Loading…'}
           </p>

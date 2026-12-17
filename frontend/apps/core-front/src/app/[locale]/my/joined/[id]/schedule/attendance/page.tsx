@@ -5,6 +5,7 @@ import { ClubAttendanceSection } from '@/features/attendance/ClubAttendanceSecti
 import { useStudyAttendance } from '@/features/attendance/queries';
 import { useStudyMeetings } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
+import { StudyNotificationDestination } from '@/features/schedule/StudyNotificationDestination';
 
 export default function StudyManageAttendancePage() {
   const { study } = useManage();
@@ -18,14 +19,16 @@ function StudyAttendance() {
   const meetingQuery = useStudyMeetings(Number(study.id), groupId);
   const attendanceQuery = useStudyAttendance(Number(study.id), groupId);
   return (
-    <AttendanceTabContent
-      study={study}
-      group={group}
-      groupId={groupId}
-      meetingData={meetingQuery.data}
-      attendanceData={attendanceQuery.data}
-      refetchAttendance={attendanceQuery.refetch}
-      canEdit={canEdit}
-    />
+    <StudyNotificationDestination queries={[meetingQuery, attendanceQuery]}>
+      <AttendanceTabContent
+        study={study}
+        group={group}
+        groupId={groupId}
+        meetingData={meetingQuery.data}
+        attendanceData={attendanceQuery.data}
+        refetchAttendance={attendanceQuery.refetch}
+        canEdit={canEdit}
+      />
+    </StudyNotificationDestination>
   );
 }

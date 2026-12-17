@@ -12,24 +12,19 @@ function Mark({ id }: { id: number }) {
   const router = useRouter();
   const pathname = usePathname();
   const accountId = useNotificationAccount();
-  const markRead = useMarkNotificationRead(accountId);
+  const { mutate: markRead } = useMarkNotificationRead(accountId);
   const sent = useRef<number | null>(null);
 
   useEffect(() => {
     if (accountId === null || sent.current === id) return;
     sent.current = id;
-    markRead.mutate(id, {
-      // 결과와 상관없이 쿼리를 지운다 — 새로고침 · 공유로 다시 부르지 않게. 실패해도 화면에는 알리지 않는다(미읽음 유지)
-      onSettled: () => {
-        const rest = new URLSearchParams(params.toString());
-        rest.delete('notification');
-        const query = rest.toString();
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-      },
-    });
-    // 같은 알림은 한 번만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, accountId]);
+    // 응답을 기다렸다가 이전 주소를 복원하면 그 사이에 사용자가 바꾼 탭이나 필터를 덮어쓴다.
+    markRead(id);
+    const rest = new URLSearchParams(params.toString());
+    rest.delete('notification');
+    const query = rest.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [id, accountId, markRead, params, pathname, router]);
 
   return null;
 }

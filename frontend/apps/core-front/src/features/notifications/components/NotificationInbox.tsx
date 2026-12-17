@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
 import { Button, Segmented, Select } from '@studyclub/ui';
@@ -13,6 +13,7 @@ import { CATEGORY_LABELS } from '../copy';
 import { inboxViewKey, loadInboxView, saveInboxView, type InboxView } from '../inbox-view';
 import {
   notificationKeys,
+  sameCategories,
   useMarkAllNotificationsRead,
   useNotificationsInfinite,
   useUnreadNotificationCount,
@@ -37,10 +38,6 @@ export function NotificationInbox() {
   return <InboxContent key={`${accountId}:${locale}`} accountId={accountId} locale={locale} />;
 }
 
-function sameCategories(a: readonly string[] | null, b: readonly string[] | null) {
-  return a !== null && b !== null && a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
 function InboxContent({ accountId, locale }: { accountId: number | null; locale: Locale }) {
   const ko = locale === 'ko';
   const qc = useQueryClient();
@@ -61,7 +58,7 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
   const inbox = useNotificationsInfinite(accountId, read === 'unread', category);
   const count = useUnreadNotificationCount(accountId);
   const markAll = useMarkAllNotificationsRead(accountId);
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = inbox;
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = inbox;
 
   const firstPage = inbox.data?.pages[0];
   const loadedPages = inbox.data?.pages.length ?? 0;
@@ -76,71 +73,75 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
     const rows: NotificationItem[] = [];
     for (const page of inbox.data?.pages ?? []) {
       for (const item of page.items) {
-        if (seen.has(item.id)) continue;
+        if (seen.has(item.id) || (available && !available.includes(item.category))) continue;
         seen.add(item.id);
         if (read === 'unread' && item.readAt && item.id !== selected?.id) continue;
         rows.push(item);
       }
     }
     return rows;
-  }, [inbox.data, read, selected]);
+  }, [inbox.data, read, selected, available]);
 
-  function forgetBulk() {
+  const changeFilters = useCallback((nextRead: ReadFilter, nextCategory: NotificationCategory | null) => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setRestoring(false);
+    setRead(nextRead);
+    setCategory(nextCategory);
+    saveInboxView(storageKey, { read: nextRead, category: nextCategory, pages: 1, scrollY: 0 });
+  }, [storageKey]);
+
+  const { reset: resetMarkAll } = markAll;
+  const forgetBulk = useCallback(() => {
+    // 이전 권한으로 시작한 요청이 늦게 실패해도 재시도 안내가 되살아나지 않게 구독을 끊는다.
+    resetMarkAll();
     bulkKey.current = null;
     setBulkError('');
-  }
+  }, [resetMarkAll]);
 
-  function refreshAll() {
-    if (accountId !== null) void qc.invalidateQueries({ queryKey: notificationKeys.account(accountId) });
-  }
+  const resetScope = useCallback(() => {
+    if (accountId === null) return;
+    forgetBulk();
+    setRestoring(false);
+    lastCategories.current = null;
+    void qc.resetQueries({
+      queryKey: notificationKeys.account(accountId),
+      predicate: (query) => query.queryKey[2] !== 'content',
+    });
+  }, [accountId, forgetBulk, qc]);
 
-  // 들어올 때 개수 · 목록을 새로 읽는다
-  useEffect(() => {
-    refreshAll();
-    // 들어올 때 한 번
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountId]);
-
-  // 볼 수 있는 종류가 바뀌면(캡틴 권한 해제 · 부여) 선택한 필터와 상관없이 새 권한으로 목록 · 개수를 다시 읽고, 이전 권한으로
-  // 시작한 모두 읽음 키를 버린다. 운영 필터를 보던 중이면 「전체 종류」로 돌린다 (PR #606 리뷰)
   useEffect(() => {
     if (!available) return;
     const previous = lastCategories.current;
     lastCategories.current = available;
-    if (previous === null || sameCategories(previous, available)) return;
-    if (category && !available.includes(category)) setCategory(null);
+    const denied = category !== null && !available.includes(category);
+    if (!denied && (!previous || sameCategories(previous, available))) return;
     forgetBulk();
-    refreshAll();
-    // 종류 목록이 바뀔 때만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [available]);
+    changeFilters(read, denied ? null : category);
+  }, [available, category, read, changeFilters, forgetBulk]);
 
-  // 서버가 목록을 거절한 경우
   useEffect(() => {
-    if (!inbox.isError) return;
+    if (!inbox.isError || accountId === null) return;
     const code = notificationErrorCode(inbox.error);
-    if (code === 'NOTIFICATION_CATEGORY_NOT_ALLOWED') {
-      // 운영 필터 권한이 없어졌다 — 「전체 종류」로 돌리고, 전체 목록도 새 권한으로 다시 읽는다
-      setCategory(null);
-      forgetBulk();
-      refreshAll();
-    } else if (code === 'NOTIFICATION_SNAPSHOT_EXPIRED' && accountId !== null) {
-      // 오래된 커서 — 열어 둔 페이지를 모두 버리고 첫 20건부터 (spec)
+    if (code === 'NOTIFICATION_CATEGORY_NOT_ALLOWED' && category !== null) {
+      changeFilters(read, null);
+      // 거절된 필터까지 다시 요청하면 같은 403을 받는다.
+      qc.removeQueries({ queryKey: notificationKeys.inbox(accountId, read === 'unread', category), exact: true });
+      resetScope();
+    } else if (code === 'NOTIFICATION_SNAPSHOT_EXPIRED') {
+      setRestoring(false);
       void qc.resetQueries({ queryKey: notificationKeys.inbox(accountId, read === 'unread', category), exact: true });
     }
-    // 오류가 바뀔 때만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inbox.isError, inbox.error]);
+  }, [inbox.isError, inbox.error, accountId, category, read, changeFilters, resetScope, qc]);
 
   // 복귀 복원 — 저장된 페이지 수만큼 이어 읽고, 보던 줄로 스크롤한다
   useEffect(() => {
-    if (!restoring || inbox.isPending) return;
+    if (!restoring || inbox.isPending || isFetching) return;
     if (inbox.isError) {
       setRestoring(false);
       return;
     }
     if (loadedPages < saved.pages && hasNextPage) {
-      if (!isFetchingNextPage) void fetchNextPage();
+      void fetchNextPage();
       return;
     }
     // Next 의 경로 전환 스크롤 처리가 끝난 뒤 옮긴다. 보던 줄이 사라졌으면 저장된 스크롤 위치로
@@ -156,12 +157,12 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [restoring, inbox.isPending, inbox.isError, loadedPages, hasNextPage, isFetchingNextPage, fetchNextPage, saved]);
+  }, [restoring, inbox.isPending, inbox.isError, loadedPages, hasNextPage, isFetching, fetchNextPage, saved]);
 
   // 목록 끝에 닿으면 다음 20건. 다음 페이지가 실패했으면 자동으로 다시 부르지 않는다 — 「알림 더 보기」로 같은 커서를 다시 부른다
   useEffect(() => {
     const node = moreRef.current;
-    if (!node || restoring || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
+    if (!node || restoring || !hasNextPage || isFetching || isFetchNextPageError) return;
     if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -174,15 +175,7 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [restoring, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
-
-  function changeFilters(nextRead: ReadFilter, nextCategory: NotificationCategory | null) {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    setRestoring(false);
-    setRead(nextRead);
-    setCategory(nextCategory);
-    saveInboxView(storageKey, { read: nextRead, category: nextCategory, pages: 1, scrollY: 0 });
-  }
+  }, [restoring, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
   /** 같은 탭에서 상세로 갈 때 — 돌아오면 이 자리로 */
   function rememberPosition() {
@@ -208,8 +201,7 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
       onError: (error) => {
         if (notificationErrorCode(error) === 'NOTIFICATION_READ_ALL_SCOPE_CHANGED') {
           // 권한 범위가 바뀌었다 — 키를 버리고 새 범위로 개수 · 목록을 다시 읽는다. 버튼은 새 범위로 다시 켜진다
-          forgetBulk();
-          refreshAll();
+          resetScope();
           return;
         }
         setBulkError(ko ? '읽음 상태를 저장하지 못했어요. 다시 시도해 주세요.' : 'Could not save read status. Try again.');
@@ -339,7 +331,7 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
               <Button
                 variant='tertiary'
                 loading={isFetchingNextPage}
-                disabled={isFetchingNextPage}
+                disabled={isFetching}
                 onClick={() => void fetchNextPage()}
               >
                 {ko ? '알림 더 보기' : 'Load more'}

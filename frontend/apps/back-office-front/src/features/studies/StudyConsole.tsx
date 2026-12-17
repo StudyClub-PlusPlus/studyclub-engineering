@@ -193,8 +193,13 @@ export function StudyConsole({
   }, [blocking]);
 
   const participantQuery = useParticipants(detail.id, tab === 'crew');
-  // 회원 알림 N24(담당 캡틴 새 신청)에서 온 신청자 탭 — 목록을 정상으로 불러온 뒤 그 알림을 읽음으로 (spec web-notification)
-  useMemberNotificationRead(tab === 'crew' && participantQuery.isSuccess);
+  // 캐시 재조회 중에도 isSuccess가 참일 수 있고, 명단이 null이면 권한 없음 화면이다.
+  useMemberNotificationRead(
+    tab === 'crew' &&
+      participantQuery.isSuccess &&
+      participantQuery.fetchStatus === 'idle' &&
+      participantQuery.data?.studyId === detail.id,
+  );
   const participantCount = participantQuery.data?.participantCount;
   // 모든 반을 합친 출석률 — 서버가 출석 탭과 같은 산식으로 계산한다(specs/attendance 「스터디 출석률 요약」)
   const attendanceRate = useStudyAttendanceRate(detail.id).data;

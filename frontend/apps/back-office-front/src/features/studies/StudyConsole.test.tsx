@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { applicationFormKeys } from '@/features/application-form/queries';
+import { participantKeys } from '@/features/participants/queries';
 import { StudyConsole } from '@/features/studies/StudyConsole';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
@@ -12,7 +13,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/studies/7',
   useSearchParams: () => new URLSearchParams(nav.query),
 }));
-// 헤더만 본다 — 기본 탭(정보)은 자체 테스트가 있다
+// 정보 탭과 신청 폼은 자체 테스트가 있다
 vi.mock('@/features/studies/StudyInfoTab', () => ({ StudyInfoTab: () => null }));
 vi.mock('@/features/application-form/ApplicationFormTab', () => ({ ApplicationFormTab: () => null }));
 
@@ -104,4 +105,49 @@ it('비공개 스터디는 질문 없는 신청 폼 탭에서 나가려 하면 �
 
   fireEvent.click(screen.getByRole('button', { name: '나가기' }));
   expect(nav.replace).toHaveBeenCalledWith('/studies/7', { scroll: false });
+});
+
+const emptyRoster = {
+  studyId: 7,
+  participantCount: 0,
+  recruitmentCapacity: null,
+  ownerCaptain: null,
+  groups: [],
+  participants: [],
+};
+
+function openCrewNotification(roster: Response) {
+  nav.query = 'tab=crew&notification=31';
+  const read = vi.fn(() => new Promise<Response>(() => {}));
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    if (url.endsWith('/api/admin/studies/7/participants')) return Promise.resolve(roster);
+    if (url.endsWith('/api/me/notifications/31/read') && init.method === 'PUT') return read();
+    return new Promise<Response>(() => {});
+  });
+  renderConsole(detail);
+  return read;
+}
+
+it('신청자가 0명이어도 명단을 정상 표시하면 읽음을 한 번 요청하고 응답을 기다리지 않고 주소를 정리한다', async () => {
+  const read = openCrewNotification(Response.json(emptyRoster));
+  expect(read).not.toHaveBeenCalled();
+  expect(await screen.findByText('참여 크루 0명')).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(nav.replace).toHaveBeenCalledWith('/studies/7?tab=crew', { scroll: false });
+});
+
+it('신청자 명단이 null이면 권한 없음이 표시되고 읽음 처리하지 않는다', async () => {
+  const read = openCrewNotification(Response.json(null));
+  expect(await screen.findByText('참여 명단을 볼 권한이 없습니다.')).toBeInTheDocument();
+  expect(read).not.toHaveBeenCalled();
+  expect(nav.replace).not.toHaveBeenCalled();
+});
+
+it.each([403, 404])('캐시된 명단이 있어도 최신 신청자 조회가 %i로 실패하면 읽음 처리하지 않는다', async (status) => {
+  const key = participantKeys.list(7);
+  client.setQueryData(key, emptyRoster);
+  const read = openCrewNotification(Response.json({ errorMessage: '신청자 조회 불가' }, { status }));
+  await waitFor(() => expect(client.getQueryState(key)?.status).toBe('error'));
+  expect(read).not.toHaveBeenCalled();
+  expect(nav.replace).not.toHaveBeenCalled();
 });

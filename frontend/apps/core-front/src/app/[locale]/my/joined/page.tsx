@@ -450,7 +450,7 @@ function MyJoinedPageContent() {
     setReady(true);
   }, [locale, router]);
 
-  const { data: mine = [], isPending, isError, refetch } = useMyStudies(accountId);
+  const { data: mine = [], isPending, isError, fetchStatus, refetch } = useMyStudies(accountId);
 
   // 클럽은 날마다 회차가 있어 주간 일정에 넣지 않는다 — 카드의 「16일째」가 대신한다 (ST-044)
   const days = useMemo(
@@ -503,8 +503,7 @@ function MyJoinedPageContent() {
 
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
-      {/* 완주 알림(N06)의 목적지(?status=ended) — 내 스터디를 정상으로 불러온 뒤에만 읽음 */}
-      <NotificationReadReceipt />
+      {filter === 'ended' && fetchStatus === 'idle' && <NotificationReadReceipt />}
       <div className='flex items-center justify-between gap-3'>
         <h1 className='min-w-0 type-headline-lg'>내 스터디룸</h1>
         <StudyFeedbackButton locale={locale} />

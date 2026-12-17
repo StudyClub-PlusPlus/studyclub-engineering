@@ -15,7 +15,6 @@ import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { pendingRetroCount } from '@/features/meeting-retro/model';
 import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
-import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
 import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meetings';
@@ -28,7 +27,9 @@ type ManageCtx = {
   study: Study;
   group: NavigatorGroup;
   groupId: number;
-  locale: string;
+  locale: Locale;
+  fromNotification: boolean;
+  checkingAccess: boolean;
   role: ScheduleRole;
   captain: boolean;
   canEdit: boolean;
@@ -53,6 +54,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
   const id = typeof params?.id === 'string' ? params.id : '';
   const base = `/${locale}/my/joined/${id}/schedule`;
+  const fromNotification = parseNotificationParam(searchParams.get('notification')) !== null;
 
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -93,8 +95,13 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('click', onClick, true);
   }, [anyDirty]);
 
-  const { data: study, isPending, isError } = useStudyDetail(Number(id));
-  const { data: groupInfo, isPending: groupPending, isError: groupError } = useStudyGroupInfo(Number(id));
+  const { data: study, isPending, isError, isFetching: studyFetching } = useStudyDetail(Number(id));
+  const {
+    data: groupInfo,
+    isPending: groupPending,
+    isError: groupError,
+    isFetching: groupFetching,
+  } = useStudyGroupInfo(Number(id));
   // 캡틴 여부는 내 스터디 명부(GET /api/me/studies 의 `captain`)가 정한다 — 회차 응답의 me 에는 캡틴 표시가 없다
   const { data: myStudies } = useJoinedStudyMemberships();
   const { data: retroStatus } = useRetroStatus(Number(id), groupInfo?.studyGroup.id);
@@ -128,7 +135,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   if (isError || !study || groupError || !groupInfo || !viewInfo) {
     // 알림에서 온 길이면 「알림 대상 조회 불가」 — 읽음은 부르지 않는다 (PRD §2-7)
-    if (parseNotificationParam(searchParams.get('notification')) !== null) {
+    if (fromNotification) {
       return <NotificationUnavailable kind='study' locale={locale} />;
     }
     return (
@@ -148,6 +155,8 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // 캐시가 있으면 참여 권한을 다시 확인하는 동안에도 이전 분반 정보가 남아 있다.
+  const checkingAccess = studyFetching || groupFetching || (viewingOther && otherGroupQuery.isFetching);
   const groupId = viewInfo.studyGroup.id;
   const group: NavigatorGroup = {
     id: String(viewInfo.studyGroup.id),
@@ -178,9 +187,9 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const pendingRetros = pendingRetroCount(retroStatus);
 
   return (
-    <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, setDirty }}>
-      {/* 일정 · 출석 · 회고가 알림의 목적지 — 스터디를 정상으로 불러온 뒤에만 읽음 (tasks T076) */}
-      <NotificationReadReceipt />
+    <Ctx.Provider
+      value={{ study, group, groupId, locale, fromNotification, checkingAccess, role, captain, canEdit, setDirty }}
+    >
       <div className='mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6'>
         <Link
           href={`/${locale}/my/joined`}

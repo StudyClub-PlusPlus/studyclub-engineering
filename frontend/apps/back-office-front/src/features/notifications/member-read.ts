@@ -20,11 +20,6 @@ function parseNotificationParam(value: string | null): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/**
- * 담당 캡틴 새 신청 알림(N24)에서 온 신청자 탭 — 신청자 목록을 **정상으로 불러온 뒤** 그 알림을 한 번 읽음으로 하고, 결과와
- * 상관없이 주소의 `notification` 을 지운다(새로고침 재호출 방지). 목록이 실패했으면 부르지 않는다. 읽음 실패(401 · 403 · 404 ·
- * 네트워크)는 화면에 알리지 않는다 — 운영 화면을 막지 않는다 (spec · tasks T078).
- */
 export function useMemberNotificationRead(loaded: boolean) {
   const params = useSearchParams();
   const router = useRouter();
@@ -35,15 +30,12 @@ export function useMemberNotificationRead(loaded: boolean) {
   useEffect(() => {
     if (!loaded || id === null || sent.current === id) return;
     sent.current = id;
-    void markMemberNotificationRead(id)
-      .catch(() => undefined)
-      .finally(() => {
-        const rest = new URLSearchParams(params.toString());
-        rest.delete('notification');
-        const query = rest.toString();
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-      });
-    // 같은 알림은 한 번만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, id]);
+    void markMemberNotificationRead(id).catch(() => undefined);
+
+    // 응답을 기다렸다가 이전 주소로 이동하면 그사이 바꾼 탭과 필터가 되돌아간다.
+    const rest = new URLSearchParams(params.toString());
+    rest.delete('notification');
+    const query = rest.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [loaded, id, params, pathname, router]);
 }

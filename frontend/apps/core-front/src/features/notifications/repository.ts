@@ -23,13 +23,13 @@ export type NotificationQuery = {
   limit?: number;
 };
 
-export function getNotifications({ unreadOnly, category, cursor, limit = NOTIFICATION_PAGE_SIZE }: NotificationQuery) {
+export function getNotifications({ unreadOnly, category, cursor, limit = NOTIFICATION_PAGE_SIZE }: NotificationQuery, signal?: AbortSignal) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (unreadOnly) params.set('unreadOnly', 'true');
   if (category) params.set('category', category);
   // 이어보기는 커서 하나만 넘긴다. 커서 안에 첫 조회의 스냅샷 경계가 들어 있다
   if (cursor) params.set('cursor', cursor);
-  return http(`/api/me/notifications?${params}`, notificationPageSchema);
+  return http(`/api/me/notifications?${params}`, notificationPageSchema, { signal });
 }
 
 export function getUnreadNotificationCount() {

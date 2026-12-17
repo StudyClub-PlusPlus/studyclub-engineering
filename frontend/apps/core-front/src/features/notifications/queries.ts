@@ -1,4 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import {
   getNotificationContent,
@@ -6,7 +8,7 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
-  NOTIFICATION_PAGE_SIZE,
+  type NotificationQuery,
 } from './repository';
 import type { NotificationCategory, NotificationPage, UnreadCount } from './schemas';
 
@@ -16,31 +18,73 @@ export const notificationKeys = {
   account: (accountId: number) => [...notificationKeys.all, accountId] as const,
   unreadCount: (accountId: number) => [...notificationKeys.account(accountId), 'unread-count'] as const,
   recent: (accountId: number) => [...notificationKeys.account(accountId), 'recent'] as const,
+  inboxes: (accountId: number) => [...notificationKeys.account(accountId), 'inbox'] as const,
   inbox: (accountId: number, unreadOnly: boolean, category: NotificationCategory | null) =>
-    [...notificationKeys.account(accountId), 'inbox', { unreadOnly, category }] as const,
+    [...notificationKeys.inboxes(accountId), { unreadOnly, category }] as const,
   content: (accountId: number, notificationId: number) =>
     [...notificationKeys.account(accountId), 'content', notificationId] as const,
 };
+
+export function sameCategories(a: NotificationCategory[], b: NotificationCategory[]) {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+// 권한이 달라진 목록은 갱신 실패 시에도 다시 표시하면 안 된다. 비활성 필터의 이전 페이지와 커서도 함께 버린다.
+function resetStaleLists(qc: QueryClient, accountId: number, available: NotificationCategory[]) {
+  const changed = (page?: NotificationPage) => !!page && !sameCategories(page.availableCategories, available);
+  const recentKey = notificationKeys.recent(accountId);
+  if (changed(qc.getQueryData<NotificationPage>(recentKey))) void qc.resetQueries({ queryKey: recentKey });
+  const inboxes = qc.getQueriesData<InfiniteData<NotificationPage>>({ queryKey: notificationKeys.inboxes(accountId) });
+  for (const [key, data] of inboxes) {
+    if (!data?.pages.some(changed)) continue;
+    const { category } = key[3] as NotificationQuery;
+    if (category && !available.includes(category)) qc.removeQueries({ queryKey: key, exact: true });
+    else void qc.resetQueries({ queryKey: key, exact: true });
+  }
+}
+
+// 개수 조회가 실패하거나 목록만 갱신돼도 새 권한이 반영되어야 한다.
+async function fetchPage(qc: QueryClient, accountId: number, options: NotificationQuery, signal: AbortSignal) {
+  const key = notificationKeys.unreadCount(accountId);
+  const before = qc.getQueryData<UnreadCount>(key);
+  const page = await getNotifications(options, signal);
+  const count = qc.getQueryData<UnreadCount>(key);
+  // 요청 중에 이미 새 권한이 도착했다면 늦게 온 이전 목록이 되돌리지 않게 한다.
+  const scopeChanged = count && before && !sameCategories(before.availableCategories, count.availableCategories);
+  if (!signal.aborted && !scopeChanged && (!count || !sameCategories(count.availableCategories, page.availableCategories))) {
+    const { availableCategories, unreadCount, canMarkAllRead } = page;
+    qc.setQueryData<UnreadCount>(key, { availableCategories, unreadCount, canMarkAllRead });
+  }
+  return page;
+}
 
 /**
  * 헤더 배지 · 탭 복귀용 미읽음 수. 소켓 · 폴링 없이 탭이 다시 활성화될 때 다시 읽는다. 실패하면 react-query 가
  * 이전 값을 그대로 두므로 0 으로 덮지 않는다 (plan 「갱신」).
  */
 export function useUnreadNotificationCount(accountId: number | null) {
-  return useQuery({
+  const qc = useQueryClient();
+  const count = useQuery({
     queryKey: notificationKeys.unreadCount(accountId ?? 0),
     queryFn: getUnreadNotificationCount,
     enabled: accountId !== null,
     refetchOnWindowFocus: true,
     staleTime: 0,
   });
+  const available = count.data?.availableCategories;
+  useEffect(() => {
+    if (accountId !== null && available) resetStaleLists(qc, accountId, available);
+  }, [qc, accountId, available]);
+  return count;
 }
 
 /** 헤더 패널의 최근 20건. 이어보기 없이 첫 페이지만. */
 export function useRecentNotifications(accountId: number | null, enabled: boolean) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: notificationKeys.recent(accountId ?? 0),
-    queryFn: () => getNotifications({ unreadOnly: false, category: null, limit: NOTIFICATION_PAGE_SIZE }),
+    queryFn: ({ signal }) => fetchPage(qc, accountId!, { unreadOnly: false, category: null }, signal),
+    refetchOnWindowFocus: true,
     enabled: enabled && accountId !== null,
     staleTime: 0,
   });
@@ -55,9 +99,10 @@ export function useNotificationsInfinite(
   unreadOnly: boolean,
   category: NotificationCategory | null,
 ) {
+  const qc = useQueryClient();
   return useInfiniteQuery({
     queryKey: notificationKeys.inbox(accountId ?? 0, unreadOnly, category),
-    queryFn: ({ pageParam }) => getNotifications({ unreadOnly, category, cursor: pageParam }),
+    queryFn: ({ pageParam, signal }) => fetchPage(qc, accountId!, { unreadOnly, category, cursor: pageParam }, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
     enabled: accountId !== null,
@@ -95,7 +140,7 @@ function applyRead(
   });
   qc.setQueryData<NotificationPage>(notificationKeys.recent(accountId), (prev) => (prev ? markPage(prev) : prev));
   for (const [key, data] of qc.getQueriesData<InfiniteData<NotificationPage>>({
-    queryKey: [...notificationKeys.account(accountId), 'inbox'],
+    queryKey: notificationKeys.inboxes(accountId),
   })) {
     if (!data) continue;
     const wasUnread = data.pages.some((page) => page.items.some((item) => item.id === notificationId && !item.readAt));

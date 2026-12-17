@@ -30,8 +30,13 @@ export function badgeText(count: number) {
  * 패널을 열 때마다 개수와 목록을 다시 읽는다 (plan 「갱신」 — 소켓 · 폴링 없음).
  */
 export function NotificationBell({ locale }: { locale: Locale }) {
-  const ko = locale === 'ko';
   const accountId = useNotificationAccount();
+  if (accountId === null) return null;
+  return <AccountBell key={accountId} accountId={accountId} locale={locale} />;
+}
+
+function AccountBell({ accountId, locale }: { accountId: number; locale: Locale }) {
+  const ko = locale === 'ko';
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<NotificationItem | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -50,7 +55,7 @@ export function NotificationBell({ locale }: { locale: Locale }) {
     : `Notifications${unread ? `, ${unread} unread` : ''}`;
 
   useEffect(() => closeOnOtherMenu(MENU_ID, () => setOpen(false)), []);
-  useEffect(() => setOpen(false), [pathname, accountId]);
+  useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
@@ -76,8 +81,6 @@ export function NotificationBell({ locale }: { locale: Locale }) {
       media?.removeEventListener('change', resize);
     };
   }, [open]);
-
-  if (accountId === null) return null;
 
   const icon = (
     <>
@@ -108,7 +111,8 @@ export function NotificationBell({ locale }: { locale: Locale }) {
     setSelected(item);
   }
 
-  const items = recent.data?.items ?? [];
+  const available = count.data?.availableCategories;
+  const items = recent.data?.items.filter((item) => !available || available.includes(item.category)) ?? [];
   const failed = recent.isError;
 
   return (
