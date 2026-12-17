@@ -4,8 +4,8 @@ import {
   apiStudyDetailSchema,
   clubCohortsSchema,
   emptyResponseSchema,
+  nextCohortSchema,
   studyDiscordLinkSchema,
-  studyProgramsSchema,
 } from '@/features/studies/response-schema';
 import type { StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
 import { http, qs } from '@/lib/http';
@@ -23,10 +23,6 @@ export async function clubCohorts(programId: number, programTitle: string) {
     clubCohortsSchema,
   );
   return page.items.filter((s) => s.programId === programId);
-}
-
-export function clubPrograms() {
-  return http('/api/admin/study-programs?studyKind=CLUB', studyProgramsSchema);
 }
 
 export function studyDetail(studyId: number) {
@@ -100,4 +96,16 @@ export function reopenRecruitment(studyId: number, payload: { recruitDeadline: s
 
 export function closeStudy(studyId: number) {
   return http(`/api/admin/studies/${studyId}/close`, emptyResponseSchema, { method: 'POST' });
+}
+
+/**
+ * 다음 달 기수 만들기 (specs/club-cohort). 복사 · 기간 · 이어서 참여는 서버가 정하고 화면은 정원만 보낸다.
+ * 정원을 비우면(제한 없음) 빈 객체를 보낸다 — 본문이 없으면 400 이다.
+ */
+export function createNextCohort(studyId: number, capacity: number | null) {
+  return http(`/api/admin/studies/${studyId}/next-cohort`, nextCohortSchema, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(capacity === null ? {} : { capacity }),
+  });
 }

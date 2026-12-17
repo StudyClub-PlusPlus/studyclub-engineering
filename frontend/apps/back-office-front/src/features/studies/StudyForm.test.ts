@@ -152,7 +152,7 @@ describe('validateStudyForm', () => {
 
   it('클럽은 진행 시작일이 필수다 — 그 달 날마다 출석 칸을 만든다. 스터디는 비워도 된다', () => {
     expect(validateStudyForm({ ...valid, startAt: '' })).toEqual({ startAt: '진행 시작일을 입력하세요.' });
-    expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', programId: '3', startAt: '' })).toEqual(
+    expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', startAt: '' })).toEqual(
       {},
     );
   });
@@ -207,14 +207,6 @@ describe('validateStudyForm', () => {
     expect(validateStudyForm({ ...valid, driveUrl: 'https://drive.google.com/x' })).toEqual({});
   });
 
-  it('기존 클럽의 새 기수인데 프로그램을 안 고르면 막는다', () => {
-    expect(validateStudyForm({ ...valid, programMode: 'existing', programId: '' })).toHaveProperty('programId');
-    expect(validateStudyForm({ ...valid, programMode: 'existing', programId: '3' })).toEqual({});
-  });
-
-  it('새 프로그램이면 프로그램을 고르지 않아도 된다', () => {
-    expect(validateStudyForm({ ...valid, programMode: 'new', programId: '' })).toEqual({});
-  });
 });
 
 describe('formToCreatePayload', () => {
@@ -226,19 +218,11 @@ describe('formToCreatePayload', () => {
     deadline: '2026-11-01',
   };
 
-  it('새 프로그램이면 studyKind 를 보내고 studyProgramId 는 안 보낸다', () => {
-    const payload = formToCreatePayload({ ...base, programMode: 'new', kind: 'CLUB' }, 'Asia/Seoul');
+  it('등록은 늘 새 프로그램이다 — studyKind 를 보내고 기존 클럽에 붙이는 studyProgramId 는 보내지 않는다 (POL-0012)', () => {
+    expect(formToCreatePayload({ ...base, kind: 'STUDY' }, 'Asia/Seoul').studyKind).toBe('STUDY');
+    const payload = formToCreatePayload({ ...base, kind: 'CLUB' }, 'Asia/Seoul');
     expect(payload.studyKind).toBe('CLUB');
     expect(payload).not.toHaveProperty('studyProgramId');
-  });
-
-  it('기존 클럽의 새 기수면 studyProgramId 만 보낸다 — 종류는 바꿀 수 없어 함께 보내면 서버가 400 이다', () => {
-    const payload = formToCreatePayload(
-      { ...base, programMode: 'existing', programId: '3', kind: 'CLUB' },
-      'Asia/Seoul',
-    );
-    expect(payload.studyProgramId).toBe(3);
-    expect(payload).not.toHaveProperty('studyKind');
   });
 
   it('마감일은 달력 날짜로 보낸다', () => {
@@ -285,9 +269,6 @@ describe('serverErrorToField', () => {
     });
     expect(serverErrorToField('capacity: 1 이상의 정수여야 합니다.')).toEqual({
       capacity: '1 이상의 정수여야 합니다.',
-    });
-    expect(serverErrorToField('studyProgramId: 새 기수는 클럽에만 붙일 수 있습니다.')).toEqual({
-      programId: '새 기수는 클럽에만 붙일 수 있습니다.',
     });
   });
 

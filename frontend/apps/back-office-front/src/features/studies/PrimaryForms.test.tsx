@@ -48,7 +48,7 @@ describe('디스코드 스키마', () => {
 });
 
 it.each(['create', 'edit'] as const)('%s blocks overlong values on submission while preserving the draft', async (mode) => {
-  const initial = mode === 'edit' ? { ...valid, programMode: 'existing' as const, programId: '1' } : valid;
+  const initial = mode === 'edit' ? { ...valid, programMode: 'existing' as const } : valid;
   const { result } = renderHook(() => useStudyForm(initial));
   const submit = vi.fn();
   const draft = { ...initial, title: '가'.repeat(61), summary: '나'.repeat(256), discordUrl: 'https://example.com/' + 'a'.repeat(2048), driveUrl: 'https://example.com/' + 'b'.repeat(2048) };

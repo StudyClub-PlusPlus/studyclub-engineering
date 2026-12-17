@@ -47,6 +47,11 @@ export type ApiStudyDetail = {
   canClose: boolean;
   /** 운영 종료할 수 없는 이유. `canClose` 면 null. */
   closeBlockedReason: StudyCloseBlockedReason | null;
+  /**
+   * 「다음 달 기수 만들기」를 열 수 있는가 — 진행 중인 클럽 기수이고 다음 달 기수가 없을 때만 true (specs/study).
+   * 이전 서버 응답에는 없다.
+   */
+  canCreateNextCohort?: boolean;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
   discordChannelUrl: string | null;
@@ -55,25 +60,11 @@ export type ApiStudyDetail = {
   kickoffAt: string | null;
 };
 
-/**
- * 등록 모달의 「기존 클럽의 새 기수」 드롭다운 항목 — `GET /api/admin/study-programs?studyKind=CLUB`.
- * `latestStudyId` 로 그 클럽의 최신 기수 상세를 다시 불러 폼을 채운다.
- */
-export type ApiStudyProgram = {
-  programId: number;
-  title: string;
-  latestStudyId: number | null;
-};
-
-/**
- * POST 바디. 프로그램은 둘 중 하나만 보낸다 — 새 프로그램이면 `studyKind`, 기존 클럽의 새 기수면
- * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
- */
+/** POST 바디. 등록은 늘 새 프로그램이다 — 프로그램과 첫 기수를 함께 만들고 `studyKind` 로 종류를 정한다. */
 export type StudyCreatePayload = {
   sourceStudyId?: number;
   keepSourceThumbnail?: boolean;
   expectedSourceThumbnailUrl?: string;
-  studyProgramId?: number;
   studyKind?: 'STUDY' | 'CLUB';
   title: string;
   oneLineSummary: string;

@@ -2,8 +2,7 @@
 // 전체 대응표: docs/frontend-development-guide/admin-e2e-prd-map.md
 import { expect, test } from '@playwright/test';
 
-test('진행 종료일이 모집 마감일 뒤가 아니면 등록을 막는다 — 시작일은 마감일 앞이어도 된다', async ({ page, context }) => {
-  await context.route('**/api/admin/study-programs?*', (route) => route.fulfill({ json: { items: [] } }));
+test('진행 종료일이 모집 마감일 뒤가 아니면 등록을 막는다 — 시작일은 마감일 앞이어도 된다', async ({ page }) => {
   let createRequests = 0;
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/studies') {

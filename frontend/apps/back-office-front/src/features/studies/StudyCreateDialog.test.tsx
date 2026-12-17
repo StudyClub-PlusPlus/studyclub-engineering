@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -158,36 +158,20 @@ it.each([
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it('늦게 완료된 클럽 조회가 새 프로그램 입력을 덮어쓰지 않는다', async () => {
-  let finishClub!: (response: Response) => void;
-  const club = new Promise<Response>((resolve) => {
-    finishClub = resolve;
-  });
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const url = String(input);
-    if (url.includes('study-programs'))
-      return Response.json({ items: [{ programId: 1, title: '기존 클럽', latestStudyId: 9 }] });
-    if (url.includes('/studies/9')) return club;
-    return Response.json({ items: [], total: 0 });
-  });
+it('등록 창에는 「기존 클럽의 새 기수」가 없다 — 종류만 고르고 클럽 목록을 부르지 않는다 (POL-0012)', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => Response.json({ items: [], total: 0 }));
   render(
     <QueryClientProvider client={new QueryClient()}>
       <StudyCreateDialog open onClose={vi.fn()} />
     </QueryClientProvider>,
   );
-  await userEvent.click(screen.getByRole('radio', { name: '기존 클럽의 새 기수' }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: '프로그램 선택' }), '1');
-  expect(fetch.mock.calls.some(([url]) => String(url).includes('/studies/9'))).toBe(true);
-  await userEvent.click(screen.getByRole('radio', { name: '새 프로그램' }));
-  const title = screen.getByRole('textbox', { name: '제목' });
-  await userEvent.clear(title);
-  await userEvent.type(title, '새 프로그램 입력');
-  // 늦은 응답이 이전 폼으로 돌아가게 만드는 효과를 확인할 수 있도록 요청을 실제로 완료한다.
-  await act(async () => {
-    finishClub(Response.json({ ...legacyDetail, id: 9, title: '늦은 클럽 제목', studyKind: 'CLUB' }));
-  });
-  expect(title).toHaveValue('새 프로그램 입력');
-  expect(screen.getByRole('radio', { name: '새 프로그램' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('radio', { name: '스터디' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('radio', { name: '클럽' })).toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: '기존 클럽의 새 기수' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: '프로그램 선택' })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => String(url).includes('study-programs'))).toBe(false);
 });
 
 it('일정에 미저장 입력이 있으면 복제 진입도 이탈 확인을 거친다', async () => {
@@ -206,7 +190,7 @@ it('일정에 미저장 입력이 있으면 복제 진입도 이탈 확인을 �
   expect(screen.getByRole('textbox', { name: '일정 임시 입력' })).toHaveValue('저장 전 일정');
 });
 
-it.each(['원본 해제', '등록 모드 전환'])('%s를 확정하면 이전 복제 오류를 지운다', async (action) => {
+it.each(['원본 해제', '종류 전환'])('%s를 확정하면 이전 복제 오류를 지운다', async (action) => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) =>
     init?.method === 'POST'
       ? Response.json({ errorCode: 'NOT_FOUND', errorMessage: '삭제됨' }, { status: 404 })
@@ -219,7 +203,7 @@ it.each(['원본 해제', '등록 모드 전환'])('%s를 확정하면 이전 �
   if (action === '원본 해제') {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '종료 스터디 재활용' }), '');
   } else {
-    await userEvent.click(screen.getByRole('radio', { name: '기존 클럽의 새 기수' }));
+    await userEvent.click(screen.getByRole('radio', { name: '클럽' }));
   }
   await userEvent.click(screen.getByRole('button', { name: '바꾸기' }));
   expect(screen.queryByText(notice)).not.toBeInTheDocument();

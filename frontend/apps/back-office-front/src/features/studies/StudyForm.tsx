@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -11,7 +11,6 @@ import {
   HelpPopover,
   Input,
   Segmented,
-  Select,
   Textarea,
   TimePicker,
   useImageUpload,
@@ -21,7 +20,6 @@ import { useForm } from 'react-hook-form';
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
-  EMPTY_FORM,
   FormMode,
   KIND_LABEL,
   SUMMARY_RECOMMENDED,
@@ -32,9 +30,7 @@ import {
   endAtMin,
   studyFormSchemaFor,
 } from '@/features/studies/form-schema';
-import { useClubPrograms } from '@/features/studies/queries';
-import { studyDetail } from '@/features/studies/repository';
-import { CATEGORY_OPTIONS, type ApiStudyDetail } from '@/features/studies/types';
+import { CATEGORY_OPTIONS } from '@/features/studies/types';
 import { ApiError } from '@/lib/http';
 import { uploadImage } from '@/lib/upload';
 
@@ -51,9 +47,8 @@ import { uploadImage } from '@/lib/upload';
  * - 상시 모집·공개일: 없다. 마감일은 필수이고, 공개는 운영자가 직접 켠다
  *
  * **프로그램은 따로 등록하지 않고 이 폼에서 함께 다룬다.** 프로그램은 제목·종류뿐이고 기수 없는 프로그램은
- * 의미가 없다(docs/erd/STUDY_PROGRAM.md). 등록 모드에서는 「새 프로그램」(첫 기수와 함께 만든다) 또는
- * 「기존 클럽의 새 기수」를 고르고, 수정 모드에서는 프로그램과 종류를 읽기 전용으로 보인다 —
- * **종류는 한 번 정하면 바꾸지 못한다.**
+ * 의미가 없다(docs/erd/STUDY_PROGRAM.md). 등록 모드에서는 늘 새 프로그램을 첫 기수와 함께 만들고 종류만 고른다.
+ * 수정 모드에서는 프로그램과 종류를 읽기 전용으로 보인다 — **종류는 한 번 정하면 바꾸지 못한다.**
  */
 
 /** 공유 입력 컴포넌트의 일괄 변경(프로그램 기본값·업로드)도 RHF 상태에 반영한다. */
@@ -96,137 +91,31 @@ function CharCount({ len, max }: { len: number; max: number }) {
 }
 
 /**
- * 기존 클럽을 고르면 물려받는 값 — 제목은 **프로그램 제목**, 소개·설명·주제는 **최신 기수**의 것이다.
+ * 프로그램 — 등록이면 종류(스터디 · 클럽)를 고르고, 수정이면 읽기 전용.
  *
- * 마감일·진행 일정·정원·진행 시작일·종료일은 기수마다 달라 비운다. 반대로 **디스코드 채널·드라이브 주소는 물려받는다**
- * — 클럽은 기수가 바뀌어도 채널을 새로 파지 않고 같은 채널을 계속 쓴다(채널은 사실 기수가 아니라 프로그램
- * 단위 자원이다). 새 채널로 바꿨다면 그 칸만 고치면 된다. **시간대도 같은 이유로 물려받는다** — 기수가
- * 바뀌었다고 클럽이 다른 시간대로 옮겨가지는 않는다.
- */
-/**
- * 클럽의 「다음 기수 만들기」가 여는 폼 (정보 탭 명세 1-2) — 프로그램은 이 클럽으로 정해져 있고,
- * 제목은 프로그램 제목, 한 줄 소개 · 상세 설명 · 카테고리 · 시간대 · 채널 · 드라이브는 최신 기수의 것으로 채운다.
- * 모집 마감일 · 진행 일정 · 정원 · 진행 시작일 · 종료일은 기수마다 달라 비워 둔다.
- */
-export function nextCohortForm(latest: ApiStudyDetail): StudyFormValues {
-  return {
-    ...EMPTY_FORM,
-    programMode: 'existing',
-    programId: String(latest.programId),
-    kind: 'CLUB',
-    programTitle: latest.programTitle,
-    title: latest.programTitle,
-    ...cohortDefaults(latest),
-  };
-}
-
-function cohortDefaults(latest: ApiStudyDetail): Partial<StudyFormValues> {
-  return {
-    summary: latest.oneLineSummary,
-    description: latest.description ?? '',
-    category: latest.category,
-    discordUrl: latest.discordChannelUrl ?? '',
-    driveUrl: latest.driveUrl ?? '',
-    recruitmentTimeZones: latest.recruitmentTimeZones,
-  };
-}
-
-/**
- * 프로그램 — 등록이면 「새 프로그램 / 기존 클럽의 새 기수」, 수정이면 읽기 전용.
- *
+ * 등록은 늘 새 프로그램이다 — 프로그램과 첫 기수를 함께 만든다. 기존 클럽에 기수를 붙이는 길은 없다:
+ * 클럽의 다음 기수는 상세 머리의 「다음 달 기수 만들기」만 만든다 (POL-0012 · study-create PRD 명세 11).
  * 종류는 기수마다 다른 값이 아니라 프로그램의 속성이고, **한 번 정하면 바꾸지 못한다.**
- * 새 기수를 붙일 수 있는 것은 클럽뿐이다 — 스터디는 기수가 1개다.
  */
 function ProgramField({
   mode,
   value,
-  errors,
   onChange,
 }: {
   mode: FormMode;
   value: StudyFormValues;
-  errors: StudyFormErrors;
   onChange: (next: StudyFormValues) => void;
 }) {
-  const [prefilling, setPrefilling] = useState(false);
-  const requestVersion = useRef(0);
-  useEffect(
-    () => () => {
-      requestVersion.current++;
-    },
-    [],
-  );
-  // 등록 모달에서만 부른다 — 정보 탭에서는 고를 일이 없어 요청하지 않는다
-  const { data: clubs = [], isLoading } = useClubPrograms(mode === 'create');
-
-  if (mode === 'edit' || mode === 'next') {
+  if (mode === 'edit') {
     return (
       <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border border-border bg-surface-2 px-3 py-2.5 type-body-sm'>
         <span className='font-semibold text-neutral-800'>프로그램</span>
         <span className='min-w-0 truncate text-fg-secondary'>{value.programTitle}</span>
-        {/* 종류는 정하면 바꾸지 못한다 — 읽기 전용. 다음 기수는 이 클럽에 붙는다 */}
-        <span className='ml-auto type-label-sm text-fg-muted'>
-          {mode === 'next' ? `${KIND_LABEL[value.kind]}의 새 기수` : `${KIND_LABEL[value.kind]} · 변경할 수 없음`}
-        </span>
+        {/* 종류는 정하면 바꾸지 못한다 — 읽기 전용 */}
+        <span className='ml-auto type-label-sm text-fg-muted'>{KIND_LABEL[value.kind]} · 변경할 수 없음</span>
       </div>
     );
   }
-
-  /**
-   * 클럽을 고르면 최신 기수를 읽어 폼을 채운다. 프로그램 선택 자체는 먼저 반영해 두고 — 응답을 기다리는
-   * 동안에도 고른 것이 보여야 한다 — 값이 오면 덮어쓴다. 최신 기수를 못 읽어도 선택은 유효하다.
-   */
-  async function selectProgram(programId: string) {
-    const version = ++requestVersion.current;
-    if (!programId) {
-      onChange({ ...value, programId: '', programTitle: '' });
-      return;
-    }
-    const club = clubs.find((c) => String(c.programId) === programId);
-    const base: StudyFormValues = {
-      ...value,
-      programMode: 'existing',
-      programId,
-      kind: 'CLUB',
-      programTitle: club?.title ?? '',
-      title: club?.title ?? value.title,
-    };
-    onChange(base);
-    if (!club?.latestStudyId) return;
-
-    setPrefilling(true);
-    try {
-      const latest = await studyDetail(club.latestStudyId);
-      if (version === requestVersion.current) onChange({ ...base, ...cohortDefaults(latest) });
-    } catch {
-      // 못 읽으면 빈 칸으로 둔다 — 운영자가 직접 적으면 되고, 등록을 막을 이유는 없다
-    } finally {
-      if (version === requestVersion.current) setPrefilling(false);
-    }
-  }
-
-  const modeBtn = (m: StudyFormValues['programMode'], label: string) => (
-    <FilterChip
-      role='radio'
-      selected={value.programMode === m}
-      selectMode='single'
-      onClick={() => {
-        requestVersion.current++;
-        setPrefilling(false);
-        // 모드를 옮기면 이전 모드의 선택을 들고 가지 않는다
-        onChange({
-          ...value,
-          programMode: m,
-          programId: '',
-          programTitle: '',
-          kind: m === 'existing' ? 'CLUB' : 'STUDY',
-        });
-      }}
-      className='flex-1 justify-center'
-    >
-      {label}
-    </FilterChip>
-  );
 
   return (
     <div className='flex flex-col gap-2'>
@@ -241,41 +130,14 @@ function ProgramField({
           <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
         </HelpPopover>
       </span>
-      <div role='radiogroup' aria-label='프로그램' className='flex gap-2'>
-        {modeBtn('new', '새 프로그램')}
-        {modeBtn('existing', '기존 클럽의 새 기수')}
-      </div>
-
-      {value.programMode === 'new' ? (
-        <div className='flex flex-wrap items-center gap-2 type-body-sm'>
-          <Segmented
-            aria-label='스터디 종류'
-            selectionRole='radio'
-            size='sm'
-            options={(['STUDY', 'CLUB'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
-            value={value.kind}
-            onChange={(kind) => onChange({ ...value, kind })}
-          />
-        </div>
-      ) : (
-        <div className='flex flex-col gap-1.5'>
-          <Select
-            aria-label='프로그램 선택'
-            value={value.programId}
-            onChange={(ev) => void selectProgram(ev.target.value)}
-            disabled={isLoading || prefilling}
-          >
-            <option value=''>{isLoading ? '불러오는 중…' : '클럽을 고르세요'}</option>
-            {clubs.map((c) => (
-              <option key={c.programId} value={c.programId}>
-                {c.title}
-              </option>
-            ))}
-          </Select>
-          {prefilling && <p className='type-label-sm text-fg-muted'>최신 기수의 내용을 불러오는 중…</p>}
-          {errors.programId && <p className='type-label-sm text-error-600'>{errors.programId}</p>}
-        </div>
-      )}
+      <Segmented
+        aria-label='스터디 종류'
+        selectionRole='radio'
+        size='sm'
+        options={(['STUDY', 'CLUB'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+        value={value.kind}
+        onChange={(kind) => onChange({ ...value, kind })}
+      />
     </div>
   );
 }
@@ -430,7 +292,7 @@ export function StudyForm({
   errors: StudyFormErrors;
   onChange: (next: StudyFormValues) => void;
   onUploadingChange?: (uploading: boolean) => void;
-  /** 등록이면 프로그램을 고르고, 수정이면 읽기 전용으로 보인다. */
+  /** 등록이면 종류를 고르고, 수정이면 프로그램을 읽기 전용으로 보인다. */
   mode?: FormMode;
   /** 끝난 스터디 — 서버 판정 `canChangeEndAt` 이 false 면 종료일 칸을 잠근다. */
   endAtLocked?: boolean;
@@ -439,8 +301,8 @@ export function StudyForm({
 
   return (
     <div className='flex flex-col gap-3'>
-      {/* 어느 프로그램의 기수인지부터 정한다 — 기존 클럽을 고르면 아래 칸들이 채워진다 */}
-      <ProgramField mode={mode} value={value} errors={errors} onChange={onChange} />
+      {/* 종류부터 정한다 — 스터디면 아래에 킥오프 칸이 생긴다 */}
+      <ProgramField mode={mode} value={value} onChange={onChange} />
 
       <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
 

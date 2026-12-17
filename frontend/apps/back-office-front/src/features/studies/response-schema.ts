@@ -1,16 +1,6 @@
 import { studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
-export const studyProgramsSchema = z.object({
-  items: z.array(
-    z.object({
-      programId: z.number(),
-      title: z.string(),
-      latestStudyId: z.union([z.null(), z.number()]),
-    }),
-  ),
-});
-
 export const apiStudyDetailSchema = z.object({
   id: z.number(),
   programId: z.number(),
@@ -50,6 +40,8 @@ export const apiStudyDetailSchema = z.object({
     z.literal('NOT_LATEST_COHORT'),
     z.literal('NOT_ENDED'),
   ]),
+  /** 이 값을 모르는 옛 서버를 위해 비어 있어도 받는다 */
+  canCreateNextCohort: z.boolean().optional(),
   discordLinked: z.boolean(),
   discordChannelUrl: z.union([z.null(), z.string()]),
   driveUrl: z.union([z.null(), z.string()]),
@@ -67,3 +59,5 @@ export const studyDiscordLinkSchema = z.object({
 export const clubCohortsSchema = z.object({
   items: z.array(z.object({ studyId: z.number(), programId: z.number(), startAt: z.string().nullable() })),
 });
+
+export const nextCohortSchema = z.object({ studyId: z.number(), carried: z.number() });

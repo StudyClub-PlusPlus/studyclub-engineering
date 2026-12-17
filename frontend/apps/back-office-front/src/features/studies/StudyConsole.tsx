@@ -267,7 +267,7 @@ export function StudyConsole({
               }}
             />
           )}
-          {detail.studyKind === 'CLUB' && <NextCohortButton detail={detail} />}
+          <NextCohortButton detail={detail} onGoAttendance={() => guard(() => setTab('attendance'))} />
           <RecruitmentControl detail={detail} />
           <CloseStudyButton detail={detail} />
         </div>

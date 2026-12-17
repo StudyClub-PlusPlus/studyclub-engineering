@@ -95,3 +95,36 @@ export const notice = {
   updatedAt: '2026-10-01T00:00:00Z',
 };
 export const pageOf = (items: unknown[]) => ({ items, total: items.length, offset: 0, limit: 20 });
+
+/** 카탈로그의 고정 시각(2026-10-31)에 진행 중인 10월 클럽 기수 — 다음 달 기수가 아직 없다. */
+export const runningCohort: ApiStudyDetail = {
+  ...study,
+  studyKind: 'CLUB',
+  status: 'OPEN',
+  recruitStatus: 'RECRUIT_CLOSED',
+  phase: 'ONGOING',
+  canCreateNextCohort: true,
+  startAt: '2026-09-30T15:00:00Z',
+  endAt: '2026-10-31T15:00:00Z',
+  capacity: 20,
+};
+
+export const cohortRoster = {
+  studyId: 20,
+  participantCount: 2,
+  recruitmentCapacity: 20,
+  ownerCaptain: null,
+  groups: [],
+  participants: ['테스트크루', '테스트멤버'].map((nickname, index) => ({
+    participantId: index + 1,
+    accountId: index + 1,
+    nickname,
+    discordNickname: null,
+    timeZone: null,
+    groupId: 1,
+    participantRole: 'MEMBER',
+    status: 'ACTIVE',
+    captain: false,
+    joinedAt: '2026-10-01T00:00:00Z',
+  })),
+};
