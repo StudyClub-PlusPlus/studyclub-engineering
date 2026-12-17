@@ -387,6 +387,25 @@ describe('일정 표 모양', () => {
     expect(within(row).getAllByText('킥오프')).toHaveLength(1);
   });
 
+  it('제목 열이 있어도 킥오프의 기본 제목은 「-」로 둔다', () => {
+    setup(true, withKickoff);
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('킥오프'))!;
+    const cells = within(row).getAllByRole('cell');
+    // 체크박스 · 회차 · 일자 · 시각 · 제목
+    expect(cells[4]).toHaveTextContent(/^-$/);
+    expect(within(row).getAllByText('킥오프')).toHaveLength(1);
+  });
+
+  it('정규 회차의 제목이 「킥오프」여도 킥오프로 보지 않는다', () => {
+    setup(false, {
+      ...withKickoff,
+      meetings: withKickoff.meetings.map((m) => (m.id === 2 ? { ...m, title: '킥오프' } : m)),
+    });
+    const second = screen.getAllByRole('row').find((r) => within(r).queryByText('2'))!;
+    expect(within(second).getByText('킥오프')).toBeInTheDocument();
+    expect(screen.getAllByText('킥오프')).toHaveLength(2);
+  });
+
   it('보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 두지 않는다', () => {
     setup(false, withKickoff);
     expect(screen.queryByRole('columnheader', { name: '제목' })).not.toBeInTheDocument();

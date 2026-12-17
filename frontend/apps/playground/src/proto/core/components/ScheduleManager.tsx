@@ -548,7 +548,8 @@ export function ScheduleManager({
                           data-anno='schedule:9-1'
                           aria-label={`${meetingLabel(m)} ${which} 신청`}
                           onClick={() => sign(m, slot, true)}
-                          className='w-full rounded-pill'
+                          // 칸 너비를 따르되 제목 열이 없어 칸이 넓어져도 길게 늘어나지 않게 한다
+                          className='w-full max-w-32 rounded-pill'
                         >
                           신청
                         </Button>
@@ -557,7 +558,7 @@ export function ScheduleManager({
                     if (allowPresenterSignup && !canEdit && !past && id === ME_ID) {
                       return (
                         // 「신청」 칩과 같은 너비(칸 너비) — 신청 전후로 칸 모양이 바뀌지 않는다. 이름은 가운데, ×는 오른쪽 끝
-                        <span className='inline-flex h-8 w-full min-w-16 items-center gap-1 rounded-pill bg-brand-subtle pl-6 pr-0.5 type-label-sm text-brand'>
+                        <span className='inline-flex h-8 w-full min-w-16 max-w-32 items-center gap-1 rounded-pill bg-brand-subtle pl-6 pr-0.5 type-label-sm text-brand'>
                           <span className='min-w-0 flex-1 truncate text-center'>{nameOf(id)}</span>
                           <button
                             // ui-native: 내 이름 칩 안의 빼기 표시 — 칩의 일부

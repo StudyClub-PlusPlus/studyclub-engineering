@@ -51,10 +51,7 @@ export function maxUntil(date: string): string {
 
 export function isKickoff(m: StudyMeeting): boolean {
   return (
-    (m as ProtoMeeting).kind === 'kickoff' ||
-    m.no === 0 ||
-    (m as { type?: string }).type === 'KICKOFF' ||
-    (m as ProtoMeeting).title === '킥오프'
+    (m as ProtoMeeting).kind === 'kickoff' || m.no === 0 || (m as { type?: string }).type === 'KICKOFF'
   );
 }
 

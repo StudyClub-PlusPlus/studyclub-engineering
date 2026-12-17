@@ -117,7 +117,8 @@ function PresenterCell({
           aria-label={`${label} 신청`}
           loading={pending}
           onClick={() => onSign(true)}
-          className='w-full rounded-pill'
+          // 칸 너비를 따르되 제목 열이 없어 칸이 넓어져도 길게 늘어나지 않게 한다
+          className='w-full max-w-32 rounded-pill'
         >
           신청
         </Button>
@@ -125,7 +126,7 @@ function PresenterCell({
     }
     if (slotValue === myId) {
       return (
-        <span className='relative inline-flex h-8 w-full min-w-16 items-center gap-1 rounded-pill bg-brand-subtle pl-7 pr-1 type-label-sm text-brand'>
+        <span className='relative inline-flex h-8 w-full min-w-16 max-w-32 items-center gap-1 rounded-pill bg-brand-subtle pl-7 pr-1 type-label-sm text-brand'>
           <span className='min-w-0 flex-1 truncate text-center'>{name}</span>
           <IconButton
             size='xs'

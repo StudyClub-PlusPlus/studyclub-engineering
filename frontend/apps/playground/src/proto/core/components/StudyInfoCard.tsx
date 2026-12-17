@@ -26,7 +26,6 @@ export function StudyInfoCard({
   driveHref,
   rulesKey,
   rulesPlaceholder,
-  showPendingLinks = false,
   canEdit,
   onDirtyChange,
   anno,
@@ -49,8 +48,6 @@ export function StudyInfoCard({
   rulesKey: string;
   /** 빈 규칙 칸의 예시. 없으면 스터디의 발표 규칙 예시 */
   rulesPlaceholder?: string;
-  /** 빈 주소를 「… 링크는 아직 준비 중입니다」로 알린다 — 사용자 사이트만. 백오피스는 그 주소를 고치는 곳이다 */
-  showPendingLinks?: boolean;
   canEdit: boolean;
   onDirtyChange: (dirty: boolean) => void;
   anno: string;
@@ -59,7 +56,6 @@ export function StudyInfoCard({
   /** 카드 접기 — 처음엔 펼친다. 접으면 머리 줄(시간 · 네비게이터 · 바로가기)만 남는다. */
   const [expanded, setExpanded] = useState(true);
   const bodyId = useId();
-  const pendingLinks = [!discordHref && '디스코드', !driveHref && '자료실'].filter(Boolean).join(' · ');
 
   return (
     <section data-anno={anno} className={cx('card px-5 py-4', className)}>
@@ -118,9 +114,6 @@ export function StudyInfoCard({
             >
               자료실
             </ButtonLink>
-          )}
-          {showPendingLinks && pendingLinks && (
-            <span className='self-center type-label-sm text-fg-muted'>{pendingLinks} 링크는 아직 준비 중입니다</span>
           )}
           <IconButton
             variant='tertiary'

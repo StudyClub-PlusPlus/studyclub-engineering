@@ -95,7 +95,6 @@ export function StudyBoard({
       driveHref={canOpenDrive(study) ? driveUrl(study) : undefined}
       rulesKey={otherGroup?.key ?? study.id}
       rulesPlaceholder={meets ? undefined : CLUB_RULES_PLACEHOLDER}
-      showPendingLinks
       canEdit={canEdit}
       onDirtyChange={onDirtyChange}
     />
