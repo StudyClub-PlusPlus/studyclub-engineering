@@ -1,6 +1,13 @@
 'use client';
 
-import { isKickoff, withAdded, withDemoPresenters, zonedInstant, zoneOfStudy, type ProtoMeeting } from '@core/lib/meetings';
+import {
+  isKickoff,
+  withAdded,
+  withDemoPresenters,
+  zonedInstant,
+  zoneOfStudy,
+  type ProtoMeeting,
+} from '@core/lib/meetings';
 import { demoMyAttendance, getStudyCrew, studies } from '@studyclub/mock';
 import { type Study, type StudyMeeting } from '@studyclub/types';
 import { attendancePoint } from '@studyclub/utils';
@@ -193,7 +200,6 @@ export function meetingsOf(study: Study): ProtoMeeting[] {
   const { meetings, crew } = getStudyCrew(study);
   return withAdded(withDemoPresenters(meetings, crew), study.id);
 }
-
 
 /** 내 출석률(%). (present + late × 0.5) / 대상 회차. 대상은 시작된 정규 회차 중 휴가가 아닌 것 — 킥오프는 뺀다. */
 export function myRate(study: Study, stored: Record<string, MyStatus>, now = new Date()): number | undefined {
