@@ -29,6 +29,8 @@ type ManageCtx = {
   role: ScheduleRole;
   captain: boolean;
   canEdit: boolean;
+  /** 내 반을 보는 중인가 — 반 칩으로 같은 스터디의 다른 반을 보면 false */
+  ownGroup: boolean;
   setDirty: (dirty: boolean) => void;
 };
 
@@ -171,7 +173,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const pendingRetros = pendingRetroCount(retroStatus);
 
   return (
-    <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, setDirty }}>
+    <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, ownGroup: !viewingOther, setDirty }}>
       <div className='mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6'>
         <Link
           href={`/${locale}/my/joined`}

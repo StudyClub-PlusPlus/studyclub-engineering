@@ -1,6 +1,6 @@
 import type { Study } from '@studyclub/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,12 @@ const repo = vi.hoisted(() => ({ saveStudyAttendance: vi.fn() }));
 vi.mock('./repository', async (original) => ({
   ...(await original<typeof import('./repository')>()),
   saveStudyAttendance: repo.saveStudyAttendance,
+}));
+// 로그인한 사람의 닉네임 — 기본은 없음. 내 줄을 이름으로 잘못 찾는지 볼 때만 넣는다
+const session = vi.hoisted(() => ({ nickname: null as string | null }));
+vi.mock('@/features/auth/auth', async (original) => ({
+  ...(await original<typeof import('@/features/auth/auth')>()),
+  getUser: () => (session.nickname ? { nickname: session.nickname } : null),
 }));
 
 const attendance: ApiAttendance = {
@@ -190,11 +196,12 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     const user = userEvent.setup();
     renderBoard();
 
-    await user.click(screen.getAllByRole('button', { name: '미체크' })[0]);
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했습니다. 다시 시도해 주세요.');
-    expect(screen.getAllByRole('button', { name: '출석 · 저장되지 않음' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /저장되지 않음$/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '건우 2회 출석 · 저장되지 않음' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
   });
 
@@ -250,15 +257,15 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     expect(withdraw.parentElement).not.toContainElement(screen.getByRole('button', { name: '저장' }));
   });
 
-  it('칸은 상태 · 발표 · 저장 여부를 이름으로 읽힌다', async () => {
+  it('칸은 누구의 몇 회인지와 상태 · 발표 · 저장 여부를 이름으로 읽힌다', async () => {
     const user = userEvent.setup();
     renderBoard();
 
-    // 건우는 1회 발표자 · 출석
-    expect(screen.getAllByRole('button', { name: '출석 · 발표' })).toHaveLength(1);
-    const empty = screen.getAllByRole('button', { name: '미체크' });
-    await user.click(empty[0]);
-    expect(screen.getByRole('button', { name: '출석 · 저장되지 않음' })).toBeInTheDocument();
+    // 건우는 1회 발표자 · 출석. 겹치는 닉네임은 디스코드 닉네임으로 가른다
+    expect(screen.getByRole('button', { name: '건우 1회 출석 · 발표' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '지안 (지안/SWE) 2회 미체크' }));
+    expect(screen.getByRole('button', { name: '지안 (지안/SWE) 2회 출석 · 저장되지 않음' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '지안 (지안/데이터) 2회 미체크' })).toBeInTheDocument();
   });
 
   it('처음 그릴 때 기본 회차가 보이게 회차 열을 밀어 둔다', () => {
@@ -275,11 +282,165 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     expect(strip.scrollLeft).toBe(60);
   });
 
-  it('회차가 없으면 안내 둘째 줄과 일정 탭으로 가는 링크를 보인다', () => {
+  it('처음 밀어 둔 자리를 아래 가로 스크롤바도 따른다 — 막대가 나타나기 전에 민 값은 브라우저가 버린다', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(240);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const i = board.meetings.findIndex((m) => String(m.id) === this.dataset.meetingId);
+      return { left: Math.max(0, i * 60), right: i < 0 ? 0 : i * 60 + 60 } as DOMRect;
+    });
+    // 브라우저처럼 — 숨긴(display: none) 상자는 스크롤 자리가 없어 scrollLeft 를 넣어도 0 이다
+    const scrolled = new WeakMap<Element, number>();
+    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return scrolled.get(this) ?? 0;
+      },
+      set(this: HTMLElement, v: number) {
+        if (!this.closest('.hidden')) scrolled.set(this, v);
+      },
+    });
+    try {
+      renderBoard();
+
+      const proxy = document.querySelector('div[style*="height: 1px"]')!.parentElement!;
+      expect(proxy.closest('.hidden')).toBeNull();
+      expect(proxy.scrollLeft).toBe(60);
+    } finally {
+      delete (HTMLElement.prototype as { scrollLeft?: number }).scrollLeft;
+    }
+  });
+
+  it('회차가 없으면 한 줄 안내와 일정 탭으로 가는 링크만 보인다', () => {
     renderBoard({ attendanceData: { ...board, meetings: [] } });
 
-    expect(screen.getByText('일정 탭에서 회차를 만들면 이 반의 출석부가 만들어집니다.')).toBeInTheDocument();
+    const card = screen.getByText('아직 회차가 없습니다.').parentElement!;
+    expect(card.querySelectorAll('p')).toHaveLength(1);
     expect(screen.getByRole('link', { name: '일정으로 가기' })).toHaveAttribute('href', '/ko/my/joined/7/schedule');
+  });
+
+  it('앞선 저장 실패 문구는 칸을 고치거나 새로 저장을 누르면 걷힌다 — 새로 연 확인 창에 미리 뜨지 않는다', async () => {
+    repo.saveStudyAttendance.mockRejectedValue(new Error('500'));
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    // 칸을 또 고치면 지난 실패는 지금 값의 이야기가 아니다
+    await user.click(screen.getByRole('button', { name: '건우 3회 미체크' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    // 이번에는 중단 예정을 섞어 저장 — 창 안의 저장을 누르기 전에는 실패 문구가 없다
+    await user.click(screen.getByRole('checkbox', { name: '지안 (지안/SWE) 선택' }));
+    await user.click(screen.getByRole('button', { name: '참여 중단' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(repo.saveStudyAttendance).toHaveBeenCalledTimes(2);
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('내 줄은 참여자 ID 로만 찾는다 — 내 닉네임과 같은 크루를 「나」로 보지 않는다', async () => {
+    session.nickname = '건우';
+    try {
+      const user = userEvent.setup();
+      renderBoard();
+
+      await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+      expect(screen.getByRole('button', { name: '참여 중단' })).toBeEnabled();
+      expect(screen.queryByText(/참여 중단할 수 없습니다/)).not.toBeInTheDocument();
+    } finally {
+      session.nickname = null;
+    }
+  });
+
+  it('중단 예정 줄은 전체 선택에 들지 않는다 — 칸은 하나씩 고칠 수 있다', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+    await user.click(screen.getByRole('button', { name: '참여 중단' }));
+    await user.click(screen.getByRole('checkbox', { name: '전체 선택' }));
+
+    // 다섯 명 중 중단 예정 건우를 뺀 네 명
+    expect(screen.getByText(/명 선택/)).toHaveTextContent('4명 선택');
+    expect(screen.getByRole('checkbox', { name: '전체 선택' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: '건우 선택' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
+    expect(screen.getByRole('button', { name: '건우 2회 출석 · 저장되지 않음' })).toBeInTheDocument();
+  });
+
+  it('저장한 뒤에는 다시 받은 값을 저장된 값으로 본다 — 그 사이 다른 경로로 바뀐 칸을 「저장되지 않음」으로 보이지 않는다', async () => {
+    repo.saveStudyAttendance.mockResolvedValue(undefined);
+    // 다시 받은 출석부: 건우 2회는 방금 저장한 출석, 지안(지안/데이터) 3회는 그 사이 디스코드 출석으로 찍혔다
+    const fresh: ApiAttendance = {
+      ...board,
+      participants: board.participants.map((p) =>
+        p.participantId === 14
+          ? { ...p, attendances: [...p.attendances, { meetingId: 502, status: 'PRESENT' }] }
+          : p.participantId === 12
+            ? { ...p, attendances: [...p.attendances, { meetingId: 503, status: 'PRESENT' }] }
+            : p,
+      ),
+    };
+    const user = userEvent.setup();
+    let rerenderBoard: (data: ApiAttendance) => void = () => {};
+    const refetchAttendance = async () => {
+      // 쿼리가 새 값을 받으면 부모가 먼저 다시 그린다
+      await act(async () => rerenderBoard(fresh));
+      return { data: fresh, isError: false };
+    };
+    const client = new QueryClient();
+    const ui = (data: ApiAttendance) => (
+      <QueryClientProvider client={client}>
+        <AttendanceTabContent
+          study={{ id: '7' } as Study}
+          groupId={31}
+          meetingData={schedule}
+          attendanceData={data}
+          refetchAttendance={refetchAttendance}
+          scheduleHref='/ko/my/joined/7/schedule'
+          canEdit
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(board));
+    rerenderBoard = (data) => rerender(ui(data));
+
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByRole('button', { name: '지안 (지안/데이터) 3회 출석' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '건우 2회 출석' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /저장되지 않음$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '변경 취소' })).not.toBeInTheDocument();
+  });
+
+  it('저장은 됐는데 다시 받기가 실패하면 보낸 칸을 저장된 값으로 본다', async () => {
+    repo.saveStudyAttendance.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderBoard({ refetchAttendance: async () => ({ data: board, isError: true }) });
+
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByRole('button', { name: '건우 2회 출석' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /저장되지 않음$/ })).not.toBeInTheDocument();
+  });
+
+  it('일괄 변경의 기본 회차는 처음 연 때 정한다 — 열어 둔 사이 회차가 시작해도 바뀌지 않는다', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    // 4회(오늘 20:00 KST)가 시작한 뒤에 다시 그린다
+    vi.setSystemTime(new Date('2026-12-17T12:00:00Z'));
+    await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+
+    expect(screen.getByRole('combobox', { name: '바꿀 회차' })).toHaveValue('503');
   });
 });
 
@@ -303,9 +464,9 @@ describe('AttendanceTabContent — 보기만 하는 화면 (크루)', () => {
   it('칸은 누를 수 없고 상태 이름으로 읽히며 가리키면 상태가 보인다', () => {
     renderBoard({ canEdit: false, meetingData: { ...schedule, me: { participantId: 14, canEdit: false } } });
 
-    const presenting = screen.getByRole('img', { name: '출석 · 발표' });
+    const presenting = screen.getByRole('img', { name: '건우 1회 출석 · 발표' });
     expect(presenting).toHaveAttribute('title', '출석 · 발표');
-    expect(screen.getAllByRole('img', { name: '미체크' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: '건우 2회 미체크' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /미체크|출석/ })).not.toBeInTheDocument();
   });
 

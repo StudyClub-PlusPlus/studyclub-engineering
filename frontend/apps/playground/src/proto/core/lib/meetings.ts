@@ -301,6 +301,21 @@ export function setKickoff(studyId: string, date: string, time: string, timeZone
 const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''}`;
 
 /**
+ * 프로토 예시 발표자 — 앞의 세 회차. 발표자가 하나도 없으면 출석부의 마이크 · 발표 횟수 · 일정 탭 발표자 열을 볼 수 없다.
+ * 명부 5번째 · 9번째(프로토에서 참여 중단한 사람)는 넣지 않는다. 일정 탭에서 바꾸거나 비우면 그 값이 덮는다.
+ * 사용자 사이트(`meetingsOf`)와 백오피스 첫 반(`seedClasses`)이 같은 회차를 보도록 둘 다 이 함수로 깐다.
+ * TODO(api): 회차 응답의 presenter1 · presenter2
+ */
+export function withDemoPresenters(meetings: StudyMeeting[], crew: { id: string }[]): ProtoMeeting[] {
+  const pairs = [
+    [crew[1], crew[2]],
+    [crew[3], undefined],
+    [crew[0], crew[1]],
+  ];
+  return meetings.map((m, i) => (pairs[i] ? { ...m, presenter1: pairs[i][0]?.id, presenter2: pairs[i][1]?.id } : m));
+}
+
+/**
  * 킥오프를 맨 앞에 두고, 기존 회차에서 지운 것을 빼고, 고친 값을 얹고, 추가한 것을 붙인다.
  * 정규 회차는 일정순으로 1부터, 킥오프는 0. 회차 번호는 저장값이 아니라 순서다.
  *

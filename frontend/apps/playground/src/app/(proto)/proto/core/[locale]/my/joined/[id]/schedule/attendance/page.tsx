@@ -167,9 +167,8 @@ function StudyAttendance() {
       {meetings.length === 0 ? (
         <div data-anno='book:4' className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>아직 회차가 없습니다.</p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>
-            {canEdit ? '일정 탭에서 회차를 만들면 이 반의 출석부가 만들어집니다.' : '회차가 생기면 출석부가 보입니다.'}
-          </p>
+          {/* 운영진은 아래 「일정으로 가기」가 할 일을 말한다. 크루만 언제 보이는지 한 줄 덧붙인다 */}
+          {!canEdit && <p className='mt-1.5 type-body-sm text-fg-muted'>회차가 생기면 출석부가 보입니다.</p>}
           {canEdit && (
             <Button size='sm' className='mt-4' onClick={() => router.push(schedulePath)}>
               일정으로 가기

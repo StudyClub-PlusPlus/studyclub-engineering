@@ -205,7 +205,8 @@ export function AttendanceTabContent({
   groupId: number;
   meetingData?: ApiMeetingList;
   attendanceData?: ApiAttendance;
-  refetchAttendance: () => Promise<unknown>;
+  /** 저장 뒤 다시 받기 — 받은 값이 저장된 값이 된다. 쿼리의 refetch 결과(data · isError)를 그대로 돌려준다. */
+  refetchAttendance: () => Promise<{ data?: ApiAttendance; isError: boolean } | undefined>;
   /** 회차 없음 안내의 「일정으로 가기」 — 일정 탭 주소. 알림 · 옛 주소로 들어와도 같은 곳으로 간다. */
   scheduleHref: string;
   canEdit: boolean;
@@ -234,8 +235,9 @@ export function AttendanceTabContent({
   const sessionUser = getUser();
   const myName = sessionUser?.nickname;
 
+  // 참여자 ID 를 알면 그것만 본다 — 닉네임은 겹칠 수 있어 내 닉네임과 같은 크루를 「나」로 잡는다
   const isMe = (p: { participantId: number; displayName: string }) =>
-    (myParticipantId != null && p.participantId === myParticipantId) || (myName ? p.displayName === myName : false);
+    myParticipantId != null ? p.participantId === myParticipantId : myName ? p.displayName === myName : false;
 
   const people: Person[] = (attendanceData?.participants ?? [])
     .map((p) => {
@@ -319,6 +321,13 @@ export function AttendanceTabContent({
       });
   }
 
+  // 아래 스크롤바는 넘치기 전에는 숨어 있고 내용 폭도 0 이라, 그때 민 값(처음 밀어 두기)을 브라우저가 버린다.
+  // 나타나거나 폭이 바뀌면 머리 줄 자리로 다시 맞춘다 — 안 맞추면 막대는 0 에 있고 끌면 표가 튄다
+  useEffect(() => {
+    const head = headerMiddleRef.current;
+    if (hasOverflow && head && proxyRef.current) proxyRef.current.scrollLeft = head.scrollLeft;
+  }, [hasOverflow, stripWidth]);
+
   useEffect(() => {
     if (!attendanceData) return;
     const next = buildCells(attendanceData);
@@ -326,7 +335,10 @@ export function AttendanceTabContent({
     setSavedCells(next);
   }, [attendanceData]);
 
-  const selectable = canEdit ? people.filter((p) => p.manageable && !p.leftAt).map((p) => p.id) : [];
+  // 중단 예정 줄은 고르지 않는다 — 휴대폰은 그 자리에 되돌리기 아이콘이 있어 체크박스가 없다. 칸은 하나씩 고친다
+  const selectable = canEdit
+    ? people.filter((p) => p.manageable && !p.leftAt && !toWithdraw.has(p.id)).map((p) => p.id)
+    : [];
   const selected = selectable.filter((id) => picked.has(id));
   const allPicked = selectable.length > 0 && selected.length === selectable.length;
   const blocked = people.filter((p) => selected.includes(p.id) && !p.withdrawable);
@@ -348,10 +360,11 @@ export function AttendanceTabContent({
     return ids;
   };
 
-  // 일괄 변경 기본 회차: 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 아직 시작 전에 고른다
-  const now = Date.now();
+  // 일괄 변경 기본 회차: 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 아직 시작 전에 고른다.
+  // 기준 시각은 연 때 한 번 정한다 — 열어 둔 사이 회차가 시작해도 고르던 회차가 바뀌지 않게
+  const [openedAt] = useState(() => Date.now());
   const defaultMeeting =
-    [...meetings].reverse().find((m) => Date.parse(m.scheduledAt) <= now)?.id ?? meetings[0]?.id ?? '';
+    [...meetings].reverse().find((m) => Date.parse(m.scheduledAt) <= openedAt)?.id ?? meetings[0]?.id ?? '';
   const activeMeeting = bulkMeeting || defaultMeeting;
 
   // 처음 그릴 때 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 서너 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
@@ -399,6 +412,7 @@ export function AttendanceTabContent({
       }
       return next;
     });
+    setSaveFailed(false);
     setAnnounce(`${selected.length}명의 ${mLabel} 칸을 ${sLabel}(으)로 바꿨습니다. 저장해야 반영됩니다.`);
   }
 
@@ -419,6 +433,8 @@ export function AttendanceTabContent({
 
   function requestSave() {
     if (!dirty || saving) return;
+    // 지난 실패 문구를 새로 여는 확인 창에 미리 띄우지 않는다
+    setSaveFailed(false);
     if (withdrawIds.length > 0) setConfirming(true);
     else void doSave();
   }
@@ -472,10 +488,18 @@ export function AttendanceTabContent({
     }
     setConfirming(false);
     setToWithdraw(new Set());
-    await refetchAttendance();
+    const refetched = await refetchAttendance();
+    // 다시 받은 값이 저장된 값이다 — 저장 전 화면 값으로 덮으면 그 사이 다른 경로(디스코드 출석 등)로 바뀐 칸이
+    // 「저장되지 않음」으로 남는다. 다시 받기가 실패하면 방금 보낸 값이 저장된 값이다
+    if (refetched && !refetched.isError && refetched.data) {
+      const next = buildCells(refetched.data);
+      setCells(next);
+      setSavedCells(next);
+    } else {
+      setSavedCells(cells);
+    }
     // 일정(회차) 쿼리도 다시 불러온다 — 참여 중단한 사람은 서버에서 앞으로 맡은 회차의 발표자에서 빠진다 (10-18 D7)
     await queryClient.invalidateQueries({ queryKey: ['studies'] });
-    setSavedCells(cells);
     if (withdrawals.length > 0 && updates.length > 0) {
       setAnnounce(`출석 ${updates.length}칸을 저장하고 ${withdrawals.length}명의 참여를 중단했습니다.`);
     } else if (withdrawals.length > 0) {
@@ -504,9 +528,8 @@ export function AttendanceTabContent({
     return (
       <div className='card px-6 py-10 text-center'>
         <p className='type-label-lg'>아직 회차가 없습니다.</p>
-        <p className='mt-1.5 type-body-sm text-fg-muted'>
-          {canEdit ? '일정 탭에서 회차를 만들면 이 반의 출석부가 만들어집니다.' : '회차가 생기면 출석부가 보입니다.'}
-        </p>
+        {/* 운영진은 아래 「일정으로 가기」가 할 일을 말한다. 크루만 언제 보이는지 한 줄 덧붙인다 */}
+        {!canEdit && <p className='mt-1.5 type-body-sm text-fg-muted'>회차가 생기면 출석부가 보입니다.</p>}
         {canEdit && (
           <ButtonLink size='sm' className='mt-4' variant='secondary' href={scheduleHref} linkAs={Link}>
             일정으로 가기
@@ -720,7 +743,7 @@ export function AttendanceTabContent({
                     {canEdit && (
                       // 휴대폰 폭의 중단 예정 줄은 이 자리에 되돌리기 아이콘을 둔다 — 닉네임 옆에 두면 좁은 칸에서 닉네임이 잘린다
                       <span className={`mr-1 w-4 shrink-0 sm:mr-1.5 ${pending ? 'hidden sm:flex' : 'flex'}`}>
-                        {p.manageable && !p.leftAt && (
+                        {p.manageable && !p.leftAt && !pending && (
                           <Checkbox
                             label={`${labelOf(p)} 선택`}
                             hideLabel
@@ -843,14 +866,16 @@ export function AttendanceTabContent({
                           const changed = cells[p.id]?.[m.id] !== savedCells[p.id]?.[m.id];
                           const label = status ? STATUS_LABEL[status] : '';
                           const presenting = presentersOf(m.id).includes(p.id);
-                          const name = `${label || '미체크'}${presenting ? ' · 발표' : ''}`;
+                          const state = `${label || '미체크'}${presenting ? ' · 발표' : ''}`;
+                          // 스크린리더는 칸만 따로 읽으니 누구의 몇 회인지 이름에 넣는다. 가리키면 보이는 글은 상태만
+                          const name = `${labelOf(p)} ${headOf(m)} ${state}`;
                           if (!canEdit) {
                             // 보기만 하는 칸은 버튼이 아니다 — 키보드 탭이 칸마다 멈추지 않게 하고, 이름으로 상태를 읽힌다
                             return (
                               <span
                                 role='img'
                                 aria-label={name}
-                                title={name}
+                                title={state}
                                 className={`relative grid h-8 w-full place-items-center rounded-sm type-label-sm ${
                                   status ? STATUS_STYLE[status] : 'bg-surface-1 text-fg-muted'
                                 }`}
@@ -874,6 +899,7 @@ export function AttendanceTabContent({
                               disabled={saving}
                               onClick={() => {
                                 const next = nextStatus(status);
+                                setSaveFailed(false);
                                 setCells((prev) => {
                                   const r = { ...(prev[p.id] ?? {}) };
                                   if (next === undefined) delete r[m.id];

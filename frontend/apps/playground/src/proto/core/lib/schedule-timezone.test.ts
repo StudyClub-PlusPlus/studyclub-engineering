@@ -1,6 +1,8 @@
+import { classView, FIRST_CLASS } from '@console/lib/class-view';
 import { countCrewTimeZones, groupTimeZones, usedMemberTimeZones } from '@console/lib/crew-timezones';
 import { daysUntil, upcomingEvents } from '@console/lib/dashboard';
 import { formatConsoleTimestamp, getConsoleTimeZone, setConsoleTimeZone } from '@console/lib/display-timezone';
+import { seedClasses } from '@console/lib/seed-classes';
 import { latestStartedMeeting, meetingWindow, meetingsOf } from '@core/lib/attendance';
 import { weekDays, ymdInTz } from '@core/lib/joined';
 import { getRegion, getTimeZone, setRegion, setTimeZone } from '@core/lib/me';
@@ -19,10 +21,10 @@ import {
 } from '@core/lib/meetings';
 import { recruitBadge } from '@core/lib/recruit';
 import { regularScheduleDisplay } from '@core/lib/regular-schedule';
-import { classSource, studySource } from '@core/lib/schedule-source';
+import { classSource, dropPresenters, studySource } from '@core/lib/schedule-source';
 import { resolveDisplayZone, SCHEDULE_ZONES, scheduleZoneTitle, zoneAbbreviation } from '@core/lib/schedule-timezone';
 import { zoneOffset } from '@core/lib/time-zones';
-import { createEventPreviewState, studies } from '@studyclub/mock';
+import { createEventPreviewState, getStudyCrew, studies } from '@studyclub/mock';
 import assert from 'node:assert/strict';
 
 import { snapToOnboardingZone, isOnboardingTimeZone } from './onboarding';
@@ -411,7 +413,30 @@ patchMeeting(demoStudy.id, demoRegular[0]!.id, { presenter1: null }, seoul);
 const cleared = meetingsOf(demoStudy).find((m) => m.id === demoRegular[0]!.id)!;
 assert.equal(cleared.presenter1, undefined, '비운 발표자는 예시로 돌아오지 않는다');
 assert.equal(cleared.presenter2, demoRegular[0]!.presenter2, '건드리지 않은 발표자2는 그대로');
-console.log('프로토 예시 발표자 · 비우기 검사 통과');
+// 백오피스 첫 반은 사용자 사이트의 그 분반과 같은 회차를 본다 — 예시 발표자도 같아야 하고, 백오피스에서 참여 중단하면 양쪽에서 빠진다
+const demoCrew = getStudyCrew(demoStudy);
+const demoSeed = seedClasses(demoStudy, demoCrew, FIRST_CLASS);
+const firstClass = classView({
+  study: demoStudy,
+  cls: demoSeed.classes[0],
+  base: demoSeed.meetings[FIRST_CLASS] ?? [],
+  crew: demoCrew.crew,
+  navigators: [],
+})!;
+const presenterRows = (list: { id: string; presenter1?: string; presenter2?: string }[]) =>
+  list.map((m) => [m.id, m.presenter1 ?? null, m.presenter2 ?? null]);
+assert.deepEqual(
+  presenterRows(firstClass.source.meetings()),
+  presenterRows(meetingsOf(demoStudy)),
+  '백오피스 첫 반과 사용자 사이트는 같은 발표자를 본다',
+);
+const leaving = demoRegular[0]!.presenter2!;
+dropPresenters(firstClass.source, [leaving], new Date(0));
+assert(
+  meetingsOf(demoStudy).every((m) => m.presenter1 !== leaving && m.presenter2 !== leaving),
+  '백오피스에서 참여 중단한 예시 발표자는 사용자 사이트에서도 빠진다',
+);
+console.log('프로토 예시 발표자 · 비우기 · 백오피스 첫 반 검사 통과');
 
 // 모집 범위는 반의 시각과 독립적이며, 전체/선택/미정을 구분한다.
 const selectedRecruit = { ...studies[0]!, recruitmentTimeZones: { mode: 'selected' as const, zones: [seoul, west] } };

@@ -102,6 +102,7 @@ function Cell({
   disabled,
   readOnly,
   presenting,
+  who,
 }: {
   status: AttendanceStatus | undefined;
   changed?: boolean;
@@ -110,14 +111,17 @@ function Cell({
   readOnly?: boolean;
   /** 이 회차의 발표자 — 칸 왼쪽 위에 마이크 표시. */
   presenting?: boolean;
+  /** 「건우 3회」 — 스크린리더는 칸만 따로 읽으니 누구의 몇 회인지 이름 앞에 붙인다. 가리키면 보이는 글은 상태만. */
+  who: string;
 }) {
   const label = `${status ? CELL_LABEL[status] : '미체크'}${presenting ? ' · 발표' : ''}`;
+  const name = `${who} ${label}`;
   // 보기만 하는 칸은 버튼이 아니다 — 키보드 탭이 칸마다 멈추지 않게 한다.
   if (readOnly) {
     return (
       <span
         role='img'
-        aria-label={label}
+        aria-label={name}
         title={label}
         className={`relative grid h-8 w-full place-items-center rounded-sm type-label-sm ${
           status ? CELL_STYLE[status] : 'bg-surface-1 text-fg-muted'
@@ -143,7 +147,7 @@ function Cell({
       onClick={readOnly ? undefined : onClick}
       disabled={disabled}
       aria-disabled={readOnly || undefined}
-      aria-label={changed ? `${label} · 저장되지 않음` : label}
+      aria-label={changed ? `${name} · 저장되지 않음` : name}
       // 가리킬 때는 조작 방법만 — 저장 상태는 테두리 강조가 보여 준다(스크린리더는 aria-label 로 듣는다).
       // 평소에는 테두리 없이 색만 — 고치고 저장하기 전인 칸에만 그 상태 색 테두리를 두른다.
       title={readOnly ? label : '눌러서 출석 → 지각 → 결석 → 휴가 → 미체크'}
@@ -388,7 +392,10 @@ export function AttendanceTab({
   const dirty = pending > 0 || withdrawIds.length > 0;
 
   const selecting = !readOnly && Boolean(onWithdraw);
-  const selectable = selecting ? crew.filter((c) => c.manageable && !c.left).map((c) => c.id) : [];
+  // 중단 예정 줄은 고르지 않는다 — 휴대폰은 그 자리에 되돌리기 아이콘이 있어 체크박스가 없다. 칸은 하나씩 고친다
+  const selectable = selecting
+    ? crew.filter((c) => c.manageable && !c.left && !withdrawIds.includes(c.id)).map((c) => c.id)
+    : [];
   const selected = selectable.filter((id) => picked.has(id));
   const allPicked = selectable.length > 0 && selected.length === selectable.length;
   // 운영진이 섞이면 참여 중단만 막는다 — 출석 일괄 변경은 그대로 된다.
@@ -401,7 +408,9 @@ export function AttendanceTab({
   // 일괄 적용 회차 — 고르지 않았으면 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 시작 전에 고른다
   // instantOf 가 없으면 회차 일자 + 시작 시각을 이 기기 시간대로 읽는다 — 회차가 있는 표는 모두 instantOf 를 넘긴다
   const startOf = instantOf ?? ((s: StudyMeeting) => new Date(`${s.date}T${startAt}`));
-  const defaultMeeting = latestStartedMeeting(meetings, startOf)?.id ?? meetings[0]?.id ?? '';
+  // 기준 시각은 연 때 한 번 정한다 — 열어 둔 사이 회차가 시작해도 고르던 회차가 바뀌지 않게
+  const [openedAt] = useState(() => Date.now());
+  const defaultMeeting = latestStartedMeeting(meetings, startOf, openedAt)?.id ?? meetings[0]?.id ?? '';
   const meetingId = bulkMeeting || defaultMeeting;
 
   // 처음 그릴 때(반을 바꿨을 때도) 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 두세 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
@@ -506,18 +515,22 @@ export function AttendanceTab({
 
   /**
    * 출석과 참여 중단을 한 번에. 출석이 먼저 — 실패하면 중단도 하지 않는다(서버는 한 트랜잭션).
-   * 확인 창은 저장이 끝날 때까지 열어 둔다 — 실패하면 그 창 안에서 알린다(사용자 사이트 구현).
+   * 확인 창은 저장이 끝날 때까지 열어 둔다. 실패하면 창과 고친 값을 그대로 두고 저장 중 표시만 푼다 —
+   * 실패 문구는 사용자 사이트 구현(작업 바 · 확인 창 안)에만 있다. 프로토 저장은 이 기기 저장소라 실패하지 않는다.
    */
   async function save() {
     if (!dirty || saving) return;
     setSaving(true);
-    // TODO(api): 출석 updates[] 와 참여 중단 withdraw[] 를 한 요청 · 한 트랜잭션으로.
-    if (pending > 0) await onSave(cloneBook(draft));
     const ids = withdrawIds;
-    if (ids.length > 0) await onWithdraw?.(ids);
+    try {
+      // TODO(api): 출석 updates[] 와 참여 중단 withdraw[] 를 한 요청 · 한 트랜잭션으로.
+      if (pending > 0) await onSave(cloneBook(draft));
+      if (ids.length > 0) await onWithdraw?.(ids);
+    } finally {
+      setSaving(false);
+    }
     setConfirming(false);
     setToWithdraw(new Set());
-    setSaving(false);
     const parts = [pending > 0 && `출석 ${pending}칸을 저장`, ids.length > 0 && `${ids.length}명의 참여를 중단`].filter(
       Boolean,
     );
@@ -812,7 +825,7 @@ export function AttendanceTab({
                               // 고를 수 없는 줄(중단한 사람)도 자리를 비워 이름 열을 맞춘다.
                               // 휴대폰 폭의 중단 예정 줄은 이 자리에 되돌리기 아이콘을 둔다 — 닉네임 옆에 두면 좁은 칸에서 닉네임이 잘린다
                               <span className={`mr-1.5 w-4 shrink-0 ${pendingLeave ? 'hidden sm:flex' : 'flex'}`}>
-                                {c.manageable && !c.left && (
+                                {c.manageable && !c.left && !pendingLeave && (
                                   <Checkbox
                                     label={`${labelOf(c)} 선택`}
                                     hideLabel
@@ -911,6 +924,7 @@ export function AttendanceTab({
                                 disabled={saving}
                                 readOnly={readOnly}
                                 presenting={presentersOf?.(s.id).includes(c.id)}
+                                who={`${labelOf(c)} ${headOf ? headOf(s) : `${s.no}회`}`}
                               />
                             </td>
                           ),
