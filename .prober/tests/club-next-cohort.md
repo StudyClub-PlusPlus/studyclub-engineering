@@ -1,6 +1,6 @@
 # 클럽 다음 달 기수 만들기 (ZAPP #172 · ST-021)
 
-대상: stage (`backend-develop`). 스펙 [club-cohort 「다음 달 기수 만들기」](../../specs/club-cohort/spec.md). 화면(#171)은 아직 없어 API 로 확인한다. 스테이지의 테스트 계정만 쓴다. 클럽 담당 캡틴 계정 하나, 그 기수의 크루 계정 둘(하나는 `ACTIVE`, 하나는 참여 중단), 캡틴 권한이 없는 계정 하나로 한다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
+대상: stage (`backend-develop`). 스펙 [club-cohort 「다음 달 기수 만들기」](../../specs/club-cohort/spec.md). 주로 API 로 확인하고, 창은 NC-DIALOG-01 에서 본다. 스테이지의 테스트 계정만 쓴다. 클럽 담당 캡틴 계정 하나, 그 기수의 크루 계정 둘(하나는 `ACTIVE`, 하나는 참여 중단), 캡틴 권한이 없는 계정 하나로 한다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
 
 준비: 스테이지는 Flyway 를 끄고 있어 `V80` 이 돌지 않는다. **DB 권한자가 `V80__club_cohort_month_and_carry_over.sql` 을 손으로 한 번 적용한다.** 이번 달 진행 중(시작일 지남)인 테스트 클럽 기수 A 하나. A 의 신청 폼에 「출석부 표시」를 켠 질문이 하나 있고, `ACTIVE` 크루는 그 질문에 답해 둔다. 일반 스터디 B 하나.
 
@@ -20,5 +20,7 @@
 | NC-BAD-03 | `capacity: 0` | 400 |
 | NC-AUTH-01 | 로그인하지 않고 / 캡틴 권한이 없는 계정으로 / 없는 `studyId` 로 | 401 / 403 / 404 |
 | NC-MONTH-01 | 캡틴으로 새 클럽 첫 기수를 등록하고, 시작일을 이미 기수가 있는 달로 바꿔 `PATCH /api/admin/studies/{id}` | 등록은 201. 달을 옮기는 수정은 409 |
+| NC-REGISTER-01 | 캡틴으로 `POST /api/admin/studies` 에 정상 등록 값과 A 의 `studyProgramId` 를 함께 보낸다 | 400. `errorMessage` 가 `studyProgramId:` 로 시작하고 새 기수가 생기지 않는다 |
+| NC-DIALOG-01 | 백오피스에서 A 상세의 「다음 달 기수 만들기」를 누르고 「복사 항목」 옆 「?」를 누른다 | 처음에는 「이번 기수와 같음」만 보이고, 누르면 복사하는 항목이 말풍선에 나온다 |
 
 로컬 회귀 테스트: `backend/api/src/test/java/com/studyclub/api/study/AdminNextCohortIntegrationTest`, `backend/domain/src/test/java/com/studyclub/domain/study/` (`StudyNextClubCohortTest` · `StudyRecruitmentNextClubCohortTest`), `backend/domain/src/test/java/com/studyclub/domain/participant/StudyParticipantCarryOverTest`.

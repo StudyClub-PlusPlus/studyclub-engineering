@@ -105,9 +105,12 @@ export function NextCohortDialog({
               <dd className='tnum text-fg'>{dates.deadline} 23:59 (한국 시간)</dd>
             </>
           )}
-          <dt className='text-fg-muted'>기타</dt>
-          <dd className='text-fg-secondary'>
-            한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 그대로 가져옵니다
+          <dt className='text-fg-muted'>복사 항목</dt>
+          <dd className='flex items-center gap-1 text-fg'>
+            이번 기수와 같음
+            <HelpPopover label='복사 항목 설명'>
+              한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 가져옵니다.
+            </HelpPopover>
           </dd>
         </dl>
 

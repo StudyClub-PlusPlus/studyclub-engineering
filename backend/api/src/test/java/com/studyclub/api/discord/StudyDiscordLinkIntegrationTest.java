@@ -166,13 +166,18 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공_기존_클럽에_새_기수를_등록하면_봇을_부르지_않고_클럽의_연결을_같이_쓴다")
-    void 성공_기존_클럽에_새_기수를_등록하면_봇을_부르지_않고_클럽의_연결을_같이_쓴다() {
+    @DisplayName("성공_클럽의_다른_기수는_봇을_부르지_않고_클럽의_연결을_같이_쓴다")
+    void 성공_클럽의_다른_기수는_봇을_부르지_않고_클럽의_연결을_같이_쓴다() {
         bot.respond(201, created());
         Long firstCohort = createStudy("알고리즘 클럽");
+        bot.respond(409, DUPLICATE_NAME);
+        Long nextCohort = createStudy("알고리즘 클럽 2월");
+        jdbcTemplate.update(
+                "UPDATE STUDY SET PROGRAM_ID = ?, COHORT_MONTH = '2099-02-01' WHERE ID = ?",
+                programIdOf(firstCohort),
+                nextCohort);
         bot.reset();
 
-        Long nextCohort = createCohortOf(programIdOf(firstCohort), "2099-02-01");
         var retry =
                 rest.postForEntity(linkPath(nextCohort), authenticated(ADMIN_ID, null), Map.class);
 
@@ -285,32 +290,6 @@ class StudyDiscordLinkIntegrationTest {
                                         "CLUB",
                                         "startAt",
                                         "2099-01-01")),
-                        Void.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        String path = response.getHeaders().getLocation().getPath();
-        return Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-    }
-
-    /** 기존 클럽의 새 기수 — 프로그램을 골라 등록한다 (POST /api/admin/studies 의 studyProgramId). */
-    private Long createCohortOf(Long programId, String startAt) {
-        var response =
-                rest.postForEntity(
-                        "/api/admin/studies",
-                        authenticated(
-                                ADMIN_ID,
-                                Map.of(
-                                        "title",
-                                        "알고리즘 클럽 2월",
-                                        "recruitDeadline",
-                                        java.time.Instant.now().plusSeconds(86_400).toString(),
-                                        "oneLineSummary",
-                                        "한 줄 소개",
-                                        "category",
-                                        "ALGORITHM",
-                                        "studyProgramId",
-                                        programId,
-                                        "startAt",
-                                        startAt)),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();

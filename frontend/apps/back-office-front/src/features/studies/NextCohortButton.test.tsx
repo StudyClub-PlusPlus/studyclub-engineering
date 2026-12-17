@@ -158,6 +158,20 @@ describe('클럽 「다음 달 기수 만들기」 (ST-021)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('복사 항목은 「?」를 눌러야 펼쳐진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(roster));
+    const user = userEvent.setup();
+    renderButton(cohort());
+    await user.click(screen.getByRole('button', { name: '다음 달 기수 만들기' }));
+    expect(screen.queryByText(/한 줄 소개 · 상세 설명/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '복사 항목 설명' }));
+
+    expect(screen.getByRole('dialog', { name: '복사 항목 설명' })).toHaveTextContent(
+      '한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실',
+    );
+  });
+
   it('「출석 탭으로」는 창을 닫고 출석 탭으로 간다', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(roster));
     const onGoAttendance = vi.fn();
