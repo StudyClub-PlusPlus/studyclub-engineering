@@ -1,9 +1,20 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Study } from '@studyclub/types';
-import { Badge, Button, Checkbox, Modal, Select, SelectionCount, TableActionBar, HelpPopover } from '@studyclub/ui';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Checkbox,
+  Modal,
+  Select,
+  SelectionCount,
+  TableActionBar,
+  HelpPopover,
+} from '@studyclub/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Mic, Undo2 } from 'lucide-react';
 
@@ -14,9 +25,24 @@ import { saveStudyAttendance } from '@/features/attendance/repository';
 import { type ApiAttendance } from '@/features/attendance/types';
 import { getUser } from '@/features/auth/auth';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
-import { wallParts, type NavigatorGroup } from '@/features/schedule/meetings';
+import { wallParts } from '@/features/schedule/meetings';
 import { scheduleZoneTitle } from '@/features/schedule/timezone';
 import { type ApiMeetingList } from '@/features/schedule/types';
+
+const SAVE_FAILED = '저장하지 못했습니다. 다시 시도해 주세요.';
+
+/**
+ * 참여 중단이 잠긴 이유 — 고른 사람 중 막힌 사람의 역할을 말한다. 사용자 사이트는 나 · 캡틴 · 네비게이터를 모두 막는다.
+ * 역할 없는 「나」는 캡틴 · 네비게이터만 이 화면을 고치므로 거의 없지만, 오면 「나」로 적는다.
+ */
+function withdrawBlockedText(roles: Array<Person['role']>): string {
+  const names = [
+    roles.includes('captain') && '캡틴',
+    roles.includes('navigator') && '네비게이터',
+    roles.includes(undefined) && '나',
+  ].filter((n): n is string => Boolean(n));
+  return `${names.join(' · ')}${names.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
+}
 
 const STATUS_RING: Record<MyStatus, string> = {
   present: 'ring-success-700',
@@ -169,18 +195,19 @@ const sameInstant = (a: string, b: string) => new Date(a).getTime() === new Date
 export function AttendanceTabContent({
   study,
   groupId,
-  group,
   meetingData,
   attendanceData,
   refetchAttendance,
+  scheduleHref,
   canEdit,
 }: {
   study: Study;
   groupId: number;
-  group: NavigatorGroup;
   meetingData?: ApiMeetingList;
   attendanceData?: ApiAttendance;
   refetchAttendance: () => Promise<unknown>;
+  /** 회차 없음 안내의 「일정으로 가기」 — 일정 탭 주소. 알림 · 옛 주소로 들어와도 같은 곳으로 간다. */
+  scheduleHref: string;
   canEdit: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -237,6 +264,13 @@ export function AttendanceTabContent({
       return (a.leftAt ? 1 : 0) - (b.leftAt ? 1 : 0);
     });
 
+  // 표 칸은 닉네임만 보이고 옆 열이 디스코드 닉네임으로 가른다(10-18 D6). 체크박스 이름 · 확인 창처럼 글자만 읽는 자리는
+  // 옆 열이 없으니, 닉네임이 겹칠 때만 디스코드 닉네임을 붙인다
+  const nameCount = new Map<string, number>();
+  for (const p of people) nameCount.set(p.name, (nameCount.get(p.name) ?? 0) + 1);
+  const labelOf = (p: Person) =>
+    (nameCount.get(p.name) ?? 0) > 1 && p.discordNickname ? `${p.name} (${p.discordNickname})` : p.name;
+
   // 클럽 기수만 서버가 답을 붙인다 — 답이 하나라도 있으면 열을 연다. 열 이름은 신청 폼의 그 질문 제목
   // 「출석부 표시」 질문 — 서버가 폼 질문 순서대로 답을 준다. 열 이름은 그 질문의 제목
   const rosterCount = Math.max(0, ...people.map((p) => p.rosterAnswers.length));
@@ -253,6 +287,7 @@ export function AttendanceTabContent({
   const [toWithdraw, setToWithdraw] = useState<Set<string>>(() => new Set());
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [bulkMeeting, setBulkMeeting] = useState('');
   const [announce, setAnnounce] = useState<string | null>(null);
 
@@ -294,11 +329,11 @@ export function AttendanceTabContent({
   const selectable = canEdit ? people.filter((p) => p.manageable && !p.leftAt).map((p) => p.id) : [];
   const selected = selectable.filter((id) => picked.has(id));
   const allPicked = selectable.length > 0 && selected.length === selectable.length;
-  const blockedNames = people.filter((p) => selected.includes(p.id) && !p.withdrawable).map((p) => p.name);
+  const blocked = people.filter((p) => selected.includes(p.id) && !p.withdrawable);
   const endedPicked = people.some((p) => selected.includes(p.id) && p.completed);
 
   const withdrawIds = people.filter((p) => !p.leftAt && toWithdraw.has(p.id)).map((p) => p.id);
-  const withdrawNames = people.filter((p) => withdrawIds.includes(p.id)).map((p) => p.name);
+  const withdrawNames = people.filter((p) => withdrawIds.includes(p.id)).map(labelOf);
 
   const pendingCount = countChangedCells(cells, savedCells);
   const dirty = pendingCount > 0 || withdrawIds.length > 0;
@@ -313,13 +348,25 @@ export function AttendanceTabContent({
     return ids;
   };
 
-  // 일괄 변경 기본 회차: 오늘(반 시간대) 이전의 마지막 회차. toISOString 은 UTC 라 KST 오전에는 하루 전이 된다
-  const today = wallParts(new Date(), group.timeZone).date;
+  // 일괄 변경 기본 회차: 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 아직 시작 전에 고른다
+  const now = Date.now();
   const defaultMeeting =
-    [...meetings].reverse().find((m) => wallParts(new Date(m.scheduledAt), group.timeZone).date <= today)?.id ??
-    meetings[0]?.id ??
-    '';
+    [...meetings].reverse().find((m) => Date.parse(m.scheduledAt) <= now)?.id ?? meetings[0]?.id ?? '';
   const activeMeeting = bulkMeeting || defaultMeeting;
+
+  // 처음 그릴 때 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 서너 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
+  const revealed = useRef(false);
+  useEffect(() => {
+    const strip = headerMiddleRef.current;
+    const col = strip?.querySelector<HTMLElement>(`[data-meeting-id="${defaultMeeting}"]`);
+    if (revealed.current || !strip || !col) return;
+    revealed.current = true;
+    const right = col.getBoundingClientRect().right - strip.getBoundingClientRect().left + strip.scrollLeft;
+    const left = Math.max(0, right - strip.clientWidth);
+    if (left === 0) return;
+    strip.scrollLeft = left;
+    updateScroll(left, strip);
+  }, [defaultMeeting]);
 
   const dayOf = (m: Meeting) => {
     const date = wallParts(new Date(m.scheduledAt), zone).date;
@@ -356,7 +403,7 @@ export function AttendanceTabContent({
   }
 
   function markWithdraw() {
-    if (saving || selected.length === 0 || blockedNames.length > 0) return;
+    if (saving || selected.length === 0 || blocked.length > 0) return;
     setAnnounce(`${selected.length}명을 중단 예정으로 표시했습니다. 저장해야 반영됩니다.`);
     setToWithdraw((cur) => new Set([...cur, ...selected]));
     setPicked(new Set());
@@ -376,9 +423,10 @@ export function AttendanceTabContent({
     else void doSave();
   }
 
+  /** 확인 창은 저장이 끝날 때까지 열어 둔다 — 실패하면 그 창 안에서 알리고 다시 누를 수 있게. */
   async function doSave() {
     if (!dirty || saving) return;
-    setConfirming(false);
+    setSaveFailed(false);
     setSaving(true);
     const withdrawals = Array.from(toWithdraw).map(Number);
     // 고친 칸만 보낸다 — 격자 전체를 보내면 그 사이 다른 경로(디스코드 출석 등)로 바뀐 칸을 덮어쓴다.
@@ -417,10 +465,12 @@ export function AttendanceTabContent({
       });
     } catch {
       // 실패하면 고친 칸 · 중단 예정을 그대로 두어 다시 저장할 수 있게 한다
-      setAnnounce('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+      setAnnounce(null);
+      setSaveFailed(true);
       setSaving(false);
       return;
     }
+    setConfirming(false);
     setToWithdraw(new Set());
     await refetchAttendance();
     // 일정(회차) 쿼리도 다시 불러온다 — 참여 중단한 사람은 서버에서 앞으로 맡은 회차의 발표자에서 빠진다 (10-18 D7)
@@ -441,16 +491,26 @@ export function AttendanceTabContent({
     setCells(savedCells);
     setToWithdraw(new Set());
     setPicked(new Set());
+    setSaveFailed(false);
+  }
+
+  function closeConfirm() {
+    if (saving) return;
+    setConfirming(false);
+    setSaveFailed(false);
   }
 
   if (meetings.length === 0) {
     return (
       <div className='card px-6 py-10 text-center'>
         <p className='type-label-lg'>아직 회차가 없습니다.</p>
+        <p className='mt-1.5 type-body-sm text-fg-muted'>
+          {canEdit ? '일정 탭에서 회차를 만들면 이 반의 출석부가 만들어집니다.' : '회차가 생기면 출석부가 보입니다.'}
+        </p>
         {canEdit && (
-          <Button size='sm' className='mt-4' variant='secondary' onClick={() => history.back()}>
+          <ButtonLink size='sm' className='mt-4' variant='secondary' href={scheduleHref} linkAs={Link}>
             일정으로 가기
-          </Button>
+          </ButtonLink>
         )}
       </div>
     );
@@ -507,11 +567,16 @@ export function AttendanceTabContent({
                   <Button
                     size='sm'
                     variant='danger'
-                    disabled={saving || selected.length === 0 || blockedNames.length > 0 || endedPicked}
+                    disabled={saving || selected.length === 0 || blocked.length > 0 || endedPicked}
                     onClick={markWithdraw}
                   >
                     참여 중단
                   </Button>
+                  {selected.length > 0 && (
+                    <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
+                      선택 해제
+                    </Button>
+                  )}
                   {withdrawIds.length > 0 && (
                     // 몇 명이 중단 예정인지는 여기 한 번만 — 줄마다 칩을 붙이지 않는다 (10-18 D8)
                     <span className='tnum type-label-sm text-error-700'>중단 예정 {withdrawIds.length}명</span>
@@ -521,9 +586,9 @@ export function AttendanceTabContent({
                       끝난 스터디에서는 참여 중단할 수 없습니다.
                     </span>
                   ) : (
-                    blockedNames.length > 0 && (
+                    blocked.length > 0 && (
                       <span className='w-full type-label-sm text-fg-muted sm:w-auto'>
-                        네비게이터는 참여 중단할 수 없습니다. 캡틴에게 문의하세요.
+                        {withdrawBlockedText(blocked.map((p) => p.role))}
                       </span>
                     )
                   )}
@@ -531,10 +596,10 @@ export function AttendanceTabContent({
               }
               save={
                 <>
-                  {selected.length > 0 && (
-                    <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
-                      선택 해제
-                    </Button>
+                  {saveFailed && !confirming && (
+                    <span role='alert' className='type-label-sm text-error-700'>
+                      {SAVE_FAILED}
+                    </span>
                   )}
                   {dirty && (
                     <Button variant='tertiary' size='sm' disabled={saving} onClick={revert}>
@@ -557,7 +622,7 @@ export function AttendanceTabContent({
                 <span className='flex items-center gap-1.5 sm:gap-3'>
                   {canEdit && (
                     <Checkbox
-                      label='크루 전체 선택'
+                      label='전체 선택'
                       hideLabel
                       checked={allPicked}
                       indeterminate={selected.length > 0 && !allPicked}
@@ -600,6 +665,7 @@ export function AttendanceTabContent({
                 {meetings.map((m) => (
                   <div
                     key={m.id}
+                    data-meeting-id={m.id}
                     className={`tnum flex ${MEETING_COL} flex-col items-center justify-center py-2 type-label-sm text-fg-secondary`}
                   >
                     {headOf(m)}
@@ -652,10 +718,11 @@ export function AttendanceTabContent({
                 >
                   <span className='flex min-w-0 items-center gap-1 sm:gap-1.5'>
                     {canEdit && (
-                      <span className='mr-1 flex w-4 shrink-0 sm:mr-1.5'>
+                      // 휴대폰 폭의 중단 예정 줄은 이 자리에 되돌리기 아이콘을 둔다 — 닉네임 옆에 두면 좁은 칸에서 닉네임이 잘린다
+                      <span className={`mr-1 w-4 shrink-0 sm:mr-1.5 ${pending ? 'hidden sm:flex' : 'flex'}`}>
                         {p.manageable && !p.leftAt && (
                           <Checkbox
-                            label={`${p.name} 선택`}
+                            label={`${labelOf(p)} 선택`}
                             hideLabel
                             checked={picked.has(p.id)}
                             disabled={saving}
@@ -698,10 +765,10 @@ export function AttendanceTabContent({
                       <button
                         // ui-native: 출석부 줄의 되돌리기 아이콘 — 옆으로 뜨는 고유 말풍선이 붙어 IconButton 으로 담지 못한다
                         type='button'
-                        aria-label={`${p.name} 중단 예정 취소`}
+                        aria-label={`${labelOf(p)} 중단 예정 취소`}
                         onClick={() => unmarkWithdraw(p.id)}
                         disabled={saving}
-                        className='group relative grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-sm text-error-600 transition-colors hover:bg-error-100 hover:text-error-700 focus-visible:bg-error-100 focus-visible:text-error-700 focus-visible:outline-none focus-visible:shadow-(--ring) active:scale-95 disabled:cursor-default disabled:opacity-50'
+                        className='group relative order-first grid h-6 w-6 shrink-0 cursor-pointer place-items-center sm:order-none rounded-sm text-error-600 transition-colors hover:bg-error-100 hover:text-error-700 focus-visible:bg-error-100 focus-visible:text-error-700 focus-visible:outline-none focus-visible:shadow-(--ring) active:scale-95 disabled:cursor-default disabled:opacity-50'
                       >
                         <Undo2
                           size={14}
@@ -776,9 +843,14 @@ export function AttendanceTabContent({
                           const changed = cells[p.id]?.[m.id] !== savedCells[p.id]?.[m.id];
                           const label = status ? STATUS_LABEL[status] : '';
                           const presenting = presentersOf(m.id).includes(p.id);
+                          const name = `${label || '미체크'}${presenting ? ' · 발표' : ''}`;
                           if (!canEdit) {
+                            // 보기만 하는 칸은 버튼이 아니다 — 키보드 탭이 칸마다 멈추지 않게 하고, 이름으로 상태를 읽힌다
                             return (
                               <span
+                                role='img'
+                                aria-label={name}
+                                title={name}
                                 className={`relative grid h-8 w-full place-items-center rounded-sm type-label-sm ${
                                   status ? STATUS_STYLE[status] : 'bg-surface-1 text-fg-muted'
                                 }`}
@@ -809,6 +881,7 @@ export function AttendanceTabContent({
                                   return { ...prev, [p.id]: r };
                                 });
                               }}
+                              aria-label={changed ? `${name} · 저장되지 않음` : name}
                               title='눌러서 출석 → 지각 → 결석 → 휴가 → 미체크'
                               className={`relative h-8 w-full rounded-sm type-label-lg transition-colors ${
                                 status
@@ -886,7 +959,8 @@ export function AttendanceTabContent({
       {/* 참여 중단 확인 모달 */}
       <Modal
         open={confirming}
-        onClose={() => setConfirming(false)}
+        onClose={closeConfirm}
+        busy={saving}
         title={
           withdrawIds.length === 1
             ? `${withdrawNames[0]} 님의 참여를 중단하고 저장할까요?`
@@ -894,10 +968,10 @@ export function AttendanceTabContent({
         }
         footer={
           <>
-            <Button variant='secondary' onClick={() => setConfirming(false)}>
+            <Button variant='secondary' disabled={saving} onClick={closeConfirm}>
               취소
             </Button>
-            <Button variant='destructive' onClick={() => void doSave()}>
+            <Button variant='destructive' loading={saving} onClick={() => void doSave()}>
               저장
             </Button>
           </>
@@ -918,6 +992,11 @@ export function AttendanceTabContent({
           <li>더는 스터디 디스코드 채널 · 드라이브 링크를 볼 수 없고, 앞으로 맡은 회차의 발표자에서 빠집니다.</li>
           <li>중단한 뒤에는 다시 참여시킬 수 없습니다.</li>
         </ul>
+        {saveFailed && (
+          <p role='alert' className='mt-3 type-body-sm text-error-700'>
+            {SAVE_FAILED}
+          </p>
+        )}
       </Modal>
     </div>
   );
