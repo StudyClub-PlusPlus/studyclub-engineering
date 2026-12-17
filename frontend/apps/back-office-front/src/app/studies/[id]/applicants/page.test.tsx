@@ -1,9 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import StudyApplicantsPage from './page';
 import { ApiError } from '@/lib/http';
 
-import StudyApplicantsPage from './page';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7' }),
