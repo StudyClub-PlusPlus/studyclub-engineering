@@ -32,6 +32,18 @@ import { ScreenSpecRegistrar } from '@/proto/annotate';
  * 저장을 누르면 확인 창을 거쳐 출석과 참여 중단이 함께 반영된다. 되돌리기는 없다.
  * 하차·제명을 가르지 않는다 — 사유는 묻지도 남기지도 않는다.
  */
+/**
+ * 참여 중단이 잠긴 이유 — 고른 사람 중 막힌 사람의 역할로 말한다. 사용자 사이트는 나 · 캡틴 · 네비게이터를 모두 막는다.
+ * 「나」는 운영진이라 늘 역할이 있다(크루는 이 화면을 고치지 않는다).
+ */
+function withdrawBlockedText(blocked: { role?: 'captain' | 'navigator' }[]): string {
+  const roles = [
+    blocked.some((c) => c.role === 'captain') && '캡틴',
+    blocked.some((c) => c.role === 'navigator') && '네비게이터',
+  ].filter((r): r is string => Boolean(r));
+  return `${roles.join(' · ')}${roles.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
+}
+
 /** 클럽 기수는 이 탭이 없다 — 첫 탭이 곧 출석 판이다 (`schedule/page.tsx`) */
 export default function StudyManageAttendancePage() {
   const { otherGroup } = useManage();
@@ -164,7 +176,12 @@ function StudyAttendance() {
             </Button>
           )}
         </div>
-      ) : book ? (
+      ) : !book ? (
+        // 브라우저 저장소를 읽는 한 순간 — 「회차 없음」이나 빈 화면으로 보이지 않게 (POL-0008)
+        <p role='status' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          불러오는 중…
+        </p>
+      ) : (
         <div data-anno='book:3'>
           <AttendanceTab
             study={study}
@@ -189,10 +206,12 @@ function StudyAttendance() {
                 내 시간대: {scheduleZoneTitle(zone, locale === 'en' ? 'en' : 'ko')}
               </span>
             }
+            instantOf={(m) => meetingWindow(study, m).start}
             whenOf={(m) => wallParts(meetingWindow(study, m).start, zone)}
+            withdrawBlockedText={withdrawBlockedText}
           />
         </div>
-      ) : null}
+      )}
     </>
   );
 }

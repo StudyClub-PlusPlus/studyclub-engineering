@@ -388,7 +388,30 @@ const attendanceMeetings = [
   { id: 'started', no: 1, date: '2026-11-21', scheduledAt: '2026-11-22T01:00:00Z' },
 ];
 assert.equal(latestStartedMeeting(attendanceMeetings, (m) => new Date(m.scheduledAt), auditNow)?.id, 'started');
+// 반 날짜로 오늘이어도 저녁 회차가 아직 시작 전이면 지난 회차가 기본이다 (KST 19:15, 오늘 회차 20:00).
+const eveningMeetings = [
+  { id: 'last-week', no: 5, date: '2026-12-10', scheduledAt: '2026-12-10T11:00:00Z' },
+  { id: 'tonight', no: 6, date: '2026-12-17', scheduledAt: '2026-12-17T11:00:00Z' },
+];
+const beforeTonight = Date.parse('2026-12-17T10:15:00Z');
+assert.equal(latestStartedMeeting(eveningMeetings, (m) => new Date(m.scheduledAt), beforeTonight)?.id, 'last-week');
+assert.equal(
+  latestStartedMeeting(eveningMeetings, (m) => new Date(m.scheduledAt), Date.parse('2026-12-17T11:00:00Z'))?.id,
+  'tonight',
+);
 console.log('대시보드 행사 날짜·D-day·출석 기본 회차 경계 검사 통과');
+
+// 프로토 예시 발표자 — 앞의 세 회차에 깔고, 일정 탭에서 비우면 그 값이 덮는다.
+const demoStudy = studies.find((s) => s.id === 'claude-code-source-study')!;
+const demoRegular = meetingsOf(demoStudy).filter((m) => m.kind !== 'kickoff');
+assert(demoRegular[0]!.presenter1 && demoRegular[0]!.presenter2, '1회차는 발표자 둘');
+assert(demoRegular[1]!.presenter1 && !demoRegular[1]!.presenter2, '2회차는 발표자 하나');
+assert(!demoRegular[3]?.presenter1, '4회차부터는 비어 있다');
+patchMeeting(demoStudy.id, demoRegular[0]!.id, { presenter1: null }, seoul);
+const cleared = meetingsOf(demoStudy).find((m) => m.id === demoRegular[0]!.id)!;
+assert.equal(cleared.presenter1, undefined, '비운 발표자는 예시로 돌아오지 않는다');
+assert.equal(cleared.presenter2, demoRegular[0]!.presenter2, '건드리지 않은 발표자2는 그대로');
+console.log('프로토 예시 발표자 · 비우기 검사 통과');
 
 // 모집 범위는 반의 시각과 독립적이며, 전체/선택/미정을 구분한다.
 const selectedRecruit = { ...studies[0]!, recruitmentTimeZones: { mode: 'selected' as const, zones: [seoul, west] } };

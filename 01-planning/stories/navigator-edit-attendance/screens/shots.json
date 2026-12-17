@@ -1,0 +1,63 @@
+{
+  "shots": [
+    {
+      "story": "navigator-edit-attendance",
+      "name": "crew-default",
+      "title": "크루: 보기만. 발표 표시 · 발표 횟수 · 내 줄",
+      "path": "/proto/core/ko/my/joined/18/schedule/attendance",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "navigator-default",
+      "title": "네비게이터 기본: 일괄 변경 회차는 시작한 가장 최근 회차",
+      "path": "/proto/core/ko/my/joined/20/schedule/attendance",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "navigator-blocked",
+      "title": "네비게이터가 자기 줄을 고름: 참여 중단 잠김 문구",
+      "path": "/proto/core/ko/my/joined/20/schedule/attendance",
+      "viewport": "desktop",
+      "click": ["홍길동 선택"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "captain-default",
+      "title": "캡틴 기본",
+      "path": "/proto/core/ko/my/joined/1/schedule/attendance",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "captain-blocked",
+      "title": "캡틴이 자기 줄을 고름: 참여 중단 잠김 문구",
+      "path": "/proto/core/ko/my/joined/1/schedule/attendance",
+      "viewport": "desktop",
+      "click": ["홍길동 선택"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "navigator-mobile",
+      "title": "휴대폰: 기본 회차까지 밀어 둔 가로 스크롤 · 중단 예정 줄",
+      "path": "/proto/core/ko/my/joined/20/schedule/attendance",
+      "viewport": "mobile",
+      "click": ["건우 선택", "참여 중단"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
+      "name": "navigator-scrolled",
+      "title": "아래로 스크롤: 작업 바와 회차 머리 줄이 함께 붙는다",
+      "path": "/proto/core/ko/my/joined/20/schedule/attendance",
+      "viewport": "desktop",
+      "scrollTo": "tbody tr:nth-child(10)"
+    }
+  ]
+}

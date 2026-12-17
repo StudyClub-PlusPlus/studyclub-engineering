@@ -57,8 +57,15 @@ function write(store: Store) {
   }
 }
 
+/**
+ * 저장된 내 출석이 없거나 비었으면 데모 기록을 보인다 — 미리보기에 처음 들어온 날짜에 따라 시드가 비어 있을 수 있고,
+ * 캡처처럼 시드 없이 열면 내 줄 · 내 스터디룸 카드가 늘 비어 화면을 판단할 수 없다.
+ */
 export function getMyAttendance(studyId: string): Record<string, MyStatus> {
-  return read()[studyId] ?? {};
+  const stored = read()[studyId];
+  if (stored && Object.keys(stored).length > 0) return stored;
+  const study = studies.find((s) => s.id === studyId);
+  return study ? demoMyAttendance(study, meetingsOf(study), new Date().toISOString().slice(0, 10)) : {};
 }
 
 /**
@@ -78,13 +85,13 @@ export function seedMyAttendance(studyIds: string[]) {
 
 function save(studyId: string, meetingId: string, status: MyStatus) {
   const store = read();
-  store[studyId] = { ...(store[studyId] ?? {}), [meetingId]: status };
+  store[studyId] = { ...getMyAttendance(studyId), [meetingId]: status };
   write(store);
 }
 
 function clear(studyId: string, meetingId: string) {
   const store = read();
-  const row = { ...(store[studyId] ?? {}) };
+  const row = { ...getMyAttendance(studyId) };
   delete row[meetingId];
   store[studyId] = row;
   write(store);
@@ -183,7 +190,24 @@ export function todayMeeting(study: Study, today = new Date().toISOString().slic
 
 /** 스터디 회차 + 네비게이터가 추가한 회차. 번호는 날짜순. */
 export function meetingsOf(study: Study): ProtoMeeting[] {
-  return withAdded(getStudyCrew(study).meetings, study.id);
+  const { meetings, crew } = getStudyCrew(study);
+  return withAdded(withDemoPresenters(meetings, crew), study.id);
+}
+
+/**
+ * 프로토 예시 발표자 — 앞의 세 회차. 발표자가 하나도 없으면 출석부의 마이크 · 발표 횟수 · 일정 탭 발표자 열을 볼 수 없다.
+ * 명부 5번째 · 9번째(프로토에서 참여 중단한 사람)는 넣지 않는다. 일정 탭에서 바꾸거나 비우면 그 값이 덮는다.
+ * TODO(api): 회차 응답의 presenter1 · presenter2
+ */
+function withDemoPresenters(meetings: StudyMeeting[], crew: { id: string }[]): ProtoMeeting[] {
+  const pairs = [
+    [crew[1], crew[2]],
+    [crew[3], undefined],
+    [crew[0], crew[1]],
+  ];
+  return meetings.map((m, i) =>
+    pairs[i] ? { ...m, presenter1: pairs[i][0]?.id, presenter2: pairs[i][1]?.id } : m,
+  );
 }
 
 /** 내 출석률(%). (present + late × 0.5) / 대상 회차. 대상은 시작된 정규 회차 중 휴가가 아닌 것 — 킥오프는 뺀다. */
