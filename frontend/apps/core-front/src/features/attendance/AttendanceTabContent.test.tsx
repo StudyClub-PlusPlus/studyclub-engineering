@@ -120,7 +120,13 @@ const board: ApiAttendance = {
   participants: [
     { participantId: 10, displayName: '캡틴', captain: true, participantRole: 'MEMBER' },
     { participantId: 11, displayName: '네비', captain: false, participantRole: 'LEADER' },
-    { participantId: 12, displayName: '지안', discordNickname: '지안/데이터', captain: false, participantRole: 'MEMBER' },
+    {
+      participantId: 12,
+      displayName: '지안',
+      discordNickname: '지안/데이터',
+      captain: false,
+      participantRole: 'MEMBER',
+    },
     { participantId: 13, displayName: '지안', discordNickname: '지안/SWE', captain: false, participantRole: 'MEMBER' },
     { participantId: 14, displayName: '건우', discordNickname: '건우/PM', captain: false, participantRole: 'MEMBER' },
   ].map((p) => ({
@@ -134,7 +140,14 @@ const board: ApiAttendance = {
 
 const schedule: ApiMeetingList = {
   study: { id: 7, title: '진행 중 스터디', discordChannelUrl: null, driveUrl: null },
-  studyGroup: { id: 31, name: '기본반', timezone: 'Asia/Seoul', startTime: '20:00', navigatorName: '네비', rules: null },
+  studyGroup: {
+    id: 31,
+    name: '기본반',
+    timezone: 'Asia/Seoul',
+    startTime: '20:00',
+    navigatorName: '네비',
+    rules: null,
+  },
   me: { participantId: 11, canEdit: true },
   participants: [],
   meetings: board.meetings.map((m, i) => ({
@@ -235,6 +248,29 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     expect(screen.getByRole('button', { name: '참여 중단' })).toBeDisabled();
   });
 
+  it('캡틴이 네비게이터를 고르면 잠김 문구에 다음 할 일을 붙인다 — 백오피스에서 크루로 바꾼 뒤 중단한다', async () => {
+    const user = userEvent.setup();
+    renderBoard({ captain: true, meetingData: { ...schedule, me: { participantId: 10, canEdit: true } } });
+
+    await user.click(screen.getByRole('checkbox', { name: '네비 선택' }));
+    expect(
+      screen.getByText(
+        '네비게이터는 참여 중단할 수 없습니다. 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: '캡틴 선택' }));
+    expect(
+      screen.getByText(
+        '캡틴 · 네비게이터는 참여 중단할 수 없습니다. 네비게이터는 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.',
+      ),
+    ).toBeInTheDocument();
+
+    // 캡틴 줄은 어디서도 중단하지 않는다 — 다음 할 일이 없다
+    await user.click(screen.getByRole('checkbox', { name: '네비 선택' }));
+    expect(screen.getByText('캡틴은 참여 중단할 수 없습니다.')).toBeInTheDocument();
+  });
+
   it('닉네임이 겹치면 고르는 칸과 확인 창이 디스코드 닉네임으로 가른다', async () => {
     const user = userEvent.setup();
     renderBoard();
@@ -244,7 +280,9 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     await user.click(screen.getByRole('button', { name: '참여 중단' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByRole('dialog', { name: '지안 (지안/SWE) 님의 참여를 중단하고 저장할까요?' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: '지안 (지안/SWE) 님의 참여를 중단하고 저장할까요?' }),
+    ).toBeInTheDocument();
   });
 
   it('「선택 해제」는 고른 사람에게 하는 일 쪽에 있고, 머리 칸은 「전체 선택」이다', async () => {

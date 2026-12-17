@@ -16,7 +16,7 @@ export default function StudyManageAttendancePage() {
 }
 
 function StudyAttendance() {
-  const { study, groupId, locale, canEdit, ownGroup } = useManage();
+  const { study, groupId, locale, canEdit, ownGroup, captain } = useManage();
   const meetingQuery = useStudyMeetings(Number(study.id), groupId);
   const attendanceQuery = useStudyAttendance(Number(study.id), groupId);
   // 처음 받기가 실패한 것만 실패다. 받아 둔 data 가 있으면 다시 받기가 실패해도(isError) 격자를 그대로 둔다 —
@@ -61,6 +61,7 @@ function StudyAttendance() {
       // 주소의 ?group= 이 아니라 껍데기가 확인한 반 — 없는 반 값이 붙어 와도 그대로 넘기지 않는다
       scheduleHref={`/${locale}/my/joined/${study.id}/schedule${ownGroup ? '' : `?group=${groupId}`}`}
       canEdit={canEdit}
+      captain={captain}
     />
   );
 }

@@ -34,14 +34,19 @@ const SAVE_FAILED = '저장하지 못했습니다. 다시 시도해 주세요.';
 /**
  * 참여 중단이 잠긴 이유 — 고른 사람 중 막힌 사람의 역할을 말한다. 사용자 사이트는 나 · 캡틴 · 네비게이터를 모두 막는다.
  * 역할 없는 「나」는 캡틴 · 네비게이터만 이 화면을 고치므로 거의 없지만, 오면 「나」로 적는다.
+ * 캡틴이 네비게이터를 골랐으면 다음 할 일을 붙인다 (POL-0011 §3.4) — 서버는 사이트 경로에서 네비게이터 중단을 403 으로 막고,
+ * 백오피스 출석부 화면도 아직 네비게이터를 잠근다(서버 경로는 받는다). 백오피스 신청자 탭에서 역할을 크루로 바꾸면 크루 줄로 중단된다.
+ * 네비게이터에게는 붙이지 않는다 — 백오피스에 들어가지 못한다.
  */
-function withdrawBlockedText(roles: Array<Person['role']>): string {
+function withdrawBlockedText(roles: Array<Person['role']>, captain: boolean): string {
   const names = [
     roles.includes('captain') && '캡틴',
     roles.includes('navigator') && '네비게이터',
     roles.includes(undefined) && '나',
   ].filter((n): n is string => Boolean(n));
-  return `${names.join(' · ')}${names.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
+  const reason = `${names.join(' · ')}${names.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
+  if (!captain || !roles.includes('navigator')) return reason;
+  return `${reason} ${names.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.`;
 }
 
 const STATUS_RING: Record<MyStatus, string> = {
@@ -200,6 +205,7 @@ export function AttendanceTabContent({
   refetchAttendance,
   scheduleHref,
   canEdit,
+  captain = false,
 }: {
   study: Study;
   groupId: number;
@@ -210,6 +216,8 @@ export function AttendanceTabContent({
   /** 회차 없음 안내의 「일정으로 가기」 — 일정 탭 주소. 알림 · 옛 주소로 들어와도 같은 곳으로 간다. */
   scheduleHref: string;
   canEdit: boolean;
+  /** 보는 사람이 캡틴인가 — 네비게이터를 고른 잠김 문구에 백오피스에서 할 일을 붙인다. */
+  captain?: boolean;
 }) {
   const queryClient = useQueryClient();
   const zone = useDisplayTimeZone();
@@ -611,7 +619,10 @@ export function AttendanceTabContent({
                   ) : (
                     blocked.length > 0 && (
                       <span className='w-full type-label-sm text-fg-muted sm:w-auto'>
-                        {withdrawBlockedText(blocked.map((p) => p.role))}
+                        {withdrawBlockedText(
+                          blocked.map((p) => p.role),
+                          captain,
+                        )}
                       </span>
                     )
                   )}

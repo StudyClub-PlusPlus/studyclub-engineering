@@ -44,6 +44,15 @@
     },
     {
       "story": "navigator-edit-attendance",
+      "name": "captain-navigator-blocked",
+      "title": "캡틴이 네비게이터를 고름: 잠김 이유와 백오피스에서 할 일",
+      "path": "/proto/core/ko/my/joined/1/schedule/attendance",
+      "viewport": "desktop",
+      "click": ["가온 선택"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "navigator-edit-attendance",
       "name": "navigator-mobile",
       "title": "휴대폰: 기본 회차까지 밀어 둔 가로 스크롤 · 중단 예정 줄",
       "path": "/proto/core/ko/my/joined/20/schedule/attendance",
