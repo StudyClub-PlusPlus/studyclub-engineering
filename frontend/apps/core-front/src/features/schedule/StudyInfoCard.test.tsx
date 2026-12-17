@@ -40,3 +40,33 @@ describe('StudyInfoCard links', () => {
     expect(screen.queryByText(/준비 중입니다/)).toBeNull();
   });
 });
+
+describe('StudyInfoCard 규칙', () => {
+  function editable(captainName?: string | null) {
+    return render(
+      <StudyInfoCard
+        study={{ ...studies[0], id: '20' }}
+        group={group}
+        groupId={10}
+        canEdit
+        onDirty={vi.fn()}
+        initialRules=''
+        captainName={captainName}
+      />,
+    );
+  }
+
+  it('비어 있는 규칙 칸에는 예시를 자리표시로만 보인다', () => {
+    editable();
+    const box = screen.getByRole('textbox', { name: '스터디 규칙' });
+    expect(box).toHaveValue('');
+    expect(box.getAttribute('placeholder')).toMatch(/^예: .*발표/);
+  });
+
+  it('클럽의 규칙 칸에는 발표 규칙 예시를 두지 않는다', () => {
+    editable('호스트');
+    const box = screen.getByRole('textbox', { name: '스터디 규칙' });
+    expect(box.getAttribute('placeholder')).toMatch(/^예: /);
+    expect(box.getAttribute('placeholder')).not.toMatch(/발표/);
+  });
+});

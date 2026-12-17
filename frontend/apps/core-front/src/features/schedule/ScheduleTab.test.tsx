@@ -368,6 +368,65 @@ describe('발표 신청 처리', () => {
   });
 });
 
+describe('일정 표 모양', () => {
+  const kickoff = {
+    ...data.meetings[0]!,
+    id: 9,
+    type: 'KICKOFF',
+    number: 0,
+    scheduledAt: '2026-11-01T11:30:00Z',
+    title: '킥오프',
+  };
+  const withKickoff = { ...data, meetings: [kickoff, ...data.meetings] };
+
+  it('킥오프 줄은 회차 칸에 「킥오프」를 쓰고, 제목 칸에는 따로 적은 제목만 둔다', () => {
+    setup(false, withKickoff);
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('킥오프'))!;
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('킥오프');
+    expect(within(row).getAllByText('킥오프')).toHaveLength(1);
+  });
+
+  it('보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 두지 않는다', () => {
+    setup(false, withKickoff);
+    expect(screen.queryByRole('columnheader', { name: '제목' })).not.toBeInTheDocument();
+  });
+
+  it('제목이 하나라도 있으면 제목 열을 둔다', () => {
+    setup(false, {
+      ...withKickoff,
+      meetings: withKickoff.meetings.map((m) => (m.id === 2 ? { ...m, title: '2장 데이터 모델' } : m)),
+    });
+    expect(screen.getByRole('columnheader', { name: '제목' })).toBeInTheDocument();
+    expect(screen.getByText('2장 데이터 모델')).toBeInTheDocument();
+  });
+
+  it('고칠 수 있는 사람에게는 제목이 비어도 제목 열을 둔다', () => {
+    setup(true, withKickoff);
+    expect(screen.getByRole('columnheader', { name: '제목' })).toBeInTheDocument();
+  });
+
+  it('발표자 이름에는 마이크 표시를 붙이지 않는다', () => {
+    const { container } = setup(false, {
+      ...data,
+      meetings: data.meetings.map((m, i) =>
+        i === 0 ? { ...m, started: true, presenter1: { participantId: 2, name: '건우', active: true } } : m,
+      ),
+    });
+    expect(screen.getByText('건우')).toBeInTheDocument();
+    expect(container.querySelector('.lucide-mic')).toBeNull();
+  });
+
+  it('삭제 확인 창은 버튼과 같은 말 「삭제할까요?」로 묻는다', () => {
+    setup();
+    fireEvent.click(screen.getByRole('checkbox', { name: '1회차 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/1회차\(.+\)를 삭제할까요\?/)).toBeInTheDocument();
+    expect(dialog.queryByText(/지울까요/)).not.toBeInTheDocument();
+  });
+});
+
 describe('DST review regressions', () => {
   it('retains the saved second occurrence after clearing and re-entering the same date and time', async () => {
     const original = '2026-11-01T06:30:00Z';

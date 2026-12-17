@@ -48,6 +48,22 @@
     },
     {
       "story": "navigator-register-sessions",
+      "name": "navigator-delete",
+      "title": "삭제 확인 창 (스터디 20, 4회차)",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "click": ["4회차 선택", "삭제"]
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "navigator-rules-empty",
+      "title": "규칙이 빈 반 (네비게이터): 예시는 자리표시로만",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "storage": { "sc_study_rules": { "ddia-2nd": "" } }
+    },
+    {
+      "story": "navigator-register-sessions",
       "name": "other-group",
       "title": "다른 반 보기 (스터디 20, 미국 금요일반)",
       "path": "/proto/core/ko/my/joined/20/schedule",

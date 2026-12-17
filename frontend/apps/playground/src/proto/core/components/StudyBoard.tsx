@@ -7,7 +7,7 @@ import { meetingsOf } from '@core/lib/attendance';
 import { canOpenDiscord, canOpenDrive, discordUrl, driveUrl } from '@core/lib/joined';
 import { dowOf, isKickoff, type NavigatorGroup, type ScheduleRole } from '@core/lib/meetings';
 import { regularScheduleDisplay } from '@core/lib/regular-schedule';
-import { myName, navigatorNameOf } from '@core/lib/schedule-board';
+import { CLUB_RULES_PLACEHOLDER, myName, navigatorNameOf } from '@core/lib/schedule-board';
 import { type OtherGroupView } from '@core/lib/study-groups';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
@@ -94,6 +94,8 @@ export function StudyBoard({
       discordHref={canOpenDiscord(study) ? discordUrl(study) : undefined}
       driveHref={canOpenDrive(study) ? driveUrl(study) : undefined}
       rulesKey={otherGroup?.key ?? study.id}
+      rulesPlaceholder={meets ? undefined : CLUB_RULES_PLACEHOLDER}
+      showPendingLinks
       canEdit={canEdit}
       onDirtyChange={onDirtyChange}
     />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { RULES_MAX, getRules, saveRules } from '@core/lib/schedule-board';
+import { RULES_MAX, RULES_PLACEHOLDER, getRules, saveRules } from '@core/lib/schedule-board';
 import { Button, Textarea, cx } from '@studyclub/ui';
 
 /**
@@ -17,10 +17,13 @@ export function RulesEditor({
   storeKey,
   canEdit,
   onDirtyChange,
+  placeholder = RULES_PLACEHOLDER,
 }: {
   storeKey: string;
   canEdit: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  /** 빈 칸의 예시 — 클럽은 발표 규칙이 아니다 */
+  placeholder?: string;
 }) {
   const [rules, setRules] = useState('');
   /** 고치는 중인 글. 저장한 글과 다르면 저장·취소가 나온다. */
@@ -64,7 +67,7 @@ export function RulesEditor({
           <Textarea
             aria-label='스터디 규칙'
             value={draft}
-            placeholder='킥오프에서 정한 규칙을 적어 주세요. 발표 방식 · 지각 기준 · 소요 시간 등'
+            placeholder={placeholder}
             maxLength={RULES_MAX}
             rows={4}
             showCount

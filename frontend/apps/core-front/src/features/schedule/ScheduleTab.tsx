@@ -21,7 +21,7 @@ import {
   TimeZoneField,
 } from '@studyclub/ui';
 import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from '@studyclub/utils';
-import { CalendarPlus, Mic, Plus, X } from 'lucide-react';
+import { CalendarPlus, Plus, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { type ApiAttendance } from '@/features/attendance/types';
@@ -142,10 +142,7 @@ function PresenterCell({
   }
 
   return name ? (
-    <span className='inline-flex items-center gap-1'>
-      <Mic size={12} aria-hidden />
-      {name}
-    </span>
+    <span>{name}</span>
   ) : (
     <span className='block text-center text-fg-muted'>-</span>
   );
@@ -580,6 +577,29 @@ export function ScheduleTab({
       presenter1: m.presenter1 ?? '',
       presenter2: m.presenter2 ?? '',
     };
+  /** 적은 제목만 — 킥오프의 기본 제목 「킥오프」는 회차 칸이 이미 말한다 */
+  const writtenTitle = (m: ProtoMeeting) => {
+    const title = value(m).title;
+    return isKickoff(m) && title === '킥오프' ? '' : title;
+  };
+  // 보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 빼고 발표자 칸을 넓힌다
+  const showTitle = canEdit || meetings.some((m) => writtenTitle(m));
+  const columns = (
+    <colgroup>
+      {canEdit && <col className='w-10' />}
+      {/* 「킥오프」 세 글자가 한 줄에 들어가는 폭 */}
+      <col className='w-20' />
+      <col className='w-36' />
+      <col className='w-36' />
+      {showTitle && <col />}
+      <col className={showTitle ? 'w-[13%]' : undefined} />
+      <col className={showTitle ? 'w-[13%]' : undefined} />
+    </colgroup>
+  );
+  const tableClass = cx(
+    'w-full table-fixed border-separate border-spacing-0 type-body-sm',
+    showTitle ? 'min-w-240' : 'min-w-160',
+  );
   const dirty = Object.keys(drafts).length > 0 || pendingAdds.length > 0;
   const changedIds = Object.keys(drafts).filter((id) => meetings.some((m) => m.id === id));
   const projected = meetings.map((m) => (drafts[m.id] ? { ...m, date: drafts[m.id]!.date } : m));
@@ -977,16 +997,8 @@ export function ScheduleTab({
             )}
             {/* 헤더 테이블 — 바디 테이블과 가로 스크롤 동기화 */}
             <div ref={headerScrollRef} className='overflow-x-hidden'>
-              <table className='w-full min-w-240 table-fixed border-separate border-spacing-0 type-body-sm'>
-                <colgroup>
-                  {canEdit && <col className='w-10' />}
-                  <col className='w-[6%]' />
-                  <col className='w-36' />
-                  <col className='w-36' />
-                  <col />
-                  <col className='w-[13%]' />
-                  <col className='w-[13%]' />
-                </colgroup>
+              <table className={tableClass}>
+                {columns}
                 <thead>
                   <tr className='text-left type-label-sm text-fg-muted'>
                     {canEdit && (
@@ -1004,7 +1016,7 @@ export function ScheduleTab({
                     <th className='border-b border-border px-4 py-3 text-center'>회차</th>
                     <th className='border-b border-border px-2 py-3 text-center'>일자</th>
                     <th className='border-b border-border px-2 py-3 text-center'>시각 ({zoneLabel(zone)})</th>
-                    <th className='border-b border-border min-w-56 px-2 py-3 text-center'>제목</th>
+                    {showTitle && <th className='border-b border-border min-w-56 px-2 py-3 text-center'>제목</th>}
                     <th className='border-b border-border px-2 py-3 text-center'>발표자1</th>
                     <th className='border-b border-border px-2 py-3 text-center'>발표자2</th>
                   </tr>
@@ -1014,16 +1026,8 @@ export function ScheduleTab({
           </div>
           {/* 바디 스크롤 컨테이너 */}
           <div ref={bodyScrollRef} className='overflow-x-auto'>
-            <table className='w-full min-w-240 table-fixed border-separate border-spacing-0 type-body-sm'>
-              <colgroup>
-                {canEdit && <col className='w-10' />}
-                <col className='w-[6%]' />
-                <col className='w-36' />
-                <col className='w-36' />
-                <col />
-                <col className='w-[13%]' />
-                <col className='w-[13%]' />
-              </colgroup>
+            <table className={tableClass}>
+              {columns}
               <tbody>
                 {meetings.map((m) => {
                   const v = value(m);
@@ -1068,8 +1072,8 @@ export function ScheduleTab({
                           )}
                         </td>
                       )}
-                      <td className='px-4 py-3 text-center font-semibold'>
-                        {m.no === 0 ? '0' : `${m.no}`}
+                      <td className='whitespace-nowrap px-4 py-3 text-center font-semibold'>
+                        {isKickoff(m) ? '킥오프' : m.no}
                         {pendingIds.has(m.id) && (
                           <span className='block text-xs font-normal text-warning-700'>저장 전</span>
                         )}
@@ -1124,22 +1128,24 @@ export function ScheduleTab({
                           </div>
                         )}
                       </td>
-                      <td className='px-2 py-3 text-center'>
-                        {editable ? (
-                          <Input
-                            aria-label={`${meetingLabel(m)} 제목`}
-                            size='sm'
-                            placeholder='제목'
-                            maxLength={50}
-                            value={v.title}
-                            error={errors.title}
-                            onChange={(e) => update(m, { title: e.target.value })}
-                            className='w-full px-2 py-1'
-                          />
-                        ) : (
-                          v.title || <span className='block text-center text-fg-muted'>-</span>
-                        )}
-                      </td>
+                      {showTitle && (
+                        <td className='px-2 py-3 text-center'>
+                          {editable ? (
+                            <Input
+                              aria-label={`${meetingLabel(m)} 제목`}
+                              size='sm'
+                              placeholder='제목'
+                              maxLength={50}
+                              value={v.title}
+                              error={errors.title}
+                              onChange={(e) => update(m, { title: e.target.value })}
+                              className='w-full px-2 py-1'
+                            />
+                          ) : (
+                            writtenTitle(m) || <span className='block text-center text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      )}
                       <td className='px-2 py-3 text-center'>
                         {isKickoff(m) ? (
                           <span className='block text-center text-fg-muted'>-</span>
@@ -1258,8 +1264,8 @@ export function ScheduleTab({
       >
         <p className='type-body-sm text-fg-secondary'>
           {picked.length === 1
-            ? `${meetingLabel(picked[0]!)}(${dayLabel(picked[0]!.date)})를 지울까요?`
-            : `회차 ${picked.length}개(${picked.map((m) => meetingLabel(m)).join(', ')})를 지울까요?`}{' '}
+            ? `${meetingLabel(picked[0]!)}(${dayLabel(picked[0]!.date)})를 삭제할까요?`
+            : `회차 ${picked.length}개(${picked.map((m) => meetingLabel(m)).join(', ')})를 삭제할까요?`}{' '}
           뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.
         </p>
       </Modal>

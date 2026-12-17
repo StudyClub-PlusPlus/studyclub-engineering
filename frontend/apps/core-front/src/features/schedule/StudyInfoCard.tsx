@@ -26,6 +26,11 @@ import { RegularTime } from '@/features/schedule/RegularTime';
 import { saveStudyRules } from '@/features/schedule/repository';
 import { track } from '@/lib/analytics';
 
+// 규칙은 비어서 시작한다(서버 기본값 없음). 예시는 고치는 사람의 빈 칸에만 보여 실제 규칙처럼 읽히지 않게 한다
+const RULES_PLACEHOLDER = '예: 각 회차 발표자는 두 명입니다. 발표 1시간, Q&A 20분입니다.';
+// 클럽은 발표가 없다. 하루를 언제부터 세는지를 규칙에 적는다 (POL-0012)
+const CLUB_RULES_PLACEHOLDER = '예: 하루는 새벽 4시부터 셉니다.';
+
 export function StudyInfoCard({
   study,
   group,
@@ -175,6 +180,7 @@ export function StudyInfoCard({
           <Textarea
             aria-label='스터디 규칙'
             value={rules}
+            placeholder={club ? CLUB_RULES_PLACEHOLDER : RULES_PLACEHOLDER}
             error={formState.errors.rules?.message}
             maxLength={500}
             showCount

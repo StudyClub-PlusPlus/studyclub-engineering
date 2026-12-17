@@ -20,5 +20,9 @@
 | STUX-12 | 네비게이터로 「회차 추가」 → 마지막 회차 뒤 날짜로 미리보기를 본다 | 「스터디 기간이 …까지 늘어납니다」 줄이 없다 |
 | STUX-13 | 일정 탭의 정보 카드 · 규칙 · 표 · 추가 창 · 삭제 창의 문장을 훑는다(서머타임 ⓘ, 링크 준비 중, 「삭제」 가리킴, 같은 시각 두 번) | 「~어요」 · 「~하세요」 말끝이 없다. 「잠시 뒤」가 없다 |
 | STUX-14 | 캡틴으로 정보 카드 「백오피스 출석부」 | 새 탭으로 백오피스 그 스터디의 출석 탭이 열린다 |
+| STUX-15 | 네비게이터로 지울 회차 하나를 골라 「삭제」 | 확인 창이 「N회차(날짜)를 삭제할까요? 뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.」. 「지울까요」가 아니다 |
+| STUX-16 | 크루로 A 일정 탭을 본다 | 킥오프 줄의 회차 칸이 「0」이 아니라 「킥오프」, 그 줄 제목 칸은 「-」(따로 적은 제목이 없을 때). 지난 회차 발표자 이름 앞에 마이크 표시가 없다. 「신청」 칩은 흰 바탕 · 회색 테두리다 |
+| STUX-17 | 크루로 회차 제목이 하나도 없는 스터디의 일정 탭을 연다. 네비게이터로도 연다 | 크루: 제목 열이 없다. 네비게이터: 제목 열(입력 칸)이 있다. 네비게이터가 제목 하나를 저장하면 크루에게도 제목 열이 생긴다 |
+| STUX-18 | 네비게이터로 규칙이 비어 있는 스터디의 정보 카드를 본다. 크루로도 본다 | 네비게이터: 빈 규칙 칸에 회색 「예: 각 회차 발표자는 두 명입니다. …」. 크루: 「아직 규칙이 없습니다.」 |
 
-로컬 회귀 테스트: core-front `src/app/[locale]/my/joined/[id]/schedule/page.test.tsx` (「일정 탭 불러오기」 · 「끝난 스터디」 · 「구글 캘린더에 추가」), `src/features/schedule/StudyManageShell.test.tsx` (「열지 못할 때」), `src/features/schedule/ScheduleTab.test.tsx` (「발표 신청 처리」 · 「google calendar link」). Playground 화면은 `01-planning/stories/navigator-register-sessions/screens/shots.json` 캡처로 본다.
+로컬 회귀 테스트: core-front `src/app/[locale]/my/joined/[id]/schedule/page.test.tsx` (「일정 탭 불러오기」 · 「끝난 스터디」 · 「구글 캘린더에 추가」), `src/features/schedule/StudyManageShell.test.tsx` (「열지 못할 때」), `src/features/schedule/ScheduleTab.test.tsx` (「발표 신청 처리」 · 「google calendar link」 · 「일정 표 모양」), `src/features/schedule/StudyInfoCard.test.tsx` (「StudyInfoCard 규칙」). Playground 화면은 `01-planning/stories/navigator-register-sessions/screens/shots.json` 캡처로 본다.

@@ -141,6 +141,10 @@ export function ScheduleManager({
     presenter2: m.presenter2 ?? '',
   });
   const valueOf = (m: ProtoMeeting) => drafts[m.id] ?? saved(m);
+  /** 적은 제목만 — 킥오프의 기본 제목 「킥오프」는 회차 칸이 이미 말한다 */
+  const writtenTitle = (m: ProtoMeeting) => (isKickoff(m) && m.title === '킥오프' ? '' : (m.title ?? ''));
+  // 보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 뺀다
+  const showTitle = canEdit || meetings.some((m) => writtenTitle(m));
   const changedIds = meetings
     .filter((m) => incompleteWalls[m.id] || (drafts[m.id] && !sameRow(drafts[m.id], saved(m))))
     .map((m) => m.id);
@@ -465,7 +469,7 @@ export function ScheduleManager({
             <table
               className={cx(
                 'w-full border-separate border-spacing-0 type-body-sm',
-                compact ? 'min-w-[56rem]' : 'min-w-[66rem]',
+                !showTitle ? 'min-w-[40rem]' : compact ? 'min-w-[56rem]' : 'min-w-[66rem]',
               )}
             >
               <thead>
@@ -485,7 +489,9 @@ export function ScheduleManager({
                   <th className='w-24 px-4 py-3 text-center'>회차</th>
                   <th className='w-36 px-2 py-3'>일자</th>
                   <th className={cx('px-2 py-3', canEdit ? 'w-32' : 'w-28')}>시각 ({zoneLabel(zone)})</th>
-                  <th className={cx('px-2 py-3 text-center', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
+                  {showTitle && (
+                    <th className={cx('px-2 py-3 text-center', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
+                  )}
                   <th data-anno='schedule:9' className={cx('px-2 py-3 text-center', compact ? 'w-32' : 'w-36')}>
                     발표자1
                   </th>
@@ -532,7 +538,7 @@ export function ScheduleManager({
                     const id = m[slot];
                     const other = slot === 'presenter1' ? m.presenter2 : m.presenter1;
                     const which = slot === 'presenter1' ? '발표자1' : '발표자2';
-                    // 크루의 선착순 신청 — 빈 칸은 포인트 색 실선 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
+                    // 크루의 선착순 신청 — 빈 칸은 보조 버튼 모양의 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
                     if (allowPresenterSignup && !canEdit && !past && onRoster && !id && other !== ME_ID) {
                       return (
                         <Button
@@ -601,7 +607,7 @@ export function ScheduleManager({
                         data-anno={kickoff ? 'schedule:10' : undefined}
                         className='tnum border-t border-border px-4 py-2.5 text-center align-middle font-semibold'
                       >
-                        {m.no}
+                        {kickoff ? '킥오프' : m.no}
                         {past && <span className='sr-only'> (지난 회차 · 고칠 수 없음)</span>}
                       </td>
                       <td className={cn(cell, 'tnum')}>
@@ -658,23 +664,25 @@ export function ScheduleManager({
                           </span>
                         )}
                       </td>
-                      <td className={cn(cell, 'text-center')}>
-                        {editable ? (
-                          <TitleInput
-                            label={`${meetingLabel(m)} 제목`}
-                            value={v.title}
-                            error={errors.title}
-                            onChange={(title) => change(m, { title })}
-                          />
-                        ) : // 제목 열은 머리 · 글자 · 「-」 모두 가운데 — 회차 · 발표자 열과 같다
-                        m.title ? (
-                          <span className='inline-block whitespace-pre-wrap break-words py-1.5 align-middle text-center'>
-                            {m.title}
-                          </span>
-                        ) : (
-                          <span className='block py-1.5 text-center text-fg-muted'>-</span>
-                        )}
-                      </td>
+                      {showTitle && (
+                        <td className={cn(cell, 'text-center')}>
+                          {editable ? (
+                            <TitleInput
+                              label={`${meetingLabel(m)} 제목`}
+                              value={v.title}
+                              error={errors.title}
+                              onChange={(title) => change(m, { title })}
+                            />
+                          ) : // 제목 열은 머리 · 글자 · 「-」 모두 가운데 — 회차 · 발표자 열과 같다
+                          writtenTitle(m) ? (
+                            <span className='inline-block whitespace-pre-wrap break-words py-1.5 align-middle text-center'>
+                              {writtenTitle(m)}
+                            </span>
+                          ) : (
+                            <span className='block py-1.5 text-center text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      )}
                       <td className={cn(cell, 'text-center')}>{presenterCell('presenter1')}</td>
                       <td className={cn(cell, 'text-center')}>
                         {presenterCell('presenter2')}
@@ -708,8 +716,8 @@ export function ScheduleManager({
       >
         <p data-anno='schedule:3-5' className='type-body-sm text-fg-secondary'>
           {toDelete.length === 1
-            ? `${meetingLabel(toDelete[0]!)}(${dayLabel(toDelete[0]!.date)})를 지울까요?`
-            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 지울까요?`}{' '}
+            ? `${meetingLabel(toDelete[0]!)}(${dayLabel(toDelete[0]!.date)})를 삭제할까요?`
+            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 삭제할까요?`}{' '}
           뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.
         </p>
       </Modal>
