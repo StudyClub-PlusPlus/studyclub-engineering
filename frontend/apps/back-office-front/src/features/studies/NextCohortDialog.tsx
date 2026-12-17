@@ -109,7 +109,10 @@ export function NextCohortDialog({
           <dd className='flex items-center gap-1 text-fg'>
             이번 기수와 같음
             <HelpPopover label='복사 항목 설명'>
-              한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 가져옵니다.
+              <span className='block'>
+                한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 가져옵니다.
+              </span>
+              <span className='mt-1.5 block'>썸네일 · 진행 일정 · 모집 시간대는 가져오지 않습니다.</span>
             </HelpPopover>
           </dd>
         </dl>

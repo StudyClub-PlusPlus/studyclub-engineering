@@ -166,18 +166,19 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공_클럽의_다른_기수는_봇을_부르지_않고_클럽의_연결을_같이_쓴다")
-    void 성공_클럽의_다른_기수는_봇을_부르지_않고_클럽의_연결을_같이_쓴다() {
+    @DisplayName("성공_다음_달_기수를_만들면_봇을_부르지_않고_클럽의_연결을_같이_쓴다")
+    void 성공_다음_달_기수를_만들면_봇을_부르지_않고_클럽의_연결을_같이_쓴다() {
         bot.respond(201, created());
         Long firstCohort = createStudy("알고리즘 클럽");
-        bot.respond(409, DUPLICATE_NAME);
-        Long nextCohort = createStudy("알고리즘 클럽 2월");
-        jdbcTemplate.update(
-                "UPDATE STUDY SET PROGRAM_ID = ?, COHORT_MONTH = '2099-02-01' WHERE ID = ?",
-                programIdOf(firstCohort),
-                nextCohort);
         bot.reset();
 
+        var created =
+                rest.postForEntity(
+                        "/api/admin/studies/" + firstCohort + "/next-cohort",
+                        authenticated(ADMIN_ID, Map.of()),
+                        Map.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long nextCohort = ((Number) created.getBody().get("studyId")).longValue();
         var retry =
                 rest.postForEntity(linkPath(nextCohort), authenticated(ADMIN_ID, null), Map.class);
 
