@@ -268,7 +268,7 @@ export function ClassSuggestDialog({
   // 검증 — 새 반 제목은 비울 수 없고, 이 스터디의 다른 반 · 만들 새 반과 겹칠 수 없다(대소문자 무시). 시각도 비울 수 없다
   function titleError(cls: DraftGroup): string | undefined {
     const title = cls.title.trim();
-    if (!title) return '반 제목을 입력해 주세요.';
+    if (!title) return '반 제목을 입력하세요.';
     const others = [...takenTitles, ...created.filter((c) => c.key !== cls.key).map((c) => c.title)].map((t) =>
       t.trim().toLowerCase(),
     );
@@ -520,6 +520,7 @@ export function ClassSuggestDialog({
                       {emptyUnscheduled.length > 0 &&
                         ` 크루도 반별 스터디 시간도 없는 반(${emptyUnscheduled.join(' · ')})은 편성에 쓰지 않습니다.`}
                       {defaultClass?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
+                      {' 반 개수 표에는 지금 안 · 추천 안 말고는 다른 개수보다 나은 점이 있는 개수만 보입니다.'}
                     </HelpPopover>
                   </span>
                 }
@@ -561,7 +562,7 @@ export function ClassSuggestDialog({
                   const slotName = isNew ? `새 반 ${n}` : cls.title;
                   const size = sizeOf(cls);
                   const titleErr = touched && isNew && members.length > 0 ? titleError(cls) : undefined;
-                  const timeErr = touched && editSlot && size > 0 && !cls.time ? '시각을 입력해 주세요.' : undefined;
+                  const timeErr = touched && editSlot && size > 0 && !cls.time ? '시각을 입력하세요.' : undefined;
                   const own = cls.unscheduled ? manualMembers(cls) : [];
                   const ownFit = own.filter((c) => groupFitStatus(c, cls, now) === 'fits').length;
                   return (
@@ -645,7 +646,10 @@ export function ClassSuggestDialog({
                           data-anno='suggest:3-4'
                           className='tnum ml-auto inline-flex flex-wrap items-center gap-x-2 pt-1.5 type-body-sm text-fg-secondary'
                         >
-                          {size}명{cls.baseCount > 0 && ` (기존 ${cls.baseCount} + 새로 ${members.length})`}
+                          {size}명
+                          {cls.baseCount > 0 &&
+                            members.length > 0 &&
+                            ` (기존 ${cls.baseCount} + 새로 ${members.length})`}
                           {isNew && members.length === 0 && ' (만들지 않음)'}
                           {cls.setsSchedule && size === 0 && ' (시각 정하지 않음)'}
                           {size > 0 && size < MIN_GROUP_SIZE && <Caution>{`${MIN_GROUP_SIZE}명 미만`}</Caution>}
@@ -655,7 +659,7 @@ export function ClassSuggestDialog({
                         <p data-anno='suggest:3-9' className='mt-1 type-body-sm text-fg-muted'>
                           {cls.setsSchedule
                             ? `반별 스터디 시간이 없던 반이라 이 반 크루의 가능 시간으로 정했습니다. 기존 크루 ${own.length}명 중 ${ownFit}명이 이 시간에 맞습니다.`
-                            : '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정해 주세요.'}
+                            : '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정하세요.'}
                         </p>
                       )}
                       {cls.existingId &&
@@ -749,13 +753,13 @@ export function ClassSuggestDialog({
             {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
               <li className='type-body-sm text-fg-muted'>
                 {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
-                맞추려면 일정 탭에서 고쳐 주세요.
+                맞추려면 일정 탭에서 고치세요.
               </li>
             )}
             {timedManual.length > 0 && (
               <li className='type-body-sm text-fg-muted'>
                 {timedManual.map((cls) => cls.title).join(' · ')}에 이미 회차가 있으면 옮기지 않습니다. 시각을 맞추려면
-                일정 탭에서 고쳐 주세요.
+                일정 탭에서 고치세요.
               </li>
             )}
           </ul>

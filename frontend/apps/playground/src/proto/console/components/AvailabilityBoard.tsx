@@ -13,6 +13,7 @@ import {
   WEEKDAY_LABELS_KO,
   availabilityOverlap,
   bestSlots,
+  hourRangeText,
   type AvailabilityPerson,
 } from '@studyclub/utils';
 import { ArrowDown, ChevronDown } from 'lucide-react';
@@ -26,9 +27,9 @@ const DAY_HOURS = ALL_HOURS.filter((h) => h >= NIGHT_END_HOUR);
 const COLS = WEEKDAY_KEYS.map((k) => ({ key: k, label: WEEKDAY_LABELS_KO[k] }));
 const BEST_LIMIT = 3;
 
-/** 『월 21시 KST』 · 『일 7~23시 KST』 */
+/** 『월 21시 KST』 · 『일 7~24시 KST』 */
 export function pickLabel(p: { day: number; hour: number; endHour?: number; baseZone: string }): string {
-  const hours = p.endHour !== undefined && p.endHour !== p.hour ? `${p.hour}~${p.endHour}` : String(p.hour);
+  const hours = hourRangeText(p.hour, p.endHour);
   return `${WEEKDAY_LABELS_KO[WEEKDAY_KEYS[p.day]!]} ${hours}시 ${zoneSymbol(p.baseZone)}`;
 }
 

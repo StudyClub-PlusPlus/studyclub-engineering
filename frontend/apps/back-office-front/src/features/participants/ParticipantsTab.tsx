@@ -35,9 +35,12 @@ const ROLE_LABELS = { MEMBER: '크루', LEADER: '네비게이터' };
 
 export function ParticipantsTab({
   studyId,
+  club = false,
   onDirtyChange,
 }: {
   studyId: number;
+  /** 클럽 기수 — 반 · 네비게이터 · 모임 시각이 없어 명단만 보인다 (POL-0012) */
+  club?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const query = useParticipants(studyId);
@@ -47,30 +50,44 @@ export function ParticipantsTab({
         불러오는 중
       </p>
     );
-  if (!query.data || (query.error instanceof ApiError && [401, 403].includes(query.error.status)))
+  if (!query.data || (query.error instanceof ApiError && [401, 403].includes(query.error.status))) {
+    const code = query.data === null ? 403 : query.error instanceof ApiError ? query.error.status : undefined;
     return (
       <div className='py-10 text-center'>
         <p role='alert'>
-          {query.data === null
-            ? '참여 명단을 볼 권한이 없습니다.'
+          {code === 403
+            ? '이 스터디의 참여 명단을 볼 권한이 없습니다.'
             : query.error instanceof ApiError
               ? query.error.message
               : '참여 명단을 불러오지 못했습니다.'}
         </p>
-        <Button variant='secondary' onClick={() => void query.refetch()}>
-          다시 시도
-        </Button>
+        {code !== 401 && code !== 403 && (
+          <Button variant='secondary' onClick={() => void query.refetch()}>
+            다시 시도
+          </Button>
+        )}
       </div>
     );
-  return <ParticipantAssignment key={studyId} studyId={studyId} data={query.data} onDirtyChange={onDirtyChange} />;
+  }
+  return (
+    <ParticipantAssignment
+      key={studyId}
+      studyId={studyId}
+      club={club}
+      data={query.data}
+      onDirtyChange={onDirtyChange}
+    />
+  );
 }
 
 function ParticipantAssignment({
   studyId,
+  club,
   data,
   onDirtyChange,
 }: {
   studyId: number;
+  club: boolean;
   data: ParticipantsResponse;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -129,16 +146,18 @@ function ParticipantAssignment({
         onConfirm={confirmNavigation}
       />
       <OwnerCaptainSection studyId={studyId} owner={data.ownerCaptain} />
-      <GroupsSection studyId={studyId} data={data} disabled={busy || dirty} dirty={dirty} />
-      {data.participants.length > 0 && (
+      {!club && <GroupsSection studyId={studyId} data={data} disabled={busy || dirty} dirty={dirty} />}
+      {!club && data.participants.length > 0 && (
         <AvailabilitySection people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
       <section id='crew-roster' aria-label='참여 크루' className='scroll-mt-20 space-y-3'>
         {/* 반 · 시간대 필터는 제목 줄 오른쪽 끝 (playground 신청자 탭과 같은 자리). 두 칸 모두 sm(32px) 로 높이를 맞춘다 */}
         <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
-          <h2 className='font-semibold'>참여 크루 {data.participantCount}명</h2>
+          <h2 className='flex items-baseline gap-2 font-semibold'>
+            참여 크루 <span className='tnum type-label-lg text-fg-muted'>{data.participantCount}</span>
+          </h2>
           <div className='flex flex-wrap items-center gap-2'>
-            {data.groups.length > 1 && (
+            {!club && data.groups.length > 1 && (
               <Select
                 size='sm'
                 aria-label='반 필터'
@@ -183,113 +202,121 @@ function ParticipantAssignment({
           <p role='alert' className='type-body-sm text-error-600'>
             {mutation.error instanceof ApiError
               ? mutation.error.message
-              : '반 · 역할 변경을 저장하지 못했습니다. 변경 내용을 확인하고 다시 시도해 주세요.'}
+              : '반 · 역할 변경을 저장하지 못했습니다. 변경 내용을 확인하고 다시 시도하세요.'}
           </p>
         )}
         <TableCard
           // 명단이 길어도 작업 바와 가로 스크롤 막대가 화면 안에 있게 — 여러 줄을 한 번에 고르는 표라 페이지로 나누지 않는다
           fitScreen
           top={
-            <TableActionBar
-              position='top'
-              className='rounded-t-card border-b border-border bg-surface-raised px-4'
-              selection={
-                <>
-                  <SelectionCount count={picked.length} unit='명' />
-                  {data.groups.length > 1 && (
+            !club && (
+              <TableActionBar
+                position='top'
+                className='rounded-t-card border-b border-border bg-surface-raised px-4'
+                selection={
+                  <>
+                    <SelectionCount count={picked.length} unit='명' />
+                    {data.groups.length > 1 && (
+                      <Select
+                        size='sm'
+                        aria-label='바꿀 반'
+                        value=''
+                        disabled={busy || picked.length === 0}
+                        onChange={(e) => {
+                          if (e.target.value)
+                            change(
+                              picked.map((p) => p.participantId),
+                              { groupId: Number(e.target.value) },
+                            );
+                        }}
+                      >
+                        <option value=''>반 변경</option>
+                        {data.groups.map((g) => (
+                          <option key={g.groupId} value={g.groupId}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                     <Select
                       size='sm'
-                      aria-label='바꿀 반'
+                      aria-label='바꿀 역할'
                       value=''
                       disabled={busy || picked.length === 0}
                       onChange={(e) => {
                         if (e.target.value)
                           change(
                             picked.map((p) => p.participantId),
-                            { groupId: Number(e.target.value) },
+                            { participantRole: e.target.value as Participant['participantRole'] },
                           );
                       }}
                     >
-                      <option value=''>반 변경</option>
-                      {data.groups.map((g) => (
-                        <option key={g.groupId} value={g.groupId}>
-                          {g.name}
+                      <option value=''>역할 변경</option>
+                      {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
                         </option>
                       ))}
                     </Select>
-                  )}
-                  <Select
-                    size='sm'
-                    aria-label='바꿀 역할'
-                    value=''
-                    disabled={busy || picked.length === 0}
-                    onChange={(e) => {
-                      if (e.target.value)
-                        change(
-                          picked.map((p) => p.participantId),
-                          { participantRole: e.target.value as Participant['participantRole'] },
-                        );
-                    }}
-                  >
-                    <option value=''>역할 변경</option>
-                    {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                  {picked.length > 0 && (
-                    <Button
-                      variant='tertiary'
-                      size='sm'
-                      onClick={() =>
-                        setSelected((ids) => ids.filter((id) => !editable.some((p) => p.participantId === id)))
-                      }
-                    >
-                      선택 해제
+                    {picked.length > 0 && (
+                      <Button
+                        variant='tertiary'
+                        size='sm'
+                        onClick={() =>
+                          setSelected((ids) => ids.filter((id) => !editable.some((p) => p.participantId === id)))
+                        }
+                      >
+                        선택 해제
+                      </Button>
+                    )}
+                  </>
+                }
+                save={
+                  <>
+                    {dirty && (
+                      <Button variant='tertiary' size='sm' disabled={busy} onClick={discard}>
+                        변경 취소
+                      </Button>
+                    )}
+                    <Button size='sm' disabled={busy || !dirty} onClick={save}>
+                      {dirty ? `변경 ${Object.keys(drafts).length}명 저장` : '저장'}
                     </Button>
-                  )}
-                </>
-              }
-              save={
-                <>
-                  {dirty && (
-                    <Button variant='tertiary' size='sm' disabled={busy} onClick={discard}>
-                      변경 취소
-                    </Button>
-                  )}
-                  <Button size='sm' disabled={busy || !dirty} onClick={save}>
-                    {dirty ? `변경 ${Object.keys(drafts).length}명 저장` : '저장'}
-                  </Button>
-                </>
-              }
-            />
+                  </>
+                }
+              />
+            )
           }
         >
           <thead>
             <tr>
-              <th>
-                <Checkbox
-                  label=''
-                  aria-label='보이는 크루 전체 선택'
-                  checked={editable.length > 0 && picked.length === editable.length}
-                  indeterminate={picked.length > 0 && picked.length < editable.length}
-                  disabled={busy || editable.length === 0}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setSelected((ids) =>
-                      checked
-                        ? [...new Set([...ids, ...editable.map((p) => p.participantId)])]
-                        : ids.filter((id) => !editable.some((p) => p.participantId === id)),
-                    );
-                  }}
-                />
-              </th>
+              {!club && (
+                <th>
+                  <Checkbox
+                    label=''
+                    aria-label='보이는 크루 전체 선택'
+                    checked={editable.length > 0 && picked.length === editable.length}
+                    indeterminate={picked.length > 0 && picked.length < editable.length}
+                    disabled={busy || editable.length === 0}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSelected((ids) =>
+                        checked
+                          ? [...new Set([...ids, ...editable.map((p) => p.participantId)])]
+                          : ids.filter((id) => !editable.some((p) => p.participantId === id)),
+                      );
+                    }}
+                  />
+                </th>
+              )}
               {/* 고치는 칸(반 · 역할)을 왼쪽에 — 좁은 화면에서 넘쳐 가려지는 것이 디스코드 닉네임이 되게 한다 */}
               <th className='whitespace-nowrap'>닉네임</th>
-              <th className='whitespace-nowrap'>반</th>
-              <th className='whitespace-nowrap'>역할</th>
-              <th className='whitespace-nowrap'>참여 가능 요일</th>
+              {!club && (
+                <>
+                  <th className='whitespace-nowrap'>반</th>
+                  <th className='whitespace-nowrap'>역할</th>
+                  <th className='whitespace-nowrap'>참여 가능 요일</th>
+                </>
+              )}
               <th className='whitespace-nowrap'>시간대</th>
               <th className='whitespace-nowrap'>디스코드 닉네임</th>
             </tr>
@@ -306,72 +333,78 @@ function ParticipantAssignment({
                     failed ? 'bg-error-50' : drafts[p.participantId] !== undefined ? 'bg-brand-subtle/40' : undefined
                   }
                 >
-                  <td>
-                    <Checkbox
-                      label=''
-                      aria-label={`${p.nickname} 선택`}
-                      disabled={busy || !active}
-                      checked={selected.includes(p.participantId)}
-                      onChange={(e) =>
-                        setSelected((ids) =>
-                          e.target.checked ? [...ids, p.participantId] : ids.filter((id) => id !== p.participantId),
-                        )
-                      }
-                    />
-                  </td>
+                  {!club && (
+                    <td>
+                      <Checkbox
+                        label=''
+                        aria-label={`${p.nickname} 선택`}
+                        disabled={busy || !active}
+                        checked={selected.includes(p.participantId)}
+                        onChange={(e) =>
+                          setSelected((ids) =>
+                            e.target.checked ? [...ids, p.participantId] : ids.filter((id) => id !== p.participantId),
+                          )
+                        }
+                      />
+                    </td>
+                  )}
                   <td className='whitespace-nowrap font-semibold'>
                     {p.nickname} {failed && <span className='text-error-600'>저장 실패</span>}{' '}
                     {p.captain && <Badge>캡틴</Badge>}
                   </td>
-                  <td>
-                    {data.groups.length > 1 ? (
-                      // 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다
-                      <div className='inline-flex'>
-                        <Select
-                          size='sm'
-                          className='w-auto'
-                          aria-label={`${p.nickname} 반`}
-                          disabled={busy || !active}
-                          value={drafts[p.participantId]?.groupId ?? p.groupId}
-                          onChange={(e) => change([p.participantId], { groupId: Number(e.target.value) })}
-                        >
-                          {data.groups.map((g) => (
-                            <option key={g.groupId} value={g.groupId}>
-                              {g.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                    ) : (
-                      (data.groups.find((g) => g.groupId === p.groupId)?.name ?? '-')
-                    )}
-                  </td>
-                  <td>
-                    {/* 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다 */}
-                    <div className='inline-flex'>
-                      <Select
-                        size='sm'
-                        aria-label={`${p.nickname} 역할`}
-                        disabled={busy || !active}
-                        value={role}
-                        onChange={(e) =>
-                          change([p.participantId], {
-                            participantRole: e.target.value as Participant['participantRole'],
-                          })
-                        }
-                        // 네비게이터는 몇 안 된다. 긴 명단에서 바로 보이게 브랜드 테두리 · 굵은 글씨로 드러낸다 (스터디 목록 필터와 같은 모양)
-                        className={cx('w-auto', role === 'LEADER' && 'border-brand font-semibold text-fg')}
-                      >
-                        {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                  </td>
-                  {/* 크루가 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
-                  <td className='whitespace-nowrap'>{availableDaysText(p.availableDays) || '-'}</td>
+                  {!club && (
+                    <>
+                      <td>
+                        {data.groups.length > 1 ? (
+                          // 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다
+                          <div className='inline-flex'>
+                            <Select
+                              size='sm'
+                              className='w-auto'
+                              aria-label={`${p.nickname} 반`}
+                              disabled={busy || !active}
+                              value={drafts[p.participantId]?.groupId ?? p.groupId}
+                              onChange={(e) => change([p.participantId], { groupId: Number(e.target.value) })}
+                            >
+                              {data.groups.map((g) => (
+                                <option key={g.groupId} value={g.groupId}>
+                                  {g.name}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                        ) : (
+                          (data.groups.find((g) => g.groupId === p.groupId)?.name ?? '-')
+                        )}
+                      </td>
+                      <td>
+                        {/* 칸 너비가 아니라 글자 너비로 — 화살표가 상자 안에 붙게 감싼다 */}
+                        <div className='inline-flex'>
+                          <Select
+                            size='sm'
+                            aria-label={`${p.nickname} 역할`}
+                            disabled={busy || !active}
+                            value={role}
+                            onChange={(e) =>
+                              change([p.participantId], {
+                                participantRole: e.target.value as Participant['participantRole'],
+                              })
+                            }
+                            // 네비게이터는 몇 안 된다. 긴 명단에서 바로 보이게 브랜드 테두리 · 굵은 글씨로 드러낸다 (스터디 목록 필터와 같은 모양)
+                            className={cx('w-auto', role === 'LEADER' && 'border-brand font-semibold text-fg')}
+                          >
+                            {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      </td>
+                      {/* 크루가 고른 현지 요일 그대로 — 기준 시간대로 옮기면 하루가 이틀에 걸친다 */}
+                      <td className='whitespace-nowrap'>{availableDaysText(p.availableDays) || '-'}</td>
+                    </>
+                  )}
                   {/* 시간대 없는 크루 — 참여 가능 시간 표는 KST 로 세지만 명단은 「미설정」 그대로 보인다 (#527 과 맞춤) */}
                   <td className='whitespace-nowrap' title={p.timeZone ?? undefined}>
                     {p.timeZone ? regionLabel(p.timeZone, 'ko') : '미설정'}
@@ -385,7 +418,7 @@ function ParticipantAssignment({
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className='text-center text-fg-muted'>
+                <td colSpan={club ? 3 : 7} className='text-center text-fg-muted'>
                   {data.participants.length === 0 ? '아직 크루가 없습니다.' : '조건에 맞는 크루가 없습니다.'}
                 </td>
               </tr>

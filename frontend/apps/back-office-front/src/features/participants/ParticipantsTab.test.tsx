@@ -97,14 +97,15 @@ function mount(
   response = data,
   write: (url: string, init: RequestInit) => Promise<Response> = async () => reply({ participants: [] }),
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }),
+  { club = false, status = 200 }: { club?: boolean; status?: number } = {},
 ) {
   const fetch = vi.fn((url: string, init: RequestInit) =>
-    init.method ? write(url, init) : Promise.resolve(reply(response)),
+    init.method ? write(url, init) : Promise.resolve(reply(response, status)),
   );
   vi.stubGlobal('fetch', fetch);
   render(
     <QueryClientProvider client={client}>
-      <ParticipantsTab studyId={20} />
+      <ParticipantsTab studyId={20} club={club} />
     </QueryClientProvider>,
   );
   return fetch;
@@ -155,13 +156,16 @@ describe('참여자 반 편성', () => {
       await refreshed;
     });
     await userEvent.click(screen.getByRole('button', { name: /저장/ }));
-    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장했습니다.'));
+    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장되었습니다.'));
     expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false);
   });
-  it('서버 목록 순서와 무관하게 서버가 기본으로 표시한 반에 기본 배지를 표시한다', async () => {
-    mount({ ...data, groups: [...data.groups].reverse() });
-    const badge = await screen.findByText('기본');
-    expect(badge.parentElement).toHaveTextContent('기본반');
+  it('서버 목록 순서 · 반 이름과 무관하게 서버가 기본으로 표시한 반에 「기본반」 배지를 표시한다', async () => {
+    mount({
+      ...data,
+      groups: [...data.groups].reverse().map((g) => (g.isDefault ? { ...g, name: '수요일반' } : g)),
+    });
+    const badge = await screen.findByText('기본반');
+    expect(badge.closest('.card')).toHaveTextContent('수요일반');
   });
 
   it('반 삭제를 취소하면 요청하지 않는다', async () => {
@@ -210,7 +214,7 @@ describe('참여자 반 편성', () => {
     let finish!: (response: Response) => void;
     mount(data, () => new Promise<Response>((resolve) => (finish = resolve)));
     await userEvent.click(await screen.findByRole('button', { name: '빈반 삭제' }));
-    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }));
     try {
       expect(screen.getByRole('combobox', { name: '한국크루 반' })).toBeDisabled();
       expect(screen.getByRole('checkbox', { name: '보이는 크루 전체 선택' })).toBeDisabled();
@@ -229,15 +233,32 @@ describe('참여자 반 편성', () => {
       await userEvent.type(screen.getByRole('textbox', { name: '반 제목' }), '새반{Enter}');
     } else {
       await userEvent.click(screen.getByRole('button', { name: '빈반 삭제' }));
-      await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+      await userEvent.click(screen.getByRole('button', { name: '삭제' }));
     }
-    expect(await screen.findByRole('alert')).toHaveTextContent('권한이 없습니다');
+    expect(await screen.findByRole('alert')).toHaveTextContent('이 스터디의 참여 명단을 볼 권한이 없습니다.');
     expect(screen.queryByRole('combobox', { name: '한국크루 반' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+  it('명단을 처음 읽을 때 권한이 없으면(403) 「다시 시도」 없이 알린다', async () => {
+    mount({ errorMessage: '권한이 없습니다.' } as never, undefined, undefined, { status: 403 });
+    expect(await screen.findByRole('alert')).toHaveTextContent('이 스터디의 참여 명단을 볼 권한이 없습니다.');
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+  it('명단을 못 읽은 서버 오류(500)는 「다시 시도」로 다시 읽는다', async () => {
+    const fetch = mount({ errorMessage: '서버 오류가 발생했습니다.' } as never, undefined, undefined, { status: 500 });
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+  it('담당 캡틴이 맡는 일은 늘 펼쳐 두지 않고 「?」 안에 둔다', async () => {
+    mount();
+    const duty = '신청 폼 수정 · 참여 중단 · 사이트 일정 관리를 맡습니다. 참여하지 않아도 됩니다.';
+    await userEvent.click(await screen.findByRole('button', { name: '담당 캡틴 설명' }));
+    expect(await screen.findByText(duty)).toBeVisible();
   });
   it('서버 삭제 판정을 사용하고 기본반·신청한 캡틴·역할을 표시한다', async () => {
     mount();
-    expect(await screen.findByText('참여 크루 2명')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '참여 크루 2' })).toBeVisible();
     expect(screen.getByText('캡틴')).toBeVisible();
     expect(screen.getByRole('combobox', { name: '북미캡틴 역할' })).toHaveValue('LEADER');
     expect(screen.getByRole('combobox', { name: '한국크루 역할' })).toHaveValue('MEMBER');
@@ -252,7 +273,7 @@ describe('참여자 반 편성', () => {
     for (const p of response.participants) p.status = 'COMPLETED';
     mount(response);
 
-    expect(await screen.findByText('참여 크루 2명')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '참여 크루 2' })).toBeVisible();
     const defaultGroup = screen.getByRole('button', { name: '기본반 수정' }).closest('.card') as HTMLElement;
     expect(within(defaultGroup).getByText('2명')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: '한국크루 선택' })).toBeDisabled();
@@ -268,7 +289,7 @@ describe('참여자 반 편성', () => {
     expect(fetch.mock.calls.filter(([, init]) => init.method)).toHaveLength(0);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '북미캡틴 반' }), '3');
     await userEvent.click(screen.getByRole('button', { name: /저장/ }));
-    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장했습니다.'));
+    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장되었습니다.'));
     expect(fetch.mock.calls.filter(([, init]) => init.method)).toEqual([
       [
         expect.stringContaining('/studies/20/participants'),
@@ -296,7 +317,7 @@ describe('참여자 반 편성', () => {
     );
     expect(fetch.mock.calls.filter(([, init]) => init.method)).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: /저장/ }));
-    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장했습니다.'));
+    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('저장되었습니다.'));
     expect(fetch.mock.calls.filter(([, init]) => init.method)[0]?.[1]).toMatchObject({
       method: 'PATCH',
       body: JSON.stringify({ changes: [{ participantId: 41, participantRole: 'LEADER' }] }),
@@ -367,7 +388,7 @@ describe('참여자 반 편성', () => {
     await userEvent.click(await screen.findByRole('button', { name: '반 추가' }));
     const section = within(screen.getByRole('region', { name: '반 편성' }));
     await userEvent.click(section.getByRole('button', { name: '저장' }));
-    expect(await screen.findByText('반 제목을 입력해 주세요.')).toBeVisible();
+    expect(await screen.findByText('반 제목을 입력하세요.')).toBeVisible();
     await userEvent.type(screen.getByRole('textbox', { name: '반 제목' }), '새반{Enter}');
     expect(await screen.findByText('같은 이름의 반이 있습니다.')).toBeVisible();
     expect(fetch.mock.calls.filter(([, init]) => init.method)[0]?.[1]).toMatchObject({
@@ -404,7 +425,7 @@ describe('참여자 반 편성', () => {
     await userEvent.clear(screen.getByRole('textbox', { name: '반 제목' }));
     await userEvent.type(screen.getByRole('textbox', { name: '반 제목' }), '금요일반{Enter}');
     await userEvent.click(await screen.findByRole('button', { name: '금요일반 삭제' }));
-    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: '금요일반 삭제' })).not.toBeInTheDocument());
     expect(fetch.mock.calls.filter(([, init]) => init.method).map(([, init]) => init.method)).toEqual([
       'POST',
@@ -417,14 +438,14 @@ describe('참여자 반 편성', () => {
   it('반 삭제가 409이면 서버 오류를 보여주고 명단을 갱신한다', async () => {
     const fetch = mount(data, async () => reply({ errorMessage: '출석 기록이 있는 반은 삭제할 수 없습니다.' }, 409));
     await userEvent.click(await screen.findByRole('button', { name: '빈반 삭제' }));
-    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('출석 기록');
     expect(fetch.mock.calls.filter(([, init]) => !init.method).length).toBeGreaterThan(1);
   });
 
   it('반 하나면 반 선택을 숨긴다', async () => {
     mount({ ...data, groups: [data.groups[0]!] });
-    await screen.findByText('참여 크루 2명');
+    await screen.findByRole('heading', { name: '참여 크루 2' });
     expect(screen.queryByRole('combobox', { name: '한국크루 반' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: '바꿀 반' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: '반 필터' })).not.toBeInTheDocument();
@@ -492,7 +513,7 @@ describe('참여자 반 편성', () => {
     expect(table.getByText('북미캡틴')).toBeVisible();
   });
 
-  it('링크 이동을 공통 모달로 확인하고 계속 편집하면 변경을 유지한다', async () => {
+  it('링크 이동을 공통 모달로 확인하고 이 화면에 머물면 변경을 유지한다', async () => {
     mount();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: '한국크루 반' }), '2');
     const link = document.createElement('a');
@@ -500,12 +521,12 @@ describe('참여자 반 편성', () => {
     link.textContent = '목록으로';
     document.body.append(link);
     await userEvent.click(link);
-    expect(screen.getByRole('dialog', { name: '변경을 취소하고 이동' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: '계속 편집' }));
+    expect(screen.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: '이 화면에 머물기' }));
     expect(memoryUrl.push).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: '한국크루 반' })).toHaveValue('2');
     await userEvent.click(link);
-    await userEvent.click(screen.getByRole('button', { name: '변경 취소 후 이동' }));
+    await userEvent.click(screen.getByRole('button', { name: '저장하지 않고 나가기' }));
     expect(memoryUrl.push).toHaveBeenCalledWith('/studies');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     link.remove();
@@ -547,13 +568,13 @@ describe('참여자 반 편성', () => {
     document.body.append(link);
     try {
       await userEvent.click(link);
-      expect(screen.getByRole('dialog', { name: '변경을 취소하고 이동' })).toBeVisible();
-      expect(screen.getByRole('button', { name: '변경 취소 후 이동' })).toBeDisabled();
+      expect(screen.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })).toBeVisible();
+      expect(screen.getByRole('button', { name: '저장하지 않고 나가기' })).toBeDisabled();
     } finally {
       await act(async () => finish(reply({ participants: [{ participantId: 41, groupId: 2 }] })));
       link.remove();
     }
-    await waitFor(() => expect(screen.getByRole('button', { name: '변경 취소 후 이동' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장하지 않고 나가기' })).toBeEnabled());
   });
 });
 
@@ -669,14 +690,14 @@ describe('참여 가능 시간', () => {
     const best = within(await screen.findByRole('group', { name: '가장 많이 되는 시간' }));
     // 많이 되는 순 — 월은 둘, 화는 북미캡틴 하나
     const chips = best.getAllByRole('button');
-    expect(chips[0]).toHaveTextContent('월 17~23시 KST · 2명');
-    expect(chips[1]).toHaveTextContent('화 17~23시 KST · 1명');
+    expect(chips[0]).toHaveTextContent('월 17~24시 KST · 2명');
+    expect(chips[1]).toHaveTextContent('화 17~24시 KST · 1명');
     await userEvent.click(chips[1]!);
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
     const table = within(screen.getByRole('table'));
     expect(table.getByText('북미캡틴')).toBeVisible();
     expect(table.queryByText('한국크루')).not.toBeInTheDocument();
-    expect(screen.getByText('화 17~23시 KST에 되는 크루 1명')).toBeVisible();
+    expect(screen.getByText('화 17~24시 KST에 되는 크루 1명')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: '명단에서 보기' }));
     expect(scroll).toHaveBeenCalled();
@@ -808,5 +829,25 @@ describe('담당 캡틴', () => {
     });
     expect(fetch.mock.calls.filter(([, init]) => init.method)).toHaveLength(0);
     expect(select).toBeEnabled();
+  });
+});
+
+describe('클럽 기수', () => {
+  it('반 · 참여 가능 시간 · 반 · 역할 · 요일 열 · 선택 칸 없이 명단만 보인다', async () => {
+    mount(data, undefined, undefined, { club: true });
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('한국크루')).toBeVisible();
+    expect(screen.getByRole('combobox', { name: '담당 캡틴' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '반 추가' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '반 편성안 만들기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '가장 많이 되는 시간' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: '반 필터' })).not.toBeInTheDocument();
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(['닉네임', '시간대', '디스코드 닉네임']);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
   });
 });

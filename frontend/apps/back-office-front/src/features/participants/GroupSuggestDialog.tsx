@@ -69,8 +69,8 @@ const FAIL_PARTIAL =
   '적용하지 못했습니다. 만든 반은 반 목록에 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.';
 const FAIL_TIMED =
   '적용하지 못했습니다. 저장한 반별 스터디 시간은 남아 있습니다. 다시 적용하면 남은 단계부터 이어서 진행합니다.';
-const FAIL_ROSTER = '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만들어 주세요.';
-const FAIL_OTHER = '적용하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+const FAIL_ROSTER = '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만드세요.';
+const FAIL_OTHER = '적용하지 못했습니다. 다시 시도하세요.';
 
 const dayLabel = (day: number) => WEEKDAY_LABELS_KO[WEEKDAY_KEYS[day]!];
 const hhmm = (hour: number, minute: number) => `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
@@ -365,7 +365,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
   // 검증 — 새 반 제목은 비울 수 없고, 이 스터디의 다른 반 · 만들 새 반과 겹칠 수 없다(대소문자 무시). 시각도 비울 수 없다
   function titleError(g: DraftGroup): string | undefined {
     const title = g.title.trim();
-    if (!title) return '반 제목을 입력해 주세요.';
+    if (!title) return '반 제목을 입력하세요.';
     // 이번 창에서 이미 만든 반은 제 이름과 겹치지 않는다
     const own = progress.current.created[g.key]?.title.toLowerCase();
     const others = [...takenTitles, ...created.filter((c) => c.key !== g.key).map((c) => c.title)]
@@ -694,6 +694,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                     {emptyUnscheduled.length > 0 &&
                       ` 크루도 반별 스터디 시간도 없는 반(${emptyUnscheduled.join(' · ')})은 편성에 쓰지 않습니다.`}
                     {defaultGroup?.setsSchedule && ' 기본반은 시각이 없어 주에서 가장 이른 반을 맡습니다.'}
+                    {' 반 개수 표에는 지금 안 · 추천 안 말고는 다른 개수보다 나은 점이 있는 개수만 보입니다.'}
                   </HelpPopover>
                 }
                 picker={
@@ -735,7 +736,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                   const slotName = isNew ? `새 반 ${n}` : g.title;
                   const size = sizeOf(g);
                   const titleErr = touched && isNew && members.length > 0 ? titleError(g) : undefined;
-                  const timeErr = touched && editSlot && size > 0 && !g.time ? '시각을 입력해 주세요.' : undefined;
+                  const timeErr = touched && editSlot && size > 0 && !g.time ? '시각을 입력하세요.' : undefined;
                   const own = g.unscheduled ? manualMembers(g) : [];
                   const ownFit = own.filter((c) => groupFitStatus(c, g, now) === 'fits').length;
                   return (
@@ -815,7 +816,8 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                           </span>
                         )}
                         <span className='tnum ml-auto inline-flex flex-wrap items-center gap-x-2 pt-1.5 type-body-sm text-fg-secondary'>
-                          {size}명{g.baseCount > 0 && ` (기존 ${g.baseCount} + 새로 ${members.length})`}
+                          {size}명
+                          {g.baseCount > 0 && members.length > 0 && ` (기존 ${g.baseCount} + 새로 ${members.length})`}
                           {isNew && members.length === 0 && ' (만들지 않음)'}
                           {g.setsSchedule && size === 0 && ' (시각 정하지 않음)'}
                           {size > 0 && size < MIN_GROUP_SIZE && <Caution>{`${MIN_GROUP_SIZE}명 미만`}</Caution>}
@@ -825,7 +827,7 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                         <p className='mt-1 type-body-sm text-fg-muted'>
                           {g.setsSchedule
                             ? `반별 스터디 시간이 없던 반이라 이 반 크루의 가능 시간으로 정했습니다. 기존 크루 ${own.length}명 중 ${ownFit}명이 이 시간에 맞습니다.`
-                            : '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정해 주세요.'}
+                            : '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정하세요.'}
                         </p>
                       )}
                       {g.existingId &&
@@ -921,13 +923,13 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
                 <li className='type-body-sm text-fg-muted'>
                   {defaultSlot.title}에 이미 있는 회차
                   {snap?.meetingCount == null ? '' : ` ${snap.meetingCount}개`}는 옮기지 않습니다. 시각을 맞추려면 일정
-                  탭에서 고쳐 주세요.
+                  탭에서 고치세요.
                 </li>
               )}
               {timedManual.length > 0 && (
                 <li className='type-body-sm text-fg-muted'>
                   {timedManual.map((g) => g.title).join(' · ')}에 이미 회차가 있으면 옮기지 않습니다. 시각을 맞추려면
-                  일정 탭에서 고쳐 주세요.
+                  일정 탭에서 고치세요.
                 </li>
               )}
             </ul>

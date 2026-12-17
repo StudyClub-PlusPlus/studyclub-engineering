@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/components/AvailabilityBoard';
@@ -17,8 +17,10 @@ import {
   Badge,
   Button,
   Checkbox,
+  HelpPopover,
   IconButton,
   Input,
+  Modal,
   Select,
   SelectionCount,
   TableActionBar,
@@ -70,6 +72,7 @@ export function CrewTab({
   ownerCaptainId,
   onOwnerCaptainChange,
   grouping = true,
+  crewCount,
   recruitment,
   onGoSchedule,
   defaultMeetingCount = 0,
@@ -82,6 +85,8 @@ export function CrewTab({
   recruitment?: RecruitmentTimeZones;
   /** 반 · 역할(네비게이터) · 모임 시간 조율을 쓰는가. 클럽 기수는 반 · 네비게이터 · 모임 시각이 없어 명단만 본다 */
   grouping?: boolean;
+  /** 「참여 크루」 제목 옆 수 — 위 요약 카드 「참석자」와 같은 값. 없으면 명단 줄 수 */
+  crewCount?: number;
   /** 담당 캡틴 계정 id — 스터디당 한 명. */
   ownerCaptainId: string;
   onOwnerCaptainChange: (captainId: string) => void;
@@ -292,10 +297,11 @@ export function CrewTab({
             <Input
               size='sm'
               aria-label='반 제목'
+              autoFocus
               value={renaming.title}
               maxLength={CLASS_TITLE_MAX}
               placeholder={cls ? undefined : '예: A반 · 미국 금요일반'}
-              error={empty ? '반 제목을 입력해 주세요.' : undefined}
+              error={empty ? '반 제목을 입력하세요.' : undefined}
               onChange={(ev) => setRenaming({ ...renaming, title: ev.target.value })}
             />
           </div>
@@ -321,6 +327,19 @@ export function CrewTab({
   const changedIds = new Set([...Object.keys(draftClass), ...Object.keys(draftNav)]);
   const changed = changedIds.size;
   const [saved, setSaved] = useState(false);
+  // 잠긴 이유는 버튼 옆에 글로 적는다 — 마우스를 올려야 보이는 title 에만 두지 않는다
+  const suggestBlocked =
+    changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined;
+  const suggestReasonId = useId();
+  const deleteReasonId = useId();
+  const [deleting, setDeleting] = useState<StudyClass | null>(null);
+  // 기본반과 사람이 든 반은 지우지 않는다 — 기본반은 신청자가 들어올 곳이고, 사람이 든 반은 출석 기록까지 사라진다
+  const deleteBlocked = (cls: StudyClass, i: number) =>
+    i === 0
+      ? '기본반은 지울 수 없음'
+      : active.some((c) => assign[c.id] === cls.id)
+        ? '크루 · 출석 기록이 있어 지울 수 없음'
+        : undefined;
 
   useEffect(() => {
     onDirtyChange?.(changed > 0);
@@ -380,17 +399,22 @@ export function CrewTab({
       <OwnerCaptainField value={ownerCaptainId} onChange={onOwnerCaptainChange} />
       {grouping && (
         <section data-anno='class:1'>
-          <h2 className='flex items-baseline gap-2 type-title-lg'>
-            반<span className='tnum type-label-lg text-fg-muted'>{classes.length}</span>
-            <span className='ml-auto flex gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h2 className='flex items-baseline gap-2 type-title-lg'>
+              반<span className='tnum type-label-lg text-fg-muted'>{classes.length}</span>
+            </h2>
+            <span className='ml-auto flex flex-wrap items-center gap-2'>
+              {suggestBlocked && (
+                <span id={suggestReasonId} className='type-body-sm text-fg-muted'>
+                  {suggestBlocked}
+                </span>
+              )}
               <Button
                 size='sm'
                 variant='secondary'
                 data-anno='suggest:1'
-                disabled={suggestTargets.length === 0 || changed > 0}
-                title={
-                  changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined
-                }
+                disabled={suggestBlocked !== undefined}
+                aria-describedby={suggestBlocked ? suggestReasonId : undefined}
                 onClick={() => setSuggestOpen(true)}
               >
                 반 편성안 만들기
@@ -405,7 +429,7 @@ export function CrewTab({
                 반 추가
               </Button>
             </span>
-          </h2>
+          </div>
           <ul data-anno='class:1-1' className='mt-2 flex flex-col gap-2'>
             {classes.map((cls, i) => (
               <li key={cls.id} className='card px-4 py-3'>
@@ -417,39 +441,39 @@ export function CrewTab({
                     {/* 첫 반 = 기본반. 스터디를 만들 때 생기고, 새로 신청한 크루가 여기로 들어온다 */}
                     {i === 0 && (
                       <span data-anno='class:1-5'>
-                        <Badge tone='neutral'>기본</Badge>
+                        <Badge tone='neutral'>기본반</Badge>
                       </span>
                     )}
-                    <span className='tnum ml-auto type-body-sm text-fg-secondary'>
+                    <span className='tnum type-body-sm text-fg-secondary'>
                       {active.filter((c) => assign[c.id] === cls.id).length}명
                     </span>
-                    <Button
-                      size='sm'
-                      variant='secondary'
-                      data-anno='class:1-2'
-                      aria-label={`${classLabel(cls)} 수정`}
-                      onClick={() => setRenaming({ id: cls.id, title: cls.title, touched: false })}
-                    >
-                      수정
-                    </Button>
-                    {/* 기본반과 사람이 든 반은 지우지 않는다 — 기본반은 신청자가 들어올 곳이고, 사람이 든 반은 출석 기록까지 사라진다 */}
-                    <Button
-                      size='sm'
-                      variant='danger'
-                      data-anno='class:1-3'
-                      aria-label={`${classLabel(cls)} 삭제`}
-                      disabled={i === 0 || active.some((c) => assign[c.id] === cls.id)}
-                      title={
-                        i === 0
-                          ? '기본반은 지울 수 없습니다. 새로 신청한 크루가 들어오는 반입니다'
-                          : active.some((c) => assign[c.id] === cls.id)
-                            ? '크루가 있는 반은 지울 수 없습니다'
-                            : undefined
-                      }
-                      onClick={() => onRemoveClass(cls.id)}
-                    >
-                      삭제
-                    </Button>
+                    <span className='ml-auto flex flex-wrap items-center gap-2'>
+                      {deleteBlocked(cls, i) && (
+                        <span id={`${deleteReasonId}-${cls.id}`} className='type-body-sm text-fg-muted'>
+                          {deleteBlocked(cls, i)}
+                        </span>
+                      )}
+                      <Button
+                        size='sm'
+                        variant='secondary'
+                        data-anno='class:1-2'
+                        aria-label={`${classLabel(cls)} 수정`}
+                        onClick={() => setRenaming({ id: cls.id, title: cls.title, touched: false })}
+                      >
+                        수정
+                      </Button>
+                      <Button
+                        size='sm'
+                        variant='danger'
+                        data-anno='class:1-3'
+                        aria-label={`${classLabel(cls)} 삭제`}
+                        disabled={deleteBlocked(cls, i) !== undefined}
+                        aria-describedby={deleteBlocked(cls, i) ? `${deleteReasonId}-${cls.id}` : undefined}
+                        onClick={() => setDeleting(cls)}
+                      >
+                        삭제
+                      </Button>
+                    </span>
                   </div>
                 )}
               </li>
@@ -459,6 +483,31 @@ export function CrewTab({
           </ul>
         </section>
       )}
+      <Modal
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title='반 삭제'
+        footer={
+          <>
+            <Button variant='secondary' onClick={() => setDeleting(null)}>
+              취소
+            </Button>
+            <Button
+              variant='danger'
+              onClick={() => {
+                if (deleting) onRemoveClass(deleting.id);
+                setDeleting(null);
+              }}
+            >
+              삭제
+            </Button>
+          </>
+        }
+      >
+        <p data-anno='class:1-3'>
+          「{deleting ? classLabel(deleting) : ''}」에 연결된 회차도 삭제되며 되돌릴 수 없습니다. 삭제하시겠습니까?
+        </p>
+      </Modal>
       {grouping && suggestOpen && (
         <ClassSuggestDialog
           open
@@ -483,7 +532,7 @@ export function CrewTab({
           <h2 data-anno='attendee:3-1' className='flex items-baseline gap-2 type-title-lg'>
             참여 크루
             {/* 반 제목 옆 개수와 같은 모양 — 숫자만. 필터와 상관없이 전체 인원 */}
-            <span className='tnum type-label-lg text-fg-muted'>{active.length}</span>
+            <span className='tnum type-label-lg text-fg-muted'>{crewCount ?? active.length}</span>
           </h2>
           <TimeZonePicker
             data-anno='attendee:3-3'
@@ -533,7 +582,7 @@ export function CrewTab({
             fitScreen
             top={
               // 표 맨 위 작업 바 — 한 줄. 왼쪽은 고른 크루에 하는 일, 오른쪽은 저장 (POL-0008). 일정 · 출석 표와 같은 자리 · 같은 모양
-              active.length > 0 ? (
+              grouping && active.length > 0 ? (
                 <TableActionBar
                   className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
                   data-anno='attendee:3-7'
@@ -572,7 +621,7 @@ export function CrewTab({
                     grouping && (
                       <span data-anno='attendee:3-5' className='flex items-center gap-2'>
                         <span role='status' className='type-label-sm text-fg-muted'>
-                          {saved && changed === 0 ? '저장했습니다.' : ''}
+                          {saved && changed === 0 ? '저장되었습니다.' : ''}
                         </span>
                         {changed > 0 && (
                           <Button variant='tertiary' size='sm' onClick={discard}>
@@ -591,14 +640,16 @@ export function CrewTab({
           >
             <thead>
               <tr>
-                <th data-anno='attendee:3-6' className='w-8'>
-                  <SelectAll
-                    label='보이는 크루 전체 선택'
-                    checked={allPicked}
-                    partial={selected.length > 0 && !allPicked}
-                    onChange={pickAll}
-                  />
-                </th>
+                {grouping && (
+                  <th data-anno='attendee:3-6' className='w-8'>
+                    <SelectAll
+                      label='보이는 크루 전체 선택'
+                      checked={allPicked}
+                      partial={selected.length > 0 && !allPicked}
+                      onChange={pickAll}
+                    />
+                  </th>
+                )}
                 <th className='whitespace-nowrap'>닉네임</th>
                 {/* 고치는 칸(반 · 역할)을 왼쪽에 — 좁은 화면에서 넘쳐 가려지는 것이 디스코드 칸이 되게 한다 */}
                 {grouping && (
@@ -619,14 +670,16 @@ export function CrewTab({
               {shown.map((c) => (
                 // 고친 줄은 옅게 칠한다 — 저장 전인 것이 한눈에 보인다
                 <tr key={c.id} className={changedIds.has(c.id) ? 'bg-brand-subtle/40' : undefined}>
-                  <td className='w-8'>
-                    <Checkbox
-                      label={`${c.name} 선택`}
-                      hideLabel
-                      checked={checkedIds.has(c.id)}
-                      onChange={() => pick(c.id)}
-                    />
-                  </td>
+                  {grouping && (
+                    <td className='w-8'>
+                      <Checkbox
+                        label={`${c.name} 선택`}
+                        hideLabel
+                        checked={checkedIds.has(c.id)}
+                        onChange={() => pick(c.id)}
+                      />
+                    </td>
+                  )}
                   <td className='whitespace-nowrap font-semibold'>{c.name}</td>
                   {grouping && (
                     <>
@@ -669,7 +722,7 @@ export function CrewTab({
               ))}
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={grouping ? 8 : 5} className='text-center text-fg-muted'>
+                  <td colSpan={grouping ? 8 : 4} className='text-center text-fg-muted'>
                     {active.length === 0 ? '아직 크루가 없습니다.' : '조건에 맞는 크루가 없습니다.'}
                   </td>
                 </tr>
@@ -750,7 +803,14 @@ function OwnerCaptainField({ value, onChange }: { value: string; onChange: (capt
   }
   return (
     <section data-anno='attendee:4' className='card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'>
-      <h2 className='type-title-md'>담당 캡틴</h2>
+      <div className='flex items-center gap-1.5'>
+        <h2 className='type-title-md'>담당 캡틴</h2>
+        <span data-anno='attendee:4-2' className='inline-flex'>
+          <HelpPopover label='담당 캡틴 설명'>
+            신청 폼 수정 · 참여 중단 · 사이트 일정 관리를 맡습니다. 참여하지 않아도 됩니다.
+          </HelpPopover>
+        </span>
+      </div>
       <div className='flex items-center gap-2'>
         <Select
           size='sm'
@@ -769,9 +829,6 @@ function OwnerCaptainField({ value, onChange }: { value: string; onChange: (capt
         </Select>
         {saving && <Loader2 size={16} className='animate-spin text-fg-muted' aria-label='저장 중' />}
       </div>
-      <p data-anno='attendee:4-2' className='type-body-sm text-fg-muted'>
-        신청 폼 수정 · 참여 중단 · 사이트 일정 관리를 맡습니다. 참여하지 않아도 됩니다.
-      </p>
     </section>
   );
 }

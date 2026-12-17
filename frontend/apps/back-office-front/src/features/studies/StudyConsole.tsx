@@ -326,7 +326,7 @@ export function StudyConsole({
           />
         )}
         {tab === 'retro' && <RetroTab detail={detail} groupId={groupId} onGroup={setGroupId} />}
-        {tab === 'crew' && <ParticipantsTab studyId={detail.id} onDirtyChange={setDirtyParticipants} />}
+        {tab === 'crew' && <ParticipantsTab studyId={detail.id} club={club} onDirtyChange={setDirtyParticipants} />}
         {tab === 'schedule' && (
           <ScheduleTab
             detail={detail}
