@@ -19,6 +19,7 @@ import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meet
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
 import { useStudyDetail } from '@/features/studies/queries';
+import { ApiError } from '@/lib/http';
 import { t } from '@/lib/i18n';
 
 type ManageCtx = {
@@ -29,12 +30,19 @@ type ManageCtx = {
   role: ScheduleRole;
   captain: boolean;
   canEdit: boolean;
+  /** 내 반을 보는 중인가 — 반 칩으로 같은 스터디의 다른 반을 보면 false */
+  ownGroup: boolean;
   setDirty: (dirty: boolean) => void;
 };
 
 const BACKOFFICE_BASE = process.env.NEXT_PUBLIC_BACKOFFICE_URL ?? 'http://localhost:4701';
 
 const Ctx = createContext<ManageCtx | null>(null);
+
+/** 403 · 404 만 「볼 수 없음」이다 — 참여하지 않았거나 없는 스터디. 그 밖의 실패는 다시 받으면 열릴 수 있다 */
+function isDenied(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 403 || error.status === 404);
+}
 
 export function useManage(): ManageCtx {
   const v = useContext(Ctx);
@@ -90,8 +98,10 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('click', onClick, true);
   }, [anyDirty]);
 
-  const { data: study, isPending, isError } = useStudyDetail(Number(id));
-  const { data: groupInfo, isPending: groupPending, isError: groupError } = useStudyGroupInfo(Number(id));
+  const studyQuery = useStudyDetail(Number(id));
+  const groupQuery = useStudyGroupInfo(Number(id));
+  const { data: study, isPending } = studyQuery;
+  const { data: groupInfo, isPending: groupPending } = groupQuery;
   // 캡틴 여부는 내 스터디 명부(GET /api/me/studies 의 `captain`)가 정한다 — 회차 응답의 me 에는 캡틴 표시가 없다
   const { data: myStudies } = useJoinedStudyMemberships();
   const { data: retroStatus } = useRetroStatus(Number(id), groupInfo?.studyGroup.id);
@@ -123,7 +133,28 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
   }
 
-  if (isError || !study || groupError || !groupInfo || !viewInfo) {
+  // 다시 받기만 실패하고 받아 둔 data 가 있으면 그대로 그린다 — 화면을 갈아엎으면 고치던 칸이 사라진다
+  const failed = [studyQuery, groupQuery, otherGroupQuery].filter((q) => q.isError && q.data === undefined);
+  if (failed.length > 0 && !failed.some((q) => isDenied(q.error))) {
+    return (
+      <div role='alert' className='mx-auto max-w-3xl px-6 py-16 text-center'>
+        <p className='font-semibold text-fg'>일정을 불러오지 못했습니다.</p>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <Button
+            variant='secondary'
+            size='sm'
+            loading={failed.some((q) => q.isFetching)}
+            onClick={() => failed.forEach((q) => void q.refetch())}
+          >
+            다시 시도
+          </Button>
+          <StudyFeedbackButton key={pathname} locale={locale} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!study || !groupInfo || !viewInfo) {
     return (
       <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
         <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
@@ -171,7 +202,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const pendingRetros = pendingRetroCount(retroStatus);
 
   return (
-    <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, setDirty }}>
+    <Ctx.Provider value={{ study, group, groupId, locale, role, captain, canEdit, ownGroup: !viewingOther, setDirty }}>
       <div className='mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6'>
         <Link
           href={`/${locale}/my/joined`}

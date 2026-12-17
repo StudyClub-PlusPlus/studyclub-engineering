@@ -314,12 +314,13 @@ export function ScheduleManager({
               variant='secondary'
               size='sm'
               leadingIcon={<CalendarPlus size={15} />}
+              title={calendarLocale === 'en' ? undefined : `다음 회차: ${meetingLabel(nextMeeting)}`}
               href={googleEventUrl(
                 calendarEvent(study, nextMeeting, src.startOf(nextMeeting), calendarLocale),
                 study.discord_url,
               )}
             >
-              {calendarLocale === 'en' ? 'Add next session to Google Calendar' : '다음 회차 Google 캘린더에 추가'}
+              {calendarLocale === 'en' ? 'Add to Google Calendar' : '구글 캘린더에 추가'}
             </ButtonLink>
           )}
           {canEdit && !consoleTimeZone ? (
@@ -350,10 +351,11 @@ export function ScheduleManager({
               </Button>
             </span>
           )}
-          {canEdit && (
-            // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 — 신청자 탭 「반 추가」와 같은 자리
+          {canEdit && meetings.length > 0 && (
+            // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 — 신청자 탭 「반 추가」와 같은 자리.
+            // 강조는 작업 바 「저장」 하나 — 회차 추가는 보조 버튼이다. 회차가 없으면 빈 카드 안에 하나만 둔다
             <span data-anno='schedule:2'>
-              <Button size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+              <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
                 회차 추가
               </Button>
             </span>
@@ -363,7 +365,7 @@ export function ScheduleManager({
 
       {canEdit && Object.keys(incompleteWalls).length > 0 && (
         <p id='schedule-zone-help' className='type-label-sm text-fg-secondary'>
-          날짜와 시각을 올바르게 입력한 뒤 시간대를 바꿀 수 있어요.
+          날짜와 시각을 올바르게 입력한 뒤 시간대를 바꿀 수 있습니다.
         </p>
       )}
 
@@ -406,9 +408,16 @@ export function ScheduleManager({
       )}
 
       {meetings.length === 0 ? (
-        <p className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-          {canEdit ? '아직 회차가 없습니다. 아래 「회차 추가」로 만드세요.' : '아직 회차가 없습니다.'}
-        </p>
+        <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          <p>아직 회차가 없습니다.</p>
+          {canEdit && (
+            <span data-anno='schedule:2'>
+              <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+                회차 추가
+              </Button>
+            </span>
+          )}
+        </div>
       ) : (
         // overflow-clip — 카드 모서리는 자르되 스크롤 상자는 만들지 않는다. 그래야 작업 바가 화면 위에 붙는다
         <div data-anno='schedule:3' className='card overflow-clip'>
@@ -425,7 +434,7 @@ export function ScheduleManager({
                     size='sm'
                     variant='danger'
                     disabled={picked.length === 0}
-                    title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 고르세요' : undefined}
+                    title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 골라 주세요' : undefined}
                     onClick={() => setBulkConfirm(true)}
                   >
                     삭제
@@ -476,7 +485,7 @@ export function ScheduleManager({
                   <th className='w-24 px-4 py-3 text-center'>회차</th>
                   <th className='w-36 px-2 py-3'>일자</th>
                   <th className={cx('px-2 py-3', canEdit ? 'w-32' : 'w-28')}>시각 ({zoneLabel(zone)})</th>
-                  <th className={cx('px-2 py-3', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
+                  <th className={cx('px-2 py-3 text-center', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
                   <th data-anno='schedule:9' className={cx('px-2 py-3 text-center', compact ? 'w-32' : 'w-36')}>
                     발표자1
                   </th>
@@ -649,7 +658,7 @@ export function ScheduleManager({
                           </span>
                         )}
                       </td>
-                      <td className={cell}>
+                      <td className={cn(cell, 'text-center')}>
                         {editable ? (
                           <TitleInput
                             label={`${meetingLabel(m)} 제목`}
@@ -657,7 +666,7 @@ export function ScheduleManager({
                             error={errors.title}
                             onChange={(title) => change(m, { title })}
                           />
-                        ) : // 제목이 없으면 「—」를 칸 가운데에 — 빈 칸 표시는 표 어디서나 가운데다
+                        ) : // 제목 열은 머리 · 글자 · 「-」 모두 가운데 — 회차 · 발표자 열과 같다
                         m.title ? (
                           <span className='inline-block whitespace-pre-wrap break-words py-1.5 align-middle text-center'>
                             {m.title}
@@ -931,8 +940,7 @@ function AddForm({
 
   function groupPreview(plan: NonNullable<ReturnType<typeof planDraft>['plan']>) {
     const dates = plan.scheduledAts.map((at) => wallParts(new Date(at), group.timeZone).date);
-    const preview = previewOf({ ...plan, dates }, existing);
-    return { ...preview, extendsTo: preview.extendsTo ? plan.dates.at(-1) : undefined };
+    return previewOf({ ...plan, dates }, existing);
   }
 
   function change(patch: Partial<MeetingDraft>) {
@@ -1044,7 +1052,7 @@ function AddForm({
           <Select
             key={date}
             label={`${date} 시각 구분`}
-            helper='이날은 같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.'
+            helper='이날은 같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택해 주세요.'
             value={choices.some((c) => c.scheduledAt === draft.occurrences?.[date]) ? draft.occurrences![date] : ''}
             onChange={(e) => change({ occurrences: { ...draft.occurrences, [date]: e.target.value } })}
           >
@@ -1176,7 +1184,6 @@ function AddForm({
                     기존 회차 <b className='tnum'>{preview.shifted}</b>개의 번호가 뒤로 밀립니다.
                   </li>
                 )}
-                {preview.extendsTo && <li>마지막 회차 뒤라 스터디 기간이 {preview.extendsTo}까지 늘어납니다.</li>}
               </ul>
             </>
           ) : touched && errors.form ? (

@@ -1,0 +1,82 @@
+{
+  "shots": [
+    {
+      "story": "navigator-register-sessions",
+      "name": "crew-default",
+      "title": "크루 기본 (스터디 18): 글자 표와 발표 신청",
+      "path": "/proto/core/ko/my/joined/18/schedule",
+      "viewport": "desktop",
+      "fullPage": true
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "navigator-default",
+      "title": "네비게이터 기본 (스터디 20): 고칠 수 있는 표",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "fullPage": true
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "navigator-editing",
+      "title": "네비게이터 고치는 중: 규칙과 표를 고친 상태",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "fullPage": true,
+      "fill": { "textarea[aria-label=\"스터디 규칙\"]": "1. 발표는 1시간입니다.\n2. 지각은 10분까지입니다.", "4회차 제목": "3장 저장소와 검색" }
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "navigator-add",
+      "title": "회차 추가 창: 마지막 회차 뒤에 추가하는 미리보기",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "click": ["회차 추가"]
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "navigator-empty",
+      "title": "회차 없음 (네비게이터)",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "fullPage": true,
+      "storage": {
+        "sc_deleted_meetings": {
+          "ddia-2nd": ["ddia-2nd-kickoff", "ddia-2nd-s0", "ddia-2nd-s1", "ddia-2nd-s2", "ddia-2nd-s3", "ddia-2nd-s4", "ddia-2nd-s5", "ddia-2nd-s6", "ddia-2nd-s7", "ddia-2nd-s8"]
+        }
+      }
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "other-group",
+      "title": "다른 반 보기 (스터디 20, 미국 금요일반)",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop",
+      "fullPage": true,
+      "click": ["미국 금요일반"]
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "unavailable",
+      "title": "볼 수 없음 (스터디 999)",
+      "path": "/proto/core/ko/my/joined/999/schedule",
+      "viewport": "desktop"
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "club-crew",
+      "title": "클럽 크루 (르네상스 클럽, 스터디 21): 첫 탭은 출석 판",
+      "path": "/proto/core/ko/my/joined/21/schedule",
+      "viewport": "desktop",
+      "fullPage": true
+    },
+    {
+      "story": "navigator-register-sessions",
+      "name": "crew-mobile",
+      "title": "크루 휴대폰 (스터디 18)",
+      "path": "/proto/core/ko/my/joined/18/schedule",
+      "viewport": "mobile",
+      "fullPage": true
+    }
+  ]
+}

@@ -64,7 +64,7 @@ export function RulesEditor({
           <Textarea
             aria-label='스터디 규칙'
             value={draft}
-            placeholder='킥오프에서 정한 규칙을 적어 두세요. 발표 방식 · 지각 기준 · 소요 시간 등'
+            placeholder='킥오프에서 정한 규칙을 적어 주세요. 발표 방식 · 지각 기준 · 소요 시간 등'
             maxLength={RULES_MAX}
             rows={4}
             showCount
@@ -73,8 +73,8 @@ export function RulesEditor({
           />
           {changed && (
             <div className='flex justify-end gap-2'>
-              <Button variant='secondary' size='sm' onClick={() => setDraft(rules)}>
-                취소
+              <Button variant='tertiary' size='sm' onClick={() => setDraft(rules)}>
+                변경 취소
               </Button>
               <Button size='sm' onClick={save}>
                 저장

@@ -151,7 +151,7 @@ export function StudyInfoCard({
               </ButtonLink>
             )}
             {pendingLinks && (
-              <span className='type-label-sm text-fg-muted'>{pendingLinks} 링크는 아직 준비 중이에요</span>
+              <span className='type-label-sm text-fg-muted'>{pendingLinks} 링크는 아직 준비 중입니다</span>
             )}
           </div>
           <IconButton
@@ -214,7 +214,7 @@ export function StudyInfoCard({
             )}
             <Button
               size='sm'
-              variant='secondary'
+              variant='tertiary'
               disabled={savingRules}
               onClick={() => {
                 setRulesError(null);
@@ -222,7 +222,7 @@ export function StudyInfoCard({
                 onDirty(false);
               }}
             >
-              취소
+              변경 취소
             </Button>
             <Button
               size='sm'
@@ -236,7 +236,7 @@ export function StudyInfoCard({
                   reset({ rules: values.rules }, { keepValues: true });
                   onDirty(getValues('rules') !== values.rules);
                 } catch {
-                  setRulesError('규칙을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+                  setRulesError('규칙을 저장하지 못했습니다. 다시 저장해 주세요.');
                 } finally {
                   setSavingRules(false);
                 }

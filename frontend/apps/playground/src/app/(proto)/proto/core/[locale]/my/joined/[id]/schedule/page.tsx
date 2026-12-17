@@ -1,19 +1,21 @@
 'use client';
 
-import { clubOfStudy } from '@console/lib/clubs';
+import { CLUBS, clubOfStudy } from '@console/lib/clubs';
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { useManage } from '@core/components/StudyManageShell';
 
 import { CLUB_BOARD_SPEC, MANAGE_SPEC, SCHEDULE_SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 import { ClubAttendance } from '@/proto/club/ClubAttendance';
+import { kindRules } from '@/proto/lib/study-kind';
 import { CLUBBOOK_SPEC } from '@/proto/specs/club-cohort';
 
 /** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜 — 크루는 보기만, 캡틴은 고친다). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
   const { study, group, role, canEdit, scheduleOnly, setDirty, locale, otherGroup } = useManage();
-  const club = clubOfStudy(study);
-  if (club)
+  // 탭 이름(출석)과 같은 종류 규칙 표로 가른다. 설정에 없는 클럽(르네상스 등)은 내 스터디룸 카드처럼 첫 클럽의 판을 빌린다
+  if (!kindRules(study).meetings) {
+    const club = clubOfStudy(study) ?? CLUBS[0];
     return (
       <>
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
@@ -22,6 +24,9 @@ export default function StudyManageSchedulePage() {
         <ClubAttendance club={club} captain={role === 'captain'} onDirtyChange={setDirty} />
       </>
     );
+  }
+  // 끝난 스터디는 회차를 바꾸지 않는다 — 실제 앱은 스터디 상세의 phase(CLOSED)로 같은 판정을 받는다
+  const ended = study.status === 'closed';
   return (
     <>
       <ScreenSpecRegistrar spec={MANAGE_SPEC} />
@@ -32,9 +37,10 @@ export default function StudyManageSchedulePage() {
         study={study}
         group={group}
         source={otherGroup?.source}
-        calendarLocale={locale === 'en' ? 'en' : 'ko'}
-        canEdit={canEdit}
-        allowPresenterSignup={!scheduleOnly}
+        // 다른 반 회차는 내 일정이 아니다 — 캘린더에 넣는 버튼은 내 반에서만
+        calendarLocale={otherGroup ? undefined : locale === 'en' ? 'en' : 'ko'}
+        canEdit={canEdit && !ended}
+        allowPresenterSignup={!scheduleOnly && !ended}
         onDirtyChange={setDirty}
       />
     </>

@@ -193,8 +193,9 @@ describe('schedule timezone interaction', () => {
 describe('google calendar link', () => {
   it('다음 회차를 구글 캘린더 일정 만들기 화면으로 새 탭에 연다', () => {
     setup(false);
-    const link = screen.getByRole('link', { name: '다음 회차 구글 캘린더에 추가' });
+    const link = screen.getByRole('link', { name: '구글 캘린더에 추가' });
     expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('title', '다음 회차: 1회차');
     const url = new URL(link.getAttribute('href')!);
     expect(url.searchParams.get('text')).toBe('DDIA 1회차');
     expect(url.searchParams.get('dates')).toBe('20261104T113000Z/20261104T123000Z');
@@ -203,7 +204,7 @@ describe('google calendar link', () => {
   it('남은 회차가 없으면 링크를 두지 않는다', () => {
     vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
     setup(false);
-    expect(screen.queryByRole('link', { name: '다음 회차 구글 캘린더에 추가' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '구글 캘린더에 추가' })).not.toBeInTheDocument();
   });
 });
 
@@ -237,7 +238,7 @@ describe('서버만 아는 회차 거절', () => {
     setup();
     fireEvent.change(screen.getByLabelText('1회차 제목'), { target: { value: '보충' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 다시 저장해 주세요.');
   });
 });
 
@@ -299,6 +300,71 @@ describe('발표 취소 실패', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('1회차 발표자1 신청을 취소하지 못했습니다.');
     expect(status).not.toHaveTextContent('다른 크루가');
+  });
+});
+
+describe('발표 신청 처리', () => {
+  it('요청하는 동안 누른 칩을 잠근다', async () => {
+    let finish!: () => void;
+    vi.mocked(registerPresenter).mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(null))));
+    setup(false);
+    const chip = screen.getByRole('button', { name: '1회차 발표자1 신청' });
+    fireEvent.click(chip);
+    expect(chip).toBeDisabled();
+    expect(screen.getByRole('button', { name: '2회차 발표자1 신청' })).toBeEnabled();
+    finish();
+    await waitFor(() => expect(screen.getByRole('button', { name: '1회차 발표자1 신청' })).toBeEnabled());
+  });
+
+  it('누른 칸을 다른 크루가 먼저 가져갔으면 밀렸다고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이미 다른 사람이 신청했습니다.', { errorCode: 'PRESENTER_SLOT_TAKEN' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('방금 다른 크루가 1회차 발표자1로 신청했습니다.');
+  });
+
+  it('그사이 회차가 시작했으면 시작해서 바꿀 수 없다고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이미 시작한 회차입니다.', { errorCode: 'MEETING_ALREADY_STARTED' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('이미 시작한 회차라 바꿀 수 없습니다.');
+    expect(status).not.toHaveTextContent('다른 크루가');
+  });
+
+  it('같은 회차 다른 칸에 이미 들어가 있으면 서버 문구를 보인다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이 회차에는 이미 발표자로 들어가 있습니다.', { errorCode: 'PRESENTER_ALREADY_ASSIGNED' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('이 회차에는 이미 발표자로 들어가 있습니다.');
+    expect(status).not.toHaveTextContent('다시 시도');
+  });
+
+  it('그 밖의 실패는 다른 크루 탓으로 돌리지 않고 다시 시도하라고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('신청하지 못했습니다. 다시 시도해 주세요.');
+    expect(status).not.toHaveTextContent('다른 크루가');
+  });
+
+  it('신청 취소 단추는 24px 이상 누를 자리를 둔다', () => {
+    const mine = {
+      ...data,
+      meetings: data.meetings.map((m, i) =>
+        i === 0 ? { ...m, presenter1: { participantId: 1, name: '테스트', active: true } } : m,
+      ),
+    };
+    setup(false, mine);
+    expect(screen.getByRole('button', { name: '1회차 발표자1 신청 취소' })).toHaveAttribute('data-size', 'xs');
   });
 });
 
