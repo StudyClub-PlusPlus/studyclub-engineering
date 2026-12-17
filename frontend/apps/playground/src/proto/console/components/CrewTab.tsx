@@ -72,7 +72,6 @@ export function CrewTab({
   ownerCaptainId,
   onOwnerCaptainChange,
   grouping = true,
-  crewCount,
   recruitment,
   onGoSchedule,
   defaultMeetingCount = 0,
@@ -85,8 +84,6 @@ export function CrewTab({
   recruitment?: RecruitmentTimeZones;
   /** 반 · 역할(네비게이터) · 모임 시간 조율을 쓰는가. 클럽 기수는 반 · 네비게이터 · 모임 시각이 없어 명단만 본다 */
   grouping?: boolean;
-  /** 「참여 크루」 제목 옆 수 — 위 요약 카드 「참석자」와 같은 값. 없으면 명단 줄 수 */
-  crewCount?: number;
   /** 담당 캡틴 계정 id — 스터디당 한 명. */
   ownerCaptainId: string;
   onOwnerCaptainChange: (captainId: string) => void;
@@ -439,7 +436,8 @@ export function CrewTab({
                   <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
                     <span className='type-label-lg'>{classLabel(cls)}</span>
                     {/* 첫 반 = 기본반. 스터디를 만들 때 생기고, 새로 신청한 크루가 여기로 들어온다 */}
-                    {i === 0 && (
+                    {/* 이름이 그대로 「기본반」이면 표시를 겹쳐 달지 않는다 */}
+                    {i === 0 && classLabel(cls) !== '기본반' && (
                       <span data-anno='class:1-5'>
                         <Badge tone='neutral'>기본반</Badge>
                       </span>
@@ -505,7 +503,8 @@ export function CrewTab({
         }
       >
         <p data-anno='class:1-3'>
-          「{deleting ? classLabel(deleting) : ''}」에 연결된 회차도 삭제되며 되돌릴 수 없습니다. 삭제하시겠습니까?
+          이 반을 삭제하시겠습니까? 「{deleting ? classLabel(deleting) : ''}」에 연결된 회차도 삭제되며 되돌릴 수
+          없습니다.
         </p>
       </Modal>
       {grouping && suggestOpen && (
@@ -532,7 +531,7 @@ export function CrewTab({
           <h2 data-anno='attendee:3-1' className='flex items-baseline gap-2 type-title-lg'>
             참여 크루
             {/* 반 제목 옆 개수와 같은 모양 — 숫자만. 필터와 상관없이 전체 인원 */}
-            <span className='tnum type-label-lg text-fg-muted'>{crewCount ?? active.length}</span>
+            <span className='tnum type-label-lg text-fg-muted'>{active.length}</span>
           </h2>
           <TimeZonePicker
             data-anno='attendee:3-3'

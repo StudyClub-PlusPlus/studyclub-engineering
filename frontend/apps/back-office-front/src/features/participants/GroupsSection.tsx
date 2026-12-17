@@ -60,7 +60,7 @@ export function GroupsSection({
           </>
         }
       >
-        <p>「{target?.name}」에 연결된 회차도 삭제되며 되돌릴 수 없습니다. 삭제하시겠습니까?</p>
+        <p>이 반을 삭제하시겠습니까? 「{target?.name}」에 연결된 회차도 삭제되며 되돌릴 수 없습니다.</p>
       </Modal>
       {suggesting && <GroupSuggestDialog studyId={studyId} onClose={() => setSuggesting(false)} />}
       <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -94,7 +94,8 @@ export function GroupsSection({
           ) : (
             <div className='flex items-center gap-3'>
               <span className='font-semibold'>{group.name}</span>
-              {group.isDefault && <Badge>기본반</Badge>}
+              {/* 이름이 그대로 「기본반」이면 표시를 겹쳐 달지 않는다 */}
+              {group.isDefault && group.name.trim() !== '기본반' && <Badge>기본반</Badge>}
               <span className='type-body-sm text-fg-muted'>
                 {
                   data.participants.filter(

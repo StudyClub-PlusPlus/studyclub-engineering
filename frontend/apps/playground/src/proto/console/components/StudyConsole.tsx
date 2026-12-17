@@ -17,7 +17,7 @@ import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
 import { classView, FIRST_CLASS, type ClassView } from '@console/lib/class-view';
 import { classTime, hasSchedule, type StudyClass } from '@console/lib/classes';
-import { CLUB_MONTHS } from '@console/lib/club-seed';
+import { CLUB_MONTHS, clubRoster } from '@console/lib/club-seed';
 import { clubAverageRate, clubOfStudy } from '@console/lib/clubs';
 import { tx } from '@console/lib/l10n';
 import { useStudiesListHref } from '@console/lib/list-return';
@@ -209,8 +209,8 @@ export function StudyConsole({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만
 
   const active = crew;
-  // 위 카드의 「참석자」 — 신청자 탭의 「참여 크루」 수도 이 값을 쓴다
-  const attendeeCount = clubStats ? clubStats.attendees : active.length;
+  // 신청자 탭 명단 — 클럽 기수는 이번 기수 시트에서 참여 중인 멤버라, 위 카드 「참석자」와 같은 수가 된다
+  const roster = useMemo(() => (club ? clubRoster(clubSheet.members, crew) : crew), [club, clubSheet.members, crew]);
   // 위 카드의 출석률 — 모든 반의 분자 · 분모를 합친다(반별 평균을 다시 평균하지 않는다).
   // 출석 탭과 같은 규칙: 휴가 · 킥오프 · 중단 뒤 회차는 뺀다. 프로토는 목 데이터로 셈하고, 실제는 서버 값을 그린다.
   const studyRate = useMemo(() => {
@@ -673,7 +673,7 @@ export function StudyConsole({
         <SummaryStat label='진행 일정' value={study.schedule ? tx(study.schedule) : '미정 · 신청자 조율'} small />
         <SummaryStat
           label='참석자'
-          value={String(attendeeCount)}
+          value={String(clubStats?.attendees ?? active.length)}
           sub={study.recruitment?.capacity ? `정원 ${study.recruitment.capacity}명` : '정원 제한 없음'}
         />
         <SummaryStat label='출석률' value={studyRate === undefined ? '-' : `${studyRate}%`} sub={rules.rateScope} />
@@ -689,7 +689,7 @@ export function StudyConsole({
       <div className='mt-5'>
         {tab === 'crew' && (
           <CrewTab
-            crew={crew}
+            crew={roster}
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
@@ -697,7 +697,6 @@ export function StudyConsole({
             defaultMeetingCount={classes[0] ? (meetings[classes[0].id] ?? []).length : 0}
             onDirtyChange={setCrewDirty}
             grouping={rules.grouping}
-            crewCount={attendeeCount}
             recruitment={recruitmentTimeZones(recruitStudy ?? study)}
             onGoSchedule={() => requestTab('schedule')}
             onRemoveClass={removeClass}

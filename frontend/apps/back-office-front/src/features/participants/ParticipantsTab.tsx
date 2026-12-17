@@ -100,7 +100,8 @@ function ParticipantAssignment({
     setTimePick(null);
   };
   const tz = filters.tz;
-  const group = data.groups.some((g) => String(g.groupId) === filters.group) ? filters.group : 'all';
+  // 클럽에는 반 필터가 없다 — 주소에 남은 ?group= 으로 거르지 않는다
+  const group = !club && data.groups.some((g) => String(g.groupId) === filters.group) ? filters.group : 'all';
   const [selected, setSelected] = useState<number[]>([]);
   const {
     drafts,

@@ -167,10 +167,19 @@ describe('참여자 반 편성', () => {
     const badge = await screen.findByText('기본반');
     expect(badge.closest('.card')).toHaveTextContent('수요일반');
   });
+  it('기본반 이름이 그대로 「기본반」이면 「기본반」 표시를 겹쳐 달지 않는다', async () => {
+    mount();
+    const groups = await screen.findByRole('region', { name: '반 편성' });
+    expect(await within(groups).findAllByText('기본반', { exact: true })).toHaveLength(1);
+  });
 
   it('반 삭제를 취소하면 요청하지 않는다', async () => {
     const fetch = mount();
     await userEvent.click(await screen.findByRole('button', { name: '빈반 삭제' }));
+    // 묻는 말을 먼저, 알아야 할 사실을 뒤에 (POL-0011 §3.3)
+    expect(screen.getByRole('dialog', { name: '반 삭제' })).toHaveTextContent(
+      '이 반을 삭제하시겠습니까? 「빈반」에 연결된 회차도 삭제되며 되돌릴 수 없습니다.',
+    );
     await userEvent.click(screen.getByRole('button', { name: '취소' }));
     expect(fetch.mock.calls.filter(([, init]) => init.method)).toHaveLength(0);
   });
@@ -849,5 +858,18 @@ describe('클럽 기수', () => {
     ).toEqual(['닉네임', '시간대', '디스코드 닉네임']);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
+  });
+
+  it('주소에 반 필터(?group=)가 남아 있어도 거르지 않는다 — 클럽에는 반 필터가 없다', async () => {
+    act(() => memoryUrl.set('group=2'));
+    mount(
+      { ...data, participants: data.participants.map((p, i) => ({ ...p, groupId: i === 0 ? 2 : 1 })) },
+      undefined,
+      undefined,
+      { club: true },
+    );
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('한국크루')).toBeVisible();
+    expect(within(table).getByText('북미캡틴')).toBeVisible();
   });
 });

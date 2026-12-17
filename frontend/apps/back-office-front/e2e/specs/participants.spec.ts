@@ -201,8 +201,8 @@ test('참여자 반 편성: 반 생성·수정·삭제와 일괄 이동을 저�
   const writes = await mockParticipants(context);
   await page.goto('/studies/20?tab=crew');
   await expect(page.getByRole('heading', { name: '반 3' })).toBeVisible();
-  // 반 이름 「기본반」과 그 옆 「기본반」 표시
-  await expect(page.getByRole('region', { name: '반 편성' }).getByText('기본반', { exact: true })).toHaveCount(2);
+  // 이름이 그대로 「기본반」이면 옆 「기본반」 표시는 달지 않는다
+  await expect(page.getByRole('region', { name: '반 편성' }).getByText('기본반', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '기본반 삭제' })).toBeDisabled();
   await expect(page.getByText('박캡틴')).toBeVisible();
 
