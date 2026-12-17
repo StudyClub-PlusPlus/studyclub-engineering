@@ -75,9 +75,13 @@ export function AvailabilitySection({
   function describe(hour: number, day: number): string {
     const cell = cellAt(hour, day);
     const head = `${WEEKDAY_LABELS_KO[WEEKDAY_KEYS[day]!]} ${hour}시 ${zoneSymbol(baseZone)} · ${cell.ids.length}명`;
-    const parts = Object.entries(cell.byZone)
-      .sort((a, b) => b[1] - a[1])
-      .map(([z, n]) => `${zoneSymbol(z)} ${n}`);
+    // 뉴욕 · 토론토처럼 표기가 같은 시간대는 한 번에 센다 — 「ET 3 · ET 2」로 나뉘어 보이지 않게
+    const bySymbol = new Map<string, number>();
+    for (const [z, n] of Object.entries(cell.byZone)) {
+      const symbol = zoneSymbol(z);
+      bySymbol.set(symbol, (bySymbol.get(symbol) ?? 0) + n);
+    }
+    const parts = [...bySymbol].sort((a, b) => b[1] - a[1]).map(([symbol, n]) => `${symbol} ${n}`);
     return parts.length > 1 ? `${head} (${parts.join(' · ')})` : head;
   }
 

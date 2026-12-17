@@ -466,6 +466,7 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await expect(page.getByRole('tab', { name: '정보', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: '신청자' }).click();
   await expect(save).toBeDisabled();
+  await expect(page.getByRole('button', { name: '변경 취소', exact: true })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
   expect(writes).toEqual([]);
 });

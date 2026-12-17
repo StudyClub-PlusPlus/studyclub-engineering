@@ -188,7 +188,7 @@ function ParticipantAssignment({
               </Select>
             )}
             {timePick && (
-              <span className='inline-flex items-center gap-1 rounded-pill border border-brand bg-brand-subtle pl-3 pr-1 type-label-lg text-fg'>
+              <span className='inline-flex h-8 items-center gap-1 rounded-pill border border-brand bg-brand-subtle pl-3 pr-1 type-label-lg text-fg'>
                 {pickLabel(timePick)}에 되는 크루 {rows.length}명
                 <IconButton
                   size='xs'

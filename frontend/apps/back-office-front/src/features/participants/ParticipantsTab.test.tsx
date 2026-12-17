@@ -467,6 +467,16 @@ describe('참여자 반 편성', () => {
     expect(screen.queryByRole('button', { name: /명 저장/ })).not.toBeInTheDocument();
   });
 
+  it('명단을 고치면 반 추가 · 수정 · 삭제가 잠기고 이유를 설명으로 잇는다', async () => {
+    mount();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: '한국크루 반' }), '2');
+    const add = screen.getByRole('button', { name: '반 추가' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('저장하지 않은 변경 있음');
+    for (const edit of screen.getAllByRole('button', { name: / 수정$/ })) expect(edit).toBeDisabled();
+    for (const remove of screen.getAllByRole('button', { name: / 삭제$/ })) expect(remove).toBeDisabled();
+  });
+
   it('반 하나면 반 선택을 숨긴다', async () => {
     mount({ ...data, groups: [data.groups[0]!] });
     await screen.findByRole('heading', { name: '참여 크루 2' });
@@ -690,6 +700,30 @@ describe('참여 가능 시간', () => {
     await mountOpen(withDays);
     expect(screen.getByText('Sydney 기준')).toBeVisible();
     expect(screen.getByRole('grid', { name: '참여 가능 인원 · 시각 × 요일 (Sydney)' })).toBeVisible();
+  });
+
+  it('표기가 같은 시간대(뉴욕 · 토론토)는 칸 설명에서 한 번에 센다', async () => {
+    const [korea, other] = data.participants as [
+      ParticipantsResponse['participants'][number],
+      ParticipantsResponse['participants'][number],
+    ];
+    await mountOpen({
+      ...data,
+      participants: [
+        { ...korea, availableDays: ['sat'] },
+        { ...other, timeZone: 'America/New_York', availableDays: ['sat'] },
+        {
+          ...other,
+          participantId: 44,
+          accountId: 4,
+          nickname: '토론토크루',
+          timeZone: 'America/Toronto',
+          availableDays: ['sat'],
+        },
+      ],
+    });
+    // 토 23시 KST = 북미 동부 토요일 아침 — 주말은 종일이라 셋 다 된다
+    expect(screen.getByRole('button', { name: '토 23시 KST · 3명 (ET 2 · KST 1)' })).toBeVisible();
   });
 
   it('크루 새벽 빼기를 끄면 크루 현지 새벽 칸도 센다', async () => {

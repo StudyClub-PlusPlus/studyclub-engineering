@@ -228,7 +228,9 @@ describe('반 편성안 창', () => {
     const { dialog } = await open();
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
     const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
-    expect(within(confirm).getByText('이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.')).toBeInTheDocument();
+    const question = within(confirm).getByText('이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.');
+    // 반별 목록보다 앞에 온다
+    expect(question.compareDocumentPosition(within(confirm).getByRole('list'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('반 만들기 → 반별 스터디 시간 저장(기본반 포함) → 일괄 배정 순서로 적용하고 일정 탭 링크를 띄운다', async () => {

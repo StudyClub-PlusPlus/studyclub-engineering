@@ -55,4 +55,13 @@ describe('날짜 없는 시간대 표기', () => {
     expect(zoneSymbol('Europe/London')).toBe('London');
     expect(zoneSymbol('America/Argentina/Buenos_Aires')).toBe('Buenos Aires');
   });
+  it('UTC 는 오프셋(GMT+0)이 아니라 UTC, 옛 IANA 이름은 시간대 고르기와 같은 도시 이름', () => {
+    expect(zoneSymbol('UTC')).toBe('UTC');
+    expect(zoneSymbol('Asia/Calcutta')).toBe('Kolkata');
+    expect(zoneSymbol('Europe/Kiev')).toBe('Kyiv');
+  });
+  it('제목의 지역 이름이 표기로 끝나면 괄호로 되풀이하지 않는다', () => {
+    expect(scheduleZoneTitle('Australia/Sydney', 'en')).toBe('Australia · Sydney');
+    expect(scheduleZoneTitle('Australia/Sydney', 'ko')).toBe('오스트레일리아 · 시드니(Sydney)');
+  });
 });

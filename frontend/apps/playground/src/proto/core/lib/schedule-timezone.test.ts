@@ -56,6 +56,9 @@ assert.equal(scheduleZoneTitle(vancouver), '밴쿠버(PCT)');
 assert.equal(zoneSymbol('Australia/Sydney'), 'Sydney');
 assert.equal(zoneSymbol('Europe/London'), 'London');
 assert.equal(zoneSymbol('America/Chicago'), 'CT');
+assert.equal(zoneSymbol('UTC'), 'UTC');
+assert.equal(zoneSymbol('Asia/Calcutta'), 'Kolkata');
+assert.equal(scheduleZoneTitle('Australia/Sydney', 'en'), 'Australia · Sydney');
 
 const october = zonedInstant('2026-10-28', '20:30', seoul);
 const november = zonedInstant('2026-11-04', '20:30', seoul);
