@@ -44,7 +44,7 @@
       "viewport": "desktop",
       "click": [
         "신청자",
-        "일 7~8시 KST · 14명"
+        "일 7~9시 KST · 14명"
       ],
       "scrollTo": "[data-anno~=\"class:3\"]",
       "fullPage": true
@@ -85,6 +85,47 @@
         "신청 결과"
       ],
       "scrollTo": "[data-anno~=\"results:5\"]"
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "classes-many",
+      "title": "반이 셋인 스터디: 기본반 표시, 지울 수 없는 반은 「삭제」 옆에 이유",
+      "path": "/proto/console/studies/20",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ],
+      "scrollTo": "[data-anno~=\"class:1\"]"
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "availability-help",
+      "title": "「가장 많이 되는 시간」 알약은 끝 시각으로 적는다. 「?」 설명의 「17~24시」와 같은 표기",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "참여 가능 시간 설명"
+      ],
+      "scrollTo": "[data-anno~=\"class:3\"]"
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "class-delete-confirm",
+      "title": "크루 없는 반의 「삭제」: 확인 창을 거쳐 지운다",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 추가"
+      ],
+      "fill": {
+        "반 제목": "빈반"
+      },
+      "clickAfter": [
+        "저장",
+        "빈반 삭제"
+      ]
     }
   ]
 }
