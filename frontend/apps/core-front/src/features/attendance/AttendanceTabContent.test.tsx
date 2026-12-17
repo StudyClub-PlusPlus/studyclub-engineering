@@ -248,21 +248,21 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     expect(screen.getByRole('button', { name: '참여 중단' })).toBeDisabled();
   });
 
-  it('캡틴이 네비게이터를 고르면 잠김 문구에 다음 할 일을 붙인다 — 백오피스에서 크루로 바꾼 뒤 중단한다', async () => {
+  it('캡틴이 네비게이터를 고르면 잠김 문구에 다음 할 일을 붙인다 — 백오피스에서 크루로 바꾼 뒤 참여 중단한다', async () => {
     const user = userEvent.setup();
     renderBoard({ captain: true, meetingData: { ...schedule, me: { participantId: 10, canEdit: true } } });
 
     await user.click(screen.getByRole('checkbox', { name: '네비 선택' }));
     expect(
       screen.getByText(
-        '네비게이터는 참여 중단할 수 없습니다. 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.',
+        '네비게이터는 참여 중단할 수 없습니다. 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요.',
       ),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: '캡틴 선택' }));
     expect(
       screen.getByText(
-        '캡틴 · 네비게이터는 참여 중단할 수 없습니다. 네비게이터는 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.',
+        '캡틴 · 네비게이터는 참여 중단할 수 없습니다. 네비게이터는 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요.',
       ),
     ).toBeInTheDocument();
 
@@ -470,15 +470,61 @@ describe('AttendanceTabContent — 고치는 화면', () => {
     expect(screen.queryByRole('button', { name: /저장되지 않음$/ })).not.toBeInTheDocument();
   });
 
-  it('일괄 변경의 기본 회차는 처음 연 때 정한다 — 열어 둔 사이 회차가 시작해도 바뀌지 않는다', async () => {
+  it('일괄 변경의 기본 회차는 첫 사람을 고를 때 다시 정한다 — 고르는 도중에 회차가 시작해도 바뀌지 않는다', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+    const meeting = screen.getByRole('combobox', { name: '바꿀 회차' });
+
+    await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+    expect(meeting).toHaveValue('503');
+
+    // 고르는 도중 4회(오늘 20:00 KST)가 시작했다 — 둘째 사람을 골라도 고르던 회차 그대로
+    vi.setSystemTime(new Date('2026-12-17T12:00:00Z'));
+    await user.click(screen.getByRole('checkbox', { name: '지안 (지안/SWE) 선택' }));
+    expect(meeting).toHaveValue('503');
+
+    // 다 풀고 새로 고르기 시작하면 지금 시각으로 — 오래 열어 둔 탭에서 지난 회차에 일괄로 쓰지 않게
+    await user.click(screen.getByRole('button', { name: '선택 해제' }));
+    await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+    expect(meeting).toHaveValue('504');
+  });
+
+  it('전체 선택으로 고르기 시작해도 기본 회차를 지금 시각으로 다시 정한다', async () => {
     const user = userEvent.setup();
     renderBoard();
 
-    // 4회(오늘 20:00 KST)가 시작한 뒤에 다시 그린다
     vi.setSystemTime(new Date('2026-12-17T12:00:00Z'));
-    await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+    await user.click(screen.getByRole('checkbox', { name: '전체 선택' }));
 
-    expect(screen.getByRole('combobox', { name: '바꿀 회차' })).toHaveValue('503');
+    expect(screen.getByRole('combobox', { name: '바꿀 회차' })).toHaveValue('504');
+  });
+
+  it('회차 응답에 내 참여자 ID 가 없으면(참여하지 않은 캡틴) 닉네임이 같은 크루를 「나」로 보지 않는다', async () => {
+    session.nickname = '건우';
+    try {
+      const user = userEvent.setup();
+      renderBoard({ meetingData: { ...schedule, me: { participantId: null, canEdit: true } } });
+
+      await user.click(screen.getByRole('checkbox', { name: '건우 선택' }));
+      expect(screen.getByRole('button', { name: '참여 중단' })).toBeEnabled();
+      expect(screen.queryByText(/참여 중단할 수 없습니다/)).not.toBeInTheDocument();
+    } finally {
+      session.nickname = null;
+    }
+  });
+
+  it('앞선 저장 실패 문구는 일괄 변경으로 칸을 바꿔도 걷힌다', async () => {
+    repo.saveStudyAttendance.mockRejectedValue(new Error('500'));
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByRole('button', { name: '건우 2회 미체크' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: '지안 (지안/SWE) 선택' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: '바꿀 출석 상태' }), '출석');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

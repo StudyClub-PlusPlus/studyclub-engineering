@@ -10,7 +10,7 @@ import { studyKeys } from '@/features/studies/keys';
 
 // 쿼리 훅은 진짜를 쓰고 API 만 바꾼다 — 받아 둔 data 와 다시 받기 실패(isError)가 함께 있는 상태를 그대로 만든다
 const api = vi.hoisted(() => ({ attendance: vi.fn(), meetings: vi.fn() }));
-const manage = vi.hoisted(() => ({ groupId: 31, ownGroup: true }));
+const manage = vi.hoisted(() => ({ groupId: 31, ownGroup: true, captain: false }));
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('group=999') }));
 vi.mock('@/features/schedule/StudyManageShell', () => ({
@@ -21,6 +21,7 @@ vi.mock('@/features/schedule/StudyManageShell', () => ({
     locale: 'ko',
     canEdit: true,
     ownGroup: manage.ownGroup,
+    captain: manage.captain,
     setDirty: vi.fn(),
   }),
 }));
@@ -92,6 +93,7 @@ describe('스터디 일정 › 출석 탭', () => {
     );
     manage.groupId = 31;
     manage.ownGroup = true;
+    manage.captain = false;
     api.attendance.mockReset().mockResolvedValue(board);
     api.meetings.mockReset().mockResolvedValue(schedule);
   });
@@ -159,5 +161,17 @@ describe('스터디 일정 › 출석 탭', () => {
       'href',
       '/ko/my/joined/7/schedule?group=32',
     );
+  });
+
+  it('캡틴이 보면 껍데기의 캡틴 여부를 격자에 넘긴다 — 네비게이터 잠김 문구에 다음 할 일이 붙는다', async () => {
+    manage.captain = true;
+    api.attendance.mockResolvedValue({
+      ...board,
+      participants: [{ ...board.participants[0]!, participantId: 12, displayName: '가온', participantRole: 'LEADER' }],
+    });
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole('checkbox', { name: '가온 선택' }));
+    expect(screen.getByText(/백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요\.$/)).toBeInTheDocument();
   });
 });

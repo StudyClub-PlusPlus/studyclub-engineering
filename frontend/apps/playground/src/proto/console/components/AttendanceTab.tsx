@@ -408,9 +408,10 @@ export function AttendanceTab({
   // 일괄 적용 회차 — 고르지 않았으면 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 시작 전에 고른다
   // instantOf 가 없으면 회차 일자 + 시작 시각을 이 기기 시간대로 읽는다 — 회차가 있는 표는 모두 instantOf 를 넘긴다
   const startOf = instantOf ?? ((s: StudyMeeting) => new Date(`${s.date}T${startAt}`));
-  // 기준 시각은 연 때 한 번 정한다 — 열어 둔 사이 회차가 시작해도 고르던 회차가 바뀌지 않게
-  const [openedAt] = useState(() => Date.now());
-  const defaultMeeting = latestStartedMeeting(meetings, startOf, openedAt)?.id ?? meetings[0]?.id ?? '';
+  // 기준 시각은 연 때, 그리고 아무도 고르지 않은 상태에서 첫 사람을 고를 때 정한다 — 고르는 도중 회차가 시작해도
+  // 고르던 회차가 바뀌지 않고, 오래 열어 둔 탭에서 새로 고르기 시작하면 지난 회차에 일괄로 쓰지 않는다
+  const [basisAt, setBasisAt] = useState(() => Date.now());
+  const defaultMeeting = latestStartedMeeting(meetings, startOf, basisAt)?.id ?? meetings[0]?.id ?? '';
   const meetingId = bulkMeeting || defaultMeeting;
 
   // 처음 그릴 때(반을 바꿨을 때도) 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 두세 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
@@ -430,6 +431,7 @@ export function AttendanceTab({
   }, [defaultMeeting, classId]);
 
   function pick(id: string) {
+    if (selected.length === 0) setBasisAt(Date.now());
     setPicked((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -439,6 +441,7 @@ export function AttendanceTab({
   }
 
   function pickAll() {
+    if (selected.length === 0) setBasisAt(Date.now());
     setPicked(allPicked ? new Set() : new Set(selectable));
   }
 

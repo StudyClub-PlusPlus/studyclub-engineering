@@ -46,7 +46,7 @@ function withdrawBlockedText(roles: Array<Person['role']>, captain: boolean): st
   ].filter((n): n is string => Boolean(n));
   const reason = `${names.join(' · ')}${names.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
   if (!captain || !roles.includes('navigator')) return reason;
-  return `${reason} ${names.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.`;
+  return `${reason} ${names.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요.`;
 }
 
 const STATUS_RING: Record<MyStatus, string> = {
@@ -243,9 +243,10 @@ export function AttendanceTabContent({
   const sessionUser = getUser();
   const myName = sessionUser?.nickname;
 
-  // 참여자 ID 를 알면 그것만 본다 — 닉네임은 겹칠 수 있어 내 닉네임과 같은 크루를 「나」로 잡는다
+  // 「나」는 회차 응답의 참여자 ID 로만 찾는다 — 닉네임은 겹칠 수 있다. ID 가 비어 오면(참여하지 않은 캡틴) 내 줄은 없다.
+  // 닉네임은 회차 응답이 아예 없을 때만 쓴다
   const isMe = (p: { participantId: number; displayName: string }) =>
-    myParticipantId != null ? p.participantId === myParticipantId : myName ? p.displayName === myName : false;
+    meetingData ? p.participantId === myParticipantId : myName ? p.displayName === myName : false;
 
   const people: Person[] = (attendanceData?.participants ?? [])
     .map((p) => {
@@ -369,10 +370,11 @@ export function AttendanceTabContent({
   };
 
   // 일괄 변경 기본 회차: 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 아직 시작 전에 고른다.
-  // 기준 시각은 연 때 한 번 정한다 — 열어 둔 사이 회차가 시작해도 고르던 회차가 바뀌지 않게
-  const [openedAt] = useState(() => Date.now());
+  // 기준 시각은 연 때, 그리고 아무도 고르지 않은 상태에서 첫 사람을 고를 때 정한다 — 고르는 도중 회차가 시작해도
+  // 고르던 회차가 바뀌지 않고, 오래 열어 둔 탭에서 새로 고르기 시작하면 지난 회차에 일괄로 쓰지 않는다
+  const [basisAt, setBasisAt] = useState(() => Date.now());
   const defaultMeeting =
-    [...meetings].reverse().find((m) => Date.parse(m.scheduledAt) <= openedAt)?.id ?? meetings[0]?.id ?? '';
+    [...meetings].reverse().find((m) => Date.parse(m.scheduledAt) <= basisAt)?.id ?? meetings[0]?.id ?? '';
   const activeMeeting = bulkMeeting || defaultMeeting;
 
   // 처음 그릴 때 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 서너 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
@@ -396,6 +398,7 @@ export function AttendanceTabContent({
   const headOf = (m: Meeting) => (m.kickoff ? '킥오프' : `${m.no}회`);
 
   function pick(id: string) {
+    if (selected.length === 0) setBasisAt(Date.now());
     setPicked((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -660,7 +663,10 @@ export function AttendanceTabContent({
                       hideLabel
                       checked={allPicked}
                       indeterminate={selected.length > 0 && !allPicked}
-                      onChange={() => setPicked(allPicked ? new Set() : new Set(selectable))}
+                      onChange={() => {
+                        if (selected.length === 0) setBasisAt(Date.now());
+                        setPicked(allPicked ? new Set() : new Set(selectable));
+                      }}
                     />
                   )}
                   {/* 열 이름은 따로 감싼다 — 전체 선택 체크박스의 스크린리더 라벨과 한 글자 덩어리가 되지 않게 */}

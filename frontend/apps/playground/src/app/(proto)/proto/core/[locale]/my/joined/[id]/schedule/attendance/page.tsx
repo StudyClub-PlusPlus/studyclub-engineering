@@ -45,7 +45,7 @@ function withdrawBlockedText(blocked: { role?: 'captain' | 'navigator' }[], capt
   );
   const reason = `${roles.join(' · ')}${roles.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
   if (!captain || !navigator) return reason;
-  return `${reason} ${roles.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단해 주세요.`;
+  return `${reason} ${roles.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요.`;
 }
 
 /** 클럽 기수는 이 탭이 없다 — 첫 탭이 곧 출석 판이다 (`schedule/page.tsx`) */
