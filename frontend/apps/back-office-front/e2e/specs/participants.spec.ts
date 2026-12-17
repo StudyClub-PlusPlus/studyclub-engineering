@@ -26,8 +26,8 @@ const study = studyDetailFixture({
   driveUrl: null,
 });
 
-// 표 맨 위 작업 바의 저장 — 고친 게 있으면 「변경 N명 저장」, 없으면 「저장」(#464)
-const SAVE = /^(변경 \d+명 )?저장$/;
+// 표 맨 위 작업 바의 저장 — 고친 것이 있든 없든 「저장」(POL-0008 「표 맨 위 작업 바」)
+const SAVE = /^저장$/;
 
 function participants() {
   return {
@@ -448,7 +448,7 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await page.goto('/studies/20?tab=crew');
   await page.getByRole('checkbox', { name: '김크루 선택' }).check();
   await page.getByRole('combobox', { name: '바꿀 반' }).selectOption('3');
-  const save = page.getByRole('button', { name: '변경 1명 저장' });
+  const save = page.getByRole('button', { name: SAVE });
   await expect(save).toBeEnabled();
 
   const copy = page.getByRole('button', { name: '스터디 복제' });
@@ -465,7 +465,7 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tab', { name: '정보', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: '신청자' }).click();
-  await expect(save).toHaveCount(0);
+  await expect(save).toBeDisabled();
   await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
   expect(writes).toEqual([]);
 });

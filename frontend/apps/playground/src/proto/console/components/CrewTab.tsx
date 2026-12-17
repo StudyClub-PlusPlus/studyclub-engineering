@@ -328,6 +328,8 @@ export function CrewTab({
   const suggestBlocked =
     changed > 0 ? '저장하지 않은 변경 있음' : suggestTargets.length === 0 ? '기본반 크루 없음' : undefined;
   const suggestReasonId = useId();
+  // 저장하지 않은 명단 변경이 있으면 반 추가 · 수정 · 삭제도 잠긴다. 이유는 제목 줄의 같은 글 하나로 잇는다
+  const dirtyReason = changed > 0 ? suggestReasonId : undefined;
   const deleteReasonId = useId();
   const [deleting, setDeleting] = useState<StudyClass | null>(null);
   // 기본반과 사람이 든 반은 지우지 않는다 — 기본반은 신청자가 들어올 곳이고, 사람이 든 반은 출석 기록까지 사라진다
@@ -420,7 +422,8 @@ export function CrewTab({
                 size='sm'
                 variant='secondary'
                 leadingIcon={<Plus size={15} />}
-                disabled={adding}
+                disabled={adding || changed > 0}
+                aria-describedby={dirtyReason}
                 onClick={() => setRenaming({ id: NEW_CLASS, title: '', touched: false })}
               >
                 반 추가
@@ -456,6 +459,8 @@ export function CrewTab({
                         variant='secondary'
                         data-anno='class:1-2'
                         aria-label={`${classLabel(cls)} 수정`}
+                        disabled={changed > 0}
+                        aria-describedby={dirtyReason}
                         onClick={() => setRenaming({ id: cls.id, title: cls.title, touched: false })}
                       >
                         수정
@@ -465,8 +470,12 @@ export function CrewTab({
                         variant='danger'
                         data-anno='class:1-3'
                         aria-label={`${classLabel(cls)} 삭제`}
-                        disabled={deleteBlocked(cls, i) !== undefined}
-                        aria-describedby={deleteBlocked(cls, i) ? `${deleteReasonId}-${cls.id}` : undefined}
+                        disabled={changed > 0 || deleteBlocked(cls, i) !== undefined}
+                        aria-describedby={
+                          [dirtyReason, deleteBlocked(cls, i) && `${deleteReasonId}-${cls.id}`]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
                         onClick={() => setDeleting(cls)}
                       >
                         삭제
@@ -526,7 +535,7 @@ export function CrewTab({
         <AvailabilityBoard people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
       <section id='crew-roster' data-anno='attendee:3' className='scroll-mt-20'>
-        {/* 시간대 필터는 제목 줄 오른쪽 끝 */}
+        {/* 시간대 필터는 제목 줄 오른쪽 끝, 반 필터는 제목 아래 줄. 두 칸 모두 sm(32px) */}
         <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
           <h2 data-anno='attendee:3-1' className='flex items-baseline gap-2 type-title-lg'>
             참여 크루
@@ -538,7 +547,7 @@ export function CrewTab({
             className='w-64'
             label='시간대'
             hideLabel
-            size='md'
+            size='sm'
             value={regionFilter}
             onChange={setRegionFilter}
             options={[
@@ -561,7 +570,7 @@ export function CrewTab({
             {timePick && (
               <span
                 data-anno='class:4'
-                className='inline-flex h-9 items-center gap-1 rounded-pill border border-brand bg-brand-subtle pl-3 pr-1 type-label-lg text-fg'
+                className='inline-flex h-8 items-center gap-1 rounded-pill border border-brand bg-brand-subtle pl-3 pr-1 type-label-lg text-fg'
               >
                 {pickLabel(timePick)}에 되는 크루 {shown.length}명
                 <IconButton
@@ -853,9 +862,9 @@ function FilterSelect({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      // 검색 칸과 같은 높이(h-9). 걸러 낸 축은 브랜드 테두리 · 굵은 글씨로 드러낸다
+      // 걸러 낸 축은 브랜드 테두리 · 굵은 글씨로 드러낸다
       className={cx(
-        'h-9 w-auto shrink-0',
+        'w-auto shrink-0',
         value === 'all' ? 'border-border-strong text-fg-secondary' : 'border-brand font-semibold text-fg',
       )}
     >

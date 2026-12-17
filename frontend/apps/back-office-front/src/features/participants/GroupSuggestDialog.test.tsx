@@ -147,6 +147,19 @@ describe('반 편성안 만들기 버튼', () => {
     expect(button).toHaveAccessibleDescription('저장하지 않은 변경 있음');
   });
 
+  it('저장하지 않은 변경이 있으면 반 추가 · 수정 · 삭제도 잠그고 같은 이유를 설명으로 잇는다', () => {
+    serve(roster);
+    mount(roster, true);
+    for (const name of ['반 추가', '빈반 수정', '빈반 삭제']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription('저장하지 않은 변경 있음');
+    }
+    expect(screen.getByRole('button', { name: '기본반 삭제' })).toHaveAccessibleDescription(
+      '저장하지 않은 변경 있음 기본반은 지울 수 없음',
+    );
+  });
+
   it('지울 수 없는 반은 그 이유를 삭제 버튼 옆 글로 보인다', () => {
     serve(roster);
     mount(roster);
@@ -164,6 +177,15 @@ describe('반 편성안 만들기 버튼', () => {
     const button = screen.getByRole('button', { name: '반 편성안 만들기' });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('기본반 크루 없음');
+  });
+
+  it('끝난 스터디라 기본반 크루가 모두 완료(COMPLETED)면 「기본반 크루 없음」이 아니라 「참여 중인 크루 없음」', () => {
+    const ended = { ...roster, participants: roster.participants.map((p) => ({ ...p, status: 'COMPLETED' as const })) };
+    serve(ended);
+    mount(ended);
+    const button = screen.getByRole('button', { name: '반 편성안 만들기' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('참여 중인 크루 없음');
   });
 });
 
@@ -200,6 +222,13 @@ describe('반 편성안 창', () => {
     expect(within(confirm).getByText(/A반 · 매주 토 10:00 KST · 5명/)).toBeInTheDocument();
     expect(within(confirm).getByText(/기본반에 이미 있는 회차 3개는 옮기지 않습니다/)).toBeInTheDocument();
     expect(within(confirm).getByRole('button', { name: '돌아가기' })).toHaveFocus();
+  });
+
+  it('적용 확인 맨 위에 묻는 말과 회차를 만들지 않는다는 사실을 먼저 적는다', async () => {
+    const { dialog } = await open();
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    expect(within(confirm).getByText('이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.')).toBeInTheDocument();
   });
 
   it('반 만들기 → 반별 스터디 시간 저장(기본반 포함) → 일괄 배정 순서로 적용하고 일정 탭 링크를 띄운다', async () => {

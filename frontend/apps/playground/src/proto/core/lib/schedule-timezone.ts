@@ -26,15 +26,19 @@ export function resolveDisplayZone(profile?: string | null, browser?: string | n
   return isValidZone(profile) ? profile : isValidZone(browser) ? browser : 'Asia/Seoul';
 }
 
-/** 날짜 없는 선택 메뉴·화면 제목에는 ET/PT, 연중 UTC−7인 밴쿠버에는 PCT를 쓴다. */
+/**
+ * 날짜 없는 선택 메뉴·화면 제목에는 ET/PT, 연중 UTC−7인 밴쿠버에는 PCT를 쓴다.
+ * 약칭이 없는 시간대는 「Sydney Time」 · 「United Kingdom Time」 같은 긴 이름 대신 도시 이름(`Sydney` · `London`).
+ * 오프셋은 쓰지 않는다 — 날짜가 없으면 서머타임 중인지 모른다.
+ */
 export function zoneSymbol(zone: string): string {
-  return (
-    CITY[zone]?.symbol ??
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' })
-      .formatToParts(new Date())
-      .find((p) => p.type === 'timeZoneName')?.value ??
-    zone
-  );
+  const symbol = CITY[zone]?.symbol;
+  if (symbol) return symbol;
+  const generic = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'timeZoneName')?.value;
+  if (generic && !/\s/.test(generic)) return generic;
+  return zone.split('/').pop()!.replaceAll('_', ' ');
 }
 
 /** 날짜가 있는 회차에는 그 순간의 약칭을 쓴다. 밴쿠버는 LA와 독립적으로 계산한다. */

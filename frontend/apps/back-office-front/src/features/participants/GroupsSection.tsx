@@ -29,12 +29,18 @@ export function GroupsSection({
   const suggestReasonId = useId();
   const deleteReasonId = useId();
   const defaultGroup = data.groups.find((group) => group.isDefault);
-  // 편성 대상은 기본반에 있고 참여 중(ACTIVE)인 크루다. 잠긴 이유는 버튼 옆에 글로 적는다(마우스를 올려야 보이는 title 에만 두지 않는다)
+  const defaultCrew = data.participants.filter((p) => p.groupId === defaultGroup?.groupId);
+  // 편성 대상은 기본반에 있고 참여 중(ACTIVE)인 크루다. 잠긴 이유는 버튼 옆에 글로 적는다(마우스를 올려야 보이는 title 에만 두지 않는다).
+  // 끝난 스터디는 크루가 모두 완료(COMPLETED)라 서버가 반 이동을 409 로 막는다 — 크루는 있으니 「기본반 크루 없음」이 아니다
   const suggestBlocked = dirty
     ? '저장하지 않은 변경 있음'
-    : !data.participants.some((p) => p.status === 'ACTIVE' && p.groupId === defaultGroup?.groupId)
-      ? '기본반 크루 없음'
+    : !defaultCrew.some((p) => p.status === 'ACTIVE')
+      ? defaultCrew.some((p) => p.status === 'COMPLETED')
+        ? '참여 중인 크루 없음'
+        : '기본반 크루 없음'
       : undefined;
+  // 저장하지 않은 명단 변경이 있으면 반 추가 · 수정 · 삭제도 잠긴다. 이유는 제목 줄의 같은 글 하나로 잇는다
+  const dirtyReason = dirty ? suggestReasonId : undefined;
   return (
     <section aria-label='반 편성' className='space-y-3'>
       <Modal
@@ -82,7 +88,13 @@ export function GroupsSection({
           >
             반 편성안 만들기
           </Button>
-          <Button size='sm' variant='secondary' disabled={busy || editing !== null} onClick={() => setEditing('new')}>
+          <Button
+            size='sm'
+            variant='secondary'
+            disabled={busy || editing !== null}
+            aria-describedby={dirtyReason}
+            onClick={() => setEditing('new')}
+          >
             반 추가
           </Button>
         </div>
@@ -118,6 +130,7 @@ export function GroupsSection({
                   variant='tertiary'
                   disabled={busy || editing !== null}
                   aria-label={`${group.name} 수정`}
+                  aria-describedby={dirtyReason}
                   onClick={() => setEditing(group.groupId)}
                 >
                   수정
@@ -127,7 +140,10 @@ export function GroupsSection({
                   variant='danger'
                   disabled={busy || editing !== null || !group.canDelete}
                   aria-label={`${group.name} 삭제`}
-                  aria-describedby={!group.canDelete ? `${deleteReasonId}-${group.groupId}` : undefined}
+                  aria-describedby={
+                    [dirtyReason, !group.canDelete && `${deleteReasonId}-${group.groupId}`].filter(Boolean).join(' ') ||
+                    undefined
+                  }
                   onClick={() => {
                     deletion.reset();
                     setDeleting(group.groupId);

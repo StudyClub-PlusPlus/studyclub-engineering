@@ -421,7 +421,7 @@
 
 **자동화 상태: 예정.** 추가 전 부분 근거: study-detail--applicants; e2e/specs/participants.spec.ts (배정 저장·이탈·오류 일부)
 
-**현재 코드 확인:** 작업 바 저장 버튼은 고친 게 있으면 「변경 N명 저장」, 없으면 「저장」이다(#464). 응답에는 담당 캡틴 `ownerCaptain` 이 있다(44faf092). participants.spec.ts 는 두 이름을 함께 받고, 목 응답에 `ownerCaptain: null` 을 둔다(2026-11-18).
+**현재 코드 확인:** 작업 바 저장 버튼은 고친 것이 있든 없든 「저장」이다(POL-0008 「표 맨 위 작업 바」). 응답에는 담당 캡틴 `ownerCaptain` 이 있다(44faf092). participants.spec.ts 는 목 응답에 `ownerCaptain: null` 을 둔다(2026-11-18).
 
 | 완료 기준 | PRD 원문 | 연결 시나리오 |
 |---|---|---|

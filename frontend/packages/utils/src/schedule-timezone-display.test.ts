@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from './schedule-timezone-display';
+import { localDateTime, relativeTimeChanges, scheduleZoneTitle, zoneSymbol } from './schedule-timezone-display';
 
 describe('반복 회차의 지역 시각 안내', () => {
   it('반의 시각은 유지하고 조회 지역에서 달라지는 회차만 알린다', () => {
@@ -36,5 +36,23 @@ describe('반복 회차의 지역 시각 안내', () => {
     expect(scheduleZoneTitle('America/Toronto')).toBe('토론토(ET)');
     expect(scheduleZoneTitle('America/Toronto', 'ko', new Date('2027-03-11T02:00:00Z'))).toBe('토론토(EST)');
     expect(relativeTimeChanges([], 'Asia/Seoul', 'America/Toronto')).toEqual([]);
+  });
+});
+
+describe('날짜 없는 시간대 표기', () => {
+  it('한국 · 북미는 KST · ET · PCT · PT, 그 밖에 약칭이 있는 시간대는 약칭', () => {
+    expect(['Asia/Seoul', 'America/Toronto', 'America/Vancouver', 'America/Los_Angeles'].map(zoneSymbol)).toEqual([
+      'KST',
+      'ET',
+      'PCT',
+      'PT',
+    ]);
+    expect(zoneSymbol('America/Chicago')).toBe('CT');
+    expect(zoneSymbol('Pacific/Honolulu')).toBe('HST');
+  });
+  it('약칭이 없는 시간대는 「Sydney Time」 · 「United Kingdom Time」 같은 긴 이름 대신 도시 이름', () => {
+    expect(zoneSymbol('Australia/Sydney')).toBe('Sydney');
+    expect(zoneSymbol('Europe/London')).toBe('London');
+    expect(zoneSymbol('America/Argentina/Buenos_Aires')).toBe('Buenos Aires');
   });
 });

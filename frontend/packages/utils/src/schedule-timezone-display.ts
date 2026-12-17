@@ -11,18 +11,22 @@ const CITY: Record<string, { ko: string; en: string; symbol: string }> = {
   'America/Los_Angeles': { ko: 'LA', en: 'LA', symbol: 'PT' },
 };
 
-/** 날짜 없는 선택 메뉴·화면 제목에는 ET/PT, 연중 UTC−7인 밴쿠버에는 PCT를 쓴다. */
+/**
+ * 날짜 없는 선택 메뉴·화면 제목에는 ET/PT, 연중 UTC−7인 밴쿠버에는 PCT를 쓴다.
+ * 약칭이 없는 시간대는 「Sydney Time」 · 「United Kingdom Time」 같은 긴 이름 대신 도시 이름(`Sydney` · `London`).
+ * 오프셋은 쓰지 않는다 — 날짜가 없으면 서머타임 중인지 모른다.
+ */
 export function zoneSymbol(zone: string): string {
-  return (
-    CITY[zone]?.symbol ??
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      timeZoneName: 'shortGeneric',
-    })
-      .formatToParts(new Date())
-      .find((p) => p.type === 'timeZoneName')?.value ??
-    zone
-  );
+  const symbol = CITY[zone]?.symbol;
+  if (symbol) return symbol;
+  const generic = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    timeZoneName: 'shortGeneric',
+  })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'timeZoneName')?.value;
+  if (generic && !/\s/.test(generic)) return generic;
+  return zone.split('/').pop()!.replaceAll('_', ' ');
 }
 
 export function scheduleZoneTitle(zone: string, locale: Locale = 'ko', at?: Date): string {

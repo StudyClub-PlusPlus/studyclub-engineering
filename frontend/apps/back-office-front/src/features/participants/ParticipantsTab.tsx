@@ -152,11 +152,25 @@ function ParticipantAssignment({
         <AvailabilitySection people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />
       )}
       <section id='crew-roster' aria-label='참여 크루' className='scroll-mt-20 space-y-3'>
-        {/* 반 · 시간대 필터는 제목 줄 오른쪽 끝 (playground 신청자 탭과 같은 자리). 두 칸 모두 sm(32px) 로 높이를 맞춘다 */}
+        {/* 시간대 필터는 제목 줄 오른쪽 끝, 반 필터 · 고른 시각은 제목 아래 줄 (playground 신청자 탭 · PRD 3-3). 두 칸 모두 sm(32px) */}
         <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
           <h2 className='flex items-baseline gap-2 font-semibold'>
             참여 크루 <span className='tnum type-label-lg text-fg-muted'>{data.participantCount}</span>
           </h2>
+          <TimeZonePicker
+            className='w-48'
+            size='sm'
+            label='시간대 필터'
+            hideLabel
+            value={tz}
+            onChange={(next) => setFilters({ tz: next })}
+            options={[
+              { value: 'all', label: '전체 시간대' },
+              ...zones.map((value) => ({ value, label: regionLabel(value, 'ko') })),
+            ]}
+          />
+        </div>
+        {((!club && data.groups.length > 1) || timePick) && (
           <div className='flex flex-wrap items-center gap-2'>
             {!club && data.groups.length > 1 && (
               <Select
@@ -173,18 +187,6 @@ function ParticipantAssignment({
                 ))}
               </Select>
             )}
-            <TimeZonePicker
-              className='w-48'
-              size='sm'
-              label='시간대 필터'
-              hideLabel
-              value={tz}
-              onChange={(next) => setFilters({ tz: next })}
-              options={[
-                { value: 'all', label: '전체 시간대' },
-                ...zones.map((value) => ({ value, label: regionLabel(value, 'ko') })),
-              ]}
-            />
             {timePick && (
               <span className='inline-flex items-center gap-1 rounded-pill border border-brand bg-brand-subtle pl-3 pr-1 type-label-lg text-fg'>
                 {pickLabel(timePick)}에 되는 크루 {rows.length}명
@@ -198,7 +200,7 @@ function ParticipantAssignment({
               </span>
             )}
           </div>
-        </div>
+        )}
         {mutation.error && (
           <p role='alert' className='type-body-sm text-error-600'>
             {mutation.error instanceof ApiError
@@ -280,7 +282,7 @@ function ParticipantAssignment({
                       </Button>
                     )}
                     <Button size='sm' disabled={busy || !dirty} onClick={save}>
-                      {dirty ? `변경 ${Object.keys(drafts).length}명 저장` : '저장'}
+                      저장
                     </Button>
                   </>
                 }

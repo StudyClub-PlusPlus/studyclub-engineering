@@ -452,6 +452,21 @@ describe('참여자 반 편성', () => {
     expect(fetch.mock.calls.filter(([, init]) => !init.method).length).toBeGreaterThan(1);
   });
 
+  it('반 필터는 「참여 크루」 제목 줄이 아니라 그 아래 줄에 둔다 — 시간대 필터만 제목 줄 오른쪽', async () => {
+    mount();
+    const titleRow = (await screen.findByRole('heading', { name: '참여 크루 2' })).parentElement!;
+    expect(within(titleRow).getByLabelText('시간대 필터')).toBeVisible();
+    expect(within(titleRow).queryByRole('combobox', { name: '반 필터' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: '반 필터' })).toBeVisible();
+  });
+
+  it('고친 것이 있어도 작업 바의 저장 버튼 이름은 「저장」이다', async () => {
+    mount();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: '한국크루 반' }), '2');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /명 저장/ })).not.toBeInTheDocument();
+  });
+
   it('반 하나면 반 선택을 숨긴다', async () => {
     mount({ ...data, groups: [data.groups[0]!] });
     await screen.findByRole('heading', { name: '참여 크루 2' });
@@ -668,6 +683,13 @@ describe('참여 가능 시간', () => {
     await mountOpen(withDays);
     expect(screen.getByRole('grid', { name: '참여 가능 인원 · 시각 × 요일 (PCT)' })).toBeVisible();
     expect(screen.queryByRole('tablist', { name: '기준 시간대' })).not.toBeInTheDocument();
+  });
+
+  it('기준 시간대에 약칭이 없으면 도시 이름으로 적는다 — 반 편성안의 반 시간대와 같은 표기', async () => {
+    displayZone.value = 'Australia/Sydney';
+    await mountOpen(withDays);
+    expect(screen.getByText('Sydney 기준')).toBeVisible();
+    expect(screen.getByRole('grid', { name: '참여 가능 인원 · 시각 × 요일 (Sydney)' })).toBeVisible();
   });
 
   it('크루 새벽 빼기를 끄면 크루 현지 새벽 칸도 센다', async () => {

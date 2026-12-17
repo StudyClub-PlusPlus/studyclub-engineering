@@ -890,6 +890,8 @@ export function GroupSuggestDialog({ studyId, onClose }: { studyId: number; onCl
           </div>
         ) : (
           <div className='flex flex-col gap-3'>
+            {/* 묻는 말을 먼저, 알아야 할 사실을 뒤에 (POL-0011 §3.3) — 회차를 만들지 않는다는 것은 적용 전에 안다 */}
+            <p className='type-body-md text-fg'>이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.</p>
             <ul className='flex flex-col gap-1'>
               {groups
                 .filter((g) => membersOf(g.key).length > 0 || (g.unscheduled && g.setsSchedule))

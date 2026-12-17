@@ -721,48 +721,52 @@ export function ClassSuggestDialog({
             )}
           </div>
         ) : (
-          <ul data-anno='suggest:6' className='flex flex-col gap-1'>
-            {draft.groups
-              .filter((cls) => membersOf(cls.key).length > 0 || (cls.unscheduled && cls.setsSchedule))
-              .map((cls) => {
-                const navs = [
-                  ...fixedNavs(cls),
-                  ...picksOf(cls.key)
-                    .filter(Boolean)
-                    .map((id) => byId.get(id)?.name ?? ''),
-                ];
-                const n = membersOf(cls.key).length;
-                return (
-                  <li key={cls.key} className='type-body-sm text-fg'>
-                    {nameOf(cls)} · {slotText(cls)} ·{' '}
-                    {cls.isDefault ? `남는 크루 ${n}명` : cls.existingId ? `새로 ${n}명` : `${n}명`}
-                    {cls.unscheduled && ' · 반별 스터디 시간 저장'}
-                    {navs.length > 0 && ` · 네비게이터 ${navs.join(' · ')}`}
-                  </li>
-                );
-              })}
-            {unplaced.length > 0 && (
-              <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
-            )}
-            {replacedPresets.map(({ cls, preset }) => (
-              <li key={`preset-${cls.key}`} className='type-body-sm text-fg-muted'>
-                {nameOf(cls)}에 정해 둔 요일(매주 {preset.days.map(dayLabel).join(' · ')} {zoneSymbol(preset.zone)})은
-                편성안 시간으로 바뀝니다.
-              </li>
-            ))}
-            {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
-              <li className='type-body-sm text-fg-muted'>
-                {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
-                맞추려면 일정 탭에서 고치세요.
-              </li>
-            )}
-            {timedManual.length > 0 && (
-              <li className='type-body-sm text-fg-muted'>
-                {timedManual.map((cls) => cls.title).join(' · ')}에 이미 회차가 있으면 옮기지 않습니다. 시각을 맞추려면
-                일정 탭에서 고치세요.
-              </li>
-            )}
-          </ul>
+          <div data-anno='suggest:6' className='flex flex-col gap-3'>
+            {/* 묻는 말을 먼저, 알아야 할 사실을 뒤에 (POL-0011 §3.3) — 회차를 만들지 않는다는 것은 적용 전에 안다 */}
+            <p className='type-body-md text-fg'>이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.</p>
+            <ul className='flex flex-col gap-1'>
+              {draft.groups
+                .filter((cls) => membersOf(cls.key).length > 0 || (cls.unscheduled && cls.setsSchedule))
+                .map((cls) => {
+                  const navs = [
+                    ...fixedNavs(cls),
+                    ...picksOf(cls.key)
+                      .filter(Boolean)
+                      .map((id) => byId.get(id)?.name ?? ''),
+                  ];
+                  const n = membersOf(cls.key).length;
+                  return (
+                    <li key={cls.key} className='type-body-sm text-fg'>
+                      {nameOf(cls)} · {slotText(cls)} ·{' '}
+                      {cls.isDefault ? `남는 크루 ${n}명` : cls.existingId ? `새로 ${n}명` : `${n}명`}
+                      {cls.unscheduled && ' · 반별 스터디 시간 저장'}
+                      {navs.length > 0 && ` · 네비게이터 ${navs.join(' · ')}`}
+                    </li>
+                  );
+                })}
+              {unplaced.length > 0 && (
+                <li className='type-body-sm text-fg'>미배정 {unplaced.length}명 (기본반에 남음)</li>
+              )}
+              {replacedPresets.map(({ cls, preset }) => (
+                <li key={`preset-${cls.key}`} className='type-body-sm text-fg-muted'>
+                  {nameOf(cls)}에 정해 둔 요일(매주 {preset.days.map(dayLabel).join(' · ')} {zoneSymbol(preset.zone)})은
+                  편성안 시간으로 바뀝니다.
+                </li>
+              ))}
+              {defaultSlot && (unscheduledDefault?.meetingCount ?? 0) > 0 && (
+                <li className='type-body-sm text-fg-muted'>
+                  {defaultSlot.title}에 이미 있는 회차 {unscheduledDefault?.meetingCount}개는 옮기지 않습니다. 시각을
+                  맞추려면 일정 탭에서 고치세요.
+                </li>
+              )}
+              {timedManual.length > 0 && (
+                <li className='type-body-sm text-fg-muted'>
+                  {timedManual.map((cls) => cls.title).join(' · ')}에 이미 회차가 있으면 옮기지 않습니다. 시각을
+                  맞추려면 일정 탭에서 고치세요.
+                </li>
+              )}
+            </ul>
+          </div>
         )}
       </div>
     </Modal>

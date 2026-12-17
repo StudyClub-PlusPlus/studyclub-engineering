@@ -20,7 +20,13 @@ import {
 import { recruitBadge } from '@core/lib/recruit';
 import { regularScheduleDisplay } from '@core/lib/regular-schedule';
 import { classSource, studySource } from '@core/lib/schedule-source';
-import { resolveDisplayZone, SCHEDULE_ZONES, scheduleZoneTitle, zoneAbbreviation } from '@core/lib/schedule-timezone';
+import {
+  resolveDisplayZone,
+  SCHEDULE_ZONES,
+  scheduleZoneTitle,
+  zoneAbbreviation,
+  zoneSymbol,
+} from '@core/lib/schedule-timezone';
 import { zoneOffset } from '@core/lib/time-zones';
 import { createEventPreviewState, studies } from '@studyclub/mock';
 import assert from 'node:assert/strict';
@@ -46,6 +52,10 @@ assert.equal(SCHEDULE_ZONES.length, 4);
 assert(SCHEDULE_ZONES.some((z) => z.iana === 'America/Vancouver'));
 assert.equal(scheduleZoneTitle(east), '뉴욕(ET)');
 assert.equal(scheduleZoneTitle(vancouver), '밴쿠버(PCT)');
+// 약칭이 없는 시간대는 「Sydney Time」 같은 긴 이름 대신 도시 이름 — 반 편성안의 반 시간대 칸에 다 보이게
+assert.equal(zoneSymbol('Australia/Sydney'), 'Sydney');
+assert.equal(zoneSymbol('Europe/London'), 'London');
+assert.equal(zoneSymbol('America/Chicago'), 'CT');
 
 const october = zonedInstant('2026-10-28', '20:30', seoul);
 const november = zonedInstant('2026-11-04', '20:30', seoul);
