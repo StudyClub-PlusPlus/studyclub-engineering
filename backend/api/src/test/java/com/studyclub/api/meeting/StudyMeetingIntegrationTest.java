@@ -55,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @AutoConfigureTestRestTemplate
 @Import(MeetingChangedCapture.class)
 class StudyMeetingIntegrationTest {
+    private static final Long ACTOR = 9_001L;
 
     private static final Long LEADER_ID = 5101L;
     private static final Long MEMBER_ID = 5102L;
@@ -1235,7 +1236,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 종료일과 같거나 뒤인 회차 추가는 400 MEETING_AFTER_STUDY_END — 여럿 중 하나만 넘어도 하나도 만들지 않는다 (사이트 · 백오피스)")
+            "실패 - 종료일과 같거나 뒤인 회차 추가는 400 MEETING_AFTER_STUDY_END — 여럿 중 하나만 넘어도 하나도 만들지 않는다 (사이트 ·"
+                    + " 백오피스)")
     void cannotAddMeetingsAfterStudyEnd() {
         endStudy(StudyStatus.OPEN, daysFromNowAt(10));
 
@@ -1326,7 +1328,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 회차를 종료일과 같거나 뒤로 옮기면 400 MEETING_AFTER_STUDY_END, 시각은 그대로. 종료일보다 늦게 잡혀 있던 회차도 시각을 두면 제목은 고친다")
+            "실패 - 회차를 종료일과 같거나 뒤로 옮기면 400 MEETING_AFTER_STUDY_END, 시각은 그대로. 종료일보다 늦게 잡혀 있던 회차도 시각을"
+                    + " 두면 제목은 고친다")
     void cannotMoveMeetingAfterStudyEnd() {
         StudyMeeting late =
                 studyMeetingRepo.save(
@@ -1388,7 +1391,8 @@ class StudyMeetingIntegrationTest {
                                                     study.getId(),
                                                     group.getId(),
                                                     futureMeeting.getId(),
-                                                    request))
+                                                    request,
+                                                    ACTOR))
                             .isInstanceOfSatisfying(
                                     BusinessException.class,
                                     e ->
@@ -1402,7 +1406,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 끝난 스터디(ENDED · CLOSED · 종료일이 지났는데 스케줄러 전이라 아직 OPEN)는 남은 회차를 추가 · 수정 · 삭제 · 발표 신청하면 409 STUDY_ENDED")
+            "실패 - 끝난 스터디(ENDED · CLOSED · 종료일이 지났는데 스케줄러 전이라 아직 OPEN)는 남은 회차를 추가 · 수정 · 삭제 · 발표"
+                    + " 신청하면 409 STUDY_ENDED")
     void endedStudyFreezesUpcomingMeetings() {
         Object[][] endings = {
             {StudyStatus.ENDED, Instant.now().minus(1, ChronoUnit.DAYS)},

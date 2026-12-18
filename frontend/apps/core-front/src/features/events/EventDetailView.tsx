@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
 import { zoneName, Badge, Button, ButtonLink, Checkbox, HelpPopover, Input, Modal, Radio, Textarea } from '@studyclub/ui';
@@ -37,12 +37,26 @@ import {
   useSubmitEventRegistration,
 } from '@/features/events/queries';
 import type { ApiEventDetail, ApiEventRegistration } from '@/features/events/repository';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { parseNotificationParam } from '@/features/notifications/notification-param';
+import { useNotificationRefresh } from '@/features/notifications/use-notification-refresh';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@/lib/layout';
 
 function errorCode(e: unknown): string | undefined {
   return e instanceof ApiError ? (e.body as { errorCode?: string } | undefined)?.errorCode : undefined;
+}
+
+function EventNotificationReceipt({ detail }: { detail: ReturnType<typeof useEventDetail> }) {
+  const params = useSearchParams();
+  const id = parseNotificationParam(params.get('notification'));
+  const checking = useNotificationRefresh(id, detail.refetch);
+  if (id === null || checking || detail.fetchStatus !== 'idle' || !detail.isSuccess || detail.isPlaceholderData) {
+    return null;
+  }
+  if (params.get('registration') === '1' && !detail.data.myRegistration) return null;
+  return <NotificationReadReceipt />;
 }
 
 export function EventDetailView({
@@ -55,7 +69,8 @@ export function EventDetailView({
   initial: ApiEventDetail;
 }) {
   const router = useRouter();
-  const { data, refetch, isFetching } = useEventDetail(eventId, initial);
+  const detail = useEventDetail(eventId, initial);
+  const { data, refetch, isFetching } = detail;
   const event = data ?? initial;
   const submit = useSubmitEventRegistration(eventId);
   const cancelMutation = useCancelEventRegistration(eventId);
@@ -246,6 +261,9 @@ export function EventDetailView({
 
   return (
     <div className={`${PAGE} py-8 sm:py-10`}>
+      <Suspense fallback={null}>
+        <EventNotificationReceipt detail={detail} />
+      </Suspense>
       <Link
         href={`/${locale}/events`}
         className='inline-flex items-center gap-1 type-label-lg text-fg-muted hover:text-brand'

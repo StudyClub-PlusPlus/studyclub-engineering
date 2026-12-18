@@ -10,6 +10,7 @@ import type { Locale } from '@studyclub/types';
 import { getUser, type SessionUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
 import { MyEventsSection } from '@/features/events/MyEventsSection';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { ProfileCard } from '@/features/profile/ProfileCard';
 import { PushCard } from '@/features/web-push/PushCard';
 import { PAGE } from '@/lib/layout';
@@ -51,6 +52,8 @@ export default function MyPage() {
     <div className={`${PAGE} pb-16 pt-10`}>
       <h1 className='type-headline-lg'>마이페이지</h1>
 
+      {/* 환영 알림(N23)의 목적지 */}
+      <NotificationReadReceipt />
       <ProfileCard user={user} locale={locale} onUserChange={setUser} />
       <PushCard />
       <MyEventsSection locale={locale} />

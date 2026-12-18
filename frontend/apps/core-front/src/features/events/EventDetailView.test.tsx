@@ -6,7 +6,10 @@ import type { ApiEventDetail } from './repository';
 import { viewerSchedule, eventSchedule } from './schedule.fixture';
 import { track } from '@/lib/analytics';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('./queries', () => ({
   useEventDetail: (_id: number, initial: ApiEventDetail) => ({ data: initial, refetch: vi.fn(), isFetching: false }),

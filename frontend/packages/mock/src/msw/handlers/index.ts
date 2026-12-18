@@ -12,6 +12,7 @@ import { studyMeetingsHandlers } from './meetings';
 import { studyNoticesHandlers } from './notices';
 import { notificationTemplatesHandlers } from './notification-templates';
 import { notificationsHandlers } from './notifications';
+import { meNotificationsHandlers } from './me-notifications';
 import { adminParticipantsHandlers } from './participants';
 import { meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
 import { rolePermissionsHandlers } from './role-permissions';
@@ -32,6 +33,8 @@ export { calendarHandlers } from './calendar';
 export { adminParticipantsHandlers } from './participants';
 export { notificationTemplatesHandlers, mockNotificationTemplates } from './notification-templates';
 export { notificationsHandlers, resetMockNotifications } from './notifications';
+export { meNotificationsHandlers } from './me-notifications';
+export { resetMockMeNotifications } from '../data/me-notifications';
 export { studyNoticesHandlers, resetMockNotices } from './notices';
 export { meetingRetroHandlers, meetingRetroMeHandlers } from './retros';
 
@@ -58,6 +61,7 @@ export const mockHandlerGroups: MockHandlerGroup[] = [
   adminParticipantsHandlers,
   notificationTemplatesHandlers,
   notificationsHandlers,
+  meNotificationsHandlers,
   adminStatsHandlers,
   adminEventsHandlers,
 ];

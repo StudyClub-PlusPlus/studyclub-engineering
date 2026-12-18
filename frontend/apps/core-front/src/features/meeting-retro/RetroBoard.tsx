@@ -19,26 +19,34 @@ import {
 } from '@/features/meeting-retro/model';
 import { useMeetingRetros, useRetroStatus, useRetroViewer, useToggleRetroLike } from '@/features/meeting-retro/queries';
 import type { ApiRetroList, ApiRetroViewer } from '@/features/meeting-retro/types';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { useStudyMeetings } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
 import { track } from '@/lib/analytics';
 
 export function RetroBoard({ meetingId }: { meetingId?: number }) {
-  const { study, groupId, locale } = useManage();
+  const { study, groupId, locale, notificationId, checkingAccess } = useManage();
+  const fromNotification = Boolean(notificationId);
   const router = useRouter();
   const zone = useDisplayTimeZone();
   const studyId = Number(study.id);
   const statusQuery = useRetroStatus(studyId, groupId);
   const meetingsQuery = useStudyMeetings(studyId, groupId);
   const ended = endedRetroMeetings(statusQuery.data, meetingsQuery.data?.meetings);
-  const current = ended.find((m) => m.meetingId === meetingId) ?? ended.at(-1);
+  const current = ended.find((m) => m.meetingId === meetingId) ?? (fromNotification ? undefined : ended.at(-1));
   const listQuery = useMeetingRetros(studyId, current?.meetingId);
   const viewerQuery = useRetroViewer(studyId, current?.meetingId);
   const myParticipantId = meetingsQuery.data?.me.participantId ?? null;
 
-  if (statusQuery.isPending || meetingsQuery.isPending) {
+  const checkingDestination =
+    fromNotification && (checkingAccess || statusQuery.isFetching || meetingsQuery.isFetching || listQuery.isFetching);
+  if (statusQuery.isPending || meetingsQuery.isPending || checkingDestination) {
     return <p className='py-16 text-center type-body-sm text-fg-muted'>불러오는 중…</p>;
+  }
+  if (fromNotification && (statusQuery.isError || meetingsQuery.isError || !current || listQuery.isError)) {
+    return <NotificationUnavailable kind='study' locale={locale} />;
   }
   if (statusQuery.isError || meetingsQuery.isError) {
     return (
@@ -62,6 +70,7 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
 
   return (
     <div className='flex flex-col gap-4'>
+      {fromNotification && listQuery.isSuccess && <NotificationReadReceipt />}
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div role='radiogroup' aria-label='회차' className='flex flex-wrap gap-1.5'>
           {ended.map((m) => (

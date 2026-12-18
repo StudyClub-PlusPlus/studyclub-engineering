@@ -8,6 +8,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.studyclub.common.error.BusinessException;
@@ -45,6 +46,7 @@ class AttendanceUpsertServiceTest {
     @Mock StudyParticipantRepository studyParticipantRepository;
     @Mock StudyMeetingRepository studyMeetingRepository;
     @Mock StudyAttendanceRepository attendanceRepository;
+    @Mock org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks AttendanceUpsertService service;
 
@@ -239,6 +241,8 @@ class AttendanceUpsertServiceTest {
         verify(attendanceRepository)
                 .upsertStatus(
                         any(), any(), any(), any(), eq(AttendanceStatus.EXCUSED.name()), any());
+        verify(attendanceRepository, never()).findForUpdateByMeetingsAndAccounts(any(), any());
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
