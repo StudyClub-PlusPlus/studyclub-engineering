@@ -34,6 +34,10 @@ export function EventRow({
   // 연도만 아는 행사는 월·일을 지어내지 않는다 — 박스에 연도만
   const { mon, day, year, time } =
     event.datePrecision === 'year' ? { mon: '', day: parts.year, year: '', time: '' } : parts;
+  const typeLabel = m(`event_type.${event.type}`, locale);
+  const locationLabel = event.location ? t(event.location, locale) : '';
+  const showLocation = Boolean(locationLabel) && locationLabel.trim().toLowerCase() !== typeLabel.trim().toLowerCase();
+  const isPast = event.datePrecision !== 'year' && /^\d{4}-\d{2}-\d{2}/.test(event.date) && event.date.slice(0, 10) < new Date().toISOString().slice(0, 10);
   return (
     <Link
       href={`/${locale}/events/${event.id}`}
@@ -62,12 +66,17 @@ export function EventRow({
             className='rounded-full px-2 py-0.5 font-semibold'
             style={{ color: 'var(--color-brand)', background: 'var(--color-brand-subtle)' }}
           >
-            {m(`event_type.${event.type}`, locale)}
+            {typeLabel}
           </span>
+          {isPast && (
+            <span className='rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-fg-muted'>
+              {m('status.closed', locale)}
+            </span>
+          )}
           {time && <span>{time}</span>}
-          {event.location && (
+          {showLocation && (
             <span className='flex items-center gap-0.5'>
-              <MapPin size={11} /> {t(event.location, locale)}
+              <MapPin size={11} /> {locationLabel}
             </span>
           )}
         </div>
