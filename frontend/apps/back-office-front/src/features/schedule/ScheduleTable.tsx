@@ -247,7 +247,7 @@ export function ScheduleTable({
         </h2>
         {!readOnly && regular.length > 0 && (
           // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다. 강조는 작업 바 「저장」 하나라 보조 버튼이다.
-          // 정규 회차가 없으면 빈 칸 안에 채운 버튼 하나만 둔다 (사용자 사이트 일정 표와 같다)
+          // 정규 회차가 없으면 빈 칸 안에 채운 버튼 하나만 둔다 — 서버가 붙여 준 킥오프만 있어도 그렇다
           <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
             회차 추가
           </Button>

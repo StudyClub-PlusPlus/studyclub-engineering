@@ -772,8 +772,11 @@ export function StudyConsole({
               <ClassScheduleDialog
                 open={ruleOpen}
                 cls={view.cls}
+                // 끝난 스터디는 옮기기를 서버가 409 로 막으므로 묻지 않는다
                 upcomingCount={
-                  view.meetings.filter((m) => !isKickoff(m) && view.source.startOf(m).getTime() > Date.now()).length
+                  ended
+                    ? 0
+                    : view.meetings.filter((m) => !isKickoff(m) && view.source.startOf(m).getTime() > Date.now()).length
                 }
                 onClose={() => setRuleOpen(false)}
                 onSave={(rule, moveUpcoming) => {

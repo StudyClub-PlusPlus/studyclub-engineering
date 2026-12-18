@@ -488,7 +488,7 @@ export function ScheduleManager({
                   const v = valueOf(m);
                   const errors = errorsOf(m);
                   const changed = changedIds.includes(m.id);
-                  // 킥오프는 표에서 고치지 않는다. 캡틴이 「킥오프 정하기」로만 (사용자 사이트에서는 아무도)
+                  // 킥오프는 표에서 고치지 않는다. 캡틴이 백오피스 정보 탭의 킥오프 칸으로만 (사용자 사이트에서는 아무도)
                   const editable = canEdit && !past && !kickoff;
                   const wall = incompleteWalls[m.id] ?? shownWall(v);
                   const rowInstant = new Date(v.scheduledAt);

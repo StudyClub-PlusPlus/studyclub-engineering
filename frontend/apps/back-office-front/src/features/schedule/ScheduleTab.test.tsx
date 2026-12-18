@@ -400,6 +400,29 @@ describe('일정 탭', () => {
     expect(screen.getByRole('button', { name: '스터디 시간 수정' })).toBeVisible();
   });
 
+  it('끝난 스터디는 시작 전 회차가 있어도 옮길지 묻지 않고 스터디 시간만 저장한다 — 서버가 옮기기를 409 로 막는다', async () => {
+    server = fakeServer({
+      participants,
+      meetings: [{ id: 3, groupId: 1, type: 'REGULAR', scheduledAt: '2099-01-15T11:30:00.000Z', title: null }],
+      startTime: { 1: '20:30' },
+      daysOfWeek: { 1: ['wed'] },
+    });
+    vi.stubGlobal('fetch', vi.fn(server.fetch));
+    mount(vi.fn(), { ...detail, phase: 'CLOSED' });
+
+    await userEvent.click(await screen.findByRole('button', { name: '스터디 시간 수정' }));
+    await setTime('스터디 시간', '21:00', within(screen.getByRole('dialog')));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '저장' }));
+
+    expect(screen.queryByText('회차도 옮길까요?')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(server.calls.filter((c) => c.method === 'PATCH').at(-1)?.body).toMatchObject({
+        startTime: '21:00',
+        moveUpcomingMeetings: false,
+      }),
+    );
+  });
+
   it('회차를 못 읽으면 서버 문구와 「다시 시도」가 보이고, 누르면 다시 읽는다', async () => {
     let fail = true;
     const base = server.fetch;
@@ -408,7 +431,7 @@ describe('일정 탭', () => {
       vi.fn((input: string | URL | Request, init?: RequestInit) =>
         fail && String(input).includes('/meetings')
           ? Promise.resolve(
-              new Response(JSON.stringify({ code: 'INTERNAL', message: '회차를 불러오지 못했습니다.' }), {
+              new Response(JSON.stringify({ code: 'INTERNAL', message: '서버 점검 중입니다.' }), {
                 status: 500,
               }),
             )
@@ -417,7 +440,7 @@ describe('일정 탭', () => {
     );
     mount();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('회차를 불러오지 못했습니다.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버 점검 중입니다.');
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await screen.findByText('아직 이 반의 스터디 시간이 없습니다.')).toBeVisible();

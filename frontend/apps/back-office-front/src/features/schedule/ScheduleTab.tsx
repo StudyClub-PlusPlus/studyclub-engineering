@@ -198,8 +198,9 @@ export function ScheduleTab({
       {timeOpen && (
         <GroupTimeDialog
           group={group}
-          // 킥오프는 다른 반과 함께 쓰는 스터디의 회차라 반 시각을 따라 옮기지 않는다 — 서버도 이 반의 회차만 옮긴다
-          upcomingCount={meetings.filter((m) => !isKickoff(m) && !m.started).length}
+          // 킥오프는 다른 반과 함께 쓰는 스터디의 회차라 반 시각을 따라 옮기지 않는다 — 서버도 이 반의 회차만 옮긴다.
+          // 끝난 스터디는 옮기기를 서버가 409 로 막고 반 시간까지 되돌리므로 묻지 않는다
+          upcomingCount={ended ? 0 : meetings.filter((m) => !isKickoff(m) && !m.started).length}
           onClose={() => setTimeOpen(false)}
           onSave={(time, moveUpcomingMeetings) => {
             setTimeOpen(false);
