@@ -134,7 +134,7 @@ GET /api/studies/{studyId}/meetings/{meetingId}/retros?groupId={groupId}
 - **익명**: 회고 항목에 작성자(`author`) · 작성 시각(`writtenAt`)을 싣지 않는다 — 작성 시각도 작성 현황과 맞춰 보면 누가 썼는지 드러난다
 - 순서: 쓴 순서(작성 시각 오름차순). 화면은 문항마다 👍 많은 순으로 다시 세운다
 - 👍 를 누른 사람은 내려주지 않는다 — 수만
-- `targets` · `written` · `missing` 은 그 반의 LEADER 와 ADMIN 에게만 채운다. 크루에게는 `targets: null` · `written: []` · `missing: []` — 작성 현황(「n명 중 m명 작성」 · 쓴 사람 · 안 쓴 사람)을 크루에게 보이지 않는다
+- `targets` · `written` · `missing` 은 그 반의 LEADER 와 ADMIN 에게만 채운다. 크루에게는 `targets: null` · `written: []` · `missing: []` — 작성 현황(작성 수 · 쓴 사람 · 안 쓴 사람)을 크루에게 보이지 않는다
 - `written` 은 쓸 사람 중 회고를 쓴 사람, `missing` 은 안 쓴 사람. 둘 다 **명부 순서**다 — 쓴 순서로 주면 `retros` 순서와 맞춰 누가 무엇을 썼는지 드러난다. 어느 회고(`retroId`)를 썼는지는 싣지 않는다
 - 내가 썼는지 · 내가 누른 👍 는 `GET /api/me/studies/{studyId}/meetings/{meetingId}/retros` 로 확인한다
 - 끝나지 않은 회차는 `409 RETRO_NOT_OPEN`
@@ -158,7 +158,7 @@ GET /api/me/studies/{studyId}/retros/status?studyGroupId={groupId}
 - `studyGroupId` 생략 시 내 반 자동 감지 — 명부에 없는 캡틴처럼 반 명부가 없는 경우 필수
 - `meetings` 순서: `scheduledAt` 오름차순
 - 킥오프 회차: `meetingEndAt` · `retroDeadline` · `retroOpen` · `retroMine` 모두 `null`
-- `meetingEndAt`: 미팅 종료 — 「판정」의 미팅 종료와 같은 값(실제 종료 시각, 없으면 회차 시작 + 진행 시간 120분). 작성 페이지의 「미팅 종료」 표시에 쓴다
+- `meetingEndAt`: 미팅 종료 — 「판정」의 미팅 종료와 같은 값(실제 종료 시각, 없으면 회차 시작 + 진행 시간 120분). 끝난 회차를 가르는 데 쓴다
 - 끝나지 않은 정규 회차(scheduledAt이 미래): `retroDeadline`은 계산된 기한값(null 아님), `retroOpen: false`, `retroMine: false` (참여자) 또는 `null` (명부에 없는 캡틴)
 - `retroOpen`: 미팅 종료 ≤ 지금 < 기한 (`true`) · 그 외 `false`
 - `retroMine`: 내가 이 회차 회고를 작성했는지. 반 명부에 없는 사람(명부에 없는 캡틴)은 `null`

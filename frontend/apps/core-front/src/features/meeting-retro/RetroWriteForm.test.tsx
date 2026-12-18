@@ -90,11 +90,11 @@ describe('RetroWriteForm', () => {
     expect(screen.queryByRole('button', { name: '회고 제출' })).toBeNull();
   });
 
-  it('회차 정보에 서버가 준 미팅 종료 시각을 프로필 시간대로 보인다', async () => {
+  it('제목 아래 한 줄에 회차 날짜와 마감을 프로필 시간대로 보인다', async () => {
     mocks.status.mockResolvedValue(status(false));
     renderForm();
 
-    expect(await screen.findByText('미팅 종료 11.24 22:00 KST')).toBeTruthy();
+    expect(await screen.findByText('11.24 (화) · 마감 12.01 20:00 KST')).toBeTruthy();
   });
 
   it('처음 제출하면 상태가 「씀」으로 바뀌어도 완료 토스트를 띄우고 회고 탭으로 간다', async () => {

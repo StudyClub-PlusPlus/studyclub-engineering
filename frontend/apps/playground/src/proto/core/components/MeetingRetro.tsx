@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { meetingWindow } from '@core/lib/attendance';
 import { type ScheduleRole } from '@core/lib/meetings';
 import {
   RETRO_MAX,
@@ -136,43 +135,26 @@ export function RetroBoard({
           ))}
         </div>
         <div data-anno='retro:2-3' className='flex flex-wrap items-center gap-3'>
-          {/* 쓴 사람 수는 네비게이터 · 캡틴만 — 크루에게는 남이 썼는지 보이지 않는다 */}
-          {lead && (
-            <span data-anno='retro:2-4' className='tnum type-body-sm text-fg-secondary'>
-              {current.targets}명 중 <b className='text-fg'>{current.written}명</b> 작성
-            </span>
-          )}
           <span className='tnum type-body-sm text-fg-muted'>
             {current.open ? `${deadline}까지` : `${deadline} 마감`}
           </span>
-          {writer &&
-            (!current.open ? (
-              <Button data-anno='retro:2-5' size='sm' disabled>
-                회고 마감
-              </Button>
-            ) : (
-              <ButtonLink
-                data-anno='retro:2-5'
-                size='sm'
-                variant={current.mine ? 'secondary' : 'primary'}
-                linkAs={Link}
-                href={retroHref(locale, study.study_id, current.meeting.id, true)}
-              >
-                {current.mine ? '내 회고 수정' : '회고 작성'}
-              </ButtonLink>
-            ))}
+          {canWrite && (
+            <ButtonLink
+              data-anno='retro:2-5'
+              size='sm'
+              variant={current.mine ? 'secondary' : 'primary'}
+              linkAs={Link}
+              href={retroHref(locale, study.study_id, current.meeting.id, true)}
+            >
+              {current.mine ? '내 회고 수정' : '회고 작성'}
+            </ButtonLink>
+          )}
         </div>
       </div>
 
       <div className={cx(lead && 'grid gap-4 lg:grid-cols-[13rem_1fr]')}>
         {lead && <WritingStatus retros={retros} missing={missing} />}
         <div className='flex min-w-0 flex-col gap-4'>
-          {/* 크루에게는 누가 안 썼는지(이름)를 보이지 않는다 — 내가 안 썼을 때만 쓰자고 권한다. 이름 목록은 네비게이터 · 캡틴의 작성 현황에만. */}
-          {canWrite && !current.mine && (
-            <p data-anno='retro:4' className='rounded-card bg-info-bg px-5 py-3 type-body-sm text-info-fg'>
-              아직 회고를 작성하지 않았어요! 회고를 작성해 생각을 나누어 보아요.
-            </p>
-          )}
           {retros.length === 0 ? (
             <p className='rounded-card border border-dashed border-border py-12 text-center type-body-sm text-fg-muted'>
               아직 이 회차에 남긴 회고가 없어요.
@@ -256,7 +238,7 @@ function WritingStatus({ retros, missing }: { retros: Retro[]; missing: { id: st
       className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
       aria-label='작성 현황'
     >
-      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 머리의 m/n 으로 보이니, 누가 썼는지는 열어서 본다 */}
       <summary
         tabIndex={0}
         className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'
@@ -358,7 +340,6 @@ export function RetroWriteForm({
     );
   }
 
-  const end = meetingWindow(study, status.meeting).end;
   const submit = () => {
     const errs = validateRetro(answers);
     setErrors(errs);
@@ -377,23 +358,9 @@ export function RetroWriteForm({
       <h2 className='type-headline-md'>
         {status.label} 회고 {editing ? '수정' : '작성'}
       </h2>
-      <p className='mt-1 type-body-sm text-fg-secondary'>오늘 미팅에서 좋았던 점, 개선할 점, 소감을 남겨 주세요.</p>
-
-      <div
-        data-anno='retro:7'
-        className='mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface-raised px-5 py-4'
-      >
-        <div>
-          <p className='type-label-lg text-fg'>
-            {status.label} · {retroMeetingDate(study, status.meeting, zone)}
-            {status.meeting.title ? ` · ${status.meeting.title}` : ''}
-          </p>
-          <p className='mt-0.5 type-body-sm text-fg-muted'>
-            {shortDateTime(status.deadline.toISOString(), zone, true)}까지 쓰고 고칠 수 있어요
-          </p>
-        </div>
-        <Badge tone='ended'>미팅 종료 {shortDateTime(end.toISOString(), zone, true)}</Badge>
-      </div>
+      <p data-anno='retro:7' className='tnum mt-1 type-body-sm text-fg-muted'>
+        {retroMeetingDate(study, status.meeting, zone).slice(5).replace('-', '.')} · 마감 {shortDateTime(status.deadline.toISOString(), zone, true)}
+      </p>
 
       <form
         data-anno='retro:8'
