@@ -73,16 +73,18 @@ export function GroupTimeDialog({
         footer={
           <>
             <Button variant='secondary' onClick={() => onSave(asking, false)}>
-              반 정보만 바꾸기
+              스터디 시간만 바꾸기
             </Button>
             <Button onClick={() => onSave(asking, true)}>옮기기</Button>
           </>
         }
       >
         <p className='py-2 type-body-sm text-fg'>
-          아직 시작 안 한 회차 {upcomingCount}개도 새 시각으로 옮길까요?
+          아직 시작 안 한 회차가 {upcomingCount}개 있습니다.
           <br />
-          <span className='text-fg-muted'>날짜는 그대로 두고 시각만 바뀝니다. 이미 시작한 회차는 그대로입니다.</span>
+          <span className='text-fg-muted'>
+            옮기면 날짜는 그대로 두고 시각만 바뀝니다. 이미 시작한 회차는 그대로입니다.
+          </span>
         </p>
       </Modal>
     );
@@ -151,16 +153,9 @@ export function GroupTimeDialog({
           </p>
         )}
 
-        <p id='group-time-msg' role='status' className='type-label-sm'>
-          {touched && !valid ? (
-            <span className='font-semibold text-error-600'>요일을 하나 이상 골라 주세요.</span>
-          ) : (
-            <span className='text-fg-muted'>
-              {editing ? '시각이나 시간대를 바꾸면 아직 시작 안 한 회차도 옮길지 묻습니다' : '스터디 시간만 정합니다'}.
-              <br />
-              회차는 일정 표의 「회차 추가」로 만듭니다.
-            </span>
-          )}
+        {/* 늘 펼친 안내는 두지 않는다 — 회차를 옮길지는 바꿀 때 묻는다(옮기기 확인) */}
+        <p id='group-time-msg' role='status' className='type-label-sm font-semibold text-error-600'>
+          {touched && !valid && '요일을 하나 이상 고르세요.'}
         </p>
       </div>
     </Modal>

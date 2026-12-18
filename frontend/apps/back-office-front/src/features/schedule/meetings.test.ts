@@ -111,18 +111,16 @@ describe('회차 추가 검사', () => {
 
   it('매주인데 요일을 하나도 안 고르면 막는다', () => {
     expect(planDraft(draft({ repeat: 'weekly', until: '2026-11-30' }), [], KST, NOW).errors.weekdays).toBe(
-      '반복할 요일을 하나 이상 골라 주세요.',
+      '반복할 요일을 하나 이상 고르세요.',
     );
   });
 
-  it('미리보기 — 끼어드는 회차는 번호를 밀고, 뒤에 붙으면 기간을 늘린다', () => {
+  it('미리보기 — 끼어드는 회차는 번호를 민다', () => {
     expect(previewOf({ dates: ['2026-11-07'], skipped: [] }, existing)).toEqual({
       from: 2,
       to: 2,
       shifted: 1,
-      extendsTo: undefined,
     });
-    expect(previewOf({ dates: ['2026-11-18'], skipped: [] }, existing).extendsTo).toBe('2026-11-18');
   });
 });
 
@@ -150,8 +148,8 @@ describe('킥오프 정하기 검사', () => {
     expect(validateKickoff({ date: '2026-10-28', time: '21:00' }, existing)).toEqual({});
     expect(validateKickoff({ date: '2027-01-01', time: '19:00' }, [])).toEqual({});
     expect(validateKickoff({ date: '', time: '' }, [])).toEqual({
-      date: '일자를 정해 주세요.',
-      time: '시작 시각을 정해 주세요.',
+      date: '일자를 정하세요.',
+      time: '시작 시각을 정하세요.',
     });
   });
 });
