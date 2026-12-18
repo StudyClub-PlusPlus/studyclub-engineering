@@ -1,0 +1,22 @@
+{
+  "shots": [
+    {
+      "story": "study-detail",
+      "name": "detail-header",
+      "title": "스터디 상세 — 시작 전 · 모집 중: 「비공개 전환」 · 「모집 즉시 마감」을 같은 모양으로 한 줄에",
+      "path": "/proto/console/studies/1"
+    },
+    {
+      "story": "study-detail",
+      "name": "detail-club",
+      "title": "스터디 상세 — 클럽: 「다음 달 기수 만들기」 · 「추가 모집 열기」, 일정 탭 없음",
+      "path": "/proto/console/studies/11"
+    },
+    {
+      "story": "study-detail",
+      "name": "detail-ended",
+      "title": "스터디 상세 — 종료: 「스터디 복제」",
+      "path": "/proto/console/studies/24"
+    }
+  ]
+}

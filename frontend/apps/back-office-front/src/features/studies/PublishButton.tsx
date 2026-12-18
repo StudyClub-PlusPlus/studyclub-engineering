@@ -31,7 +31,7 @@ export function PublishButton({ detail }: { detail: ApiStudyDetail }) {
     <div className='flex flex-col items-end gap-1'>
       <Button
         size='sm'
-        variant={draft ? 'primary' : 'tertiary'}
+        variant={draft ? 'primary' : 'secondary'}
         aria-disabled={blocked || undefined}
         aria-describedby={reason ? reasonId : undefined}
         onClick={() => {
