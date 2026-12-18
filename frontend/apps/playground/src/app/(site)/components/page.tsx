@@ -898,7 +898,7 @@ export default function ComponentsCatalog() {
 
         <Case
           title='TableCard'
-          note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다.'
+          note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다. stickyFirstColumn 이면 가로로 밀어도 첫 칸이 왼쪽에 남는다.'
         >
           <div className='grid gap-4'>
             <div className='max-w-sm'>
@@ -919,6 +919,26 @@ export default function ComponentsCatalog() {
                     <td>네비게이터</td>
                     <td>한국 · 서울</td>
                     <td>제이미/BE/서울</td>
+                  </tr>
+                </tbody>
+              </TableCard>
+            </div>
+            <div className='max-w-sm'>
+              <TableCard stickyFirstColumn tableClassName='min-w-[36rem]'>
+                <thead>
+                  <tr>
+                    <th>디스코드 별명</th>
+                    <th>이메일</th>
+                    <th>시간대</th>
+                    <th>지원 사유</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className='font-semibold'>제이미/BE/서울</td>
+                    <td>jamie@example.com</td>
+                    <td>한국 · 서울</td>
+                    <td>논문을 같이 읽고 싶습니다.</td>
                   </tr>
                 </tbody>
               </TableCard>
