@@ -529,9 +529,12 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
                     {t(study.title, locale)}
                   </span>
                 )}
-                <span data-anno='meeting:1' className='shrink-0'>
-                  <Badge tone={role === 'crew' ? 'member' : role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
-                </span>
+                {/* 크루는 표시하지 않는다 — 대부분 모든 카드가 크루라 정보가 없다 */}
+                {role !== 'crew' && (
+                  <span data-anno='meeting:1' className='shrink-0'>
+                    <Badge tone={role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
+                  </span>
+                )}
               </div>
               <p data-anno='4-5' className='mt-0.5 type-body-sm text-fg-muted'>
                 {club ? cohortSpan(clubMonth) : durationOf(study, locale, wallTz)}

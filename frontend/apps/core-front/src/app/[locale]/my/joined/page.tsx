@@ -358,9 +358,12 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
                 ) : (
                   <span className='min-w-0 truncate type-body-md text-fg'>{t(study.title, locale)}</span>
                 )}
-                <span className='shrink-0'>
-                  <Badge tone={role === 'crew' ? 'member' : role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
-                </span>
+                {/* 크루는 표시하지 않는다 — 대부분 모든 카드가 크루라 정보가 없다 */}
+                {role !== 'crew' && (
+                  <span className='shrink-0'>
+                    <Badge tone={role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
+                  </span>
+                )}
               </div>
               <p className='mt-0.5 type-body-sm text-fg-muted'>
                 {club ? (cohortSpan(study) ?? '기간 미정') : durationOf(study, locale, wallTz)}

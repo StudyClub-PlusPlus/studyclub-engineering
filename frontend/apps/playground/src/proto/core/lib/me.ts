@@ -262,7 +262,7 @@ export function seedDemoData() {
       accepted('python-pandas-ml-coding', '2026-08-20'),
       // 클럽 — 진행 중인 얼리버드 기수. 끝까지 남으면 다음 기수로 이어진다 (POL-0012)
       accepted('early-bird-g3', '2026-08-25'),
-      // 참여 종료 — 완주 / 참여 중단(배지는 "참여 종료")
+      // 참여 종료 — 완주 / 참여 중단(배지는 "중단")
       accepted('leetcode150-2026', '2026-02-03'),
       accepted('sql-for-data-analysis', '2025-11-12'),
       accepted('system-design-interview-ongoing', '2026-07-15'),

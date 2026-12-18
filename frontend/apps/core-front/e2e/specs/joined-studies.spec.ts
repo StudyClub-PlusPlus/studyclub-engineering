@@ -177,7 +177,7 @@ test.describe('내 스터디 (crew-joined-studies) — 기본 화면 및 인터�
 
     // 완주 점수판("완주를 축하합니다!") 노출 확인
     await expect(page.getByText(/완주를 축하합니다!/).first()).toBeVisible();
-    // 참여 종료 탭은 완주 카드를 모두 참여 중단(「종료」 배지) 카드보다 먼저 둔다
+    // 참여 종료 탭은 완주 카드를 모두 참여 중단(「중단」 배지) 카드보다 먼저 둔다
     const endedCards = page.getByRole('listitem').filter({ hasText: /완주|종료/ });
     const kinds: string[] = [];
     for (let i = 0; i < (await endedCards.count()); i++) {
