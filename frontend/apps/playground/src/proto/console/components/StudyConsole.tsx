@@ -487,14 +487,14 @@ export function StudyConsole({
             )}
           </div>
         </div>
-        {/* 오른쪽은 동작만 — 공개가 맨 위다 */}
-        <div className='flex shrink-0 flex-col items-end gap-2'>
+        {/* 오른쪽은 동작만 — 한 줄에 모은다. 공개가 맨 앞이다 */}
+        <div className='flex shrink-0 flex-wrap items-start justify-end gap-2'>
           {/* 토글이 아니라 단추인 이유는 design-system.md §9 Switch */}
           {(draft || lifecycleState(study) === 'OPEN') && (
             <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
               <Button
                 size='sm'
-                variant={draft ? 'primary' : 'tertiary'}
+                variant={draft ? 'primary' : 'secondary'}
                 aria-disabled={publishBlocked ? true : undefined}
                 aria-describedby={publishBlocked ? reasonId : undefined}
                 onClick={() => {
@@ -510,7 +510,7 @@ export function StudyConsole({
               )}
             </div>
           )}
-          <div className='flex items-center gap-2'>
+          <>
             {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
             {reusable && (
               <Button
@@ -542,7 +542,7 @@ export function StudyConsole({
                 {open ? '모집 즉시 마감' : '추가 모집 열기'}
               </Button>
             )}
-          </div>
+          </>
           <Modal
             open={recruitDialog === 'close'}
             onClose={() => setRecruitDialog(null)}

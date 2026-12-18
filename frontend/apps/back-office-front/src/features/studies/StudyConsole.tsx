@@ -245,30 +245,33 @@ export function StudyConsole({
             <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
           </p>
         </div>
-        {/* 오른쪽은 동작만 — 공개가 맨 위다. 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 */}
+        {/* 오른쪽은 동작만 — 한 줄에 모으고 공개가 맨 앞이다. 되돌릴 수 없는 운영 종료는 그 아래 따로 둔다.
+            휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 */}
         <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
-          <PublishButton detail={detail} />
-          {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-          {canCopy && (
-            <CopyStudyButton
-              detail={detail}
-              guard={(open) => {
-                if (savingParticipants || savingForm) return;
-                const openCopy = () => {
-                  if (dirty || dirtyParticipants) setTab('info');
-                  if (dirtyEditor) setEditorVersion((version) => version + 1);
-                  open();
-                };
-                if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
-                else if (dirtyEditor) {
-                  pendingLeave.current = openCopy;
-                  setLeaving(true);
-                } else guard(openCopy);
-              }}
-            />
-          )}
-          <NextCohortButton detail={detail} onGoAttendance={() => guard(() => setTab('attendance'))} />
-          <RecruitmentControl detail={detail} />
+          <div className='flex flex-wrap items-start justify-end gap-2'>
+            <PublishButton detail={detail} />
+            {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+            {canCopy && (
+              <CopyStudyButton
+                detail={detail}
+                guard={(open) => {
+                  if (savingParticipants || savingForm) return;
+                  const openCopy = () => {
+                    if (dirty || dirtyParticipants) setTab('info');
+                    if (dirtyEditor) setEditorVersion((version) => version + 1);
+                    open();
+                  };
+                  if (dirtyParticipants) setPendingParticipantAction(() => openCopy);
+                  else if (dirtyEditor) {
+                    pendingLeave.current = openCopy;
+                    setLeaving(true);
+                  } else guard(openCopy);
+                }}
+              />
+            )}
+            <NextCohortButton detail={detail} onGoAttendance={() => guard(() => setTab('attendance'))} />
+            <RecruitmentControl detail={detail} />
+          </div>
           <CloseStudyButton detail={detail} />
         </div>
       </header>
