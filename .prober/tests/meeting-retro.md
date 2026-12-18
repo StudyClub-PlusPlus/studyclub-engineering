@@ -1,6 +1,6 @@
 # 스터디 미팅 회고: 사용자 사이트 회고 탭 · 작성
 
-대상: `core-front` 내 스터디룸 › 스터디 일정 「회고」 탭(`/my/joined/{id}/schedule/retro`) · 회고 작성(`…/retro/write`). 스테이지의 테스트 계정만 사용한다.
+대상: `core-front` 내 스터디 › 스터디 일정 「회고」 탭(`/my/joined/{id}/schedule/retro`) · 회고 작성(`…/retro/write`). 스테이지의 테스트 계정만 사용한다.
 PRD: [ST-039](../../01-planning/stories/crew-write-meeting-retro/PRD.md) · [ST-040](../../01-planning/stories/navigator-view-meeting-retros/PRD.md). API: [meeting-retro](../../specs/meeting-retro/spec.md).
 
 준비: 한 반에 크루 둘(A · B) · 네비게이터 · 담당 캡틴(반 명부에 없는 경우와 명부에 있는 경우 각각). 정규 회차 셋 — 기한이 지난 회차, 미팅이 끝나 기한 전인 회차, 아직 시작 전인 회차.

@@ -142,7 +142,7 @@ function weekRangeLabel(days: WeekDay[]): string {
   return `${ymd.slice(0, 4)}년 ${Number(ymd.slice(5, 7))}월`;
 }
 
-/** 내 스터디룸에서 들어가는 스터디 일정. 주소 값은 study_id(STUDY.ID). 클럽도 같은 껍데기에 탭만 다르다 */
+/** 내 스터디에서 들어가는 스터디 일정. 주소 값은 study_id(STUDY.ID). 클럽도 같은 껍데기에 탭만 다르다 */
 function schedulePath(locale: Locale, study: Study): string {
   return `/proto/core/${locale}/my/joined/${study.study_id}/schedule`;
 }
@@ -244,7 +244,7 @@ function WeekStrip({
 }
 
 /**
- * 내 스터디룸 — 참여 목록.
+ * 내 스터디 — 참여 목록.
  *
  * 기본 탭은 참여중. 크루가 여기 오는 이유는 지금 어디 들어가는지 확인하는 것이다.
  * 이번 주 회차는 주간 줄에서 보고, 카드나 주간 칸을 누르면 그 스터디의 스터디 일정으로 간다.
@@ -347,7 +347,7 @@ function MyJoinedContent() {
       <ScreenSpecRegistrar spec={SPEC} />
       <ScreenSpecRegistrar spec={MEETING_SPEC} />
       <header className='flex items-center justify-between gap-3'>
-        <h1 data-anno='1' className='type-headline-lg'>내 스터디룸</h1>
+        <h1 data-anno='1' className='type-headline-lg'>내 스터디</h1>
         <StudyFeedbackButton locale={locale} />
       </header>
 
@@ -447,20 +447,20 @@ function studyScore(book: MyAttendanceBook): Score {
 function MissionClear({ score }: { score: Score }) {
   const { attended, total, bars, unit } = score;
   return (
-    <div data-anno='4-4' className='mt-3 rounded-card border border-warning-400 bg-bg px-3 py-2.5 shadow-xs'>
-      <p className='flex items-center gap-1.5 type-label-lg text-warning-700'>
+    <div data-anno='4-4' className='mt-3 rounded-card border border-complete-line bg-bg px-3 py-2.5 shadow-xs'>
+      <p className='flex items-center gap-1.5 type-label-lg text-complete-fg'>
         <Award size={15} strokeWidth={2.5} aria-hidden='true' />
         완주를 축하합니다!
       </p>
       <p className='mt-1 flex items-baseline gap-1'>
-        <span className='tnum type-headline-md text-warning-700'>{attended}</span>
+        <span className='tnum type-headline-md text-complete-fg'>{attended}</span>
         <span className='type-title-md text-fg-muted'>/</span>
         <span className='tnum type-title-md text-fg-muted'>{total}</span>
         <span className='ml-1 type-label-lg text-fg-muted'>{unit}</span>
       </p>
       <ol className='mt-2.5 flex gap-1' aria-hidden='true'>
         {bars.map((filled, i) => (
-          <li key={i} className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-warning-400' : 'bg-surface-3')} />
+          <li key={i} className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-complete-line' : 'bg-surface-3')} />
         ))}
       </ol>
     </div>
@@ -493,10 +493,10 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
         className={cx(
           'relative flex gap-4 overflow-hidden',
           linked && 'transition-colors hover:border-border-strong hover:bg-surface-1',
-          completed && 'border-warning-400 bg-warning-50 shadow-sm',
+          completed && 'border-complete-line bg-complete-bg shadow-sm',
         )}
       >
-        {completed && <span className='absolute inset-y-0 left-0 w-1 bg-warning-400' aria-hidden='true' />}
+        {completed && <span className='absolute inset-y-0 left-0 w-1 bg-complete-line' aria-hidden='true' />}
         <span
           data-anno='4-1'
           className='relative grid h-12 w-12 shrink-0 place-items-center rounded-card text-white'
@@ -505,7 +505,7 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
         >
           <Icon size={20} strokeWidth={1.75} />
           {completed && (
-            <span className='absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-warning-400 text-fg shadow-sm'>
+            <span className='absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-complete-line text-fg shadow-sm'>
               <Award size={12} strokeWidth={2.5} />
             </span>
           )}
@@ -540,7 +540,7 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
             <span className='flex shrink-0 items-center gap-0.5'>
               <span data-anno='4-3' className='ml-1'>
                 {completed ? (
-                  <span className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-warning-100 px-2 py-0.5 type-label-sm text-warning-700'>
+                  <span className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-complete-bg px-2 py-0.5 type-label-sm text-complete-fg'>
                     <Award size={12} strokeWidth={2.5} aria-hidden='true' />
                     완주
                   </span>

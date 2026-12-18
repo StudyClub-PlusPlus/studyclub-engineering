@@ -164,7 +164,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           href={`/proto/core/${locale}/my/joined`}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary hover:text-fg'
         >
-          <ArrowLeft size={15} /> 내 스터디룸
+          <ArrowLeft size={15} /> 내 스터디
         </Link>
 
         <header data-anno='manage:1' className='mt-3 flex items-center justify-between gap-3'>

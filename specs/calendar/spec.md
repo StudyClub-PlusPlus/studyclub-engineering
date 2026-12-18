@@ -1,4 +1,4 @@
-# 구글 캘린더 연동 API Spec: 내 스터디룸의 분반 일정을 Google 캘린더 ‘StudyClub’ 에 자동 반영한다
+# 구글 캘린더 연동 API Spec: 내 스터디의 분반 일정을 Google 캘린더 ‘StudyClub’ 에 자동 반영한다
 
 > ERD: [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_GROUP](../../docs/erd/STUDY_GROUP.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md). 새 테이블 `CALENDAR_CONNECTION` · `CALENDAR_EVENT_LINK` 는 아래 [데이터 모델](#데이터-모델-제안)에서 제안하고, ERD 문서는 구현 PR 에서 만든다
 > 생성일: 2026-11-29
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | A | 참가 확정 행사 한 건을 「구글 캘린더에 추가」 | 브라우저가 Google 일정 작성 링크(`action=TEMPLATE`)를 새 탭으로 연다. 저장은 사람이 Google 에서 한다. 서버·계정 연결 없음 | 새 API 없음. 쓰는 응답 필드와 판정 문제만 [행사 한 건 저장](#행사-한-건-저장-a-새-api-없음)에 적는다 |
 | B | 스터디 일정표의 「다음 회차 Google 캘린더에 추가」 | 같은 일정 작성 링크. core-front 에 이미 있다 (`features/schedule/google-calendar.ts`) | 변경 없음. PRD 개발 범위 표도 「없음」 |
-| **C** | **내 스터디룸 「구글 캘린더 연동」** | **Google OAuth 로 사용자 계정에 전용 보조 캘린더 ‘StudyClub’ 을 만들고, 내 분반 회차를 서버가 등록·갱신한다** | **이 스펙의 본문** |
+| **C** | **내 스터디 「구글 캘린더 연동」** | **Google OAuth 로 사용자 계정에 전용 보조 캘린더 ‘StudyClub’ 을 만들고, 내 분반 회차를 서버가 등록·갱신한다** | **이 스펙의 본문** |
 
 ## 엔드포인트 목록
 
