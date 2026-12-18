@@ -89,7 +89,7 @@ const LEAVE_COPY: Record<DirtyTab, string> = {
   form: '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.',
   crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장해 주세요.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다. 나가기 전에 저장해 주세요.',
-  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
+  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장하세요.',
 };
 
 type AttendanceBook = Record<string, Record<string, AttendanceStatus>>;

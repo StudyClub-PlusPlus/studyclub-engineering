@@ -89,8 +89,10 @@ export function useSaveAttendance(studyId: number, groupId: number) {
   return useMutation({
     mutationFn: (body: Omit<AttendanceSavePayload, 'studyGroupId'>) =>
       attendanceRepository.save(studyId, { studyGroupId: groupId, ...body }),
-    // 출석만이면 그 반(출석 · 회차)과 위 카드의 출석률만. 참여 중단 · 취소는 참여 명단 · 다른 탭 숫자도 바꿔 스터디 아래를 모두 다시 읽는다
-    onSettled: (_data, _error, body) =>
+    // 출석만이면 그 반(출석 · 회차)과 위 카드의 출석률만. 참여 중단 · 취소는 참여 명단 · 다른 탭 숫자도 바꿔 스터디 아래를 모두 다시 읽는다.
+    // 성공했을 때만 — 저장은 전부 아니면 전무라 실패하면 서버 값이 그대로다. 실패 뒤 다시 읽으면 그 사이 다른 곳(디스코드 출석 등)에서
+    // 바뀐 값으로 출석부가 새로 열려 고친 칸이 사라진다
+    onSuccess: (_data, body) =>
       body.withdrawals.length > 0 || (body.undoWithdrawals?.length ?? 0) > 0
         ? client.invalidateQueries({ queryKey: studyKeys.detail(studyId) })
         : Promise.all([
