@@ -300,14 +300,15 @@ export function StudyConsole({
                 <span id={publishReasonId}>{publishReason}</span>
               </div>
               {tab !== 'form' && (
-                <button
-                  type='button'
+                <Button
+                  size='sm'
+                  variant='tertiary'
+                  trailingIcon={<ArrowRight size={13} />}
                   onClick={() => guard(() => setTab('form'))}
-                  className='inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-control bg-brand/10 px-2.5 font-semibold text-brand transition-colors hover:bg-brand/15'
+                  className='!h-7 shrink-0 !bg-brand/10 !px-2.5 !text-brand hover:!bg-brand/15'
                 >
                   신청 폼 작성하기
-                  <ArrowRight size={13} aria-hidden='true' />
-                </button>
+                </Button>
               )}
             </div>
           )}
