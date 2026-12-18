@@ -532,16 +532,16 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
           />
         </span>
         <HelpPopover label='스터디 관리 도움말'>
-          <p className='font-semibold text-fg'>종료 vs 운영 종료</p>
-          <p className='mt-1'>
+          <span className='block font-semibold text-fg'>종료 vs 운영 종료</span>
+          <span className='mt-1 block'>
             <strong>종료</strong>: 스터디 활동 기간이 끝난 상태입니다.
-          </p>
-          <p className='mt-1'>
+          </span>
+          <span className='mt-1 block'>
             <strong>운영 종료</strong>: 디스코드 채널 삭제 등 운영 마무리까지 끝난 상태입니다.
-          </p>
-          <p className='mt-2 border-t border-border pt-2'>
+          </span>
+          <span className='mt-2 block border-t border-border pt-2'>
             {`모집·시작 날짜는 헤더 시간대 기준입니다 (${zoneLabel(zone, 'ko')})`}
-          </p>
+          </span>
         </HelpPopover>
         <span className='ml-auto shrink-0 pl-2 type-label-sm text-fg-muted'>{rows.length}개</span>
       </div>

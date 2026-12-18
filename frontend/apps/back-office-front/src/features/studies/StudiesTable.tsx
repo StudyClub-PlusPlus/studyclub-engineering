@@ -462,16 +462,16 @@ export function StudiesTable({ list }: { list: StudyListData }) {
         />
         <FilterSelect value={form} onChange={(v) => setFilters({ form: v, page: '1' })} options={FORM_OPTIONS} />
         <HelpPopover label='스터디 관리 도움말'>
-          <p className='font-semibold text-fg'>종료 vs 운영 종료</p>
-          <p className='mt-1'>
+          <span className='block font-semibold text-fg'>종료 vs 운영 종료</span>
+          <span className='mt-1 block'>
             <strong>종료</strong>: 스터디 활동 기간이 끝난 상태입니다.
-          </p>
-          <p className='mt-1'>
+          </span>
+          <span className='mt-1 block'>
             <strong>운영 종료</strong>: 디스코드 채널 삭제 등 운영 마무리까지 끝난 상태입니다.
-          </p>
-          <p className='mt-2 border-t border-border pt-2'>
+          </span>
+          <span className='mt-2 block border-t border-border pt-2'>
             {`모집·시작 날짜는 헤더 시간대 기준입니다 (${zoneLabel(displayTz, 'ko')})`}
-          </p>
+          </span>
         </HelpPopover>
         <span className='ml-auto shrink-0 whitespace-nowrap type-label-sm text-fg-muted'>{total}개</span>
       </div>
