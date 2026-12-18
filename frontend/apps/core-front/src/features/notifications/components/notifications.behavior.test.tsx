@@ -413,6 +413,44 @@ const n24 = rawItem({
 });
 
 describe('헤더 패널 — 리뷰 반영', () => {
+  it.each(['목록', '읽음 저장'])('%s 응답이 먼저 와도 공지 팝업을 유지하고 읽은 상태를 되돌리지 않는다', async (first) => {
+    const notice = rawItem({ id: 5, type: 'STUDY_NOTICE', payload: { noticeId: 77 }, action: NOTICE_ACTION });
+    const readAt = '2026-12-05T10:00:00Z';
+    const fetch = stubApi((url) => {
+      if (url.pathname.endsWith('/unread-count')) return COUNT(1);
+      if (url.pathname.endsWith('/5/content')) return { status: 200, body: noticeContent() };
+      if (url.pathname.endsWith('/5/read')) return { status: 200, body: { notificationId: 5, readAt, unreadCount: 0 } };
+      if (url.pathname.endsWith('/api/me/notifications')) return { status: 200, body: page([notice]) };
+    });
+    const releaseList = delayResponse(fetch, '/notifications?');
+    const releaseRead = delayResponse(fetch, '/5/read');
+    const { client } = renderWithClient(<NotificationBell locale='ko' />);
+    const trigger = await screen.findByRole('button', { name: '알림, 안 읽은 알림 1개' });
+    const recent = notificationKeys.recent(7);
+    client.setQueryData(recent, page([notice]));
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('button', { name: /새로운 공지가 도착했어요/ }));
+    await screen.findByText(/읽을 논문/);
+    await waitFor(() => expect(client.isMutating()).toBe(1));
+    expect(client.isFetching({ queryKey: recent })).toBe(1);
+
+    if (first === '목록') {
+      await act(async () => releaseList());
+      await waitFor(() => expect(client.isFetching({ queryKey: recent })).toBe(0));
+      await act(async () => releaseRead());
+    } else {
+      await act(async () => releaseRead());
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      await act(async () => releaseList());
+    }
+    await waitFor(() => {
+      expect(client.isFetching() + client.isMutating()).toBe(0);
+      expect(client.getQueryData(recent)).toMatchObject({ items: [{ id: 5, readAt }] });
+      expect(screen.queryAllByTestId('notification-badge')).toHaveLength(0);
+    });
+    expect(screen.getByRole('dialog')).toHaveTextContent(/읽을 논문/);
+  });
+
   it('원문 알림을 누르면 패널을 먼저 닫고 팝업만 연다 — Escape 는 팝업만 닫는다', async () => {
     const notice = rawItem({ id: 5, type: 'STUDY_NOTICE', payload: { noticeId: 77 }, action: NOTICE_ACTION });
     stubApi((url) => {
@@ -544,6 +582,34 @@ describe('내 알림함 — 리뷰 반영', () => {
     const link = await screen.findByRole('link', { name: /담당 스터디에 새 신청이 도착했어요/ });
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('href')).toMatch(/\/studies\/9\?tab=crew&notification=31$/);
+  });
+
+  it.each([
+    ['목록', '목록'],
+    ['목록', '개수'],
+    ['개수', '목록'],
+    ['개수', '개수'],
+  ])('첫 조회에서 %s만 이전 캡틴 권한이고 %s 응답이 늦으면 운영 알림과 필터를 남기지 않는다', async (stale, delayed) => {
+    let sentStale = false;
+    const fetch = stubApi((url) => {
+      const kind = url.pathname.endsWith('/unread-count') ? '개수' : '목록';
+      const captain = !sentStale && kind === stale;
+      if (captain) sentStale = true;
+      if (kind === '개수') return captain ? COUNT(2, captainCategories) : COUNT(1);
+      return { status: 200, body: captain ? page([n24, rawItem()], { availableCategories: captainCategories }) : page([rawItem()]) };
+    });
+    const release = delayResponse(fetch, delayed === '목록' ? '/notifications?' : '/unread-count');
+    const { client } = renderWithClient(<><NotificationBell locale='ko' /><NotificationInbox /></>);
+    await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(client.isFetching()).toBe(1));
+    await act(async () => release());
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+      expect(screen.getByText(/3회차 일정/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /담당 스터디에 새 신청/ })).toBeNull();
+      expect(screen.queryByRole('option', { name: '스터디 운영' })).toBeNull();
+      expect(screen.getByRole('button', { name: '알림, 안 읽은 알림 1개' })).toBeInTheDocument();
+    });
   });
 
   it('「전체 종류」를 보던 캡틴의 권한이 풀리면 운영 필터와 기존 운영 알림이 모두 사라진다', async () => {

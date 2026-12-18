@@ -44,15 +44,21 @@ function resetStaleLists(qc: QueryClient, accountId: number, available: Notifica
   }
 }
 
-// 개수 조회가 실패하거나 목록만 갱신돼도 새 권한이 반영되어야 한다.
+// 동시에 시작한 목록·개수 응답의 도착 순서만으로는 어느 쪽 권한이 최신인지 알 수 없다.
+// 운영 권한이 없는 응답은 즉시 적용하고, 다시 운영 권한을 넓히는 응답만 한 번 더 확인한다.
+function needsScopeCheck(current: UnreadCount | undefined, incoming: UnreadCount) {
+  return current && !current.availableCategories.includes('MANAGEMENT') && incoming.availableCategories.includes('MANAGEMENT');
+}
+
 async function fetchPage(qc: QueryClient, accountId: number, options: NotificationQuery, signal: AbortSignal) {
   const key = notificationKeys.unreadCount(accountId);
-  const before = qc.getQueryData<UnreadCount>(key);
-  const page = await getNotifications(options, signal);
-  const count = qc.getQueryData<UnreadCount>(key);
-  // 요청 중에 이미 새 권한이 도착했다면 늦게 온 이전 목록이 되돌리지 않게 한다.
-  const scopeChanged = count && before && !sameCategories(before.availableCategories, count.availableCategories);
-  if (!signal.aborted && !scopeChanged) {
+  const before = qc.getQueryState(key)?.dataUpdateCount;
+  let page = await getNotifications(options, signal);
+  const current = qc.getQueryState<UnreadCount>(key);
+  if (!signal.aborted && before !== current?.dataUpdateCount && needsScopeCheck(current?.data, page)) {
+    page = await getNotifications(options, signal);
+  }
+  if (!signal.aborted) {
     const { availableCategories, unreadCount, canMarkAllRead } = page;
     qc.setQueryData<UnreadCount>(key, { availableCategories, unreadCount, canMarkAllRead });
   }
@@ -69,15 +75,13 @@ export function useUnreadNotificationCount(accountId: number | null) {
     queryKey: notificationKeys.unreadCount(accountId ?? 0),
     queryFn: async ({ signal }) => {
       const key = notificationKeys.unreadCount(accountId!);
-      const before = qc.getQueryData<UnreadCount>(key);
+      const before = qc.getQueryState(key)?.dataUpdateCount;
       const count = await getUnreadNotificationCount(signal);
-      const current = qc.getQueryData<UnreadCount>(key);
-      // 늦게 끝난 별도 개수 조회가 그 사이 목록·읽음 응답으로 갱신한 개수를 덮지 않게 한다.
-      if (!current || current === before) return count;
-      // 기존 범위를 유지한 목록 뒤에 권한 변경 응답이 올 수도 있다.
-      if (before && sameCategories(before.availableCategories, current.availableCategories) &&
-          !sameCategories(current.availableCategories, count.availableCategories)) return count;
-      return current;
+      const current = qc.getQueryState<UnreadCount>(key);
+      if (signal.aborted || !current?.data || before === current.dataUpdateCount) return count;
+      if (needsScopeCheck(current.data, count)) return getUnreadNotificationCount(signal);
+      // 같은 권한이면 도중에 목록이나 읽음 응답이 갱신한 수를 유지한다.
+      return sameCategories(current.data.availableCategories, count.availableCategories) ? current.data : count;
     },
     enabled: accountId !== null,
     refetchOnWindowFocus: true,
@@ -148,6 +152,12 @@ function applyRead(
   readAt: string,
   unreadCount: number,
 ) {
+  // 저장 전에 시작한 목록 응답이 읽음 시각과 배지를 되돌리지 않도록 한다.
+  // 원문 요청은 유지하고, 아직 표시할 데이터가 없는 첫 조회만 다시 시작한다.
+  for (const queryKey of [notificationKeys.recent(accountId), notificationKeys.inboxes(accountId)]) {
+    void qc.cancelQueries({ queryKey, fetchStatus: 'fetching' });
+    void qc.refetchQueries({ queryKey, type: 'active', predicate: (q) => q.state.status === 'pending' });
+  }
   qc.setQueryData<UnreadCount>(notificationKeys.unreadCount(accountId), (prev) =>
     prev ? { ...prev, unreadCount, canMarkAllRead: unreadCount > 0 } : prev,
   );

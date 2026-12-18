@@ -122,6 +122,15 @@ describe('회차 수 · 킥오프 분기', () => {
     expect(notificationMessage(of('MEETINGS_ADDED', { count: 3, meetings: [regular(4)] }), 'en')).toBe('3 new sessions were added.');
   });
 
+  it('공통 킥오프 등록·변경의 영문 안내는 플레이그라운드와 같다', () => {
+    expect(notificationMessage(of('MEETINGS_ADDED', { count: 1, meetings: [kickoff] }), 'en')).toBe(
+      'The kickoff was scheduled. Check the schedule.',
+    );
+    expect(notificationMessage(of('MEETINGS_RESCHEDULED', { count: 1, meetings: [kickoff] }), 'en')).toBe(
+      'The kickoff schedule changed. Check the new date and time.',
+    );
+  });
+
   it('변경 · 취소', () => {
     expect(notificationMessage(of('MEETINGS_RESCHEDULED', { count: 1, meetings: [kickoff] }), 'ko')).toBe(
       '킥오프 일정이 변경되었어요. 변경된 일시를 확인해 주세요.',

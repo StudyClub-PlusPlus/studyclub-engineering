@@ -164,6 +164,7 @@ export function notificationMessage(item: NotificationItem, locale: Locale): str
         return ko
           ? `예정된 회차 ${count}개의 일정이 변경되었어요. 변경된 일시를 확인해 주세요.`
           : `The schedule for ${count} upcoming sessions has changed.`;
+      if (!ko && meetings[0].meetingKind === 'KICKOFF') return 'The kickoff schedule changed. Check the new date and time.';
       const label = meetingLabel(meetings[0], locale);
       return ko
         ? `${label} 일정이 변경되었어요. 변경된 일시를 확인해 주세요.`
