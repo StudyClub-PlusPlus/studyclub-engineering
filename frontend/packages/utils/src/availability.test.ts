@@ -6,6 +6,7 @@ import {
   availabilityOverlap,
   availableDaysText,
   bestSlots,
+  hourRangeText,
   isAvailableAt,
   localWeekdayHour,
   weekSlotInstant,
@@ -219,5 +220,17 @@ describe('bestSlots', () => {
     // PT 월 7~23시 = KST 월 24시(화 0시) ~ 화 16시 → 7시 이후 줄에서는 화 7~16시
     const slots = bestSlots(r, { hours: Array.from({ length: 17 }, (_, i) => i + 7), limit: 3 });
     expect(slots).toEqual([{ day: 1, startHour: 7, endHour: 16, ids: ['pt'] }]);
+  });
+});
+
+describe('hourRangeText', () => {
+  it('구간은 마지막 칸이 끝나는 시각까지 적는다 — 7시 · 8시 칸이면 7~9', () => {
+    expect(hourRangeText(7, 8)).toBe('7~9');
+    expect(hourRangeText(17, 23)).toBe('17~24');
+  });
+
+  it('칸 하나면 그 시각만 적는다', () => {
+    expect(hourRangeText(21)).toBe('21');
+    expect(hourRangeText(21, 21)).toBe('21');
   });
 });
