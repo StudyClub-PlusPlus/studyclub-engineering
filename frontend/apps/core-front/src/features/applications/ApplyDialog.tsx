@@ -49,9 +49,7 @@ function StudyFormHeader({
   const viewer = useDisplayTimeZone();
   const deadline =
     study.deadlineLabel ?? (form?.recruitDeadline ? formatEventInstant(form.recruitDeadline, viewer, locale) : null);
-  const deadlineLabel = deadline
-    ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
-    : t({ ko: '모집 기한 미정', en: 'Deadline TBD' }, locale);
+  const deadlineLabel = deadline ?? t({ ko: '미정', en: 'TBD' }, locale);
 
   return (
     <div>
@@ -664,6 +662,7 @@ export function ApplyDialog({
                   >
                     <QuestionFillView
                       q={q}
+                      locale={locale}
                       invalid={invalidKey === q.id}
                       value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                       values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
@@ -705,7 +704,7 @@ export function ApplyDialog({
                       <p className='mt-2 type-label-sm text-fg-muted'>
                         {t(
                           {
-                            ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                            ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있습니다.',
                             en: 'Every crew member in this cohort can see this answer on the attendance board.',
                           },
                           locale,

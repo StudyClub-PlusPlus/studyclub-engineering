@@ -58,9 +58,7 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
   const cats = categoriesOf(study);
   const deadline = recruitmentDeadlineLabel(study, zone);
   const schedule = study.schedule ? t(study.schedule, locale) : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
-  const deadlineLabel = deadline
-    ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
-    : '';
+  const deadlineLabel = deadline ?? t({ ko: '미정', en: 'TBD' }, locale);
 
   return (
     <div data-anno='apply:1'>
@@ -420,10 +418,11 @@ export function ApplyDialog({
 
           <section data-anno='apply:2' ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
             <DiscordNicknameField
+              locale={locale}
               value={draftNick}
-              onChange={(v) => {
+              onRefresh={() => {
                 clearInvalid('discord');
-                setDraftNick(v);
+                setDraftNick(getDiscordNickname() ?? draftNick);
               }}
             />
             <FieldHint field='discord' />
@@ -475,6 +474,7 @@ export function ApplyDialog({
             >
               <QuestionFillView
                 q={q}
+                locale={locale}
                 value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                 values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
                 onChange={(value) => {
@@ -496,7 +496,7 @@ export function ApplyDialog({
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {
-                      ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                      ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있습니다.',
                       en: 'Every crew member in this cohort can see this answer on the attendance board.',
                     },
                     locale,
