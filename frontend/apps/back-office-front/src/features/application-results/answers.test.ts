@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   answerText,
   answerValues,
+  daysText,
   notAskedLabel,
   resultColumns,
   summarizeAnswers,
+  tallyDays,
 } from '@/features/application-results/answers';
 import type { ApplicationResult, ResultQuestion } from '@/features/application-results/types';
 
@@ -19,6 +21,8 @@ function applications(
     recruitmentId: 1,
     discordNickname: null,
     email: null,
+    availableDays: [],
+    timeZone: null,
     answers: value === undefined ? {} : { q: value },
     questions: asked,
   }));
@@ -77,7 +81,16 @@ describe('폼을 고치기 전·후의 신청', () => {
   const goal: ResultQuestion = { id: 'goal', label: '목표', type: 'TEXT' };
   const removed: ResultQuestion = { id: 'old', label: '지운 질문', type: 'TEXT' };
   function application(id: number, answers: Record<string, string>, asked: ResultQuestion[]): ApplicationResult {
-    return { id, recruitmentId: 1, discordNickname: null, email: null, answers, questions: asked };
+    return {
+      id,
+      recruitmentId: 1,
+      discordNickname: null,
+      email: null,
+      availableDays: [],
+      timeZone: null,
+      answers,
+      questions: asked,
+    };
   }
 
   it('지운 선택지를 고른 답은 기타가 아니라 삭제된 선택지로 센다', () => {
@@ -129,5 +142,22 @@ describe('폼을 고치기 전·후의 신청', () => {
     expect(notAskedLabel(removedColumn!, applications[0]!, applications)).toBe('질문 추가 전');
     expect(notAskedLabel(removedColumn!, applications[2]!, applications)).toBe('질문 삭제 후');
     expect(notAskedLabel(removedColumn!, applications[1]!, applications)).toBeNull();
+  });
+});
+
+describe('참여 가능한 요일', () => {
+  it('요일마다 고른 신청 수를 월요일부터 세고 모르는 키는 세지 않는다', () => {
+    const tallies = tallyDays([
+      { availableDays: ['mon', 'wed'] },
+      { availableDays: ['wed', 'holiday'] },
+      { availableDays: [] },
+    ]);
+    expect(tallies.map(({ option }) => option)).toEqual(['월', '화', '수', '목', '금', '토', '일']);
+    expect(tallies.map(({ count }) => count)).toEqual([1, 0, 2, 0, 0, 0, 0]);
+  });
+
+  it('응답자별 칸은 월요일부터 잇고 없으면 -', () => {
+    expect(daysText(['sun', 'mon', 'wed'])).toBe('월 · 수 · 일');
+    expect(daysText([])).toBe('-');
   });
 });

@@ -357,7 +357,14 @@ export function StudyConsole({
       />
 
       <div className='mt-5'>
-        {tab === 'results' && <ApplicationResultsTab studyId={detail.id} onEditForm={() => setTab('form')} />}
+        {tab === 'results' && (
+          <ApplicationResultsTab
+            studyId={detail.id}
+            club={club}
+            onEditForm={() => setTab('form')}
+            onOpenCrew={() => setTab('crew')}
+          />
+        )}
         {tab === 'attendance' && club && <ClubAttendanceTab detail={detail} onDirtyChange={setDirty} />}
         {tab === 'attendance' && !club && (
           <AttendanceTab
