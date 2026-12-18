@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { CircleHelp } from 'lucide-react';
 
@@ -42,7 +43,8 @@ export function HelpPopover({ label, children, icon = <CircleHelp />, align = 's
       const viewportWidth = document.documentElement.clientWidth;
       const preferred = align === 'end' ? anchor.right - width : anchor.left;
       const left = Math.max(16, Math.min(preferred, viewportWidth - width - 16));
-      panel.style.left = `${left - anchor.left}px`;
+      panel.style.left = `${left}px`;
+      panel.style.top = `${anchor.bottom + 6}px`;
       panel.style.right = 'auto';
     };
     reposition();
@@ -61,7 +63,8 @@ export function HelpPopover({ label, children, icon = <CircleHelp />, align = 's
   useEffect(() => {
     if (!open) return;
     const onOutside = (event: Event) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
     };
     // 창(Modal) 안의 말풍선 — Esc 는 말풍선만 닫는다. 캡처 단계에서 먼저 받아 defaultPrevented 로 Modal 에 알린다
     // (Modal 은 document 버블 단계에서 Esc 를 받아, 말풍선이 나중에 열려도 Modal 이 먼저 닫혔다)
@@ -93,20 +96,20 @@ export function HelpPopover({ label, children, icon = <CircleHelp />, align = 's
         onClick={() => setOpen((v) => !v)}
         icon={icon}
       />
-      {open && (
-        <span
-          ref={panelRef}
-          id={panelId}
-          role='dialog'
-          aria-label={label}
-          className={cx(
-            'absolute top-full z-30 mt-1.5 block w-72 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface-raised p-3 text-left type-label-sm font-normal text-fg-secondary shadow-md',
-            align === 'end' ? 'right-0' : 'left-0',
-          )}
-        >
-          {children}
-        </span>
-      )}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <span
+            ref={panelRef}
+            id={panelId}
+            role='dialog'
+            aria-label={label}
+            className='fixed z-50 block w-72 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface-raised p-3 text-left type-label-sm font-normal text-fg-secondary shadow-md'
+          >
+            {children}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
