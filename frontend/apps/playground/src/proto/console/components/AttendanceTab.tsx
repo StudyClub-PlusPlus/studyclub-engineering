@@ -522,7 +522,7 @@ export function AttendanceTab({
   /**
    * 출석과 참여 중단을 한 번에. 출석이 먼저 — 실패하면 중단도 하지 않는다(서버는 한 트랜잭션).
    * 확인 창은 저장이 끝날 때까지 열어 둔다. 실패하면 창과 고친 값을 그대로 두고 저장 중 표시만 푼다 —
-   * 실패 문구는 사용자 사이트 구현(작업 바 · 확인 창 안)에만 있다. 프로토 저장은 이 기기 저장소라 실패하지 않는다.
+   * 실패 문구는 실제 구현(사용자 사이트 · 백오피스 출석부의 작업 바 · 확인 창 안)에만 있다. 프로토 저장은 이 기기 저장소라 실패하지 않는다.
    */
   async function save() {
     if (!dirty || saving) return;
@@ -543,9 +543,11 @@ export function AttendanceTab({
     setAnnounce(`${parts.join('하고 ')}했습니다.`);
   }
 
+  // 고른 사람도 푼다 — 변경을 버린 뒤 남은 선택에 일괄 변경 · 참여 중단을 이어 누르지 않게 (사용자 사이트 · 백오피스 구현과 같다)
   function revert() {
     if (saving) return;
     setToWithdraw(new Set());
+    setPicked(new Set());
     setDraft(cloneBook(attendance));
   }
 

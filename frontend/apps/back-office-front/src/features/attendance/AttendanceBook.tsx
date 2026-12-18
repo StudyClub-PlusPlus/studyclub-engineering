@@ -393,8 +393,9 @@ export function AttendanceBook({
     try {
       await onSave(cloneBook(draft), ids);
     } catch (err) {
-      // 고친 칸 · 중단 예정 · 확인 창을 그대로 둔다. 서버가 거절한 이유(4xx)는 그대로 — 다시 눌러도 같은 결과다
-      setSaveError(err instanceof ApiError && err.status < 500 ? err.message : SAVE_FAILED);
+      // 고친 칸 · 중단 예정 · 확인 창을 그대로 둔다. 서버가 이유(errorCode)를 준 거절(4xx)은 그 문구 그대로 — 다시 눌러도 같은 결과다.
+      // 이유 없는 4xx(서버 앞단의 거절)는 「요청에 실패했습니다 (413)」 대신 일반 실패 문구로
+      setSaveError(err instanceof ApiError && err.status < 500 && err.code ? err.message : SAVE_FAILED);
       setAnnounce('');
       setSaving(false);
       return;
@@ -408,9 +409,11 @@ export function AttendanceBook({
     setAnnounce(`${parts.join('하고 ')}했습니다.`);
   }
 
+  // 고른 사람도 푼다 — 변경을 버린 뒤 남은 선택에 일괄 변경 · 참여 중단을 이어 누르지 않게 (사용자 사이트 출석부와 같다)
   function revert() {
     if (saving) return;
     setToWithdraw(new Set());
+    setPicked(new Set());
     setDraft(cloneBook(attendance));
     setSaveError(null);
   }
@@ -424,14 +427,15 @@ export function AttendanceBook({
   return (
     <>
       <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
-        {/* 제목 옆은 전체 인원만 — 고른 수는 작업 바의 「n명 선택」이 말한다 */}
-        <h2 className='type-title-md'>
-          출석
-          <span className='tnum ml-2 type-label-lg text-fg-muted'>전체 {rows.length}</span>
-          <span className='ml-1'>
-            <PresenterHelp />
-          </span>
-        </h2>
+        {/* 제목 옆은 전체 인원만 — 고른 수는 작업 바의 「n명 선택」이 말한다.
+            「?」는 제목 밖에 둔다 — 제목 안에 두면 열린 설명 글이 제목 이름에 섞인다 (사용자 사이트 출석부와 같다) */}
+        <div className='flex items-center gap-1'>
+          <h2 className='type-title-md'>
+            출석
+            <span className='tnum ml-2 type-label-lg text-fg-muted'>전체 {rows.length}</span>
+          </h2>
+          <PresenterHelp />
+        </div>
         {toolbar}
       </div>
 
@@ -579,7 +583,11 @@ export function AttendanceBook({
             </table>
           </div>
         </div>
-        <div ref={bodyScroll} className='overflow-x-auto' onScroll={(e) => followScroll(e.currentTarget, headScroll.current)}>
+        <div
+          ref={bodyScroll}
+          className='overflow-x-auto'
+          onScroll={(e) => followScroll(e.currentTarget, headScroll.current)}
+        >
           <table className='w-full table-fixed border-separate border-spacing-0 type-body-sm'>
             {/* 스크린리더용 머리 줄 — 높이 0. 열 너비도 위 머리 줄 표와 같게 잡는다 */}
             <thead>

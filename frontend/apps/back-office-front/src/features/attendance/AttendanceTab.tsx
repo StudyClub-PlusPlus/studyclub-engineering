@@ -16,9 +16,9 @@ import { wallParts } from '@/features/schedule/time';
 import type { ApiStudyDetail } from '@/features/studies/types';
 import { ApiError } from '@/lib/http';
 
-/** 서버가 이유를 준 거절(4xx)은 그 문구를, 아니면(네트워크 · 5xx) 무엇을 못 했는지만 — 다음 할 일은 옆 「다시 시도」다. */
+/** 서버가 이유(errorCode)를 준 거절(4xx)은 그 문구를, 아니면(네트워크 · 5xx · 이유 없는 4xx) 무엇을 못 했는지만 — 다음 할 일은 옆 「다시 시도」다. */
 function loadFailedText(error: Error | null, fallback: string) {
-  return error instanceof ApiError && error.status < 500 ? error.message : fallback;
+  return error instanceof ApiError && error.status < 500 && error.code ? error.message : fallback;
 }
 
 function LoadFailed({ text, onRetry }: { text: string; onRetry: () => void }) {
@@ -167,6 +167,8 @@ export function AttendanceTab({
         )
       ) : meetings.length === 0 ? (
         // 반은 있는데 회차가 없다 — 회차는 일정 탭에서 만든다. 반 칩은 위에 남겨 다른 반으로 옮길 수 있게 한다.
+        // 킥오프는 회차로 센다: 서버가 반마다 붙여 주는 킥오프 열에 크루의 킥오프 출석을 적는다(attendance 스펙 2026-12-11).
+        // 정규 회차가 없다고 안내로 가리면 킥오프 날 출석을 못 적는다 — 일정 탭(정규 회차로만 가른다)과 다르다
         // 버튼은 일정 탭에서 여는 창의 이름과 같다(POL-0011 §5.1) — 할 일을 버튼이 말해 둘째 줄 안내를 두지 않는다
         <div className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>
@@ -191,8 +193,8 @@ export function AttendanceTab({
               columns.map((c) => c.id),
             );
             if (updates.length === 0 && withdrawIds.length === 0) return;
-            // 결과는 표가 말한다(테두리가 걷히고 중단한 줄이 아래로 간다) — 토스트를 띄우지 않는다 (POL-0008 「닫는 길」).
-            // 실패는 출석부가 작업 바 · 확인 창 안에 알린다. 다시 받은 값이 들어온 뒤에 끝난다(onSettled 를 기다린다)
+            // 결과는 표가 말한다(테두리가 걷히고 중단한 줄이 아래로 간다) — 토스트를 띄우지 않는다 (POL-0008 「창과 알림」 · 「저장을 기다리는 동안」).
+            // 실패는 출석부가 작업 바 · 확인 창 안에 알린다. 다시 받은 값이 들어온 뒤에 끝난다(onSuccess 를 기다린다)
             await save.mutateAsync({ updates, withdrawals: withdrawIds.map(Number) });
           }}
         />
