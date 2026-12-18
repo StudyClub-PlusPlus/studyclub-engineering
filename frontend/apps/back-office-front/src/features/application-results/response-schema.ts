@@ -18,6 +18,8 @@ export const applicationResultsResponseSchema = z
         recruitmentId: z.number(),
         discordNickname: z.union([z.null(), z.string()]),
         email: z.union([z.null(), z.string()]),
+        availableDays: z.array(z.string()).nullish(),
+        timeZone: z.string().nullish(),
         answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
         questions: z.array(questionSchema).optional(),
       }),
@@ -28,6 +30,8 @@ export const applicationResultsResponseSchema = z
     ...data,
     applications: data.applications.map((application) => ({
       ...application,
+      availableDays: application.availableDays ?? [],
+      timeZone: application.timeZone ?? null,
       questions: application.questions ?? data.questions,
     })),
   }));
