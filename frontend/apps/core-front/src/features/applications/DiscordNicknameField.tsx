@@ -52,11 +52,11 @@ export function DiscordNicknameField({
           {error}
         </p>
       ) : (
-        <p className='type-label-sm text-fg-secondary'>
+        <p className='whitespace-pre-line type-label-sm text-fg-secondary'>
           {t(
             {
-              ko: `스터디클럽 디스코드 서버의 별명입니다. 바꾸려면 디스코드에서 별명을 고친 뒤 새로고침해 주세요. 예) ${DISCORD_NICKNAME_EXAMPLE}`,
-              en: `Your nickname on the StudyClub Discord server. To change it, edit it in Discord and press Refresh. e.g. ${DISCORD_NICKNAME_EXAMPLE}`,
+              ko: `스터디클럽 디스코드 서버의 별명입니다. 바꾸려면 디스코드에서 별명을 고친 뒤 새로고침해 주세요.\n예) ${DISCORD_NICKNAME_EXAMPLE}`,
+              en: `Your nickname on the StudyClub Discord server. To change it, edit it in Discord and press Refresh.\ne.g. ${DISCORD_NICKNAME_EXAMPLE}`,
             },
             locale,
           )}

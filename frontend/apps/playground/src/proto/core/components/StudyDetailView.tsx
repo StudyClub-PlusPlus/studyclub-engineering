@@ -10,7 +10,9 @@ import { ApplyButton } from '@core/components/ApplyButton';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
+import { carriedFrom } from '@core/lib/joined';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@core/lib/layout';
+import { getApplication, getApplications } from '@core/lib/me';
 import {
   recruitBadge,
   studyStartValue,
@@ -109,6 +111,9 @@ export function StudyDetailView({
   const deadline = recruitmentDeadlineLabel(study, zone);
   const joined = getStudyCrew(study).crew.length;
   const cap = recruitCapacity(study);
+  const alreadyApplied =
+    typeof window !== 'undefined' &&
+    (Boolean(getApplication(study.id)) || Boolean(carriedFrom(study, getApplications().map((a) => a.studyId))));
 
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양
   const facts = [
@@ -196,17 +201,19 @@ export function StudyDetailView({
               </span>
               {deadline ? ` · ${t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)}` : ''}
             </span>
-            <span data-anno='view:4' className='type-label-sm text-fg-muted'>
-              {study.program?.kind === 'club'
-                ? t(
-                    {
-                      ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
-                      en: 'Club: members carry over to new cohorts without re-applying.',
-                    },
-                    locale,
-                  )
-                : t({ ko: '스터디: 참여하려면 신청이 필요합니다.', en: 'Study: you need to apply to join.' }, locale)}
-            </span>
+            {!alreadyApplied && (
+              <span data-anno='view:4' className='type-label-sm text-fg-muted'>
+                {study.program?.kind === 'club'
+                  ? t(
+                      {
+                        ko: '이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
+                        en: 'Members carry over to new cohorts without re-applying.',
+                      },
+                      locale,
+                    )
+                  : t({ ko: '참여하려면 신청이 필요합니다.', en: 'You need to apply to join.' }, locale)}
+              </span>
+            )}
           </div>
 
           <div className='flex flex-col gap-3 border-t border-border bg-surface-1 px-6 py-5'>

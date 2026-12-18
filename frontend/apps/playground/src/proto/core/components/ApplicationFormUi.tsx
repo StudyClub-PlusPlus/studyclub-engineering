@@ -349,14 +349,28 @@ export function OptionEditor({
 }
 
 /** 질문 제목 + 설명(있으면 바로 아래) — 답변 칸 위에 둔다. 설명은 설문지 헤더와 같은 마크다운을 쓴다. */
-function QuestionLabel({ label, required, description }: { label: string; required?: boolean; description?: string }) {
+function QuestionLabel({
+  label,
+  required,
+  description,
+  locale = 'ko',
+}: {
+  label: string;
+  required?: boolean;
+  description?: string;
+  locale?: 'ko' | 'en';
+}) {
   return (
     <div className='flex flex-col gap-0.5'>
       <p className='type-label-lg text-neutral-800'>
         {label}
-        {required && (
+        {required ? (
           <span className='ml-0.5 text-error-600' aria-hidden='true'>
             *
+          </span>
+        ) : (
+          <span className='ml-1.5 type-label-sm font-normal text-fg-muted'>
+            {locale === 'ko' ? '선택' : 'Optional'}
           </span>
         )}
       </p>
@@ -368,6 +382,7 @@ function QuestionLabel({ label, required, description }: { label: string; requir
 /** 작성 화면과 같은 답변 UI. 편집 카드에서도 그대로 쓴다. */
 export function QuestionFillView({
   q,
+  locale = 'ko',
   ghost,
   disabled,
   value,
@@ -376,6 +391,7 @@ export function QuestionFillView({
   onToggle,
 }: {
   q: ApplicationQuestion;
+  locale?: 'ko' | 'en';
   /** 편집 중 — 제목은 위에 두고 답변 칸만 보여 준다 */
   ghost?: boolean;
   disabled?: boolean;
@@ -384,15 +400,18 @@ export function QuestionFillView({
   onChange?: (value: string) => void;
   onToggle?: (option: string) => void;
 }) {
-  const label = q.label.trim() || '(질문을 입력하세요)';
+  const label = q.label.trim() || (locale === 'ko' ? '(질문을 입력하세요)' : '(Enter a question)');
   const options = (q.options ?? []).filter(Boolean);
   const fallback = options.length ? options : ghost ? ['옵션 1'] : ['(선택지를 입력하세요)'];
   const locked = Boolean(ghost || disabled);
+  const answerPlaceholder = q.placeholder ?? (locale === 'ko' ? '내 답변' : 'Your answer');
+  const selectPlaceholder = locale === 'ko' ? '선택해 주세요' : 'Please select';
+  const otherLabel = locale === 'ko' ? '기타:' : 'Other:';
 
   if (q.type === 'textarea') {
     return (
       <div className='flex flex-col gap-1.5'>
-        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
         <Textarea
           required={!ghost && q.required}
           disabled={locked}
@@ -400,7 +419,7 @@ export function QuestionFillView({
           maxLength={TEXTAREA_ANSWER_MAX}
           value={ghost ? '' : value}
           onChange={ghost ? undefined : (ev) => onChange?.(ev.target.value)}
-          placeholder={ghost ? '장문형 텍스트' : (q.placeholder ?? '내 답변')}
+          placeholder={ghost ? '장문형 텍스트' : answerPlaceholder}
         />
       </div>
     );
@@ -409,14 +428,14 @@ export function QuestionFillView({
   if (q.type === 'select') {
     return (
       <div className='flex flex-col gap-1.5'>
-        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
         <Select
           required={!ghost && q.required}
           disabled={locked}
           value={ghost ? '' : (value ?? '')}
           onChange={ghost ? undefined : (ev) => onChange?.(ev.target.value)}
         >
-          <option value=''>선택하세요</option>
+          <option value=''>{selectPlaceholder}</option>
           {fallback.map((o, i) => (
             <option key={`${o}-${i}`} value={o}>
               {o}
@@ -430,7 +449,7 @@ export function QuestionFillView({
   if (q.type === 'radio') {
     return (
       <div className='flex flex-col gap-1.5'>
-        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
         <div className='flex flex-col gap-2'>
           {fallback.map((o, i) => (
             <label key={`${o}-${i}`} className={`inline-flex items-center gap-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
@@ -449,11 +468,12 @@ export function QuestionFillView({
           {q.allowOther && (
             <label className={`inline-flex items-center gap-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
               <input /* ui-native: 신청 폼 「기타」 라디오 — 구글 폼 모양을 그대로 따른 설문 라디오 */ type='radio' name={q.id} disabled={locked} className='h-4 w-4 shrink-0 border-border-strong accent-(--color-brand)' />
-              <span className='type-body-sm text-neutral-800'>기타:</span>
+              <span className='type-body-sm text-neutral-800'>{otherLabel}</span>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
                 disabled={locked}
                 maxLength={OTHER_ANSWER_MAX}
+                placeholder={locale === 'ko' ? '내용을 입력해 주세요' : 'Please enter details'}
                 className='h-8 min-w-0 flex-1 border-0 border-b border-border bg-transparent px-1 type-body-md'
               />
             </label>
@@ -466,7 +486,7 @@ export function QuestionFillView({
   if (q.type === 'checkbox') {
     return (
       <div className='flex flex-col gap-1.5'>
-        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
         <div className='flex flex-col gap-2'>
           {fallback.map((o, i) => (
             <Checkbox
@@ -477,7 +497,7 @@ export function QuestionFillView({
               onChange={() => onToggle?.(o)}
             />
           ))}
-          {q.allowOther && <Checkbox label='기타' disabled={locked} />}
+          {q.allowOther && <Checkbox label={locale === 'ko' ? '기타' : 'Other'} disabled={locked} />}
         </div>
       </div>
     );
@@ -485,14 +505,14 @@ export function QuestionFillView({
 
   return (
     <div className='flex flex-col gap-1.5'>
-      {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+      {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
       <Input
         required={!ghost && q.required}
         disabled={locked}
         maxLength={TEXT_ANSWER_MAX}
         value={ghost ? '' : (value ?? '')}
         onChange={ghost ? undefined : (ev) => onChange?.(ev.target.value)}
-        placeholder={ghost ? '단답형 텍스트' : (q.placeholder ?? '내 답변')}
+        placeholder={ghost ? '단답형 텍스트' : answerPlaceholder}
       />
     </div>
   );
