@@ -147,16 +147,21 @@ async function capture(browser, shot) {
   await page.addStyleTag({ content: HIDE_DEV_UI });
   await page.waitForTimeout(1_500);
 
+  const find = (scope, text) =>
+    scope
+      .getByRole('button', { name: text, exact: true })
+      .or(scope.getByRole('link', { name: text, exact: true }))
+      .or(scope.getByRole('radio', { name: text, exact: true }))
+      .or(scope.getByRole('tab', { name: text, exact: true }))
+      .or(scope.getByRole('checkbox', { name: text, exact: true }))
+      // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
+      .or(scope.locator('summary').filter({ hasText: text }));
   const clickAll = async (texts) => {
     for (const text of texts ?? []) {
-      const target = page
-        .getByRole('button', { name: text, exact: true })
-        .or(page.getByRole('link', { name: text, exact: true }))
-        .or(page.getByRole('radio', { name: text, exact: true }))
-        .or(page.getByRole('tab', { name: text, exact: true }))
-        .or(page.getByRole('checkbox', { name: text, exact: true }))
-        // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
-        .or(page.locator('summary').filter({ hasText: text }));
+      // 창이 열려 있으면 창 안의 같은 글자를 먼저 누른다 — 창 뒤 표의 「저장」이 DOM 앞에 있어 먼저 잡힌다
+      const dialogs = page.getByRole('dialog');
+      const inDialog = (await dialogs.count()) > 0 ? find(dialogs.last(), text) : null;
+      const target = inDialog && (await inDialog.count()) > 0 ? inDialog : find(page, text);
       await target.first().click({ timeout: 15_000 });
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(800);

@@ -282,13 +282,6 @@ function kickoffOf(base: StudyMeeting[], studyId: string): ProtoMeeting | undefi
 
 const kickoffId = (studyId: string) => `${studyId}-kickoff`;
 
-/**
- * 캡틴이 반의 킥오프를 정하거나 옮긴다. 일자·시각은 반 벽시계로 받는다. 지난 날도 받는다: 운영 중인 반의 킥오프를 나중에 적는다.
- * TODO(api): PUT /api/admin/studies/{studyId}/groups/{groupId}/kickoff, body: { scheduledAt } (UTC). 없으면 만들고 있으면 옮긴다.
- */
-export function setKickoff(studyId: string, date: string, time: string, timeZone: string): void {
-  patchMeeting(studyId, kickoffId(studyId), { date, time }, timeZone);
-}
 
 const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''}`;
 

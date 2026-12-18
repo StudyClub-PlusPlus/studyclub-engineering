@@ -14,25 +14,31 @@ import { TimeZoneField, Button, Modal, FilterChip, TimePicker } from '@studyclub
  * - **스터디 시간 정하기**(아직 없는 반) · **스터디 시간 수정**(있는 반) 둘 다 같은 칸이다.
  * - **회차를 만들지도 지우지도 않는다.** 회차는 일정 표의 「회차 추가」로만 만든다 — 그 창이 이 요일 · 시각으로
  *   매주 반복을 채워 연다. 기간도 받지 않는다 — 반의 기간은 첫 회차 ~ 마지막 회차로 계산한다.
+ * - 시각이나 시간대를 바꾸고 시작 전 회차가 있으면 그 회차도 옮길지 묻는다 — 백오피스 `GroupTimeDialog` 와 같다.
  */
 export function ClassScheduleDialog({
   open,
   cls,
+  upcomingCount,
   onClose,
   onSave,
 }: {
   open: boolean;
   cls: StudyClass;
+  /** 아직 시작 안 한 정규 회차 수 — 킥오프는 반 시각을 따라가지 않아 세지 않는다. */
+  upcomingCount: number;
   onClose: () => void;
-  onSave: (rule: ScheduleRule) => void;
+  onSave: (rule: ScheduleRule, moveUpcoming: boolean) => void;
 }) {
   const [rule, setRule] = useState<ScheduleRule>(EMPTY_RULE);
   const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState<ScheduleRule | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setRule(hasSchedule(cls) ? cls.rule : { ...EMPTY_RULE, tz: cls.rule.tz });
     setTouched(false);
+    setAsking(null);
   }, [open, cls]);
 
   const editing = hasSchedule(cls);
@@ -51,7 +57,34 @@ export function ClassScheduleDialog({
   function save() {
     setTouched(true);
     if (!valid) return;
-    onSave(rule);
+    const clockChanged = rule.time !== cls.rule.time || rule.tz !== cls.rule.tz;
+    if (editing && upcomingCount > 0 && clockChanged) setAsking(rule);
+    else onSave(rule, false);
+  }
+
+  if (open && asking) {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title='회차도 옮길까요?'
+        description={classLabel(cls)}
+        footer={
+          <>
+            <Button variant='secondary' onClick={() => onSave(asking, false)}>
+              스터디 시간만 바꾸기
+            </Button>
+            <Button onClick={() => onSave(asking, true)}>옮기기</Button>
+          </>
+        }
+      >
+        <p data-anno='schedule:14-3' className='py-2 type-body-sm text-fg'>
+          아직 시작 안 한 회차가 {upcomingCount}개 있습니다.
+          <br />
+          <span className='text-fg-muted'>옮기면 날짜는 그대로 두고 시각만 바뀝니다. 이미 시작한 회차는 그대로입니다.</span>
+        </p>
+      </Modal>
+    );
   }
 
   return (
@@ -118,16 +151,8 @@ export function ClassScheduleDialog({
             </p>
           )}
 
-          <p id='rule-msg' role='status' className='type-label-sm'>
-            {touched && !valid ? (
-              <span className='font-semibold text-error-600'>요일을 하나 이상 골라 주세요.</span>
-            ) : (
-              <span className='text-fg-muted'>
-                스터디 시간만 {editing ? '바꿉니다. 이미 있는 회차는 그대로입니다' : '정합니다'}.
-                <br />
-                회차는 일정 표의 「회차 추가」로 만듭니다.
-              </span>
-            )}
+          <p id='rule-msg' role='status' className='type-label-sm font-semibold text-error-600'>
+            {invalid && '요일을 하나 이상 고르세요.'}
           </p>
         </div>
       </div>
