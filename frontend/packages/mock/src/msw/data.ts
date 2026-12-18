@@ -7,6 +7,7 @@ import { latestCohort, studies as mockStudies } from '..';
 // ── 스터디 목록/상세 API 타입 ───────────────────────────────────────────
 export type ApiStudy = {
   studyId: number;
+  programId: number;
   title: string;
   oneLineSummary: string;
   category: string;
@@ -155,6 +156,7 @@ export function studyToApiStudy(s: Study): ApiStudy {
   const recruitClosed = isRecruitClosed(s);
   return {
     studyId: s.study_id,
+    programId: Number(s.program?.id ?? s.study_id),
     title: s.title.ko,
     oneLineSummary: s.summary.ko,
     category: categoryEnum(s.category ?? ''),
