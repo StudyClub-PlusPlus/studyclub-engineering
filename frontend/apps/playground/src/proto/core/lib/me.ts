@@ -3,7 +3,7 @@
 import { seedMyAttendance } from '@core/lib/attendance';
 import { getUser } from '@core/lib/auth';
 import { resolveDisplayZone } from '@core/lib/schedule-timezone';
-import { studies } from '@studyclub/mock';
+import { NOTIFICATION_CLUB_COHORT_ID, studies } from '@studyclub/mock';
 import type { MemberRegion } from '@studyclub/types';
 
 import { saveMemberTimeZone } from '@/proto/lib/member-timezone-store';
@@ -226,7 +226,7 @@ export function setDiscordNickname(nickname: string) {
  */
 const SEED_KEY = 'sc_demo_seed';
 /** 더미 내용을 바꾸면 올린다 — 이미 한 번 열어본 브라우저에도 새 더미가 들어간다. */
-const SEED_VERSION = 15;
+const SEED_VERSION = 17;
 
 /** A newly registered preview member must not inherit the demo member's studies or Discord. */
 export function resetMemberData() {
@@ -245,8 +245,29 @@ function accepted(studyId: string, appliedAt: string): Application {
   return { studyId, appliedAt, status: 'accepted', region: 'KR' };
 }
 
+const completedClub = accepted(NOTIFICATION_CLUB_COHORT_ID, '2026-07-28');
+
+/** 이전 데모에 있던 예시만 갱신한다. 직접 입력한 신청·찜과 다른 스터디의 출석은 보존한다. */
+export function upgradeDemoClub() {
+  const version = readJSON<number>(SEED_KEY, 0);
+  if (version !== 15 && version !== 16) return;
+  const applications = getApplications();
+  const oldDemo = accepted('early-bird-g2', completedClub.appliedAt);
+  const previous = applications.find((app) =>
+    version === 16 && app.studyId === oldDemo.studyId && app.appliedAt === oldDemo.appliedAt &&
+    app.region === oldDemo.region && Object.keys(app).every((key) => Object.hasOwn(oldDemo, key)),
+  );
+  if (previous || applications.some((app) => app.studyId === 'early-bird-g3')) {
+    const retained = applications.filter((app) => app !== previous);
+    if (!retained.some((app) => app.studyId === completedClub.studyId)) retained.push(completedClub);
+    writeJSON(APPLICATION_KEY, retained);
+  }
+  writeJSON(SEED_KEY, SEED_VERSION);
+}
+
 export function seedDemoData() {
   const version = readJSON<number>(SEED_KEY, 0);
+  if (version === 15 || version === 16) return upgradeDemoClub();
   if (version >= SEED_VERSION) return;
   // 숫자 ID를 쓰던 v7 기록도 이제 읽을 수 있다. 마이페이지 방문 시 신청·취소·찜을 덮어쓰지 않는다.
   if (version === 7) {
@@ -263,6 +284,7 @@ export function seedDemoData() {
       // 클럽 — 진행 중인 얼리버드 기수. 끝까지 남으면 다음 기수로 이어진다 (POL-0012)
       accepted('early-bird-g3', '2026-08-25'),
       // 참여 종료 — 완주 / 참여 중단(배지는 "참여 종료")
+      completedClub,
       accepted('leetcode150-2026', '2026-02-03'),
       accepted('sql-for-data-analysis', '2025-11-12'),
       accepted('system-design-interview-ongoing', '2026-07-15'),
