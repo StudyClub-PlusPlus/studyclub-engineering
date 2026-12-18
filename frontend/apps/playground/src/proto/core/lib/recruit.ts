@@ -18,7 +18,7 @@ const CTA_LABEL: Record<RecruitState, { ko: string; en: string }> = {
 
 /** 목록 탭 문구 — 상태를 분류한다. CTA와 달리 명사형. */
 const TAB_LABEL: Record<RecruitState, { ko: string; en: string }> = {
-  apply: { ko: '모집중', en: 'Open' },
+  apply: { ko: '모집 중', en: 'Open' },
   closed: { ko: '모집 마감', en: 'Closed' },
 };
 
@@ -61,10 +61,15 @@ export function studyDateLine(study: Study, locale: Locale, zone = 'Asia/Seoul',
   const recruiting = study.status === 'recruiting' && recruitState(study, now) === 'apply';
   const kickoff = recruiting && study.kickoffAt ? kickoffDate(study.kickoffAt, zone) : undefined;
   const start = toISODate(study.startAt);
+  const currentYear = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric' }).format(new Date(now));
+  const formatDate = (date: string) =>
+    date.startsWith(`${currentYear}-`)
+      ? date.replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1/$2')
+      : date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1/$2/$3');
   const parts = [
     ...(kickoff ? [[t({ ko: '킥오프', en: 'Kickoff' }, locale), kickoff]] : []),
     ...(start ? [[t({ ko: '시작', en: 'Starts' }, locale), start]] : []),
-  ].map(([label, date]) => `${label} ${date!.replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1/$2')}`);
+  ].map(([label, date]) => `${label} ${formatDate(date!)}`);
   return parts.length ? parts.join(' · ') : undefined;
 }
 
@@ -78,8 +83,8 @@ export function recruitBadge(study: Study, locale: Locale, zone = 'Asia/Seoul', 
   }
   if (study.status === 'ongoing') {
     return recruitState(study, now) === 'apply'
-      ? { label: t({ ko: '진행중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
-      : { label: t({ ko: '진행중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
+      ? { label: t({ ko: '진행 중 · 추가 모집', en: 'Ongoing · Open' }, locale), dotClass: 'bg-recruiting-dot' }
+      : { label: t({ ko: '진행 중', en: 'Ongoing' }, locale), dotClass: 'bg-inprogress-dot' };
   }
   // 시작 전인데 모집이 닫힌 스터디는 「시작 예정」 탭에 선다 — 배지도 탭과 같은 말을 쓴다
   if (study.status === 'upcoming' || recruitState(study, now) === 'closed') {
@@ -87,12 +92,12 @@ export function recruitBadge(study: Study, locale: Locale, zone = 'Asia/Seoul', 
   }
   const days = recruitmentDaysLeft(study, zone, now);
   if (days === undefined) {
-    return { label: t({ ko: '모집중', en: 'Open' }, locale), dotClass: 'bg-recruiting-dot' };
+    return { label: t({ ko: '모집 중', en: 'Open' }, locale), dotClass: 'bg-recruiting-dot' };
   }
   const dLabel = days <= 0 ? 'D-DAY' : `D-${days}`;
   const closingSoon = days <= 3;
   return {
-    label: t({ ko: `모집중 (${dLabel})`, en: `Open (${dLabel})` }, locale),
+    label: t({ ko: `모집 중 (${dLabel})`, en: `Open (${dLabel})` }, locale),
     dotClass: closingSoon ? 'bg-closingsoon-dot' : 'bg-recruiting-dot',
   };
 }

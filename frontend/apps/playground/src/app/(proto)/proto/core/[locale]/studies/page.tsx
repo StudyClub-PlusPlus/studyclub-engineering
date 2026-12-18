@@ -1,5 +1,6 @@
 import { StudyBrowser } from '@core/components/StudyBrowser';
 import { getStudies, getOperatorMap, type Locale } from '@core/lib/content';
+import { m } from '@core/lib/i18n';
 
 import { SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -21,6 +22,7 @@ export default async function StudiesPage({
   return (
     <div className='mx-auto max-w-6xl px-6 pb-14 pt-6'>
       <ScreenSpecRegistrar spec={SPEC} />
+      <h1 className='mb-6 type-headline-md text-fg'>{m('studies.title', locale)}</h1>
       <StudyBrowser
         studies={sorted}
         locale={locale}
