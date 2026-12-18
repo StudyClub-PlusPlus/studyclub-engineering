@@ -214,8 +214,11 @@ const PRESENT_COL = 'left-28 w-12 sm:left-88 sm:w-16';
 const MEETING_COL = 'w-[3.6rem]';
 const RATE_COL = 'w-14 sm:w-20';
 
-/** 백오피스(캡틴)의 잠김 이유 — 네비게이터의 역할은 캡틴이 바꾼다. */
-const NAVIGATOR_BLOCKED = '네비게이터는 참여 중단할 수 없습니다. 캡틴에게 문의하세요.';
+/**
+ * 백오피스(캡틴)의 잠김 이유. 콘솔을 보는 사람이 캡틴이라 「캡틴에게 문의」가 아니라 다음 할 일을 말한다 (POL-0011 §3.4).
+ * 네비게이터는 신청자 탭에서 크루로 바꾼 뒤 중단한다 — 2026-10-24 확인 (ST-027 PRD §3).
+ */
+const NAVIGATOR_BLOCKED = '네비게이터는 신청자 탭에서 크루로 바꾼 뒤 참여 중단하세요.';
 
 /** 머리 줄과 본문은 따로 가로 스크롤한다(머리 줄만 화면 위에 붙는다) — 한쪽을 밀면 다른 쪽도 같은 자리로. */
 function followScroll(from: HTMLElement, to: HTMLElement | null) {
@@ -548,14 +551,11 @@ export function AttendanceTab({
 
   const cls = classes.find((c) => c.id === classId);
   // 반이 없으면 출석부도 없다. 그 사실과 갈 곳을 같이 말한다 —
-  // 「아직 회차가 없습니다」만 두면 운영자는 여기서 무엇을 눌러야 하는지 알 수 없다.
+  // 「아직 회차가 없습니다」만 두면 운영자는 여기서 무엇을 눌러야 하는지 알 수 없다. 할 일은 버튼이 말해 둘째 줄 안내는 두지 않는다.
   if (!cls) {
     return (
       <div data-anno='attendance:5' className='card px-6 py-10 text-center'>
         <p className='type-label-lg text-fg'>아직 반이 없습니다.</p>
-        <p className='mt-1.5 type-body-sm text-fg-muted'>
-          신청자 탭에서 반을 만들고 일정 탭에서 일정을 정하면 그 반의 출석부가 만들어집니다.
-        </p>
         <Button size='sm' className='mt-4' leadingIcon={<CalendarPlus size={15} />} onClick={onGoCrew}>
           반 만들기
         </Button>
@@ -569,18 +569,14 @@ export function AttendanceTab({
 
       {meetings.length === 0 ? (
         // 반은 있는데 회차가 없다 — 회차는 일정 탭에서 만든다. 반 고르기는 위에 남겨 다른 반으로 옮길 수 있게 한다.
+        // 버튼은 일정 탭에서 여는 창의 이름과 같다(POL-0011 §5.1) — 할 일을 버튼이 말해 둘째 줄 안내를 두지 않는다
         <div data-anno='attendance:5' className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>
             {hasSchedule(cls) ? '이 반에는 아직 회차가 없습니다.' : '이 반은 아직 스터디 시간이 없습니다.'}
           </p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>
-            {hasSchedule(cls)
-              ? '일정 탭에서 회차를 추가하면 이 반의 출석부가 만들어집니다.'
-              : '일정 탭에서 스터디 시간을 정하고 회차를 추가하면 출석부가 만들어집니다.'}
-          </p>
           {onAddMeeting && (
             <Button size='sm' className='mt-4' leadingIcon={<CalendarPlus size={15} />} onClick={onAddMeeting}>
-              {hasSchedule(cls) ? '회차 추가하러 가기' : '스터디 시간 정하러 가기'}
+              {hasSchedule(cls) ? '회차 추가' : '스터디 시간 정하기'}
             </Button>
           )}
         </div>
