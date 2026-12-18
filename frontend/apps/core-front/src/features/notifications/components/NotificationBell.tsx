@@ -10,7 +10,7 @@ import { ArrowRight, Bell, X } from 'lucide-react';
 
 import { useRecentNotifications, useRefreshNotifications, useUnreadNotificationCount } from '../queries';
 import type { NotificationItem } from '../schemas';
-import { useNotificationAccount } from '../use-notification-account';
+import { useNotificationSession } from '../use-notification-account';
 import { NotificationContentModal } from './NotificationContentModal';
 import { NotificationEmpty, NotificationList } from './NotificationList';
 import { announceMenuOpen, closeOnOtherMenu } from '@/lib/header-menus';
@@ -30,9 +30,9 @@ export function badgeText(count: number) {
  * 패널을 열 때마다 개수와 목록을 다시 읽는다 (plan 「갱신」 — 소켓 · 폴링 없음).
  */
 export function NotificationBell({ locale }: { locale: Locale }) {
-  const accountId = useNotificationAccount();
-  if (accountId === null) return null;
-  return <AccountBell key={accountId} accountId={accountId} locale={locale} />;
+  const account = useNotificationSession();
+  if (!account) return null;
+  return <AccountBell key={`${account.id}:${account.role}`} accountId={account.id} locale={locale} />;
 }
 
 function AccountBell({ accountId, locale }: { accountId: number; locale: Locale }) {
@@ -112,6 +112,9 @@ function AccountBell({ accountId, locale }: { accountId: number; locale: Locale 
   }
 
   const available = count.data?.availableCategories;
+  useEffect(() => {
+    setSelected(null);
+  }, [available]);
   const items = recent.data?.items.filter((item) => !available || available.includes(item.category)) ?? [];
   const failed = recent.isError;
 

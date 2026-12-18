@@ -22,6 +22,7 @@ function Mark({ id }: { id: number }) {
     markRead(id);
     const rest = new URLSearchParams(params.toString());
     rest.delete('notification');
+    if (rest.get('registration') === '1') rest.delete('registration');
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [id, accountId, markRead, params, pathname, router]);

@@ -96,11 +96,11 @@
 
 - [x] T070 [P] `core/features/notifications/schemas.ts` (Zod, `type` 별 payload union, 모르는 `type` 건너뜀) · `repository.ts` (5개 함수, `lib/http.ts`) · `queries.ts` (`useNotificationsInfinite`(`pageParam = cursor`) · `useUnreadNotificationCount` · 읽음 · 모두 읽음 mutation)
 - [x] T071 [P] `mock/msw/handlers/me-notifications.ts` + `handlers/index.ts` 등록, `mock/data/notifications.ts` 예시를 API 응답 모양 프리셋으로 (기본 · 크루 · 빈 · 99+ · 60건 · 원문 404 · 읽음 실패 · 409 · 캡틴 해제)
-- [x] T072 `core/features/notifications/copy.ts` — spec 문구 표 ko/en, 회차 `label`, 조사 판정 + 단위 테스트(23개 유형 × ko/en, 킥오프 · 복수 · 출결 단문 1종을 playground mock 문장과 글자 단위 대조)
+- [x] T072 `core/features/notifications/copy.ts` — spec 문구 표 ko/en, 회차 `label`, 기수 연월(`cohortMonth`) · 조사 판정 + 단위 테스트(23개 유형 × ko/en, 킥오프 · 복수 · 출결 단문 1종을 playground mock 문장과 글자 단위 대조)
 - [x] T073 헤더 알림 버튼 · 배지 · 데스크톱 패널 (`core/components/SiteHeader.tsx`, `core/features/notifications/components/NotificationBell.tsx` · `NotificationPanel.tsx`), 모바일은 알림함 이동
-- [x] T074 내 알림함 `core/app/[locale]/my/notifications/page.tsx` + `NotificationInbox.tsx` · `NotificationList.tsx` — 필터 · `totalCount` · 커서 이어보기 · 모두 읽음 · 빈 상태 문구 · 복귀 복원(sessionStorage) (복귀 복원 포함, PR #606)
+- [x] T074 내 알림함 `core/app/[locale]/my/notifications/page.tsx` + `NotificationInbox.tsx` · `NotificationList.tsx` — 필터 · `totalCount` · 커서 이어보기 · 모두 읽음 · 오프라인 전송 차단과 24시간 재시도 만료 · 필터별 범위 복원 · 계정·권한 변경 시 초기화
 - [x] T075 원문 팝업 `NotificationContentModal.tsx` (TEXT 텍스트 노드 · HTML sandbox iframe · 표시 뒤 읽음 · 오류 + 상세 버튼)
-- [x] T076 목적지 연결: 일정 · 출석 · 회고 · 행사 상세 · 내 문의 · 마이페이지가 `?notification={id}` 로드 성공 시 읽음 + 쿼리 제거, 조회 불가 안내 카드 `NotificationUnavailable.tsx` (PR #606)
+- [x] T076 목적지 연결: 일정 · 출석 · 회고 · 행사 상세 · 내 문의 · 마이페이지가 `?notification={id}` 로드 성공 시 읽음 + 쿼리 제거, 같은 화면의 일정도 재조회하고 N15~N18은 `registration=1`일 때 신청 내역을 확인한 뒤 읽음 처리. 조회 불가 안내 카드 `NotificationUnavailable.tsx`
 - [x] T077 [P] `N24` 새 탭 링크 — 기존 `NEXT_PUBLIC_BACKOFFICE_URL` 재사용(새 env 없음, 클라이언트 컴포넌트에서 읽기)
 - [x] T078 [P] back-office-front `bo/features/studies/StudyConsole.tsx` + `bo/features/notifications/repository.ts` — 신청자 탭 로드 성공 뒤 읽음 1회 · 쿼리 제거, 실패 시 미호출 (PR #606)
 - [x] T079 화면 테스트(vitest) — 배지 99+, 운영 필터 노출 · 해제 복귀, 커서 · 중복 요청 방지 · 실패 재시도, 안 읽음 필터 팝업 닫기 제거, sandbox 속성, 탭 재활성화 실패 시 기존 유지, back-office 성공 · 403 · 404 · 로그인 `next` 보존 (PR #606, back-office 는 `member-read.test.tsx`)

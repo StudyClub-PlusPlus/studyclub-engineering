@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
+import { clearInboxViews } from './inbox-view';
 import {
   getNotificationContent,
   getNotifications,
@@ -51,7 +52,7 @@ async function fetchPage(qc: QueryClient, accountId: number, options: Notificati
   const count = qc.getQueryData<UnreadCount>(key);
   // 요청 중에 이미 새 권한이 도착했다면 늦게 온 이전 목록이 되돌리지 않게 한다.
   const scopeChanged = count && before && !sameCategories(before.availableCategories, count.availableCategories);
-  if (!signal.aborted && !scopeChanged && (!count || !sameCategories(count.availableCategories, page.availableCategories))) {
+  if (!signal.aborted && !scopeChanged) {
     const { availableCategories, unreadCount, canMarkAllRead } = page;
     qc.setQueryData<UnreadCount>(key, { availableCategories, unreadCount, canMarkAllRead });
   }
@@ -66,14 +67,32 @@ export function useUnreadNotificationCount(accountId: number | null) {
   const qc = useQueryClient();
   const count = useQuery({
     queryKey: notificationKeys.unreadCount(accountId ?? 0),
-    queryFn: getUnreadNotificationCount,
+    queryFn: async ({ signal }) => {
+      const key = notificationKeys.unreadCount(accountId!);
+      const before = qc.getQueryData<UnreadCount>(key);
+      const count = await getUnreadNotificationCount(signal);
+      const current = qc.getQueryData<UnreadCount>(key);
+      // 늦게 끝난 별도 개수 조회가 그 사이 목록·읽음 응답으로 갱신한 개수를 덮지 않게 한다.
+      if (!current || current === before) return count;
+      // 기존 범위를 유지한 목록 뒤에 권한 변경 응답이 올 수도 있다.
+      if (before && sameCategories(before.availableCategories, current.availableCategories) &&
+          !sameCategories(current.availableCategories, count.availableCategories)) return count;
+      return current;
+    },
     enabled: accountId !== null,
     refetchOnWindowFocus: true,
     staleTime: 0,
   });
   const available = count.data?.availableCategories;
+  const lastScope = useRef<NotificationCategory[] | null>(null);
   useEffect(() => {
-    if (accountId !== null && available) resetStaleLists(qc, accountId, available);
+    if (accountId === null || !available) return;
+    if (lastScope.current && !sameCategories(lastScope.current, available)) {
+      qc.removeQueries({ queryKey: [...notificationKeys.account(accountId), 'content'] });
+      clearInboxViews(accountId);
+    }
+    lastScope.current = available;
+    resetStaleLists(qc, accountId, available);
   }, [qc, accountId, available]);
   return count;
 }
@@ -91,7 +110,7 @@ export function useRecentNotifications(accountId: number | null, enabled: boolea
 }
 
 /**
- * 내 알림함 — 20건씩 커서 이어보기. 필터가 바뀌면 키가 바뀌어 커서 없이 첫 페이지부터 다시 읽는다. 탭을 다시 활성화하면
+ * 내 알림함은 필터별로 20건씩 이어 본다. 같은 권한으로 필터에 복귀하면 캐시된 페이지를 유지하며 최신 목록을 갱신한다. 탭을 다시 활성화하면
  * 목록도 다시 읽는다 — 다른 기기에서 읽은 알림이 개수만 바뀌고 목록에 남지 않게 (PR #606 리뷰).
  */
 export function useNotificationsInfinite(
@@ -114,7 +133,7 @@ export function useNotificationsInfinite(
 export function useNotificationContent(accountId: number | null, notificationId: number | null) {
   return useQuery({
     queryKey: notificationKeys.content(accountId ?? 0, notificationId ?? 0),
-    queryFn: () => getNotificationContent(notificationId!),
+    queryFn: ({ signal }) => getNotificationContent(notificationId!, signal),
     enabled: accountId !== null && notificationId !== null,
     retry: false,
     staleTime: 60_000,
@@ -157,10 +176,15 @@ function applyRead(
 
 export function useMarkNotificationRead(accountId: number | null) {
   const qc = useQueryClient();
+  const scope = () => accountId === null ? undefined :
+    qc.getQueryData<UnreadCount>(notificationKeys.unreadCount(accountId))?.availableCategories;
   return useMutation({
+    networkMode: 'always',
     mutationFn: (notificationId: number) => markNotificationRead(notificationId),
-    onSuccess: (res) => {
-      if (accountId !== null) applyRead(qc, accountId, res.notificationId, res.readAt, res.unreadCount);
+    onMutate: scope,
+    onSuccess: (res, _id, previous) => {
+      if (accountId === null || (previous && previous !== scope())) return;
+      applyRead(qc, accountId, res.notificationId, res.readAt, res.unreadCount);
     },
   });
 }
@@ -168,9 +192,12 @@ export function useMarkNotificationRead(accountId: number | null) {
 export function useMarkAllNotificationsRead(accountId: number | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (idempotencyKey: string) => markAllNotificationsRead(idempotencyKey),
-    onSuccess: () => {
-      if (accountId !== null) void qc.invalidateQueries({ queryKey: notificationKeys.account(accountId) });
+    // 기본 online 모드는 오프라인 요청을 일시 정지했다가 연결 복구 시 자동 실행한다.
+    networkMode: 'always',
+    retry: false,
+    mutationFn: ({ key, signal }: { key: string; signal: AbortSignal }) => markAllNotificationsRead(key, signal),
+    onSuccess: (_result, { signal }) => {
+      if (accountId !== null && !signal.aborted) void qc.invalidateQueries({ queryKey: notificationKeys.account(accountId) });
     },
   });
 }

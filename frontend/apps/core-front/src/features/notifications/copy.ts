@@ -131,10 +131,17 @@ export function notificationMessage(item: NotificationItem, locale: Locale): str
         : `You were assigned as the ${group} navigator.`;
     case 'STUDY_COMPLETED': {
       if (item.subject.studyKind === 'CLUB') {
-        const cohort = item.payload.cohortName ?? item.subject.studyTitle ?? '';
-        return ko
-          ? `${objectParticle(cohort)} 완주했어요. 내 클럽에서 참여 기록을 확인해 주세요.`
-          : `You completed ${cohort}. View your club history.`;
+        const { cohortMonth } = item.payload;
+        if (!cohortMonth) {
+          return ko
+            ? '클럽을 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.'
+            : 'You completed the club. View your history in My study room.';
+        }
+        const [year, month] = cohortMonth.split('-');
+        if (ko) return `${year}년 ${Number(month)}월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.`;
+        const label = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' })
+          .format(new Date(`${cohortMonth}-01T00:00:00Z`));
+        return `You completed the ${label} cohort. View your history in My study room.`;
       }
       return ko
         ? '스터디를 완주했어요! 내 스터디룸에서 참여 기록을 확인해 주세요.'
@@ -144,7 +151,9 @@ export function notificationMessage(item: NotificationItem, locale: Locale): str
       const { count, meetings } = item.payload;
       if (count >= 2) return ko ? `새 회차 ${count}개가 등록되었어요.` : `${count} new sessions were added.`;
       const label = meetingLabel(meetings[0], locale);
-      if (ko && meetings[0].meetingKind === 'KICKOFF') return '킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.';
+      if (meetings[0].meetingKind === 'KICKOFF') {
+        return ko ? '킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.' : 'The kickoff was scheduled. Check the schedule.';
+      }
       return ko
         ? `${subjectParticle(label)} 새로 등록되었어요. 일정표를 확인해 주세요.`
         : `A new session (${label}) was added. Check the schedule.`;

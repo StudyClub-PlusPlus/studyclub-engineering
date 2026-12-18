@@ -22,7 +22,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../use-notification-account', () => ({
   useNotificationAccount: () => account.id,
-  useNotificationInboxAccount: () => account.id,
+  useNotificationSession: () => account.id === null ? null : { id: account.id, role: 'MEMBER' },
+  useNotificationInboxAccount: () => account.id === null ? null : { id: account.id, role: 'MEMBER', isCurrent: () => true },
 }));
 
 function renderWithClient(ui: ReactNode) {

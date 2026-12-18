@@ -8,7 +8,6 @@ import type { Metadata } from 'next';
 import { EVENT_DETAILS } from '@/features/events/content';
 import { EventDetailView } from '@/features/events/EventDetailView';
 import { fetchEventDetailServer, getEvent } from '@/features/events/server';
-import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
 import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { FEATURES } from '@/lib/features';
@@ -180,13 +179,7 @@ export default async function EventDetailPage({
       }
       notFound();
     }
-    return (
-      <>
-        {/* 행사 알림(N15~N21)의 목적지 — 행사를 정상으로 불러온 뒤에만 읽음 */}
-        <NotificationReadReceipt />
-        <EventDetailView eventId={eventId} locale={locale} initial={initial} />
-      </>
-    );
+    return <EventDetailView eventId={eventId} locale={locale} initial={initial} />;
   }
 
   return <ArchiveEventDetail locale={locale} id={id} />;

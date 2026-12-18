@@ -104,7 +104,7 @@ export function NotificationList({
             </li>
           );
         }
-        const href = notificationHref(item.action, item.id, locale);
+        const href = notificationHref(item.action, item.id, locale, { type: item.type });
         if (!href) {
           return (
             <li key={item.id} data-notification-id={item.id}>

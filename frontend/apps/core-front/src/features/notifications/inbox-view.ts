@@ -62,3 +62,11 @@ export function saveInboxView(key: string | null, view: InboxView) {
     // 저장이 막혀도 목록은 그대로 쓸 수 있다
   }
 }
+
+export function clearInboxViews(accountId: number) {
+  try {
+    for (const locale of ['ko', 'en']) window.sessionStorage.removeItem(inboxViewKey(accountId, locale));
+  } catch {
+    // 저장소 접근이 차단된 환경은 복원할 뷰도 없다.
+  }
+}

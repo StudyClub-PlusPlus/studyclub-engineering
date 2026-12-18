@@ -1,6 +1,6 @@
 import type { Locale } from '@studyclub/types';
 
-import type { NotificationAction } from './schemas';
+import type { NotificationAction, NotificationType } from './schemas';
 
 /**
  * 운영 콘솔 주소. 새 설정을 만들지 않고 기존 값을 쓴다 (spec 결정 「N24 백오피스 읽음」). 로컬 기본값은
@@ -20,7 +20,7 @@ export function notificationHref(
   action: NotificationAction,
   notificationId: number,
   locale: Locale,
-  { markRead = true }: { markRead?: boolean } = {},
+  { markRead = true, type }: { markRead?: boolean; type?: NotificationType } = {},
 ): string | null {
   const { studyId, meetingId, eventId, feedbackId } = action.target;
   const withId = (path: string) =>
@@ -36,8 +36,11 @@ export function notificationHref(
         : withId(`/my/joined/${studyId}/schedule/retro?meeting=${meetingId}`);
     case 'MY_STUDY_HISTORY':
       return withId('/my/joined?status=ended');
-    case 'EVENT_DETAIL':
-      return eventId === null ? null : withId(`/events/${eventId}`);
+    case 'EVENT_DETAIL': {
+      if (eventId === null) return null;
+      const href = withId(`/events/${eventId}`);
+      return markRead && type?.startsWith('EVENT_REGISTRATION_') ? `${href}&registration=1` : href;
+    }
     case 'FEEDBACK_DETAIL':
       return feedbackId === null ? null : withId(`/my/feedbacks/${feedbackId}`);
     case 'MY_PAGE':

@@ -45,7 +45,7 @@ const EMPTY_TARGET: Action['target'] = { studyId: null, studyGroupId: null, meet
 // 목적지가 MSW 의 다른 목(내 스터디 · 행사)에 있는 ID 를 쓴다 — 눌렀을 때 실제 화면이 열린다
 const STUDY = { studyId: 1, groupId: 11, title: 'AI 논문 읽기', group: '목요일반' };
 const STUDY_B = { studyId: 3, groupId: 31, title: '파이썬 판다스 머신러닝 코딩', group: '수요일반' };
-const CLUB = { studyId: 11, title: '알고리즘 클럽' };
+const CLUB = { studyId: 13, title: 'WeeklyX' };
 const EVENT = { eventId: 1001, title: '연말 네트워킹 밋업' };
 const PAST_EVENT = { eventId: 1000, title: '가을 오프라인 모각코' };
 
@@ -68,6 +68,7 @@ type Row = Omit<MockNotification, 'id' | 'createdAt' | 'readAt'> & { minutesAgo:
 /** 크루 한 명이 받을 법한 알림 — 1차 · 2차 유형을 하나 이상씩. 원문 팝업 세 가지(공지 · 행사 안내 · 취소 메일)를 포함한다. */
 function crewRows(): Row[] {
   const s = study(STUDY);
+  const common = study({ studyId: STUDY.studyId, title: STUDY.title });
   const s2 = study(STUDY_B);
   const club = study(CLUB, 'CLUB');
   const e = event(EVENT);
@@ -91,10 +92,12 @@ function crewRows(): Row[] {
     { type: 'STUDY_GROUP_CHANGED', category: 'STUDY', subject: s2, payload: { previousGroupName: '기본반' }, action: go('STUDY_SCHEDULE', s2), minutesAgo: 26 * 60, read: true },
     { type: 'NAVIGATOR_ASSIGNED', category: 'STUDY', subject: s, payload: {}, action: go('STUDY_SCHEDULE', s), minutesAgo: 30 * 60, read: true },
     { type: 'PRESENTER_UNASSIGNED', category: 'STUDY', subject: s, payload: { meeting: meeting(302, 2) }, action: go('STUDY_SCHEDULE', s), minutesAgo: 34 * 60, read: true },
-    { type: 'MEETINGS_ADDED', category: 'STUDY', subject: s, payload: { count: 1, meetings: [meeting(300, 0)] }, action: go('STUDY_SCHEDULE', s), minutesAgo: 40 * 60, read: true },
+    { type: 'ATTENDANCE_CHANGED', category: 'STUDY', subject: s, payload: { meeting: meeting(300, 0), status: 'PRESENT', previousStatus: 'ABSENT' }, action: go('STUDY_ATTENDANCE', s), minutesAgo: 38 * 60, read: true },
+    { type: 'MEETINGS_RESCHEDULED', category: 'STUDY', subject: common, payload: { count: 1, meetings: [meeting(300, 0)] }, action: go('STUDY_SCHEDULE', common), minutesAgo: 39 * 60, read: true },
+    { type: 'MEETINGS_ADDED', category: 'STUDY', subject: common, payload: { count: 1, meetings: [meeting(300, 0)] }, action: go('STUDY_SCHEDULE', common), minutesAgo: 40 * 60, read: true },
     { type: 'EVENT_REGISTRATION_DECLINED', category: 'EVENT', subject: past, payload: { registrationId: 70, cause: 'ADMIN' }, action: go('EVENT_DETAIL', past), minutesAgo: 48 * 60, read: true },
     { type: 'EVENT_REGISTRATION_CANCELLED', category: 'EVENT', subject: past, payload: { registrationId: 71, cause: 'SELF' }, action: go('EVENT_DETAIL', past), minutesAgo: 52 * 60, read: true },
-    { type: 'STUDY_COMPLETED', category: 'STUDY', subject: club, payload: { participantId: 812, cohortName: '2026년 11월' }, action: go('MY_STUDY_HISTORY', club), minutesAgo: 60 * 60, read: true },
+    { type: 'STUDY_COMPLETED', category: 'STUDY', subject: club, payload: { participantId: 812, cohortMonth: '2026-08' }, action: go('MY_STUDY_HISTORY', club), minutesAgo: 60 * 60, read: true },
     { type: 'WELCOME', category: 'ACCOUNT', subject: EMPTY_SUBJECT, payload: {}, action: go('MY_PAGE', EMPTY_SUBJECT), minutesAgo: 80 * 24 * 60, read: true },
   ];
 }

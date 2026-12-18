@@ -1,5 +1,5 @@
 import { studies } from '@studyclub/mock';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StudyManageShell, useManage } from './StudyManageShell';
@@ -34,7 +34,14 @@ const destination = vi.hoisted(() => ({
 }));
 vi.mock('@/features/notifications/use-notification-account', () => ({ useNotificationAccount: () => 1 }));
 vi.mock('@/features/notifications/queries', () => ({ useMarkNotificationRead: () => ({ mutate: destination.read }) }));
-vi.mock('@/features/schedule/ScheduleTab', () => ({ ScheduleTab: () => <p>회차 목록</p> }));
+vi.mock('@/features/schedule/ScheduleTab', () => ({
+  ScheduleTab: ({ meetingData }: { meetingData?: { meetings: { scheduledAt: string }[] } }) => (
+    <>
+      <p>회차 목록</p>
+      <p>{meetingData?.meetings[0]?.scheduledAt}</p>
+    </>
+  ),
+}));
 vi.mock('@/features/attendance/AttendanceTabContent', () => ({ AttendanceTabContent: () => <p>출석부</p> }));
 vi.mock('@/features/attendance/queries', () => ({
   useClubRoster: vi.fn(() => ({ data: undefined })),
@@ -197,6 +204,26 @@ describe('StudyManageShell 반 고르기', () => {
     expect(screen.queryByRole('navigation', { name: '반' })).not.toBeInTheDocument();
   });
 
+  it('저장하지 않은 변경이 있으면 같은 일정 화면으로 연결되는 알림도 이동 전에 묻는다', () => {
+    const path = window.location.href;
+    window.history.replaceState(null, '', nav.pathname);
+    try {
+      setup();
+      render(
+        <a href={nav.pathname + '?notification=45'} onClick={(event) => event.preventDefault()}>
+          새 일정 알림
+        </a>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: '고침' }));
+      fireEvent.click(screen.getByRole('link', { name: '새 일정 알림' }));
+      expect(screen.getByText('저장하지 않은 변경이 있습니다')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '이 화면에 머물기' }));
+      expect(nav.push).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', path);
+    }
+  });
+
   it('저장하지 않은 변경이 있으면 반을 바꾸기 전에 묻는다', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: '고침' }));
@@ -254,6 +281,45 @@ describe('알림에서 스터디 탭 열기', () => {
         meetings: [{ id: 7, number: 3, scheduledAt: '2025-01-01T00:00:00Z' }],
       },
     } as unknown as ReturnType<typeof useStudyMeetings>);
+  });
+
+  it('같은 일정 화면에서 새 알림을 누르면 내 반과 회차를 다시 조회하고 변경된 시간 표시 후에만 읽는다', async () => {
+    nav.search = '';
+    const group = info(10, '수요일반', '홍길동', true);
+    const current = { ...group, meetings: [{ scheduledAt: '20:00' }] };
+    const access = vi.fn().mockResolvedValue({});
+    let finish!: () => void;
+    const meetings = vi.fn(
+      () => new Promise<void>((resolve) => {
+        finish = () => {
+          current.meetings = [{ scheduledAt: '21:00' }];
+          resolve();
+        };
+      }),
+    );
+    vi.mocked(useStudyGroupInfo).mockReturnValue({
+      data: group, isSuccess: true, refetch: access,
+    } as unknown as ReturnType<typeof useStudyGroupInfo>);
+    vi.mocked(useStudyMeetings).mockReturnValue({
+      data: current, isSuccess: true, refetch: meetings,
+    } as unknown as ReturnType<typeof useStudyMeetings>);
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>
+    );
+    const { rerender } = render(view());
+    expect(screen.getByText('20:00')).toBeInTheDocument();
+    expect(meetings).not.toHaveBeenCalled();
+    nav.search = 'notification=42';
+    rerender(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    expect(access).toHaveBeenCalledTimes(1);
+    expect(meetings).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(destination.read).toHaveBeenCalledWith(42));
+    expect(screen.getByText('21:00')).toBeInTheDocument();
+    expect(destination.read).toHaveBeenCalledTimes(1);
   });
 
   it('일정 조회에 실패하면 공통 정보가 보여도 읽지 않는다', () => {

@@ -17,6 +17,7 @@ import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
 import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
 import { parseNotificationParam } from '@/features/notifications/notification-param';
+import { useNotificationRefresh } from '@/features/notifications/use-notification-refresh';
 import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meetings';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
@@ -28,7 +29,7 @@ type ManageCtx = {
   group: NavigatorGroup;
   groupId: number;
   locale: Locale;
-  fromNotification: boolean;
+  notificationId: number | null;
   checkingAccess: boolean;
   role: ScheduleRole;
   captain: boolean;
@@ -54,7 +55,6 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
   const id = typeof params?.id === 'string' ? params.id : '';
   const base = `/${locale}/my/joined/${id}/schedule`;
-  const fromNotification = parseNotificationParam(searchParams.get('notification')) !== null;
 
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -86,7 +86,9 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
       const el = (e.target as Element | null)?.closest?.('a[href]');
       if (!(el instanceof HTMLAnchorElement) || el.target === '_blank') return;
       const url = new URL(el.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      if (url.origin !== window.location.origin) return;
+      const notification = parseNotificationParam(url.searchParams.get('notification'));
+      if (url.pathname === window.location.pathname && notification === null) return;
       e.preventDefault();
       e.stopPropagation();
       setLeaveTo(`${url.pathname}${url.search}`);
@@ -95,13 +97,12 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('click', onClick, true);
   }, [anyDirty]);
 
-  const { data: study, isPending, isError, isFetching: studyFetching } = useStudyDetail(Number(id));
-  const {
-    data: groupInfo,
-    isPending: groupPending,
-    isError: groupError,
-    isFetching: groupFetching,
-  } = useStudyGroupInfo(Number(id));
+  const studyQuery = useStudyDetail(Number(id));
+  const { data: study, isPending, isError } = studyQuery;
+  const groupQuery = useStudyGroupInfo(Number(id));
+  const { data: groupInfo, isPending: groupPending, isError: groupError } = groupQuery;
+  const notificationId = parseNotificationParam(searchParams.get('notification'));
+  const checking = useNotificationRefresh(notificationId, groupQuery.refetch);
   // 캡틴 여부는 내 스터디 명부(GET /api/me/studies 의 `captain`)가 정한다 — 회차 응답의 me 에는 캡틴 표시가 없다
   const { data: myStudies } = useJoinedStudyMemberships();
   const { data: retroStatus } = useRetroStatus(Number(id), groupInfo?.studyGroup.id);
@@ -135,7 +136,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   if (isError || !study || groupError || !groupInfo || !viewInfo) {
     // 알림에서 온 길이면 「알림 대상 조회 불가」 — 읽음은 부르지 않는다 (PRD §2-7)
-    if (fromNotification) {
+    if (notificationId !== null) {
       return <NotificationUnavailable kind='study' locale={locale} />;
     }
     return (
@@ -156,7 +157,13 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   }
 
   // 캐시가 있으면 참여 권한을 다시 확인하는 동안에도 이전 분반 정보가 남아 있다.
-  const checkingAccess = studyFetching || groupFetching || (viewingOther && otherGroupQuery.isFetching);
+  const checkingAccess =
+    checking ||
+    studyQuery.isFetching ||
+    studyQuery.isPaused ||
+    groupQuery.isFetching ||
+    groupQuery.isPaused ||
+    (viewingOther && (otherGroupQuery.isFetching || otherGroupQuery.isPaused));
   const groupId = viewInfo.studyGroup.id;
   const group: NavigatorGroup = {
     id: String(viewInfo.studyGroup.id),
@@ -188,7 +195,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ study, group, groupId, locale, fromNotification, checkingAccess, role, captain, canEdit, setDirty }}
+      value={{ study, group, groupId, locale, notificationId, checkingAccess, role, captain, canEdit, setDirty }}
     >
       <div className='mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6'>
         <Link

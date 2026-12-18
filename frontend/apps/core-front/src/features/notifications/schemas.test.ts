@@ -14,6 +14,15 @@ describe('알림 줄 파싱', () => {
     expect(parsed?.type).toBe('MEETINGS_RESCHEDULED');
   });
 
+  it('완주 응답의 언어 중립 연월을 보존하고 유효하지 않은 달은 거른다', () => {
+    const completion = (cohortMonth: string) =>
+      parseNotificationItem(rawItem({ type: 'STUDY_COMPLETED', payload: { participantId: 7, cohortMonth } }));
+    expect(completion('2026-08')?.payload).toEqual({ participantId: 7, cohortMonth: '2026-08' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(completion('2026-13')).toBeNull();
+    expect(completion('2026년 8월')).toBeNull();
+  });
+
   it('모르는 유형 · 틀린 payload 줄은 건너뛰고 나머지는 남긴다', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = notificationPageSchema.parse(

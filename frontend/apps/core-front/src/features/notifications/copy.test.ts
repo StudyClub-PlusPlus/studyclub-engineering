@@ -22,7 +22,7 @@ const SAMPLE_PAYLOAD: Record<string, unknown> = {
   STUDY_GROUP_ASSIGNED: {},
   STUDY_GROUP_CHANGED: { previousGroupName: '기본반' },
   NAVIGATOR_ASSIGNED: {},
-  STUDY_COMPLETED: { participantId: 1, cohortName: null },
+  STUDY_COMPLETED: { participantId: 1, cohortMonth: null },
   MEETINGS_ADDED: { count: 1, meetings: [regular(3)] },
   MEETINGS_RESCHEDULED: { count: 1, meetings: [regular(3)] },
   MEETINGS_CANCELLED: { count: 1, meetings: [regular(2)] },
@@ -148,12 +148,19 @@ describe('분반 · 완주 · 행사 · 문의', () => {
     );
   });
 
-  it('클럽 완주는 기수명, 스터디 완주는 고정 문장', () => {
+  it('클럽 완주 기수는 언어를 바꿔도 같은 연월을 표시한다', () => {
     const club = { ...STUDY_SUBJECT, studyKind: 'CLUB' as const, groupName: null };
-    expect(notificationMessage(of('STUDY_COMPLETED', { participantId: 1, cohortName: '2026년 12월' }, club), 'ko')).toBe(
-      '2026년 12월을 완주했어요. 내 클럽에서 참여 기록을 확인해 주세요.',
+    const result = of('STUDY_COMPLETED', { participantId: 1, cohortMonth: '2026-08' }, club);
+    expect(notificationMessage(result, 'ko')).toBe(
+      '2026년 8월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.',
     );
-    expect(notificationMessage(of('STUDY_COMPLETED', { participantId: 1, cohortName: null }), 'en')).toBe(
+    expect(notificationMessage(result, 'en')).toBe(
+      'You completed the August 2026 cohort. View your history in My study room.',
+    );
+    expect(notificationMessage(of('STUDY_COMPLETED', { participantId: 1 }, club), 'ko')).toBe(
+      '클럽을 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.',
+    );
+    expect(notificationMessage(of('STUDY_COMPLETED', { participantId: 1, cohortMonth: null }), 'en')).toBe(
       'You completed the study! View your participation history.',
     );
   });

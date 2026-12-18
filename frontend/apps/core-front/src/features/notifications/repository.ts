@@ -32,21 +32,22 @@ export function getNotifications({ unreadOnly, category, cursor, limit = NOTIFIC
   return http(`/api/me/notifications?${params}`, notificationPageSchema, { signal });
 }
 
-export function getUnreadNotificationCount() {
-  return http('/api/me/notifications/unread-count', unreadCountSchema);
+export function getUnreadNotificationCount(signal?: AbortSignal) {
+  return http('/api/me/notifications/unread-count', unreadCountSchema, { signal });
 }
 
-export function getNotificationContent(notificationId: number) {
-  return http(`/api/me/notifications/${notificationId}/content`, notificationContentSchema);
+export function getNotificationContent(notificationId: number, signal?: AbortSignal) {
+  return http(`/api/me/notifications/${notificationId}/content`, notificationContentSchema, { signal });
 }
 
 export function markNotificationRead(notificationId: number) {
   return http(`/api/me/notifications/${notificationId}/read`, markReadSchema, { method: 'PUT' });
 }
 
-export function markAllNotificationsRead(idempotencyKey: string) {
+export function markAllNotificationsRead(idempotencyKey: string, signal: AbortSignal) {
   return http('/api/me/notifications/read-all', markAllReadSchema, {
     method: 'POST',
+    signal,
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }

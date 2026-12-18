@@ -32,7 +32,10 @@ export const PAYLOAD_SCHEMAS = {
   STUDY_GROUP_ASSIGNED: z.object({}),
   STUDY_GROUP_CHANGED: z.object({ previousGroupName: z.string().nullable().optional() }),
   NAVIGATOR_ASSIGNED: z.object({}),
-  STUDY_COMPLETED: z.object({ participantId: z.number(), cohortName: z.string().nullable().optional() }),
+  STUDY_COMPLETED: z.object({
+    participantId: z.number(),
+    cohortMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(),
+  }),
   MEETINGS_ADDED: meetingsPayload,
   MEETINGS_RESCHEDULED: meetingsPayload,
   MEETINGS_CANCELLED: meetingsPayload,

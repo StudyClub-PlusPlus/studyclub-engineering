@@ -4,52 +4,68 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
+import { useQueryClient } from '@tanstack/react-query';
 
-import { getUser, USER_CHANGED_EVENT, type SessionUser } from '@/features/auth/auth';
+import { clearInboxViews } from './inbox-view';
+import { notificationKeys } from './queries';
+import { getUser, STORAGE_PREFIX, USER_CHANGED_EVENT, type SessionUser } from '@/features/auth/auth';
 import { syncPreview } from '@/features/auth/preview';
 
-const onboardedId = (user: SessionUser | null) => (user && user.onboardingCompletedAt ? user.id : null);
-
-/**
- * 알림을 볼 수 있는 계정 번호 — 로그인했고 온보딩을 마친 회원만. 그 밖이면 null 이라 알림 버튼을 그리지 않는다
- * (PRD §2-1 「온보딩을 마친 회원에게만 표시」). 로그아웃 · 다른 계정 로그인 · 401(`clearSession`)을 따라가 캐시 키가 바뀐다.
- */
-export function useNotificationAccount(): number | null {
-  const [accountId, setAccountId] = useState<number | null>(null);
-  useEffect(() => {
-    setAccountId(onboardedId(syncPreview()));
-    const onChange = () => setAccountId(onboardedId(getUser()));
-    window.addEventListener(USER_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(USER_CHANGED_EVENT, onChange);
-  }, []);
-  return accountId;
+function sameScope(previous: SessionUser | null, next: SessionUser | null) {
+  return previous?.id === next?.id && previous?.role === next?.role &&
+    Boolean(previous?.onboardingCompletedAt) === Boolean(next?.onboardingCompletedAt);
 }
 
-/**
- * 내 알림함 페이지용 — 위와 같이 세션 변화를 따라가고, 로그인이 없으면 로그인으로, 온보딩 전이면 온보딩으로 보낸다. 마친 뒤 돌아올
- * 곳은 `next`. 계정이 바뀌면 새 번호를 돌려줘 화면이 필터 · 모두 읽음 키를 버린다 (PR #606 리뷰).
- */
-export function useNotificationInboxAccount(locale: Locale, next: string): number | null {
-  const router = useRouter();
-  const [accountId, setAccountId] = useState<number | null>(null);
+function useSession(inbox = false) {
+  const client = useQueryClient();
+  const [user, setUser] = useState<SessionUser | null>();
   useEffect(() => {
-    const route = (user: SessionUser | null) => {
-      if (!user) {
-        setAccountId(null);
-        router.replace(`/${locale}/login?next=${encodeURIComponent(next)}`);
-        return;
+    let current = syncPreview();
+    setUser(current);
+    const onChange = () => {
+      const next = getUser();
+      if (sameScope(current, next)) return;
+      if (current) {
+        client.removeQueries({ queryKey: notificationKeys.account(current.id) });
+        clearInboxViews(current.id);
+        if (inbox) window.scrollTo({ top: 0, behavior: 'instant' });
       }
-      if (!user.onboardingCompletedAt) {
-        setAccountId(null);
-        router.replace(`/${locale}/onboarding?next=${encodeURIComponent(next)}`);
-        return;
-      }
-      setAccountId(user.id);
+      current = next;
+      setUser(next);
     };
-    route(syncPreview());
-    const onChange = () => route(getUser());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === `${STORAGE_PREFIX}user`) onChange();
+    };
     window.addEventListener(USER_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(USER_CHANGED_EVENT, onChange);
-  }, [locale, next, router]);
-  return accountId;
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(USER_CHANGED_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [client, inbox]);
+  return user;
+}
+
+// 역할은 화면 수명만 구분한다. 접근 가능한 필터는 서버의 availableCategories 로 결정한다.
+export function useNotificationSession() {
+  const user = useSession();
+  return user?.onboardingCompletedAt ? user : null;
+}
+
+export function useNotificationAccount(): number | null {
+  return useNotificationSession()?.id ?? null;
+}
+
+export function useNotificationInboxAccount(locale: Locale, next: string) {
+  const router = useRouter();
+  const user = useSession(true);
+  useEffect(() => {
+    if (user === undefined || user?.onboardingCompletedAt) return;
+    const route = user ? 'onboarding' : 'login';
+    router.replace(`/${locale}/${route}?next=${encodeURIComponent(next)}`);
+  }, [locale, next, router, user]);
+  // 다른 탭에서 로그인한 직후 storage 이벤트보다 버튼 클릭이 먼저 올 수 있다.
+  return user?.onboardingCompletedAt
+    ? { id: user.id, role: user.role, isCurrent: () => sameScope(user, getUser()) }
+    : null;
 }

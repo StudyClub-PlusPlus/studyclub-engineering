@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
 import { Button, Segmented, Select } from '@studyclub/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCheck } from 'lucide-react';
 
 import { CATEGORY_LABELS } from '../copy';
@@ -26,19 +26,22 @@ import { NotificationEmpty, NotificationList } from './NotificationList';
 
 type ReadFilter = InboxView['read'];
 
+const BULK_RETRY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * 내 알림함 (`/my/notifications`). 서버가 정한 순서 · 20건 커서 · 종류 필터 목록(`availableCategories`) · 전체 건수를
- * 그대로 쓴다. 필터를 바꾸면 커서 없이 첫 페이지부터 다시 읽는다.
+ * 그대로 쓴다. 같은 계정과 권한에서만 이전 필터의 조회 범위를 재사용한다.
  */
 export function NotificationInbox() {
   const params = useParams();
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
-  const accountId = useNotificationInboxAccount(locale, `/${locale}/my/notifications`);
+  const account = useNotificationInboxAccount(locale, `/${locale}/my/notifications`);
   // 계정이 바뀌면(로그아웃 · 다른 계정 · 401) 필터 · 복원 위치 · 진행 중인 모두 읽음을 모두 버린다
-  return <InboxContent key={`${accountId}:${locale}`} accountId={accountId} locale={locale} />;
+  return <InboxContent key={`${account?.id}:${account?.role}:${locale}`} account={account} locale={locale} />;
 }
 
-function InboxContent({ accountId, locale }: { accountId: number | null; locale: Locale }) {
+function InboxContent({ account, locale }: { account: ReturnType<typeof useNotificationInboxAccount>; locale: Locale }) {
+  const accountId = account?.id ?? null;
   const ko = locale === 'ko';
   const qc = useQueryClient();
   const storageKey = accountId === null ? null : inboxViewKey(accountId, locale);
@@ -50,7 +53,8 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
   const [selected, setSelected] = useState<NotificationItem | null>(null);
   const [bulkError, setBulkError] = useState('');
   // 모두 읽음 한 번의 시도 = 키 하나. 실패 뒤 다시 누르면 같은 키로 재시도한다
-  const bulkKey = useRef<string | null>(null);
+  const bulk = useRef<{ key: string; expiresAt: number; controller: AbortController } | null>(null);
+  useEffect(() => () => bulk.current?.controller.abort(), []);
   const listRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const lastCategories = useRef<NotificationCategory[] | null>(null);
@@ -94,20 +98,22 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
   const forgetBulk = useCallback(() => {
     // 이전 권한으로 시작한 요청이 늦게 실패해도 재시도 안내가 되살아나지 않게 구독을 끊는다.
     resetMarkAll();
-    bulkKey.current = null;
+    bulk.current?.controller.abort();
+    bulk.current = null;
     setBulkError('');
   }, [resetMarkAll]);
 
   const resetScope = useCallback(() => {
     if (accountId === null) return;
     forgetBulk();
-    setRestoring(false);
+    setSelected(null);
+    changeFilters(read, null);
     lastCategories.current = null;
-    void qc.resetQueries({
-      queryKey: notificationKeys.account(accountId),
-      predicate: (query) => query.queryKey[2] !== 'content',
-    });
-  }, [accountId, forgetBulk, qc]);
+    qc.removeQueries({ queryKey: [...notificationKeys.account(accountId), 'content'] });
+    // 거절된 필터를 즉시 다시 조회하면 같은 403을 받는다.
+    if (category) qc.removeQueries({ queryKey: notificationKeys.inbox(accountId, read === 'unread', category), exact: true });
+    void qc.resetQueries({ queryKey: notificationKeys.account(accountId) });
+  }, [accountId, forgetBulk, changeFilters, read, category, qc]);
 
   useEffect(() => {
     if (!available) return;
@@ -116,16 +122,14 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
     const denied = category !== null && !available.includes(category);
     if (!denied && (!previous || sameCategories(previous, available))) return;
     forgetBulk();
-    changeFilters(read, denied ? null : category);
+    setSelected(null);
+    changeFilters(read, null);
   }, [available, category, read, changeFilters, forgetBulk]);
 
   useEffect(() => {
     if (!inbox.isError || accountId === null) return;
     const code = notificationErrorCode(inbox.error);
     if (code === 'NOTIFICATION_CATEGORY_NOT_ALLOWED' && category !== null) {
-      changeFilters(read, null);
-      // 거절된 필터까지 다시 요청하면 같은 403을 받는다.
-      qc.removeQueries({ queryKey: notificationKeys.inbox(accountId, read === 'unread', category), exact: true });
       resetScope();
     } else if (code === 'NOTIFICATION_SNAPSHOT_EXPIRED') {
       setRestoring(false);
@@ -191,12 +195,24 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
   }
 
   function markAllRead() {
-    if (markAll.isPending) return;
-    bulkKey.current ??= crypto.randomUUID();
+    if (markAll.isPending || !account?.isCurrent()) return;
+    if (!navigator.onLine || !onlineManager.isOnline()) {
+      setBulkError(ko ? '인터넷 연결을 확인한 후 다시 시도해 주세요.' : 'Check your internet connection and try again.');
+      return;
+    }
+    if (bulk.current && Date.now() >= bulk.current.expiresAt) {
+      forgetBulk();
+      setBulkError(ko
+        ? '다시 시도할 수 있는 시간이 지났어요. 모두 읽음을 다시 누르면 현재 알림을 기준으로 처리해요.'
+        : 'The retry period has expired. Select Mark all as read again to include current notifications.');
+      return;
+    }
+    bulk.current ??= { key: crypto.randomUUID(), expiresAt: Date.now() + BULK_RETRY_MS, controller: new AbortController() };
     setBulkError('');
-    markAll.mutate(bulkKey.current, {
+    const { key, controller } = bulk.current;
+    markAll.mutate({ key, signal: controller.signal }, {
       onSuccess: () => {
-        bulkKey.current = null;
+        bulk.current = null;
       },
       onError: (error) => {
         if (notificationErrorCode(error) === 'NOTIFICATION_READ_ALL_SCOPE_CHANGED') {

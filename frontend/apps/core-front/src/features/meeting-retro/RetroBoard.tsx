@@ -27,7 +27,8 @@ import { useManage } from '@/features/schedule/StudyManageShell';
 import { track } from '@/lib/analytics';
 
 export function RetroBoard({ meetingId }: { meetingId?: number }) {
-  const { study, groupId, locale, fromNotification, checkingAccess } = useManage();
+  const { study, groupId, locale, notificationId, checkingAccess } = useManage();
+  const fromNotification = Boolean(notificationId);
   const router = useRouter();
   const zone = useDisplayTimeZone();
   const studyId = Number(study.id);
