@@ -35,6 +35,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -239,6 +241,45 @@ class AttendanceAndCompletionIntegrationTest {
                                                     .get("groupName"))
                                     .isNull();
                         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MEMBER", "ADMIN"})
+    @DisplayName("A58 출결 정정과 참여 중단을 함께 저장하면 관리 권한과 무관하게 계속 참여하는 사람만 알림을 받는다")
+    void attendanceCorrectionWithWithdrawalNotifiesOnlyActiveParticipant(String role) {
+        jdbc.update("UPDATE STUDY SET END_AT = NULL WHERE ID = ?", study.getId());
+        jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'ADMIN' WHERE ID = ?", CAPTAIN);
+        jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = ? WHERE ID = ?", role, A);
+        try {
+            save(item(m1, pa, "ABSENT"), item(m1, pb, "ABSENT"));
+            dispatches.deleteAll();
+
+            attendance.saveFromBackOffice(
+                    CAPTAIN,
+                    study.getId(),
+                    new AttendanceUpsertRequest(
+                            group.getId(),
+                            List.of(item(m1, pa, "PRESENT"), item(m1, pb, "LATE")),
+                            List.of(pa.getId()),
+                            List.of()));
+
+            assertThat(participants.findById(pa.getId()).orElseThrow().getStatus())
+                    .isEqualTo(ParticipantStatus.WITHDRAWN);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT STATUS FROM STUDY_ATTENDANCE WHERE STUDY_MEETING_ID = ? AND ACCOUNT_ID = ?",
+                                    String.class,
+                                    m1.getId(),
+                                    A))
+                    .isEqualTo("PRESENT");
+            ofType(WebNotificationType.ATTENDANCE_CHANGED)
+                    .forEach(dispatch -> delivery.deliver(dispatch.getId()));
+            assertThat(notifications.findAll())
+                    .extracting(n -> n.getAccountId())
+                    .containsExactly(B);
+        } finally {
+            jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'MEMBER' WHERE ID IN (?, ?)", CAPTAIN, A);
+        }
     }
 
     @Test

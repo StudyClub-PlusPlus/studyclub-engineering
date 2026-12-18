@@ -101,8 +101,9 @@
 **필터 전환과 복귀** (A38·A60)
 
 - 처음 고른 읽음·종류 조합은 `cursor` 없이 최대 20건을 요청한다. 필터를 바꿀 때는 맨 위로 이동한다. 같은 계정·권한에서 이전 조합으로 돌아오면 이미 펼친 목록을 재사용할 수 있다(전체 40건 → 스터디 20건 → 전체 40건). 다른 조합의 커서를 이어 쓰지 않는다.
-- 목록을 갱신하면 응답의 `unreadCount`·`canMarkAllRead`·`availableCategories`를 배지·안 읽음 탭·버튼·종류 필터에 함께 반영한다. `totalCount`는 현재 조합의 건수에만 쓴다. 캐시 복귀 시 오래된 응답이 최신 미읽음 수를 덮어쓰지 않게 한다.
+- 목록을 갱신하면 응답의 `unreadCount`·`canMarkAllRead`·`availableCategories`를 배지·안 읽음 탭·버튼·종류 필터에 함께 반영한다. `totalCount`는 현재 조합의 건수에만 쓴다. 캐시 복귀 시 오래된 응답이 최신 미읽음 수를 덮어쓰지 않게 한다. 개별 읽음이 저장된 뒤에는 저장 전에 요청했던 목록이 읽음 시각과 배지를 되돌리지 않도록 한다.
 - **계정·권한 변경** (A61). 다른 탭의 로그아웃·계정 전환이나 `availableCategories` 변경을 감지하면 이전 목록·원문·복귀 위치와 처리 중이거나 실패한 모두 읽음 요청을 새 범위에 재사용하지 않는다. 늦은 응답도 무시한다. 권한이 바뀌면 운영 필터를 선택하지 않았더라도 새 범위의 `전체 종류` 첫 묶음을 맨 위에 표시한다. 서버에 저장된 운영 알림과 읽음 상태는 유지한다.
+- 처음 접속하거나 다시 조회할 때 동시에 요청한 목록과 미읽음 수의 운영 권한이 다르면 운영 알림과 필터를 우선 숨긴다. 뒤늦게 도착한 응답으로 운영 권한을 넓히기 전에는 서버에서 다시 확인한다. 재확인 실패 시에도 운영 알림은 숨긴다.
 
 ### 쿼리 조건 (서버)
 
@@ -656,8 +657,8 @@ UPDATE WEB_NOTIFICATION SET READ_AT = :asOf
 | STUDY_GROUP_CHANGED | 참여 분반이 {groupName}(으)로 변경되었어요. 일정을 확인해 주세요. | Your group changed to {groupName}. Check the schedule. |
 | NAVIGATOR_ASSIGNED | {groupName} 네비게이터로 지정되었어요. 일정과 출석을 관리할 수 있어요. | You were assigned as the {groupName} navigator. |
 | STUDY_COMPLETED | 스터디를 완주했어요! 내 스터디룸에서 참여 기록을 확인해 주세요. / 클럽 예시(`2026-08`) 2026년 8월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요. | You completed the study! View your participation history. / You completed the August 2026 cohort. View your history in My study room. |
-| MEETINGS_ADDED | count=1: {label}가 새로 등록되었어요. 일정표를 확인해 주세요. (킥오프: 킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.) / count≥2: 새 회차 {count}개가 등록되었어요. | A new session ({label}) was added. Check the schedule. / {count} new sessions were added. |
-| MEETINGS_RESCHEDULED | count=1: {label} 일정이 변경되었어요. 변경된 일시를 확인해 주세요. (킥오프: 킥오프 일정이 변경되었어요. …) / count≥2: 예정된 회차 {count}개의 일정이 변경되었어요. 변경된 일시를 확인해 주세요. | The schedule for {label} has changed. Check the updated date and time. / The schedule for {count} upcoming sessions has changed. |
+| MEETINGS_ADDED | count=1: {label}가 새로 등록되었어요. 일정표를 확인해 주세요. (킥오프: 킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.) / count≥2: 새 회차 {count}개가 등록되었어요. | A new session ({label}) was added. Check the schedule. (킥오프: The kickoff was scheduled. Check the schedule.) / {count} new sessions were added. |
+| MEETINGS_RESCHEDULED | count=1: {label} 일정이 변경되었어요. 변경된 일시를 확인해 주세요. (킥오프: 킥오프 일정이 변경되었어요. 변경된 일시를 확인해 주세요.) / count≥2: 예정된 회차 {count}개의 일정이 변경되었어요. 변경된 일시를 확인해 주세요. | The schedule for {label} has changed. Check the updated date and time. (킥오프: The kickoff schedule changed. Check the new date and time.) / The schedule for {count} upcoming sessions has changed. |
 | MEETINGS_CANCELLED | count=1: {label}가 취소되었어요. 남은 일정을 확인해 주세요. / count≥2: 예정된 회차 {count}개가 취소되었어요. 남은 일정을 확인해 주세요. | {label} was cancelled. Check the remaining schedule. / {count} upcoming sessions were cancelled. |
 | PRESENTER_ASSIGNED | {label} 발표자로 지정되었어요. 발표 일정을 확인해 주세요. | You were assigned as the presenter for {label}. Check your presentation schedule. |
 | PRESENTER_UNASSIGNED | {label} 발표자 지정이 해제되었어요. | Your presenter assignment for {label} was removed. |
@@ -868,10 +869,11 @@ PR #590 결정 2와 [12-04 결정](../../docs/share/2026-12-04-attendance-change
 - **클럽 제외**. `STUDY_PROGRAM.STUDY_KIND = CLUB`이면 일별 회차를 등록·수정하거나 인증을 저장해도 `N08~N14`는 생성하지 않는다. 회고 예약 누락 보정과 전달 직전 재확인에도 적용한다(A57).
 - **공개된 미래 일정**. `N08~N10`은 공개된 일반 스터디(`OPEN`·`ONGOING`, 종료 전)의 아직 시작하지 않은 미래 회차에만 적용한다. `SCHEDULED_AT > now`이고 `START_AT IS NULL`이어야 한다. 과거 기록 보정·이미 시작한 회차는 제외한다.
 - **공통 킥오프**. `StudyService.create()`의 미공개(`DRAFT`) 등록과 미공개 중 수정은 발송하지 않는다. 공개하거나 회원이 합류할 때도 소급하지 않는다. 공개 후에는 기존 미래 킥오프 일시가 다른 미래 일시로 바뀌면 `N09`, 전용 반에 회차가 없는 상태에서 미래 킥오프를 처음 추가하면 `N08`을 보낸다. 전용 반이 없는 과거 스터디에 새 반을 만들지는 않는다. 같은 시각 재저장과 제목·설명만 변경한 저장은 제외한다(A12).
+- 백오피스에서 킥오프 일시를 수정할 때는 스터디를 잠근 뒤 최초 회차 조회부터 해당 행을 잠근다. 같은 회차로 일시를 검증하고 변경 알림 여부를 판단한다. 디스코드 출석으로 실제 시작 시각이 먼저 저장됐다면 그 값을 보존하고 예정 시각을 바꿔도 `N09`를 생성하지 않는다.
 - 전용 반 ID는 킥오프 저장과 내부 이벤트에 사용한다. 알림 `payload.meetings`에는 `KICKOFF` 한 건을 넣고 `subject.studyGroupId`·`subject.groupName`은 null로 둔다. 저장 당시 스터디 전체 `ACTIVE` 명부를 고정하고 전달 직전에도 같은 스터디에 참여 중인지 확인한다. 그사이 반을 옮기면 수신하고 중단하거나 새로 합류하면 제외한다(A56).
 - **회차 생성 실패·미리보기**: 반복 일정 미리보기는 서버 저장이 없어 이벤트도 없다
 - **정규 회차 `N08`과 재시도** (PR #590 결정 5): 회차 등록 API·화면은 바꾸지 않는다(`Idempotency-Key` 추가 없음). `study_meeting.added` 는 `createMeetings()` 가 회차를 실제로 저장한 트랜잭션에서만 발행되므로
-  - 등록 실패·검증 실패(과거 시각·킥오프 앞·1~N개 범위)·같은 날 중복 409 는 회차도 이벤트도 없어 `N08` 0건
+  - 등록 실패·검증 실패(과거 시각·1~N개 범위)·같은 날 중복 409 는 회차도 이벤트도 없어 `N08` 0건
   - 응답을 못 받은 재시도: 첫 요청이 커밋됐으면 재시도는 같은 분반·같은 날짜 검증(분반 행 잠금으로 직렬화)에 걸려 409 → 0건. 첫 요청이 실패했으면 재시도가 실제로 등록되므로 그 성공 건에 1건
   - 같은 성공 건의 알림 재처리(폴러·복구)는 `SOURCE_KEY = {eventId}:group:{groupId}` 유일 키로 1건
   - 다른 날짜로 다시 등록하면 실제로 새 회차가 생기므로 새 `N08` 이다(A11)

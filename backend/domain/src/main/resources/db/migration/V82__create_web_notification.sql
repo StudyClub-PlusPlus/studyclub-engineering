@@ -1,4 +1,4 @@
--- V78 — 회원 웹 알림 (specs/web-notification/spec.md · POL-0013)
+-- V82 — 회원 웹 알림 (specs/web-notification/spec.md · POL-0013)
 -- 4개 애그리거트 테이블. 다른 애그리거트(ACCOUNT·STUDY·STUDY_NOTICE·EVENT_MAIL 등)는 ID 참조뿐이라 FK 가 없다.
 
 CREATE TABLE WEB_NOTIFICATION (

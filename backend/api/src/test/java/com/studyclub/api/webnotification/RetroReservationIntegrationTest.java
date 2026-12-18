@@ -176,7 +176,7 @@ class RetroReservationIntegrationTest {
                 meeting.getId());
         jdbc.update(
                 "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
-                    + " = ?",
+                        + " = ?",
                 Timestamp.from(past),
                 Timestamp.from(past),
                 reservation.getId());
@@ -201,7 +201,7 @@ class RetroReservationIntegrationTest {
         Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
         jdbc.update(
                 "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
-                    + " = ?",
+                        + " = ?",
                 Timestamp.from(past),
                 Timestamp.from(past),
                 reservation.getId());
@@ -259,7 +259,7 @@ class RetroReservationIntegrationTest {
         Timestamp past = Timestamp.from(Instant.now().minus(3, ChronoUnit.HOURS));
         jdbc.update(
                 "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
-                    + " = ?",
+                        + " = ?",
                 past,
                 past,
                 pending.getId());

@@ -419,27 +419,15 @@ public class StudyService {
                         : findStudy(studyId);
         Instant oldStartAt = study.getStartAt();
         applyUpdate(study, request, displayTimeZone);
-        if (request.kickoffAtPresent() || !Objects.equals(oldStartAt, study.getStartAt())) {
-            Instant oldKickoffAt = kickoffAtOf(studyId);
-            // 킥오프 반이 없는 스터디는 보낸 킥오프를 저장하지 않으므로 견주지 않는다
-            boolean kickoffChanged =
-                    oldKickoffAt != null
-                            && request.kickoffAt() != null
-                            && !request.kickoffAt().equals(oldKickoffAt);
-            if (kickoffChanged || !Objects.equals(oldStartAt, study.getStartAt())) {
-                assertKickoffNotAfterStart(
-                        study,
-                        kickoffChanged ? request.kickoffAt() : oldKickoffAt,
-                        kickoffChanged,
-                        displayTimeZone);
-            }
+        boolean startChanged = !Objects.equals(oldStartAt, study.getStartAt());
+        if (request.kickoffAtPresent()) {
+            updateKickoff(study, request.kickoffAt(), accountId, startChanged, displayTimeZone);
+        } else if (startChanged) {
+            assertKickoffNotAfterStart(study, kickoffAtOf(studyId), false, displayTimeZone);
         }
         if (request.thumbnailFileIdPresent()) {
             replaceThumbnail(
                     study, attachThumbnail(request.thumbnailFileId(), accountId, Instant.now()));
-        }
-        if (request.kickoffAtPresent()) {
-            updateKickoff(study, request.kickoffAt(), accountId);
         }
     }
 
@@ -455,7 +443,12 @@ public class StudyService {
         }
     }
 
-    private void updateKickoff(Study study, Instant scheduledAt, Long accountId) {
+    private void updateKickoff(
+            Study study,
+            Instant scheduledAt,
+            Long accountId,
+            boolean startChanged,
+            String displayTimeZone) {
         if (scheduledAt == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "kickoffAt: 킥오프 일시를 입력하세요.");
         }
@@ -470,8 +463,8 @@ public class StudyService {
         }
 
         Long groupId = group.getId();
-        List<StudyMeeting> meetings =
-                studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
+        // 검증용으로 먼저 읽어 두면 이후 잠금을 얻어도 JPA가 디스코드 출석 전의 START_AT을 재사용한다.
+        List<StudyMeeting> meetings = studyMeetingRepository.findByStudyGroupIdForUpdate(groupId);
         Instant now = Instant.now();
         boolean published = study.isPubliclyVisible() && !study.isEnded(now);
         if (meetings.isEmpty()) {
@@ -491,6 +484,10 @@ public class StudyService {
         }
 
         StudyMeeting current = meetings.get(0);
+        boolean kickoffChanged = !scheduledAt.equals(current.getScheduledAt());
+        if (kickoffChanged || startChanged) {
+            assertKickoffNotAfterStart(study, scheduledAt, kickoffChanged, displayTimeZone);
+        }
         boolean upcomingChange = !current.isStarted(now) && current.movesTo(scheduledAt);
         current.rescheduleKickoff(scheduledAt);
         if (published && upcomingChange && current.getScheduledAt().isAfter(now)) {

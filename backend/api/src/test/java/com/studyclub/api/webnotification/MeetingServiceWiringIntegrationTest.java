@@ -2,12 +2,17 @@ package com.studyclub.api.webnotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
+import com.studyclub.api.discord.DiscordAttendanceRequest;
+import com.studyclub.api.discord.DiscordAttendanceService;
 import com.studyclub.api.meeting.StudyMeetingRequests;
 import com.studyclub.api.meeting.StudyMeetingService;
 import com.studyclub.api.study.StudyService;
 import com.studyclub.api.study.StudyUpdateRequest;
 import com.studyclub.common.error.BusinessException;
+import com.studyclub.domain.discord.StudyDiscordLink;
+import com.studyclub.domain.discord.StudyDiscordLinkRepository;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
@@ -33,6 +38,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +48,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 실제 회차 서비스 호출 → 발생 건 (specs/web-notification 「N08 ~ N12」, A10 ~ A17). 이벤트를 직접 던지지 않고 서비스를 불러 결과로
@@ -63,6 +72,9 @@ class MeetingServiceWiringIntegrationTest {
 
     @Autowired StudyMeetingService service;
     @Autowired StudyService studyService;
+    @Autowired DiscordAttendanceService discord;
+    @Autowired StudyDiscordLinkRepository discordLinks;
+    @Autowired TransactionTemplate transactions;
     @Autowired WebNotificationDeliveryService delivery;
     @Autowired StudyMeetingRepository meetings;
     @Autowired StudyProgramRepository programs;
@@ -361,6 +373,57 @@ class MeetingServiceWiringIntegrationTest {
         updateKickoff(days(3));
 
         assertThat(dispatches.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("디스코드 출석이 킥오프를 여는 동안 일시를 고쳐도 실제 시작 시각을 보존하고 변경 알림을 보내지 않는다")
+    void kickoffEditWaitsForDiscordAttendance() throws Exception {
+        prepareKickoff(StudyStatus.OPEN);
+        updateKickoff(Instant.now().plusSeconds(300));
+        dispatches.deleteAll();
+        String caller = "123456789012345678";
+        StudyDiscordLink link =
+                discordLinks.save(
+                        new StudyDiscordLink(
+                                study.getProgramId(), "223456789012345678", "323456789012345678"));
+        jdbc.update("UPDATE ACCOUNT SET DISCORD_ID = ? WHERE ID = ?", caller, A);
+        jdbc.update(
+                "UPDATE STUDY_PARTICIPANT SET PARTICIPANT_ROLE = 'LEADER' WHERE ID = ?",
+                pa.getId());
+        Instant moved = days(2);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<?> edit =
+                    transactions.execute(
+                            status -> {
+                                discord.mark(
+                                        link.getDiscordStudyId(),
+                                        new DiscordAttendanceRequest(caller, List.of(caller)));
+                                Future<?> pending = executor.submit(() -> updateKickoff(moved));
+                                // 출석을 커밋하기 전 수정 요청이 이 트랜잭션의 행 잠금을 기다리는지 확인한다.
+                                await().pollInSameThread()
+                                        .atMost(5, TimeUnit.SECONDS)
+                                        .until(this::hasBlockedEditor);
+                                return pending;
+                            });
+            edit.get(10, TimeUnit.SECONDS);
+        } finally {
+            discordLinks.delete(link);
+            jdbc.update("UPDATE ACCOUNT SET DISCORD_ID = NULL WHERE ID = ?", A);
+        }
+
+        StudyMeeting kickoff = meetings.findAll().getFirst();
+        assertThat(kickoff.getScheduledAt()).isEqualTo(moved);
+        assertThat(kickoff.getStartAt()).isNotNull();
+        assertThat(dispatches.count()).isZero();
+    }
+
+    private boolean hasBlockedEditor() {
+        return jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS WHERE BLOCKER_ID ="
+                                + " SESSION_ID()",
+                        Integer.class)
+                > 0;
     }
 
     private void prepareKickoff(StudyStatus status) {

@@ -20,14 +20,14 @@ public interface StudyMeetingRepository extends JpaRepository<StudyMeeting, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
             "SELECT m FROM StudyMeeting m WHERE m.studyGroupId = :studyGroupId ORDER BY"
-                + " m.scheduledAt")
+                    + " m.scheduledAt")
     List<StudyMeeting> findByStudyGroupIdForUpdate(@Param("studyGroupId") Long studyGroupId);
 
     List<StudyMeeting> findByStudyGroupIdInOrderByScheduledAt(Collection<Long> studyGroupIds);
 
     @Query(
             "SELECT m FROM StudyMeeting m JOIN StudyGroup g ON m.studyGroupId = g.id WHERE m.id IN"
-                + " :ids AND g.studyId = :studyId")
+                    + " :ids AND g.studyId = :studyId")
     List<StudyMeeting> findByIdInAndStudyId(
             @Param("ids") Collection<Long> ids, @Param("studyId") Long studyId);
 
