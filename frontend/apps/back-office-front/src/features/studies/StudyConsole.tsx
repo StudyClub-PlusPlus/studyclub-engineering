@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge, Button, Modal, Tabs } from '@studyclub/ui';
 import { formattedTimeLabel } from '@studyclub/utils';
 import { useIsMutating } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 
 import { CopyStudyButton } from './CopyStudyButton';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
@@ -21,10 +21,10 @@ import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupC
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
-import { CloseStudyButton } from '@/features/studies/CloseStudyButton';
+import { closeBlockedReason, CloseStudyButton } from '@/features/studies/CloseStudyButton';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
-import { PublishButton } from '@/features/studies/PublishButton';
+import { publishBlockedReason, PublishButton } from '@/features/studies/PublishButton';
 import { PublishConfirmDialog, type PublishTarget } from '@/features/studies/PublishConfirmDialog';
 import { RecruitmentControl } from '@/features/studies/RecruitmentControl';
 import { canControlRecruitment, STAGE_LABEL, STAGE_TONE, stageOf } from '@/features/studies/study-stage';
@@ -98,8 +98,13 @@ export function StudyConsole({
   // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 서버가 공개를 막는다
   const formQuery = useApplicationForm(detail.id);
   const formMissing = tab === 'form' && detail.status === 'DRAFT' && formQuery.data?.questions.length === 0;
+  /** 확인 창에서 「나가기」를 누른 탭 — 비동기 이동이 끝날 때까지 history guard 가 다시 붙잡지 않게 한다. */
+  const [confirmedTab, setConfirmedTab] = useState<string | null>(null);
+  if (confirmedTab !== null && confirmedTab !== tab) {
+    setConfirmedTab(null);
+  }
   /** 나가기 전에 물어야 하는가. */
-  const blocking = dirty || formMissing;
+  const blocking = confirmedTab !== tab && (dirty || formMissing);
   useEffect(() => {
     unloadGuard.current = blocking;
   }, [blocking]);
@@ -127,11 +132,12 @@ export function StudyConsole({
     const go = pendingLeave.current;
     pendingLeave.current = null;
     unloadGuard.current = false;
-    // 뒤로가기용 기록 칸은 이동이 갈아 끼우게 둔다 — 여기서 걷으면 탭 이동이 되돌아간다
-    guardEntry.current = false;
+    setConfirmedTab(tab);
     setLeaving(false);
     setDirty(false);
     go?.();
+    // 뒤로가기용 기록 칸은 이동이 갈아 끼우게 둔다 — 여기서 걷으면 탭 이동이 되돌아간다
+    guardEntry.current = false;
   }
 
   // 옆 메뉴 · 목록 링크도 같은 확인을 거친다. 새 창 · 수정키 클릭은 그대로 둔다
@@ -201,6 +207,10 @@ export function StudyConsole({
   // 목록에 걸어 둔 필터 · 페이지로 돌아간다
   const listHref = useStudiesListHref();
   const canCopy = detail.canCopy ?? (detail.studyKind === 'STUDY' && ['ENDED', 'CLOSED'].includes(detail.status));
+  const publishReasonId = useId();
+  const closeReasonId = useId();
+  const publishReason = publishBlockedReason(detail, formQuery);
+  const closeReason = closeBlockedReason(detail);
 
   return (
     <div>
@@ -245,9 +255,9 @@ export function StudyConsole({
             <span>{detail.studyKind === 'CLUB' ? '클럽' : '스터디'}</span>
           </p>
         </div>
-        {/* 오른쪽은 동작만 — 공개가 맨 위다. 휴대폰에서 줄이 바뀌어도 오른쪽에 붙는다 */}
-        <div className='flex w-full shrink-0 flex-col items-end gap-2 sm:w-auto'>
-          <PublishButton detail={detail} />
+        {/* 오른쪽은 동작만 — 버튼은 가로 1줄로 두고, 잠김 안내는 헤더 아래 안내 바로 모은다 */}
+        <div className='ml-auto flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto'>
+          <PublishButton detail={detail} reasonId={publishReasonId} hideReason />
           {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
           {canCopy && (
             <CopyStudyButton
@@ -269,9 +279,48 @@ export function StudyConsole({
           )}
           <NextCohortButton detail={detail} onGoAttendance={() => guard(() => setTab('attendance'))} />
           <RecruitmentControl detail={detail} />
-          <CloseStudyButton detail={detail} />
+          <CloseStudyButton detail={detail} reasonId={closeReasonId} hideReason />
         </div>
       </header>
+
+      {(publishReason || closeReason) && (
+        <div
+          role='note'
+          aria-label='버튼 사용 조건 안내'
+          className='mt-3 flex flex-col gap-1.5 rounded-card border border-border/80 bg-surface-raised px-4 py-2.5 type-label-sm'
+        >
+          {publishReason && (
+            <div className='flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5'>
+              <div className='flex items-center gap-2 text-fg'>
+                <Lock size={13} className='shrink-0 text-brand' aria-hidden='true' />
+                <span className='shrink-0 font-semibold text-brand'>사이트 공개</span>
+                <span className='text-fg-muted' aria-hidden='true'>
+                  ·
+                </span>
+                <span id={publishReasonId}>{publishReason}</span>
+              </div>
+              {tab !== 'form' && (
+                <button
+                  type='button'
+                  onClick={() => guard(() => setTab('form'))}
+                  className='inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-control bg-brand/10 px-2.5 font-semibold text-brand transition-colors hover:bg-brand/15'
+                >
+                  신청 폼 작성하기
+                  <ArrowRight size={13} aria-hidden='true' />
+                </button>
+              )}
+            </div>
+          )}
+          {closeReason && (
+            <div className='flex min-h-7 items-center gap-2 text-fg-muted'>
+              <Lock size={13} className='shrink-0 text-fg-muted/80' aria-hidden='true' />
+              <span className='shrink-0 font-medium text-fg-secondary'>운영 종료</span>
+              <span aria-hidden='true'>·</span>
+              <span id={closeReasonId}>{closeReason}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 운영자가 매일 확인하는 숫자 — 탭을 옮겨 다니지 않아도 보이게 위에 둔다 */}
       <div className='mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3'>
