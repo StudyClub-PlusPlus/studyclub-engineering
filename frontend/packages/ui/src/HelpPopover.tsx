@@ -4,7 +4,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { CircleHelp } from 'lucide-react';
-import { createPortal } from 'react-dom';
 
 import { IconButton } from './Button';
 import { cx } from './cx';
@@ -96,20 +95,17 @@ export function HelpPopover({ label, children, icon = <CircleHelp />, align = 's
         onClick={() => setOpen((v) => !v)}
         icon={icon}
       />
-      {open &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <span
-            ref={panelRef}
-            id={panelId}
-            role='dialog'
-            aria-label={label}
-            className='fixed z-50 block w-72 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface-raised p-3 text-left type-label-sm font-normal text-fg-secondary shadow-md'
-          >
-            {children}
-          </span>,
-          document.body,
-        )}
+      {open && (
+        <span
+          ref={panelRef}
+          id={panelId}
+          role='dialog'
+          aria-label={label}
+          className='fixed z-50 block w-72 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface-raised p-3 text-left type-label-sm font-normal text-fg-secondary shadow-md'
+        >
+          {children}
+        </span>
+      )}
     </span>
   );
 }
