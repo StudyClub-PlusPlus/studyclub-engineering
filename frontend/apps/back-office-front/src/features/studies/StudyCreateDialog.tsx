@@ -254,9 +254,9 @@ export function StudyCreateDialog({
               <div className='flex items-center gap-3'>
                 <span className='flex shrink-0 items-center gap-1'>
                   <label htmlFor='sourceStudy' className='type-label-lg text-neutral-800'>
-                    종료 스터디 재활용
+                    복제할 스터디
                   </label>
-                  <HelpPopover label='종료 스터디 재활용 설명'>
+                  <HelpPopover label='복제할 스터디 설명'>
                     끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.
                   </HelpPopover>
                 </span>
@@ -271,7 +271,7 @@ export function StudyCreateDialog({
                       confirmReplace(() => void selectSource(id));
                     }}
                   >
-                    <option value=''>지난 스터디 선택하기</option>
+                    <option value=''>선택 안 함</option>
                     {form.sourceStudyId !== undefined &&
                       !sources.some((item) => item.studyId === form.sourceStudyId) && (
                         <option value={form.sourceStudyId}>
