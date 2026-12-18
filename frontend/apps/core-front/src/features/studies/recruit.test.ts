@@ -38,7 +38,7 @@ describe('서울 날짜로 읽는다', () => {
 
   it('D-N — 서울 11월 2일 오전 8시(UTC 11월 1일)에도 D-3 이다', () => {
     const seoulMorning = new Date('2026-11-01T23:00:00Z');
-    expect(recruitBadge(due, 'ko', seoulMorning).label).toBe('모집중 (D-3)');
+    expect(recruitBadge(due, 'ko', seoulMorning).label).toBe('모집 중 (D-3)');
   });
 
   it('마감 — 서울 11월 6일 오전 1시(UTC 11월 5일)면 마감이다', () => {
@@ -55,13 +55,13 @@ describe('진행 중 추가 모집', () => {
   it('진행 중이어도 서버가 신청을 받으면 신청할 수 있고 배지가 추가 모집을 말한다', () => {
     const ongoing = { ...base, status: 'ongoing' as const, canApply: true, recruitDeadlineAt: '2026-12-20T14:59:59Z' };
     expect(recruitState(ongoing, now)).toBe('apply');
-    expect(recruitBadge(ongoing, 'ko', now)).toEqual({ label: '진행중 · 추가 모집', dotClass: 'bg-recruiting-dot' });
+    expect(recruitBadge(ongoing, 'ko', now)).toEqual({ label: '진행 중 · 추가 모집', dotClass: 'bg-recruiting-dot' });
   });
 
-  it('진행 중이고 모집이 닫혔으면 진행중 배지만', () => {
+  it('진행 중이고 모집이 닫혔으면 진행 중 배지만', () => {
     const ongoing = { ...base, status: 'ongoing' as const, canApply: false };
     expect(recruitState(ongoing, now)).toBe('closed');
-    expect(recruitBadge(ongoing, 'ko', now).label).toBe('진행중');
+    expect(recruitBadge(ongoing, 'ko', now).label).toBe('진행 중');
   });
 
   it('시작 예정(시작 전 마감)은 신청할 수 없고 시작 예정 배지', () => {
@@ -85,16 +85,16 @@ describe('목록 카드의 배지와 날짜 줄', () => {
     expect(recruitBadge({ ...base, status: 'closed' }, 'ko', now).label).toBe('종료');
   });
 
-  it('마감일이 없는 모집은 상시 모집이 아니라 모집중', () => {
-    expect(recruitBadge({ ...base, canApply: true }, 'ko', now).label).toBe('모집중');
+  it('마감일이 없는 모집은 상시 모집이 아니라 모집 중', () => {
+    expect(recruitBadge({ ...base, canApply: true }, 'ko', now).label).toBe('모집 중');
   });
 
-  it('신청을 받는 시작 전 스터디는 킥오프와 시작을 함께 적는다', () => {
-    expect(studyDateLine(open, 'ko', now)).toBe('킥오프 12/28 · 시작 01/04');
+  it('신청을 받는 시작 전 스터디는 킥오프와 시작을 함께 적는다 (다른 연도는 연도 포함)', () => {
+    expect(studyDateLine(open, 'ko', now)).toBe('킥오프 12/28 · 시작 2027/01/04');
   });
 
   it('진행 중 추가 모집에는 지난 킥오프를 적지 않는다', () => {
-    expect(studyDateLine({ ...open, status: 'ongoing' }, 'ko', now)).toBe('시작 01/04');
+    expect(studyDateLine({ ...open, status: 'ongoing' }, 'ko', now)).toBe('시작 2027/01/04');
   });
 
   it('정해진 날짜가 없으면 줄이 없다', () => {
