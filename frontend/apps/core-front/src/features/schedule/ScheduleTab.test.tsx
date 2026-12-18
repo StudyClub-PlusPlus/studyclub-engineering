@@ -11,8 +11,10 @@ import {
   updateStudyMeeting,
 } from '@/features/schedule/repository';
 import { type ApiMeetingList } from '@/features/schedule/types';
+import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
+vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('@/features/schedule/repository', () => ({
   createStudyMeetings: vi.fn().mockResolvedValue(undefined),
   updateStudyMeeting: vi.fn().mockResolvedValue(undefined),
@@ -57,7 +59,7 @@ function setTime(name: string | RegExp, value: string, scope: Scope = screen) {
 function setup(canEdit = true, meetingData = data, inputGroup = group) {
   return render(
     <ScheduleTab
-      study={{ ...studies[0], id: '20' }}
+      study={{ ...studies[0], id: '20', study_id: 20 }}
       group={inputGroup}
       groupId={10}
       meetingData={meetingData}
@@ -198,6 +200,15 @@ describe('google calendar link', () => {
     const url = new URL(link.getAttribute('href')!);
     expect(url.searchParams.get('text')).toBe('DDIA 1회차');
     expect(url.searchParams.get('dates')).toBe('20261104T113000Z/20261104T123000Z');
+  });
+
+  it('누르면 스터디 번호와 함께 계측한다', () => {
+    setup(false);
+    fireEvent.click(screen.getByRole('link', { name: '다음 회차 구글 캘린더에 추가' }));
+    expect(track).toHaveBeenCalledWith({
+      name: 'Calendar Event Add Clicked',
+      props: { surface: 'study_next_meeting', study_id: '20' },
+    });
   });
 
   it('남은 회차가 없으면 링크를 두지 않는다', () => {
