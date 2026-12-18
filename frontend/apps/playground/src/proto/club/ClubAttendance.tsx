@@ -23,21 +23,24 @@ import { CURRENT_MONTH, useClubSheet } from './sheet';
 export function ClubAttendance({
   club,
   captain = false,
+  initialMonth = CURRENT_MONTH,
   onDirtyChange,
 }: {
   club: ClubConfig;
   /** 캡틴이면 고친다. 캡틴은 명단에 없어 「나」 줄이 없다 */
   captain?: boolean;
+  initialMonth?: string;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [month, setMonth] = useState(CURRENT_MONTH);
+  const [month, setMonth] = useState(initialMonth);
   const [sheet] = useClubSheet(club, month);
   if (captain) return <ClubStudyAttendance club={club} months={CLUB_MONTHS} onDirtyChange={onDirtyChange} />;
+  const months = MY_CLUB_MONTHS.includes(initialMonth) ? MY_CLUB_MONTHS : [...MY_CLUB_MONTHS, initialMonth].sort();
   return (
     <ClubBoard
       sheet={sheet}
       title='출석'
-      titleExtra={<MonthNav months={MY_CLUB_MONTHS} value={month} onChange={setMonth} anno='clubboard:1-1' />}
+      titleExtra={<MonthNav months={months} value={month} onChange={setMonth} anno='clubboard:1-1' />}
       note='출석은 캡틴이 디스코드 인증을 보고 입력합니다.'
       // 프로토의 「나」 — 명단 첫 사람
       meId={sheet.members[0]?.id}

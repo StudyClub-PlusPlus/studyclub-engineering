@@ -65,12 +65,32 @@ const FEEDBACK_EXAMPLES: { id: string; type: 'question' | 'bug' | 'idea'; title:
   },
 ];
 
+// 내 스터디룸의 완주 카드와 같은 기수다. 데모 회원이 캡틴인 클럽에는 본인 출석 행이 없다.
+export const NOTIFICATION_CLUB_COHORT_ID = 'weeklyx-g2';
+
+function clubCompletion(): Example {
+  const club = studies.find((s) => s.id === NOTIFICATION_CLUB_COHORT_ID);
+  if (!club?.date || club.status !== 'closed' || club.program?.kind !== 'club') {
+    throw new Error('A completed club cohort is required for the notification preview');
+  }
+  const [year, month] = club.date.split('-').map(Number);
+  const label = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(Date.UTC(year, month - 1, 1));
+  return {
+    kind: 'participation', context: club.title, target: '/my/joined?status=ended',
+    message: {
+      ko: `${year}년 ${month}월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.`,
+      en: `You completed the ${label} cohort. View your history in My study room.`,
+    },
+  };
+}
+
 /** Use the same studies and events as their destination pages, including numeric study IDs. */
 export function createNotificationExamples(now = Date.now()): PreviewNotification[] {
-  function studyTarget(id: string) {
+  function studyTarget(id: string, shared = false) {
     const study = studies.find((item) => item.id === id);
     if (!study) throw new Error(`Unknown notification study: ${id}`);
-    const group = previewStudyGroupName(id);
+    const group = shared ? undefined : previewStudyGroupName(id);
     return {
       context: group ? { ko: `${study.title.ko} · ${group.ko}`, en: `${study.title.en} · ${group.en}` } : study.title,
       target: `/my/joined/${study.study_id}/schedule`,
@@ -150,6 +170,28 @@ export function createNotificationExamples(now = Date.now()): PreviewNotificatio
     { key: 'event-details-changed', example: event('preview-event-notification-confirmed-online', { ko: '행사 일시·온라인 참여 링크가 변경되었어요. 변경된 안내를 확인해 주세요.', en: 'The event time and online joining link changed. Check the updated details.' }) },
     { key: 'event-cancelled-no-mail', example: { ...event('preview-event-notification-cancelled-no-mail', { ko: '행사가 취소되었어요. 취소 안내를 확인해 주세요.', en: 'The event was cancelled. Check the cancellation details.' }), eventCancellation: true } },
   ];
+  // 별도 예시의 순서를 고정해 이전에 저장한 35개 알림의 시각과 읽음 여부를 유지한다.
+  const kickoffStudy = 'python-pandas-ml-coding';
+  function commonKickoff(message: Copy): Example {
+    const { context, target } = studyTarget(kickoffStudy, true);
+    return { kind: 'schedule', context, target, message };
+  }
+  const recent: { key: string; example: Example }[] = [
+    { key: 'club-completed', example: clubCompletion() },
+    { key: 'kickoff-attendance', example: activity(kickoffStudy, {
+      ko: '킥오프 출결 기록이 출석으로 변경되었어요.',
+      en: 'Your kickoff attendance was changed to present.',
+    }, studyPath(kickoffStudy, '/attendance')) },
+    { key: 'kickoff-rescheduled', example: commonKickoff({
+      ko: '킥오프 일정이 변경되었어요. 변경된 일시를 확인해 주세요.',
+      en: 'The kickoff schedule changed. Check the new date and time.',
+    }) },
+    // 공개 후 미래 킥오프를 처음 추가한 예외다. 모집 전 초안에 저장한 일정은 소급 발송하지 않는다.
+    { key: 'kickoff-added', example: commonKickoff({
+      ko: '킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.',
+      en: 'The kickoff was scheduled. Check the schedule.',
+    }) },
+  ];
   const examples: { index: number; example: Example }[] = [
     { index: 0, example: notice('ai-paper-study',
       { ko: '이번 주 논문과 질문 준비 안내', en: 'This week’s paper and discussion questions' },
@@ -169,7 +211,10 @@ export function createNotificationExamples(now = Date.now()): PreviewNotificatio
   return [...scenarios.map(({ key, example }, i) => {
     const createdAt = new Date(now - (i + 1) * 30 * 60000).toISOString();
     return { ...example, id: `notification-scenario-${key}`, createdAt, readAt: i < 11 || key.endsWith('-unavailable') ? null : createdAt };
-  }), ...variedExamples].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }), ...recent.map(({ key, example }, i) => ({
+    ...example, id: `notification-scenario-${key}`,
+    createdAt: new Date(now - (6 + i) * 60000).toISOString(), readAt: null,
+  })), ...variedExamples].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /** Each supported demo persona owns a separate copy of these support conversations. */

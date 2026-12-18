@@ -377,6 +377,28 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       { label: '서버 오류', status: 500, response: { errorMessage: '공개를 취소하지 못했습니다.' } },
     ],
   },
+  // 다음 달 기수 만들기 (specs/club-cohort) — 실제 서버는 201 + 새 기수 ID · 이어서 참여 인원. mock 은 기수를 만들지 않는다
+  {
+    method: 'POST',
+    path: '/:id/next-cohort',
+    presets: [
+      { label: '성공', status: 201, response: { studyId: 1, carried: 3 } },
+      {
+        label: '다음 달 기수 있음',
+        status: 409,
+        response: { errorCode: 'CONFLICT', errorMessage: '다음 달 기수가 이미 있습니다.' },
+      },
+      {
+        label: '정원 부족',
+        status: 400,
+        response: {
+          errorCode: 'INVALID_INPUT',
+          errorMessage: 'capacity: 이어서 참여하는 인원보다 작을 수 없습니다.',
+        },
+      },
+      { label: '서버 오류', status: 500, response: { errorMessage: '다음 달 기수를 만들지 못했습니다.' } },
+    ],
+  },
   // 운영 종료 — 실제 서버는 204. mock 은 상세 상태를 바꾸지 않는다
   {
     method: 'POST',

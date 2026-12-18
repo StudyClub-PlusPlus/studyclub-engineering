@@ -1,7 +1,7 @@
 'use client';
 
 import { getUser, setUser, type SessionUser } from '@core/lib/auth';
-import { getTimeZone, seedDemoData } from '@core/lib/me';
+import { getTimeZone, seedDemoData, upgradeDemoClub } from '@core/lib/me';
 import { defaultLocationForTimeZone } from '@core/lib/profile-fields';
 
 /**
@@ -47,7 +47,9 @@ function previewUser(): SessionUser {
 /** 이전 버전의 미리보기 계정에만 누락된 기본값을 채운다. 직접 수정한 정보는 유지한다. */
 export function syncPreview(): SessionUser | null {
   const user = getUser();
-  if (!user || !isPreview(user) || user.onboardingCompletedAt) return user;
+  if (!user || !isPreview(user)) return user;
+  upgradeDemoClub();
+  if (user.onboardingCompletedAt) return user;
   const updated = { ...previewUser(), ...user, onboardingCompletedAt: PREVIEW_USER.onboardingCompletedAt };
   setUser(updated);
   return updated;

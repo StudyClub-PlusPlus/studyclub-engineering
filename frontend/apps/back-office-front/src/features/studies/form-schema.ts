@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { ApiStudyDetail, StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
 import { zonedDate, zonedIso, zonedTime } from '@/lib/zoned-date';
 
-/** create = 등록(프로그램을 고른다) · edit = 정보 탭(읽기 전용) · next = 클럽의 「다음 기수 만들기」(프로그램이 정해져 있다) */
-export type FormMode = 'create' | 'edit' | 'next';
+/** create = 등록(늘 새 프로그램) · edit = 정보 탭(프로그램 읽기 전용). 클럽의 다음 기수는 「다음 달 기수 만들기」가 만든다 (POL-0012) */
+export type FormMode = 'create' | 'edit';
 
 export type StudyKind = 'STUDY' | 'CLUB';
 
@@ -42,8 +42,8 @@ export function endAtMin({ startAt, deadline }: { startAt: string; deadline: str
 export const SUMMARY_RECOMMENDED = 25;
 
 const studyFields = z.object({
+  /** new = 등록(새 프로그램과 첫 기수) · existing = 저장된 기수(정보 탭) */
   programMode: z.enum(['new', 'existing']),
-  programId: z.string(),
   kind: z.enum(['STUDY', 'CLUB']),
   programTitle: z.string(),
   title: z.string(),
@@ -72,7 +72,6 @@ export type StudyFormValues = z.infer<typeof studyFields>;
 
 export const EMPTY_FORM: StudyFormValues = {
   programMode: 'new',
-  programId: '',
   kind: 'STUDY',
   programTitle: '',
   title: '',
@@ -122,7 +121,6 @@ export function endAtToLastDay(iso: string | null, tz: string): string {
 export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
   return {
     programMode: 'existing',
-    programId: String(d.programId),
     kind: d.studyKind,
     programTitle: d.programTitle,
     title: d.title,
@@ -198,8 +196,8 @@ export function copyStudyForm(detail: ApiStudyDetail): StudyFormValues {
 }
 
 /**
- * 등록 바디. 프로그램은 **둘 중 하나만** 보낸다 — 새 프로그램이면 `studyKind`, 기존 클럽의 새 기수면
- * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
+ * 등록 바디. 등록은 늘 새 프로그램이라 `studyKind` 를 보낸다 — 기존 클럽에 기수를 붙이는 `studyProgramId` 는
+ * 보내지 않는다. 클럽의 다음 기수는 「다음 달 기수 만들기」(`POST …/next-cohort`)만 만든다 (POL-0012).
  */
 export function formToCreatePayload(form: StudyFormValues, tz: string): StudyCreatePayload {
   const payload: StudyCreatePayload = {
@@ -213,8 +211,7 @@ export function formToCreatePayload(form: StudyFormValues, tz: string): StudyCre
     payload.keepSourceThumbnail = form.keepSourceThumbnail ?? true;
     if (payload.keepSourceThumbnail) payload.expectedSourceThumbnailUrl = form.thumbnailUrl;
   }
-  if (form.programMode === 'existing') payload.studyProgramId = Number(form.programId);
-  else payload.studyKind = form.kind;
+  payload.studyKind = form.kind;
   if (form.description.trim()) payload.description = form.description;
   if (form.schedule.trim()) payload.schedule = form.schedule.trim();
   payload.recruitmentTimeZones = form.recruitmentTimeZones;
@@ -237,7 +234,6 @@ const SERVER_FIELD: Record<string, keyof StudyFormValues> = {
   oneLineSummary: 'summary',
   recruitDeadline: 'deadline',
   discordChannelUrl: 'discordUrl',
-  studyProgramId: 'programId',
   studyKind: 'kind',
   thumbnailFileId: 'thumbnailUrl',
   kickoffAt: 'kickoffAt',
@@ -268,7 +264,6 @@ const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 export const studyFormSchemaFor = (initial: StudyFormValues) =>
   studyFields.superRefine((f, ctx) => {
     const e: StudyFormErrors = {};
-    if (f.programMode === 'existing' && !f.programId) e.programId = '기수를 추가할 프로그램을 고르세요.';
     if (!f.title.trim()) e.title = '제목을 입력하세요.';
     else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
     if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
