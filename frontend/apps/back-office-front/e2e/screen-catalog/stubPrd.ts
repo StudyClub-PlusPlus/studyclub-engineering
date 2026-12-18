@@ -5,7 +5,7 @@ import { form, notice, pageOf, study, template, users } from '../../screen-catal
 import type { Recipe } from '../../screen-catalog/types';
 
 /** Per-context fixtures keep error/empty states independent of MSW defaults and each other. */
-export async function stubPrd(page: Page, overrides: NonNullable<Recipe['api']>) {
+export async function stubPrd(page: Page, overrides: NonNullable<Recipe['api']>, now = '2026-10-31T03:00:00Z') {
   const config = Object.fromEntries(
     mockHandlerGroups.flatMap((group) =>
       group.handlers.flatMap((handler) => {
@@ -18,16 +18,15 @@ export async function stubPrd(page: Page, overrides: NonNullable<Recipe['api']>)
     ),
   );
   await page.addInitScript((value) => localStorage.setItem('msw-handler-config', JSON.stringify(value)), config);
-  await page.clock.setFixedTime(new Date('2026-10-31T03:00:00Z'));
+  await page.clock.setFixedTime(new Date(now));
   const defaults: NonNullable<Recipe['api']> = [
     { path: '/api/admin/studies/20', json: study },
     { path: '/api/admin/studies/20/application-form', json: form },
     // 상세 머리 요약 카드의 출석률(3b172ec9) — 회차가 없는 스터디라 아직 「-」
     { path: '/api/admin/studies/20/attendances/summary', json: { attendanceRate: null } },
-    {
-      path: '/api/admin/study-programs',
-      json: { items: [{ programId: 20, title: study.programTitle, latestStudyId: 20 }] },
-    },
+    // 등록 창이 여는 것 — 「지난 스터디 불러오기」 목록 · 모집 시간대 선택지
+    { path: '/api/admin/studies', json: { items: [], total: 0 } },
+    { path: '/api/admin/member-time-zones', json: { items: [] } },
     { path: '/api/admin/users', json: pageOf(users) },
     { path: '/api/admin/notification-templates', json: [template] },
     { path: '/api/admin/notices', json: pageOf([notice]) },

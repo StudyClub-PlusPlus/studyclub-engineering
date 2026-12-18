@@ -1,0 +1,167 @@
+package com.studyclub.domain.study;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.studyclub.common.error.BusinessException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class StudyNextClubCohortTest {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    @Test
+    @DisplayName("다음 달 기수 - 다음 달 1일 0시(KST)부터 그다음 달 1일 0시까지, 작성 중, 복사 목록만 옮기고 담당 캡틴은 만든 사람")
+    void nextClubCohort() {
+        Study current =
+                Study.builder()
+                        .id(10L)
+                        .programId(3L)
+                        .title("12월 기수")
+                        .oneLineSummary("소개")
+                        .description("설명")
+                        .category(StudyCategory.DATA)
+                        .status(StudyStatus.OPEN)
+                        .thumbnailUrl("https://cdn.example.test/t.png")
+                        .schedule("매일")
+                        .discordChannelUrl("https://discord.example.test/c")
+                        .driveUrl("https://drive.example.test/d")
+                        .ownerCaptainId(1L)
+                        .cohortMonth(LocalDate.of(2026, 12, 1))
+                        .startAt(at(2026, 12, 1))
+                        .endAt(at(2027, 1, 1))
+                        .build();
+
+        Study next = current.nextClubCohort(StudyKind.CLUB, "새벽 클럽", 7L);
+
+        assertThat(next.getId()).isNull();
+        assertThat(next.getProgramId()).isEqualTo(3L);
+        assertThat(next.getTitle()).isEqualTo("새벽 클럽");
+        assertThat(next.getStatus()).isEqualTo(StudyStatus.DRAFT);
+        assertThat(next.getCohortMonth()).isEqualTo(LocalDate.of(2027, 1, 1));
+        assertThat(next.getStartAt()).isEqualTo(at(2027, 1, 1));
+        assertThat(next.getEndAt()).isEqualTo(at(2027, 2, 1));
+        assertThat(next.getOneLineSummary()).isEqualTo("소개");
+        assertThat(next.getDescription()).isEqualTo("설명");
+        assertThat(next.getCategory()).isEqualTo(StudyCategory.DATA);
+        assertThat(next.getDiscordChannelUrl()).isEqualTo("https://discord.example.test/c");
+        assertThat(next.getDriveUrl()).isEqualTo("https://drive.example.test/d");
+        assertThat(next.getThumbnailUrl()).isNull();
+        assertThat(next.getSchedule()).isNull();
+        assertThat(next.getCreatedBy()).isEqualTo(7L);
+        assertThat(next.getOwnerCaptainId()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("기수의 달 - COHORT_MONTH 가 없으면 시작일을 KST 로 본 달. 둘 다 없으면 다음 달 기수를 만들 수 없다(400)")
+    void cohortMonthFallsBackToStart() {
+        Study noMonth =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.OPEN)
+                        .startAt(at(2026, 11, 15))
+                        .build();
+        assertThat(noMonth.clubCohortMonth()).isEqualTo(YearMonth.of(2026, 11));
+        assertThat(noMonth.nextClubCohort(StudyKind.CLUB, "클럽", 1L).getCohortMonth())
+                .isEqualTo(LocalDate.of(2026, 12, 1));
+
+        Study unknown = Study.builder().programId(3L).status(StudyStatus.OPEN).build();
+        assertThatThrownBy(() -> unknown.nextClubCohort(StudyKind.CLUB, "클럽", 1L))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("다음 달 기수 - 클럽이 아니면 400")
+    void nextClubCohort_notClub() {
+        Study study =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.OPEN)
+                        .startAt(at(2026, 12, 1))
+                        .build();
+
+        assertThatThrownBy(() -> study.nextClubCohort(StudyKind.STUDY, "스터디", 1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("클럽 기수가 아닙니다");
+    }
+
+    @Test
+    @DisplayName("다음 달 · 모집 마감 - 다음 달은 기수의 달 + 1, 마감은 이 기수 달의 말일 23:59:59(KST). 달을 모르면 둘 다 null")
+    void nextCohortMonthAndDeadline() {
+        Study december =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.OPEN)
+                        .cohortMonth(LocalDate.of(2026, 12, 1))
+                        .startAt(at(2026, 12, 15))
+                        .build();
+        assertThat(december.nextCohortMonth()).isEqualTo(YearMonth.of(2027, 1));
+        assertThat(december.nextCohortRecruitDeadline())
+                .isEqualTo(Instant.parse("2026-12-31T14:59:59Z"));
+
+        Study unknown = Study.builder().programId(3L).status(StudyStatus.DRAFT).build();
+        assertThat(unknown.nextCohortMonth()).isNull();
+        assertThat(unknown.nextCohortRecruitDeadline()).isNull();
+    }
+
+    @Test
+    @DisplayName("기수의 달 맞추기 - 시작일의 달 1일로 맞추고, 시작일이 없으면 비운다")
+    void syncCohortMonthToStart() {
+        Study study =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.DRAFT)
+                        .startAt(at(2027, 3, 31))
+                        .build();
+        study.syncCohortMonthToStart();
+        assertThat(study.getCohortMonth()).isEqualTo(LocalDate.of(2027, 3, 1));
+
+        Study noStart = Study.builder().programId(3L).status(StudyStatus.DRAFT).build();
+        noStart.syncCohortMonthToStart();
+        assertThat(noStart.getCohortMonth()).isNull();
+    }
+
+    @Test
+    @DisplayName("만들기 버튼 - 진행 중인 클럽 기수이고 다음 달 기수가 없을 때만 연다")
+    void canCreateNextCohort() {
+        Instant now = at(2026, 12, 14);
+        Study ongoing =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.OPEN)
+                        .startAt(at(2026, 12, 1))
+                        .endAt(at(2027, 1, 1))
+                        .build();
+        assertThat(ongoing.canCreateNextCohort(StudyKind.CLUB, false, now)).isTrue();
+        assertThat(ongoing.canCreateNextCohort(StudyKind.CLUB, true, now)).isFalse();
+        assertThat(ongoing.canCreateNextCohort(StudyKind.STUDY, false, now)).isFalse();
+
+        Study notStarted =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.OPEN)
+                        .startAt(at(2027, 1, 1))
+                        .endAt(at(2027, 2, 1))
+                        .build();
+        assertThat(notStarted.canCreateNextCohort(StudyKind.CLUB, false, now)).isFalse();
+        assertThat(ongoing.canCreateNextCohort(StudyKind.CLUB, false, at(2027, 1, 1))).isFalse();
+
+        Study draft =
+                Study.builder()
+                        .programId(3L)
+                        .status(StudyStatus.DRAFT)
+                        .startAt(at(2026, 12, 1))
+                        .endAt(at(2027, 1, 1))
+                        .build();
+        assertThat(draft.canCreateNextCohort(StudyKind.CLUB, false, now)).isFalse();
+    }
+
+    private static Instant at(int year, int month, int day) {
+        return LocalDate.of(year, month, day).atStartOfDay(KST).toInstant();
+    }
+}

@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes } from 'react';
 
 import { cx } from './cx';
 
-/** design-system.md §9-2 계열 — 켜고 끄는 스위치. 누르는 즉시 상태가 바뀌는 설정(사이트 공개 등)에 쓴다. 제출하는 폼 안의 선택은 Checkbox. */
+/** design-system.md §9-2 계열 — 켜고 끄는 스위치. 누르는 즉시 상태가 바뀌는 설정(알림 받기 등)에 쓴다. 제출하는 폼 안의 선택은 Checkbox. */
 export type SwitchTone = 'brand' | 'success';
 
 export interface SwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onChange'> {

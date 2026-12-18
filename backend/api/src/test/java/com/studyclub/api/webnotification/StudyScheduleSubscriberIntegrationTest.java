@@ -8,8 +8,8 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantGroupChanged;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSnapshot;
-import com.studyclub.domain.study.MeetingType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyCategory;
 import com.studyclub.domain.study.StudyGroup;
@@ -17,6 +17,7 @@ import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeetingsAdded;
 import com.studyclub.domain.study.StudyMeetingsCancelled;
+import com.studyclub.domain.study.StudyMeetingsRescheduled;
 import com.studyclub.domain.study.StudyPresentersChanged;
 import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
@@ -129,12 +130,56 @@ class StudyScheduleSubscriberIntegrationTest {
                         EventMeta.now(CAPTAIN),
                         study.getId(),
                         group.getId(),
-                        List.of(new MeetingSnapshot(9001L, MeetingType.REGULAR, 3))));
+                        List.of(new MeetingSnapshot(9001L, GroupType.REGULAR, 3))));
 
         WebNotificationDispatch dispatch = onlyDispatch();
         assertThat(dispatch.getType()).isEqualTo(WebNotificationType.MEETINGS_ADDED);
         assertThat(dispatch.getSourceKey()).endsWith(":group:" + group.getId());
         assertThat(recipients(dispatch)).containsExactlyInAnyOrder(A, B);
+    }
+
+    @Test
+    @DisplayName("클럽은 일별 회차 등록·변경·삭제와 발표자 변경 알림을 만들지 않는다")
+    void clubScheduleAndPresentersAreSilent() {
+        jdbc.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+        publishScheduleChanges();
+        publish(
+                new StudyPresentersChanged(
+                        EventMeta.now(CAPTAIN),
+                        study.getId(),
+                        group.getId(),
+                        new MeetingSnapshot(9010L, GroupType.REGULAR, 1),
+                        List.of(A),
+                        List.of(B)));
+
+        assertThat(dispatches.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("미공개 스터디에서 정규 회차를 추가·변경·삭제해도 일정 알림을 만들지 않는다")
+    void draftScheduleIsSilent() {
+        jdbc.update("UPDATE STUDY SET STATUS = 'DRAFT' WHERE ID = ?", study.getId());
+        publishScheduleChanges();
+
+        assertThat(dispatches.count()).isZero();
+    }
+
+    private void publishScheduleChanges() {
+        List<MeetingSnapshot> batch = List.of(new MeetingSnapshot(9010L, GroupType.REGULAR, 1));
+        publish(
+                new StudyMeetingsAdded(
+                        EventMeta.now(CAPTAIN), study.getId(), group.getId(), batch));
+        publish(
+                new StudyMeetingsRescheduled(
+                        EventMeta.now(CAPTAIN), study.getId(), group.getId(), batch));
+        publish(
+                new StudyMeetingsCancelled(
+                        EventMeta.now(CAPTAIN),
+                        study.getId(),
+                        group.getId(),
+                        batch,
+                        List.of(A, B)));
     }
 
     @Test
@@ -145,7 +190,7 @@ class StudyScheduleSubscriberIntegrationTest {
                         EventMeta.now(CAPTAIN),
                         study.getId(),
                         group.getId(),
-                        List.of(new MeetingSnapshot(9002L, MeetingType.REGULAR, 2)),
+                        List.of(new MeetingSnapshot(9002L, GroupType.REGULAR, 2)),
                         List.of(A, LEFT)));
 
         assertThat(onlyDispatch().getType()).isEqualTo(WebNotificationType.MEETINGS_CANCELLED);
@@ -160,7 +205,7 @@ class StudyScheduleSubscriberIntegrationTest {
                         EventMeta.now(A),
                         study.getId(),
                         group.getId(),
-                        new MeetingSnapshot(9003L, MeetingType.REGULAR, 1),
+                        new MeetingSnapshot(9003L, GroupType.REGULAR, 1),
                         List.of(A, B),
                         List.of()));
 
@@ -201,9 +246,7 @@ class StudyScheduleSubscriberIntegrationTest {
                                         EventMeta.now(CAPTAIN),
                                         study.getId(),
                                         group.getId(),
-                                        List.of(
-                                                new MeetingSnapshot(
-                                                        9004L, MeetingType.REGULAR, 1))));
+                                        List.of(new MeetingSnapshot(9004L, GroupType.REGULAR, 1))));
                         throw new IllegalStateException("업무 실패");
                     });
         } catch (IllegalStateException expected) {

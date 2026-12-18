@@ -5,8 +5,13 @@ import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.time.TimeZoneLabels;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyMeeting;
+import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRecruitment;
@@ -31,16 +36,22 @@ public class StudyListService {
     private final StudyParticipantRepository studyParticipantRepository;
     private final StudyRecruitmentRepository studyRecruitmentRepository;
     private final StudyProgramRepository studyProgramRepository;
+    private final StudyGroupRepository studyGroupRepository;
+    private final StudyMeetingRepository studyMeetingRepository;
 
     public StudyListService(
             StudyListDao studyListDao,
             StudyParticipantRepository studyParticipantRepository,
             StudyRecruitmentRepository studyRecruitmentRepository,
-            StudyProgramRepository studyProgramRepository) {
+            StudyProgramRepository studyProgramRepository,
+            StudyGroupRepository studyGroupRepository,
+            StudyMeetingRepository studyMeetingRepository) {
         this.studyListDao = studyListDao;
         this.studyParticipantRepository = studyParticipantRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
         this.studyProgramRepository = studyProgramRepository;
+        this.studyGroupRepository = studyGroupRepository;
+        this.studyMeetingRepository = studyMeetingRepository;
     }
 
     /**
@@ -102,6 +113,8 @@ public class StudyListService {
                         .stream()
                         .collect(Collectors.toMap(StudyProgram::getId, p -> p));
 
+        Map<Long, Instant> kickoffs = kickoffsOf(studyIds);
+
         List<StudyListResponse.StudySummary> items =
                 studies.stream()
                         .map(
@@ -125,10 +138,28 @@ public class StudyListService {
                                                 timeZones.getOrDefault(
                                                         study.getId(), RecruitmentTimeZones.UNSET),
                                                 displayTimeZone,
-                                                now))
+                                                now,
+                                                kickoffs.get(study.getId())))
                         .toList();
 
         return new StudyListResponse(items, total, offset, limit, displayTimeZone);
+    }
+
+    /** 스터디별 킥오프 반의 첫 회차 예정 시각. 킥오프가 없는 스터디(클럽 등)는 담기지 않는다. */
+    private Map<Long, Instant> kickoffsOf(List<Long> studyIds) {
+        Map<Long, Long> studyIdByGroupId =
+                studyGroupRepository
+                        .findByStudyIdInAndGroupType(studyIds, GroupType.KICKOFF)
+                        .stream()
+                        .collect(Collectors.toMap(StudyGroup::getId, StudyGroup::getStudyId));
+        return studyMeetingRepository
+                .findByStudyGroupIdInOrderByScheduledAt(studyIdByGroupId.keySet())
+                .stream()
+                .collect(
+                        Collectors.toMap(
+                                meeting -> studyIdByGroupId.get(meeting.getStudyGroupId()),
+                                StudyMeeting::getScheduledAt,
+                                (first, later) -> first));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.studyclub.api.webnotification;
 
+import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.participant.ParticipantStatus;
@@ -21,11 +22,14 @@ class WebNotificationRecipientPolicy {
     private final StudyParticipantRepository participants;
     private final StudyRepository studies;
     private final WebNotificationSettings settings;
+    private final StudyCaptainGuard guard;
 
     WebNotificationRecipientPolicy(
             StudyParticipantRepository participants,
             StudyRepository studies,
-            WebNotificationSettings settings) {
+            WebNotificationSettings settings,
+            StudyCaptainGuard guard) {
+        this.guard = guard;
         this.participants = participants;
         this.studies = studies;
         this.settings = settings;
@@ -38,11 +42,26 @@ class WebNotificationRecipientPolicy {
         WebNotificationType type = dispatch.getType();
         Map<String, Object> subject = StoredPayload.subjectOf(dispatch.getPayload());
         return switch (type) {
-            case MEETINGS_ADDED, MEETINGS_RESCHEDULED, MEETINGS_CANCELLED, PRESENTER_UNASSIGNED ->
-                    stillInGroup(subject, account.getId());
+            case MEETINGS_ADDED, MEETINGS_RESCHEDULED ->
+                    StoredPayload.isCommonKickoff(dispatch.getPayload())
+                            ? stillActiveInStudy(subject, account.getId())
+                            : stillInGroup(subject, account.getId());
+            case ATTENDANCE_CHANGED ->
+                    guard.canViewAttendanceAsParticipant(
+                            account.getId(),
+                            StoredPayload.studyIdOf(subject),
+                            StoredPayload.studyGroupIdOf(subject));
+            case MEETINGS_CANCELLED, PRESENTER_UNASSIGNED -> stillInGroup(subject, account.getId());
             case STUDY_APPLICATION_RECEIVED -> stillOwnerCaptain(subject, account);
             default -> true;
         };
+    }
+
+    private boolean stillActiveInStudy(Map<String, Object> subject, Long accountId) {
+        Long studyId = StoredPayload.studyIdOf(subject);
+        return studyId != null
+                && participants.existsByStudyIdAndAccountIdAndStatusIn(
+                        studyId, accountId, StudyCaptainGuard.ROSTER_STATUSES);
     }
 
     private boolean stillInGroup(Map<String, Object> subject, Long accountId) {

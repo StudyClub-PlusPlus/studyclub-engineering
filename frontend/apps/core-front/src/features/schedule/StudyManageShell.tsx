@@ -9,6 +9,7 @@ import type { Locale } from '@studyclub/types';
 import { Button, FilterChip, Modal, cx } from '@studyclub/ui';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 
+import { useClubRoster } from '@/features/attendance/queries';
 import { getUser } from '@/features/auth/auth';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { pendingRetroCount } from '@/features/meeting-retro/model';
@@ -106,6 +107,12 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const viewingOther = otherGroupId !== undefined;
   const otherGroupQuery = useStudyMeetings(Number(id), otherGroupId ?? Number.NaN);
   const viewInfo = viewingOther ? otherGroupQuery.data : groupInfo;
+  // 명부에 없는 캡틴(신청하지 않음)은 participantId 가 null 이다. 신청한 캡틴은 명부의 captain 표시로 안다
+  const captainInRoster = Boolean(myStudies?.items.find((item) => item.studyId === Number(id))?.captain);
+  const captain = groupInfo?.me.participantId === null || captainInRoster;
+  const club = study?.kind === 'club';
+  // 클럽은 네비게이터가 없어 정보 카드에 캡틴 이름을 보인다 — 출석 판과 같은 명부의 담당 캡틴 줄에서 읽는다
+  const clubRoster = useClubRoster(Number(id), club ? groupInfo?.studyGroup.id : undefined, captain);
 
   function goTo(to: string) {
     if (anyDirty) setLeaveTo(to);
@@ -142,19 +149,24 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     startAt: viewInfo.studyGroup.startTime ?? '',
   };
   const canEdit = viewInfo.me.canEdit;
-  // 명부에 없는 캡틴(신청하지 않음)은 participantId 가 null 이다. 신청한 캡틴은 명부의 captain 표시로 안다
-  const captainInRoster = Boolean(myStudies?.items.find((item) => item.studyId === Number(id))?.captain);
-  const captain = groupInfo.me.participantId === null || captainInRoster;
+  const captainName = club
+    ? (clubRoster.data?.participants.find((p) => p.captain)?.displayName ??
+      (captain ? (getUser()?.nickname ?? null) : null))
+    : undefined;
   const role: ScheduleRole = captain ? 'captain' : canEdit ? 'navigator' : 'crew';
 
   const groupQs = viewingOther ? `?group=${groupId}` : '';
-  const tabs = [
-    { href: base, label: '일정', to: `${base}${groupQs}` },
-    { href: `${base}/attendance`, label: '출석', to: `${base}/attendance${groupQs}` },
-    // 공지는 보내는 사람(캡틴·네비게이터)만 쓴다. 반 멤버가 읽는 공지 목록은 없다 (POL-0010)
-    { href: `${base}/retro`, label: '회고', to: `${base}/retro` },
-    ...(groupInfo.me.canEdit ? [{ href: `${base}/notice`, label: '공지', to: `${base}/notice` }] : []),
-  ];
+  // 공지는 보내는 사람(캡틴·네비게이터)만 쓴다. 반 멤버가 읽는 공지 목록은 없다 (POL-0010)
+  const noticeTab = groupInfo.me.canEdit ? [{ href: `${base}/notice`, label: '공지', to: `${base}/notice` }] : [];
+  // 클럽은 「출석 · 공지」 — 첫 탭(주소 그대로)이 날짜 출석 판이다. 일정 · 회고가 없다 (ST-044)
+  const tabs = club
+    ? [{ href: base, label: '출석', to: base }, ...noticeTab]
+    : [
+        { href: base, label: '일정', to: `${base}${groupQs}` },
+        { href: `${base}/attendance`, label: '출석', to: `${base}/attendance${groupQs}` },
+        { href: `${base}/retro`, label: '회고', to: `${base}/retro` },
+        ...noticeTab,
+      ];
   // 쓸 수 있는데 안 쓴 회고가 있으면 회고 탭 옆 점. 명부에 없는 캡틴은 retroMine 이 null 이라 늘 0 (명부에 있는 캡틴은 크루와 같다)
   const pendingRetros = pendingRetroCount(retroStatus);
 
@@ -171,9 +183,9 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
-        {groupScoped && groupInfo.groups.length > 1 && (
+        {groupScoped && !club && groupInfo.groups.length > 1 && (
           // 백오피스 반 칩(GroupPicker)과 같은 모양 — 내 반이 기본값
-          <nav aria-label='반' className='mt-5 flex flex-wrap gap-1.5'>
+          <nav aria-label='반' className='mt-5 flex flex-wrap justify-end gap-1.5 sm:justify-start'>
             {groupInfo.groups.map((g) => (
               <FilterChip
                 key={g.id}
@@ -198,6 +210,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             driveUrlOverride={groupInfo.study.driveUrl}
             navigatorName={viewInfo.studyGroup.navigatorName}
             initialRules={viewInfo.studyGroup.rules}
+            captainName={captainName}
             leadingAction={
               captain ? (
                 <Button

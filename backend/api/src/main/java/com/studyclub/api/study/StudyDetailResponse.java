@@ -6,6 +6,7 @@ import com.studyclub.domain.study.RecruitStatus;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyCloseBlockedReason;
+import com.studyclub.domain.study.StudyPhase;
 import com.studyclub.domain.study.StudyProgram;
 import java.time.Instant;
 
@@ -21,6 +22,8 @@ public record StudyDetailResponse(
         String thumbnailUrl,
         String status,
         RecruitStatus recruitStatus,
+        /** 사이트 목록과 같은 단계 — 모집 중 · 시작 예정 · 진행 중 · 종료. 작성 중이면 null. 진행 중의 추가 모집은 canApply 가 말한다 */
+        StudyPhase phase,
         boolean canApply,
         String curriculum,
         Integer capacity,
@@ -35,11 +38,19 @@ public record StudyDetailResponse(
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
+        boolean canCopy,
         boolean canClose,
         StudyCloseBlockedReason closeBlockedReason,
+        boolean canCreateNextCohort,
         String discordChannelUrl,
         String driveUrl,
-        boolean discordLinked) {
+        boolean discordLinked,
+        /** 킥오프 일시 — STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. */
+        Instant kickoffAt,
+        /**
+         * {@code kickoffAt} 을 {@code displayTimeZone} 으로 포맷한 값. {@code kickoffAt} 이 null 이면 null.
+         */
+        FormattedInstant kickoffAtFormatted) {
 
     /**
      * {@code recruitmentTimeZones} 는 최신 모집 회차의 값 그대로다. {@code *Formatted} 는 {@code displayTimeZone}
@@ -61,13 +72,18 @@ public record StudyDetailResponse(
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
             Long latestStudyIdInProgram,
+            Boolean nextCohortExists,
             String displayTimeZone,
-            Instant now) {
+            Instant now,
+            Instant kickoffAt) {
         StudyCloseBlockedReason closeBlocked =
                 latestStudyIdInProgram == null
                         ? null
                         : study.closeBlockedReason(latestStudyIdInProgram);
         boolean canClose = latestStudyIdInProgram != null && closeBlocked == null;
+        boolean canCreateNextCohort =
+                nextCohortExists != null
+                        && study.canCreateNextCohort(program.getStudyKind(), nextCohortExists, now);
         return new StudyDetailResponse(
                 study.getId(),
                 study.getProgramId(),
@@ -80,6 +96,7 @@ public record StudyDetailResponse(
                 study.getThumbnailUrl(),
                 study.getStatus().name(),
                 study.recruitStatus(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
+                study.phase(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.canApply(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.getCurriculum(),
                 recruitmentCapacity,
@@ -97,11 +114,15 @@ public record StudyDetailResponse(
                         ? null
                         : StudyDateInput.lastDayOf(study.getEndAt(), displayTimeZone).toString(),
                 study.canChangeEndAt(now),
+                study.canCopy(program.getStudyKind(), now),
                 canClose,
                 closeBlocked,
+                canCreateNextCohort,
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
-                discordLinked);
+                discordLinked,
+                kickoffAt,
+                TimeZoneFormatService.format(kickoffAt, displayTimeZone));
     }
 
     /** 디스코드 채널·자료실 링크를 비운 사본 — 볼 권한이 없는 사람에게 준다. */
@@ -118,6 +139,7 @@ public record StudyDetailResponse(
                 thumbnailUrl,
                 status,
                 recruitStatus,
+                phase,
                 canApply,
                 curriculum,
                 capacity,
@@ -132,10 +154,14 @@ public record StudyDetailResponse(
                 endAt,
                 endDate,
                 canChangeEndAt,
+                canCopy,
                 canClose,
                 closeBlockedReason,
+                canCreateNextCohort,
                 null,
                 null,
-                discordLinked);
+                discordLinked,
+                kickoffAt,
+                kickoffAtFormatted);
     }
 }

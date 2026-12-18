@@ -1,6 +1,7 @@
 # 스터디 신청 API Spec
 
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> 갱신: 2026-12-11 — 신청자가 들어가는 기본 반은 일반 반(`GROUP_TYPE = REGULAR`) 중 처음 만든 반이다. 킥오프 반(V78)에는 넣지 않는다
 > 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존) (→ [share 12-01](../../docs/share/2026-12-01-study-form-edit-after-recruit.md))
 > 갱신: 2026-11-18 — 참여 중단(`WITHDRAWN`)된 사람은 같은 스터디에 다시 신청할 수 없다(`409 STUDY_WITHDRAWN`). 내 신청 여부는 스터디 전체 기준 `applied` 와 `withdrawn` 을 준다
 > 갱신: 2026-11-16 — 담당 캡틴 판정을 `STUDY.CREATED_BY` 에서 `STUDY.OWNER_CAPTAIN_ID` 로 ([share 11-16](../../docs/share/2026-11-16-owner-captain-assignable.md)). 처음 값은 만든 캡틴, 백오피스 신청자 탭에서 바꾼다
@@ -413,9 +414,9 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 4. `STUDY_APPLICATION` insert. `FORM_ANSWER` 와, 3에서 답을 검사한 그 질문의 사본 `QUESTIONS_SNAPSHOT` 을 함께 저장한다 ([신청 질문의 보존](#신청-질문의-보존))
 
    `questions`가 배열이 아니거나 질문의 `id`·`type`·`required` 가 빠진 손상된 폼은 서버 오류로 차단한다. 폼을 저장한 적 없는 스터디(`APPLICATION_FORM` NULL · 빈 값, 위 유효값 표 아래 문단)와 정상적인 `questions: []`는 기본 문항만 제출할 수 있다.
-5. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디에서 id 가 가장 작은 반) · `JOINED_AT = 지금`
+5. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디의 일반 반(`GROUP_TYPE = REGULAR`) 중 id 가 가장 작은 반 — 킥오프 반에는 넣지 않는다, 2026-12-11) · `JOINED_AT = 지금`
 
-   기본 반이 없는 옛 스터디는 이때 「기본반」을 만든다 (모집 회차 행을 잠근 뒤라 둘이 생기지 않는다). 이 스터디 명부에 `COMPLETED`·`DELETED` 로 남은 행이 있으면(1단계를 지났으니 이 기수 신청서는 없다. 모집 회차를 지우면 신청서도 같이 지워진다) 새 행 대신 그 행을 되살린다 — `ACTIVE`·`MEMBER`, 반은 그대로, `JOINED_AT = 지금`, `LEFT_AT = NULL` (같은 반에 새 행을 만들면 `UNIQUE(ACCOUNT_ID, STUDY_GROUP_ID)` 에 걸린다)
+   기본 반(일반 반)이 없는 스터디는 이때 「기본반」을 만든다 — 킥오프 반만 있어도 만든다 (모집 회차 행을 잠근 뒤라 둘이 생기지 않는다). 이 스터디 명부에 `COMPLETED`·`DELETED` 로 남은 행이 있으면(1단계를 지났으니 이 기수 신청서는 없다. 모집 회차를 지우면 신청서도 같이 지워진다) 새 행 대신 그 행을 되살린다 — `ACTIVE`·`MEMBER`, 반은 그대로, `JOINED_AT = 지금`, `LEFT_AT = NULL` (같은 반에 새 행을 만들면 `UNIQUE(ACCOUNT_ID, STUDY_GROUP_ID)` 에 걸린다)
 6. `ACCOUNT.DISCORD_NICKNAME` 을 제출 별명으로 갱신
 7. 도메인 이벤트 `study_application.submitted` 와 `study_participant.joined` 를 발행한다 — 5단계에서 들어온 명부 행(새 행·되살린 행 모두)으로 낸다. 신청 메일 예약 구독자는 커밋 전에 받고, 외부 알림 구독자는 커밋 뒤에 받는다 ([domain-events](../domain-events/spec.md)). 디스코드 스터디 role 부여(DSC-07)가 `joined` 를 듣는다
 8. 커밋. 이후 같은 기수 POST 는 `409`

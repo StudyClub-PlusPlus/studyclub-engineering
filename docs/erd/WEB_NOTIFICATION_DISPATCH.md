@@ -43,4 +43,4 @@ PENDING → (사건 무효화) → CANCELLED
 
 ## 마이그레이션
 
-`V78__create_web_notification.sql` (domain).
+`V82__create_web_notification.sql` (domain).

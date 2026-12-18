@@ -45,7 +45,7 @@ public class WebNotificationReadAllService {
             // 같은 키의 동시 요청 — 먼저 커밋된 범위를 읽어 쓴다.
             scope = scopeService.fix(accountId, key, now);
         }
-        int updated = applyService.apply(accountId, scope, WebNotificationAccess.now());
+        int updated = applyService.apply(accountId, scope);
         long unread =
                 queryService.unreadCount(
                         accountId, access.visibility(accountId, WebNotificationAccess.now()));

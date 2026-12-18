@@ -2,6 +2,7 @@ package com.studyclub.api.webnotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.studyclub.api.feedback.AdminFeedbackService;
 import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.account.UserRegisteredEvent;
 import com.studyclub.domain.application.StudyApplicationSubmitted;
@@ -38,8 +39,8 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.participant.StudyParticipantRoleChanged;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSnapshot;
-import com.studyclub.domain.study.MeetingType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyCategory;
 import com.studyclub.domain.study.StudyGroup;
@@ -99,6 +100,7 @@ class BusinessSubscriberIntegrationTest {
     @Autowired ClubEventRegistrationRepository registrations;
     @Autowired ClubEventMailRepository mails;
     @Autowired FeedbackRepository feedbacks;
+    @Autowired AdminFeedbackService adminFeedback;
     @Autowired WebNotificationDispatchRepository dispatches;
     @Autowired WebNotificationRepository notifications;
     @Autowired WebNotificationReadAllRepository readAlls;
@@ -164,8 +166,8 @@ class BusinessSubscriberIntegrationTest {
     private Long seedTemplate(String eventType) {
         List<Long> found =
                 jdbc.queryForList(
-                        "SELECT ID FROM NOTIFICATION_TEMPLATE WHERE EVENT_TYPE = ? AND CHANNEL = 'EMAIL'"
-                                + " ORDER BY ID",
+                        "SELECT ID FROM NOTIFICATION_TEMPLATE WHERE EVENT_TYPE = ? AND CHANNEL ="
+                                + " 'EMAIL' ORDER BY ID",
                         Long.class,
                         eventType);
         if (!found.isEmpty()) {
@@ -481,6 +483,29 @@ class BusinessSubscriberIntegrationTest {
     // ── 문의 · 가입 ───────────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("A63 작성자가 탈퇴했으면 공개 답변만 저장하고 알림용 문의 제목과 수신자를 남기지 않는다")
+    void replyAfterWithdrawalDoesNotCopyFeedback() {
+        Feedback feedback =
+                feedbacks.save(new Feedback(A, FeedbackType.BUG, "이전 문의", "내용", "chrome", 1, 1));
+        jdbc.update("DELETE FROM ACCOUNT WHERE ID = ?", A);
+        String reply = "문의하신 내용에 답변드립니다.";
+
+        adminFeedback.patch(CAPTAIN, feedback.getId(), Map.of("reply", reply));
+
+        assertThat(feedbacks.findById(feedback.getId()).orElseThrow().getReplyContent())
+                .isEqualTo(reply);
+        assertThat(ofType(WebNotificationType.FEEDBACK_REPLIED)).isEmpty();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM WEB_NOTIFICATION_DISPATCH_RECIPIENT WHERE"
+                                        + " ACCOUNT_ID = ?",
+                                Integer.class,
+                                A))
+                .isZero();
+        assertThat(notifications.count()).isZero();
+    }
+
+    @Test
     @DisplayName("N22 문의 회신은 제출자 본인에게 문의 종류와 함께 한 건 간다")
     void feedbackReplied() {
         Feedback feedback =
@@ -551,7 +576,7 @@ class BusinessSubscriberIntegrationTest {
                         EventMeta.now(CAPTAIN),
                         study.getId(),
                         group.getId(),
-                        List.of(new MeetingSnapshot(9101L, MeetingType.REGULAR, 1))));
+                        List.of(new MeetingSnapshot(9101L, GroupType.REGULAR, 1))));
         jdbc.update(
                 "UPDATE STUDY_PARTICIPANT SET STATUS = 'WITHDRAWN' WHERE ID = ?", leaves.getId());
 

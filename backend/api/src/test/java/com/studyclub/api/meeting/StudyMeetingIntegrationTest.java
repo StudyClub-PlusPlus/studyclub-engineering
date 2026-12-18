@@ -266,10 +266,13 @@ class StudyMeetingIntegrationTest {
     @Test
     @DisplayName("성공 - 킥오프는 0회차, 정규 회차는 1부터. 킥오프는 지울 수 없다 → 409 KICKOFF_NOT_DELETABLE")
     void kickoffIsZeroAndNotDeletable() {
-        StudyMeeting kickoff =
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoffMeeting =
                 studyMeetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(3, ChronoUnit.DAYS)));
+                        StudyMeeting.schedule(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(3, ChronoUnit.DAYS),
+                                "킥오프"));
 
         ResponseEntity<Map> list =
                 exchange(
@@ -286,38 +289,13 @@ class StudyMeetingIntegrationTest {
         var delete =
                 exchange(
                         HttpMethod.DELETE,
-                        "/api/studies/{studyId}/meetings",
-                        Map.of(
-                                "studyGroupId",
-                                group.getId(),
-                                "meetingIds",
-                                List.of(kickoff.getId())),
-                        LEADER_ID,
-                        study.getId());
+                        "/api/admin/studies/{studyId}/groups/{groupId}/meetings",
+                        Map.of("meetingIds", List.of(kickoffMeeting.getId())),
+                        CAPTAIN_ID,
+                        study.getId(),
+                        kickoffGroup.getId());
         assertThat(delete.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(delete.getBody()).containsEntry("errorCode", "KICKOFF_NOT_DELETABLE");
-    }
-
-    @Test
-    @DisplayName("실패 - 킥오프 날이나 그 앞에 정규 회차를 추가하면 400")
-    void cannotAddBeforeKickoff() {
-        studyMeetingRepo.save(StudyMeeting.kickoff(group.getId(), daysFromNowAt(5)));
-        var body =
-                Map.of(
-                        "studyGroupId",
-                        group.getId(),
-                        "scheduledAts",
-                        List.of(daysFromNowAt(4).toString()));
-
-        var response =
-                exchange(
-                        HttpMethod.POST,
-                        "/api/studies/{studyId}/meetings",
-                        body,
-                        LEADER_ID,
-                        study.getId());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
@@ -340,17 +318,19 @@ class StudyMeetingIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(otherGroup.getId()))
-                .hasSize(2)
-                .noneMatch(StudyMeeting::isKickoff);
+                .hasSize(2);
     }
 
     @Test
-    @DisplayName("실패 - 사이트에서 킥오프를 고치면 403 — 네비게이터도, 스터디를 만든 캡틴도. 킥오프는 백오피스에서 캡틴이 정한다")
+    @DisplayName("실패 - 사이트에서 킥오프를 고치면 404 — 킥오프는 백오피스에서 캡틴이 스터디 수정으로 옮긴다")
     void kickoffNotEditableOnSite() {
-        StudyMeeting kickoff =
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting kickoffMeeting =
                 studyMeetingRepo.save(
-                        StudyMeeting.kickoff(
-                                group.getId(), Instant.now().minus(3, ChronoUnit.DAYS)));
+                        StudyMeeting.schedule(
+                                kickoffGroup.getId(),
+                                Instant.now().minus(3, ChronoUnit.DAYS),
+                                "킥오프"));
         var body =
                 Map.of(
                         "scheduledAt",
@@ -365,7 +345,7 @@ class StudyMeetingIntegrationTest {
                         body,
                         LEADER_ID,
                         study.getId(),
-                        kickoff.getId());
+                        kickoffMeeting.getId());
         var creator =
                 exchange(
                         HttpMethod.PUT,
@@ -373,21 +353,22 @@ class StudyMeetingIntegrationTest {
                         body,
                         CREATOR_ID,
                         study.getId(),
-                        kickoff.getId());
+                        kickoffMeeting.getId());
 
-        assertThat(leader.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(leader.getBody()).containsEntry("errorCode", "FORBIDDEN");
-        assertThat(creator.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(studyMeetingRepo.findById(kickoff.getId()).orElseThrow().getScheduledAt())
-                .isEqualTo(kickoff.getScheduledAt());
+        assertThat(leader.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(creator.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(studyMeetingRepo.findById(kickoffMeeting.getId()).orElseThrow().getScheduledAt())
+                .isEqualTo(kickoffMeeting.getScheduledAt());
     }
 
     @Test
     @SuppressWarnings("unchecked")
     @DisplayName("성공 - 백오피스 회차 목록: 스터디를 만들지 않은 캡틴도 반의 회차를 킥오프 · 번호와 함께 본다 (사이트 목록과 같은 응답)")
     void adminListsGroupMeetings() {
+        StudyGroup kickoffGroup = studyGroupRepo.save(StudyGroup.createKickoff(study.getId()));
         studyMeetingRepo.save(
-                StudyMeeting.kickoff(group.getId(), Instant.now().minus(3, ChronoUnit.DAYS)));
+                StudyMeeting.schedule(
+                        kickoffGroup.getId(), Instant.now().minus(3, ChronoUnit.DAYS), "킥오프"));
 
         ResponseEntity<Map> response =
                 exchange(
@@ -486,6 +467,27 @@ class StudyMeetingIntegrationTest {
                         a -> added.stream().anyMatch(m -> m.getId().equals(a.getStudyMeetingId())))
                 .hasSize(6)
                 .allMatch(a -> a.getStatus() == AttendanceStatus.ABSENT);
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 기수에 회차를 추가하면 출석 행을 미리 넣지 않는다 (입력 전의 날은 기록 없음)")
+    void clubMeetingsCreateNoAttendance() {
+        jdbcTemplate.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+        long before = studyAttendanceRepo.count();
+
+        var admin =
+                exchange(
+                        HttpMethod.POST,
+                        "/api/admin/studies/{studyId}/groups/{groupId}/meetings",
+                        Map.of("scheduledAts", List.of(daysFromNowAt(10).toString())),
+                        CAPTAIN_ID,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(admin.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyMeetingRepo.findByStudyGroupIdOrderByScheduledAt(group.getId())).hasSize(3);
+        assertThat(studyAttendanceRepo.count()).isEqualTo(before);
     }
 
     @Test
@@ -1227,7 +1229,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 종료일과 같거나 뒤인 회차 추가는 400 MEETING_AFTER_STUDY_END — 여럿 중 하나만 넘어도 하나도 만들지 않는다 (사이트 · 백오피스)")
+            "실패 - 종료일과 같거나 뒤인 회차 추가는 400 MEETING_AFTER_STUDY_END — 여럿 중 하나만 넘어도 하나도 만들지 않는다 (사이트 ·"
+                + " 백오피스)")
     void cannotAddMeetingsAfterStudyEnd() {
         endStudy(StudyStatus.OPEN, daysFromNowAt(10));
 
@@ -1318,7 +1321,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 회차를 종료일과 같거나 뒤로 옮기면 400 MEETING_AFTER_STUDY_END, 시각은 그대로. 종료일보다 늦게 잡혀 있던 회차도 시각을 두면 제목은 고친다")
+            "실패 - 회차를 종료일과 같거나 뒤로 옮기면 400 MEETING_AFTER_STUDY_END, 시각은 그대로. 종료일보다 늦게 잡혀 있던 회차도 시각을"
+                + " 두면 제목은 고친다")
     void cannotMoveMeetingAfterStudyEnd() {
         StudyMeeting late =
                 studyMeetingRepo.save(
@@ -1395,7 +1399,8 @@ class StudyMeetingIntegrationTest {
 
     @Test
     @DisplayName(
-            "실패 - 끝난 스터디(ENDED · CLOSED · 종료일이 지났는데 스케줄러 전이라 아직 OPEN)는 남은 회차를 추가 · 수정 · 삭제 · 발표 신청하면 409 STUDY_ENDED")
+            "실패 - 끝난 스터디(ENDED · CLOSED · 종료일이 지났는데 스케줄러 전이라 아직 OPEN)는 남은 회차를 추가 · 수정 · 삭제 · 발표"
+                + " 신청하면 409 STUDY_ENDED")
     void endedStudyFreezesUpcomingMeetings() {
         Object[][] endings = {
             {StudyStatus.ENDED, Instant.now().minus(1, ChronoUnit.DAYS)},

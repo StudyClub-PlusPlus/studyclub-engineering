@@ -1,7 +1,7 @@
 # PRD: 01-planning/stories/navigator-view-meeting-retros/PRD.md
 # 대응표: docs/frontend-development-guide/core-e2e-prd-map.md
 # 자동화 예정 명세. 이 파일만으로 실행·검증된 것으로 보지 않는다. 연결된 표시 상태는 .meta.ts 가 실행한다.
-# 현재 코드 기준: 네비게이터는 11번, 명부에 있는 담당 캡틴은 1번, 명부에 없는 담당 캡틴은 20번 스터디(개발 MSW 목).
+# 현재 코드 기준: 네비게이터는 19번(2026-11-26 기준 시각), 명부에 있는 담당 캡틴은 1번, 명부에 없는 담당 캡틴은 20번 스터디(개발 MSW 목).
 @planned @ST-040
 Feature: ST-040 네비게이터는 반의 회차별 회고 작성 현황을 볼 수 있다.
 

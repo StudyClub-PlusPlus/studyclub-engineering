@@ -1,8 +1,10 @@
 package com.studyclub.api.webnotification;
 
+import com.studyclub.common.error.BusinessException;
+import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.webnotification.NotificationVisibility;
 import com.studyclub.domain.webnotification.WebNotificationRepository;
-import java.time.Instant;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,22 +12,32 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class WebNotificationReadAllApplyService {
 
+    private final AccountRepository accounts;
     private final WebNotificationRepository notifications;
 
-    WebNotificationReadAllApplyService(WebNotificationRepository notifications) {
+    WebNotificationReadAllApplyService(
+            AccountRepository accounts, WebNotificationRepository notifications) {
+        this.accounts = accounts;
         this.notifications = notifications;
     }
 
     @Transactional
-    int apply(Long accountId, WebNotificationReadAllScopeService.Scope scope, Instant now) {
+    int apply(Long accountId, WebNotificationReadAllScopeService.Scope scope) {
+        // 범위 확정 트랜잭션의 잠금은 이미 풀렸다. 재검증과 UPDATE 사이의 권한 변경도 막는다.
+        var account =
+                accounts.findByIdForShare(accountId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         NotificationVisibility visibility =
-                NotificationVisibility.of(scope.includesManagement(), scope.asOf());
+                NotificationVisibility.of(account.getSystemRole(), WebNotificationAccess.now());
+        if (visibility.includesManagement() != scope.includesManagement()) {
+            throw new BusinessException(ErrorCode.NOTIFICATION_READ_ALL_SCOPE_CHANGED);
+        }
         return notifications.markAllRead(
                 accountId,
                 scope.snapshotMaxId(),
                 scope.asOf(),
                 visibility.windowStart(),
-                now,
+                visibility.at(),
                 visibility.categories());
     }
 }

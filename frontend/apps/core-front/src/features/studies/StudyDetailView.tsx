@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import type { Locale, Study } from '@studyclub/types';
 import { categoryArtUrl, categoryMeta, categoryTint, ButtonLink } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Globe, Rocket, Users } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Flag, Globe, Rocket, Users } from 'lucide-react';
 
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
 import { ApplyButton } from '@/features/applications/ApplyButton';
@@ -73,6 +73,9 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
       value: studyTimezoneLabel(study, locale),
     },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
+    ...(study.kickoffLabel
+      ? [{ icon: Flag, label: m('detail.kickoff', locale), value: study.kickoffLabel }]
+      : []),
     ...(rec?.capacity
       ? [
           {

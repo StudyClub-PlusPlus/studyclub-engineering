@@ -31,7 +31,6 @@ public final class RetroWritePolicy {
      */
     public static Instant deadline(StudyMeeting target, List<StudyMeeting> allMeetings) {
         return allMeetings.stream()
-                .filter(m -> !m.isKickoff())
                 .filter(m -> m.getScheduledAt().isAfter(target.getScheduledAt()))
                 .map(StudyMeeting::getScheduledAt)
                 .min(Instant::compareTo)

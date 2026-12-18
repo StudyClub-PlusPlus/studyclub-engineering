@@ -54,6 +54,7 @@
 | IA-032 | 일정 탭 | `/studies/{id}` › 일정 | IA-024 | ST-025 · ST-015 | 반별 스터디 시간 · 회차 표(사용자 사이트 IA-010 과 같은 표) |
 | IA-029 | 출석 탭 | `/studies/{id}` › 출석 | IA-024 | ST-027 · ST-017 · ST-018 · ST-043 | 반 칩으로 한 반씩 · 일괄 출석 · 참여 중단. 클럽 기수는 날짜 판(멤버 × 1일~말일) |
 | IA-030 | 유저 | `/users` | IA-021 | ST-028 · ST-029 | 회원 목록 · 권한 칸 · 기본 권한 표 |
+| IA-046 | 유저 상세 | `/users/{id}` | IA-030 | ST-057 · ST-029 | 기본 정보(직군·지역·이메일/디스코드 열람) · 권한 변경 · 요약 지표 · 스터디/클럽·행사·문의 탭 |
 | IA-035 | 공지 관리 | `/notices` | IA-021 | ST-033 | 목록 · 등록·편집 팝업 · 삭제. 사용자 사이트 IA-018 과 같은 데이터 |
 | IA-037 | 문의·오류 신고 | `/feedbacks` · `/feedbacks/{id}` | IA-021 | ST-036 | 목록 · 상세(상태 · 회신 · 캡틴 전용 메모) |
 | IA-033 | 알림 발송 이력 | `/notifications` | IA-021 | ST-032 | 실패 건 재발송 |
@@ -126,6 +127,8 @@
 | | | ST-043 캡틴은 클럽 기수의 월간 출석부를 입력할 수 있다. — 클럽 기수의 날짜 판 | [captain-club-monthly-attendance](../stories/captain-club-monthly-attendance/PRD.md) |
 | IA-030 | 유저 | ST-028 캡틴은 전체 회원 리스트를 조회할 수 있다. | [captain-list-users](../stories/captain-list-users/PRD.md) |
 | | | ST-029 캡틴은 유저에게 서로 다른 역할과 권한을 줄 수 있다. | [captain-grant-roles](../stories/captain-grant-roles/PRD.md) |
+| IA-046 | 유저 상세 | ST-057 캡틴은 개별 회원의 상세 정보와 활동 이력을 조회할 수 있다. | [captain-view-user-detail](../stories/captain-view-user-detail/PRD.md) |
+| | | ST-029 캡틴은 유저에게 서로 다른 역할과 권한을 줄 수 있다. — 상단 헤더 권한 변경 | [captain-grant-roles](../stories/captain-grant-roles/PRD.md) |
 | IA-035 | 공지 관리 | ST-033 캡틴은 스터디클럽 웹사이트에 공지를 올릴 수 있다. | [captain-post-notice](../stories/captain-post-notice/PRD.md) |
 | IA-037 | 문의·오류 신고 | ST-036 캡틴은 유저가 제출한 문의/오류신고를 조회할 수 있다. | [captain-view-feedbacks](../stories/captain-view-feedbacks/PRD.md) |
 | IA-042 | 회고 모아보기 | ST-041 캡틴은 백오피스에서 스터디 미팅 회고를 모아 볼 수 있다. | [captain-collect-meeting-retros](../stories/captain-collect-meeting-retros/PRD.md) |
@@ -174,6 +177,7 @@ IA-021 대시보드 /
 │     ├─ IA-032 일정
 │     └─ IA-029 출석
 ├─ IA-030 유저 /users
+│  └─ IA-046 유저 상세 /users/{id}            (ST-057 · ST-029)
 ├─ IA-042 회고 모아보기 /retros               (ST-041)
 ├─ IA-035 공지 관리 /notices
 ├─ IA-037 문의·오류 신고 /feedbacks

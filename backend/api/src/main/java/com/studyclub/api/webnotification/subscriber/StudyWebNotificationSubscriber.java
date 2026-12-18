@@ -14,6 +14,7 @@ import com.studyclub.domain.participant.StudyParticipantCompleted;
 import com.studyclub.domain.participant.StudyParticipantGroupChanged;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.participant.StudyParticipantRoleChanged;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyKind;
@@ -28,6 +29,7 @@ import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationPayload;
 import com.studyclub.domain.webnotification.WebNotificationType;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -136,7 +138,7 @@ class StudyWebNotificationSubscriber {
 
     /**
      * N06 — 명부 행이 {@code COMPLETED} 로 바뀐 본인. 전환 트랜잭션이 행마다 낸 이벤트라 {@code participant:{id}} 로 생애 1회다.
-     * 클럽은 기수마다 명부 행이 따로라 기수별 1건이고, 기수명은 그 기수(스터디 행)의 제목이다. 이벤트 없이 바뀐 과거 완료(V75)는 소급하지 않는다.
+     * 이벤트 없이 바뀐 과거 완료(V75)는 소급하지 않는다.
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onParticipantCompleted(StudyParticipantCompleted event) {
@@ -146,13 +148,16 @@ class StudyWebNotificationSubscriber {
                         .map(StudyParticipant::getStudyGroupId)
                         .orElse(null);
         NotificationSubject subject = subjects.study(event.studyId(), groupId);
-        String cohortName = subject.studyKind() == StudyKind.CLUB ? subject.studyTitle() : null;
+        YearMonth cohortMonth =
+                subject.studyKind() == StudyKind.CLUB
+                        ? studies.findById(event.studyId()).orElseThrow().clubCohortMonth()
+                        : null;
         WebNotificationDispatch dispatch =
                 WebNotificationDispatch.fixed(
                         "participant:" + event.participantId(),
                         subject,
                         new WebNotificationPayload.StudyCompleted(
-                                event.participantId(), cohortName),
+                                event.participantId(), cohortMonth),
                         event.occurredAt());
         dispatch.addRecipient(event.accountId(), Map.of());
         recorder.record(dispatch);
@@ -164,6 +169,10 @@ class StudyWebNotificationSubscriber {
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onAttendanceChanged(StudyAttendanceChanged event) {
+        NotificationSubject subject = subjects.study(event.studyId(), event.studyGroupId());
+        if (subject.studyKind() == StudyKind.CLUB) {
+            return;
+        }
         Map<Long, List<StudyAttendanceChanged.Change>> byMeeting = new LinkedHashMap<>();
         event.changes()
                 .forEach(
@@ -173,7 +182,6 @@ class StudyWebNotificationSubscriber {
                                                 c.meeting().meetingId(),
                                                 k -> new java.util.ArrayList<>())
                                         .add(c));
-        NotificationSubject subject = subjects.study(event.studyId(), event.studyGroupId());
         byMeeting.forEach(
                 (meetingId, changes) -> {
                     StudyAttendanceChanged.Change first = changes.get(0);
@@ -214,7 +222,6 @@ class StudyWebNotificationSubscriber {
         recorder.record(dispatch);
     }
 
-    /** N08 — 새 미래 회차. 받는 사람은 그 분반 지금의 ACTIVE 명부. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onMeetingsAdded(StudyMeetingsAdded event) {
         recordMeetings(
@@ -223,7 +230,7 @@ class StudyWebNotificationSubscriber {
                 event.studyId(),
                 event.studyGroupId(),
                 event.meetings(),
-                activeRoster(event.studyGroupId()),
+                List.of(),
                 event.occurredAt());
     }
 
@@ -236,7 +243,7 @@ class StudyWebNotificationSubscriber {
                 event.studyId(),
                 event.studyGroupId(),
                 event.meetings(),
-                activeRoster(event.studyGroupId()),
+                List.of(),
                 event.occurredAt());
     }
 
@@ -256,6 +263,9 @@ class StudyWebNotificationSubscriber {
     /** N11(추가된 발표자) · N12(빠진 발표자). 운영자 수정에서만, 행위자 본인은 뺀다. */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onPresentersChanged(StudyPresentersChanged event) {
+        if (studies.isClub(event.studyId())) {
+            return;
+        }
         MeetingRef meeting =
                 new MeetingRef(
                         event.meeting().meetingId(),
@@ -306,27 +316,41 @@ class StudyWebNotificationSubscriber {
             Long studyId,
             Long groupId,
             List<MeetingSnapshot> meetings,
-            List<Long> recipients,
+            List<Long> cancellationRoster,
             Instant occurredAt) {
+        Study study = studies.findById(studyId).orElseThrow();
+        if (!study.isPubliclyVisible() || study.isEnded(occurredAt)) {
+            return;
+        }
+        boolean kickoff = meetings.size() == 1 && meetings.get(0).kind() == GroupType.KICKOFF;
+        NotificationSubject subject = subjects.study(studyId, kickoff ? null : groupId);
+        if (subject.studyKind() == StudyKind.CLUB) {
+            return;
+        }
         List<MeetingRef> refs =
                 meetings.stream()
                         .map(m -> new MeetingRef(m.meetingId(), m.kind(), m.number()))
                         .toList();
         WebNotificationDispatch dispatch =
                 WebNotificationDispatch.fixed(
-                        eventId + ":group:" + groupId,
-                        subjects.study(studyId, groupId),
+                        eventId + (kickoff ? ":study:" + studyId : ":group:" + groupId),
+                        subject,
                         new WebNotificationPayload.Meetings(type, refs),
                         occurredAt);
+        List<Long> recipients =
+                type == WebNotificationType.MEETINGS_CANCELLED
+                        ? cancellationRoster
+                        : activeRoster(studyId, groupId, kickoff);
         recipients.forEach(id -> dispatch.addRecipient(id, Map.of()));
         recorder.record(dispatch);
     }
 
-    private List<Long> activeRoster(Long groupId) {
-        return participants
-                .findByStudyGroupIdAndStatusIn(groupId, List.of(ParticipantStatus.ACTIVE))
-                .stream()
-                .map(StudyParticipant::getAccountId)
-                .toList();
+    private List<Long> activeRoster(Long studyId, Long groupId, boolean kickoff) {
+        List<ParticipantStatus> active = List.of(ParticipantStatus.ACTIVE);
+        List<StudyParticipant> roster =
+                kickoff
+                        ? participants.findByStudyIdAndStatusIn(studyId, active)
+                        : participants.findByStudyGroupIdAndStatusIn(groupId, active);
+        return roster.stream().map(StudyParticipant::getAccountId).toList();
     }
 }

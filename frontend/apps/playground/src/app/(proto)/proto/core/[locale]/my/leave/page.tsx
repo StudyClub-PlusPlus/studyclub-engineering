@@ -3,9 +3,10 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 
-import { clearSession, getUser, type SessionUser } from '@core/lib/auth';
+import { clearSession, getUser, memberEntryPath, type SessionUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { resetMemberData } from '@core/lib/me';
+import { returnPath } from '@core/lib/onboarding';
 import { Button, Select } from '@studyclub/ui';
 import { AlertTriangle, ArrowLeft } from 'lucide-react';
 
@@ -81,6 +82,14 @@ function LeavePageInner() {
 
   if (!user) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
+  const next = returnPath(search.get('next'), locale);
+  const entry = memberEntryPath(user, locale, next);
+  const backToProfile = entry ?? `/proto/core/${locale}/my`;
+  function goBack() {
+    cancelLeave();
+    router.replace(backToProfile);
+  }
+
   return (
     <div className='mx-auto w-full max-w-[640px] px-6 py-10'>
       <ScreenSpecRegistrar spec={SPEC} />
@@ -90,10 +99,10 @@ function LeavePageInner() {
         variant='tertiary'
         size='sm'
         leadingIcon={<ArrowLeft size={15} />}
-        onClick={() => { cancelLeave(); router.push(`/proto/core/${locale}/my`); }}
+        onClick={goBack}
         className='mb-6'
       >
-        마이페이지
+        {entry ? (locale === 'ko' ? '프로필 입력으로 돌아가기' : 'Back to your profile') : '마이페이지'}
       </Button>
 
       <header data-anno='leave:1'>
@@ -101,7 +110,7 @@ function LeavePageInner() {
         <ul className='mt-3 flex flex-col gap-1.5 type-body-sm text-fg-secondary'>
           <li>· 탈퇴는 즉시 처리되며 되돌릴 수 없습니다.</li>
           <li>· 재가입은 가능하지만 이전 기록은 복구되지 않습니다.</li>
-          <li>· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보도 삭제됩니다.</li>
+          <li>· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보는 삭제되지만, 이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않습니다.</li>
         </ul>
       </header>
 
@@ -152,7 +161,7 @@ function LeavePageInner() {
         </section>
       )}
       <div data-anno='leave:4' className='mt-7 flex flex-wrap items-center justify-end gap-3'>
-        <Button variant='secondary' onClick={() => { cancelLeave(); router.push(`/proto/core/${locale}/my`); }}>
+        <Button variant='secondary' onClick={goBack}>
           취소
         </Button>
         <Button

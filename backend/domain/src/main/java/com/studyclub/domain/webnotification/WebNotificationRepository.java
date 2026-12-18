@@ -90,7 +90,7 @@ public interface WebNotificationRepository extends JpaRepository<WebNotification
             @Param("windowStart") Instant windowStart,
             @Param("categories") Collection<WebNotificationCategory> categories);
 
-    /** 모두 읽음 — 읽음 시각은 {@code asOf} 라 재시도로 바뀌지 않는다. 만료 판정만 {@code now} 로 한다. */
+    /** 모두 읽음 — 읽음 시각은 {@code asOf} 라 재시도로 바뀌지 않는다. 90일 하한과 만료는 현재 시각으로 판정한다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
             """

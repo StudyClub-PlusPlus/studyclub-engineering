@@ -65,7 +65,7 @@ public class StudyNoticeDiscordRecorder {
             return Optional.empty();
         }
         StudyDiscordLink link =
-                studyDiscordLinkRepository.findByStudyId(notice.getStudyId()).orElseThrow();
+                studyDiscordLinkRepository.findForStudy(notice.getStudyId()).orElseThrow();
         String groupName =
                 studyGroupRepository
                         .findById(notice.getStudyGroupId())

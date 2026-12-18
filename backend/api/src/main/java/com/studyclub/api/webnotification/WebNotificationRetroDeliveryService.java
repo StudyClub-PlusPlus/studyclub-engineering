@@ -8,6 +8,7 @@ import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.retro.StudyMeetingRetroRepository;
 import com.studyclub.domain.study.MeetingSnapshot;
+import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.webnotification.MeetingRef;
@@ -33,6 +34,7 @@ class WebNotificationRetroDeliveryService {
     private final WebNotificationDispatchRepository dispatches;
     private final WebNotificationRepository notifications;
     private final StudyMeetingRepository meetings;
+    private final StudyGroupRepository groups;
     private final StudyParticipantRepository participants;
     private final StudyMeetingRetroRepository retros;
     private final AccountRepository accounts;
@@ -42,6 +44,7 @@ class WebNotificationRetroDeliveryService {
             WebNotificationDispatchRepository dispatches,
             WebNotificationRepository notifications,
             StudyMeetingRepository meetings,
+            StudyGroupRepository groups,
             StudyParticipantRepository participants,
             StudyMeetingRetroRepository retros,
             AccountRepository accounts,
@@ -49,6 +52,7 @@ class WebNotificationRetroDeliveryService {
         this.dispatches = dispatches;
         this.notifications = notifications;
         this.meetings = meetings;
+        this.groups = groups;
         this.participants = participants;
         this.retros = retros;
         this.accounts = accounts;
@@ -59,7 +63,8 @@ class WebNotificationRetroDeliveryService {
         WebNotificationDispatch dispatch = dispatches.findById(dispatchId).orElseThrow();
         Long meetingId = WebNotificationRetroReservations.meetingIdOf(dispatch.getSourceKey());
         StudyMeeting meeting = meetingId == null ? null : meetings.findById(meetingId).orElse(null);
-        if (meeting == null || meeting.isKickoff()) {
+        if (meeting == null
+                || groups.findStudyIdForRetroNotification(meeting.getStudyGroupId()).isEmpty()) {
             finish(dispatch, true, now);
             return;
         }

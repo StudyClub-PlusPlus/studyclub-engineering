@@ -62,18 +62,24 @@ public class AdminStudyController {
     private final StudyDiscordLinkService studyDiscordLinkService;
     private final DisplayTimeZoneResolver displayTimeZoneResolver;
     private final AdminStudyCloseService adminStudyCloseService;
+    private final AdminStudyRecruitmentService adminStudyRecruitmentService;
+    private final AdminNextCohortService adminNextCohortService;
 
     public AdminStudyController(
             BackofficeStudyListService backofficeStudyListService,
             StudyService studyService,
             StudyDiscordLinkService studyDiscordLinkService,
             DisplayTimeZoneResolver displayTimeZoneResolver,
-            AdminStudyCloseService adminStudyCloseService) {
+            AdminStudyCloseService adminStudyCloseService,
+            AdminStudyRecruitmentService adminStudyRecruitmentService,
+            AdminNextCohortService adminNextCohortService) {
         this.backofficeStudyListService = backofficeStudyListService;
         this.studyService = studyService;
         this.studyDiscordLinkService = studyDiscordLinkService;
         this.displayTimeZoneResolver = displayTimeZoneResolver;
         this.adminStudyCloseService = adminStudyCloseService;
+        this.adminStudyRecruitmentService = adminStudyRecruitmentService;
+        this.adminNextCohortService = adminNextCohortService;
     }
 
     @Operation(
@@ -86,6 +92,7 @@ public class AdminStudyController {
             @RequestParam(required = false) StudyCategory category,
             @RequestParam(required = false) StudyKind studyKind,
             @RequestParam(required = false) StudyStatus status,
+            @RequestParam(required = false) java.util.List<StudyStatus> statuses,
             @RequestParam(required = false) Long studyId,
             @RequestParam(required = false) StudyVisibility visibility,
             @RequestParam(required = false) RecruitStatus recruitStatus,
@@ -110,7 +117,8 @@ public class AdminStudyController {
                         sort,
                         keyword,
                         hasApplicationForm,
-                        recruitFilter),
+                        recruitFilter,
+                        statuses),
                 offset,
                 limit,
                 displayTimeZone(displayTimeZone, authentication));
@@ -227,5 +235,56 @@ public class AdminStudyController {
     public ResponseEntity<Void> close(@PathVariable Long studyId, Authentication authentication) {
         adminStudyCloseService.close((Long) authentication.getPrincipal(), studyId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "모집 즉시 마감",
+            description =
+                    "ADMIN만 호출 가능. 최신 모집 회차의 마감을 지금으로 당긴다. 진행 중이어도 된다. 작성 중 409"
+                            + " STUDY_NOT_PUBLISHED, 끝난 스터디 409 STUDY_ENDED, 이미 마감 409"
+                            + " RECRUITMENT_ALREADY_CLOSED.")
+    @PostMapping("/{studyId}/recruitment/close")
+    public ResponseEntity<Void> closeRecruitment(
+            @PathVariable Long studyId, Authentication authentication) {
+        adminStudyRecruitmentService.closeNow((Long) authentication.getPrincipal(), studyId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "추가 모집 열기",
+            description =
+                    "ADMIN만 호출 가능. 모집이 마감된 공개 스터디에 새 모집 회차를 연다. 진행 중이어도 된다. 정원은 기수 전체 정원이고"
+                            + " 지금 인원보다 커야 한다. 날짜만 보낸 마감은 displayTimeZone 달력 23:59:59. 모집이 열려 있으면"
+                            + " 409 RECRUITMENT_STILL_OPEN.")
+    @PostMapping("/{studyId}/recruitments")
+    public ResponseEntity<Void> reopenRecruitment(
+            @PathVariable Long studyId,
+            @Valid @RequestBody RecruitmentReopenRequest request,
+            @RequestParam(required = false) String displayTimeZone,
+            Authentication authentication) {
+        adminStudyRecruitmentService.reopen(
+                (Long) authentication.getPrincipal(),
+                studyId,
+                request,
+                displayTimeZone(displayTimeZone, authentication));
+        return ResponseEntity.created(URI.create("/api/admin/studies/" + studyId)).build();
+    }
+
+    @Operation(
+            summary = "다음 달 기수 만들기",
+            description =
+                    "ADMIN만 호출 가능. 클럽 기수에서 다음 달 기수를 작성 중(DRAFT)으로 만들고, 이번 기수의 ACTIVE · COMPLETED"
+                            + " 참여자를 기본 반 크루로 이어서 참여시킨다 — 신청 답도 옮긴다. 정원은 이어서 참여할 사람 수 이상."
+                            + " 클럽 기수가 아니면 400, 다음 달 기수가 이미 있으면 409 (specs/club-cohort/spec.md).")
+    @PostMapping("/{studyId}/next-cohort")
+    public ResponseEntity<NextCohortResponse> createNextCohort(
+            @PathVariable Long studyId,
+            @Valid @RequestBody NextCohortRequest request,
+            Authentication authentication) {
+        NextCohortResponse created =
+                adminNextCohortService.create(
+                        (Long) authentication.getPrincipal(), studyId, request);
+        return ResponseEntity.created(URI.create("/api/admin/studies/" + created.studyId()))
+                .body(created);
     }
 }

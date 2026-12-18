@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import com.studyclub.common.error.BusinessException;
+import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.webnotification.NotificationSubject;
 import com.studyclub.domain.webnotification.WebNotification;
 import com.studyclub.domain.webnotification.WebNotificationDispatch;
@@ -44,6 +47,7 @@ class ReadAllRetryIntegrationTest {
     private static final Long ME = 7401L;
 
     @Autowired WebNotificationReadAllService readAll;
+    @Autowired WebNotificationReadAllScopeService scopes;
     @Autowired WebNotificationRecorder recorder;
     @Autowired WebNotificationDeliveryService delivery;
     @Autowired WebNotificationRepository notifications;
@@ -86,7 +90,7 @@ class ReadAllRetryIntegrationTest {
         doThrow(new IllegalStateException("강제 실패"))
                 .doCallRealMethod()
                 .when(apply)
-                .apply(any(), any(), any());
+                .apply(any(), any());
         assertThatThrownBy(() -> readAll.markAll(ME, key))
                 .isInstanceOf(IllegalStateException.class);
 
@@ -102,6 +106,65 @@ class ReadAllRetryIntegrationTest {
         assertThat(readAlls.count()).isEqualTo(1);
         assertThat(readOf("ra-first")).isTrue();
         assertThat(readOf("ra-recovered")).isFalse();
+    }
+
+    @Test
+    @DisplayName("A61 범위 확정 뒤 캡틴 권한을 잃으면 일반 알림과 운영 알림을 모두 그대로 둔다")
+    void demotionBeforeApplyCancelsWholeBatch() {
+        jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'ADMIN' WHERE ID = ?", ME);
+        Instant now = WebNotificationAccess.now();
+        deliver("ordinary", now.minusSeconds(60));
+        notifications.save(
+                WebNotification.deliver(
+                        ME,
+                        "application",
+                        null,
+                        NotificationSubject.study(1L, StudyKind.STUDY, "스터디", null, null),
+                        new WebNotificationPayload.StudyApplicationReceived(5L),
+                        null,
+                        now.minusSeconds(30)));
+        String key = UUID.randomUUID().toString();
+        var scope = scopes.fix(ME, key, now);
+
+        jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'MEMBER' WHERE ID = ?", ME);
+
+        assertThatThrownBy(() -> apply.apply(ME, scope))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.errorCode())
+                                        .isEqualTo(ErrorCode.NOTIFICATION_READ_ALL_SCOPE_CHANGED));
+        assertThat(notifications.findAll()).hasSize(2).noneMatch(WebNotification::isRead);
+        assertThat(readAll.markAll(ME, UUID.randomUUID().toString()).updatedCount()).isEqualTo(1);
+        assertThat(readOf("ordinary")).isTrue();
+    }
+
+    @Test
+    @DisplayName("범위 확정 뒤 계정이 사라지면 기존 권한으로 읽음 처리를 진행하지 않는다")
+    void accountMissingBeforeApplyIsUnauthorized() {
+        var scope = scopes.fix(ME, UUID.randomUUID().toString(), WebNotificationAccess.now());
+        jdbc.update("DELETE FROM ACCOUNT WHERE ID = ?", ME);
+
+        assertThatThrownBy(() -> apply.apply(ME, scope))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+    }
+
+    @Test
+    @DisplayName("A42 재시도할 때 이미 90일이 지난 알림은 첫 범위에 있어도 읽지 않는다")
+    void retryExcludesNotificationsOutsideCurrentWindow() {
+        Instant first = WebNotificationAccess.now().minusSeconds(60);
+        deliver("aged-out", first.minus(90, ChronoUnit.DAYS).plusSeconds(30));
+        deliver("still-visible", first.minusSeconds(10));
+        String key = UUID.randomUUID().toString();
+        scopes.fix(ME, key, first);
+
+        var result = readAll.markAll(ME, key);
+
+        assertThat(result.updatedCount()).isEqualTo(1);
+        assertThat(readOf("aged-out")).isFalse();
+        assertThat(readOf("still-visible")).isTrue();
     }
 
     private void deliver(String sourceKey, Instant occurredAt) {

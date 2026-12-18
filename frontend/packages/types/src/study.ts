@@ -1,6 +1,7 @@
 import type { L10n } from './i18n';
 
-export type StudyStatus = 'recruiting' | 'ongoing' | 'closed';
+/** 사용자 사이트 목록 단계 — 모집중 · 시작 예정(시작 전인데 모집 마감) · 진행중 · 종료. 진행 중의 추가 모집은 `canApply` 가 말한다. */
+export type StudyStatus = 'recruiting' | 'upcoming' | 'ongoing' | 'closed';
 export type StudyFormat = 'online' | 'offline' | 'hybrid';
 export type StudyKind = 'study' | 'club';
 export type StudyTimezone = 'KST' | 'PST' | 'both';
@@ -74,12 +75,19 @@ export type Study = {
   deadlineDays?: number | null;
   deadlineReadAt?: number;
   startLocalDate?: string;
+  /** 킥오프 일시 — 서버가 표시 시간대로 포맷한 「날짜 시각 약칭」. 상세 화면용 */
+  kickoffLabel?: string;
+  /** 목록 카드의 킥오프 날짜(`YYYY-MM-DD`, 표시 시간대). 킥오프가 없는 스터디는 비어 있다 */
+  kickoffLocalDate?: string;
   displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };
   discord_url?: string;
   driveUrl?: string;
   startAt?: string;
+  endAt?: string;
+  /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분. 예시 데이터는 UTC ISO(`…Z`)라서 읽을 때 둘 다 받는다. */
+  kickoffAt?: string;
   recruit_url?: string;
   order?: number;
   year?: string;

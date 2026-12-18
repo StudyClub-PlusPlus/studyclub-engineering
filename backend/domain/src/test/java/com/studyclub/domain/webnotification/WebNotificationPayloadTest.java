@@ -3,7 +3,7 @@ package com.studyclub.domain.webnotification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.studyclub.domain.study.MeetingType;
+import com.studyclub.domain.study.GroupType;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -19,8 +19,8 @@ class WebNotificationPayloadTest {
                 new WebNotificationPayload.Meetings(
                         WebNotificationType.MEETINGS_ADDED,
                         List.of(
-                                new MeetingRef(3L, MeetingType.REGULAR, 3),
-                                new MeetingRef(1L, MeetingType.KICKOFF, 0)));
+                                new MeetingRef(3L, GroupType.REGULAR, 3),
+                                new MeetingRef(1L, GroupType.KICKOFF, 0)));
 
         assertThat(payload.meetings()).extracting(MeetingRef::meetingNumber).containsExactly(0, 3);
         assertThatThrownBy(
@@ -33,9 +33,9 @@ class WebNotificationPayloadTest {
     @Test
     @DisplayName("킥오프는 번호 0, 정규 회차는 1 이상이어야 한다")
     void meetingNumberMatchesKind() {
-        assertThatThrownBy(() -> new MeetingRef(1L, MeetingType.KICKOFF, 1))
+        assertThatThrownBy(() -> new MeetingRef(1L, GroupType.KICKOFF, 1))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new MeetingRef(1L, MeetingType.REGULAR, 0))
+        assertThatThrownBy(() -> new MeetingRef(1L, GroupType.REGULAR, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -45,7 +45,7 @@ class WebNotificationPayloadTest {
         assertThatThrownBy(
                         () ->
                                 new WebNotificationPayload.RetroOpened(
-                                        new MeetingRef(1L, MeetingType.KICKOFF, 0), Instant.now()))
+                                        new MeetingRef(1L, GroupType.KICKOFF, 0), Instant.now()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

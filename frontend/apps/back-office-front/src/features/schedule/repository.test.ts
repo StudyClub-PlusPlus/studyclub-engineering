@@ -51,7 +51,7 @@ describe('일정 API 전송', () => {
     const fetch = vi.fn().mockImplementation(async () => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetch);
     const at = '2026-11-05T11:00:00Z';
-    await expect(repository.setKickoff(10, 3, at)).resolves.toBeNull();
+    await expect(repository.setKickoff(10, at)).resolves.toBeNull();
     await repository.createMeetings(10, 3, { scheduledAts: [at], title: null });
     await repository.updateMeeting(10, 3, 7, { scheduledAt: at, title: '제목', presenter1ParticipantId: null });
     await repository.deleteMeetings(10, 3, [7, 8]);
@@ -63,7 +63,7 @@ describe('일정 API 전송', () => {
         body: JSON.parse(init.body),
       })),
     ).toEqual([
-      { path: '/api/admin/studies/10/groups/3/kickoff', method: 'PUT', body: { scheduledAt: at } },
+      { path: '/api/admin/studies/10', method: 'PATCH', body: { kickoffAt: at } },
       { path: '/api/admin/studies/10/groups/3/meetings', method: 'POST', body: { scheduledAts: [at], title: null } },
       {
         path: '/api/admin/studies/10/groups/3/meetings/7',

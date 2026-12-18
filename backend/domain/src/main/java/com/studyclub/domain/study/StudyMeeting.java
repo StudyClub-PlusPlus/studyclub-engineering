@@ -5,15 +5,17 @@ import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.support.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 @Entity
 @Table(
@@ -28,7 +30,6 @@ import java.util.Collection;
 public class StudyMeeting extends BaseEntity {
 
     static final int TITLE_MAX_LENGTH = 50;
-    static final String KICKOFF_TITLE = "킥오프";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,10 +49,6 @@ public class StudyMeeting extends BaseEntity {
 
     @Column(name = "TITLE", length = TITLE_MAX_LENGTH)
     private String title;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "MEETING_TYPE", nullable = false, length = 16)
-    private MeetingType meetingType = MeetingType.REGULAR;
 
     // 발표자 칸은 명부 행(STUDY_PARTICIPANT.ID)을 가리킨다. 애그리거트가 달라 외래키 없이 ID 로만 잡는다
     @Column(name = "PRESENTER1_PARTICIPANT_ID")
@@ -89,42 +86,65 @@ public class StudyMeeting extends BaseEntity {
     }
 
     /**
-     * 분반의 킥오프(0회차). 캡틴이 백오피스 일정 탭에서 정한다 — 정규 회차 추가는 킥오프를 만들지 않는다 (specs/study-meeting/spec.md 결정
-     * 11).
+     * 클럽 기수의 날마다 회차 — 기수 시작({@code cohortStartAt})을 KST 로 본 달의 1일~말일, 하루 하나. 예정 시각은 그 날 0시(KST).
+     * 시작이 달 중간이어도 1일부터 만든다 — 시작 전 날은 {@link #isBeforeCohortStart} 로 판정해 출석률에서 빼고 저장을 막는다
+     * (specs/club-cohort/spec.md 「날마다 회차」). 종료일은 보지 않는다. 시작이 없으면 달을 알 수 없어 빈 목록. 출석 행은 만들지 않는다 —
+     * 입력하지 않은 날은 「기록 없음」이다 (POL-0012).
+     *
+     * <p>예정 시각 오름차순으로 돌려준다 — 저장도 이 순서로 한다(회차 추가와 같은 이유, 디스코드 출석 잠금과 교착하지 않게).
      */
-    public static StudyMeeting kickoff(Long studyGroupId, Instant scheduledAt) {
-        StudyMeeting meeting =
-                new StudyMeeting(studyGroupId, MeetingSchedule.storable(scheduledAt), null, null);
-        meeting.title = KICKOFF_TITLE;
-        meeting.meetingType = MeetingType.KICKOFF;
-        return meeting;
+    public static List<StudyMeeting> clubDaily(Long studyGroupId, Instant cohortStartAt) {
+        if (cohortStartAt == null) {
+            return List.of();
+        }
+        YearMonth month = clubMonthOf(cohortStartAt);
+        List<StudyMeeting> meetings = new ArrayList<>(month.lengthOfMonth());
+        for (LocalDate day = month.atDay(1);
+                !day.isAfter(month.atEndOfMonth());
+                day = day.plusDays(1)) {
+            meetings.add(
+                    schedule(
+                            studyGroupId,
+                            day.atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant(),
+                            null));
+        }
+        return meetings;
     }
 
-    /** 킥오프 일자를 옮긴다. 캡틴만, 지난 시각도 받는다 — 순서 · 같은 날은 {@link MeetingSchedule#checkKickoff} 가 본다. */
-    public void rescheduleKickoff(Instant scheduledAt) {
-        if (!isKickoff()) {
-            throw new IllegalStateException("킥오프가 아닙니다: " + id);
+    /** 클럽 기수의 달 — 기수 시작을 KST 로 본 달. 시작이 없으면 null. 날마다 회차는 이 달의 1일~말일이다. */
+    public static YearMonth clubMonthOf(Instant cohortStartAt) {
+        return cohortStartAt == null
+                ? null
+                : YearMonth.from(cohortStartAt.atZone(MeetingSchedule.DEFAULT_ZONE));
+    }
+
+    /**
+     * 클럽 기수의 시작 전 날 회차인지 — 기수 시작을 KST 로 본 날보다 앞선 날. 시작이 12/15 면 12/1~14. 출석률에서 빼고, 출석 저장은 400, 출석
+     * 판은 그 칸의 입력을 막는다. 시작이 없으면 false. 클럽 기수에만 쓴다 — 스터디 회차에는 이 개념이 없다.
+     */
+    public boolean isBeforeCohortStart(Instant cohortStartAt) {
+        if (cohortStartAt == null) {
+            return false;
         }
+        Instant startDay =
+                LocalDate.ofInstant(cohortStartAt, MeetingSchedule.DEFAULT_ZONE)
+                        .atStartOfDay(MeetingSchedule.DEFAULT_ZONE)
+                        .toInstant();
+        return scheduledAt.isBefore(startDay);
+    }
+
+    /** 킥오프 일자를 옮긴다. 지난 시각도 받는다 — 이미 운영 중인 스터디의 킥오프를 나중에 적는다. */
+    public void rescheduleKickoff(Instant scheduledAt) {
         this.scheduledAt = MeetingSchedule.storable(scheduledAt);
     }
 
-    public boolean isKickoff() {
-        return meetingType == MeetingType.KICKOFF;
-    }
-
-    /** 킥오프는 지우지 않는다 — 분반마다 반드시 하나 있다. 시작한 회차도 출석이 있어 지우지 않는다. */
+    /** 시작한 회차는 출석이 있어 지우거나 고치지 않는다. 킥오프 여부는 반 종류(GROUP_TYPE)로 판정하므로 서비스 레이어에서 확인한다. */
     public void assertDeletable(Instant now) {
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.KICKOFF_NOT_DELETABLE, "킥오프는 지울 수 없습니다.");
-        }
         assertNotStarted(now);
     }
 
     /** 네비게이터·캡틴이 발표자 두 칸을 한번에 정한다. 테스트·픽스처 셋업용. 서비스 레이어에서는 {@link #updatePresenter} 를 쓴다. */
     public void assignPresenters(Long presenter1, Long presenter2) {
-        if (isKickoff() && (presenter1 != null || presenter2 != null)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
-        }
         if (presenter1 != null && presenter1.equals(presenter2)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "발표자1과 다른 사람을 골라 주세요.");
         }
@@ -136,9 +156,6 @@ public class StudyMeeting extends BaseEntity {
     public void updatePresenter(int slot, Long participantId) {
         if (slot != 1 && slot != 2) {
             throw new IllegalArgumentException("발표자 칸은 1 또는 2 입니다: " + slot);
-        }
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
         }
         Long other = presenterAt(otherSlot(slot));
         if (participantId != null && participantId.equals(other)) {
@@ -201,9 +218,6 @@ public class StudyMeeting extends BaseEntity {
     private void assertPresenterSlotOpen(int slot, Instant now) {
         if (slot != 1 && slot != 2) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "발표자 칸은 1 또는 2 입니다.");
-        }
-        if (isKickoff()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "킥오프에는 발표자를 두지 않습니다.");
         }
         assertNotStarted(now);
     }
@@ -325,10 +339,6 @@ public class StudyMeeting extends BaseEntity {
 
     public String getTitle() {
         return title;
-    }
-
-    public MeetingType getMeetingType() {
-        return meetingType;
     }
 
     public Long getPresenter1ParticipantId() {

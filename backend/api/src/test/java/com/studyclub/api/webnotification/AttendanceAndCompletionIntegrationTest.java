@@ -21,6 +21,7 @@ import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
+import com.studyclub.domain.webnotification.StoredPayload;
 import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
 import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
@@ -30,6 +31,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,7 @@ class AttendanceAndCompletionIntegrationTest {
     @Autowired StudyParticipantRepository participants;
     @Autowired WebNotificationDispatchRepository dispatches;
     @Autowired WebNotificationRepository notifications;
+    @Autowired WebNotificationDeliveryService delivery;
     @Autowired WebNotificationReadAllRepository readAlls;
     @Autowired JdbcTemplate jdbc;
 
@@ -136,6 +139,44 @@ class AttendanceAndCompletionIntegrationTest {
     }
 
     @Test
+    @DisplayName("A12 킥오프와 정규 회차를 함께 저장하면 본인 소속 반으로 두 회차를 구분해 알린다")
+    void kickoffAttendanceUsesMemberGroup() {
+        StudyGroup kickoff = groups.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting opening = meetings.save(StudyMeeting.schedule(kickoff.getId(), ago(21), null));
+
+        save(item(opening, pa, "PRESENT"), item(m1, pb, "LATE"));
+
+        List<WebNotificationDispatch> changes = ofType(WebNotificationType.ATTENDANCE_CHANGED);
+        assertThat(changes).hasSize(2);
+        for (WebNotificationDispatch change : changes) {
+            Map<String, Object> subject = StoredPayload.subjectOf(change.getPayload());
+            assertThat(StoredPayload.studyGroupIdOf(subject)).isEqualTo(group.getId());
+            assertThat(subject).containsEntry("groupName", group.getName());
+            Long meetingId = StoredPayload.meetingIdOf(change.getPayload());
+            assertThat(meetingId).isIn(opening.getId(), m1.getId());
+            boolean isKickoff = opening.getId().equals(meetingId);
+            Map<?, ?> meeting = (Map<?, ?>) change.getPayload().get("meeting");
+            assertThat(meeting.get("meetingKind")).isEqualTo(isKickoff ? "KICKOFF" : "REGULAR");
+            assertThat(meeting.get("meetingNumber")).isEqualTo(isKickoff ? 0 : 1);
+            assertThat(recipients(change)).containsExactly(isKickoff ? A : B);
+        }
+    }
+
+    @Test
+    @DisplayName("A57 클럽 일별 인증과 정정은 저장되지만 출결 알림은 만들지 않는다")
+    void clubAttendanceDoesNotNotify() {
+        jdbc.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+
+        save(item(m1, pa, "PRESENT"), item(m2, pb, "LATE"));
+        save(item(m1, pa, "EXCUSED"));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM STUDY_ATTENDANCE", Integer.class))
+                .isEqualTo(2);
+        assertThat(ofType(WebNotificationType.ATTENDANCE_CHANGED)).isEmpty();
+    }
+
+    @Test
     @DisplayName("A19 같은 값으로 다시 저장하거나 미체크로 되돌리면 알림이 없다")
     void sameValueAndClearCreateNothing() {
         save(item(m1, pa, "PRESENT"));
@@ -177,6 +218,46 @@ class AttendanceAndCompletionIntegrationTest {
         dispatches.deleteAll();
         assertThat(completion.complete(study.getId(), Instant.now())).isZero();
         assertThat(ofType(WebNotificationType.STUDY_COMPLETED)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A44 클럽 완주는 제목 대신 저장된 기수 연월을 고정한다")
+    void completionKeepsCohortMonth() {
+        jdbc.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+        jdbc.update("UPDATE STUDY SET COHORT_MONTH = '2026-08-01' WHERE ID = ?", study.getId());
+        assertThat(completion.complete(study.getId(), Instant.now())).isEqualTo(2);
+        assertThat(ofType(WebNotificationType.STUDY_COMPLETED))
+                .hasSize(2)
+                .allSatisfy(
+                        dispatch -> {
+                            assertThat(dispatch.getPayload())
+                                    .containsEntry("cohortMonth", "2026-08")
+                                    .doesNotContainKey("cohortName");
+                            assertThat(
+                                            StoredPayload.subjectOf(dispatch.getPayload())
+                                                    .get("groupName"))
+                                    .isNull();
+                        });
+    }
+
+    @Test
+    @DisplayName("A58 출결 전달 전에 참여를 중단하면 캡틴도 제외하고 완주한 참여자는 받는다")
+    void attendanceRechecksParticipationAtDelivery() {
+        save(item(m1, pa, "PRESENT"), item(m1, pb, "LATE"));
+        pa.markWithdrawn(Instant.now());
+        participants.save(pa);
+        jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'ADMIN' WHERE ID = ?", A);
+        try {
+            completion.complete(study.getId(), Instant.now());
+            ofType(WebNotificationType.ATTENDANCE_CHANGED)
+                    .forEach(dispatch -> delivery.deliver(dispatch.getId()));
+            assertThat(notifications.findAll())
+                    .extracting(n -> n.getAccountId())
+                    .containsExactly(B);
+        } finally {
+            jdbc.update("UPDATE ACCOUNT SET SYSTEM_ROLE = 'MEMBER' WHERE ID = ?", A);
+        }
     }
 
     @Test

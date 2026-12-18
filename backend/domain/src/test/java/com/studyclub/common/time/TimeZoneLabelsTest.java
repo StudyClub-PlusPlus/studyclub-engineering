@@ -18,6 +18,13 @@ class TimeZoneLabelsTest {
     }
 
     @Test
+    @DisplayName("밴쿠버 시간대와 별칭은 거주 도시와 같은 한국어 표기를 쓴다")
+    void vancouverLabel() {
+        assertThat(TimeZoneLabels.label("America/Vancouver")).isEqualTo("캐나다 · 밴쿠버");
+        assertThat(TimeZoneLabels.label("Canada/Pacific")).isEqualTo("캐나다 · 밴쿠버");
+    }
+
+    @Test
     @DisplayName("표에 없는 ID 는 그대로")
     void unknownLabel() {
         assertThat(TimeZoneLabels.label("Antarctica/Unknown")).isEqualTo("Antarctica/Unknown");

@@ -4,6 +4,7 @@ import com.studyclub.domain.attendance.AttendanceStatus;
 import com.studyclub.domain.event.EventChannel;
 import com.studyclub.domain.feedback.FeedbackType;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -85,10 +86,8 @@ public sealed interface WebNotificationPayload {
         }
     }
 
-    /**
-     * {@code participantId} 는 {@code COMPLETED} 로 바뀐 명부 행. {@code cohortName} 은 클럽 기수명, 스터디는 null.
-     */
-    record StudyCompleted(Long participantId, String cohortName) implements WebNotificationPayload {
+    record StudyCompleted(Long participantId, YearMonth cohortMonth)
+            implements WebNotificationPayload {
         public StudyCompleted {
             Objects.requireNonNull(participantId, "participantId");
         }
@@ -100,7 +99,11 @@ public sealed interface WebNotificationPayload {
 
         @Override
         public Map<String, Object> facts() {
-            return mapOf("participantId", participantId, "cohortName", cohortName);
+            return mapOf(
+                    "participantId",
+                    participantId,
+                    "cohortMonth",
+                    cohortMonth == null ? null : cohortMonth.toString());
         }
     }
 
@@ -179,7 +182,7 @@ public sealed interface WebNotificationPayload {
         public RetroOpened {
             Objects.requireNonNull(meeting, "meeting");
             Objects.requireNonNull(deadline, "deadline");
-            if (meeting.meetingKind() != com.studyclub.domain.study.MeetingType.REGULAR) {
+            if (meeting.meetingKind() != com.studyclub.domain.study.GroupType.REGULAR) {
                 throw new IllegalArgumentException("회고 안내는 정규 회차에만 있습니다.");
             }
         }

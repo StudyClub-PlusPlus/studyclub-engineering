@@ -4,7 +4,6 @@ import com.studyclub.api.retro.RetroWritePolicy;
 import com.studyclub.api.webnotification.subscriber.WebNotificationSubjects;
 import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
 import com.studyclub.domain.webnotification.MeetingRef;
@@ -88,7 +87,10 @@ public class WebNotificationRetroReservations {
 
     /** 새로 생긴 회차의 예약을 만들고, 이 분반의 대기 중 예약을 다시 계산한다(다음 회차가 바뀌면 앞 회차의 마감도 바뀐다). */
     public void onAdded(Long studyId, Long groupId, Collection<Long> addedMeetingIds, Instant now) {
-        if (!settings.isEnabled()) {
+        if (!settings.isEnabled()
+                || groups.findStudyIdForRetroNotification(groupId)
+                        .filter(studyId::equals)
+                        .isEmpty()) {
             return;
         }
         List<StudyMeeting> all = meetings.findByStudyGroupIdOrderByScheduledAt(groupId);
@@ -102,10 +104,9 @@ public class WebNotificationRetroReservations {
 
     /** 회차 일시가 바뀌었다 — 이 분반의 대기 중 예약을 모두 다시 계산한다. */
     public void onRescheduled(Long groupId) {
-        if (!settings.isEnabled()) {
-            return;
+        if (settings.isEnabled() && groups.findStudyIdForRetroNotification(groupId).isPresent()) {
+            recalculate(meetings.findByStudyGroupIdOrderByScheduledAt(groupId));
         }
-        recalculate(meetings.findByStudyGroupIdOrderByScheduledAt(groupId));
     }
 
     /** 회차가 삭제됐다 — 그 회차 예약을 취소하고 남은 회차의 대기 중 예약을 다시 계산한다. */
@@ -125,7 +126,7 @@ public class WebNotificationRetroReservations {
                 dispatches.save(dispatch);
             }
         }
-        recalculate(meetings.findByStudyGroupIdOrderByScheduledAt(groupId));
+        onRescheduled(groupId);
     }
 
     /**
@@ -133,11 +134,10 @@ public class WebNotificationRetroReservations {
      *
      * @return 새로 만들었으면 true
      */
-    public boolean reserveIfMissing(
+    private boolean reserveIfMissing(
             Long studyId, StudyMeeting meeting, List<StudyMeeting> all, Instant now) {
-        if (meeting.isKickoff()
-                || dispatches.existsByTypeAndSourceKey(
-                        WebNotificationType.RETRO_OPENED, sourceKeyOf(meeting.getId()))) {
+        if (dispatches.existsByTypeAndSourceKey(
+                WebNotificationType.RETRO_OPENED, sourceKeyOf(meeting.getId()))) {
             return false;
         }
         Instant deliverAt = deliverAtOf(meeting, all);
@@ -145,9 +145,6 @@ public class WebNotificationRetroReservations {
             return false;
         }
         NotificationSubject subject = subjects.study(studyId, meeting.getStudyGroupId());
-        if (subject.studyKind() == StudyKind.CLUB) {
-            return false;
-        }
         MeetingSnapshot snapshot =
                 MeetingSnapshot.of(all, Set.of(meeting.getId())).stream().findFirst().orElseThrow();
         WebNotificationDispatch dispatch =
@@ -170,7 +167,7 @@ public class WebNotificationRetroReservations {
      */
     public boolean reserveIfMissing(StudyMeeting meeting, Instant now) {
         Long studyId =
-                groups.findById(meeting.getStudyGroupId()).map(g -> g.getStudyId()).orElse(null);
+                groups.findStudyIdForRetroNotification(meeting.getStudyGroupId()).orElse(null);
         if (studyId == null) {
             return false;
         }
@@ -185,7 +182,6 @@ public class WebNotificationRetroReservations {
     private void recalculate(List<StudyMeeting> all) {
         Map<String, StudyMeeting> byKey =
                 all.stream()
-                        .filter(m -> !m.isKickoff())
                         .collect(
                                 Collectors.toMap(m -> sourceKeyOf(m.getId()), Function.identity()));
         if (byKey.isEmpty()) {

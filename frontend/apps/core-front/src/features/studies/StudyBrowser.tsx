@@ -21,6 +21,7 @@ type TimezoneFilter = 'all' | StudyTimezoneFilter;
 const RECRUITMENT_OPTIONS: { value: RecruitmentFilter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'recruiting', label: '모집 중' },
+  { value: 'upcoming', label: '시작 예정' },
   { value: 'ongoing', label: '진행 중' },
   { value: 'closed', label: '종료' },
 ];
@@ -52,9 +53,13 @@ const URL_ALLOWED = {
   category: CATEGORY_OPTIONS.map((o) => o.value),
 };
 
+/** 입력이 이만큼 멈추면 검색한다 — 글자마다 조회하지 않는다. */
+const SEARCH_DELAY_MS = 300;
+
 function FilterRow({ children, ...rest }: React.ComponentPropsWithoutRef<'div'>) {
   return (
-    <div {...rest} className='flex flex-wrap gap-1.5'>
+    // 좁은 화면에서는 칩을 한 줄에 두고 옆으로 민다 — 여러 줄이 되면 목록이 밀려 내려간다
+    <div {...rest} className='flex gap-1.5 overflow-x-auto p-0.5 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0'>
       {children}
     </div>
   );
@@ -90,8 +95,9 @@ export function StudyBrowser({
     value: item.timeZone,
     label: locale === 'ko' ? item.recruitmentZoneShortLabel : recruitmentLocationLabel(item.timeZone, locale),
   }));
-  // 입력칸의 글자만 화면 state — Enter·검색 버튼으로 확정할 때 URL 에 쓴다
+  // 입력칸의 글자만 화면 state — 입력이 잠깐 멈추면 URL 에 쓴다
   const [input, setInput] = useState(query);
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const search: StudySearch = {
     keyword: query.trim() || undefined,
@@ -121,19 +127,32 @@ export function StudyBrowser({
   }, [searchKey, loading, failed, studies.length]);
 
   const hasQuery = query.trim().length > 0;
-  const commitSearch = () => {
-    if (input.trim() !== query.trim()) {
-      const queryLength = input.trim().length;
+  const commitSearch = (value: string) => {
+    clearTimeout(searchTimer.current);
+    if (value.trim() !== query.trim()) {
+      const queryLength = value.trim().length;
       trackAfterLoad((count) => ({
         name: 'Study Searched',
         props: { query_length: queryLength, result_count: count, has_results: count > 0 },
       }));
     }
-    setFilters({ q: input });
+    setFilters({ q: value });
+  };
+  // 타이머는 입력할 때의 조건을 붙잡지 않는다 — 기다리는 사이 바뀐 필터를 되돌리지 않게 최신 함수를 부른다
+  const latestCommit = useRef(commitSearch);
+  useEffect(() => {
+    latestCommit.current = commitSearch;
+  });
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const typeSearch = (value: string) => {
+    setInput(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => latestCommit.current(value), SEARCH_DELAY_MS);
   };
   const clearSearch = () => {
+    clearTimeout(searchTimer.current);
     setInput('');
-    setFilters(URL_DEFAULTS);
+    setFilters({ q: '' });
   };
 
   return (
@@ -154,7 +173,7 @@ export function StudyBrowser({
                 trackAfterLoad((count) => ({
                   name: 'Study Filter Tab Changed',
                   props: {
-                    tab: value as 'all' | 'recruiting' | 'ongoing' | 'closed',
+                    tab: value as 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed',
                     result_count: count,
                     category: filters.category,
                   },
@@ -181,16 +200,18 @@ export function StudyBrowser({
             )}
           </div>
           <div className='flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:focus-within:flex-1 lg:focus-within:max-w-[28rem]'>
-            <div className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-1 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'>
+            <div className='relative flex h-9 min-w-0 flex-1 items-center rounded-pill border border-border bg-bg px-3 transition-[border-color,width] duration-200 focus-within:border-border-interactive sm:w-[200px]'>
+              <Search size={16} className='shrink-0 text-fg-muted' aria-hidden='true' />
               <input
-                // ui-native: 늘어나는 알약 검색창 — 지우기 · 검색 단추를 품은 고유 검색칸
+                // ui-native: 늘어나는 알약 검색창 — 돋보기와 지우기 단추를 품은 고유 검색칸
                 role='searchbox'
                 type='text'
+                aria-label='검색'
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && commitSearch()}
+                onChange={(e) => typeSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && commitSearch(input)}
                 placeholder={m('filter.search_studies', locale)}
-                className='h-9 min-w-0 flex-1 bg-transparent pl-3 pr-2 type-label-lg outline-none'
+                className='h-9 min-w-0 flex-1 bg-transparent px-2 type-label-lg outline-none'
               />
               {(input || hasQuery) && (
                 <button
@@ -203,18 +224,7 @@ export function StudyBrowser({
                   <X size={14} />
                 </button>
               )}
-              <div className='mx-1 h-5 w-px shrink-0 bg-border' />
-              <button
-                // ui-native: 꾸민 검색창 안의 검색 단추 — 늘어나는 알약 검색창의 일부
-                type='button'
-                onClick={commitSearch}
-                aria-label='검색'
-                className='shrink-0 rounded-lg px-3 py-2 text-fg-secondary hover:text-fg'
-              >
-                <Search size={16} />
-              </button>
             </div>
-            <StudyFeedbackButton locale={locale} />
           </div>
         </div>
         <FilterRow>
@@ -275,6 +285,10 @@ export function StudyBrowser({
           <p className='type-title-md text-[var(--color-fg-muted)]'>{m('filter.none', locale)}</p>
         </div>
       )}
+
+      <div className='mt-10 flex justify-center'>
+        <StudyFeedbackButton locale={locale} />
+      </div>
     </div>
   );
 }

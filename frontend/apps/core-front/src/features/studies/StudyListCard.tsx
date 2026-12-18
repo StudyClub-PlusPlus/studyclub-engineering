@@ -4,22 +4,17 @@ import Link from 'next/link';
 
 import type { Locale, Study } from '@studyclub/types';
 import { StudyCard } from '@studyclub/ui';
+import { recruitmentTimeZones } from '@studyclub/utils';
 import { CalendarClock, Globe, Rocket } from 'lucide-react';
 
-import { recruitBadge, studyStartValue, studyTimezoneLabel } from '@/features/studies/recruit';
+import { recruitBadge, studyDateLine, studyTimezoneLabel } from '@/features/studies/recruit';
 import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 
-/** `2026-10-05` → `10/05`. 값이 날짜가 아니면(상시 모집·미정 등 자기설명 문구) 그대로 둔다. */
-function shortDate(value: string): string {
-  const m = value.match(/^\d{4}-(\d{2})-(\d{2})$/);
-  return m ? `${m[1]}/${m[2]}` : value;
-}
-
 /**
  * 스터디 목록 카드 — `Study` 를 @studyclub/ui `StudyCard` 에 맞춰 넘긴다. 모양은 ui 에서만 고친다.
- * 모집 마감일은 배지의 D-N/모집 마감/상시 모집과 항상 겹치므로 본문에는 시작 예정일만 남긴다.
+ * 모집 마감일은 배지의 D-N 과 겹치므로 본문에 두지 않는다.
  */
 export function StudyListCard({
   study,
@@ -34,13 +29,12 @@ export function StudyListCard({
 }) {
   const now = useDeadlineClock(study.recruitDeadlineAt);
   const badge = recruitBadge(study, locale, now);
+  const dates = studyDateLine(study, locale, now);
   const details = [
+    // 좁은 카드에서는 「·」 자리에서만 줄을 바꾼다 — 날짜가 잘리거나 라벨과 떨어지지 않게
+    ...(dates ? [{ icon: Rocket, label: dates.replace(/ (?=\d)/g, '\u00a0').replace(' · ', '\u00a0· '), wrap: true }] : []),
     ...(study.schedule ? [{ icon: CalendarClock, label: t(study.schedule, locale) }] : []),
-    { icon: Globe, label: studyTimezoneLabel(study, locale) },
-    {
-      icon: Rocket,
-      label: `${t({ ko: '시작 예정일', en: 'Starts' }, locale)} ${shortDate(studyStartValue(study, locale))}`,
-    },
+    ...(recruitmentTimeZones(study).mode === 'unset' ? [] : [{ icon: Globe, label: studyTimezoneLabel(study, locale) }]),
   ];
 
   return (

@@ -1,6 +1,6 @@
 # meeting-retro API Spec
 
-> 웹 알림 연동([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 기존 회고 작성 시작·마감·`END_AT` 처리 규칙을 유지하며, 현재 작성 가능한 미작성자에게 `N14`를 1회 발송한다. 알림 시점·재확인·예약 설계는 `specs/web-notification/spec.md`에서 다룬다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
+> 웹 알림 연동([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md) `N14`): 기존 회고 작성 시작·마감·`END_AT` 처리 규칙을 유지하며, 일반 스터디 정규 회차의 미작성자 중 발송 시점에도 접근·작성이 가능한 사람에게만 `N14`를 1회 발송한다. 킥오프와 클럽 일별 회차는 예약·보정·발송에서 모두 제외한다. 알림 시점·재확인·예약 설계는 `specs/web-notification/spec.md`에서 다룬다. [결정](../../docs/share/2026-12-05-web-notification-policy-decisions.md).
 
 > ERD: 새 테이블 `STUDY_MEETING_RETRO` · `STUDY_MEETING_RETRO_LIKE` (아래 「데이터」) · 참조 [STUDY_MEETING](../../docs/erd/STUDY_MEETING.md)
 > 정책: [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)

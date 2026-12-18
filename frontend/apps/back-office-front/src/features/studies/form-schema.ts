@@ -2,10 +2,10 @@ import { recruitmentTimeZonesSchema } from '@studyclub/utils';
 import { z } from 'zod';
 
 import type { ApiStudyDetail, StudyCreatePayload, StudyUpdatePayload } from '@/features/studies/types';
-import { zonedDate } from '@/lib/zoned-date';
+import { zonedDate, zonedIso, zonedTime } from '@/lib/zoned-date';
 
-/** create = 등록(프로그램을 고른다) · edit = 정보 탭(읽기 전용) · next = 클럽의 「다음 기수 만들기」(프로그램이 정해져 있다) */
-export type FormMode = 'create' | 'edit' | 'next';
+/** create = 등록(늘 새 프로그램) · edit = 정보 탭(프로그램 읽기 전용). 클럽의 다음 기수는 「다음 달 기수 만들기」가 만든다 (POL-0012) */
+export type FormMode = 'create' | 'edit';
 
 export type StudyKind = 'STUDY' | 'CLUB';
 
@@ -42,8 +42,8 @@ export function endAtMin({ startAt, deadline }: { startAt: string; deadline: str
 export const SUMMARY_RECOMMENDED = 25;
 
 const studyFields = z.object({
+  /** new = 등록(새 프로그램과 첫 기수) · existing = 저장된 기수(정보 탭) */
   programMode: z.enum(['new', 'existing']),
-  programId: z.string(),
   kind: z.enum(['STUDY', 'CLUB']),
   programTitle: z.string(),
   title: z.string(),
@@ -59,15 +59,19 @@ const studyFields = z.object({
   endAt: z.string(),
   discordUrl: z.string(),
   driveUrl: z.string(),
+  sourceStudyId: z.number().optional(),
+  sourceTitle: z.string().optional(),
+  keepSourceThumbnail: z.boolean().optional(),
   thumbnailUrl: z.string(),
   thumbnailFileId: z.number().nullable(),
+  kickoffAt: z.string(),
+  kickoffTime: z.string(),
 });
 
 export type StudyFormValues = z.infer<typeof studyFields>;
 
 export const EMPTY_FORM: StudyFormValues = {
   programMode: 'new',
-  programId: '',
   kind: 'STUDY',
   programTitle: '',
   title: '',
@@ -85,6 +89,8 @@ export const EMPTY_FORM: StudyFormValues = {
   driveUrl: '',
   thumbnailUrl: '',
   thumbnailFileId: null,
+  kickoffAt: '',
+  kickoffTime: '',
 };
 
 /**
@@ -115,7 +121,6 @@ export function endAtToLastDay(iso: string | null, tz: string): string {
 export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
   return {
     programMode: 'existing',
-    programId: String(d.programId),
     kind: d.studyKind,
     programTitle: d.programTitle,
     title: d.title,
@@ -133,6 +138,8 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
     driveUrl: d.driveUrl ?? '',
     thumbnailUrl: d.thumbnailUrl ?? '',
     thumbnailFileId: null,
+    kickoffAt: toDisplayDate(d.kickoffAt, tz),
+    kickoffTime: zonedTime(d.kickoffAt, tz) ?? '',
   };
 }
 
@@ -142,10 +149,7 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
  * 전부 보내면 이미 마감이 지난 스터디의 다른 칸을 고칠 때 지난 마감일이 함께 가서 서버가
  * 「마감일은 미래여야 합니다」로 거절한다. 비운 칸은 `null` 로 보내 서버 값도 비운다.
  */
-/**
- * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
- */
-export function formToPayload(form: StudyFormValues, initial: StudyFormValues): StudyUpdatePayload {
+export function formToPayload(form: StudyFormValues, initial: StudyFormValues, tz: string): StudyUpdatePayload {
   const p: StudyUpdatePayload = {};
   const changed = (key: keyof StudyFormValues) => form[key] !== initial[key];
 
@@ -171,25 +175,43 @@ export function formToPayload(form: StudyFormValues, initial: StudyFormValues): 
   // 새로 올렸으면 그 번호, 있던 것을 지웠으면 null — 그대로면 보내지 않는다 (같은 번호를 두 번 연결하면 400)
   if (form.thumbnailFileId !== null) p.thumbnailFileId = form.thumbnailFileId;
   else if (changed('thumbnailUrl') && !form.thumbnailUrl) p.thumbnailFileId = null;
+  if ((changed('kickoffAt') || changed('kickoffTime')) && form.kickoffAt && form.kickoffTime) {
+    p.kickoffAt = zonedIso(form.kickoffAt, form.kickoffTime, tz);
+  }
   return p;
 }
 
+export function copyStudyForm(detail: ApiStudyDetail): StudyFormValues {
+  return {
+    ...EMPTY_FORM,
+    sourceStudyId: detail.id,
+    sourceTitle: detail.title,
+    keepSourceThumbnail: true,
+    title: detail.title,
+    summary: detail.oneLineSummary ?? '',
+    description: detail.description ?? '',
+    category: detail.category ?? '',
+    thumbnailUrl: detail.thumbnailUrl ?? '',
+  };
+}
+
 /**
- * 등록 바디. 프로그램은 **둘 중 하나만** 보낸다 — 새 프로그램이면 `studyKind`, 기존 클럽의 새 기수면
- * `studyProgramId`. 둘을 함께 보내면 서버가 400 으로 거절한다(종류는 한 번 정하면 못 바꾼다).
+ * 등록 바디. 등록은 늘 새 프로그램이라 `studyKind` 를 보낸다 — 기존 클럽에 기수를 붙이는 `studyProgramId` 는
+ * 보내지 않는다. 클럽의 다음 기수는 「다음 달 기수 만들기」(`POST …/next-cohort`)만 만든다 (POL-0012).
  */
-/**
- * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
- */
-export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
+export function formToCreatePayload(form: StudyFormValues, tz: string): StudyCreatePayload {
   const payload: StudyCreatePayload = {
     title: form.title.trim(),
     oneLineSummary: form.summary.trim(),
     category: form.category,
     recruitDeadline: form.deadline,
   };
-  if (form.programMode === 'existing') payload.studyProgramId = Number(form.programId);
-  else payload.studyKind = form.kind;
+  if (form.sourceStudyId !== undefined) {
+    payload.sourceStudyId = form.sourceStudyId;
+    payload.keepSourceThumbnail = form.keepSourceThumbnail ?? true;
+    if (payload.keepSourceThumbnail) payload.expectedSourceThumbnailUrl = form.thumbnailUrl;
+  }
+  payload.studyKind = form.kind;
   if (form.description.trim()) payload.description = form.description;
   if (form.schedule.trim()) payload.schedule = form.schedule.trim();
   payload.recruitmentTimeZones = form.recruitmentTimeZones;
@@ -199,6 +221,9 @@ export function formToCreatePayload(form: StudyFormValues): StudyCreatePayload {
   if (form.discordUrl.trim()) payload.discordChannelUrl = form.discordUrl.trim();
   if (form.driveUrl.trim()) payload.driveUrl = form.driveUrl.trim();
   if (form.thumbnailFileId !== null) payload.thumbnailFileId = form.thumbnailFileId;
+  if (form.kind === 'STUDY' && form.kickoffAt && form.kickoffTime) {
+    payload.kickoffAt = zonedIso(form.kickoffAt, form.kickoffTime, tz);
+  }
   return payload;
 }
 
@@ -209,9 +234,9 @@ const SERVER_FIELD: Record<string, keyof StudyFormValues> = {
   oneLineSummary: 'summary',
   recruitDeadline: 'deadline',
   discordChannelUrl: 'discordUrl',
-  studyProgramId: 'programId',
   studyKind: 'kind',
   thumbnailFileId: 'thumbnailUrl',
+  kickoffAt: 'kickoffAt',
 };
 
 /**
@@ -239,7 +264,6 @@ const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 export const studyFormSchemaFor = (initial: StudyFormValues) =>
   studyFields.superRefine((f, ctx) => {
     const e: StudyFormErrors = {};
-    if (f.programMode === 'existing' && !f.programId) e.programId = '기수를 추가할 프로그램을 고르세요.';
     if (!f.title.trim()) e.title = '제목을 입력하세요.';
     else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
     if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
@@ -247,10 +271,17 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
     if (!f.category) e.category = '카테고리를 선택하세요.';
     if (f.recruitmentTimeZones.mode === 'selected' && !f.recruitmentTimeZones.zones.length)
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
-    if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
-    if (f.deadline && f.startAt && f.startAt < f.deadline) {
-      e.startAt = '진행 시작일은 모집 마감일보다 빠를 수 없어요.';
+    const kickoffRequired = f.programMode === 'new' && f.kind === 'STUDY';
+    if (!f.kickoffAt && (kickoffRequired || f.kickoffTime)) e.kickoffAt = '킥오프 일자를 입력하세요.';
+    else if (!f.kickoffTime && (kickoffRequired || f.kickoffAt)) e.kickoffTime = '킥오프 시각을 입력하세요.';
+    const kickoffChanged = f.kickoffAt !== initial.kickoffAt;
+    if (f.kind === 'STUDY' && f.startAt && f.kickoffAt > f.startAt) {
+      if (kickoffChanged) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';
+      else if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
     }
+    if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
+    // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다
+    if (f.kind === 'CLUB' && !f.startAt) e.startAt = '진행 시작일을 입력하세요.';
     const endChanged = f.endAt !== initial.endAt;
     if ((endChanged || f.startAt !== initial.startAt) && f.startAt && f.endAt && f.endAt < f.startAt) {
       e[endChanged ? 'endAt' : 'startAt'] ??= '진행 종료일은 진행 시작일보다 빠를 수 없어요.';

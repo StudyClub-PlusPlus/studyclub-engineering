@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.studyclub.api.meeting.StudyMeetingRequests;
 import com.studyclub.api.meeting.StudyMeetingService;
+import com.studyclub.api.study.StudyService;
+import com.studyclub.api.study.StudyUpdateRequest;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
@@ -21,6 +23,7 @@ import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
+import com.studyclub.domain.webnotification.StoredPayload;
 import com.studyclub.domain.webnotification.WebNotificationDispatch;
 import com.studyclub.domain.webnotification.WebNotificationDispatchRepository;
 import com.studyclub.domain.webnotification.WebNotificationReadAllRepository;
@@ -39,10 +42,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * 일정 이벤트(반 이동 · 회차 추가/삭제 · 발표자 변경) → 발생 건 (specs/web-notification 「생성 규칙」 N04 · N08~N12). 받는 사람 규칙과
- * 행위자 제외를 본다.
- */
-/**
  * 실제 회차 서비스 호출 → 발생 건 (specs/web-notification 「N08 ~ N12」, A10 ~ A17). 이벤트를 직접 던지지 않고 서비스를 불러 결과로
  * 본다.
  */
@@ -60,9 +59,11 @@ class MeetingServiceWiringIntegrationTest {
     private static final Long A = 7802L;
     private static final Long B = 7803L;
     private static final Long LEFT = 7804L;
+    private static final Long C = 7805L;
 
     @Autowired StudyMeetingService service;
-    @Autowired com.studyclub.api.studygroup.AdminStudyGroupService groupService;
+    @Autowired StudyService studyService;
+    @Autowired WebNotificationDeliveryService delivery;
     @Autowired StudyMeetingRepository meetings;
     @Autowired StudyProgramRepository programs;
     @Autowired StudyRepository studies;
@@ -87,7 +88,7 @@ class MeetingServiceWiringIntegrationTest {
         dispatches.deleteAll();
         jdbc.update("DELETE FROM STUDY_ATTENDANCE");
         meetings.deleteAll();
-        for (Long id : List.of(CAPTAIN, A, B, LEFT)) {
+        for (Long id : List.of(CAPTAIN, A, B, LEFT, C)) {
             if (jdbc.queryForObject("SELECT COUNT(*) FROM ACCOUNT WHERE ID = ?", Integer.class, id)
                     == 0) {
                 Timestamp ts = Timestamp.from(Instant.now());
@@ -265,16 +266,116 @@ class MeetingServiceWiringIntegrationTest {
     }
 
     @Test
-    @DisplayName("A12 킥오프를 새로 정하면 회차 추가 N08, 옮기면 일시 변경 N09 가 간다")
-    void kickoffAddAndMoveNotify() {
-        groupService.setKickoff(study.getId(), group.getId(), days(2), ACTOR);
-        assertThat(recipients(only(WebNotificationType.MEETINGS_ADDED)))
-                .containsExactlyInAnyOrder(A, B);
+    @DisplayName("미공개 킥오프 등록·수정은 공개 후 소급하지 않고, 공개 후 실제 일시가 바뀌어야 알린다")
+    void draftKickoffAndNoOpAreSilent() {
+        prepareKickoff(StudyStatus.DRAFT);
+        Instant at = days(3);
+        updateKickoff(days(2));
+        updateKickoff(at);
+        jdbc.update("UPDATE STUDY SET STATUS = 'OPEN' WHERE ID = ?", study.getId());
+        updateKickoff(at.plusMillis(700));
 
-        dispatches.deleteAll();
-        groupService.setKickoff(study.getId(), group.getId(), days(3), ACTOR);
+        assertThat(dispatches.count()).isZero();
+        updateKickoff(days(4));
         assertThat(recipients(only(WebNotificationType.MEETINGS_RESCHEDULED)))
                 .containsExactlyInAnyOrder(A, B);
+        assertThat(dispatches.count()).isOne();
+    }
+
+    @Test
+    @DisplayName("공통 킥오프는 반을 옮겨도 받고, 중단자는 빠지며 신규 참여자는 다음 변경부터 받는다")
+    void kickoffUsesActiveStudyRosterAtSaveAndDelivery() {
+        prepareKickoff(StudyStatus.OPEN);
+        StudyGroup next = groups.save(new StudyGroup(study.getId(), "목요일반", null, null, 10));
+        pb.changeGroup(next.getId());
+        participants.save(pb);
+
+        updateKickoff(days(2));
+        WebNotificationDispatch added = only(WebNotificationType.MEETINGS_ADDED);
+        assertThat(added.getSourceKey()).endsWith(":study:" + study.getId());
+        assertThat(StoredPayload.subjectOf(added.getPayload()))
+                .containsEntry("studyGroupId", null)
+                .containsEntry("groupName", null);
+        assertThat(added.getPayload().get("meetings").toString()).contains("KICKOFF");
+        assertThat(recipients(added)).containsExactlyInAnyOrder(A, B);
+
+        pa.changeGroup(next.getId());
+        participants.save(pa);
+        pb.markWithdrawn(Instant.now());
+        participants.save(pb);
+        StudyParticipant pc = participant(C, ParticipantStatus.ACTIVE);
+        delivery.deliver(added.getId());
+        delivery.deliver(added.getId());
+        assertThat(notifications.findAll()).extracting(n -> n.getAccountId()).containsExactly(A);
+
+        updateKickoff(days(3));
+        WebNotificationDispatch moved = only(WebNotificationType.MEETINGS_RESCHEDULED);
+        assertThat(recipients(moved)).containsExactlyInAnyOrder(A, C);
+        pc.changeGroup(next.getId());
+        participants.save(pc);
+        delivery.deliver(moved.getId());
+        assertThat(notifications.findAll())
+                .filteredOn(n -> n.getType() == WebNotificationType.MEETINGS_RESCHEDULED)
+                .extracting(n -> n.getAccountId())
+                .containsExactlyInAnyOrder(A, C);
+
+        pa.changeGroup(group.getId());
+        participants.save(pa);
+        service.adminCreate(study.getId(), group.getId(), create(days(9)), ACTOR);
+        assertThat(dispatches.findAll())
+                .filteredOn(d -> d.getType() == WebNotificationType.MEETINGS_ADDED)
+                .filteredOn(d -> !d.getId().equals(added.getId()))
+                .singleElement()
+                .satisfies(d -> assertThat(recipients(d)).containsExactly(A));
+    }
+
+    @Test
+    @DisplayName("지난 킥오프를 보정하거나 미래로 옮겨도 등록·변경 알림을 만들지 않는다")
+    void pastKickoffDoesNotNotify() {
+        prepareKickoff(StudyStatus.OPEN);
+        updateKickoff(days(-2));
+        updateKickoff(days(-1));
+        updateKickoff(days(2));
+        assertThat(dispatches.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("운영을 종료한 스터디에서는 미래 킥오프를 저장·수정해도 알리지 않는다")
+    void closedKickoffDoesNotNotify() {
+        prepareKickoff(StudyStatus.CLOSED);
+        updateKickoff(days(2));
+        updateKickoff(days(3));
+        assertThat(dispatches.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("예정 시각이 남아 있어도 실제 시작한 킥오프는 일시 변경을 알리지 않는다")
+    void alreadyStartedKickoffDoesNotNotify() {
+        prepareKickoff(StudyStatus.OPEN);
+        updateKickoff(days(2));
+        StudyMeeting kickoff = meetings.findAll().getFirst();
+        kickoff.start(Instant.now());
+        meetings.save(kickoff);
+        dispatches.deleteAll();
+
+        updateKickoff(days(3));
+
+        assertThat(dispatches.count()).isZero();
+    }
+
+    private void prepareKickoff(StudyStatus status) {
+        jdbc.update(
+                "UPDATE STUDY SET START_AT = ?, STATUS = ? WHERE ID = ?",
+                Timestamp.from(days(8)),
+                status.name(),
+                study.getId());
+        groups.save(StudyGroup.createKickoff(study.getId()));
+    }
+
+    private void updateKickoff(Instant at) {
+        StudyUpdateRequest request = new StudyUpdateRequest();
+        request.setKickoffAt(at);
+        studyService.updateFromBackOffice(ACTOR, study.getId(), request, "Asia/Seoul");
     }
 
     @Test

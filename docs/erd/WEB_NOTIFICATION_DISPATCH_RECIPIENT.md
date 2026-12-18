@@ -26,4 +26,4 @@
 
 ## 마이그레이션
 
-`V78__create_web_notification.sql` (domain).
+`V82__create_web_notification.sql` (domain).

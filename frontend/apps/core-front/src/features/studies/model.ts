@@ -5,6 +5,7 @@ import type { ApiStudy, ApiStudyDetail, StudySearch } from './types';
 
 const PHASE_STATUS: Record<ApiStudy['phase'], StudyStatus> = {
   RECRUITING: 'recruiting',
+  UPCOMING: 'upcoming',
   ONGOING: 'ongoing',
   CLOSED: 'closed',
 };
@@ -34,6 +35,7 @@ export function toStudy(api: ApiStudy): Study {
     deadlineReadAt: api.recruitDeadlineFormatted ? Date.now() : undefined,
     displayTimeZone: api.recruitDeadlineFormatted?.displayTimeZone ?? api.startAtFormatted?.displayTimeZone,
     startLocalDate: api.startAtFormatted?.localDate,
+    kickoffLocalDate: api.kickoffAtFormatted?.localDate,
     date: api.endAt?.slice(0, 10),
     startAt: api.startAt ?? undefined,
     seats: api.capacity ? { total: api.capacity, taken: api.currentApplicants } : undefined,
@@ -72,8 +74,13 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     title: l10n(api.title),
     summary: l10n(api.oneLineSummary),
     description: api.description ? l10n(api.description) : undefined,
-    status: LIFECYCLE_STATUS[api.status],
+    status: api.phase ? PHASE_STATUS[api.phase] : LIFECYCLE_STATUS[api.status],
     kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+    program: {
+      id: String(api.programId),
+      title: l10n(api.programTitle),
+      kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+    },
     category: CATEGORY_DISPLAY[api.category] ?? api.category,
     image: api.thumbnailUrl ?? undefined,
     schedule: api.schedule ? l10n(api.schedule) : undefined,
@@ -87,6 +94,7 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     displayTimeZone: api.recruitDeadlineFormatted?.displayTimeZone ?? api.startAtFormatted?.displayTimeZone,
     startLocalDate: api.startAtFormatted?.localDate,
     startAt: api.startAt ?? undefined,
+    kickoffLabel: api.kickoffAtFormatted ? formattedTimeLabel(api.kickoffAtFormatted) : undefined,
     discord_url: api.discordChannelUrl ?? undefined,
     driveUrl: api.driveUrl ?? undefined,
     recruitment: {

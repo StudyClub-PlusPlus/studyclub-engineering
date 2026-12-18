@@ -1,6 +1,7 @@
 package com.studyclub.domain.study;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,9 +20,28 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
 
     Optional<Study> findFirstByProgramIdOrderByIdDesc(Long programId);
 
+    boolean existsByProgramIdAndCohortMonth(Long programId, LocalDate cohortMonth);
+
+    boolean existsByProgramIdAndCohortMonthAndIdNot(Long programId, LocalDate cohortMonth, Long id);
+
+    /** 클럽의 그 달 기수 — 디스코드 출석이 그날이 속한 달의 기수를 고른다. */
+    Optional<Study> findByProgramIdAndCohortMonth(Long programId, LocalDate cohortMonth);
+
+    /** 같은 프로그램에 다른 기수가 남아 있는가 — 기수를 지울 때 프로그램의 디스코드 연결을 지울지 정한다. */
+    boolean existsByProgramIdAndIdNot(Long programId, Long id);
+
     /** 프로그램의 최신 기수 ID — 운영 종료 판정({@link Study#closeBlockedReason}). 상태와 관계없이 ID 가 가장 큰 기수다. */
     @Query("SELECT MAX(s.id) FROM Study s WHERE s.programId = :programId")
     Long findLatestIdByProgramId(@Param("programId") Long programId);
+
+    /**
+     * 클럽 기수인지 — 프로그램 종류로 판정한다. 클럽 회차에는 출석 행(ABSENT)을 미리 넣지 않는다 (specs/club-cohort/spec.md 「날마다
+     * 회차」).
+     */
+    @Query(
+            "SELECT COUNT(s) > 0 FROM Study s, StudyProgram p WHERE p.id = s.programId"
+                    + " AND s.id = :studyId AND p.studyKind = com.studyclub.domain.study.StudyKind.CLUB")
+    boolean isClub(@Param("studyId") Long studyId);
 
     /**
      * 스터디 삭제와 디스코드 연결 저장을 직렬화한다. 둘 다 이 행을 먼저 잠가야, 봇을 기다리던 연결 저장이 이미 지워진 스터디에 행을 만들지 않는다

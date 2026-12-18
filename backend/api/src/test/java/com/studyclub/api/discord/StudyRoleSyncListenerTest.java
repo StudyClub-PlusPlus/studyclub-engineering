@@ -42,7 +42,9 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 /** 명부 편입·역할 변경·참여 중단 → 스터디·navigator role 을 명부에 맞춘다. 봇은 목이라 아무 데도 보내지 않는다. */
 class StudyRoleSyncListenerTest {
 
+    private static final Long PROGRAM_ID = 5L;
     private static final Long STUDY_ID = 10L;
+    private static final Long NEXT_COHORT_ID = 11L;
     private static final Long ACCOUNT_ID = 7L;
     private static final String SYSTEM_ID = "1327394882193880000";
     private static final String GUILD_ID = "1327394882193880099";
@@ -73,10 +75,11 @@ class StudyRoleSyncListenerTest {
         lenient().when(bot.isConfigured()).thenReturn(true);
         lenient().when(bot.systemUserId()).thenReturn(SYSTEM_ID);
         lenient()
-                .when(links.findByStudyId(STUDY_ID))
+                .when(links.findForStudy(STUDY_ID))
                 .thenReturn(
                         Optional.of(
-                                new StudyDiscordLink(STUDY_ID, DISCORD_STUDY_ID, DISCORD_ROLE_ID)));
+                                new StudyDiscordLink(
+                                        PROGRAM_ID, DISCORD_STUDY_ID, DISCORD_ROLE_ID)));
         linkedAccount(DISCORD_USER_ID);
     }
 
@@ -137,12 +140,13 @@ class StudyRoleSyncListenerTest {
     }
 
     @Test
-    void 옛_ID_가_이_스터디에_참여_중인_다른_계정에_연동됐으면_떼지_않는다() {
+    void 옛_ID_가_같은_프로그램에_참여_중인_다른_계정에_연동됐으면_떼지_않는다() {
         linkedAccount(null);
         Account other = mock(Account.class);
         when(other.getId()).thenReturn(99L);
         when(accounts.findByDiscordId(DISCORD_USER_ID)).thenReturn(Optional.of(other));
-        when(participants.existsByStudyIdAndAccountIdAndStatusIn(eq(STUDY_ID), eq(99L), anyList()))
+        when(participants.existsByProgramIdAndAccountIdAndStatusIn(
+                        eq(PROGRAM_ID), eq(99L), anyList()))
                 .thenReturn(true);
 
         listener.onWithdrawn(
@@ -159,7 +163,7 @@ class StudyRoleSyncListenerTest {
 
     @Test
     void 디스코드_연결이_없는_스터디는_건너뛴다() {
-        when(links.findByStudyId(STUDY_ID)).thenReturn(Optional.empty());
+        when(links.findForStudy(STUDY_ID)).thenReturn(Optional.empty());
 
         listener.onWithdrawn(EVENT);
 
@@ -200,6 +204,62 @@ class StudyRoleSyncListenerTest {
         verify(bot, never()).assignRole(any(), any(), any(), any());
         verify(bot)
                 .removeRole(SYSTEM_ID, DISCORD_ROLE_ID, DISCORD_STUDY_ID, List.of(DISCORD_USER_ID));
+    }
+
+    // ── 클럽: 같은 프로그램의 두 기수가 한 연결(카테고리 · role)을 쓴다 ─────────────────────────
+
+    @Test
+    void 다음_달_기수에_새로_들어온_사람도_프로그램의_role_을_받는다() {
+        lenient()
+                .when(links.findForStudy(NEXT_COHORT_ID))
+                .thenReturn(
+                        Optional.of(
+                                new StudyDiscordLink(
+                                        PROGRAM_ID, DISCORD_STUDY_ID, DISCORD_ROLE_ID)));
+        when(participants.existsByProgramIdAndAccountIdAndStatusIn(
+                        eq(PROGRAM_ID), eq(ACCOUNT_ID), anyList()))
+                .thenReturn(true);
+        when(bot.assignRole(anyString(), anyString(), anyString(), anyList())).thenReturn(OK);
+
+        listener.onJoined(
+                new StudyParticipantJoined(
+                        EventMeta.now(ACCOUNT_ID),
+                        NEXT_COHORT_ID,
+                        101L,
+                        ACCOUNT_ID,
+                        ParticipantRole.MEMBER));
+
+        verify(bot)
+                .assignRole(SYSTEM_ID, DISCORD_ROLE_ID, DISCORD_STUDY_ID, List.of(DISCORD_USER_ID));
+    }
+
+    @Test
+    void 한_기수에서만_중단하고_다른_기수에_참여_중이면_role_을_두고_다시_맞춘다() {
+        lenient()
+                .when(links.findForStudy(NEXT_COHORT_ID))
+                .thenReturn(
+                        Optional.of(
+                                new StudyDiscordLink(
+                                        PROGRAM_ID, DISCORD_STUDY_ID, DISCORD_ROLE_ID)));
+        // 2월 기수에서 중단했지만 1월 기수에는 아직 ACTIVE — 판정은 프로그램 전체를 본다
+        when(participants.existsByProgramIdAndAccountIdAndStatusIn(
+                        eq(PROGRAM_ID), eq(ACCOUNT_ID), anyList()))
+                .thenReturn(true);
+        when(bot.assignRole(anyString(), anyString(), anyString(), anyList())).thenReturn(OK);
+
+        listener.onWithdrawn(
+                new StudyParticipantWithdrawn(
+                        EventMeta.now(1L),
+                        NEXT_COHORT_ID,
+                        101L,
+                        ACCOUNT_ID,
+                        ParticipantRole.MEMBER,
+                        DISCORD_USER_ID));
+
+        verify(bot, never()).removeRole(any(), any(), any(), any());
+        verify(bot)
+                .assignRole(SYSTEM_ID, DISCORD_ROLE_ID, DISCORD_STUDY_ID, List.of(DISCORD_USER_ID));
+        verify(participants, never()).existsByStudyIdAndAccountIdAndStatusIn(any(), any(), any());
     }
 
     @Test
@@ -434,7 +494,7 @@ class StudyRoleSyncListenerTest {
     }
 
     private void inRoster(boolean holds) {
-        when(participants.existsByStudyIdAndAccountIdAndStatusIn(any(), any(), any()))
+        when(participants.existsByProgramIdAndAccountIdAndStatusIn(any(), any(), any()))
                 .thenReturn(holds);
     }
 

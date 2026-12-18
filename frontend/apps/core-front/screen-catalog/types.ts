@@ -28,6 +28,8 @@ export interface ApiFixture {
 }
 
 export interface Recipe {
+  /** 고정 시각(ISO). 없으면 2026-10-31T03:00:00Z — 날짜로 모양이 바뀌는 화면(클럽 기수의 「오늘」)만 바꾼다. */
+  now?: string;
   storage?: StorageSeed[];
   steps?: ScreenStep[];
   api?: ApiFixture[];

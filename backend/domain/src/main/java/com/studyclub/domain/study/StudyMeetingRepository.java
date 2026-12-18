@@ -19,15 +19,15 @@ public interface StudyMeetingRepository extends JpaRepository<StudyMeeting, Long
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
-            "SELECT m FROM StudyMeeting m WHERE m.studyGroupId = :studyGroupId ORDER BY m.scheduledAt")
+            "SELECT m FROM StudyMeeting m WHERE m.studyGroupId = :studyGroupId ORDER BY"
+                + " m.scheduledAt")
     List<StudyMeeting> findByStudyGroupIdForUpdate(@Param("studyGroupId") Long studyGroupId);
-
-    boolean existsByStudyGroupIdAndMeetingType(Long studyGroupId, MeetingType meetingType);
 
     List<StudyMeeting> findByStudyGroupIdInOrderByScheduledAt(Collection<Long> studyGroupIds);
 
     @Query(
-            "SELECT m FROM StudyMeeting m JOIN StudyGroup g ON m.studyGroupId = g.id WHERE m.id IN :ids AND g.studyId = :studyId")
+            "SELECT m FROM StudyMeeting m JOIN StudyGroup g ON m.studyGroupId = g.id WHERE m.id IN"
+                + " :ids AND g.studyId = :studyId")
     List<StudyMeeting> findByIdInAndStudyId(
             @Param("ids") Collection<Long> ids, @Param("studyId") Long studyId);
 
@@ -47,7 +47,7 @@ public interface StudyMeetingRepository extends JpaRepository<StudyMeeting, Long
             JOIN StudyGroup g ON m.studyGroupId = g.id
             JOIN Study s ON g.studyId = s.id
             LEFT JOIN StudyProgram p ON s.programId = p.id
-            WHERE m.meetingType = com.studyclub.domain.study.MeetingType.REGULAR
+            WHERE g.groupType = com.studyclub.domain.study.GroupType.REGULAR
               AND m.scheduledAt >= :from
               AND (m.scheduledAt > :afterAt OR (m.scheduledAt = :afterAt AND m.id > :afterId))
               AND (p.id IS NULL OR p.studyKind <> com.studyclub.domain.study.StudyKind.CLUB)

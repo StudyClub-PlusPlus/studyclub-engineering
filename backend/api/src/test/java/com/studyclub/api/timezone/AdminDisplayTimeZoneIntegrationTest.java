@@ -87,9 +87,12 @@ class AdminDisplayTimeZoneIntegrationTest {
         Instant deadline = Instant.now().plus(10, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
         Map<String, Object> body = new HashMap<>();
         body.put("title", "헤더 마감 확인");
+        body.put("recruitDeadline", java.time.Instant.now().plusSeconds(86_400).toString());
         body.put("oneLineSummary", "소개");
         body.put("category", "DATA");
         body.put("recruitDeadline", deadline.toString());
+        body.put("studyKind", "CLUB");
+        body.put("startAt", "2099-01-01");
         var created =
                 rest.exchange(
                         "/api/admin/studies",

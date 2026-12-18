@@ -1,5 +1,7 @@
 package com.studyclub.domain.webnotification;
 
+import com.studyclub.domain.study.GroupType;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,6 +40,13 @@ public final class StoredPayload {
 
     public static Long feedbackIdOf(Map<String, Object> subject) {
         return longOf(subject.get("feedbackId"));
+    }
+
+    public static boolean isCommonKickoff(Map<String, Object> payload) {
+        return payload.get("meetings") instanceof List<?> meetings
+                && meetings.size() == 1
+                && meetings.getFirst() instanceof Map<?, ?> meeting
+                && GroupType.KICKOFF.name().equals(meeting.get("meetingKind"));
     }
 
     /** {@code payload.meeting.meetingId}. */

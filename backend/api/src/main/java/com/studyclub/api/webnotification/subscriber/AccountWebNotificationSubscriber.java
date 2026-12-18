@@ -1,6 +1,7 @@
 package com.studyclub.api.webnotification.subscriber;
 
 import com.studyclub.api.webnotification.WebNotificationRecorder;
+import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.UserRegisteredEvent;
 import com.studyclub.domain.feedback.Feedback;
 import com.studyclub.domain.feedback.FeedbackReplied;
@@ -21,18 +22,25 @@ class AccountWebNotificationSubscriber {
     private final WebNotificationRecorder recorder;
     private final WebNotificationSubjects subjects;
     private final FeedbackRepository feedbacks;
+    private final AccountRepository accounts;
 
     AccountWebNotificationSubscriber(
             WebNotificationRecorder recorder,
             WebNotificationSubjects subjects,
-            FeedbackRepository feedbacks) {
+            FeedbackRepository feedbacks,
+            AccountRepository accounts) {
         this.recorder = recorder;
         this.subjects = subjects;
         this.feedbacks = feedbacks;
+        this.accounts = accounts;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onFeedbackReplied(FeedbackReplied event) {
+        // 탈퇴 후에도 문의는 남으므로 제목을 복사하기 전에 제출자 계정을 확인한다.
+        if (accounts.findByIdForShare(event.accountId()).isEmpty()) {
+            return;
+        }
         Feedback feedback = feedbacks.findById(event.feedbackId()).orElseThrow();
         WebNotificationDispatch dispatch =
                 WebNotificationDispatch.fixed(

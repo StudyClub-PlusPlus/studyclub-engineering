@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { FeedbackDialog } from '@core/components/Feedback';
-import { getUser } from '@core/lib/auth';
+import { currentMemberEntry } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { Button } from '@studyclub/ui';
 import { MessageSquare } from 'lucide-react';
@@ -19,20 +19,20 @@ export function StudyFeedbackButton({ locale }: { locale: Locale }) {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('feedback') !== 'idea') return;
-    const user = getUser();
-    if (!user || user.onboardingCompletedAt === null) return;
+    const entry = currentMemberEntry(locale);
+    if (entry) {
+      router.replace(entry);
+      return;
+    }
     setOpen(true);
     url.searchParams.delete('feedback');
     window.history.replaceState(window.history.state, '', url);
-  }, []);
+  }, [locale, router]);
 
   function showFeedback() {
-    const user = getUser();
-    if (!user || user.onboardingCompletedAt === null) {
-      const next = new URL(window.location.href);
-      next.searchParams.set('feedback', 'idea');
-      const entry = user ? 'onboarding' : 'login';
-      router.push(`/proto/core/${locale}/${entry}?next=${encodeURIComponent(next.pathname + next.search + next.hash)}`);
+    const entry = currentMemberEntry(locale, ['feedback', 'idea']);
+    if (entry) {
+      router.push(entry);
       return;
     }
     setOpen(true);

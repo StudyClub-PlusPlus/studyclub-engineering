@@ -46,7 +46,7 @@ public class WebNotificationReadAll extends BaseEntity {
     @Column(name = "IDEMPOTENCY_KEY", nullable = false, length = 36)
     private String idempotencyKey;
 
-    /** 90일 하한 · {@code DELIVER_AT} 상한의 기준이자 {@code READ_AT} 에 쓰는 값. */
+    /** {@code DELIVER_AT} 상한의 기준이자 {@code READ_AT} 에 쓰는 값. */
     @Column(name = "AS_OF", nullable = false)
     private Instant asOf;
 

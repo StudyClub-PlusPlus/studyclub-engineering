@@ -1,0 +1,102 @@
+{
+  "shots": [
+    {
+      "story": "study-create",
+      "name": "register-top",
+      "title": "등록 창: 종료 스터디 재활용, 스터디 종류",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop"
+    },
+    {
+      "story": "study-create",
+      "name": "register-help",
+      "title": "설명은 「?」 안에: 스터디 종류",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "스터디 종류 설명"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "register-middle",
+      "title": "폼 순서: 진행 일정, 킥오프 일자·시각, 정원, 날짜",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"6\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "register-bottom",
+      "title": "상세 설명 이하",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"5\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "register-kickoff-error",
+      "title": "킥오프가 진행 시작일보다 늦으면 저장하지 않는다",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "알고리즘"
+      ],
+      "fill": {
+        "제목*": "알고리즘 함께 풀기",
+        "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
+        "킥오프 일자*": "2027-01-05",
+        "킥오프 시각*": "20:00",
+        "모집 마감일*": "2026-12-31",
+        "진행 시작일": "2027-01-04"
+      },
+      "clickAfter": [
+        "등록"
+      ],
+      "scrollTo": "[data-anno=\"6\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "register-detail",
+      "title": "등록 후: 신청 폼 탭, 머리의 「작성 중」과 「사이트 공개」",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "알고리즘"
+      ],
+      "fill": {
+        "제목*": "알고리즘 함께 풀기",
+        "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
+        "킥오프 일자*": "2027-01-05",
+        "킥오프 시각*": "20:00",
+        "모집 마감일*": "2026-12-31"
+      },
+      "clickAfter": [
+        "등록",
+        "신청 폼"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "register-publish-prompt",
+      "title": "신청 폼을 처음 저장하면 공개를 권한다",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "알고리즘"
+      ],
+      "fill": {
+        "제목*": "알고리즘 함께 풀기",
+        "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
+        "킥오프 일자*": "2027-01-05",
+        "킥오프 시각*": "20:00",
+        "모집 마감일*": "2026-12-31"
+      },
+      "clickAfter": [
+        "등록",
+        "질문 추가",
+        "저장"
+      ]
+    }
+  ]
+}

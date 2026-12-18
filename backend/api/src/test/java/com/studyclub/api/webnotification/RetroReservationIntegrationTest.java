@@ -67,6 +67,7 @@ class RetroReservationIntegrationTest {
     @Autowired WebNotificationReadAllRepository readAlls;
     @Autowired WebNotificationDeliveryService delivery;
     @Autowired WebNotificationReconcileService reconcile;
+    @Autowired WebNotificationRetroReservations scheduler;
     @Autowired JdbcTemplate jdbc;
 
     @MockitoBean WebNotificationDispatchNudger nudger;
@@ -174,7 +175,8 @@ class RetroReservationIntegrationTest {
                 Timestamp.from(past),
                 meeting.getId());
         jdbc.update(
-                "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID = ?",
+                "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
+                    + " = ?",
                 Timestamp.from(past),
                 Timestamp.from(past),
                 reservation.getId());
@@ -198,7 +200,8 @@ class RetroReservationIntegrationTest {
         WebNotificationDispatch reservation = reservationOf(meeting.getId());
         Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
         jdbc.update(
-                "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID = ?",
+                "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
+                    + " = ?",
                 Timestamp.from(past),
                 Timestamp.from(past),
                 reservation.getId());
@@ -221,6 +224,48 @@ class RetroReservationIntegrationTest {
                 reservation.getId());
         delivery.deliver(reservation.getId());
         assertThat(reservationOf(meeting.getId()).getStatus()).isEqualTo(DispatchStatus.CANCELLED);
+        assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("킥오프 반은 추가와 누락 보정 모두 회고를 예약하지 않고 일반 반만 예약한다")
+    void kickoffHasNoRetroReservation() {
+        StudyGroup kickoff = groups.save(StudyGroup.createKickoff(study.getId()));
+        StudyMeeting opening = meetings.save(StudyMeeting.schedule(kickoff.getId(), days(2), null));
+        StudyMeeting regular = meetings.save(StudyMeeting.schedule(group.getId(), days(4), null));
+
+        scheduler.onAdded(study.getId(), kickoff.getId(), List.of(opening.getId()), Instant.now());
+
+        assertThat(reservations()).isEmpty();
+        assertThat(reconcile.reserveMissingRetros(Instant.now())).isEqualTo(1);
+        assertThat(reservations())
+                .extracting(WebNotificationDispatch::getSourceKey)
+                .containsExactly("meeting:" + regular.getId());
+    }
+
+    @Test
+    @DisplayName("클럽의 일별 인증은 회고 예약을 만들지 않고 이미 남아 있는 예약도 전달하지 않는다")
+    void clubHasNoRetroReservationOrDelivery() {
+        service.adminCreate(study.getId(), group.getId(), create(days(2)), ACTOR);
+        WebNotificationDispatch pending = reservations().getFirst();
+        jdbc.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", study.getProgramId());
+        StudyMeeting daily = meetings.save(StudyMeeting.schedule(group.getId(), days(4), null));
+
+        scheduler.onAdded(study.getId(), group.getId(), List.of(daily.getId()), Instant.now());
+
+        assertThat(reconcile.reserveMissingRetros(Instant.now())).isZero();
+        assertThat(reservations()).hasSize(1);
+        Timestamp past = Timestamp.from(Instant.now().minus(3, ChronoUnit.HOURS));
+        jdbc.update(
+                "UPDATE WEB_NOTIFICATION_DISPATCH SET DELIVER_AT = ?, NEXT_ATTEMPT_AT = ? WHERE ID"
+                    + " = ?",
+                past,
+                past,
+                pending.getId());
+        delivery.deliver(pending.getId());
+
+        assertThat(reservations().getFirst().getStatus()).isEqualTo(DispatchStatus.CANCELLED);
         assertThat(notifications.count()).isZero();
     }
 

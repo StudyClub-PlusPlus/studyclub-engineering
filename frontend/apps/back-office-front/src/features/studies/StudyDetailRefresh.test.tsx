@@ -42,6 +42,7 @@ const detail: ApiStudyDetail = {
   discordLinked: false,
   discordChannelUrl: null,
   driveUrl: null,
+  kickoffAt: null,
 };
 let client: QueryClient;
 const fetchMock = vi.fn();

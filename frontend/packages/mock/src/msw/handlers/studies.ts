@@ -2,6 +2,7 @@ import { memberTimeZones, recruitmentLocationLabel } from '@studyclub/utils';
 import { studyTimes, mockViewerZone } from '../timezone';
 import { HttpResponse } from 'msw';
 
+import { studies } from '../../data';
 import { apiStudies, findApiStudyDetail, findApiApplicationForm, type ApiPage, type ApiStudy } from '../data';
 import { mockClient, type MockResolveContext } from '../utils';
 
@@ -223,6 +224,15 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
         response: ({ params, request }: MockResolveContext) => {
           const detail = findApiStudyDetail(Number(params.id));
           if (!detail) return HttpResponse.json({ errorMessage: '스터디를 찾을 수 없습니다.' }, { status: 404 });
+          // 클럽 기수는 사용자 사이트와 같은 폼 — 출석 판 신청 답 열 머리가 되는 「출석부 표시」 질문이 들어 있다
+          const clubForm = findApiApplicationForm(detail.id);
+          if (clubForm?.questions.some((q) => q.showInRoster))
+            return {
+              studyId: detail.id,
+              title: detail.title,
+              description: detail.oneLineSummary,
+              questions: clubForm.questions,
+            };
           return {
             studyId: detail.id,
             title: detail.title,
@@ -279,6 +289,33 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
         response: { errorMessage: '스터디를 찾을 수 없습니다.' },
       },
       { label: '서버 오류', status: 500, response: { errorMessage: '서버 오류가 발생했습니다.' } },
+    ],
+  },
+  // 목록은 백오피스 서버 컴포넌트가 받는다(e2e mock-api). 브라우저는 클럽 출석 판의 달 넘기기(같은 클럽 기수 찾기)만 부른다
+  {
+    method: 'GET',
+    path: '/',
+    presets: [
+      {
+        label: '정상',
+        status: 200,
+        response: ({ request }: MockResolveContext) => {
+          const url = new URL(request.url);
+          const kind = url.searchParams.get('studyKind');
+          const keyword = url.searchParams.get('keyword')?.toLowerCase();
+          const items = studies
+            .filter((s) => !kind || (s.kind === 'club' ? 'CLUB' : 'STUDY') === kind)
+            .filter((s) => !keyword || s.title.ko.toLowerCase().includes(keyword))
+            .map((s) => ({
+              studyId: s.study_id,
+              programId: Number(s.program?.id ?? s.study_id),
+              title: s.title.ko,
+              studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
+              startAt: s.startAt ? `${s.startAt}T00:00:00+09:00` : null,
+            }));
+          return { items, total: items.length, offset: 0, limit: 100 };
+        },
+      },
     ],
   },
   {
@@ -338,6 +375,28 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
         response: { errorCode: 'CONFLICT', errorMessage: '공개 중인 스터디만 공개 취소할 수 있습니다.' },
       },
       { label: '서버 오류', status: 500, response: { errorMessage: '공개를 취소하지 못했습니다.' } },
+    ],
+  },
+  // 다음 달 기수 만들기 (specs/club-cohort) — 실제 서버는 201 + 새 기수 ID · 이어서 참여 인원. mock 은 기수를 만들지 않는다
+  {
+    method: 'POST',
+    path: '/:id/next-cohort',
+    presets: [
+      { label: '성공', status: 201, response: { studyId: 1, carried: 3 } },
+      {
+        label: '다음 달 기수 있음',
+        status: 409,
+        response: { errorCode: 'CONFLICT', errorMessage: '다음 달 기수가 이미 있습니다.' },
+      },
+      {
+        label: '정원 부족',
+        status: 400,
+        response: {
+          errorCode: 'INVALID_INPUT',
+          errorMessage: 'capacity: 이어서 참여하는 인원보다 작을 수 없습니다.',
+        },
+      },
+      { label: '서버 오류', status: 500, response: { errorMessage: '다음 달 기수를 만들지 못했습니다.' } },
     ],
   },
   // 운영 종료 — 실제 서버는 204. mock 은 상세 상태를 바꾸지 않는다

@@ -13,6 +13,7 @@ import type {
 import { ChevronDown } from 'lucide-react';
 
 import { cx } from './cx';
+import { HelpPopover } from './HelpPopover';
 
 /** design-system.md §9-2 — 입력 계열 공통 셸. */
 const CONTROL_BASE = cx(
@@ -37,6 +38,8 @@ export interface FieldShellProps {
   required?: boolean;
   /** 라벨 우측에 붙는 짧은 보조 문구(글자수 권장·단위 등). helper 와 달리 줄을 차지하지 않는다. */
   labelHint?: ReactNode;
+  /** 라벨 바로 옆 「?」 에 담는 설명. 화면에 늘 펼치는 helper 대신 쓴다. */
+  help?: ReactNode;
   htmlFor?: string;
   /** helper/error 문구의 id. 컨트롤이 `aria-describedby` 로 가리켜 스크린리더가 문구를 함께 읽는다. */
   messageId?: string;
@@ -50,6 +53,7 @@ export function FieldShell({
   error,
   required,
   labelHint,
+  help,
   htmlFor,
   messageId,
   children,
@@ -59,14 +63,22 @@ export function FieldShell({
     <div className='flex flex-col gap-1.5'>
       {(label || labelHint) && (
         <div className='flex items-baseline justify-between gap-2'>
-          <label htmlFor={htmlFor} className='type-label-lg text-ink'>
-            {label}
-            {required && (
-              <span className='ml-0.5 text-danger-fg' aria-hidden='true'>
-                *
-              </span>
+          <span className='flex items-center gap-1'>
+            <label htmlFor={htmlFor} className='type-label-lg text-ink'>
+              {label}
+              {required && (
+                <span className='ml-0.5 text-danger-fg' aria-hidden='true'>
+                  *
+                </span>
+              )}
+            </label>
+            {help && (
+              // 단추(24px)가 라벨 줄을 키워 옆 칸과 어긋나지 않게 위아래를 당긴다
+              <HelpPopover label={`${label} 설명`} className='-my-0.5'>
+                {help}
+              </HelpPopover>
             )}
-          </label>
+          </span>
           {labelHint && (
             <span
               className={cx(
@@ -91,7 +103,7 @@ export function FieldShell({
   );
 }
 
-type FieldMeta = Pick<FieldShellProps, 'label' | 'helper' | 'error' | 'required' | 'labelHint'>;
+type FieldMeta = Pick<FieldShellProps, 'label' | 'helper' | 'error' | 'required' | 'labelHint' | 'help'>;
 
 /**
  * helper/error 문구를 컨트롤에 잇는다. 문구가 있을 때만 id 를 만들고, 부르는 쪽이 넘긴 `aria-describedby` 뒤에 붙인다.
@@ -127,6 +139,7 @@ export function Input({
   error,
   required,
   labelHint,
+  help,
   className,
   id,
   size = 'md',
@@ -146,6 +159,7 @@ export function Input({
       error={error}
       required={required}
       labelHint={labelHint}
+      help={help}
       htmlFor={fieldId}
       messageId={messageId}
     >
@@ -207,6 +221,7 @@ export function Select({
   error,
   required,
   labelHint,
+  help,
   className,
   id,
   size = 'md',
@@ -225,6 +240,7 @@ export function Select({
       error={error}
       required={required}
       labelHint={labelHint}
+      help={help}
       htmlFor={fieldId}
       messageId={messageId}
     >
@@ -264,6 +280,7 @@ export function Textarea({
   error,
   required,
   labelHint,
+  help,
   className,
   id,
   rows = 4,
@@ -306,6 +323,7 @@ export function Textarea({
       error={error}
       required={required}
       labelHint={labelHint}
+      help={help}
       htmlFor={fieldId}
       messageId={messageId}
     >

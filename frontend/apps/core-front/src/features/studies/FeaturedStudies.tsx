@@ -14,9 +14,10 @@ export function FeaturedStudies({ locale }: { locale: Locale }) {
 
   const featured = studies
     .filter((s) => s.status === 'recruiting' || s.status === 'ongoing')
+    // 신청할 수 있는 스터디 먼저 — 진행 중 추가 모집도 여기에 든다
     .sort(
       (a, b) =>
-        (a.status === 'recruiting' ? 0 : 1) - (b.status === 'recruiting' ? 0 : 1) || (a.order ?? 99) - (b.order ?? 99),
+        (a.canApply ? 0 : 1) - (b.canApply ? 0 : 1) || (a.order ?? 99) - (b.order ?? 99),
     )
     .slice(0, 6);
 

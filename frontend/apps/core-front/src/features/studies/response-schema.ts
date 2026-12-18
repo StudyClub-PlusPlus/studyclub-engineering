@@ -1,4 +1,4 @@
-import { studyTimeFields } from '@studyclub/utils';
+import { formattedInstantSchema, studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const apiStudySchema = z.object({
@@ -12,7 +12,7 @@ export const apiStudySchema = z.object({
   ...studyTimeFields,
   canApply: z.boolean(),
   status: z.enum(['DRAFT', 'OPEN', 'ONGOING', 'ENDED', 'CLOSED']),
-  phase: z.union([z.literal('RECRUITING'), z.literal('ONGOING'), z.literal('CLOSED')]),
+  phase: z.union([z.literal('RECRUITING'), z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('CLOSED')]),
   recruitStatus: z.union([z.literal('RECRUITING'), z.literal('RECRUIT_CLOSED'), z.null()]),
   capacity: z.union([z.number(), z.null()]),
   currentApplicants: z.number(),
@@ -20,6 +20,7 @@ export const apiStudySchema = z.object({
   startAt: z.union([z.string(), z.null()]),
   endAt: z.union([z.string(), z.null()]),
   closingSoon: z.boolean(),
+  kickoffAtFormatted: formattedInstantSchema.nullish(),
 });
 
 export const apiStudyDetailSchema = z.object({
@@ -39,6 +40,10 @@ export const apiStudyDetailSchema = z.object({
     z.literal('CLOSED'),
   ]),
   recruitStatus: z.union([z.literal('RECRUITING'), z.literal('RECRUIT_CLOSED'), z.null()]),
+  /** 목록과 같은 단계. 작성 중이면 null. 이 값을 모르는 옛 서버를 위해 비어 있어도 받는다 */
+  phase: z
+    .union([z.literal('RECRUITING'), z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('CLOSED')])
+    .nullish(),
   curriculum: z.union([z.string(), z.null()]),
   capacity: z.union([z.number(), z.null()]),
   recruitDeadlineAt: z.union([z.string(), z.null()]),
@@ -51,6 +56,9 @@ export const apiStudyDetailSchema = z.object({
   driveUrl: z.union([z.string(), z.null()]),
   programTitle: z.string(),
   discordLinked: z.boolean(),
+  /** 킥오프 일시 — STUDY 이고 킥오프 회차가 있을 때만. CLUB 이면 null */
+  kickoffAt: z.union([z.string(), z.null()]),
+  kickoffAtFormatted: formattedInstantSchema.nullable(),
 });
 
 export const apiStudyPageSchema = z.object({

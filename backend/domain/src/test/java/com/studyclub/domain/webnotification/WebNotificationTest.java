@@ -3,7 +3,7 @@ package com.studyclub.domain.webnotification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.studyclub.domain.study.MeetingType;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.StudyKind;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -114,7 +114,7 @@ class WebNotificationTest {
     @Test
     @DisplayName("회고 안내의 목적지는 회차 ID 를 경로 재료로 담는다")
     void retroTargetCarriesMeetingId() {
-        MeetingRef meeting = new MeetingRef(44L, MeetingType.REGULAR, 3);
+        MeetingRef meeting = new MeetingRef(44L, GroupType.REGULAR, 3);
         WebNotification notification =
                 WebNotification.deliver(
                         10L,

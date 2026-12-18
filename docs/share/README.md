@@ -105,6 +105,7 @@
 
 | 날짜 | 건 | 상태 | 반영 | 공유 |
 |---|---|---|---|---|
+| 2026-12-18 | [킥오프·클럽 알림 수신 대상과 알림함 복귀·재시도 기준](2026-12-18-web-notification-inbox-policy.md) | 결정됨 | 됨 | 공유전 |
 | 2026-12-05 | [스터디가 끝나면 시스템이 「종료」로 저장하고, 끝까지 남은 사람을 「완료」로 바꾼다](2026-12-05-study-end-and-participant-completion.md) | 결정됨 | 일부 (POL-0002 · POL-0013 N06 · crew-joined-studies PRD) | 공유전 |
 | 2026-12-05 | [기존 업무 기능을 유지하고 회원 알림의 발송 조건을 확정했다](2026-12-05-web-notification-policy-decisions.md) | 결정됨 | 됨 (기획·프로토 #590, 웹 알림 spec·plan·tasks #589) | 공유전 |
 | 2026-12-05 | [회원 웹 알림 스펙, 구현 전에 정할 6가지](2026-12-05-web-notification-spec-decisions.md) · 12-05: 6가지 모두 결정, 리뷰 3건 반영 · 12-07: N14 중단자 제외, N06 #591 반영 | 결정됨 | 됨 (web-notification spec·plan·tasks, notification 90일 보관) | 공유전 |

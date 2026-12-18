@@ -4,15 +4,14 @@ import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
+import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.MeetingSnapshot;
-import com.studyclub.domain.study.MeetingType;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyMeetingsAdded;
 import com.studyclub.domain.study.StudyMeetingsRescheduled;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
@@ -72,6 +71,9 @@ public class AdminStudyGroupService {
                         .filter(g -> g.getStudyId().equals(studyId))
                         .orElseThrow(
                                 () -> new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다."));
+        if (group.isKickoff()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다.");
+        }
         if (request.name() != null) {
             // 엔티티를 바꾸기 전에 확인한다 — 먼저 바꾸면 조회 직전 자동 flush 가 제약 위반을 500 으로 낸다
             String name = StudyGroup.normalizeName(request.name());
@@ -200,19 +202,24 @@ public class AdminStudyGroupService {
     }
 
     /**
-     * 반을 지운다. 기본 반(스터디의 첫 반)은 명부가 비어 있어도 409 — 신청자가 들어가는 반이다. 탈퇴(DELETED) 밖의 명부 행이 하나라도 있으면 409 —
-     * 수료 · 참여 중단 크루의 반 기록이 끊기지 않게. 명부가 비어도 탈퇴 회원 밖의 출석 행이 남았으면 409 — 반을 옮긴 크루의 지난 출석은 옛 반에 남는다. 회차와
-     * 탈퇴 회원의 출석 행만 함께 지운다.
+     * 반을 지운다. 기본 반(스터디의 첫 일반 반)은 명부가 비어 있어도 409 — 신청자가 들어가는 반이다. 탈퇴(DELETED) 밖의 명부 행이 하나라도 있으면 409
+     * — 수료 · 참여 중단 크루의 반 기록이 끊기지 않게. 명부가 비어도 탈퇴 회원 밖의 출석 행이 남았으면 409 — 반을 옮긴 크루의 지난 출석은 옛 반에 남는다.
+     * 회차와 탈퇴 회원의 출석 행만 함께 지운다.
      */
     @Transactional
     public void delete(Long studyId, Long groupId) {
-        studyGroupRepository
-                .findById(groupId)
-                .filter(g -> g.getStudyId().equals(studyId))
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다."));
+        StudyGroup groupToDelete =
+                studyGroupRepository
+                        .findById(groupId)
+                        .filter(g -> g.getStudyId().equals(studyId))
+                        .orElseThrow(
+                                () -> new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다."));
+        if (groupToDelete.isKickoff()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다.");
+        }
         Long defaultGroupId =
                 studyGroupRepository
-                        .findFirstByStudyIdOrderByIdAsc(studyId)
+                        .findFirstByStudyIdAndGroupTypeOrderByIdAsc(studyId, GroupType.REGULAR)
                         .map(StudyGroup::getId)
                         .orElse(null);
         // 참여 명단 groups[].canDelete 와 같은 판정 — 버튼과 삭제가 어긋나지 않게
@@ -238,61 +245,6 @@ public class AdminStudyGroupService {
         studyAttendanceRepository.deleteByStudyGroupId(groupId);
         studyMeetingRepository.deleteByStudyGroupIdIn(List.of(groupId));
         studyGroupRepository.deleteById(groupId);
-    }
-
-    /**
-     * 반의 킥오프(0회차)를 정하거나 옮긴다 (specs/study-meeting/spec.md 결정 11). 없으면 만들고, 있으면 일자만 바꾼다. 지난 시각도 받는다 —
-     * 이미 운영 중인 반의 킥오프를 나중에 적는다. 출석 행은 깔지 않는다 — 킥오프는 기록이 없으면 빈 칸이고, 디스코드 출석·출석부 저장이 행을 만든다.
-     */
-    @Transactional
-    public void setKickoff(Long studyId, Long groupId, Instant scheduledAt, Long actorAccountId) {
-        // 회차 API 와 같은 순서로 잠근다 — 분반 먼저, 트랜잭션의 첫 조회로
-        StudyGroup group =
-                studyGroupRepository
-                        .findByIdForUpdate(groupId)
-                        .filter(g -> g.getStudyId().equals(studyId))
-                        .orElseThrow(
-                                () -> new BusinessException(ErrorCode.NOT_FOUND, "반을 찾을 수 없습니다."));
-        Study study = study(studyId);
-        // 킥오프도 회차다 — 끝난 스터디는 지난 날로 적는 것도 막고, 종료일과 같거나 뒤로는 잡지 않는다
-        study.assertMeetingsChangeable(Instant.now());
-        study.assertMeetingsBeforeEnd(
-                List.of(scheduledAt), MeetingSchedule.zoneOf(group.getTimezone()));
-        // 옮길 때만 회차 행을 잠근다 — 디스코드가 같은 킥오프를 시작시키며 쓴 시작 시각을 옛 값으로 덮지 않게. 처음 만들 때는 잠그지 않는다: 회차 없는 두
-        // 반이 같은 gap 을 잡고 서로의 INSERT 를 기다리다 교착한다 (회차 추가와 같은 이유)
-        List<StudyMeeting> meetings =
-                studyMeetingRepository.existsByStudyGroupIdAndMeetingType(
-                                groupId, MeetingType.KICKOFF)
-                        ? studyMeetingRepository.findByStudyGroupIdForUpdate(groupId)
-                        : studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
-        StudyMeeting kickoff =
-                meetings.stream().filter(StudyMeeting::isKickoff).findFirst().orElse(null);
-        new MeetingSchedule(group.getTimezone(), meetings).checkKickoff(kickoff, scheduledAt);
-        Instant now = Instant.now();
-        if (kickoff == null) {
-            StudyMeeting created =
-                    studyMeetingRepository.save(StudyMeeting.kickoff(groupId, scheduledAt));
-            if (created.getScheduledAt().isAfter(now)) {
-                List<StudyMeeting> all =
-                        studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(groupId);
-                eventPublisher.publishEvent(
-                        new StudyMeetingsAdded(
-                                EventMeta.now(actorAccountId),
-                                studyId,
-                                groupId,
-                                MeetingSnapshot.of(all, List.of(created.getId()))));
-            }
-        } else {
-            Instant previousAt = kickoff.getScheduledAt();
-            boolean wasUpcoming = kickoff.isNotStarted() && previousAt.isAfter(now);
-            kickoff.rescheduleKickoff(scheduledAt);
-            if (wasUpcoming
-                    && !kickoff.getScheduledAt().equals(previousAt)
-                    && kickoff.getScheduledAt().isAfter(now)) {
-                publishRescheduled(
-                        studyId, groupId, meetings, List.of(kickoff.getId()), actorAccountId);
-            }
-        }
     }
 
     /** 제목만으로 반을 만든다. 회차·출석은 만들지 않는다 — 회차는 회차 추가 API 로만 생긴다. */
