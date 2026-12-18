@@ -10,9 +10,7 @@ export function recruitmentDeadlineAt(study: Study): string | undefined {
   if (!raw) return undefined;
   if (/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(raw) && Number.isFinite(Date.parse(raw))) return new Date(raw).toISOString();
   const fixture = (seed as Record<string, { source: string; at: string }>)[study.id];
-  if (fixture?.source === raw) return fixture.at;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(`${raw}T23:59:59+09:00`).toISOString();
-  return undefined;
+  return fixture?.source === raw ? fixture.at : undefined;
 }
 
 /** 전 지역에서 동일한 순간에 닫힌다. 서버가 이미 닫은 모집은 다시 열지 않는다. */

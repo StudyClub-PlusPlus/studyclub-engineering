@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 
 import { CircleHelp } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 import { IconButton } from './Button';
 import { cx } from './cx';
