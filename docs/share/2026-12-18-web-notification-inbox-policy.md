@@ -4,7 +4,7 @@
   - 01-planning/_registry/policies/POL-0013-web-notification.md — 됨
   - 01-planning/stories/crew-read-notifications/PRD.md — 됨
   - 01-planning/stories/crew-read-notifications/acceptance.md — 됨
-  - specs/web-notification/spec.md — 안 됨
+  - specs/web-notification/spec.md — 됨
 ---
 
 # 킥오프와 클럽 알림의 수신 대상, 알림함 복귀와 재시도 기준

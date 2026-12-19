@@ -1,6 +1,6 @@
 # 회원 탈퇴 API Spec
 
-> 웹 알림 삭제 연동 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)): 탈퇴 시 개인 웹 알림과 전용 스냅샷을 즉시 삭제하고 개인 예약(`N14`)을 취소한다. 기존 운영용 이메일 발송 이력·감사 기록의 비식별화·보관 규칙은 유지한다.
+> 웹 알림 삭제 연동([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)): 탈퇴 시 개인 웹 알림과 전용 스냅샷을 즉시 삭제하고 회고 예약(`N14`)의 수신 대상에서 제외한다. 기존 운영용 이메일 발송 이력·감사 기록의 비식별화·보관 규칙은 유지한다.
 
 > ERD: [ACCOUNT](../../docs/erd/ACCOUNT.md), [ACCOUNT_IDENTITY](../../docs/erd/ACCOUNT_IDENTITY.md), [ACCOUNT_CONSENT](../../docs/erd/ACCOUNT_CONSENT.md), [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md), [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md), [STUDY_REVIEW](../../docs/erd/STUDY_REVIEW.md), [STUDY_PROPOSAL](../../docs/erd/STUDY_PROPOSAL.md), [STUDY_PROPOSAL_INTEREST](../../docs/erd/STUDY_PROPOSAL_INTEREST.md), [STUDY_BOOKMARK](../../docs/erd/STUDY_BOOKMARK.md), [NOTIFICATION](../../docs/erd/NOTIFICATION.md)
 > Story PRD: [회원 탈퇴](../../01-planning/stories/crew-leave/PRD.md)
@@ -72,6 +72,7 @@
    - `ACCOUNT_LEAVE_REASON` 1행 insert (`reason`, `createdAt=now`). accountId 는 담지 않는다.
    - `ACCOUNT_IDENTITY` WHERE `ACCOUNT_ID=accountId` 전부 물리 삭제 (로그인 수단 파기 — 이 삭제가 빠지면 재가입 시 `UNIQUE(ISSUER, PROVIDER_ACCOUNT_ID)` 에 걸려 [완료 기준 6](#완료-기준)이 깨진다).
    - **행사 신청 (애플 연결 해제 뒤, 아래 `NOTIFICATION` 비식별보다 먼저)**: `CLUB_EVENT_REGISTRATION` WHERE `ACCOUNT_ID=accountId` 의 `CLUB_EVENT_ID` 를 상태와 관계없이 모아 그 `CLUB_EVENT` 행들을 ID 오름차순으로 쓰기 잠금한다. 그중 `STATUS ≠ CANCELLED` 이고 종료 전(`now < effectiveEndsAt`)인 행사의 `PENDING`·`CONFIRMED` 신청을 `STATUS=CANCELLED`·`CANCEL_REASON=ACCOUNT_DELETED`·`STATUS_CHANGED_BY=NULL` 로 조건부 갱신한다 — 자리를 돌려준다. 도메인 이벤트 · 자동 메일은 없다. 종료·취소된 행사의 신청과 끝난(`DECLINED`·`CANCELLED`) 이력은 그대로 둔다. 잠금 순서는 언제나 `ACCOUNT` → `CLUB_EVENT` 다 (신청 제출도 같은 순서라 교착이 없고, 행사 목록을 고른 뒤 새 신청이 끼어들지 않는다). 애플 연결 해제는 외부 호출이라 그 뒤에 행사 행을 잠근다 — 애플 응답을 기다리는 동안 같은 행사의 다른 회원 신청이 막히지 않게 (PR #516 리뷰). 행사 잠금을 먼저 잡아 두므로 행사 잠금 아래에서 메일을 예약하던 요청은 이미 커밋해 아래 비식별에 걸리거나, 탈퇴가 끝난 뒤 계정이 없음을 보고 예약하지 않는다 — [event-registration 「탈퇴할 때」](../event-registration/spec.md#탈퇴할-때).
+   - **웹 알림 (행사 신청 취소 뒤)**: `WEB_NOTIFICATION` · `WEB_NOTIFICATION_DISPATCH_RECIPIENT`(미처리 건의 이 회원 행) · `WEB_NOTIFICATION_READ_ALL` 의 `ACCOUNT_ID=accountId` 를 물리 삭제한다. 개인 알림이라 비식별이 아니라 즉시 삭제다. 이미 만들어진 발생 건은 전달 시점에 계정이 없으면 건너뛴다 ([web-notification](../web-notification/spec.md)). `N14`는 회차별 예약을 유지하고 탈퇴 회원을 전달 대상에서 뺀다. 탈퇴 후 첫 회신을 저장해도 `N22` 발생 건과 수신자 행, 제목 사본은 새로 만들지 않는다.
    - `REFRESH_TOKEN` WHERE `ACCOUNT_ID=accountId` 전부 물리 삭제 (발급된 refresh token 무효화 — 탈퇴 후 남은 token 으로 새 access token 을 발급받는 경로를 차단한다).
    - `STUDY_PARTICIPANT` WHERE `ACCOUNT_ID=accountId` 전부 `STATUS=DELETED` + `LEFT_AT=now` 로 전환 (물리 삭제 아님 — 지우면 `STUDY_ATTENDANCE` 가 갈 곳을 잃어 출석률 집계에서 전체 이력이 빠진다). 이 사람이 맡고 있던 네비게이터 자리가 사라진다. 공동 네비게이터가 없었다면 그 스터디는 네비게이터가 없는 상태가 되고, 있었다면 그 사람만 남는다 — 어느 쪽이든 시스템은 구분하지 않고 똑같이 처리한다.
    - `STUDY_BOOKMARK` WHERE `ACCOUNT_ID=accountId` 전부 물리 삭제 (관심 표시 파기).
@@ -315,6 +316,9 @@ API 를 불렀을 때 403 을 받는 모순처럼 보인다.
 | `STUDY_APPLICATION` (신청서 답변) | 보존, 단 `FORM_ANSWER.discordNickname` 만 비식별 | 나머지는 `STUDY_ATTENDANCE` 와 동일 매커니즘. `discordNickname` 은 행에 직접 박힌 PII 라 별도 마스킹 필요 — [상세](#study_application-의-form_answerdiscordnickname) |
 | `STUDY_PROPOSAL` (제안 본문) | `STATUS=OPEN` 인 것만 `CLOSED` 로 전환, 행·본문 보존 | [STUDY_PROPOSAL 처리](#study_proposal-처리--기존-상태-전이-재사용) — 제3자 관심 표시 보호 |
 | `NOTIFICATION` (알림 이력) | 보존 + PII 필드만 비식별 | [알림 비식별화](#알림-비식별화) |
+| `WEB_NOTIFICATION` (회원 웹 알림) | 물리 삭제 | 개인 알림이라 비식별이 아니라 즉시 삭제 — 1년 보관보다 탈퇴가 우선 ([web-notification](../web-notification/spec.md)) |
+| `WEB_NOTIFICATION_DISPATCH_RECIPIENT` (미처리 발생 건의 수신자 행) | 이 회원 행만 물리 삭제 | 같은 이유. 이미 만들어진 발생 건은 전달 시점에 계정이 없으면 건너뛴다 |
+| `WEB_NOTIFICATION_READ_ALL` (모두 읽음 범위) | 물리 삭제 | 같은 이유 |
 | `CLUB_EVENT_REGISTRATION` (행사 신청) | 종료 전 행사의 확인 대기 · 참가 확정만 `CANCELLED`·`ACCOUNT_DELETED` 로 바꿔 자리를 돌려주고, 행 · 질문 · 답 사본은 보존 | 연락처 사본이 없어 지울 칸이 없다. `ACCOUNT_ID` 는 FK 없는 ID 참조라 `STUDY_ATTENDANCE` 와 같은 매커니즘으로 비식별. 자유 서술 답은 스터디 신청과 같은 기준으로 자동 파기하지 않는다 (P3, [event-registration](../event-registration/spec.md#탈퇴할-때)) |
 | 문의 첨부 이미지 (S3 `gigs/feedbacks/…`, `STORAGE_OBJECT` 행, `FEEDBACK_IMAGE` 행) | 트랜잭션 안에서 `STORAGE_OBJECT` 를 `DELETING`·`FEEDBACK_IMAGE` 삭제, 커밋 뒤 S3 파일·행 삭제 | 프로필 사진과 같은 이유 — 주소만 지우면 파일이 공개 주소에 남는다 (2026-10-26, PR #341) |
 | `FEEDBACK` (문의·오류 신고 본문·회신·메모) | 첫 답변일부터 1년, 미답변은 접수일부터 1년까지 보존한 뒤 자동 물리 삭제 | 탈퇴로 기준일을 바꾸지 않는다. 운영 화면에는 「탈퇴한 사용자」로 보이지만 자유입력 내용에는 개인정보가 남을 수 있다 ([결정](../../docs/share/2026-10-31-feedback-retention.md)) |

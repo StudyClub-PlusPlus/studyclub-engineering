@@ -1,10 +1,12 @@
 package com.studyclub.domain.attendance;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -108,6 +110,18 @@ public interface StudyAttendanceRepository extends JpaRepository<StudyAttendance
     /** 반 이동 — 새 반 예정 회차에 이미 출석 행이 있는 (회차, 계정) 을 한 번에 찾는다. */
     List<StudyAttendance> findByStudyMeetingIdInAndAccountIdIn(
             Collection<Long> studyMeetingIds, Collection<Long> accountIds);
+
+    /**
+     * 저장 직전 서버 값을 쓰기 잠금으로 읽는다 (N13). 잠금 읽기는 트랜잭션 스냅샷이 아니라 커밋된 최신 값을 본다 — 앞선 저장이 있으면 그 결과를 이전 값으로
+     * 본다. 요청한 (회차, 계정) 보다 넓게 읽지만 같은 반 회차는 이미 잠겨 있어 더 기다리지 않는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "SELECT a FROM StudyAttendance a"
+                    + " WHERE a.studyMeetingId IN :studyMeetingIds AND a.accountId IN :accountIds")
+    List<StudyAttendance> findForUpdateByMeetingsAndAccounts(
+            @Param("studyMeetingIds") Collection<Long> studyMeetingIds,
+            @Param("accountIds") Collection<Long> accountIds);
 
     /** 출석 한 행을 지운다 — 미체크로 되돌리기. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

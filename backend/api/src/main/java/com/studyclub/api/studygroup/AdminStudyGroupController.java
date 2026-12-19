@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,13 +52,11 @@ public class AdminStudyGroupController {
     @Operation(
             summary = "반 수정",
             description =
-                    "ADMIN만 호출 가능. 보낸 필드만 반영한다."
-                            + " name: 1~20자, 같은 스터디에 같은 이름이면 409."
-                            + " daysOfWeek: mon~sun 소문자, 1개 이상, null 이면 미정으로 되돌린다."
-                            + " startTime: HH:mm(분반 현지), null 이면 미정으로 되돌린다."
-                            + " timezone 없이 startTime 만 보내면 400."
-                            + " timezone: POL-0006 허용 값(Asia/Seoul · America/New_York · America/Vancouver"
-                            + " · America/Los_Angeles), null 이면 미정(startTime 도 함께 지운다)으로 되돌린다."
+                    "ADMIN만 호출 가능. 보낸 필드만 반영한다. name: 1~20자, 같은 스터디에 같은 이름이면 409. daysOfWeek:"
+                            + " mon~sun 소문자, 1개 이상, null 이면 미정으로 되돌린다. startTime: HH:mm(분반 현지), null 이면"
+                            + " 미정으로 되돌린다. timezone 없이 startTime 만 보내면 400. timezone: POL-0006 허용"
+                            + " 값(Asia/Seoul · America/New_York · America/Vancouver ·"
+                            + " America/Los_Angeles), null 이면 미정(startTime 도 함께 지운다)으로 되돌린다."
                             + " moveUpcomingMeetings: true 면 시작 전 회차도 같은 날짜의 새 시간대·시각으로 옮긴다(기본 false)."
                             + " 끝난 스터디면 옮기지 않고 409 STUDY_ENDED, 옮긴 회차가 종료일과 같거나 뒤면 400"
                             + " MEETING_AFTER_STUDY_END — 둘 다 반 수정까지 되돌린다.")
@@ -65,7 +64,9 @@ public class AdminStudyGroupController {
     public StudyGroupUpdateResponse update(
             @PathVariable Long studyId,
             @PathVariable Long groupId,
-            @Valid @RequestBody StudyGroupUpdateRequest request) {
-        return adminStudyGroupService.update(studyId, groupId, request);
+            @Valid @RequestBody StudyGroupUpdateRequest request,
+            Authentication authentication) {
+        Long actorAccountId = (Long) authentication.getPrincipal();
+        return adminStudyGroupService.update(studyId, groupId, request, actorAccountId);
     }
 }

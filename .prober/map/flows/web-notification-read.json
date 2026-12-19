@@ -1,0 +1,10 @@
+{
+  "name": "웹 알림 모두 읽음",
+  "trigger": "POST /api/me/notifications/read-all (Idempotency-Key)",
+  "spec": "specs/web-notification/spec.md",
+  "steps": [
+    { "table": "ACCOUNT", "op": "lock", "note": "첫 시도의 경계를 잡을 때만 FOR UPDATE 후 MAX(ID) = snapshotMaxId (별도 트랜잭션)" },
+    { "table": "WEB_NOTIFICATION_READ_ALL", "op": "insert", "note": "asOf · snapshotMaxId · 역할 범위를 읽음 처리와 다른 트랜잭션으로 먼저 커밋. 같은 키 재시도는 이 행을 읽어 최초 범위만 처리. 범위가 바뀌면 409" },
+    { "table": "WEB_NOTIFICATION", "op": "update", "note": "READ_AT 이 비어 있고 ID <= snapshotMaxId · 90일 창 · 역할 범위인 행만 읽음. 행 삭제 없음" }
+  ]
+}

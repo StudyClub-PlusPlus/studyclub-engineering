@@ -24,4 +24,8 @@ public interface StudyMeetingRetroRepository extends JpaRepository<StudyMeetingR
                     + " WHERE r.meetingId IN :meetingIds AND r.participantId = :participantId")
     Set<Long> findMeetingIdsByMeetingIdInAndParticipantId(
             @Param("meetingIds") List<Long> meetingIds, @Param("participantId") Long participantId);
+
+    /** 그 회차에 회고를 쓴 참여자 ID (N14 미작성 판정). */
+    @Query("SELECT r.participantId FROM StudyMeetingRetro r WHERE r.meetingId = :meetingId")
+    Set<Long> findParticipantIdsByMeetingId(@Param("meetingId") Long meetingId);
 }

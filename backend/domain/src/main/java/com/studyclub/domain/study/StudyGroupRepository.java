@@ -15,6 +15,18 @@ public interface StudyGroupRepository extends JpaRepository<StudyGroup, Long> {
 
     Optional<StudyGroup> findByStudyIdAndGroupType(Long studyId, GroupType groupType);
 
+    /** 회고를 안내할 일반 반인지 예약 시점과 전달 직전에 같은 기준으로 확인한다. */
+    @Query(
+            """
+            SELECT s.id FROM StudyGroup g
+            JOIN Study s ON g.studyId = s.id
+            LEFT JOIN StudyProgram p ON s.programId = p.id
+            WHERE g.id = :groupId
+              AND g.groupType = com.studyclub.domain.study.GroupType.REGULAR
+              AND (p.id IS NULL OR p.studyKind <> com.studyclub.domain.study.StudyKind.CLUB)
+            """)
+    Optional<Long> findStudyIdForRetroNotification(@Param("groupId") Long groupId);
+
     List<StudyGroup> findByStudyIdInAndGroupType(Collection<Long> studyIds, GroupType groupType);
 
     /** 기본 반 — 그 스터디에서 처음 만든 일반 반. 신청자가 여기로 들어간다. */

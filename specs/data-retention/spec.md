@@ -1,6 +1,6 @@
 # 데이터 보관 기한과 자동 정리
 
-> 웹 알림 보관·삭제 예정([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)): 회원 웹 알림은 최근 90일 미만만 조회하고, 웹 알림 행·전용 스냅샷은 생성 기준 1년(UTC 달력) 후 일일 정리하며 탈퇴 시 즉시 삭제한다(읽음·재처리·취소메일 연결로 만료 연장 없음). 공용 원본(공지·메일·문의·감사 기록)은 아래 기존 규칙을 유지한다.
+> 웹 알림 보관·삭제([POL-0013](../../01-planning/_registry/policies/POL-0013-web-notification.md)): 회원 웹 알림은 최근 90일 미만만 조회하고, 웹 알림 행·전용 스냅샷은 생성 기준 1년(UTC 달력) 후 일일 정리하며 탈퇴 시 즉시 삭제한다(읽음·재처리·취소메일 연결로 만료 연장 없음). 공용 원본(공지·메일·문의·감사 기록)은 아래 기존 규칙을 유지한다.
 
 상태: 구현완료 (규칙·만료일 보완 스테이지 검증 완료, beta 미머지) · 결정일: 2026-10-31 · 보완: 2026-11-01
 
@@ -21,6 +21,9 @@
 | 캡틴↔크루, 네비게이터↔크루 권한 변경 | 감사 로그 `CREATED_AT` | 3년 | 해당 감사 로그 행 |
 | 네비게이터 참여 중단·계정 탈퇴로 인한 권한 말소 | 감사 로그 `CREATED_AT` | 3년 | 해당 감사 로그 행 |
 | 행사 전체 취소 ([event-status](../event-status/spec.md#행사-취소-감사-기록-s4)) | 감사 로그 `CREATED_AT` | 3년** | 해당 감사 로그 행 |
+| 웹 알림 ([web-notification](../web-notification/spec.md)) | `DELIVER_AT` | 1년(UTC 달력 `plusYears`) — 노출은 90일 | `WEB_NOTIFICATION`. 일 1회 정리가 100건 단위로 지운다 (`web-notification.retention.enabled`) |
+| 웹 알림 발생 건 | `UPDATED_AT` | `DONE`·`CANCELLED` 30일, `FAILED` 1년 | `WEB_NOTIFICATION_DISPATCH` (수신자 행은 FK 연쇄 삭제) |
+| 웹 알림 전체 읽음 기록 | `CREATED_AT` | 1일 | `WEB_NOTIFICATION_READ_ALL`. 화면에서 최초 전송 후 24시간 이상 지난 키로 재시도하지 않는다 |
 
 UTC 달력의 `plusYears`로 계산하고 만료 시각 이상이면 지운다. 윤년 2월 29일은 다음 해당 연도의 2월 말일이다. 추가 답변·수정·탈퇴·배포로 시계를 재시작하지 않는다. 문의 파일 삭제 실패 시 `DELETING` 행을 남겨 재시도한다. S3 버전 관리·백업의 실제 영구 파기는 별도 저장소 수명주기 확인 대상이며 앱 삭제 성공만으로 과거 버전까지 삭제됐다고 간주하지 않는다.
 
