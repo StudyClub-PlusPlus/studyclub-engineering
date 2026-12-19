@@ -220,7 +220,7 @@ erDiagram
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | core-front `/my` 내 정보 (`ProfileCard`) | 닉네임 · 시간대 · 마케팅 · 디스코드 연결됨 | 이름 · 직군 · 거주 지역(국가/도시) 조회 및 수정 UI 연결, 즉시 반영하는 설정과 프로필 편집 영역 분리 |
-| BE | `PATCH /api/me` · `GET /api/me` | 닉네임 · 시간대 구현완료 | `realName` · `jobTitle` · `countryCode` · `city` 조회·수정 확장 (`specs/profile-edit/spec.md` 갱신) |
+| BE | `PATCH /api/me` · `GET /api/me` | 닉네임 · 시간대 구현완료 · 이름 · 직군 · 거주 지역 스펙작성중 ([profile-fields](../../../specs/profile-fields/spec.md)) | `realName` · `jobTitle` · `countryCode` · `city` 조회·수정 확장 구현 |
 | Playground | 마이페이지 내 정보 (이름·직군·지역 포함) | 구현 · 브라우저 시뮬레이션 | 없음 |
 | BE | `GET /api/me` | 구현완료 — nullable `discordHandle` 포함 | 없음 |
 | BE | `DELETE /api/me/discord/link` | 구현완료 — 참여 중이면 409 `DISCORD_UNLINK_BLOCKED` ([스펙](../../../specs/study-application/spec.md#디스코드-연결-해제)) | 없음 |
@@ -244,7 +244,7 @@ erDiagram
 
 ### 처리
 
-- 저장은 바뀐 필드만 받는다
+- 저장은 바뀐 것과 상관없이 내 정보의 여섯 항목(닉네임 · 이름 · 직군 · 국가 · 도시 · 시간대)을 모두 보낸다. 서버는 부분 갱신을 하지 않는다 ([profile-fields](../../../specs/profile-fields/spec.md) `PATCH /api/me`)
 - 닉네임 중복은 저장 시 서버가 다시 판정한다. 본인 계정은 비교 대상에서 뺀다
 - 실패 응답: 400 형식 · 409 중복 · 401 세션 만료. 실패해도 입력값은 화면에 남긴다
 

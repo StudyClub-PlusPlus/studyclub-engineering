@@ -2,6 +2,8 @@
 
 > **시간대 확장 (2026-11-27 BE 반영):** `timeZone` 검증·선택기는 [timezone/spec.md](../timezone/spec.md) §3.1 이 정본이다. 서버는 지역 이름이 있는 모든 IANA 를 받고, 오프셋만 있는 ID 는 400, deprecated 링크는 정본으로 저장한다. 시간대가 바뀌면 커밋 뒤 회원 시간대 후보 캐시를 비운다(§6).
 >
+> **이름·직군·거주 지역 (2026-12 개편, #621):** `PATCH /api/me` 요청에 `realName`·`jobTitle`·`countryCode`·`city` 가 필수로 붙고(부분 갱신 없음 그대로), 바뀌면 서버가 디스코드 서버 별명을 다시 만든다. 프로필 미완성 계정은 `403 PROFILE_REQUIRED` — 보충 입력 API 를 쓴다. 정본은 [profile-fields/spec.md](../profile-fields/spec.md).
+>
 > Story PRD: [크루는 프로필을 수정할 수 있다.](../../01-planning/stories/crew-edit-profile/PRD.md)
 
 마이페이지 내 정보 카드에서 **닉네임·시간대**를 고쳐 서버에 저장한다. 저장 API 는 `PATCH /api/me` 신규.
