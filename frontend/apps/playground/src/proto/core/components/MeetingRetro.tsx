@@ -95,7 +95,7 @@ export function RetroBoard({
   if (ended.length === 0) {
     return (
       <p data-anno='retro:5' className='py-16 text-center type-body-sm text-fg-muted'>
-        아직 끝난 미팅이 없어요. 미팅이 끝나면 여기서 회고를 남기고 볼 수 있어요.
+        아직 끝난 미팅이 없습니다. 미팅이 끝나면 여기서 회고를 남기고 볼 수 있습니다.
       </p>
     );
   }
@@ -170,12 +170,12 @@ export function RetroBoard({
           {/* 크루에게는 누가 안 썼는지(이름)를 보이지 않는다 — 내가 안 썼을 때만 쓰자고 권한다. 이름 목록은 네비게이터 · 캡틴의 작성 현황에만. */}
           {canWrite && !current.mine && (
             <p data-anno='retro:4' className='rounded-card bg-info-bg px-5 py-3 type-body-sm text-info-fg'>
-              아직 회고를 작성하지 않았어요! 회고를 작성해 생각을 나누어 보아요.
+              아직 회고를 작성하지 않았습니다.
             </p>
           )}
           {retros.length === 0 ? (
             <p className='rounded-card border border-dashed border-border py-12 text-center type-body-sm text-fg-muted'>
-              아직 이 회차에 남긴 회고가 없어요.
+              아직 이 회차에 남긴 회고가 없습니다.
             </p>
           ) : (
             RETRO_SECTIONS.map((s, i) => (
@@ -339,13 +339,13 @@ export function RetroWriteForm({
   if (status === undefined || offRoster) return null;
 
   const blocked = !status
-    ? '이 회차를 찾을 수 없어요.'
+    ? '이 회차를 찾을 수 없습니다.'
     : !status.ended
-      ? '미팅이 끝나면 회고를 쓸 수 있어요.'
+      ? '미팅이 끝나면 회고를 쓸 수 있습니다.'
       : !status.open
-        ? '작성 기한이 지나 회고를 쓰거나 고칠 수 없어요.'
+        ? '작성 기한이 지나 회고를 쓰거나 고칠 수 없습니다.'
         : !status.iWrite
-          ? '이 회차의 회고를 작성할 수 없어요.'
+          ? '이 회차의 회고를 작성할 수 없습니다.'
           : null;
   if (blocked || !status) {
     return (
@@ -362,13 +362,17 @@ export function RetroWriteForm({
   const submit = () => {
     const errs = validateRetro(answers);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
-    const res = saveMyRetro(study, status.meeting.id, answers);
-    if (!res.ok) {
-      toast.error(res.reason === 'CLOSED' ? '작성 기한이 지나 저장하지 못했어요.' : '저장하지 못했어요.');
+    const firstError = RETRO_SECTIONS.find((s) => errs[s.key])?.key;
+    if (firstError) {
+      document.getElementById(`retro-${firstError}`)?.focus();
       return;
     }
-    toast.success(editing ? '회고를 고쳤어요.' : '회고를 남겼어요.');
+    const res = saveMyRetro(study, status.meeting.id, answers);
+    if (!res.ok) {
+      toast.error(res.reason === 'CLOSED' ? '작성 기한이 지나 저장하지 못했습니다.' : '회고를 저장하지 못했습니다. 다시 시도해 주세요.');
+      return;
+    }
+    toast.success(editing ? '회고가 저장되었습니다.' : '회고가 제출되었습니다.');
     router.push(listHref);
   };
 
@@ -377,22 +381,18 @@ export function RetroWriteForm({
       <h2 className='type-headline-md'>
         {status.label} 회고 {editing ? '수정' : '작성'}
       </h2>
-      <p className='mt-1 type-body-sm text-fg-secondary'>오늘 미팅에서 좋았던 점, 개선할 점, 소감을 남겨 주세요.</p>
 
       <div
         data-anno='retro:7'
-        className='mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface-raised px-5 py-4'
+        className='mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 type-body-sm'
       >
-        <div>
-          <p className='type-label-lg text-fg'>
-            {status.label} · {retroMeetingDate(study, status.meeting, zone)}
-            {status.meeting.title ? ` · ${status.meeting.title}` : ''}
-          </p>
-          <p className='mt-0.5 type-body-sm text-fg-muted'>
-            {shortDateTime(status.deadline.toISOString(), zone, true)}까지 쓰고 고칠 수 있어요
-          </p>
-        </div>
-        <Badge tone='ended'>미팅 종료 {shortDateTime(end.toISOString(), zone, true)}</Badge>
+        <p className='text-fg'>
+          {status.label} · {retroMeetingDate(study, status.meeting, zone)}
+          {status.meeting.title ? ` · ${status.meeting.title}` : ''}
+        </p>
+        <p className='tnum text-fg-muted'>
+          {shortDateTime(status.deadline.toISOString(), zone, true)}까지 · 종료 {shortDateTime(end.toISOString(), zone, true)}
+        </p>
       </div>
 
       <form
@@ -407,10 +407,10 @@ export function RetroWriteForm({
         {RETRO_SECTIONS.map((s, i) => (
           <Textarea
             key={s.key}
-            label={`${i + 1}. ${s.label}`}
+            id={`retro-${s.key}`}
+            label={`${i + 1}. ${s.label}${s.required ? '' : ' (선택)'}`}
             required={s.required}
-            labelHint={s.required ? undefined : '선택'}
-            helper={errors[s.key] ? undefined : s.hint}
+            help={s.hint}
             error={errors[s.key]}
             placeholder={s.placeholder}
             rows={5}
@@ -428,7 +428,7 @@ export function RetroWriteForm({
           <ButtonLink variant='secondary' linkAs={Link} href={listHref}>
             취소
           </ButtonLink>
-          <Button type='submit'>{editing ? '수정 저장' : '회고 제출'}</Button>
+          <Button type='submit'>{editing ? '저장' : '제출'}</Button>
         </div>
       </form>
     </div>
