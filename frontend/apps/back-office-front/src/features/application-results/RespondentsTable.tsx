@@ -4,7 +4,7 @@ import { answerText, daysText, notAskedLabel, resultColumns } from '@/features/a
 import type { ApplicationResultsResponse } from '@/features/application-results/types';
 import { zoneLabel } from '@/features/schedule/time';
 
-export function RespondentsTable({ data, club }: { data: ApplicationResultsResponse; club: boolean }) {
+export function RespondentsTable({ data }: { data: ApplicationResultsResponse }) {
   const columns = resultColumns(data);
   return (
     <TableCard stickyFirstColumn>
@@ -13,7 +13,7 @@ export function RespondentsTable({ data, club }: { data: ApplicationResultsRespo
           <th className='whitespace-nowrap'>디스코드 별명</th>
           <th>이메일</th>
           <th className='whitespace-nowrap'>시간대</th>
-          {!club && <th className='whitespace-nowrap'>참여 가능한 요일</th>}
+          <th className='whitespace-nowrap'>참여 가능한 요일</th>
           {columns.map((column) => (
             <th key={column.id} className='min-w-48 whitespace-normal break-words'>
               {column.label || '(제목 없음)'}
@@ -38,7 +38,7 @@ export function RespondentsTable({ data, club }: { data: ApplicationResultsRespo
             <td className='whitespace-nowrap'>
               {application.timeZone ? zoneLabel(application.timeZone) : <span className='text-fg-muted'>미설정</span>}
             </td>
-            {!club && <td className='whitespace-nowrap'>{daysText(application.availableDays)}</td>}
+            <td className='whitespace-nowrap'>{daysText(application.availableDays)}</td>
             {columns.map((column) => {
               const notAsked = notAskedLabel(column, application, data.applications);
               return (

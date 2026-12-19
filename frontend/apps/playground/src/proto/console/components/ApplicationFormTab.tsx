@@ -16,13 +16,13 @@ import {
   seedOptions,
   TYPE_LABEL,
 } from '@core/components/ApplicationFormUi';
-import { DiscordNicknameField, DISCORD_NICKNAME_LABEL } from '@core/components/DiscordNicknameField';
+import { DISCORD_NICKNAME_LABEL } from '@core/components/DiscordNicknameField';
 import { getUser } from '@core/lib/auth';
-import { DISCORD_NICKNAME_EXAMPLE, getDiscordNickname, getDisplayName } from '@core/lib/me';
+import { DISCORD_NICKNAME_EXAMPLE, getDisplayName } from '@core/lib/me';
 import { PREVIEW_USER } from '@core/lib/preview';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
 import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
-import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 /**
  * 신청 폼 탭 — 캡틴이 이 스터디의 신청서 질문을 직접 설계한다.
@@ -44,6 +44,23 @@ const DISCORD_QUESTION: ApplicationQuestion = {
   placeholder: DISCORD_NICKNAME_EXAMPLE,
 };
 
+/** 고칠 수 없는 기본 문항 — 스터디 · 클럽 모두 신청 창에서 묻는다 */
+const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
+  id: 'availableDays',
+  label: '참여 가능한 요일',
+  type: 'checkbox',
+  required: true,
+  options: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'],
+};
+
+/** 저장을 막는 질문의 문제 — 실제 콘솔(application-form/schema)과 같은 문구 */
+function questionIssue(q: ApplicationQuestion): string | undefined {
+  if (!q.label.trim()) return '질문 제목을 입력해 주세요.';
+  if (needsOptions(q.type) && !(q.options ?? []).some((option) => option.trim()))
+    return '선택지를 하나 이상 넣어 주세요.';
+  return undefined;
+}
+
 function newQuestion(): ApplicationQuestion {
   return { id: `q${Date.now()}`, label: '', type: 'text', required: true };
 }
@@ -55,7 +72,9 @@ function reassignIdsOnAnswerShapeChange(saved: ApplicationQuestion[], next: Appl
   const savedChoice = new Map(saved.map((q) => [q.id, CHOICE_TYPES.includes(q.type)]));
   return next.map((q, i) => {
     const wasChoice = savedChoice.get(q.id);
-    return wasChoice === undefined || wasChoice === CHOICE_TYPES.includes(q.type) ? q : { ...q, id: `q${Date.now()}-${i}` };
+    return wasChoice === undefined || wasChoice === CHOICE_TYPES.includes(q.type)
+      ? q
+      : { ...q, id: `q${Date.now()}-${i}` };
   });
 }
 
@@ -66,7 +85,9 @@ const MAX_ROSTER_QUESTIONS = 2;
 function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
   return (study.applicationForm ?? [])
     .filter((q) => q.id !== DISCORD_QUESTION.id)
-    .map((q) => (rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label.startsWith(rosterLabel) } : q));
+    .map((q) =>
+      rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label.startsWith(rosterLabel) } : q,
+    );
 }
 
 function readApplicantAccount() {
@@ -74,7 +95,6 @@ function readApplicantAccount() {
   return {
     name: getDisplayName() ?? user.nickname ?? user.email,
     email: user.email,
-    discordNickname: getDiscordNickname(),
   };
 }
 
@@ -99,13 +119,13 @@ export function ApplicationFormTab({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [issues, setIssues] = useState<Record<string, string>>({});
   const [focusOption, setFocusOption] = useState<{ id: string; index: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [account, setAccount] = useState(() => ({
     name: PREVIEW_USER.nickname ?? '홍길동',
     email: PREVIEW_USER.email,
-    discordNickname: undefined as string | undefined,
   }));
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(extrasOf(study, club?.rosterLabel));
@@ -115,7 +135,6 @@ export function ApplicationFormTab({
     setAccount({
       name: PREVIEW_USER.nickname ?? live.name,
       email: PREVIEW_USER.email,
-      discordNickname: live.discordNickname,
     });
   }, []);
 
@@ -132,6 +151,22 @@ export function ApplicationFormTab({
 
   function update(id: string, patch: Partial<ApplicationQuestion>) {
     setQuestions((qs) => qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+    setIssues((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setSaved(false);
+  }
+
+  function move(index: number, to: number) {
+    if (selectedId || to < 0 || to >= questions.length) return;
+    setQuestions((qs) => {
+      const next = [...qs];
+      const [moved] = next.splice(index, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
     setSaved(false);
   }
 
@@ -209,17 +244,37 @@ export function ApplicationFormTab({
   }
 
   async function save() {
+    const found = Object.fromEntries(
+      questions.flatMap((q) => {
+        const issue = questionIssue(q);
+        return issue ? [[q.id, issue]] : [];
+      }),
+    );
+    setIssues(found);
+    const first = questions.find((q) => found[q.id]);
+    if (first) {
+      setSelectedId(first.id);
+      requestAnimationFrame(() => {
+        cardRefs.current[first.id]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        cardRefs.current[first.id]?.querySelector<HTMLInputElement>('input')?.focus();
+      });
+      return;
+    }
     setSaving(true);
     // TODO(api): PUT /api/admin/studies/{studyId}/application-form
     await new Promise((r) => setTimeout(r, 400));
     const next = reassignIdsOnAnswerShapeChange(savedQuestions.current, questions);
-    const first = savedQuestions.current.length === 0;
+    const firstSave = savedQuestions.current.length === 0;
     savedQuestions.current = next;
     setQuestions(next);
-    onSave?.({ applicationForm: [DISCORD_QUESTION, ...next], applicationFormTitle: formTitle, applicationFormDescription: formDescription });
+    onSave?.({
+      applicationForm: [DISCORD_QUESTION, ...next],
+      applicationFormTitle: formTitle,
+      applicationFormDescription: formDescription,
+    });
     setSaving(false);
     setSaved(true);
-    if (first && next.length > 0) onRegistered?.();
+    if (firstSave && next.length > 0) onRegistered?.();
   }
 
   return (
@@ -247,15 +302,15 @@ export function ApplicationFormTab({
       </div>
 
       <section data-anno='form:2' className={formCardClass()}>
-        <DiscordNicknameField value={account.discordNickname} disabled />
+        <QuestionFillView q={DISCORD_QUESTION} disabled />
+      </section>
+      <section data-anno='form:2-1' className={formCardClass()}>
+        <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
       </section>
 
-      <div data-anno='form:3' className='flex items-center justify-between gap-3'>
-        <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>
-        <Button data-anno='form:3-1' size='sm' variant='secondary' leadingIcon={<Plus size={15} />} onClick={add}>
-          질문 추가
-        </Button>
-      </div>
+      <p data-anno='form:3' className='type-body-sm text-fg-muted'>
+        변경한 질문은 이후 신청부터 적용됩니다.
+      </p>
 
       {questions.map((q, qi) => {
         const selected = selectedId === q.id;
@@ -281,9 +336,11 @@ export function ApplicationFormTab({
                 <div className='grid gap-2 sm:grid-cols-[1fr_9rem]'>
                   <Input
                     autoFocus
+                    aria-label='질문 제목'
                     value={q.label}
                     onChange={(ev) => update(q.id, { label: ev.target.value })}
                     placeholder={`질문 ${questions.indexOf(q) + 1}`}
+                    error={issues[q.id] === '질문 제목을 입력해 주세요.' ? issues[q.id] : undefined}
                   />
                   <Select
                     value={q.type}
@@ -326,6 +383,11 @@ export function ApplicationFormTab({
                   />
                 ) : (
                   <QuestionFillView q={q} ghost />
+                )}
+                {issues[q.id] === '선택지를 하나 이상 넣어 주세요.' && (
+                  <p role='alert' className='type-body-sm text-error-700'>
+                    {issues[q.id]}
+                  </p>
                 )}
 
                 <div className='flex items-center justify-between border-t border-border pt-3'>
@@ -377,21 +439,51 @@ export function ApplicationFormTab({
                     </p>
                   )}
                 </div>
-                <IconButton
-                  variant='tertiary'
-                  size='xs'
-                  aria-label={`질문 ${qi + 1} 수정`}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    setSelectedId(q.id);
-                  }}
-                  icon={<Pencil />}
-                />
+                <div data-anno='form:3-5' className='flex shrink-0 flex-col gap-1'>
+                  <IconButton
+                    variant='tertiary'
+                    size='xs'
+                    aria-label={`질문 ${qi + 1} 수정`}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setSelectedId(q.id);
+                    }}
+                    icon={<Pencil />}
+                  />
+                  <IconButton
+                    variant='tertiary'
+                    size='xs'
+                    aria-label={`질문 ${qi + 1} 위로`}
+                    disabled={Boolean(selectedId) || qi === 0}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      move(qi, qi - 1);
+                    }}
+                    icon={<ArrowUp />}
+                  />
+                  <IconButton
+                    variant='tertiary'
+                    size='xs'
+                    aria-label={`질문 ${qi + 1} 아래로`}
+                    disabled={Boolean(selectedId) || qi === questions.length - 1}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      move(qi, qi + 1);
+                    }}
+                    icon={<ArrowDown />}
+                  />
+                </div>
               </div>
             )}
           </section>
         );
       })}
+
+      <div>
+        <Button data-anno='form:3-1' size='sm' variant='secondary' leadingIcon={<Plus size={15} />} onClick={add}>
+          질문 추가
+        </Button>
+      </div>
 
       <div className='flex items-center gap-3 pt-1'>
         {saved && <span className='type-label-lg text-success-700'>저장되었습니다.</span>}

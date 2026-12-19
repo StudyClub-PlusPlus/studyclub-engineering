@@ -1,18 +1,11 @@
 'use client';
 
-
-
 import { useEffect, useRef, useState } from 'react';
 
 import { clubOfStudy } from '@console/lib/clubs';
 import { formCardClass, FormHeaderCard, QuestionFillView } from '@core/components/ApplicationFormUi';
 import { DiscordNicknameField } from '@core/components/DiscordNicknameField';
-import {
-  AVAILABLE_DAYS,
-  daysIssue,
-  extraAnswerIssue,
-  nicknameIssue,
-} from '@core/lib/apply-validation';
+import { AVAILABLE_DAYS, daysIssue, extraAnswerIssue, nicknameIssue } from '@core/lib/apply-validation';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { addApplication, getApplication, getDiscordNickname, getRegion, setDiscordNickname } from '@core/lib/me';
@@ -58,9 +51,7 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
   const cats = categoriesOf(study);
   const deadline = recruitmentDeadlineLabel(study, zone);
   const schedule = study.schedule ? t(study.schedule, locale) : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
-  const deadlineLabel = deadline
-    ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
-    : '';
+  const deadlineLabel = deadline ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale) : '';
 
   return (
     <div data-anno='apply:1'>
@@ -69,12 +60,12 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
         summary={study.applicationFormDescription ?? t(study.summary, locale)}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && (
-          <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>
-        )}
+        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
         <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
           <div className='flex items-start gap-2'>
-            <dt className='shrink-0 font-semibold text-fg'>{locale === 'ko' ? '모집 시간대' : 'Recruitment time zones'}</dt>
+            <dt className='shrink-0 font-semibold text-fg'>
+              {locale === 'ko' ? '모집 시간대' : 'Recruitment time zones'}
+            </dt>
             <dd className='text-fg-secondary'>{recruitmentZoneLabel(study, locale)}</dd>
           </div>
           <div className='flex items-start gap-2'>
@@ -143,9 +134,9 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
 }) {
-  // 클럽은 요일 · 일정 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
-  const asksDays = kindRules(study).asksDays;
-  const fixedSchedule = asksDays && study.schedule ? t(study.schedule, locale) : null;
+  const { meetings } = kindRules(study);
+  // 클럽은 일정 참여 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
+  const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
@@ -273,7 +264,7 @@ export function ApplyDialog({
         t({ ko: '100자 이내로 입력해 주세요.', en: 'Enter 100 characters or fewer.' }, locale),
       );
     }
-    const dayProblem = asksDays ? daysIssue(days) : undefined;
+    const dayProblem = daysIssue(days);
     if (dayProblem === 'empty' || dayProblem === 'max') {
       return markInvalid(
         'days',
@@ -299,10 +290,7 @@ export function ApplyDialog({
       const cap = extraProblem.q.type === 'textarea' ? '2,000' : '200';
       return markInvalid(
         extraProblem.q.id,
-        t(
-          { ko: `${cap}자 이내로 입력해 주세요.`, en: `Enter ${cap.replace(',', '')} characters or fewer.` },
-          locale,
-        ),
+        t({ ko: `${cap}자 이내로 입력해 주세요.`, en: `Enter ${cap.replace(',', '')} characters or fewer.` }, locale),
       );
     }
     if (extraProblem?.issue === 'enum') {
@@ -337,7 +325,7 @@ export function ApplyDialog({
     try {
       const reqBody: Record<string, unknown> = {
         discordNickname: draftNick.trim(),
-        ...(asksDays && { availableDays: days }),
+        availableDays: days,
         answers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -361,7 +349,7 @@ export function ApplyDialog({
         return;
       }
 
-      const data = await res.json().catch(() => null) as { errorMessage?: string } | null;
+      const data = (await res.json().catch(() => null)) as { errorMessage?: string } | null;
 
       if (res.status === 409 && data?.errorMessage?.includes('이미 신청')) {
         addApplication({
@@ -393,7 +381,9 @@ export function ApplyDialog({
       );
     } catch {
       setSaving(false);
-      setSubmitError(t({ ko: '신청하지 못했습니다. 다시 시도해 주세요.', en: 'Application failed. Please try again.' }, locale));
+      setSubmitError(
+        t({ ko: '신청하지 못했습니다. 다시 시도해 주세요.', en: 'Application failed. Please try again.' }, locale),
+      );
     }
   }
 
@@ -418,7 +408,12 @@ export function ApplyDialog({
         <div className='flex flex-col gap-3'>
           <StudyFormHeader study={study} locale={locale} />
 
-          <section data-anno='apply:2' ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
+          <section
+            data-anno='apply:2'
+            ref={discordRef}
+            tabIndex={-1}
+            className={`${cardClass('discord')} outline-none`}
+          >
             <DiscordNicknameField
               value={draftNick}
               onChange={(v) => {
@@ -429,7 +424,6 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          {asksDays && (
           <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
             <p className='type-label-lg text-neutral-800'>
               {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
@@ -447,10 +441,14 @@ export function ApplyDialog({
             </div>
             <FieldHint field='days' />
           </section>
-          )}
 
           {fixedSchedule && (
-            <section data-anno='apply:3' ref={scheduleRef} tabIndex={-1} className={`${cardClass('schedule')} outline-none`}>
+            <section
+              data-anno='apply:3'
+              ref={scheduleRef}
+              tabIndex={-1}
+              className={`${cardClass('schedule')} outline-none`}
+            >
               <Checkbox
                 label={t({ ko: `${fixedSchedule} 참여 가능합니다`, en: `I can attend: ${fixedSchedule}` }, locale)}
                 checked={agreed}
