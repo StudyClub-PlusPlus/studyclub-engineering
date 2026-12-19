@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { Button, ButtonLink, Textarea, toast } from '@studyclub/ui';
+import { Badge, Button, ButtonLink, Textarea, toast } from '@studyclub/ui';
 
 import {
   RETRO_MAX,
   RETRO_SECTIONS,
+  deadlineText,
   endedRetroMeetings,
   meetingDate,
   myAnswers,
@@ -151,9 +152,18 @@ function RetroForm({
       <h2 className='type-headline-md'>
         {meeting.label} 회고 {editing ? '수정' : '작성'}
       </h2>
-      <p className='tnum mt-1 type-body-sm text-fg-muted'>
-        {meetingDate(meeting.scheduledAt, zone).slice(5).replace('-', '.')} · 마감 {shortDateTime(meeting.deadline, zone)}
-      </p>
+      <p className='mt-1 type-body-sm text-fg-secondary'>오늘 미팅에서 좋았던 점, 개선할 점, 소감을 남겨 주세요.</p>
+
+      <div className='mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface-raised px-5 py-4'>
+        <div>
+          <p className='type-label-lg text-fg'>
+            {meeting.label} · {meetingDate(meeting.scheduledAt, zone)}
+            {meeting.title ? ` · ${meeting.title}` : ''}
+          </p>
+          <p className='mt-0.5 type-body-sm text-fg-muted'>{deadlineText(meeting, zone)} 쓰고 고칠 수 있어요</p>
+        </div>
+        {meeting.meetingEndAt && <Badge tone='ended'>미팅 종료 {shortDateTime(meeting.meetingEndAt, zone)}</Badge>}
+      </div>
 
       <form
         noValidate

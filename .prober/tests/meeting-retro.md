@@ -36,5 +36,5 @@ PRD: [ST-039](../../01-planning/stories/crew-write-meeting-retro/PRD.md) · [ST-
 | RETRO-25 | 모바일 폭에서 회고 탭 · 작성 페이지 | 회차 칩 · 기한 · 버튼이 줄바꿈되어 잘리지 않음. 답 줄의 이름 · 답 · 👍 가 겹치지 않음 |
 | RETRO-26 | 반 명부에 있는 담당 캡틴으로 회고 탭 열기 · 회고 쓰기 | 작성 현황과 「회고 작성」이 함께 보이고, 안 쓴 회차가 있으면 탭 옆 점. 크루와 같은 규칙으로 쓰고 고친다 |
 
-로컬 회귀 테스트는 `frontend/apps/core-front/src/features/meeting-retro/` 의 `model.test.ts`(끝난 회차 · 탭 점 · 순서 · 작성 현황 · 검증 · 시각 표시) · `queries.test.tsx`(👍 즉시 반영 · 실패 시 되돌림) · `RetroWriteForm.test.tsx`(날짜 · 마감 한 줄 · 수정 채움 · 제출 뒤 이동 · 못 읽으면 빈 폼 막기)에 있다.
+로컬 회귀 테스트는 `frontend/apps/core-front/src/features/meeting-retro/` 의 `model.test.ts`(끝난 회차 · 탭 점 · 순서 · 작성 현황 · 검증 · 시각 표시) · `queries.test.tsx`(👍 즉시 반영 · 실패 시 되돌림) · `RetroWriteForm.test.tsx`(미팅 종료 표시 · 수정 채움 · 제출 뒤 이동 · 못 읽으면 빈 폼 막기)에 있다.
 서버 판정은 `backend/api/src/test/java/com/studyclub/api/retro/MeetingRetroIntegrationTest.java`.

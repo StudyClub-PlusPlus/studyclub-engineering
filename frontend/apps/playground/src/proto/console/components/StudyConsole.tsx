@@ -43,7 +43,7 @@ import {
   publishState,
   recruitmentTimeZones,
 } from '@studyclub/utils';
-import { ArrowLeft, CalendarPlus, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Lock, Plus } from 'lucide-react';
 
 import { canCopyStudy, isReusedDraft, reusedDraftVisibility } from '../lib/reused-drafts';
 import { useAnnotate } from '@/proto/annotate';
@@ -487,11 +487,11 @@ export function StudyConsole({
             )}
           </div>
         </div>
-        {/* 오른쪽은 동작만 — 공개가 맨 위다 */}
-        <div className='flex shrink-0 flex-col items-end gap-2'>
+        {/* 오른쪽은 동작만 — 버튼은 가로 1줄로 두고, 잠김 안내는 헤더 아래 안내 바로 모은다 */}
+        <div className='ml-auto flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto'>
           {/* 토글이 아니라 단추인 이유는 design-system.md §9 Switch */}
           {(draft || lifecycleState(study) === 'OPEN') && (
-            <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
+            <span data-anno='attendee:1-3' className='inline-flex'>
               <Button
                 size='sm'
                 variant={draft ? 'primary' : 'tertiary'}
@@ -503,46 +503,39 @@ export function StudyConsole({
               >
                 {draft ? '사이트 공개' : '비공개 전환'}
               </Button>
-              {publishBlocked && (
-                <p id={reasonId} className='type-label-sm text-fg-muted'>
-                  {publishBlocked}
-                </p>
-              )}
-            </div>
+            </span>
           )}
-          <div className='flex items-center gap-2'>
-            {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-            {reusable && (
-              <Button
-                data-anno='reuse:1'
-                size='sm'
-                variant='secondary'
-                leadingIcon={<Plus size={14} />}
-                onClick={() => setReuseOpen(true)}
-              >
-                스터디 복제
-              </Button>
-            )}
-            {/* 클럽 기수는 달마다 하나 — 다음 달 기수는 이번 기수를 복사해 만든다 (지금 다음 달 시트를 복사하는 일) */}
-            {rules.monthlyCohort && club && (
-              <Button
-                data-anno='cohort:0'
-                size='sm'
-                variant='secondary'
-                leadingIcon={<Plus size={14} />}
-                disabled={nextMade}
-                onClick={() => setNextOpen(true)}
-              >
-                {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
-              </Button>
-            )}
-            {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
-            {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
-              <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
-                {open ? '모집 즉시 마감' : '추가 모집 열기'}
-              </Button>
-            )}
-          </div>
+          {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+          {reusable && (
+            <Button
+              data-anno='reuse:1'
+              size='sm'
+              variant='secondary'
+              leadingIcon={<Plus size={14} />}
+              onClick={() => setReuseOpen(true)}
+            >
+              스터디 복제
+            </Button>
+          )}
+          {/* 클럽 기수는 달마다 하나 — 다음 달 기수는 이번 기수를 복사해 만든다 (지금 다음 달 시트를 복사하는 일) */}
+          {rules.monthlyCohort && club && (
+            <Button
+              data-anno='cohort:0'
+              size='sm'
+              variant='secondary'
+              leadingIcon={<Plus size={14} />}
+              disabled={nextMade}
+              onClick={() => setNextOpen(true)}
+            >
+              {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
+            </Button>
+          )}
+          {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
+          {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
+            <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
+              {open ? '모집 즉시 마감' : '추가 모집 열기'}
+            </Button>
+          )}
           <Modal
             open={recruitDialog === 'close'}
             onClose={() => setRecruitDialog(null)}
@@ -616,6 +609,36 @@ export function StudyConsole({
           </Modal>
         </div>
       </header>
+
+      {publishBlocked && (
+        <div
+          role='note'
+          aria-label='버튼 사용 조건 안내'
+          className='mt-3 flex flex-col gap-1.5 rounded-card border border-border/80 bg-surface-raised px-4 py-2.5 type-label-sm'
+        >
+          <div className='flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5'>
+            <div className='flex items-center gap-2 text-fg'>
+              <Lock size={13} className='shrink-0 text-brand' aria-hidden='true' />
+              <span className='shrink-0 font-semibold text-brand'>사이트 공개</span>
+              <span className='text-fg-muted' aria-hidden='true'>
+                ·
+              </span>
+              <span id={reasonId}>{publishBlocked}</span>
+            </div>
+            {tab !== 'form' && (
+              <Button
+                size='sm'
+                variant='tertiary'
+                trailingIcon={<ArrowRight size={13} />}
+                onClick={() => requestTab('form')}
+                className='!h-7 shrink-0 !bg-brand/10 !px-2.5 !text-brand hover:!bg-brand/15'
+              >
+                신청 폼 작성하기
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <Modal
         open={publishConfirm !== null}

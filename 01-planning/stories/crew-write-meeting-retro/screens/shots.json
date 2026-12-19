@@ -38,9 +38,19 @@
       "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "click": [
         "회고 작성",
-        "회고 제출"
+        "제출"
       ],
       "fullPage": true
+    },
+    {
+      "story": "crew-write-meeting-retro",
+      "name": "write-mobile",
+      "title": "회고 작성 — 모바일 (스터디 정보 카드를 접어 입력 칸이 첫 화면에 보인다)",
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
+      "viewport": "mobile",
+      "click": [
+        "회고 작성"
+      ]
     },
     {
       "story": "crew-write-meeting-retro",

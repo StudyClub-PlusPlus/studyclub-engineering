@@ -193,17 +193,20 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           </nav>
         )}
 
-        <div className='mt-5'>
-          <StudyBoard
-            key={group.id}
-            study={study}
-            group={group}
-            role={role}
-            canEdit={canEdit}
-            onDirtyChange={setRulesDirty}
-            otherGroup={otherGroup}
-          />
-        </div>
+        {/* 회고 작성 페이지는 스터디 정보 카드를 접어 작성 칸을 첫 화면에 보인다 — 다른 탭에서는 그대로 편다 */}
+        {!pathname.endsWith('/retro/write') && (
+          <div className='mt-5'>
+            <StudyBoard
+              key={group.id}
+              study={study}
+              group={group}
+              role={role}
+              canEdit={canEdit}
+              onDirtyChange={setRulesDirty}
+              otherGroup={otherGroup}
+            />
+          </div>
+        )}
 
         <nav data-anno='manage:2' className='mt-6 flex gap-1 border-b border-border'>
           {/* 일정 표에서 회고 열을 뺐다 — 내가 쓸 수 있는 회고가 남았으면 회고 탭 옆 점으로 알린다 */}

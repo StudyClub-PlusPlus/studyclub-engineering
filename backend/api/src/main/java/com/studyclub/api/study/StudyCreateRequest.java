@@ -10,16 +10,11 @@ import java.time.Instant;
 /**
  * 스터디 등록 요청.
  *
- * <p>프로그램은 따로 등록하지 않는다 — 기수 없는 프로그램은 의미가 없다(docs/erd/STUDY_PROGRAM.md). 그래서 이 요청 하나가 두 경우를 다 맡는다:
+ * <p>프로그램은 따로 등록하지 않는다 — 기수 없는 프로그램은 의미가 없다(docs/erd/STUDY_PROGRAM.md). {@code studyKind} 로 종류를 정하면
+ * 프로그램과 첫 기수가 한 번에 만들어진다.
  *
- * <ul>
- *   <li><b>새 프로그램</b> — {@code studyProgramId} 를 비우고 {@code studyKind} 로 종류를 정한다. 프로그램과 첫 기수가 한 번에
- *       만들어진다
- *   <li><b>기존 클럽의 새 기수</b> — {@code studyProgramId} 로 붙인다. 그 프로그램은 {@code CLUB} 이어야 한다 (스터디는 기수가
- *       1개다)
- * </ul>
- *
- * <p>둘을 함께 보내면 400 이다 — specs/study/spec.md AC-6 · AC-7.
+ * <p>{@code studyProgramId} 는 받지 않는 값이다. 필드를 지우면 보낸 값이 조용히 무시되어 새 프로그램이 생기므로, 남겨 두고 400 으로 거절한다
+ * (specs/study/spec.md AC-7).
  *
  * <p>썸네일은 주소가 아니라 {@code POST /api/uploads/images} 가 준 번호({@code thumbnailFileId})로 받는다
  * (docs/flows/image-upload.md). 비우면 썸네일 없음.
