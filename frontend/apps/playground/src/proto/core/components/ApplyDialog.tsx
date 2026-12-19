@@ -418,11 +418,10 @@ export function ApplyDialog({
 
           <section data-anno='apply:2' ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
             <DiscordNicknameField
-              locale={locale}
               value={draftNick}
-              onRefresh={() => {
+              onChange={(v) => {
                 clearInvalid('discord');
-                setDraftNick(getDiscordNickname() ?? draftNick);
+                setDraftNick(v);
               }}
             />
             <FieldHint field='discord' />
