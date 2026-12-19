@@ -641,7 +641,7 @@ UPDATE WEB_NOTIFICATION SET READ_AT = :asOf
 | STUDY_GROUP_ASSIGNED | 참여 분반이 {groupName}(으)로 배정되었어요. | You were assigned to {groupName}. |
 | STUDY_GROUP_CHANGED | 참여 분반이 {groupName}(으)로 변경되었어요. 일정을 확인해 주세요. | Your group changed to {groupName}. Check the schedule. |
 | NAVIGATOR_ASSIGNED | {groupName} 네비게이터로 지정되었어요. 일정과 출석을 관리할 수 있어요. | You were assigned as the {groupName} navigator. |
-| STUDY_COMPLETED | 스터디: 스터디를 완주했어요! 내 스터디룸에서 참여 기록을 확인해 주세요. / 클럽: {cohortName}을(를) 완주했어요. 내 클럽에서 참여 기록을 확인해 주세요. | You completed the study! View your participation history. / You completed {cohortName}. View your club history. |
+| STUDY_COMPLETED | 스터디: 스터디를 완주했어요! 내 스터디에서 참여 기록을 확인해 주세요. / 클럽: {cohortName}을(를) 완주했어요. 내 클럽에서 참여 기록을 확인해 주세요. | You completed the study! View your participation history. / You completed {cohortName}. View your club history. |
 | MEETINGS_ADDED | count=1: {label}가 새로 등록되었어요. 일정표를 확인해 주세요. (킥오프: 킥오프 일정이 새로 등록되었어요. 일정표를 확인해 주세요.) / count≥2: 새 회차 {count}개가 등록되었어요. | A new session ({label}) was added. Check the schedule. / {count} new sessions were added. |
 | MEETINGS_RESCHEDULED | count=1: {label} 일정이 변경되었어요. 변경된 일시를 확인해 주세요. (킥오프: 킥오프 일정이 변경되었어요. …) / count≥2: 예정된 회차 {count}개의 일정이 변경되었어요. 변경된 일시를 확인해 주세요. | The schedule for {label} has changed. Check the updated date and time. / The schedule for {count} upcoming sessions has changed. |
 | MEETINGS_CANCELLED | count=1: {label}가 취소되었어요. 남은 일정을 확인해 주세요. / count≥2: 예정된 회차 {count}개가 취소되었어요. 남은 일정을 확인해 주세요. | {label} was cancelled. Check the remaining schedule. / {count} upcoming sessions were cancelled. |
