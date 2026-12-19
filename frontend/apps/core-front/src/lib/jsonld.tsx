@@ -7,6 +7,7 @@
 import type { Locale, Site, Study, StudyclubEvent } from '@studyclub/types';
 
 import { t } from './i18n';
+import { markdownToPlainText } from './plain-text';
 import { SITE_NAME, SITE_URL } from './seo';
 
 type Json = Record<string, unknown>;
@@ -74,7 +75,7 @@ export function courseJsonLd(study: Study, locale: Locale, url: string): Json {
     '@id': `${url}#course`,
     url,
     name: t(study.title, locale),
-    description: t(study.description ?? study.summary, locale),
+    description: markdownToPlainText(t(study.description ?? study.summary, locale)),
     inLanguage: locale === 'ko' ? 'ko-KR' : 'en-US',
     ...(study.category ? { about: study.category } : {}),
     ...(study.audience ? { audience: { '@type': 'Audience', audienceType: t(study.audience, locale) } } : {}),

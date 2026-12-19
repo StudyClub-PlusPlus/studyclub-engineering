@@ -123,6 +123,11 @@ public class StudyService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Long create(Long accountId, StudyCreateRequest request, String displayTimeZone) {
         studyCaptainGuard.assertCaptain(accountId, "스터디 등록 권한이 없습니다.");
+        if (request.studyProgramId() != null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    "studyProgramId: 등록은 새 프로그램만 만듭니다. 클럽의 다음 기수는 「다음 달 기수 만들기」로 만드세요.");
+        }
         Instant now = Instant.now();
         Study source = resolveCopySource(request, now);
         Instant recruitDeadline =
@@ -160,14 +165,14 @@ public class StudyService {
         }
         violations.addAll(Study.newPeriodViolations(startAt, endAt, recruitDeadlineDayEnd, now));
         // 클럽에는 킥오프가 없어 보내 와도 보지 않는다
-        if (request.studyProgramId() == null && request.studyKind() != StudyKind.CLUB) {
+        if (request.studyKind() != StudyKind.CLUB) {
             violations.addAll(
                     Study.kickoffViolations(
                             request.kickoffAt(),
                             StudyDateInput.dayEndOf(startAt, displayTimeZone),
                             true));
         }
-        // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다. 기존 프로그램의 새 기수는 종류를 읽은 뒤에 본다
+        // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다
         if (request.studyKind() == StudyKind.CLUB && startAt == null) {
             violations.add("startAt: 진행 시작일을 입력하세요.");
         }
@@ -244,7 +249,15 @@ public class StudyService {
             RecruitmentTimeZones recruitmentTimeZones,
             Instant now) {
         String trimmedTitle = request.title().trim();
-        StudyProgram program = resolveProgram(request, trimmedTitle);
+        StudyProgram program =
+                studyProgramRepository.save(
+                        StudyProgram.builder()
+                                .title(trimmedTitle)
+                                .studyKind(
+                                        request.studyKind() != null
+                                                ? request.studyKind()
+                                                : StudyKind.STUDY)
+                                .build());
 
         Study study =
                 studyRepository.save(
@@ -289,9 +302,6 @@ public class StudyService {
         // 클럽 기수는 시작하는 달의 날마다 회차 하나 — 출석 판의 칸이 곧 날짜다. 출석 행은 넣지 않는다 (specs/club-cohort/spec.md 「날마다
         // 회차」)
         if (program.getStudyKind() == StudyKind.CLUB) {
-            if (startAt == null) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 진행 시작일을 입력하세요.");
-            }
             syncClubCohortMonth(study);
             studyMeetingRepository.saveAll(
                     StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
@@ -324,8 +334,7 @@ public class StudyService {
             }
             return null;
         }
-        if (request.studyProgramId() != null
-                || request.studyKind() == StudyKind.CLUB
+        if (request.studyKind() == StudyKind.CLUB
                 || (!Boolean.FALSE.equals(request.keepSourceThumbnail())
                         && request.thumbnailFileId() != null)) {
             throw new BusinessException(
@@ -342,42 +351,6 @@ public class StudyService {
                     ErrorCode.INVALID_INPUT, "sourceStudyId: 종료된 일반 스터디만 복제할 수 있습니다.");
         }
         return source;
-    }
-
-    /**
-     * 기수를 붙일 프로그램을 정한다 — specs/study/spec.md AC-6 · AC-7.
-     *
-     * <p>「새 프로그램」이면 여기서 프로그램을 만들고(제목은 첫 기수 제목을 따른다), 「기존 클럽의 새 기수」면 고른 프로그램을 쓴다. 종류는 프로그램의 속성이고 한 번
-     * 정하면 바꾸지 못하므로, 기존 프로그램에 {@code studyKind} 를 함께 보내면 <b>조용히 무시하지 않고 거절한다</b> — 무시하면 호출자는 종류가 바뀐
-     * 줄 알고 넘어간다.
-     */
-    private StudyProgram resolveProgram(StudyCreateRequest request, String trimmedTitle) {
-        if (request.studyProgramId() == null) {
-            StudyKind kind = request.studyKind() != null ? request.studyKind() : StudyKind.STUDY;
-            return studyProgramRepository.save(
-                    StudyProgram.builder().title(trimmedTitle).studyKind(kind).build());
-        }
-
-        if (request.studyKind() != null) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "studyKind: 기존 프로그램의 종류는 바꿀 수 없습니다.");
-        }
-
-        StudyProgram program =
-                studyProgramRepository
-                        .findById(request.studyProgramId())
-                        .orElseThrow(
-                                () ->
-                                        new BusinessException(
-                                                ErrorCode.INVALID_INPUT,
-                                                "studyProgramId: 존재하지 않는 스터디 프로그램입니다."));
-
-        // 스터디는 기수가 1개다 — 새 기수를 붙일 수 있는 것은 클럽뿐이다
-        if (program.getStudyKind() != StudyKind.CLUB) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "studyProgramId: 새 기수는 클럽에만 붙일 수 있습니다.");
-        }
-        return program;
     }
 
     /**
