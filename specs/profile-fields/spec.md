@@ -2,7 +2,7 @@
 
 > ERD: [ACCOUNT](../../docs/erd/ACCOUNT.md) · ACCOUNT_CONSENT — 바뀌는 컬럼은 아래 「데이터」
 > 정책: [POL-0007 회원 데이터와 탈퇴](../../01-planning/_registry/policies/POL-0007-account-data.md) · [POL-0005 닉네임](../../01-planning/_registry/policies/POL-0005-nickname.md) · [POL-0006 시간대](../../01-planning/_registry/policies/POL-0006-timezone.md)
-> 생성일: 2026-12-17 · 갱신: 2026-12-18 — 리뷰 반영(별명 노출 · 디스코드 연결 가드 · 보충 전 허용 범위 · 프론트엔드 연동 규칙 · 지역 표 보존) · 근거 PR: #621 (기획 · Playground, 2026-12-14 머지)
+> 생성일: 2026-12-17 · 갱신: 2026-12-18 — 리뷰 반영(별명 노출 · 디스코드 연결 가드 · 보충 전 허용 범위 · 프론트엔드 연동 규칙 · 지역 표 보존) · 2026-12-19 — 2차 리뷰 반영(동의 시각 규칙 · 32자 예시 · 동의 버전 확정 · 프로필 사진 응답 · 행사 신청 가드) · 근거 PR: #621 (기획 · Playground, 2026-12-14 머지)
 > 상태: 스펙작성중
 >
 > Story PRD:
@@ -179,12 +179,13 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 - **`THIRD_PARTY_TRANSFER` 는 연결마다 다시 확인하지 않는다.**
   - 현재 버전 행이 `AGREED=true` 로 있으면 연결 요청의 동의 값이 `true` 인지만 본다.
   - 화면은 연결 직전에 늘 체크박스를 보여 준다(PRD). 그래서 요청에는 항상 `true` 가 온다.
-  - 행은 `UNIQUE(ACCOUNT_ID, CONSENT_TYPE, CONSENT_VERSION)` 이라 같은 버전이면 하나다. 다시 동의하면 `AGREED_AT` 만 새로 쓴다(마케팅 동의 변경과 같은 방식).
+  - 행은 `UNIQUE(ACCOUNT_ID, CONSENT_TYPE, CONSENT_VERSION)` 이라 같은 버전이면 하나다. 같은 버전에 다시 동의하고 재연결에 성공하면 `AGREED_AT` 을 그 시각으로 새로 쓴다.
+  - 마케팅 동의와는 다르다. 마케팅 동의는 값이 지금과 같으면 기존 시각을 그대로 둔다([profile-edit](../profile-edit/spec.md)). 디스코드 동의는 연결할 때마다 새로 받은 동의이므로 시각을 갱신한다.
 - 연결 해제 · 회원 탈퇴 때 동의 행을 지우지 않는다. 탈퇴는 계정과 함께 지워진다(user-leave).
   - 해제 뒤 다시 연결하면 위 규칙대로 다시 받는다.
-- **버전 제안**(2026-12-18 리뷰): 수집 정보와 공개 범위가 크게 바뀌므로 `PRIVACY_POLICY` 는 `2.0` 으로 올린다. 새로 생기는 `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` 는 `1.0` 으로 시작한다.
-  - 실제 버전은 법무 문안이 확정될 때 정한다.
-  - 처리방침 개정 · 공지 · 적용일 확인은 배포 전에 할 일로 둔다(아래 「구현 순서 제안」).
+- **버전 확정**(2026-12-19 리뷰): 수집 정보와 공개 범위가 크게 바뀌므로 `PRIVACY_POLICY` 는 `2.0` 으로 올린다. 새로 생기는 `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` 는 `1.0` 으로 시작한다.
+  - **문안**: 개인정보 처리방침 개정안과 새 동의서 2종의 상세 문안은 #621 Playground 에 있다(`playground/src/proto/core/lib/legal.ts` · `components/ProfileConsent.tsx`). 구현은 이 문안을 옮긴다.
+  - 배포 전 문안 최종 검토와 개정 공지 · 적용일 확인은 기획(#621 작성자)이 맡는다(아래 「구현 순서 제안」).
 
 ## 프로필 완성 판정과 게이트
 
@@ -236,7 +237,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 | `GET /api/studies/{studyId}/groups/{groupId}/notices/compose` (공지 작성 화면 값) · `GET …/notices` (보낸 기록) | 인증 + 역할 검사 | `@RequireOnboarding` (역할 검사는 그대로) | #621 의 `member-access.test.ts` 는 보충 전 공지 탭 진입을 막는다. 사이트 공지(`/api/notices`)는 공개 그대로 |
 | `POST /api/me/discord/link` (디스코드 연결) | 인증만 (DSC-03 때문에 일부러 비움) | `@RequireOnboarding` | #621 이 연결 시점을 모두 프로필 완성 뒤로 정했다. 일반 가입은 가입 완료 뒤, 스터디 신청은 온보딩 · 보충 입력 뒤, 마이페이지는 프로필 완성 뒤다. 미완성 상태에서 새로 연결할 일이 없다. 해제(`DELETE`)는 예외 그대로 |
 
-행사 신청도 막는다. 행사 신청은 가드가 아니라 `ClubEventApplication` 판정으로 막는다.
+행사 신청도 막는다. 행사 신청은 가드가 아니라 `ClubEventApplication` 판정으로 막는다. 그래서 `POST /api/events/{eventId}/registrations` 는 가드에서 프로필을 보지 않는다(`allowIncompleteProfile = true`, 아래 「예외」). 온보딩 판정은 지금처럼 가드와 `ApplyBlockedReason.ONBOARDING_REQUIRED` 가 둘 다 한다.
 
 - `ApplyBlockedReason` 에 `PROFILE_REQUIRED(ErrorCode.PROFILE_REQUIRED)` 를 **맨 마지막**(`FULL` 다음)에 더한다. 선언 순서가 판정 순서다.
   - 맨 뒤에 두는 이유: 보충 입력을 요구하는 건 「프로필만 채우면 지금 신청할 수 있는」 행사뿐이어야 한다.
@@ -255,6 +256,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 | `GET /api/me/studies` · `GET /api/me/studies/{studyId}` (내 스터디룸 목록 · 상세) | `allowIncompleteProfile = true` | 기존 스터디 일정 읽기 전용 조회. 탈퇴 화면의 담당 스터디 확인도 이 API 다 |
 | `GET /api/studies/{studyId}/meetings…` (회차 읽기) | 가드 없음 (그대로) | 기존 스터디 일정 조회. 참여 · 담당 검증은 그대로 |
 | `GET /api/me/events` · `GET /api/events/{eventId}/registrations/me` · `DELETE /api/events/{eventId}/registrations/me` | `allowIncompleteProfile = true` | 기존 행사 내역 조회 · 참가 확정 후 입장 · 기한 내 취소. 기한 · 상태 검증은 그대로 |
+| `POST /api/events/{eventId}/registrations` (행사 신청) | `allowIncompleteProfile = true` | **가드에서 막지 않는다.** 프로필 완성 여부는 행사 신청 조건(`ApplyBlockedReason`, 맨 뒤)에서 따로 판정한다. 가드가 먼저 막으면 기존 신청 · 마감 · 정원 판정보다 `PROFILE_REQUIRED` 가 앞서고, 상세 화면의 `applyBlockedReason` 과 제출 거절이 서로 다른 값을 쓰게 된다 (2026-12-19 리뷰) |
 | `GET /api/studies/{studyId}/applications/me` (내 신청 여부) | 가드 없음 (그대로) | 공개 상세 화면이 로그인 회원에게 그리는 값이다. 막으면 상세 조회가 깨진다 |
 | `GET /api/me/feedbacks` · `GET /api/me/feedbacks/{feedbackId}` · `GET /api/me/feedbacks/{feedbackId}/images/{imageId}` (내 문의 목록 · 상세 · 첨부 이미지) | `allowIncompleteProfile = true` | 기존 문의 답변 확인 (2026-12-18 리뷰). 새 문의 작성 `POST /api/feedbacks` 는 막힌다 |
 | `GET /api/me/notifications` · `…/unread-count` · `…/{notificationId}/content` · `PUT …/{notificationId}/read` · `POST …/read-all` (웹 알림 — BE 구현 전) | `allowIncompleteProfile = true` | 참여 중인 스터디 · 행사 알림 확인 (2026-12-18 리뷰). 알림을 눌러 가는 페이지는 그 페이지의 제한을 그대로 따른다 |
@@ -346,6 +348,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 | discordNickname | String | Y | (기존 칸 · 의미 변경) 서버 계산 별명. 개편 전 가입자는 보충 전까지 예전 값. 본인 응답이라 연동하지 않았어도 싣는다 | ACCOUNT.DISCORD_NICKNAME |
 
 - 본인 응답이라 실명을 그대로 싣는다.
+- **프로필 사진 `PUT` · `DELETE /api/me/profile-image` 도 응답을 `AccountSelfView` 로 바꾼다.** 지금은 `AccountView` 를 내려주고, 프론트가 이 응답으로 세션 user 를 덮는다. 그대로 두면 `profileCompleted` · 네 값 · 디스코드 칸이 세션에서 빠진다. 온보딩 완료 응답을 바꾸는 것과 같은 이유다([profile-image](../profile-image/spec.md) 도 같이 고쳤다, 2026-12-19 리뷰).
 - 계정 목록용 `AccountView` 에는 넷 다 싣지 않는다. 지금 `discordNickname` 을 싣지 않는 것과 같은 이유다(본인 칸만 `AccountSelfView`).
 
 ## PATCH /api/me (변경)
@@ -434,7 +437,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 3. 「검증」표 + 동의 검증. 하나라도 실패하면 아무것도 저장하지 않는다.
 4. `Account.completeProfile(realName, jobTitle, countryCode, city)` 로 네 값을 쓰고 서버 별명을 계산한다.
 5. `ACCOUNT_CONSENT` 에 `PRIVACY_ADDITIONAL` 을 쓴다. 연동 회원이면 `THIRD_PARTY_TRANSFER` 도 쓴다.
-   - 현재 버전 행이 있으면 `AGREED` · `AGREED_AT` 만 덮어쓴다(마케팅 동의와 같은 방식).
+   - 현재 버전 행이 있으면 `AGREED=true` 로 두고 `AGREED_AT` 을 저장 시각으로 새로 쓴다. 보충 입력에서 받은 새 동의이기 때문이다. 행이 없으면 현재 버전으로 만든다.
 - **이벤트는 내지 않는다.** 가입 이벤트(`UserRegisteredEvent`)는 이미 나갔다.
   - 디스코드 서버에 별명을 반영하는 방법(도메인 이벤트를 낼지 등)은 이번 작업 뒤 디스코드 스쿼드가 정해 구현한다(2026-12-18 리뷰). 이번 작업은 DB 저장까지다.
 
@@ -561,7 +564,8 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | | 국가 `us`(소문자) · `ZZ` | 400 |
 | | `KR` + `Seattle` · `US` + `시애틀` · `US` + `LA` | 400 (다른 나라 도시 · 한국어 · 별칭) |
 | | `US` + `Washington, D.C.` | 200 |
-| 서버 별명 | 이름 12 · 직군 10 · `LK`+`Sri Jayawardenepura Kotte` | `…/…/코테`, 32자 |
+| 서버 별명 | 이름 12 · 직군 10 · `AR`+`Buenos Aires` | `…/…/부에노스아이레스`, 32자 (상한) |
+| | `LK`+`Sri Jayawardenepura Kotte` | 지역 `코테` (약칭 매핑) |
 | | 지역 표 전체 | 모든 도시 `nicknameCity` ≤ 8자 (전수) |
 | | `US`+`San Francisco` | 지역 `SF` |
 | | `PATCH /api/me` 로 도시만 변경 | `discordNickname` 지역만 바뀜 |
@@ -572,6 +576,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | | 이미 완료된 계정이 네 값을 담아 재호출 | 200 현재 상태, 네 값 저장 안 됨 |
 | | 성공 | `PRIVACY_POLICY` 새 버전 행, `PRIVACY_ADDITIONAL` 행 없음 |
 | 보충 입력 | 미연동 회원 · `thirdPartyTransferAgreed` 없음 | 200, `PRIVACY_ADDITIONAL` 1행 |
+| | 연동 회원 · 같은 버전 `THIRD_PARTY_TRANSFER` 행이 이미 있음 | 200, 행 하나 그대로 · `AGREED_AT` 은 저장 시각 |
 | | 연동 회원 · `thirdPartyTransferAgreed` 없음 / false | 400 |
 | | 연동 회원 · 둘 다 true | 200, 동의 2행, `profileCompleted=true` |
 | | 이미 완성된 계정이 다른 값으로 호출 | 200 현재 상태, 값 안 바뀜 |
@@ -582,12 +587,13 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | | 미완성 캡틴: `/api/admin/**` · 회고 상태 · 회고 목록 | 허용 |
 | | 미완성 크루: 회고 상태 · 회고 목록 | 403 `PROFILE_REQUIRED` |
 | | 행사 상세 (미완성 회원 · 신청 가능한 행사) | `applyBlockedReason=PROFILE_REQUIRED` |
+| | 행사 신청 제출 (미완성 회원 · 이미 신청 / 마감) | 가드 통과 → 각각 `EVENT_ALREADY_REGISTERED` · `EVENT_REGISTRATION_CLOSED` (`PROFILE_REQUIRED` 아님) |
 | | 행사 상세 (미완성 회원 · 이미 참가 확정 / 마감 / 정원 마감) | 각각 `ALREADY_REGISTERED` · `RECRUITMENT_CLOSED` · `FULL` (`PROFILE_REQUIRED` 아님) |
 | 별명 노출 | 완주 뒤 연결을 해제한 회원이 보충 입력 | 출석부 · 일정 응답의 별명 null(닉네임으로 그림), 본인 `GET /api/me` 에는 계산값 |
 | | 같은 회원이 다시 연동 | 출석부 · 일정에 최신 계산값 |
 | | 온보딩 미완료 회원이 막힌 API 호출 | 403 `ONBOARDING_REQUIRED` (프로필보다 먼저) |
 | 디스코드 연결 | `thirdPartyTransferAgreed` 누락 | 400, 연결 · 동의 행 없음 |
-| | 성공 | `THIRD_PARTY_TRANSFER` 행, 같은 버전 재연결이면 `AGREED_AT` 만 갱신 |
+| | 성공 | `THIRD_PARTY_TRANSFER` 행 (2026-12-19 확정 버전 `1.0`), 같은 버전 재연결이면 `AGREED_AT` 을 재연결 시각으로 갱신 |
 | | 참여 중 다른 계정으로 갈아타기 (409) | 동의 행 남지 않음 |
 | 지역 표 | 백엔드 tsv 둘 ↔ utils json | 도시 · `otherZones` · `aliases` 행 수 · 해시 일치 |
 | | 옮긴 뒤 시간대 제안 | `Canada/Eastern` → `CA`, 뉴질랜드 제안 시점 그대로 (`profile-fields.test.ts` 통과) |
@@ -602,7 +608,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 5. `ConsentType` 둘 · `POST /api/me/profile-completion` · 디스코드 연결 동의 필드 · 덮어쓰기 두 곳 정리 · 출석부 · 일정의 별명 노출(`visibleDiscordNickname`).
 6. FE(core-front 온보딩 · 보충 입력 · 마이페이지 · 연결 동의 · 「프론트엔드 연동 규칙」) — 3 · 5 와 **같이 배포**한다. 필수 필드가 늘어서 따로 나가면 400 이 난다.
 
-배포 전에 할 일(PRD): 개인정보 처리방침 수집 항목 개정 · 공지 · 적용일 확인, 동의 버전 확정. 코드 배포와 같이 나가야 한다.
+배포 전에 할 일(PRD): 개인정보 처리방침 개정안 · 새 동의서 2종 문안 최종 검토, 개정 공지 · 적용일 확인 — 기획이 맡는다. 코드 배포와 같이 나가야 한다.
 
 이번 개발 뒤 다른 스쿼드에 따로 요청할 것(2026-12-18 리뷰):
 
@@ -611,9 +617,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 
 ## 미확정
 
-- [NEEDS CLARIFICATION] **동의 버전 최종값** — 제안은 `PRIVACY_POLICY` `2.0`, `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` `1.0` 이다(「동의」). 법무 문안이 확정되면 정한다.
-
-나머지 네 건은 2026-12-18 리뷰에서 정했다(아래 「결정 기록」).
+없음 — 다섯 건 모두 리뷰에서 정했다(2026-12-18 · 2026-12-19, 아래 「결정 기록」).
 
 ## 결정 기록
 
@@ -635,6 +639,10 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | 2026-12-18 | 신청서 별명 칸은 이번에 그대로 두고 계정을 덮어쓰지 않는다. 항목 제거는 스터디 스쿼드에 따로 요청 | 기존 신청 기능을 깨지 않는다 (리뷰) |
 | 2026-12-18 | 디스코드 서버 반영 방식은 디스코드 스쿼드가 정한다. 이번 작업은 DB 저장까지 | 리뷰 |
 | 2026-12-18 | 별명 지역은 화면 언어와 상관없이 한국어 도시명(SF · LA · DC · 코테 예외 유지) | 별명 표기 통일 · 32자 제한 (#621, 리뷰) |
+| 2026-12-19 | 동의 버전 확정: `PRIVACY_POLICY` 2.0, `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` 1.0. 문안은 #621 Playground 를 옮기고, 배포 전 최종 검토 · 공지는 기획이 맡는다 | 2차 리뷰 |
+| 2026-12-19 | 디스코드 · 보충 입력 동의는 같은 버전에 다시 동의하면 `AGREED_AT` 을 갱신한다(마케팅 동의와 다름) | 연결 · 보충 때마다 새로 받은 동의다 (2차 리뷰) |
+| 2026-12-19 | 행사 신청 `POST` 는 가드에서 프로필을 보지 않고 `ApplyBlockedReason` 에서만 판정 | 가드가 먼저 막으면 판정 순서(맨 뒤)가 깨진다 (2차 리뷰) |
+| 2026-12-19 | 프로필 사진 `PUT` · `DELETE` 응답도 `AccountSelfView` | 프론트가 응답으로 세션 user 를 덮는다 (2차 리뷰) |
 | 2026-12-18 | 지역 표는 `otherZones` · `aliases` 까지 보존하고, 도시 키는 `(countryCode, cityEn)` | 다섯 열만 옮기면 기존 시간대 → 국가 제안과 단일 · 복수 시간대 판정이 달라진다. 같은 이름의 다른 나라 도시가 있다 (리뷰) |
 
 ## 한계 / 후속
