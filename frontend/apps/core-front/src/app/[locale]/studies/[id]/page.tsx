@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getStudies, getStudy } from '@/features/studies/server';
 import { StudyDetailView } from '@/features/studies/StudyDetailView';
 import { t } from '@/lib/i18n';
+import { metaDescription } from '@/lib/plain-text';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateStaticParams() {
@@ -33,7 +34,7 @@ export async function generateMetadata({
     locale,
     path: `/studies/${id}`,
     title: `${category}${name}`,
-    description: summary.slice(0, 155),
+    description: metaDescription(summary),
     image: study.image,
     ogType: 'article',
   });

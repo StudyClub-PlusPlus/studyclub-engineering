@@ -31,10 +31,11 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
   const { locale } = await params;
   const [studies, events, site] = await Promise.all([getStudies(), getEvents(), getSite()]);
   const upcoming = [...events].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  const uniqueStudyCount = new Set(studies.map((s) => (s.program?.id ? `program:${s.program.id}` : s.id))).size;
 
   const stats = [
     { k: `${site.community.member_count.toLocaleString()}+`, v: t({ ko: '커뮤니티 멤버', en: 'Members' }, locale) },
-    { k: `${studies.length}`, v: t({ ko: '스터디', en: 'Studies' }, locale) },
+    { k: `${uniqueStudyCount}`, v: t({ ko: '누적 스터디', en: 'Total studies' }, locale) },
     { k: '2024', v: t({ ko: '실리콘밸리에서 시작', en: 'Started in Silicon Valley' }, locale) },
   ];
 
@@ -109,7 +110,7 @@ export default async function Landing({ params }: { params: Promise<{ locale: Lo
           <SectionHead
             title={t({ ko: '함께한 사람들의 이야기', en: 'What members say' }, locale)}
             subtitle={t(
-              { ko: '미국·캐나다·한국에서 같이 공부한 크루들이 남긴 후기예요.', en: 'Reviews from crew across the US, Canada, and Korea.' },
+              { ko: '미국·캐나다·한국에서 같이 공부한 크루들이 남긴 후기입니다.', en: 'Reviews from crew across the US, Canada, and Korea.' },
               locale,
             )}
           />

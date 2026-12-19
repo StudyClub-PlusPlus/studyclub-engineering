@@ -22,11 +22,24 @@ export interface TableCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'ch
    * 칸 제목 줄은 위에 붙고, 가로 스크롤 막대가 늘 화면 안에 보인다.
    */
   fitScreen?: boolean;
+  /**
+   * 첫 칸(보통 누구인지 · 무엇인지)을 왼쪽에 붙인다 — 칸이 많아 가로로 밀어도 어느 줄인지 보인다.
+   * 붙은 칸 오른쪽에 `border` 선이 생기고, 왼쪽 그늘은 그리지 않는다(붙은 칸을 덮는다).
+   */
+  stickyFirstColumn?: boolean;
 }
 
 type Edges = { start: boolean; end: boolean };
 
-export function TableCard({ children, top, tableClassName, fitScreen = false, className, ...rest }: TableCardProps) {
+export function TableCard({
+  children,
+  top,
+  tableClassName,
+  fitScreen = false,
+  stickyFirstColumn = false,
+  className,
+  ...rest
+}: TableCardProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>({ start: false, end: false });
 
@@ -63,6 +76,11 @@ export function TableCard({ children, top, tableClassName, fitScreen = false, cl
             'overflow-x-auto',
             fitScreen &&
               'max-h-[min(40rem,calc(100dvh-var(--table-action-bar-top,4rem)-6rem))] overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-surface-raised [&_thead_th]:shadow-[inset_0_-1px_0_var(--color-border)]',
+            stickyFirstColumn &&
+              '[&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-[1] [&_tr>:first-child]:bg-surface-raised [&_tr>:first-child]:shadow-[inset_-1px_0_0_var(--color-border)]',
+            stickyFirstColumn &&
+              fitScreen &&
+              '[&_thead_tr>:first-child]:z-[11] [&_thead_tr>:first-child]:shadow-[inset_-1px_0_0_var(--color-border),inset_0_-1px_0_var(--color-border)]',
           )}
         >
           <table className={cx('bo-table', tableClassName)}>{children}</table>
@@ -72,7 +90,7 @@ export function TableCard({ children, top, tableClassName, fitScreen = false, cl
           data-edge='start'
           className={cx(
             'pointer-events-none absolute inset-y-0 left-0 z-20 w-6 bg-linear-to-r from-scroll-shade to-transparent transition-opacity duration-fast',
-            edges.start ? 'opacity-100' : 'opacity-0',
+            edges.start && !stickyFirstColumn ? 'opacity-100' : 'opacity-0',
           )}
         />
         <span

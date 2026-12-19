@@ -7,7 +7,7 @@ import { dummyDays } from '@console/lib/availability';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
 import { TYPE_LABEL } from '@core/components/ApplicationFormUi';
 import type { ApplicationQuestion, Crew, Study } from '@studyclub/types';
-import { Badge, Button, Segmented, TableCard } from '@studyclub/ui';
+import { Badge, Button, HelpPopover, Segmented, TableCard } from '@studyclub/ui';
 import { ArrowRight } from 'lucide-react';
 
 
@@ -33,7 +33,7 @@ function isChoice(q: ApplicationQuestion) {
 }
 
 function answerText(value: string | string[] | undefined): string {
-  if (value === undefined) return '—';
+  if (value === undefined) return '-';
   return Array.isArray(value) ? value.join(', ') : value;
 }
 
@@ -137,9 +137,12 @@ function AvailableDaysSummary({ crew, onGoCrew }: { crew: Crew[]; onGoCrew: () =
         data-anno='results:5-1'
         className='mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3'
       >
-        <p className='type-label-sm text-fg-muted'>크루 현지 요일 그대로 셉니다 — 시차는 반영하지 않습니다</p>
+        <HelpPopover label='참여 가능한 요일 설명'>
+          크루가 고른 현지 요일 그대로 셉니다. 시차는 반영하지 않습니다. 시차를 반영한 함께 모일 시간은 신청자 탭에서
+          봅니다.
+        </HelpPopover>
         <Button variant='tertiary' size='sm' trailingIcon={<ArrowRight aria-hidden />} onClick={onGoCrew}>
-          시차를 고려해 함께 모일 시간은 신청자 탭에서 보기
+          함께 모일 시간 보기
         </Button>
       </div>
     </Card>
