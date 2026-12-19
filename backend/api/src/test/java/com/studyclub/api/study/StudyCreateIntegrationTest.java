@@ -481,36 +481,6 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - studyProgramId 를 지정하면 그 클럽 아래 새 기수가 생성된다")
-    void adminCreatesStudyUnderExistingProgram() {
-        StudyProgram program = saveProgram("클럽 시리즈", StudyKind.CLUB);
-        Map<String, Object> body =
-                Map.of(
-                        "studyProgramId",
-                        program.getId(),
-                        "title",
-                        "클럽 3기",
-                        "recruitDeadline",
-                        Instant.now().plusSeconds(86_400).toString(),
-                        "oneLineSummary",
-                        "3기 모집",
-                        "category",
-                        "SOFTWARE",
-                        "startAt",
-                        CLUB_START);
-
-        var response =
-                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        String path = response.getHeaders().getLocation().getPath();
-        Long studyId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-        assertThat(studyRepository.findById(studyId))
-                .isPresent()
-                .hasValueSatisfying(s -> assertThat(s.getProgramId()).isEqualTo(program.getId()));
-    }
-
-    @Test
     @DisplayName("성공 - studyKind 를 주면 그 종류로 새 프로그램이 만들어진다 (기본은 STUDY)")
     void adminCreatesNewProgramWithKind() {
         Long clubStudyId = createdStudyId(bodyWith("studyKind", "CLUB", "클럽으로 등록"));
@@ -582,19 +552,15 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다 (새 프로그램 · 기존 클럽의 새 기수)")
+    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다")
     void clubRequiresStartAt() {
-        Map<String, Object> newProgram = new HashMap<>(body("시작일 없는 클럽"));
-        newProgram.put("studyKind", "CLUB");
-        Map<String, Object> nextCohort = new HashMap<>(body("시작일 없는 기수"));
-        nextCohort.put("studyProgramId", saveProgram("클럽", StudyKind.CLUB).getId());
+        Map<String, Object> body = new HashMap<>(body("시작일 없는 클럽"));
+        body.put("studyKind", "CLUB");
 
-        for (Map<String, Object> body : List.of(newProgram, nextCohort)) {
-            var response = createForError(body);
+        var response = createForError(body);
 
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
-        }
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
     }
 
     @Test
@@ -728,38 +694,28 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 스터디 프로그램에는 새 기수를 붙일 수 없다 (기수가 1개다)")
-    void rejectsNewCohortOnStudyProgram() {
-        StudyProgram program = saveProgram("한 번 하는 스터디", StudyKind.STUDY);
+    @DisplayName("실패 - studyProgramId 를 보내면 클럽이어도 400 · 기수가 생기지 않는다 (AC-7)")
+    void rejectsStudyProgramId() {
+        Long clubProgramId = saveProgram("클럽", StudyKind.CLUB).getId();
+        Map<String, Object> nextCohort = new HashMap<>(body("클럽 3기"));
+        nextCohort.put("studyProgramId", clubProgramId);
+        nextCohort.put("startAt", CLUB_START);
+        Map<String, Object> withKind = new HashMap<>(nextCohort);
+        withKind.put("studyKind", "CLUB");
+        Map<String, Object> missingProgram = new HashMap<>(nextCohort);
+        missingProgram.put("studyProgramId", 999_999L);
+        long before = studyRepository.count();
 
-        var response = createForError(bodyWith("studyProgramId", program.getId(), "2기"));
+        for (Map<String, Object> body : List.of(nextCohort, withKind, missingProgram)) {
+            var response = createForError(body);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyProgramId");
-    }
-
-    @Test
-    @DisplayName("실패 - 기존 프로그램에 종류를 함께 보내면 400 — 종류는 한 번 정하면 못 바꾼다")
-    void rejectsKindWithExistingProgram() {
-        StudyProgram program = saveProgram("클럽", StudyKind.CLUB);
-        Map<String, Object> body = new HashMap<>(body("3기"));
-        body.put("studyProgramId", program.getId());
-        body.put("studyKind", "STUDY");
-
-        var response = createForError(body);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyKind");
-    }
-
-    @Test
-    @DisplayName("실패 - 없는 프로그램이면 400")
-    void rejectsMissingProgram() {
-        var response = createForError(bodyWith("studyProgramId", 999_999L, "유령 기수"));
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyProgramId");
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+            assertThat((String) response.getBody().get("errorMessage"))
+                    .startsWith("studyProgramId: ")
+                    .doesNotContain("kickoffAt");
+        }
+        assertThat(studyRepository.count()).isEqualTo(before);
     }
 
     // ── fixtures ─────────────────────────────────────────────────────────

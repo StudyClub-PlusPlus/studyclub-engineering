@@ -11,7 +11,6 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 백오피스 프로그램 목록 — 등록 모달에서 기수를 붙일 클럽을 고르는 데만 쓴다. */
 @Service
 @Transactional(readOnly = true)
 public class AdminStudyProgramService {

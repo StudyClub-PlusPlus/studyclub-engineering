@@ -117,10 +117,11 @@ class StudyDeleteIntegrationTest {
                                 "소개",
                                 "category",
                                 "SOFTWARE",
-                                "studyProgramId",
-                                programId,
+                                "studyKind",
+                                "CLUB",
                                 "startAt",
                                 "2099-02-01"));
+        jdbcTemplate.update("UPDATE STUDY SET PROGRAM_ID = ? WHERE ID = ?", programId, nextCohort);
         studyDiscordLinkRepository.save(
                 new StudyDiscordLink(programId, "1327394882193888030", "1327394882193888031"));
 
