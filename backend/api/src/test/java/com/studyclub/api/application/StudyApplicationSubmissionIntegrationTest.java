@@ -221,8 +221,8 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 연동 때 받아 둔 서버 별명이 있으면 요청의 별명 대신 그 값을 쓴다")
-    void usesStoredDiscordNicknameOverRequest() {
+    @DisplayName("성공 - 연동 때 받아 둔 서버 별명이 있어도 지원자가 고친 요청 별명을 저장하고 계정도 바꾼다")
+    void usesRequestNicknameOverStoredDiscordNickname() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
                 "서버별명/SWE",
@@ -241,14 +241,14 @@ class StudyApplicationSubmissionIntegrationTest {
                                 String.class,
                                 RECRUITMENT_ID,
                                 LINKED_ACCOUNT_ID))
-                .contains("\"discordNickname\":\"서버별명/SWE\"")
-                .doesNotContain("새 별명");
+                .contains("\"discordNickname\":\"새 별명\"")
+                .doesNotContain("서버별명/SWE");
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
                                 String.class,
                                 LINKED_ACCOUNT_ID))
-                .isEqualTo("서버별명/SWE");
+                .isEqualTo("새 별명");
     }
 
     @Test

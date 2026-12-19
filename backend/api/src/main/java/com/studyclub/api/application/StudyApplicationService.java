@@ -119,8 +119,7 @@ public class StudyApplicationService {
         List<ApplicationQuestionSnapshot> questionsSnapshot =
                 ApplicationQuestionSnapshot.snapshotOf(questions);
         checkQuestionVersion(request.questionVersion(), questionsSnapshot);
-        StudyApplicationAnswer answer =
-                normalizeAnswer(study, request, account.getDiscordNickname(), questions);
+        StudyApplicationAnswer answer = normalizeAnswer(study, request, questions);
         StudyApplication application =
                 StudyApplication.builder()
                         .accountId(accountId)
@@ -255,22 +254,14 @@ public class StudyApplicationService {
                 .getId();
     }
 
-    /**
-     * @param accountNickname 연동할 때 디스코드에서 받아 둔 서버 별명. 있으면 요청 값 대신 이것을 쓴다 — 신청 폼 별명 칸은 읽기 전용이라 요청 값이
-     *     다르면 화면을 거치지 않은 값이다. 그 전에 연동해 아직 없는 계정만 요청 값을 받는다
-     */
+    /** 별명은 요청 값을 쓴다. 신청 폼은 계정 별명(연동할 때 디스코드에서 받은 값)으로 미리 채우고 지원자가 고칠 수 있다 (2026-12-18). */
     private StudyApplicationAnswer normalizeAnswer(
             Study study,
             SubmitStudyApplicationRequest request,
-            String accountNickname,
             List<ApplicationFormQuestion> questions) {
         boolean hasSchedule = study.getSchedule() != null && !study.getSchedule().isBlank();
-        String nickname =
-                accountNickname != null && !accountNickname.isBlank()
-                        ? accountNickname
-                        : request.discordNickname();
         return StudyApplicationAnswer.create(
-                nickname,
+                request.discordNickname(),
                 request.availableDays(),
                 request.scheduleAgreed(),
                 request.answers(),
