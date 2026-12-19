@@ -85,7 +85,7 @@ class NicknameAvailabilityIntegrationTest {
     void reportsTakenNicknameIgnoringCaseAndOuterSpaces() {
         Account owner = seedAccount();
         String nickname = "Name" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        owner.completeOnboarding(nickname, "Asia/Seoul", Instant.now());
+        owner.completeOnboarding("홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         accounts.save(owner);
 
         var response = check(seedAccount(), "  " + nickname.toLowerCase(Locale.ROOT) + "  ");
@@ -99,7 +99,7 @@ class NicknameAvailabilityIntegrationTest {
     void reportsOwnNicknameAsAvailable() {
         Account owner = seedAccount();
         String nickname = "Mine" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        owner.completeOnboarding(nickname, "Asia/Seoul", Instant.now());
+        owner.completeOnboarding("홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         accounts.save(owner);
 
         assertThat(check(owner, nickname).getBody()).isEqualTo(Map.of("available", true));
@@ -114,7 +114,7 @@ class NicknameAvailabilityIntegrationTest {
     void acceptsEncodedKoreanNickname() {
         Account owner = seedAccount();
         String nickname = "크루" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        owner.completeOnboarding(nickname, "Asia/Seoul", Instant.now());
+        owner.completeOnboarding("홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         accounts.save(owner);
 
         assertThat(check(seedAccount(), nickname).getBody()).isEqualTo(Map.of("available", false));

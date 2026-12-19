@@ -25,7 +25,23 @@ vi.mock('@/features/auth/auth', () => ({
 vi.mock('@/features/onboarding/OnboardingDiscord', () => ({ OnboardingDiscord: () => null }));
 
 const draft = {
+  realName: '홍길동',
   nickname: '테스터',
+  jobSelection: 'SWE',
+  jobCustom: '',
+  countryCode: 'KR',
+  city: 'Seoul',
+  timeZone: 'Asia/Seoul',
+  termsOfServiceAgreed: true,
+  privacyPolicyAgreed: true,
+  marketingAgreed: false,
+};
+/** 서버로 가는 값 — 직군은 선택 코드 하나로 합쳐진다 */
+const payloadFields = {
+  realName: '홍길동',
+  jobTitle: 'SWE',
+  countryCode: 'KR',
+  city: 'Seoul',
   timeZone: 'Asia/Seoul',
   termsOfServiceAgreed: true,
   privacyPolicyAgreed: true,
@@ -67,7 +83,7 @@ describe('onboarding form', () => {
     fireEvent.submit(form);
     await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1));
     expect(mocks.complete).toHaveBeenCalledWith(
-      expect.objectContaining({ ...draft, nickname: '새이름', age14Confirmed: true }),
+      expect.objectContaining({ ...payloadFields, nickname: '새이름', age14Confirmed: true }),
     );
   });
 
@@ -162,7 +178,7 @@ describe('onboarding form', () => {
     const form = await readyForm();
     fireEvent.submit(form);
     await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
-    expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ ...draft, age14Confirmed: true }));
+    expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ ...payloadFields, nickname: '테스터', age14Confirmed: true }));
     expect(sessionStorage.getItem(draftKey)).toBeNull();
   });
 

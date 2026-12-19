@@ -5,7 +5,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.studyclub.domain.account.Account;
+import com.studyclub.domain.account.AccountConsent;
+import com.studyclub.domain.account.AccountConsentRepository;
 import com.studyclub.domain.account.AccountRepository;
+import com.studyclub.domain.account.ConsentType;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.ParticipantStatus;
@@ -53,6 +56,7 @@ class AccountDiscordLinkIntegrationTest {
     @Autowired StudyRepository studyRepository;
     @Autowired StudyGroupRepository studyGroupRepository;
     @Autowired StudyParticipantRepository studyParticipantRepository;
+    @Autowired AccountConsentRepository accountConsentRepository;
     @MockitoBean DiscordOAuthClient discordOAuthClient;
 
     @BeforeEach
@@ -63,12 +67,19 @@ class AccountDiscordLinkIntegrationTest {
 
     private Account seedAccount() {
         String nickname = "n" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        return accountRepository.save(
+        Account account =
                 new Account(
                         "discord-" + UUID.randomUUID() + "@example.com",
                         nickname,
                         null,
-                        SystemRole.MEMBER));
+                        SystemRole.MEMBER);
+        account.completeOnboarding(
+                "홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
+        return accountRepository.save(account);
+    }
+
+    private static Map<String, Object> linkBody() {
+        return Map.of("code", "good-code", "thirdPartyTransferAgreed", true);
     }
 
     private static String randomSnowflake() {
@@ -95,14 +106,101 @@ class AccountDiscordLinkIntegrationTest {
                                 discordId, "jiwon_dev", "지원/SWE/서울", false));
 
         ResponseEntity<Map> res =
-                post(account, Map.of("code", "good-code", "discordId", "1", "handle", "fake"));
+                post(
+                        account,
+                        Map.of(
+                                "code",
+                                "good-code",
+                                "thirdPartyTransferAgreed",
+                                true,
+                                "discordId",
+                                "1",
+                                "handle",
+                                "fake"));
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         Account saved = accountRepository.findById(account.getId()).orElseThrow();
         assertThat(saved.getDiscordId()).isEqualTo(discordId);
         assertThat(saved.getDiscordHandle()).isEqualTo("jiwon_dev");
-        assertThat(saved.getDiscordNickname()).isEqualTo("지원/SWE/서울");
+        assertThat(saved.getDiscordNickname()).isEqualTo("홍길동/BE/서울");
         assertThat(res.getBody()).containsEntry("joinedGuild", false);
+        assertThat(thirdPartyConsent(account)).isPresent();
+    }
+
+    private java.util.Optional<AccountConsent> thirdPartyConsent(Account account) {
+        return accountConsentRepository.findByAccountIdAndConsentTypeAndConsentVersion(
+                account.getId(),
+                ConsentType.THIRD_PARTY_TRANSFER,
+                ConsentType.THIRD_PARTY_TRANSFER.currentVersion());
+    }
+
+    @Test
+    @DisplayName("연동해도 서버 별명을 덮어쓰지 않고, 같은 버전 재연동이면 동의 시각만 새로 쓴다")
+    void keepsServerNicknameAndRefreshesConsentTimeOnRelink() {
+        Account account = seedAccount();
+        String nicknameBefore = account.getDiscordNickname();
+        String discordId = randomSnowflake();
+        when(discordOAuthClient.exchange(anyString()))
+                .thenReturn(
+                        new DiscordOAuthClient.DiscordUser(
+                                discordId, "handle", "디스코드에서 보이는 이름", false));
+        post(account, linkBody());
+        AccountConsent first = thirdPartyConsent(account).orElseThrow();
+        first.reaffirm(Instant.parse("2020-01-01T00:00:00Z"));
+        accountConsentRepository.save(first);
+
+        ResponseEntity<Map> res = post(account, linkBody());
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Account saved = accountRepository.findById(account.getId()).orElseThrow();
+        assertThat(saved.getDiscordNickname()).isEqualTo(nicknameBefore).isEqualTo("홍길동/BE/서울");
+        AccountConsent again = thirdPartyConsent(account).orElseThrow();
+        assertThat(again.getId()).isEqualTo(first.getId());
+        assertThat(again.getAgreedAt()).isAfter(Instant.parse("2021-01-01T00:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("400 - thirdPartyTransferAgreed 가 없거나 false 면 연결도 동의 행도 없다")
+    void badRequestWithoutThirdPartyAgreement() {
+        Account account = seedAccount();
+        when(discordOAuthClient.exchange(anyString()))
+                .thenReturn(new DiscordOAuthClient.DiscordUser(randomSnowflake(), "h", "h", false));
+
+        ResponseEntity<Map> missing = post(account, Map.of("code", "good-code"));
+        ResponseEntity<Map> declined =
+                post(account, Map.of("code", "good-code", "thirdPartyTransferAgreed", false));
+
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(declined.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(accountRepository.findById(account.getId()).orElseThrow().isDiscordLinked())
+                .isFalse();
+        assertThat(thirdPartyConsent(account)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("403 PROFILE_REQUIRED - 프로필이 비어 있으면 연결할 수 없다")
+    void forbiddenWhenProfileIncomplete() {
+        Account legacy =
+                accountRepository.save(
+                        new Account(
+                                "legacy-" + UUID.randomUUID() + "@example.com",
+                                "l"
+                                        + UUID.randomUUID()
+                                                .toString()
+                                                .replace("-", "")
+                                                .substring(0, 10),
+                                null,
+                                SystemRole.MEMBER));
+        legacy.completeOnboarding(
+                "홍길동", legacy.getNickname(), "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
+        // 개편 전 가입자: 온보딩은 했지만 이름 · 직군 · 지역이 비어 있다
+        org.springframework.test.util.ReflectionTestUtils.setField(legacy, "realName", null);
+        accountRepository.save(legacy);
+
+        ResponseEntity<Map> res = post(legacy, linkBody());
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(res.getBody()).containsEntry("errorCode", "PROFILE_REQUIRED");
     }
 
     @Test
@@ -117,7 +215,7 @@ class AccountDiscordLinkIntegrationTest {
                 .thenReturn(
                         new DiscordOAuthClient.DiscordUser(discordId, "someone", "someone", false));
 
-        ResponseEntity<Map> res = post(account, Map.of("code", "good-code"));
+        ResponseEntity<Map> res = post(account, linkBody());
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(res.getBody()).containsEntry("errorCode", "CONFLICT");
@@ -128,7 +226,7 @@ class AccountDiscordLinkIntegrationTest {
     @Test
     @DisplayName("400 - code 가 없으면 INVALID_INPUT")
     void badRequestWithoutCode() {
-        ResponseEntity<Map> res = post(seedAccount(), Map.of());
+        ResponseEntity<Map> res = post(seedAccount(), Map.of("thirdPartyTransferAgreed", true));
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(res.getBody()).containsEntry("errorCode", "INVALID_INPUT");
@@ -137,7 +235,7 @@ class AccountDiscordLinkIntegrationTest {
     @Test
     @DisplayName("401 - 로그인하지 않으면 UNAUTHORIZED")
     void unauthorizedWithoutLogin() {
-        ResponseEntity<Map> res = post(null, Map.of("code", "good-code"));
+        ResponseEntity<Map> res = post(null, linkBody());
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
@@ -145,7 +243,6 @@ class AccountDiscordLinkIntegrationTest {
     private Account seedLinkedAccount() {
         Account account = seedAccount();
         account.linkDiscord(randomSnowflake(), "crew_handle");
-        account.changeDiscordNickname("서버별명");
         return accountRepository.save(account);
     }
 
@@ -197,7 +294,7 @@ class AccountDiscordLinkIntegrationTest {
         Account saved = accountRepository.findById(account.getId()).orElseThrow();
         assertThat(saved.getDiscordId()).isNull();
         assertThat(saved.getDiscordHandle()).isNull();
-        assertThat(saved.getDiscordNickname()).isEqualTo("서버별명");
+        assertThat(saved.getDiscordNickname()).isEqualTo("홍길동/BE/서울");
     }
 
     @Test
@@ -232,13 +329,14 @@ class AccountDiscordLinkIntegrationTest {
                         new DiscordOAuthClient.DiscordUser(
                                 randomSnowflake(), "new_handle", "new_handle", false));
 
-        ResponseEntity<Map> res = post(account, Map.of("code", "good-code"));
+        ResponseEntity<Map> res = post(account, linkBody());
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(res.getBody()).containsEntry("errorCode", "DISCORD_UNLINK_BLOCKED");
         Account saved = accountRepository.findById(account.getId()).orElseThrow();
         assertThat(saved.getDiscordId()).isEqualTo(account.getDiscordId());
         assertThat(saved.getDiscordHandle()).isEqualTo("crew_handle");
+        assertThat(thirdPartyConsent(account)).isEmpty();
     }
 
     @Test
@@ -251,7 +349,7 @@ class AccountDiscordLinkIntegrationTest {
                         new DiscordOAuthClient.DiscordUser(
                                 account.getDiscordId(), "renamed", "renamed", false));
 
-        ResponseEntity<Map> res = post(account, Map.of("code", "good-code"));
+        ResponseEntity<Map> res = post(account, linkBody());
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(accountRepository.findById(account.getId()).orElseThrow().getDiscordHandle())
@@ -269,7 +367,7 @@ class AccountDiscordLinkIntegrationTest {
                         new DiscordOAuthClient.DiscordUser(
                                 newId, "new_handle", "new_handle", false));
 
-        ResponseEntity<Map> res = post(account, Map.of("code", "good-code"));
+        ResponseEntity<Map> res = post(account, linkBody());
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(accountRepository.findById(account.getId()).orElseThrow().getDiscordId())

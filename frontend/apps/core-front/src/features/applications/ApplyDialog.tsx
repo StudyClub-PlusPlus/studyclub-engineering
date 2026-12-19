@@ -14,21 +14,19 @@ import type { z } from 'zod';
 
 import { FormHeaderCard, QuestionFillView, formCardClass } from '@/features/applications/ApplicationFormUi';
 import { DiscordNicknameField } from '@/features/applications/DiscordNicknameField';
+import { saveApplyDraft, takeApplyDraft } from '@/features/applications/draft';
 import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/form-changes';
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { getUser, setUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
-import { DiscordPopupError, linkDiscord, requestDiscordCode, syncDiscordNickname } from '@/features/profile/discord';
+import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
-import { profileKeys } from '@/features/profile/queries';
-import { fetchAccount } from '@/features/profile/repository';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
-import { getQueryClient } from '@/lib/query-client';
 
 const FORM_CHANGED = {
   ko: '신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.',
@@ -85,37 +83,6 @@ function StudyFormHeader({
   );
 }
 
-/**
- * 새로고침 실패 문구. 새로고침은 디스코드 연동을 다시 하므로, 브라우저 디스코드에 다른 계정으로 로그인돼 있으면 서버가 409 로 막는다
- * (참여 중 계정 바꾸기 금지 POL-0007 · 다른 회원에 연동된 계정). 그때는 어느 계정으로 로그인해야 하는지 알려 준다.
- */
-async function nicknameRefreshError(e: unknown, accountId: number): Promise<{ ko: string; en: string }> {
-  if (e instanceof DiscordPopupError) {
-    return {
-      ko: '디스코드 창이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.',
-      en: 'The Discord window was blocked. Allow pop-ups in your browser and try again.',
-    };
-  }
-  if (e instanceof ApiError && e.status === 409) {
-    let handle: string | null = null;
-    try {
-      handle = (await getQueryClient().fetchQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount }))
-        .discordHandle ?? null;
-    } catch {
-      // 이름을 못 읽어도 안내는 한다
-    }
-    const who = handle ? `@${handle}` : '연동한 계정';
-    return {
-      ko: `디스코드 창에 로그인된 계정이 연동한 계정(${who})과 다릅니다. 디스코드에서 ${who} 으로 로그인한 뒤 다시 눌러 주세요. 지금 값으로도 신청할 수 있습니다.`,
-      en: `The Discord account you are signed in with is not the one you connected (${who}). Sign in to Discord as ${who} and try again. You can still apply with the current value.`,
-    };
-  }
-  return {
-    ko: '별명을 불러오지 못했습니다. 다시 시도해 주세요. 지금 값으로도 신청할 수 있습니다.',
-    en: 'Could not load your nickname. Please try again. You can still apply with the current value.',
-  };
-}
-
 export function ApplyDialog({
   study,
   locale,
@@ -124,6 +91,7 @@ export function ApplyDialog({
   onSubmitted,
   onDeadline,
   onRequireDiscord,
+  onRequireStep,
   onWithdrawn,
 }: {
   study: Study;
@@ -133,6 +101,8 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
   onRequireDiscord?: () => void;
+  /** 403 `ONBOARDING_REQUIRED` · `PROFILE_REQUIRED` — 가입 온보딩 / 기존 회원 보충 입력으로 보낸다 */
+  onRequireStep?: (step: 'onboarding' | 'profile') => void;
   onWithdrawn?: () => void;
 }) {
   const {
@@ -284,18 +254,23 @@ export function ApplyDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset({
-      agreed: false,
-      days: [],
-      discordNickname: getDiscordNickname() ?? '',
-      answers: {},
-      otherSelected: {},
-      otherTexts: {},
-    });
+    // 온보딩 · 보충 입력 · 연동을 거쳐 돌아왔으면 쓰던 내용을 한 번 복원한다
+    const draftOwner = getUser();
+    const restored = draftOwner ? takeApplyDraft(draftOwner.id, study.study_id) : null;
+    reset(
+      restored ?? {
+        agreed: false,
+        days: [],
+        discordNickname: getDiscordNickname() ?? '',
+        answers: {},
+        otherSelected: {},
+        otherTexts: {},
+      },
+    );
     setNickError(null);
     // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
     const user = getUser();
-    if (user) {
+    if (user && !restored) {
       void syncDiscordNickname(user.id).then((nick) => {
         if (nick) setValue('discordNickname', nick);
       });
@@ -306,7 +281,7 @@ export function ApplyDialog({
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
-  }, [open, reset, setValue]);
+  }, [open, reset, setValue, study.study_id]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
@@ -342,23 +317,20 @@ export function ApplyDialog({
     onClose();
   }
 
-  /** 새로고침 — 디스코드 연동을 한 번 더 해서 서버가 별명을 다시 받게 한다. 팝업은 클릭과 같은 틱에 연다 */
+  /** 새로고침 — 프로필로 만든 서버 별명을 서버에서 다시 읽는다. 연동은 더 이상 별명을 덮어쓰지 않으므로 팝업을 열지 않는다 */
   async function refreshNickname() {
     const user = getUser();
     if (!user || refreshingNick) return;
-    const code = requestDiscordCode();
     setRefreshingNick(true);
     setNickError(null);
     try {
-      await linkDiscord(user.id, code, 'apply_nickname_refresh');
       const nick = await syncDiscordNickname(user.id);
       if (nick) {
         clearInvalid('discord');
         setValue('discordNickname', nick, { shouldDirty: true });
+      } else {
+        setNickError(t({ ko: '별명을 불러오지 못했습니다. 지금 값으로도 신청할 수 있습니다.', en: 'Could not load your nickname. You can still apply with the current value.' }, locale));
       }
-    } catch (e) {
-      if (e instanceof DiscordPopupError && e.reason === 'cancelled') return;
-      setNickError(t(await nicknameRefreshError(e, user.id), locale));
     } finally {
       setRefreshingNick(false);
     }
@@ -461,7 +433,15 @@ export function ApplyDialog({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 403) {
+          // 403 은 셋이다: 온보딩 미완료 · 프로필 미완성 · 디스코드 미연동. 상태 코드가 아니라 errorCode 로 가른다
+          const code = (err.body as { errorCode?: string } | undefined)?.errorCode;
+          const draftOwner = getUser();
+          if (draftOwner) saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
           close(true);
+          if (code === 'ONBOARDING_REQUIRED' || code === 'PROFILE_REQUIRED') {
+            onRequireStep?.(code === 'ONBOARDING_REQUIRED' ? 'onboarding' : 'profile');
+            return;
+          }
           onRequireDiscord?.();
           return;
         }

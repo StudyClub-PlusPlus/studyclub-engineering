@@ -5,7 +5,12 @@ import { z } from 'zod';
 
 /** POST /accounts/onboarding 에 보낼 폼 상태 (age14Confirmed 는 별도). */
 export const onboardingDraftSchema = z.object({
+  realName: z.string().default(''),
   nickname: z.string(),
+  jobSelection: z.string().default(''),
+  jobCustom: z.string().default(''),
+  countryCode: z.string().default(''),
+  city: z.string().default(''),
   timeZone: z.string(),
   termsOfServiceAgreed: z.boolean(),
   privacyPolicyAgreed: z.boolean(),
@@ -58,7 +63,12 @@ export function initialDraft(accountId: number, suggestedNickname: string | null
     detected = '';
   }
   return {
+    realName: '',
     nickname: suggestedNickname?.trim() ?? '',
+    jobSelection: '',
+    jobCustom: '',
+    countryCode: '',
+    city: '',
     timeZone: isNamedTimeZone(detected) ? detected : '',
     termsOfServiceAgreed: false,
     privacyPolicyAgreed: false,
@@ -147,6 +157,9 @@ export { zoneOffset } from '@studyclub/utils';
 
 /** 서버 400 `필드명: 사유` 콤마 join 을 파싱한 뒤, 리뷰 합의 문구로 필드별 안내를 만든다. */
 export type OnboardingFieldErrors = {
+  realName?: string;
+  jobTitle?: string;
+  region?: string;
   nickname?: string;
   timeZone?: string;
   consent?: string;
@@ -169,7 +182,13 @@ export function parseOnboardingFieldErrors(errorMessage: string, locale: Locale)
     const field = part.slice(0, colon).trim();
     const reason = part.slice(colon + 1).trim();
 
-    if (field === 'nickname' && !result.nickname) {
+    if (field === 'realName' && !result.realName) {
+      result.realName = ko ? '이름을 확인해 주세요' : 'Check your name.';
+    } else if (field === 'jobTitle' && !result.jobTitle) {
+      result.jobTitle = ko ? '직군을 확인해 주세요' : 'Check your role.';
+    } else if ((field === 'countryCode' || field === 'city') && !result.region) {
+      result.region = ko ? '국가와 도시를 다시 선택해 주세요' : 'Select your country and city again.';
+    } else if (field === 'nickname' && !result.nickname) {
       result.nickname = mapNicknameServerReason(reason, ko);
     } else if (field === 'timeZone' && !result.timeZone) {
       result.timeZone = ko ? '시간대를 다시 선택해 주세요' : 'Choose a time zone again.';
@@ -200,5 +219,5 @@ function mapNicknameServerReason(reason: string, ko: boolean): string {
 }
 
 export function hasOnboardingFieldErrors(errors: OnboardingFieldErrors): boolean {
-  return Boolean(errors.nickname || errors.timeZone || errors.consent);
+  return Boolean(errors.realName || errors.jobTitle || errors.region || errors.nickname || errors.timeZone || errors.consent);
 }

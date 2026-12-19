@@ -112,12 +112,26 @@ class AdminMemberTimeZoneIntegrationTest {
                         authenticated(
                                 newcomer,
                                 Map.of(
-                                        "age14Confirmed", true,
-                                        "termsOfServiceAgreed", true,
-                                        "privacyPolicyAgreed", true,
-                                        "marketingAgreed", false,
-                                        "nickname", nickname(),
-                                        "timeZone", MACQUARIE)),
+                                        "age14Confirmed",
+                                        true,
+                                        "termsOfServiceAgreed",
+                                        true,
+                                        "privacyPolicyAgreed",
+                                        true,
+                                        "marketingAgreed",
+                                        false,
+                                        "realName",
+                                        "홍길동",
+                                        "nickname",
+                                        nickname(),
+                                        "jobTitle",
+                                        "BE",
+                                        "countryCode",
+                                        "AU",
+                                        "city",
+                                        "Sydney",
+                                        "timeZone",
+                                        MACQUARIE)),
                         Map.class);
         assertThat(onboarding.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(count(items(get(admin)), MACQUARIE)).isEqualTo(1);
@@ -174,6 +188,14 @@ class AdminMemberTimeZoneIntegrationTest {
                                         .findById(account.getId())
                                         .orElseThrow()
                                         .getNickname(),
+                                "realName",
+                                "홍길동",
+                                "jobTitle",
+                                "BE",
+                                "countryCode",
+                                "KR",
+                                "city",
+                                "Seoul",
                                 "timeZone",
                                 timeZone)),
                 Map.class);
@@ -201,14 +223,14 @@ class AdminMemberTimeZoneIntegrationTest {
 
     private Account onboarded(SystemRole role, String timeZone) {
         Account account = account(role);
-        account.completeOnboarding(nickname(), timeZone, Instant.now());
+        account.completeOnboarding("홍길동", nickname(), "BE", "KR", "Seoul", timeZone, Instant.now());
         return accountRepository.save(account);
     }
 
     private Account unonboarded(String timeZone) {
         Account account = account(SystemRole.MEMBER);
         if (timeZone != null) {
-            account.updateProfile(account.getNickname(), timeZone);
+            account.updateProfile(account.getNickname(), "홍길동", "BE", "KR", "Seoul", timeZone);
             account = accountRepository.save(account);
         }
         return account;

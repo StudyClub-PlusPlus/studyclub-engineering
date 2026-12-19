@@ -35,6 +35,11 @@ export async function stubApiMe(page: Page) {
           onboardingCompletedAt: '2026-01-01T00:00:00Z',
           createdAt: '2026-01-01T00:00:00Z',
           discordNickname: null,
+          realName: '홍길동',
+          jobTitle: 'SWE',
+          countryCode: 'KR',
+          city: 'Seoul',
+          profileCompleted: true,
         },
       });
     },

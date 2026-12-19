@@ -124,7 +124,8 @@ class StudyDeadlineTimeZoneIntegrationTest {
                         "dl" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
                         null,
                         SystemRole.MEMBER);
-        crew.completeOnboarding(crew.getNickname(), "America/Toronto", Instant.now());
+        crew.completeOnboarding(
+                "홍길동", crew.getNickname(), "BE", "KR", "Seoul", "America/Toronto", Instant.now());
         crew = accountRepository.save(crew);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(jwt.issueAccess(String.valueOf(crew.getId()), crew.getEmail()));

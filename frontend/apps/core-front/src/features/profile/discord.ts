@@ -118,7 +118,11 @@ export async function fetchDiscordLinkState(accountId: number): Promise<DiscordL
   });
   try {
     const me = await Promise.race([query, timeout]);
-    if (me === 'timeout' || typeof me.discordLinked !== 'boolean') return 'unknown';
+    if (me === 'timeout') return 'unknown';
+    // 예전에 저장된 세션은 프로필 완성 여부를 모른다 — 서버 값으로 맞춘다
+    const user = getUser();
+    if (user && user.profileCompleted !== me.profileCompleted) setUser({ ...user, profileCompleted: me.profileCompleted });
+    if (typeof me.discordLinked !== 'boolean') return 'unknown';
     return me.discordLinked ? 'linked' : 'unlinked';
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return 'unauthorized';
@@ -160,12 +164,14 @@ export type DiscordLinkResult = { joinedGuild: boolean };
 /**
  * POST /api/me/discord/link — 인가 코드만 보낸다. 디스코드 식별자·핸들은 서버가 직접 받는다. 응답 200 `{ joinedGuild }`.
  * `code` 는 {@link requestDiscordCode} 의 Promise 를 그대로 받는다 — 팝업 단계 실패(취소·차단)도 여기서 센다.
+ * `thirdPartyTransferAgreed` 는 연결 직전에 화면이 「개인정보 제3자 제공 및 국외 이전」 체크를 받은 뒤에만 `true` 로 넘긴다 — 타입이 `true` 만 받는다.
  * `My Discord Connected` · `Discord Connect Failed` 는 여기서만 보낸다 — 연동하는 화면이 늘어도 빠지지 않게.
  */
 export async function linkDiscord(
   accountId: number,
   code: string | Promise<string>,
   source: DiscordLinkSource,
+  thirdPartyTransferAgreed: true,
 ): Promise<DiscordLinkResult> {
   let joinedGuild = false;
   try {
@@ -173,7 +179,7 @@ export async function linkDiscord(
     const res = await http('/api/me/discord/link', linkResponseSchema, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: resolved }),
+      body: JSON.stringify({ code: resolved, thirdPartyTransferAgreed }),
     });
     joinedGuild = res?.joinedGuild ?? false;
   } catch (e) {

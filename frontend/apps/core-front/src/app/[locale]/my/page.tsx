@@ -11,6 +11,8 @@ import { getUser, type SessionUser } from '@/features/auth/auth';
 import { IS_DEV, syncPreview } from '@/features/auth/preview';
 import { MyEventsSection } from '@/features/events/MyEventsSection';
 import { ProfileCard } from '@/features/profile/ProfileCard';
+import { needsProfile } from '@/features/profile-fields/access';
+import { ProfileBackfillBanner } from '@/features/profile-fields/ProfileConsent';
 import { PAGE } from '@/lib/layout';
 
 /**
@@ -50,7 +52,12 @@ export default function MyPage() {
     <div className={`${PAGE} pb-16 pt-10`}>
       <h1 className='type-headline-lg'>마이페이지</h1>
 
-      <ProfileCard user={user} locale={locale} onUserChange={setUser} />
+      {/* 프로필이 비어 있으면 저장 API(내 정보 · 사진 · 마케팅 동의)가 막혀 있다. 열려 있는 내 행사만 보이고 카드 자리에 안내를 둔다 */}
+      {needsProfile(user) ? (
+        <ProfileBackfillBanner locale={locale} next={`/${locale}/my`} />
+      ) : (
+        <ProfileCard user={user} locale={locale} onUserChange={setUser} />
+      )}
       <MyEventsSection locale={locale} />
     </div>
   );

@@ -36,6 +36,8 @@ import {
 import { useMyStudies } from '@/features/my-studies/queries';
 import { type JoinedStudy } from '@/features/my-studies/types';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
+import { needsProfile } from '@/features/profile-fields/access';
+import { ProfileBackfillBanner } from '@/features/profile-fields/ProfileConsent';
 import { useStudyGroupInfo } from '@/features/schedule/queries';
 import { scheduleZoneTitle } from '@/features/schedule/timezone';
 import { t } from '@/lib/i18n';
@@ -506,6 +508,8 @@ function MyJoinedPageContent() {
         <h1 className='min-w-0 type-headline-lg'>내 스터디룸</h1>
         <StudyFeedbackButton locale={locale} />
       </div>
+
+      {needsProfile(getUser()) && <ProfileBackfillBanner locale={locale} next={`/${locale}/my/joined`} />}
 
       <WeekStrip
         days={days}

@@ -11,3 +11,4 @@ export * from './time-zone-rules';
 export * from './timezone-contract';
 export * from './recruitment-timezones';
 export * from './schedule-timezone-display';
+export * from './profile-fields';

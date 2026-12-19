@@ -67,6 +67,9 @@ public final class ClubEventApplication {
         if (event.seats(counts).stream().allMatch(ChannelSeats::isFull)) {
             return ApplyBlockedReason.FULL;
         }
+        if (!applicant.isProfileCompleted()) {
+            return ApplyBlockedReason.PROFILE_REQUIRED;
+        }
         return null;
     }
 
