@@ -410,6 +410,7 @@ export function RetroWriteForm({
             id={`retro-${s.key}`}
             label={`${i + 1}. ${s.label}${s.required ? '' : ' (선택)'}`}
             required={s.required}
+            help={s.hint}
             error={errors[s.key]}
             placeholder={s.placeholder}
             rows={5}
