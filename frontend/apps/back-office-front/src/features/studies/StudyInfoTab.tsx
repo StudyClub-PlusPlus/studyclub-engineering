@@ -209,7 +209,9 @@ export function StudyInfoTab({
       >
         <div className='py-6 text-center'>
           <p className='type-label-lg text-fg'>‘{detail.title}’ 스터디를 삭제합니다.</p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>크루 명단과 출석 기록도 함께 사라지며 되돌릴 수 없습니다.</p>
+          <p className='mt-1.5 type-body-sm text-balance text-fg-muted'>
+            크루 명단 · 신청서 · 반 · 일정 · 출석 기록 · 보낸 공지도 함께 사라지며 되돌릴 수 없습니다.
+          </p>
           {remove.error && <p className='mt-3 type-label-lg text-error-600'>{remove.error.message}</p>}
         </div>
       </Modal>
