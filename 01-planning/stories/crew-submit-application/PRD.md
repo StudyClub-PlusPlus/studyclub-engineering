@@ -338,7 +338,7 @@ erDiagram
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
 | BE | `GET /api/studies/{studyId}/applications/me` | 구현완료 | 없음 |
-| BE | `PATCH /api/me` (별명 갱신) | 있음 · 엔드포인트 표가 있는 스펙 없음 | [profile-edit 스펙](../../../specs/profile-edit/spec.md)에 표를 둔다 |
+| BE | `PATCH /api/me` (별명 갱신) | 구현완료 · 2026-12 개편으로 별명은 서버가 `이름/직군/지역`으로 만든다 ([profile-fields 스펙](../../../specs/profile-fields/spec.md)) | 신청 제출이 계정 별명을 덮어쓰지 않도록 변경 · 제출 403 을 `errorCode` 로 분기. 신청서 별명 항목 제거는 이번 개발 뒤 스터디 스쿼드에 따로 요청 |
 | BE | `POST /api/me/discord/link` | 구현완료 — 프론트 OAuth 팝업 연결됨 (DSC-04, #369) | 없음 |
 | Playground | 가입 후 선택·신청 복귀·연결 실패 | 구현 · 브라우저 시뮬레이션 | 없음 |
 
@@ -408,9 +408,13 @@ min/max 필드 없음. 길이·개수 상한은 유효값 표.
 
 - 검증: 화면 즉시 + 서버 저장 시 같은 표
 - 서버는 `DISCORD_ID`가 없으면 신청을 받지 않는다. 화면 게이트만으로 끝내지 않는다
-- `403`이면 저장하지 않고 연동 팝업을 연다. 카피는 연동 없음과 같다
+- `403`이면 저장하지 않는다. 상태 코드가 아니라 `errorCode` 로 나눈다 ([profile-fields](../../../specs/profile-fields/spec.md) 「프론트엔드 연동 규칙」 5)
+  - `ONBOARDING_REQUIRED` → 신규 가입 온보딩
+  - `PROFILE_REQUIRED` → 기존 회원 보충 입력
+  - `FORBIDDEN`(디스코드 미연동) → 연동 팝업. 카피는 연동 없음과 같다
+  - 어느 경우든 작성하던 신청서 내용은 지우지 않고, 절차를 마치면 같은 스터디의 신청 흐름으로 돌아와 이어서 제출한다
 - 폼을 열 때 `GET /api/studies/{id}/application-form`. 실패·시간 초과면 신청하지 않는다. `다시 시도`
-- 저장: 신청 1건. `STUDY_APPLICATION.RECRUITMENT_ID` = 그 기수에서 열려 있는 모집 회차. 별명이 바뀌었으면 계정 갱신. 같은 트랜잭션에서 명부 편입 — 스터디의 기본반으로 (반을 나누면 캡틴이 옮긴다)
+- 저장: 신청 1건. `STUDY_APPLICATION.RECRUITMENT_ID` = 그 기수에서 열려 있는 모집 회차. 계정 별명(`ACCOUNT.DISCORD_NICKNAME`)은 갱신하지 않는다 — 2026-12 개편으로 서버가 프로필에서 만든다. 신청서 답에는 제출한 별명을 남긴다. 같은 트랜잭션에서 명부 편입 — 스터디의 기본반으로 (반을 나누면 캡틴이 옮긴다)
 - 신청 취소·승인·거절 없음. 대기·취소 상태값을 두지 않는다. 신청을 없앨 때는 `STUDY_APPLICATION` 행을 삭제하고, 제출 때 만든 명부 행도 같이 삭제한다
 - 중복: 같은 기수에 신청 행이 있으면 저장하지 않음
 - 신청 폼 변경: 보낸 `questionVersion` 이 지금 폼과 다르면 저장하지 않고 `409` 신청 폼 변경. 이미 신청·참여 중·마감·정원 검사 뒤에 본다
@@ -432,14 +436,14 @@ min/max 필드 없음. 길이·개수 상한은 유효값 표.
 | --- | --- | --- |
 | GET | `/api/studies/{id}/application-form` | OPEN이고 숨김이 아니면 공개 |
 | POST | `/api/studies/{id}/applications` | 로그인 회원. 모집중 기수. `DISCORD_ID` 있음 |
-| PATCH | `/api/me` | 별명 갱신. 로그인 본인 |
+| PATCH | `/api/me` | 프로필 저장. 별명은 서버가 이름·직군·지역으로 다시 만든다. 로그인 본인 |
 | POST | `/api/me/discord/link` | 디스코드 연동. 로그인 본인. 본문은 인가 코드. `DISCORD_ID`·`HANDLE`을 클라이언트가 보내지 않는다 |
 
 실패:
 
 - `400` 유효값 표 위반. 본문에 필드명과 사유 코드. 답변·별명·연동 식별자 원문 없음
 - `401` 미로그인
-- `403` 디스코드 미연동
+- `403` 온보딩 미완료(`ONBOARDING_REQUIRED`) · 프로필 미완성(`PROFILE_REQUIRED`) · 디스코드 미연동(`FORBIDDEN`)
 - `404` 기수 없음. 화면 `이 스터디를 찾을 수 없습니다.` 폼 없음
 - `409` 이미 신청, 모집 마감, 정원 초과, 또는 신청 폼 변경(`APPLICATION_FORM_CHANGED`)
 

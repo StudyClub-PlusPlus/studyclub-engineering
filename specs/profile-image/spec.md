@@ -40,7 +40,7 @@
 
 ```
 ① POST /api/uploads/images (file, purpose)  → 201 { fileId, url }     STORAGE_OBJECT 행 PENDING
-② PUT /api/me/profile-image { fileId }      → 200 AccountView          PENDING → ATTACHED, PROFILE_IMG_URL 갱신
+② PUT /api/me/profile-image { fileId }      → 200 AccountSelfView          PENDING → ATTACHED, PROFILE_IMG_URL 갱신
 ```
 
 프로필은 프론트가 ① 성공 직후 ② 를 바로 부른다. 사용자에게는 한 동작이다. 썸네일은 ② 가 스터디 등록·수정 API 다 — 이 스펙 범위 밖, [알려진 한계](#알려진-한계).
@@ -192,7 +192,7 @@ WHERE ID IN (...)                    -- ID 순서로 읽은 최대 100개 후보
 
 ### Response — 200
 
-`AccountView` — `GET /auth/me` 와 같은 모양. `picture` 에 새 주소. 프론트는 이 응답으로 세션 user 를 바꾸고 다시 조회하지 않는다.
+`AccountSelfView` — `GET /api/me` 와 같은 모양(2026-12-19 [profile-fields](../profile-fields/spec.md) 로 `AccountView` 에서 바꿈 — 세션 user 에 `profileCompleted` · 이름 · 직군 · 지역 칸이 남아야 한다). `picture` 에 새 주소. 프론트는 이 응답으로 세션 user 를 바꾸고 다시 조회하지 않는다.
 
 ### Error Responses
 
@@ -219,7 +219,7 @@ S3 호출이 없는 API 라 503 이 없다. 옛 파일 삭제는 커밋 뒤라 �
 
 ### Response — 200
 
-`AccountView`. `picture` 는 `null`. 사진이 원래 없어도 200. `204` 가 아닌 이유는 프론트가 연결과 똑같이 세션을 바꾸게 하려고.
+`AccountSelfView` (위와 같은 이유). `picture` 는 `null`. 사진이 원래 없어도 200. `204` 가 아닌 이유는 프론트가 연결과 똑같이 세션을 바꾸게 하려고.
 
 ### Error Responses
 
@@ -270,7 +270,7 @@ S3 호출이 없는 API 라 503 이 없다. 옛 파일 삭제는 커밋 뒤라 �
 - `ProfileCard` 위쪽에 사진 영역. 둥근 사진, 없으면 닉네임 첫 글자. "사진 바꾸기" · "지우기". 프로토에 없어 위치·문구는 임시.
 - 숨긴 `<input type="file" accept="image/jpeg,image/png,image/webp">`. 고른 직후 크기·`file.type` 을 보고 안 맞으면 서버에 안 보낸다.
 - 올리기 → 연결 두 호출을 `features/profile/queries.ts` mutation 으로. 올리기 mutation 은 `purpose` 를 인자로 받아 썸네일 폼에서도 쓴다.
-- 성공 응답 `AccountView` 로 `setUser`. 헤더의 `user.picture` 가 그대로 바뀐다.
+- 성공 응답 `AccountSelfView` 로 `setUser`. 헤더의 `user.picture` 가 그대로 바뀐다.
 - 잠금: 올리기~연결, 지우기 중 사진 버튼 둘 다. 닉네임 저장 중(`saving`)에도 — 두 응답이 세션을 번갈아 쓰면 한쪽이 덮인다.
 - 오류: 400·503 은 서버 사유를 사진 아래 한 줄, 401 은 재로그인, 403 은 온보딩으로.
 

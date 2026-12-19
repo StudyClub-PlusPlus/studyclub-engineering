@@ -297,8 +297,8 @@ erDiagram
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | back-office-front 「스터디 등록」 창 (`StudyCreateDialog`) | 있음 — `POST /api/admin/studies` 연결 · 시간대 · 썸네일 칸 · 「기존 클럽의 새 기수」 | 「기존 클럽의 새 기수」를 없앤다 — 종류만 고른다 (2026-11-25) |
-| BE | `POST /api/admin/studies` | 구현완료 | `studyProgramId` 를 없앤다 — 보내면 400 ([study 스펙](../../../specs/study/spec.md) AC-7) |
+| FE | back-office-front 「스터디 등록」 창 (`StudyCreateDialog`) | 있음 — `POST /api/admin/studies` 연결 · 시간대 · 썸네일 칸 · 종류만 고른다 | 없음 |
+| BE | `POST /api/admin/studies` | 구현완료 — `studyProgramId` 를 보내면 400 ([study 스펙](../../../specs/study/spec.md) AC-7) | 없음 |
 | BE | 시간대 · 썸네일 저장 | 구현완료 — `STUDY.TIMEZONE`(V40) · `thumbnailFileId` ([study 스펙](../../../specs/study/spec.md)) | 없음 |
 
 ### 데이터
@@ -310,7 +310,7 @@ erDiagram
 ### 처리
 
 - 필수: title(1~60자) · oneLineSummary · category · recruitDeadline(미래)
-- `studyProgramId` 가 있으면 존재하고 `CLUB` 이어야 한다. `studyKind` 와 함께 오면 400
+- `studyProgramId` 를 보내면 400. 클럽의 다음 기수는 「다음 달 기수 만들기」로만 만든다
 - capacity 는 null 또는 1 이상
 - 실패하면 400 `INVALID_INPUT` 에 실패한 필드를 모두 `필드명: 사유` 로 담는다
 - 성공하면 201, `Location: /api/admin/studies/{id}`

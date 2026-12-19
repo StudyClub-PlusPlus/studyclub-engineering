@@ -23,6 +23,14 @@ export function toStudy(api: ApiStudy): Study {
     summary: l10n(api.oneLineSummary),
     status: PHASE_STATUS[api.phase],
     kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+    program:
+      api.programId != null
+        ? {
+            id: String(api.programId),
+            title: l10n(api.title),
+            kind: api.studyKind === 'CLUB' ? 'club' : 'study',
+          }
+        : undefined,
     category: CATEGORY_DISPLAY[api.category] ?? api.category,
     image: api.thumbnailUrl ?? undefined,
     schedule: api.schedule ? l10n(api.schedule) : undefined,

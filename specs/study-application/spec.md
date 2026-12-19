@@ -539,7 +539,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 - 헤더 카피: `응답자 {n}명` — `n = applications.length`
 - 보기 전환 라벨: `질문별` / `응답자별`. 기본은 `질문별`
 - **질문별**: 질문마다 응답 수. 선택지는 옵션별 인원만. 단답·장문은 답 텍스트만. **누가 답했는지는 붙이지 않는다**
-- **응답자별**: 행 = 신청 1건. 열 = 디스코드 별명 · 이메일 · 추가 질문. 체크박스 답은 쉼표로 나열
+- **응답자별**: 행 = 신청 1건. 열 = 디스코드 별명 · 이메일 · 시간대 · 참여 가능한 요일(클럽 기수 제외) · 추가 질문. 체크박스 답은 쉼표로 나열
 - 플랫폼 기본 문항(별명·요일·일정 확인)은 질문별 카드에 넣지 않는다. 별명은 응답자별 표의 식별 컬럼으로만 쓴다
 - 지금 폼 질문도 신청 사본의 질문도 없으면(`questions` 와 모든 `applications[].questions` 가 `[]`) 탭은 두고 안내: `이 스터디는 신청 폼에 추가 질문이 없습니다.` 지금 폼 질문이 `[]` 여도 사본에 질문이 있으면 아래 「삭제된 질문」으로 그린다
 
@@ -572,6 +572,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
       "recruitmentId": 3,
       "discordNickname": "홍길동/SWE/산호세/시스템디자인",
       "email": "gildong@example.com",
+      "timeZone": "America/Los_Angeles",
       "availableDays": ["mon", "wed"],
       "scheduleAgreed": true,
       "answers": {
@@ -594,6 +595,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | applications[].discordNickname | String | N | 계정 실명이 아니라 제출 별명 | FORM_ANSWER.discordNickname |
 | applications[].applicantName | String | N | 신청자가 탈퇴했으면 `탈퇴한 회원` — 신청서는 탈퇴 후에도 보존된다 ([user-leave](../user-leave/spec.md)) | ACCOUNT.NICKNAME |
 | applications[].email | String | Y | 신청자가 탈퇴했으면 null | ACCOUNT.EMAIL |
+| applications[].timeZone | String | Y | 신청자 프로필 시간대(IANA). 응답자별 표의 시간대 열. 설정하지 않았거나 신청자가 탈퇴했으면 null | ACCOUNT.TIME_ZONE |
 | applications[].submittedAt | String | N | 신청 시각 | STUDY_APPLICATION.CREATED_AT |
 | applications[].previousParticipationCount | Long | N | 이 기수를 뺀 다른 기수 명부에서 `COMPLETED` · `WITHDRAWN` 으로 끝난 참여 수 | 계산: STUDY_PARTICIPANT |
 | applications[].completionRate | Integer | Y | 위 참여 중 `COMPLETED` 비율(%, 반올림). 이전 참여가 없으면 null | 계산: STUDY_PARTICIPANT |
