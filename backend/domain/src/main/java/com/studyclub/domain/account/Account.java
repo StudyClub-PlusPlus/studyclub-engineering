@@ -1,7 +1,5 @@
 package com.studyclub.domain.account;
 
-import com.studyclub.common.error.BusinessException;
-import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.time.TimeZoneIds;
 import com.studyclub.domain.participant.ParticipationPeriod;
 import com.studyclub.domain.support.BaseEntity;
@@ -50,6 +48,10 @@ public class Account extends BaseEntity {
 
     @Column(name = "PROFILE_IMG_URL", length = 2048)
     private String profileImgUrl;
+
+    /** NULL 이면 아직 받지 않은 개편 전 가입자. 신규 가입부터는 온보딩이 항상 채운다. */
+    @Column(name = "REAL_NAME", length = 12)
+    private String realName;
 
     @Column(name = "JOB_TITLE", length = 100)
     private String jobTitle;
@@ -120,6 +122,10 @@ public class Account extends BaseEntity {
         return profileImgUrl;
     }
 
+    public String getRealName() {
+        return realName;
+    }
+
     public String getJobTitle() {
         return jobTitle;
     }
@@ -180,23 +186,32 @@ public class Account extends BaseEntity {
         this.discordHandle = discordHandle;
     }
 
-    /** 디스코드 연결 해제. 신청할 때 받은 서버 별명({@code discordNickname})은 연동과 따로라 남긴다. */
+    /** 디스코드 연결 해제. 서버 별명({@code discordNickname})은 프로필에서 계산한 값이라 연동과 따로 남긴다. */
     public void unlinkDiscord() {
         this.discordId = null;
         this.discordHandle = null;
     }
 
+    /** 서버 계산 별명({@code 이름/직군/지역}). 본인 응답과 백오피스는 연동과 상관없이 이 값을 쓴다. */
     public String getDiscordNickname() {
         return discordNickname;
     }
 
-    public void changeDiscordNickname(String discordNickname) {
-        if (discordNickname == null
-                || discordNickname.isBlank()
-                || discordNickname.length() > 100) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "discordNickname: invalid");
-        }
-        this.discordNickname = discordNickname;
+    /**
+     * 사용자 사이트 스터디 화면(출석부 · 일정)에 내려주는 별명 — 연동한 회원만 보인다. 연동하지 않았으면 {@code null} 이라 화면이 닉네임으로 대신 그린다.
+     * 연동 해제 뒤 보충 입력으로 새로 채운 실명이 지난 스터디 참여자에게 보이지 않게 하려는 것이다.
+     */
+    public String visibleDiscordNickname() {
+        return isDiscordLinked() ? discordNickname : null;
+    }
+
+    /** 이름 · 직군 · 거주 지역이 모두 채워졌는가. 온보딩 완료 여부와는 따로 본다. */
+    public boolean isProfileCompleted() {
+        return onboardingCompletedAt != null
+                && hasText(realName)
+                && hasText(jobTitle)
+                && hasText(countryCode)
+                && hasText(city);
     }
 
     public Instant getOnboardingCompletedAt() {
@@ -242,29 +257,72 @@ public class Account extends BaseEntity {
     }
 
     /**
-     * 온보딩 완료 — 닉네임·타임존 확정 + 완료 시각 기록. 멱등: 이미 완료된 계정은 아무것도 바꾸지 않고 {@code false} 를 돌려준다. 호출자는 이 반환값으로
-     * {@code UserRegisteredEvent}를 낼지 판단한다 — ACCOUNT 당 한 번만 실제로 전이가 일어나야 하기 때문이다.
+     * 온보딩 완료 — 이름·닉네임·직군·거주 지역·타임존 확정 + 완료 시각 기록 + 서버 별명 계산. 멱등: 이미 완료된 계정은 아무것도 바꾸지 않고 {@code
+     * false} 를 돌려준다. 호출자는 이 반환값으로 {@code UserRegisteredEvent}를 낼지 판단한다 — ACCOUNT 당 한 번만 실제로 전이가
+     * 일어나야 하기 때문이다.
      *
-     * <p>닉네임·타임존 형식 검증은 호출자(DTO 의 {@code @Valid})가 이미 끝낸 값을 넘긴다고 가정한다 — 이 메서드는 "온보딩을 완료했는가"라는 상태
-     * 전이만 책임진다.
+     * <p>형식 검증은 호출자(DTO 의 {@code @Valid})가 이미 끝낸 값({@link ProfilePolicy#normalize} 를 거친)을 넘긴다고 가정한다
+     * — 이 메서드는 "온보딩을 완료했는가"라는 상태 전이만 책임진다.
      */
-    public boolean completeOnboarding(String nickname, String timeZone, Instant now) {
+    public boolean completeOnboarding(
+            String realName,
+            String nickname,
+            String jobTitle,
+            String countryCode,
+            String city,
+            String timeZone,
+            Instant now) {
         if (onboardingCompletedAt != null) {
             return false;
         }
         this.nickname = nickname;
         this.timeZone = canonicalTimeZone(timeZone);
+        writeProfileFields(realName, jobTitle, countryCode, city);
         this.onboardingCompletedAt = now;
         return true;
     }
 
     /**
-     * 프로필 수정 — 닉네임·타임존을 한 번에 바꾼다. setter 둘로 나누지 않는다 — 닉네임은 중복 검사를 거친 값만 들어와야 하는데 setter 를 열어두면 검사
-     * 없이 바꾸는 경로가 생긴다. 형식 검증은 {@link #completeOnboarding} 과 같이 호출자(DTO)가 끝낸 값을 넘긴다고 가정한다.
+     * 기존 회원 보충 입력 — 이름·직군·거주 지역을 쓰고 서버 별명을 계산한다. 닉네임·타임존은 건드리지 않는다. 이미 프로필이 완성된 계정이면 아무것도 바꾸지 않고
+     * {@code false}.
      */
-    public void updateProfile(String nickname, String timeZone) {
+    public boolean completeProfile(
+            String realName, String jobTitle, String countryCode, String city) {
+        if (isProfileCompleted()) {
+            return false;
+        }
+        writeProfileFields(realName, jobTitle, countryCode, city);
+        return true;
+    }
+
+    /**
+     * 프로필 수정 — 닉네임·타임존·이름·직군·거주 지역을 한 번에 바꾸고 서버 별명을 다시 계산한다. setter 로 나누지 않는다 — 닉네임은 중복 검사를 거친 값만
+     * 들어와야 하는데 setter 를 열어두면 검사 없이 바꾸는 경로가 생긴다. 형식 검증은 {@link #completeOnboarding} 과 같이 호출자(DTO)가
+     * 끝낸 값을 넘긴다고 가정한다. 시간대는 국가·도시와 상관없이 요청 값 그대로 저장한다.
+     */
+    public void updateProfile(
+            String nickname,
+            String realName,
+            String jobTitle,
+            String countryCode,
+            String city,
+            String timeZone) {
         this.nickname = nickname;
         this.timeZone = canonicalTimeZone(timeZone);
+        writeProfileFields(realName, jobTitle, countryCode, city);
+    }
+
+    private void writeProfileFields(
+            String realName, String jobTitle, String countryCode, String city) {
+        this.realName = realName;
+        this.jobTitle = jobTitle;
+        this.countryCode = countryCode;
+        this.city = city;
+        this.discordNickname = ProfilePolicy.serverNickname(realName, jobTitle, countryCode, city);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     /**

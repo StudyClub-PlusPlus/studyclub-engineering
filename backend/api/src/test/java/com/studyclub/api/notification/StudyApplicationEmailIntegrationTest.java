@@ -459,7 +459,8 @@ class StudyApplicationEmailIntegrationTest {
     private Account account(SystemRole role) {
         String key = UUID.randomUUID().toString().substring(0, 8);
         Account account = new Account(key + "@example.com", "nick-" + key, null, role);
-        account.completeOnboarding("nick-" + key, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "nick-" + key, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         account.linkDiscord(key, "handle-" + key);
         return accounts.save(account);
     }

@@ -51,7 +51,7 @@ public class FeedbackController {
     }
 
     @Operation(summary = "내 문의 목록", description = "본인 것만, 접수 시각 내림차순. 상태는 RECEIVED · ANSWERED.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @GetMapping("/me/feedbacks")
     public MyFeedbackListResponse myFeedbacks(
             Authentication authentication,
@@ -62,7 +62,7 @@ public class FeedbackController {
     }
 
     @Operation(summary = "내 문의 상세", description = "본인 것만. 남의 것 · 없는 번호는 404. 회신이 없으면 reply 는 null.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @GetMapping("/me/feedbacks/{feedbackId}")
     public MyFeedbackDetailResponse myFeedback(
             Authentication authentication, @PathVariable Long feedbackId) {
@@ -73,7 +73,7 @@ public class FeedbackController {
     @Operation(
             summary = "내 문의 첨부 이미지",
             description = "본인 문의의 사진만. 남의 것 · 없는 번호 · 보유 기간이 지난 것 · 지우는 중인 것은 404. 응답은 캐시하지 않는다.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @GetMapping("/me/feedbacks/{feedbackId}/images/{imageId}")
     public ResponseEntity<InputStreamResource> myFeedbackImage(
             Authentication authentication,

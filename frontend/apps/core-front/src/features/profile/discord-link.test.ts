@@ -42,16 +42,19 @@ describe('linkDiscord', () => {
 
   it('성공 후 계정 캐시를 낙관 갱신하고 무효화한다', async () => {
     const { linkDiscord } = await import('./discord');
-    await linkDiscord(12, 'code-abc', 'my_page');
+    await linkDiscord(12, 'code-abc', 'my_page', true);
 
-    expect(httpMock).toHaveBeenCalledWith('/api/me/discord/link', expect.objectContaining({ method: 'POST' }));
+    expect(httpMock).toHaveBeenCalledWith(
+      '/api/me/discord/link',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'code-abc', thirdPartyTransferAgreed: true }) }),
+    );
     expect(setQueryData).toHaveBeenCalled();
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['profile', 'account', 12] });
   });
 
   it('204 를 받으면 연동한 화면을 source 로 붙여 My Discord Connected 를 보낸다', async () => {
     const { linkDiscord } = await import('./discord');
-    await linkDiscord(12, 'code-abc', 'apply_gate');
+    await linkDiscord(12, 'code-abc', 'apply_gate', true);
 
     expect(trackMock).toHaveBeenCalledWith({ name: 'My Discord Connected', props: { source: 'apply_gate' } });
   });
@@ -60,7 +63,7 @@ describe('linkDiscord', () => {
     const { ApiError } = await import('@/lib/http');
     httpMock.mockRejectedValueOnce(new ApiError(403, 'not in guild', { errorCode: 'DISCORD_NOT_IN_GUILD' }));
     const { linkDiscord } = await import('./discord');
-    await expect(linkDiscord(12, 'code-abc', 'onboarding')).rejects.toThrow();
+    await expect(linkDiscord(12, 'code-abc', 'onboarding', true)).rejects.toThrow();
 
     expect(trackMock).toHaveBeenCalledTimes(1);
     expect(trackMock).toHaveBeenCalledWith({
@@ -71,7 +74,7 @@ describe('linkDiscord', () => {
 
   it('팝업 단계 실패(창 닫기)도 센다 — API 는 부르지 않는다', async () => {
     const { linkDiscord, DiscordPopupError } = await import('./discord');
-    await expect(linkDiscord(12, Promise.reject(new DiscordPopupError('cancelled')), 'my_page')).rejects.toThrow();
+    await expect(linkDiscord(12, Promise.reject(new DiscordPopupError('cancelled')), 'my_page', true)).rejects.toThrow();
 
     expect(httpMock).not.toHaveBeenCalled();
     expect(trackMock).toHaveBeenCalledWith({
@@ -84,7 +87,7 @@ describe('linkDiscord', () => {
     const { ApiError } = await import('@/lib/http');
     httpMock.mockRejectedValueOnce(new ApiError(409, 'conflict'));
     const { linkDiscord } = await import('./discord');
-    await expect(linkDiscord(12, 'code-abc', 'apply_gate')).rejects.toThrow();
+    await expect(linkDiscord(12, 'code-abc', 'apply_gate', true)).rejects.toThrow();
 
     expect(trackMock).toHaveBeenCalledWith({
       name: 'Discord Connect Failed',

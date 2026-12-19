@@ -10,8 +10,8 @@ import { t } from '@/lib/i18n';
 export const DISCORD_NICKNAME_LABEL = '[스터디클럽] 디스코드 서버 별명';
 
 /**
- * 신청 폼의 디스코드 서버 별명 칸. 직접 입력하지 않는다 — 연동할 때 서버가 디스코드에서 받아 둔 값을 보여 주고,
- * 디스코드에서 별명을 바꿨으면 「새로고침」 으로 다시 불러온다 (새로고침 = 디스코드 연동을 한 번 더).
+ * 신청 폼의 디스코드 서버 별명 칸. 직접 입력하지 않는다 — 서버가 프로필(이름·직군·지역)로 만들어 둔 값을 보여 주고,
+ * 프로필(이름·직군·지역)을 고쳤으면 「새로고침」 으로 다시 불러온다.
  */
 export function DiscordNicknameField({
   locale,
@@ -55,8 +55,8 @@ export function DiscordNicknameField({
         <p className='type-label-sm text-fg-secondary'>
           {t(
             {
-              ko: `스터디클럽 디스코드 서버의 별명입니다. 바꾸려면 디스코드에서 별명을 고친 뒤 새로고침해 주세요. 예) ${DISCORD_NICKNAME_EXAMPLE}`,
-              en: `Your nickname on the StudyClub Discord server. To change it, edit it in Discord and press Refresh. e.g. ${DISCORD_NICKNAME_EXAMPLE}`,
+              ko: `이름/직군/지역으로 만든 별명입니다. 바꾸려면 마이페이지에서 프로필을 고친 뒤 새로고침해 주세요. 예) ${DISCORD_NICKNAME_EXAMPLE}`,
+              en: `Built from your name/role/city. To change it, edit your profile in My page and press Refresh. e.g. ${DISCORD_NICKNAME_EXAMPLE}`,
             },
             locale,
           )}

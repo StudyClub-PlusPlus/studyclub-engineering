@@ -7,20 +7,31 @@ import { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Locale } from '@studyclub/types';
 import { TimeZoneField, zoneName, Button, Checkbox, toast, useImageUpload, IconButton } from '@studyclub/ui';
+import {
+  countryCodeForTimeZone,
+  findCountry,
+  formatRegionDisplay,
+  jobDisplayLabel,
+  resolveJobCode,
+  splitStoredJob,
+} from '@studyclub/utils';
+import { useQuery } from '@tanstack/react-query';
 import { Check, Pencil } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { profileSchema, type ProfileFormValues } from './form-schema';
 import type { MarketingConsent } from './types';
+import { toSessionUser } from '@/features/account/session';
 import type { Account } from '@/features/account/types';
 import { logout, setUser, type SessionUser } from '@/features/auth/auth';
 import { isPreview } from '@/features/auth/preview';
-import { parseOnboardingFieldErrors } from '@/features/onboarding/model';
+import { hasOnboardingFieldErrors, parseOnboardingFieldErrors } from '@/features/onboarding/model';
 import { DiscordRow } from '@/features/profile/DiscordRow';
 import { isSameNickname } from '@/features/profile/nickname';
 import { checkNicknameAvailability } from '@/features/profile/nickname-repository';
 import { initialOf } from '@/features/profile/photo';
 import {
+  profileKeys,
   useAttachProfileImage,
   useChangeMarketingConsent,
   useFetchLatestAccount,
@@ -28,8 +39,13 @@ import {
   useRemoveProfileImage,
   useUpdateProfile,
 } from '@/features/profile/queries';
+import { fetchAccount } from '@/features/profile/repository';
+import { onboardingPath, profileCompletionPath } from '@/features/profile-fields/access';
+import { errorCodeOf } from '@/features/profile-fields/errors';
+import { JobField, RealNameField, RegionField } from '@/features/profile-fields/ProfileFields';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
+import { getQueryClient } from '@/lib/query-client';
 import { uploadImage } from '@/lib/upload';
 
 /**
@@ -49,6 +65,20 @@ import { uploadImage } from '@/lib/upload';
 type NickStatus = 'idle' | 'checking' | 'available' | 'taken' | 'error';
 type Tone = 'muted' | 'error' | 'ok';
 
+const EMPTY_PROFILE = { realName: '', jobSelection: '', jobCustom: '', countryCode: '', city: '' };
+
+/** 서버에 저장된 이름 · 직군 · 지역을 폼 값으로 */
+function profileFormValues(account: Pick<Account, 'realName' | 'jobTitle' | 'countryCode' | 'city' | 'timeZone'>) {
+  const job = splitStoredJob(account.jobTitle);
+  return {
+    realName: account.realName ?? '',
+    jobSelection: job.selection,
+    jobCustom: job.custom,
+    countryCode: findCountry(account.countryCode)?.code ?? countryCodeForTimeZone(account.timeZone),
+    city: account.city ?? '',
+  };
+}
+
 const NICKNAME_HINT = '2~20자 · 한글, 영문, 숫자, 밑줄(_)';
 const NICKNAME_TAKEN = '이미 사용중인 닉네임입니다';
 
@@ -60,19 +90,6 @@ function consentMessage(consent: MarketingConsent): string {
   // "2026. 10. 1." 의 공백을 뺀다 — 알림 폭이 좁아 날짜 한가운데서 줄이 바뀐다
   const date = new Date(consent.agreedAt).toLocaleDateString('ko-KR').replaceAll(' ', '');
   return `${message} (${date})`;
-}
-
-/** 서버 응답에서 세션에 담는 값만 고른다 — 조회와 저장 응답이 같은 모양이라 둘 다 이걸 쓴다. */
-function toSessionUser(account: Account): SessionUser {
-  return {
-    id: account.id,
-    email: account.email,
-    nickname: account.nickname,
-    picture: account.picture,
-    role: account.role,
-    timeZone: account.timeZone,
-    onboardingCompletedAt: account.onboardingCompletedAt,
-  };
 }
 
 function toneClass(tone: Tone): string {
@@ -112,12 +129,14 @@ export function ProfileCard({
     setValue,
     setError,
   } = useForm<ProfileFormValues>({
-    defaultValues: { nickname: user.nickname ?? '', timeZone: user.timeZone ?? '' },
+    defaultValues: { ...EMPTY_PROFILE, nickname: user.nickname ?? '', timeZone: user.timeZone ?? '' },
     resolver: zodResolver(schema),
     mode: 'onChange',
   });
 
   const updateProfile = useUpdateProfile();
+  const accountQuery = useQuery({ queryKey: profileKeys.account(user.id), queryFn: fetchAccount, enabled: !preview });
+  const saved = accountQuery.data;
   const fetchLatestAccount = useFetchLatestAccount(user.id);
   const consent = useMarketingConsent(user.id, !preview);
   const changeConsent = useChangeMarketingConsent(user.id);
@@ -133,6 +152,11 @@ export function ProfileCard({
 
   const draftName = watch('nickname');
   const draftZone = watch('timeZone');
+  const draftRealName = watch('realName');
+  const draftJobSelection = watch('jobSelection');
+  const draftJobCustom = watch('jobCustom');
+  const draftCountry = watch('countryCode');
+  const draftCity = watch('city');
   const trimmedName = draftName.trim();
   const nicknameMessage = errors.nickname?.message;
   // 지금 쓰는 자기 닉네임이면 서버에 묻지 않는다 — 안 바뀐 값으로 요청을 보낼 이유가 없다
@@ -184,11 +208,13 @@ export function ProfileCard({
   async function openEditor() {
     setProblem(null);
     let current = user;
+    let latest: Account | null = null;
     if (!preview) {
       // 진본은 서버다 — 다른 기기에서 먼저 바꿨으면 이 브라우저 세션에는 이전 값이 남아 있다
       setOpening(true);
       try {
-        current = toSessionUser(await fetchLatestAccount());
+        latest = await fetchLatestAccount();
+        current = toSessionUser(latest, user);
         setUser(current);
         onUserChange(current);
       } catch (err) {
@@ -204,7 +230,11 @@ export function ProfileCard({
       }
     }
     // 열 때마다 현재 값에서 다시 시작한다. 취소하고 다시 열면 이전 편집이 남아 있으면 안 된다.
-    reset({ nickname: current.nickname ?? '', timeZone: current.timeZone ?? '' });
+    reset({
+      nickname: current.nickname ?? '',
+      timeZone: current.timeZone ?? '',
+      ...(latest ? profileFormValues(latest) : EMPTY_PROFILE),
+    });
     setEditing(true);
   }
 
@@ -226,9 +256,10 @@ export function ProfileCard({
       setProblem('expired');
       return;
     }
-    // 이 API 의 403 은 온보딩 미완료 하나뿐이다
+    // 403 은 둘이다: 온보딩 미완료, 프로필 미완성(보충 입력)
     if (err.status === 403) {
-      router.replace(`/${locale}/onboarding?next=${encodeURIComponent(`/${locale}/my`)}`);
+      const next = `/${locale}/my`;
+      router.replace(errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next));
       return;
     }
     if (err.status === 409) {
@@ -239,7 +270,10 @@ export function ProfileCard({
       const parsed = parseOnboardingFieldErrors(err.message, locale);
       if (parsed.nickname) setError('nickname', { type: 'server', message: parsed.nickname });
       if (parsed.timeZone) setError('timeZone', { type: 'server', message: parsed.timeZone });
-      if (!parsed.nickname && !parsed.timeZone) setProblem('server');
+      if (parsed.realName) setError('realName', { type: 'server', message: parsed.realName });
+      if (parsed.jobTitle) setError('jobSelection', { type: 'server', message: parsed.jobTitle });
+      if (parsed.region) setError('city', { type: 'server', message: parsed.region });
+      if (!hasOnboardingFieldErrors(parsed)) setProblem('server');
       return;
     }
     setProblem('server');
@@ -247,19 +281,31 @@ export function ProfileCard({
 
   const save = handleSubmit(async (values) => {
     if (blocked) return;
-    const payload = { nickname: values.nickname.trim(), timeZone: values.timeZone };
+    const payload = {
+      nickname: values.nickname.trim(),
+      realName: values.realName.trim(),
+      jobTitle: resolveJobCode(values.jobSelection, values.jobCustom),
+      countryCode: values.countryCode,
+      city: values.city,
+      timeZone: values.timeZone,
+    };
     setProblem(null);
     if (preview) {
-      applySaved({ ...user, ...payload });
+      applySaved({ ...user, nickname: payload.nickname, timeZone: payload.timeZone });
       return;
     }
     try {
       const result = await updateProfile.mutateAsync(payload);
       const changedFields: string[] = [];
       if (!isSameNickname(values.nickname, user.nickname)) changedFields.push('nickname');
+      if (payload.realName !== (saved?.realName ?? '')) changedFields.push('realName');
+      if (payload.jobTitle !== (saved?.jobTitle ?? '')) changedFields.push('jobTitle');
+      if (payload.countryCode !== (saved?.countryCode ?? '')) changedFields.push('countryCode');
+      if (payload.city !== (saved?.city ?? '')) changedFields.push('city');
       if (values.timeZone !== user.timeZone) changedFields.push('timeZone');
       track({ name: 'My Profile Updated', props: { changed_fields: changedFields, new_region: values.timeZone } });
-      applySaved(toSessionUser(result));
+      getQueryClient().setQueryData(profileKeys.account(user.id), result);
+      applySaved(toSessionUser(result, user));
     } catch (err) {
       handleSaveError(err);
     }
@@ -273,7 +319,8 @@ export function ProfileCard({
         return null;
       }
       if (err.status === 403) {
-        router.replace(`/${locale}/onboarding?next=${encodeURIComponent(`/${locale}/my`)}`);
+        const next = `/${locale}/my`;
+        router.replace(errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next));
         return null;
       }
       return err.message;
@@ -282,7 +329,8 @@ export function ProfileCard({
   }
 
   function applyPhoto(account: Account) {
-    const next = toSessionUser(account);
+    const next = toSessionUser(account, user);
+    getQueryClient().setQueryData(profileKeys.account(user.id), account);
     setUser(next);
     onUserChange(next);
   }
@@ -405,6 +453,70 @@ export function ProfileCard({
         </div>
 
         <dl className='divide-y divide-border border-t border-border type-body-sm'>
+          <Field label='이름'>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <RealNameField
+                  id='profile-real-name'
+                  value={draftRealName}
+                  onChange={(value) => setValue('realName', value, { shouldValidate: true })}
+                  locale={locale}
+                  disabled={saving}
+                  error={errors.realName?.message}
+                  hideLabel
+                  size='md'
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{saved?.realName ?? '—'}</span>
+            )}
+          </Field>
+
+          <Field label='직군'>
+            {editing ? (
+              <div className='w-full max-w-xs'>
+                <JobField
+                  id='profile-job'
+                  selection={draftJobSelection}
+                  custom={draftJobCustom}
+                  onSelectionChange={(value) => setValue('jobSelection', value, { shouldValidate: true })}
+                  onCustomChange={(value) => setValue('jobCustom', value, { shouldValidate: true })}
+                  locale={locale}
+                  disabled={saving}
+                  error={errors.jobSelection?.message}
+                  hideLabel
+                  size='md'
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>{jobDisplayLabel(saved?.jobTitle, locale)}</span>
+            )}
+          </Field>
+
+          <Field label='거주 지역'>
+            {editing ? (
+              <div className='w-full max-w-md'>
+                <RegionField
+                  id='profile-region'
+                  countryCode={draftCountry}
+                  city={draftCity}
+                  onCountryChange={(value) => setValue('countryCode', value, { shouldValidate: true })}
+                  onCityChange={(value) => setValue('city', value, { shouldValidate: true })}
+                  onSuggestedTimeZone={(zone) => setValue('timeZone', zone, { shouldValidate: true })}
+                  locale={locale}
+                  disabled={saving}
+                  error={errors.city?.message}
+                  hideLabel
+                  size='md'
+                />
+              </div>
+            ) : (
+              <span className='font-semibold text-fg'>
+                {saved ? formatRegionDisplay(saved.countryCode, saved.city, locale) : '—'}
+              </span>
+            )}
+          </Field>
+
           <Field label='시간대'>
             {editing ? (
               <div className='w-full max-w-xs'>

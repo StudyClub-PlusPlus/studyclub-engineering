@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 import { sessionUserSchema } from './response-schema';
+import { clearAllApplyDrafts } from '@/features/applications/draft';
 import { BOOKMARK_KEY } from '@/features/bookmarks/storage';
+import { clearAllProfileDrafts } from '@/features/profile-fields/draft';
 import { optOutAnalyticsLocally, suspendAnalytics } from '@/lib/analytics-privacy-state';
 import { API_BASE } from '@/lib/http';
 
@@ -29,6 +31,8 @@ export type SessionUser = {
   onboardingCompletedAt?: string | null;
   /** 신청 폼 디스코드 서버 별명 사전 입력용. 미입력이면 null (share D6). */
   discordNickname?: string | null;
+  /** 프로필(이름·직군·거주 지역) 완성 여부. 화면 분기는 `onboardingCompletedAt` 을 먼저 본 뒤 이 값을 본다 */
+  profileCompleted?: boolean | null;
 };
 
 /** 브라우저에서 구글 OAuth authorize URL (팝업으로 연다). */
@@ -123,6 +127,8 @@ export function clearSession(): void {
 /** 로그아웃 — localStorage 유저 제거 + 서버 라우트로 httpOnly 쿠키 제거. */
 export async function logout(): Promise<void> {
   clearSession();
+  clearAllProfileDrafts();
+  clearAllApplyDrafts();
   try {
     await fetch('/api/auth/logout', { method: 'POST' });
   } catch {

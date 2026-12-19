@@ -23,6 +23,7 @@ import {
 } from '@/features/auth/login-errors';
 import { exchangeSocialLogin } from '@/features/auth/repository';
 import { returnPath } from '@/features/onboarding/model';
+import { memberEntryPath } from '@/features/profile-fields/access';
 import { track } from '@/lib/analytics';
 import { afterAnalyticsReady } from '@/lib/analytics-privacy-state';
 
@@ -90,7 +91,10 @@ function LoginForm() {
               track({ name: 'User Logged In', props: { method: provider } });
             },
           );
-        router.replace(next);
+        // 보충 입력이 비어 있으면 거치되, 기존 일정 · 행사 같은 열린 화면으로 가던 길은 그대로 간다
+        const entry = data.account ? memberEntryPath(data.account, locale as Locale, next) : null;
+        if (entry) track({ name: 'Profile Backfill Redirected', props: { source: 'login' } });
+        router.replace(entry ?? next);
       } catch (e) {
         track({ name: 'Auth Login Failed', props: { error_message: String(e), http_status: httpStatus } });
         setError(loginErrorFromCaught(e));

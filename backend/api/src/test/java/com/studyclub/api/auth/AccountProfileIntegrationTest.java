@@ -46,6 +46,8 @@ class AccountProfileIntegrationTest {
 
     @Autowired AccountRepository accountRepository;
 
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @BeforeEach
     void useModernHttpClient() {
         // 레거시 클라이언트는 PATCH 를 못 보내고, 바디 있는 요청의 4xx 응답도 못 읽는다.
@@ -66,13 +68,24 @@ class AccountProfileIntegrationTest {
 
     private Account seedOnboardedAccount(String nickname) {
         Account account = seedUnonboardedAccount();
-        account.completeOnboarding(nickname, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         return accountRepository.save(account);
     }
 
     @SuppressWarnings("rawtypes")
     private ResponseEntity<Map> patchProfile(Account account, String nickname, String timeZone) {
-        return patchProfile(account, Map.of("nickname", nickname, "timeZone", timeZone));
+        return patchProfile(account, profileBody(nickname, timeZone));
+    }
+
+    private static Map<String, Object> profileBody(String nickname, String timeZone) {
+        return Map.of(
+                "nickname", nickname,
+                "realName", "홍길동",
+                "jobTitle", "BE",
+                "countryCode", "KR",
+                "city", "Seoul",
+                "timeZone", timeZone);
     }
 
     @SuppressWarnings("rawtypes")
@@ -250,7 +263,8 @@ class AccountProfileIntegrationTest {
     @DisplayName("성공 - 예전에 무효 값으로 저장된 계정도 조회는 그대로 된다 — 검증은 저장할 때만 본다")
     void returnsPreviouslySavedInvalidTimeZone() {
         Account account = seedUnonboardedAccount();
-        account.completeOnboarding(uniqueNickname(), "+09:00", Instant.now());
+        account.completeOnboarding(
+                "홍길동", uniqueNickname(), "BE", "KR", "Seoul", "+09:00", Instant.now());
         account = accountRepository.save(account);
 
         var response = getMe(account);
@@ -264,7 +278,7 @@ class AccountProfileIntegrationTest {
     void rejectsPreviouslySavedInvalidTimeZone() {
         String nickname = uniqueNickname();
         Account account = seedUnonboardedAccount();
-        account.completeOnboarding(nickname, "+09:00", Instant.now());
+        account.completeOnboarding("홍길동", nickname, "BE", "KR", "Seoul", "+09:00", Instant.now());
         account = accountRepository.save(account);
 
         var response = patchProfile(account, uniqueNickname(), "+09:00");
@@ -305,6 +319,91 @@ class AccountProfileIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 도시만 바꾸면 별명의 지역만 바뀌고, 닉네임 · 시간대만 바꾸면 별명은 그대로다")
+    void recomputesServerNicknameOnlyWhenProfileFieldsChange() {
+        String nickname = uniqueNickname();
+        Account account = seedOnboardedAccount(nickname);
+
+        Map<String, Object> cityOnly = new java.util.HashMap<>(profileBody(nickname, "Asia/Seoul"));
+        cityOnly.put("city", "Busan");
+        var city = patchProfile(account, cityOnly);
+        assertThat(city.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(city.getBody()).containsEntry("discordNickname", "홍길동/BE/부산");
+
+        var tzOnly = patchProfile(account, nickname, "America/Toronto");
+        assertThat(tzOnly.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(tzOnly.getBody())
+                .containsEntry("timeZone", "America/Toronto")
+                .containsEntry("city", "Seoul")
+                .containsEntry("discordNickname", "홍길동/BE/서울");
+    }
+
+    @Test
+    @DisplayName("실패 - 국가가 바뀌어도 시간대를 서버가 바꾸지 않는다: 요청에 온 시간대 그대로 저장")
+    void doesNotDeriveTimeZoneFromCountry() {
+        String nickname = uniqueNickname();
+        Account account = seedOnboardedAccount(nickname);
+        Map<String, Object> body = new java.util.HashMap<>(profileBody(nickname, "Asia/Seoul"));
+        body.put("countryCode", "US");
+        body.put("city", "Seattle");
+
+        var response = patchProfile(account, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("timeZone", "Asia/Seoul");
+    }
+
+    @Test
+    @DisplayName("400 - 네 값 형식 위반은 실패한 필드를 전부 모아 알린다")
+    void rejectsInvalidProfileFields() {
+        String nickname = uniqueNickname();
+        Account account = seedOnboardedAccount(nickname);
+        Map<String, Object> body = new java.util.HashMap<>(profileBody(nickname, "Asia/Seoul"));
+        body.put("realName", "홍/길동");
+        body.put("jobTitle", "가".repeat(11));
+        body.put("countryCode", "KR");
+        body.put("city", "Seattle");
+
+        var response = patchProfile(account, body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("errorMessage"))
+                .contains("realName:", "jobTitle:", "city:");
+        assertThat(accountRepository.findById(account.getId()).orElseThrow().getRealName())
+                .isEqualTo("홍길동");
+    }
+
+    @Test
+    @DisplayName("403 PROFILE_REQUIRED - 프로필 미완성 회원은 PATCH 할 수 없다 (보충 입력 API 를 쓴다)")
+    void incompleteProfileCannotPatch() {
+        String nickname = uniqueNickname();
+        Account account = seedOnboardedAccount(nickname);
+        jdbc.update("UPDATE ACCOUNT SET REAL_NAME = NULL WHERE ID = ?", account.getId());
+
+        var response = patchProfile(account, nickname, "Asia/Seoul");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody()).containsEntry("errorCode", "PROFILE_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("본인 조회 - 네 값과 profileCompleted 를 싣고, 온보딩 미완료 계정은 false")
+    void meReturnsProfileFields() {
+        Account complete = seedOnboardedAccount(uniqueNickname());
+        Account fresh = seedUnonboardedAccount();
+
+        assertThat(getMe(complete).getBody())
+                .containsEntry("realName", "홍길동")
+                .containsEntry("jobTitle", "BE")
+                .containsEntry("countryCode", "KR")
+                .containsEntry("city", "Seoul")
+                .containsEntry("profileCompleted", true);
+        assertThat(getMe(fresh).getBody())
+                .containsEntry("realName", null)
+                .containsEntry("profileCompleted", false);
+    }
+
+    @Test
     @DisplayName("성공 - 바디에 이메일을 실어도 무시한다 — 이메일은 여기서 못 바꾼다")
     void ignoresEmailInBody() {
         String nickname = uniqueNickname();
@@ -315,6 +414,10 @@ class AccountProfileIntegrationTest {
                         account,
                         Map.of(
                                 "nickname", nickname,
+                                "realName", "홍길동",
+                                "jobTitle", "BE",
+                                "countryCode", "KR",
+                                "city", "Seoul",
                                 "timeZone", "Asia/Seoul",
                                 "email", "other@example.com"));
 

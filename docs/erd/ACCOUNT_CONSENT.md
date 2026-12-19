@@ -23,4 +23,6 @@
 ## CONSENT_TYPE
 - `MARKETING` — 마케팅 수신 동의. 이메일·디스코드
 - `TERMS_OF_SERVICE` — 서비스 이용 약관 동의
-- `PRIVACY_POLICY` — 개인정보 수집·이용 동의
+- `PRIVACY_POLICY` — 개인정보 수집·이용 동의 (버전 `2.0` — 이름·직군·거주 지역과 서버 별명 공개 범위 포함)
+- `PRIVACY_ADDITIONAL` — 개인정보 추가 수집·이용 동의. 기존 회원 보충 입력에서만 받는다 (`1.0`)
+- `THIRD_PARTY_TRANSFER` — 개인정보 제3자 제공 및 국외 이전 동의(디스코드). 디스코드 연결 · 연동 회원의 보충 입력 때 받고, 같은 버전에 다시 동의하면 `AGREED_AT` 을 새로 쓴다 (`1.0`)

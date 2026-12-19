@@ -3,6 +3,7 @@ package com.studyclub.api.auth;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,7 @@ import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
+import com.studyclub.domain.account.ConsentType;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +38,7 @@ class AccountDiscordLinkServiceTest {
     @Mock DiscordOAuthClient discordOAuthClient;
     @Mock AccountRepository accountRepository;
     @Mock TransactionTemplate transactionTemplate;
+    @Mock ConsentRecorder consentRecorder;
 
     @InjectMocks AccountDiscordLinkService service;
 
@@ -72,7 +75,8 @@ class AccountDiscordLinkServiceTest {
         service.link(ACCOUNT_ID, "code");
 
         verify(account).linkDiscord(USER.id(), USER.handle());
-        verify(account).changeDiscordNickname("지원/SWE/서울");
+        verify(consentRecorder)
+                .recordAgreed(eq(ACCOUNT_ID), eq(ConsentType.THIRD_PARTY_TRANSFER), any());
         verify(accountRepository).saveAndFlush(account);
     }
 
