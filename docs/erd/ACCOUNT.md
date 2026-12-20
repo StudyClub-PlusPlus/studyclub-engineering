@@ -10,7 +10,7 @@
 | EMAIL | VARCHAR(255) | N | 대표 이메일. UNIQUE |
 | NICKNAME | VARCHAR(20) | N | 화면 표시명. 2~20자, UNIQUE |
 | PROFILE_IMG_URL | VARCHAR(2048) | Y | 프로필 사진 주소. 가입 때 구글 사진 주소가 들어가고, 마이페이지에서 올리면 우리 저장소(CloudFront) 주소로 바뀐다. 지우면 null ([profile-image](../../specs/profile-image/spec.md)) |
-| REAL_NAME | VARCHAR(12) | Y | 이름(실명). NULL = 아직 받지 않은 개편 전 가입자(V82, 백필 없음). 신규 가입부터는 온보딩이 항상 채운다. 「필수」는 DB 제약이 아니라 온보딩 검증과 프로필 게이트가 지킨다 ([profile-fields](../../specs/profile-fields/spec.md)) |
+| REAL_NAME | VARCHAR(12) | Y | 이름(실명). NULL = 아직 받지 않은 개편 전 가입자(V83, 백필 없음). 신규 가입부터는 온보딩이 항상 채운다. 「필수」는 DB 제약이 아니라 온보딩 검증과 프로필 게이트가 지킨다 ([profile-fields](../../specs/profile-fields/spec.md)) |
 | JOB_TITLE | VARCHAR(100) | Y | 프리셋 코드(`SWE`, `PM` …) 또는 직접 입력 원문(최대 10자) |
 | COUNTRY_CODE | CHAR(2) | Y | ISO 3166-1 alpha-2 대문자 (`KR`, `US`, `CA`) |
 | CITY | VARCHAR(100) | Y | 그 국가 도시 목록의 표준 영문 이름 (`Seattle`, `Washington, D.C.`) |

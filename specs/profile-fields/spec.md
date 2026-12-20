@@ -72,7 +72,7 @@
 | `DISCORD_NICKNAME` | 그대로 (VARCHAR 100) · **의미 변경** | 서버 계산값 `이름/직군/지역` (최대 32자) | 아래 「서버 별명」. 프로필이 완성된 계정은 이 값만 들어간다 |
 | `REGION_GROUP` | 그대로 | — | 이번에도 채우지 않는다 ([profile-edit](../profile-edit/spec.md) 「지역은 시간대에서 파생한다」) |
 
-- 마이그레이션 하나: `V{다음 번호}__account_real_name.sql`. 쓰는 시점 beta 의 마지막은 V81 이다. `ALTER TABLE ACCOUNT ADD COLUMN REAL_NAME VARCHAR(12) NULL` 하나뿐이고 백필은 없다. 기존 회원 값은 보충 입력으로 받는다.
+- 마이그레이션 하나: `V{다음 번호}__account_real_name.sql`. 쓰는 시점 develop 의 마지막은 V82(`create_web_notification`)라 이 마이그레이션은 V83 이다. `ALTER TABLE ACCOUNT ADD COLUMN REAL_NAME VARCHAR(12) NULL` 하나뿐이고 백필은 없다. 기존 회원 값은 보충 입력으로 받는다.
 - **NULL 을 허용하는 이유**: 개편 전 가입자 행에 넣을 값이 없다. 「필수」는 DB 제약이 아니라 신규 온보딩 검증과 프로필 게이트가 지킨다.
 - `ACCOUNT_CONSENT` 는 스키마를 바꾸지 않는다. `CONSENT_TYPE` 값만 둘 늘어난다(아래 「동의」).
 
