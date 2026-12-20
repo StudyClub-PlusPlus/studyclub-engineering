@@ -25,7 +25,6 @@ export const AVAILABLE_DAYS = [
 export type AvailableDayKey = (typeof AVAILABLE_DAYS)[number]['key'];
 
 export const AVAILABLE_DAY_KEYS: readonly AvailableDayKey[] = AVAILABLE_DAYS.map((d) => d.key);
-export const AVAILABLE_DAYS_MIN = 1;
 export const AVAILABLE_DAYS_MAX = AVAILABLE_DAY_KEYS.length;
 
 export type FieldIssue = 'empty' | 'max' | 'enum' | 'other-empty' | 'other-max';
@@ -43,7 +42,6 @@ export function nicknameIssue(raw: string): FieldIssue | null {
 
 export function daysIssue(days: string[]): FieldIssue | null {
   const unique = [...new Set(days)];
-  if (unique.length < AVAILABLE_DAYS_MIN) return 'empty';
   if (unique.length > AVAILABLE_DAYS_MAX) return 'max';
   if (unique.some((d) => !isKnownDayKey(d))) return 'enum';
   return null;

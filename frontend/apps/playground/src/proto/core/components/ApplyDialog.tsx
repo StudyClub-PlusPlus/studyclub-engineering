@@ -272,13 +272,7 @@ export function ApplyDialog({
       );
     }
     const dayProblem = asksDays ? daysIssue(days) : undefined;
-    if (dayProblem === 'empty' || dayProblem === 'max') {
-      return markInvalid(
-        'days',
-        t({ ko: '참여 가능한 요일을 하나 이상 선택해 주세요.', en: 'Select at least one day you can join.' }, locale),
-      );
-    }
-    if (dayProblem === 'enum') {
+    if (dayProblem) {
       return markInvalid(
         'days',
         t({ ko: '참여 가능한 요일을 다시 선택해 주세요.', en: 'Select a valid weekday.' }, locale),
@@ -431,7 +425,6 @@ export function ApplyDialog({
           <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
             <p className='type-label-lg text-neutral-800'>
               {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-              <span className='ml-0.5 text-error-600'>*</span>
             </p>
             <div className='mt-2 flex flex-col gap-2'>
               {AVAILABLE_DAYS.map((d) => (
