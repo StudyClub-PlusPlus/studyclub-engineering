@@ -36,8 +36,8 @@ describe('nicknameIssue', () => {
 });
 
 describe('daysIssue', () => {
-  it('선택된 요일이 없으면 empty를 반환한다', () => {
-    expect(daysIssue([])).toBe('empty');
+  it('요일을 고르지 않아도 통과한다', () => {
+    expect(daysIssue([])).toBeNull();
   });
 
   it('허용되지 않은 요일 키가 있으면 enum을 반환한다', () => {
@@ -138,18 +138,14 @@ describe('makeApplySchema (Zod validation)', () => {
     }
   });
 
-  it('요일 미선택 시 days path에 에러를 반환한다', () => {
+  it('요일을 고르지 않아도 신청할 수 있다', () => {
     const schema = makeApplySchema({ locale: 'ko' });
     const result = schema.safeParse({
       discordNickname: '테스트크루',
       days: [],
       answers: {},
     });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toEqual(['days']);
-      expect(result.error.issues[0].message).toContain('참여 가능한 요일');
-    }
+    expect(result.success).toBe(true);
   });
 
   it('고정 일정 스터디에서 agreed가 false이면 schedule path에 에러를 반환한다', () => {
