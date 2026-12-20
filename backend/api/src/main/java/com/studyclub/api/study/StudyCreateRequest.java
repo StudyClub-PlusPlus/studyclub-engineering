@@ -25,8 +25,8 @@ import java.time.Instant;
  * {@code startAt} · {@code endAt} 은 순간 또는 날짜({@link StudyDateInput}) — 날짜면 요청의 {@code
  * displayTimeZone} 으로 해석한다 (specs/timezone/spec.md §7). {@code endAt} 을 비우면 끝나지 않는다.
  *
- * <p>{@code kickoffAt} — STUDY 종류 스터디의 킥오프 일시. UTC Instant. CLUB 에는 없다. 등록 시 STUDY 종류면 필수 (스펙
- * §킥오프). 복제 등록도 STUDY 라서 필수이고, 원본의 킥오프는 가져오지 않는다.
+ * <p>{@code kickoffAt} — STUDY 종류 스터디의 킥오프 일시. UTC Instant. CLUB 에는 없다. 선택이며, 비우면 킥오프 반만 만들고 회차는
+ * 나중에 수정에서 넣는다 (스펙 §킥오프). 복제 등록도 같고, 원본의 킥오프는 가져오지 않는다.
  *
  * <p>{@code sourceStudyId} · {@code keepSourceThumbnail} · {@code expectedSourceThumbnailUrl} — 종료된
  * 스터디 복제 등록 (specs/study/spec.md ST-042).

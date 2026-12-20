@@ -75,8 +75,8 @@ export const APPLY_SPEC: ScreenSpec = {
       behavior: ['누르면 그 요일이 토글된다'],
       policy: [
         '스터디 신청 폼에 보인다 — 진행 일정 유무와 관계없다. **클럽 기수는 묻지 않는다** (모임 시각이 없다 · POL-0012)',
-        'Empty 불가 · MIN 1개 · MAX 7개 · ENUM mon|tue|wed|thu|fri|sat|sun · 기본값 없음',
-        '미선택 시 "참여 가능한 요일을 하나 이상 선택해 주세요." · ENUM 밖 "참여 가능한 요일을 다시 선택해 주세요."',
+        '선택 입력 · MAX 7개 · ENUM mon|tue|wed|thu|fri|sat|sun · 기본값 없음',
+        'ENUM 밖 "참여 가능한 요일을 다시 선택해 주세요."',
       ],
       data: ['신청 응답 cells — 요일 키 ENUM: mon·tue·wed·thu·fri·sat·sun'],
       when: '신청 폼 다이얼로그가 열려 있을 때',

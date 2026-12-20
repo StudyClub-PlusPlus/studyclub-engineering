@@ -344,7 +344,6 @@ export function StudyForm({
           <DatePicker
             id='kickoffAt'
             label='킥오프 일자'
-            required
             max={value.startAt || undefined}
             value={value.kickoffAt}
             onChange={(v) => set('kickoffAt', v)}
@@ -353,7 +352,6 @@ export function StudyForm({
           <TimePicker
             id='kickoffTime'
             label='킥오프 시각'
-            required
             value={value.kickoffTime}
             onChange={(v) => set('kickoffTime', v)}
             error={errors.kickoffTime}
