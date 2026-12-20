@@ -36,8 +36,9 @@ public record StudyApplicationAnswer(
     }
 
     private static List<ApplicationDay> normalizeDays(List<String> rawDays) {
-        if (rawDays == null || rawDays.isEmpty()) {
-            throw invalid("availableDays", "empty");
+        // 참여 가능 요일은 선택 답이다
+        if (rawDays == null) {
+            return List.of();
         }
         if (rawDays.size() > ApplicationDay.values().length) {
             throw invalid("availableDays", "max");

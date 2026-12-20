@@ -14,7 +14,7 @@ describe('application form resolver', () => {
   const options = { fields: {}, shouldUseNativeValidation: false };
 
   it('keeps card error order for nickname, days, dynamic questions and schedule', async () => {
-    const result = await resolve({ discordNickname: '', days: [], answers: {} }, undefined, options);
+    const result = await resolve({ discordNickname: '', days: ['invalid'], answers: {} }, undefined, options);
     expect(Object.keys(result.errors)).toEqual(['discord', 'days', 'career', 'schedule']);
   });
 

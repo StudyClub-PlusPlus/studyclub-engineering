@@ -134,7 +134,7 @@ export type StudyFormValues = {
   discordUrl: string;
   /** STUDY.DRIVE_URL. 선택 입력. */
   driveUrl: string;
-  /** STUDY 종류의 킥오프 날짜(`yyyy-mm-dd`). CLUB 에는 없고, STUDY 등록 시 필수. */
+  /** STUDY 종류의 킥오프 날짜(`yyyy-mm-dd`). CLUB 에는 없고, STUDY 도 선택. */
   kickoffAt: string;
   /** 킥오프 시각(`HH:mm`). */
   kickoffTime: string;
@@ -203,9 +203,9 @@ export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   else if (titleWidth(f.title.trim()) > TITLE_MAX_WIDTH) e.title = '한글 20자(영문 40자) 이내로 입력하세요.';
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
-  const kickoffRequired = f.programMode === 'new' && f.kind === 'study';
-  if (!f.kickoffAt && (kickoffRequired || f.kickoffTime)) e.kickoffAt = '킥오프 일자를 입력하세요.';
-  else if (!f.kickoffTime && (kickoffRequired || f.kickoffAt)) e.kickoffTime = '킥오프 시각을 입력하세요.';
+  // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
+  if (!f.kickoffAt && f.kickoffTime) e.kickoffAt = '킥오프 일자를 입력하세요.';
+  else if (!f.kickoffTime && f.kickoffAt) e.kickoffTime = '킥오프 시각을 입력하세요.';
   else if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt)
     e.kickoffAt = '킥오프는 진행 시작일보다 늦을 수 없어요.';
   if (f.startAt && f.endAt && f.endAt < f.startAt) e.endAt = '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
@@ -376,7 +376,6 @@ export function StudyForm({
         <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
           <DatePicker
             label='킥오프 일자'
-            required
             max={value.startAt || undefined}
             value={value.kickoffAt}
             onChange={(v) => set('kickoffAt', v)}
@@ -384,7 +383,6 @@ export function StudyForm({
           />
           <TimePicker
             label='킥오프 시각'
-            required
             value={value.kickoffTime}
             onChange={(v) => set('kickoffTime', v)}
             error={errors.kickoffTime}
