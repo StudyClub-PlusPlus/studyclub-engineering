@@ -17,6 +17,7 @@ import { useStudyAttendanceRate } from '@/features/attendance/api';
 import { AttendanceTab } from '@/features/attendance/AttendanceTab';
 import { ClubAttendanceTab } from '@/features/attendance/ClubAttendanceTab';
 import { RetroTab } from '@/features/meeting-retro/RetroTab';
+import { useMemberNotificationRead } from '@/features/notifications/member-read';
 import { DiscardGroupChangesDialog } from '@/features/participants/DiscardGroupChangesDialog';
 import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
@@ -198,6 +199,13 @@ export function StudyConsole({
   }, [blocking]);
 
   const participantQuery = useParticipants(detail.id, tab === 'crew');
+  // 캐시 재조회 중에도 isSuccess가 참일 수 있고, 명단이 null이면 권한 없음 화면이다.
+  useMemberNotificationRead(
+    tab === 'crew' &&
+      participantQuery.isSuccess &&
+      participantQuery.fetchStatus === 'idle' &&
+      participantQuery.data?.studyId === detail.id,
+  );
   const participantCount = participantQuery.data?.participantCount;
   // 모든 반을 합친 출석률 — 서버가 출석 탭과 같은 산식으로 계산한다(specs/attendance 「스터디 출석률 요약」)
   const attendanceRate = useStudyAttendanceRate(detail.id).data;

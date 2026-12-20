@@ -8,6 +8,7 @@ import { useStudyApplicationForm } from '@/features/applications/queries';
 import { useClubMonths, useClubRoster, useSaveClubRoster } from '@/features/attendance/queries';
 import { useStudyGroupInfo } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
+import { StudyNotificationDestination } from '@/features/schedule/StudyNotificationDestination';
 
 /**
  * 스터디 일정(클럽 기수) › 출석 — 지금 멤버에게 열어 두는 구글 시트를 대신하는 날짜 판 (ST-044 · ST-043).
@@ -67,17 +68,13 @@ function ClubMonth({
   const hasAnswers = board?.members.some((m) => m.extras.some(Boolean)) ?? false;
   const form = useStudyApplicationForm(studyId, hasAnswers);
 
-  if (!board) {
-    const error = info.error ?? roster.error;
-    return (
-      <p role={error ? 'alert' : 'status'} className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-        {error ? error.message || '출석 판을 불러오지 못했습니다.' : '출석 판을 불러오는 중입니다.'}
-      </p>
-    );
-  }
-
+  const error = info.error ?? roster.error;
   const me = info.data?.me.participantId;
-  return (
+  const content = !board ? (
+    <p role={error ? 'alert' : 'status'} className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+      {error ? error.message || '출석 판을 불러오지 못했습니다.' : '출석 판을 불러오는 중입니다.'}
+    </p>
+  ) : (
     <DayAttendanceBoard
       month={month}
       today={today}
@@ -116,4 +113,5 @@ function ClubMonth({
       }
     />
   );
+  return <StudyNotificationDestination queries={[info, roster]}>{content}</StudyNotificationDestination>;
 }
