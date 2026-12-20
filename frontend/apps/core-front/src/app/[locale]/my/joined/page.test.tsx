@@ -43,7 +43,7 @@ describe('완주 알림으로 내 스터디룸 열기', () => {
     });
     render(<QueryClientProvider client={client}><MyJoinedPage /></QueryClientProvider>);
     if (code === 500) await screen.findByText(/스터디 목록을 불러오지 못했습니다/);
-    else await screen.findByRole('heading', { name: '내 스터디룸' });
+    else await screen.findByRole('heading', { name: '내 스터디' });
     await waitFor(() => expect(client.isFetching()).toBe(0));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith('/8/read'))).toHaveLength(expected));
     if (expected) expect(nav.replace).toHaveBeenCalledWith('/ko/my/joined?status=ended', { scroll: false });
