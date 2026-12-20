@@ -45,9 +45,9 @@ class AdminStatsPartialFailureIntegrationTest {
         jdbcTemplate.update("DELETE FROM ACCOUNT WHERE ID = ?", ADMIN_ID);
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, 'ADMIN', 'UTC', ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, 'ADMIN', 'UTC', ?, ?, ?)",
                 ADMIN_ID,
                 "admin-summary-partial@example.com",
                 "summary_partial",

@@ -65,6 +65,7 @@
 |---|---|
 | `Auth Google Login Clicked` · `Auth Apple Login Clicked` · `Auth OAuth Cancelled` · `Auth Login Completed{is_new_user}` · `Auth Login Failed` | 로그인 화면 |
 | `Onboarding Started` · `Onboarding Nickname Submitted` · `Onboarding Nickname Conflict` · `Onboarding Consents Agreed` · `Onboarding Completed` | 온보딩 |
+| `Profile Backfill Completed{discord_linked}` · `Profile Backfill Redirected{source}` | 기존 회원 보충 입력. Completed 는 `POST /api/me/profile-completion` 이 성공했을 때, Redirected 는 보충 입력으로 보냈을 때(`source`=`login` 로그인 직후 · `action` 신청·저장 같은 회원 동작이 `PROFILE_REQUIRED` 로 막힘 · `gate` 막힌 화면으로 이동). 퍼널 단계: 활성화 직전 이탈 확인용이라 front 사본만 둔다. 서버 정본 이벤트는 만들지 않는다([profile-fields](../profile-fields/spec.md)) |
 | `Onboarding Discord Skipped{after_not_in_guild}` | 온보딩 디스코드 단계의 「건너뛰기」. `after_not_in_guild` = 서버 미가입 안내를 본 뒤에 건너뛰었나 |
 | `Study Filter Tab Changed` · `Study Category Filtered` · `Study Searched` · `Study Card Clicked` · `Hero CTA Clicked` · `Event Card Clicked` | 탐색 |
 | `Event Apply Form Opened` (`event_id`) | 행사 상세 — 신청 폼 모달을 열었을 때 |
@@ -72,7 +73,7 @@
 | `Study Apply CTA Clicked` · `Study Apply External Opened` · `Study Apply Dialog Opened` · `Study Apply Slots Selected` · `Study Apply Submitted` · `Study Apply Completed` · `Study Apply Failed` · `Study Apply Dialog Dismissed` | 신청 |
 | `My Discord Connected` (`source`=`onboarding`·`apply_gate`·`my_page`) | 온보딩 디스코드 단계 · 신청 전 디스코드 연동 창 · 마이페이지 디스코드 줄 — OAuth 팝업으로 받은 코드가 연동 API 에서 204 일 때 (개발 서버는 목 연동). 연동 함수 `linkDiscord` 안에서만 보낸다 — 연동 화면이 늘어도 빠지지 않는다 |
 | `Discord Connect Failed` (`source`, `reason`=`cancelled`·`popup_blocked`·`not_in_guild`·`already_linked`·`session_expired`·`error`, `http_status`) | 위 네 곳에서 연동이 실패했을 때 — 팝업 단계(창 닫기·차단)와 연동 API 단계(403 서버 미가입 · 409 다른 계정에 연결됨 · 401 · 그 외) 모두. `linkDiscord` 안에서만 보낸다 |
-| `My Profile Updated` | 마이페이지 |
+| `My Profile Updated{changed_fields}` | 마이페이지. `changed_fields` 는 `nickname`·`realName`·`jobTitle`·`countryCode`·`city`·`timeZone` 중 바뀐 것 |
 | `Calendar Connect Clicked` (`surface`=`my_joined`) | 내 스터디룸 「구글 캘린더 연동」 팝업의 「연동하기」 · 「다시 연동하기」를 눌렀을 때 ([calendar](../calendar/spec.md#퍼널계측)) |
 | `Calendar Connect Failed` (`reason`=`cancelled`·`denied`·`error`, `http_status`) | 같은 팝업에서 연동이 실패했을 때: 동의 창을 닫음(`cancelled`) · 권한 거절이나 `400 CALENDAR_SCOPE_MISSING`(`denied`) · 접수 전 즉시 실패(`error`, `http_status` 포함)나 팝업이 열린 동안 `GET` 이 `status = FAILED` 를 줌(`error`). 이메일 · 캘린더 ID 는 싣지 않는다 |
 | `Calendar Event Add Clicked` (`surface`=`event`·`study_next_meeting`, `event_id` 또는 `study_id`) | 행사 상세 「구글 캘린더에 추가」 · 스터디 일정표 「다음 회차 구글 캘린더에 추가」 링크를 누른 순간 |

@@ -158,8 +158,8 @@ public class AttendanceService {
                 accounts.stream().collect(Collectors.toMap(Account::getId, Account::getNickname));
         Map<Long, String> discordNicknames =
                 accounts.stream()
-                        .filter(a -> a.getDiscordNickname() != null)
-                        .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
+                        .filter(a -> a.visibleDiscordNickname() != null)
+                        .collect(Collectors.toMap(Account::getId, Account::visibleDiscordNickname));
 
         // 클럽 기수 여부 — rosterAnswers · 회차 date 를 붙이기 위해 판정
         boolean isClub = studyRepository.isClub(study.getId());

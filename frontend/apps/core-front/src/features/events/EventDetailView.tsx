@@ -40,6 +40,7 @@ import type { ApiEventDetail, ApiEventRegistration } from '@/features/events/rep
 import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { parseNotificationParam } from '@/features/notifications/notification-param';
 import { useNotificationRefresh } from '@/features/notifications/use-notification-refresh';
+import { needsProfile, onboardingPath, profileCompletionPath } from '@/features/profile-fields/access';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@/lib/layout';
@@ -70,7 +71,7 @@ export function EventDetailView({
 }) {
   const router = useRouter();
   const detail = useEventDetail(eventId, initial);
-  const { data, refetch, isFetching } = detail;
+  const { data, refetch, isFetching, isPlaceholderData } = detail;
   const event = data ?? initial;
   const submit = useSubmitEventRegistration(eventId);
   const cancelMutation = useCancelEventRegistration(eventId);
@@ -140,6 +141,7 @@ export function EventDetailView({
     if (myRegistration && occupiesSeat(myRegistration.status)) {
       return REGISTRATION_STATUS_LABEL[myRegistration.status]?.[locale];
     }
+    if (event.applyBlockedReason === 'PROFILE_REQUIRED') return locale === 'ko' ? '프로필 완성하고 신청하기' : 'Complete profile to apply';
     if (event.applyBlockedReason === 'DECLINED_BEFORE') return locale === 'ko' ? '참가 불가' : 'Declined';
     return applyBlockedMessage(event.applyBlockedReason, locale) ?? statusLabel;
   }, [event, locale, myRegistration, statusLabel]);
@@ -151,7 +153,13 @@ export function EventDetailView({
       return;
     }
     if (event.applyBlockedReason === 'ONBOARDING_REQUIRED' || !user.onboardingCompletedAt) {
-      router.push(`/${locale}/onboarding?next=${encodeURIComponent(`/${locale}/events/${eventId}`)}`);
+      router.push(onboardingPath(locale, `/${locale}/events/${eventId}?apply=1`));
+      return;
+    }
+    // 보충 입력을 마치면 이 행사의 신청 창이 열리도록 `apply=1` 을 달아 돌아온다. 신규 신청과 재신청이 같다
+    if (event.applyBlockedReason === 'PROFILE_REQUIRED' || needsProfile(user)) {
+      track({ name: 'Profile Backfill Redirected', props: { source: 'action' } });
+      router.push(profileCompletionPath(locale, `/${locale}/events/${eventId}?apply=1`));
       return;
     }
     const firstOpen =
@@ -167,6 +175,21 @@ export function EventDetailView({
     setApplyOpen(true);
     track({ name: 'Event Apply Form Opened', props: { event_id: String(eventId) } });
   }
+
+  // 온보딩 · 보충 입력에서 `?apply=1` 로 돌아오면 신청 창을 한 번 연다
+  const openApplyRef = useRef(openApply);
+  openApplyRef.current = openApply;
+  const consumedApplyIntent = useRef(false);
+  useEffect(() => {
+    // 서버가 로그인 없이 미리 그린 값(placeholder)의 canApply 는 늘 false 라, 회원 기준 응답이 올 때까지 기다린다
+    if (consumedApplyIntent.current || isPlaceholderData) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('apply') !== '1') return;
+    consumedApplyIntent.current = true;
+    url.searchParams.delete('apply');
+    router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
+    if (event.canApply) openApplyRef.current();
+  }, [event.canApply, isPlaceholderData, router]);
 
   useEffect(() => {
     if (!applyOpen) return;
@@ -199,6 +222,11 @@ export function EventDetailView({
       await refetch();
     } catch (err) {
       const code = errorCode(err);
+      if (code === 'PROFILE_REQUIRED' || code === 'ONBOARDING_REQUIRED') {
+        const target = `/${locale}/events/${eventId}?apply=1`;
+        router.push(code === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, target) : onboardingPath(locale, target));
+        return;
+      }
       const message = err instanceof ApiError ? err.message : locale === 'ko' ? '신청에 실패했어요.' : 'Application failed.';
       if (code === 'EVENT_QUESTIONS_CHANGED') {
         setQuestionsUpdated(true);
@@ -394,11 +422,17 @@ export function EventDetailView({
               disabled={
                 !event.canApply &&
                 event.applyBlockedReason !== 'LOGIN_REQUIRED' &&
-                event.applyBlockedReason !== 'ONBOARDING_REQUIRED'
+                event.applyBlockedReason !== 'ONBOARDING_REQUIRED' &&
+                event.applyBlockedReason !== 'PROFILE_REQUIRED'
               }
               loading={isFetching}
               onClick={() => {
-                if (event.canApply || event.applyBlockedReason === 'LOGIN_REQUIRED' || event.applyBlockedReason === 'ONBOARDING_REQUIRED') {
+                if (
+                  event.canApply ||
+                  event.applyBlockedReason === 'LOGIN_REQUIRED' ||
+                  event.applyBlockedReason === 'ONBOARDING_REQUIRED' ||
+                  event.applyBlockedReason === 'PROFILE_REQUIRED'
+                ) {
                   openApply();
                 }
               }}

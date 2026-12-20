@@ -130,7 +130,6 @@ public class StudyApplicationService {
 
         StudyApplication saved = studyApplicationRepository.save(application);
         StudyParticipant participant = joinRoster(accountId, studyId);
-        account.changeDiscordNickname(answer.discordNickname());
         eventPublisher.publishEvent(
                 StudyApplicationSubmitted.of(
                         saved.getId(),

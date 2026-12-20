@@ -936,7 +936,11 @@ class CalendarConnectionIntegrationTest {
                                 null,
                                 SystemRole.MEMBER));
         created.completeOnboarding(
+                "홍길동",
                 "n" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
+                "BE",
+                "KR",
+                "Seoul",
                 "Asia/Seoul",
                 Instant.now());
         return accountRepository.save(created);

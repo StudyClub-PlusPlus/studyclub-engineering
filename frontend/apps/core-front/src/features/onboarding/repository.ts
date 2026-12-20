@@ -8,7 +8,13 @@ export type OnboardingPayload = {
   termsOfServiceAgreed: boolean;
   privacyPolicyAgreed: boolean;
   marketingAgreed: boolean;
+  realName: string;
   nickname: string;
+  /** 프리셋 코드 또는 직접 입력 원문 */
+  jobTitle: string;
+  countryCode: string;
+  /** 표준 영문 도시 이름 */
+  city: string;
   timeZone: string;
   /** GA4 client_id — 서버 sign_up(Measurement Protocol)의 유입 귀속용. 선택. */
   gaClientId?: string;

@@ -103,7 +103,8 @@ class FeedbackIntegrationTest {
                         new Account(
                                 "fb-" + suffix + "@example.com", "account_" + suffix, null, role));
         if (onboarded) {
-            account.completeOnboarding("n" + suffix, "Asia/Seoul", Instant.now());
+            account.completeOnboarding(
+                    "홍길동", "n" + suffix, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         }
         return accountRepository.save(account);
     }

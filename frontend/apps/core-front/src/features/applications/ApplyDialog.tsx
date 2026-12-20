@@ -14,6 +14,7 @@ import type { z } from 'zod';
 
 import { FormHeaderCard, QuestionFillView, formCardClass } from '@/features/applications/ApplicationFormUi';
 import { DiscordNicknameField } from '@/features/applications/DiscordNicknameField';
+import { saveApplyDraft, takeApplyDraft } from '@/features/applications/draft';
 import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/form-changes';
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
@@ -88,6 +89,7 @@ export function ApplyDialog({
   onSubmitted,
   onDeadline,
   onRequireDiscord,
+  onRequireStep,
   onWithdrawn,
 }: {
   study: Study;
@@ -97,6 +99,8 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
   onRequireDiscord?: () => void;
+  /** 403 `ONBOARDING_REQUIRED` · `PROFILE_REQUIRED` — 가입 온보딩 / 기존 회원 보충 입력으로 보낸다 */
+  onRequireStep?: (step: 'onboarding' | 'profile') => void;
   onWithdrawn?: () => void;
 }) {
   const {
@@ -246,17 +250,22 @@ export function ApplyDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset({
-      agreed: false,
-      days: [],
-      discordNickname: getDiscordNickname() ?? '',
-      answers: {},
-      otherSelected: {},
-      otherTexts: {},
-    });
+    // 온보딩 · 보충 입력 · 연동을 거쳐 돌아왔으면 쓰던 내용을 한 번 복원한다
+    const draftOwner = getUser();
+    const restored = draftOwner ? takeApplyDraft(draftOwner.id, study.study_id) : null;
+    reset(
+      restored ?? {
+        agreed: false,
+        days: [],
+        discordNickname: getDiscordNickname() ?? '',
+        answers: {},
+        otherSelected: {},
+        otherTexts: {},
+      },
+    );
     // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
     const user = getUser();
-    if (user) {
+    if (user && !restored) {
       void syncDiscordNickname(user.id).then((nick) => {
         // 그새 지원자가 고쳤으면 덮어쓰지 않는다
         if (nick && !getFieldState('discordNickname').isDirty) setValue('discordNickname', nick);
@@ -268,7 +277,7 @@ export function ApplyDialog({
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
-  }, [open, reset, setValue, getFieldState]);
+  }, [open, reset, setValue, getFieldState, study.study_id]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
@@ -401,7 +410,15 @@ export function ApplyDialog({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 403) {
+          // 403 은 셋이다: 온보딩 미완료 · 프로필 미완성 · 디스코드 미연동. 상태 코드가 아니라 errorCode 로 가른다
+          const code = (err.body as { errorCode?: string } | undefined)?.errorCode;
+          const draftOwner = getUser();
+          if (draftOwner) saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
           close(true);
+          if (code === 'ONBOARDING_REQUIRED' || code === 'PROFILE_REQUIRED') {
+            onRequireStep?.(code === 'ONBOARDING_REQUIRED' ? 'onboarding' : 'profile');
+            return;
+          }
           onRequireDiscord?.();
           return;
         }

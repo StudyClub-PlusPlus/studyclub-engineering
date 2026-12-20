@@ -12,6 +12,8 @@ import { IS_DEV, syncPreview } from '@/features/auth/preview';
 import { MyEventsSection } from '@/features/events/MyEventsSection';
 import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
 import { ProfileCard } from '@/features/profile/ProfileCard';
+import { needsProfile } from '@/features/profile-fields/access';
+import { ProfileBackfillBanner } from '@/features/profile-fields/ProfileConsent';
 import { PushCard } from '@/features/web-push/PushCard';
 import { PAGE } from '@/lib/layout';
 
@@ -54,7 +56,12 @@ export default function MyPage() {
 
       {/* 환영 알림(N23)의 목적지 */}
       <NotificationReadReceipt />
-      <ProfileCard user={user} locale={locale} onUserChange={setUser} />
+      {/* 프로필이 비어 있으면 저장 API(내 정보 · 사진 · 마케팅 동의)가 막혀 있다. 열려 있는 내 행사만 보이고 카드 자리에 안내를 둔다 */}
+      {needsProfile(user) ? (
+        <ProfileBackfillBanner locale={locale} next={`/${locale}/my`} />
+      ) : (
+        <ProfileCard user={user} locale={locale} onUserChange={setUser} />
+      )}
       <PushCard />
       <MyEventsSection locale={locale} />
     </div>

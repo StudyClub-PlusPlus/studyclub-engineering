@@ -84,6 +84,8 @@ export type AnalyticsEvent =
     }
   | { name: 'Onboarding Completed'; props: { time_to_complete_sec: number; marketing_agreed: boolean } }
   | { name: 'Onboarding Discord Skipped'; props: { after_not_in_guild: boolean } }
+  | { name: 'Profile Backfill Completed'; props: { discord_linked: boolean } }
+  | { name: 'Profile Backfill Redirected'; props: { source: 'login' | 'action' | 'gate' } }
 
   // ── Study exploration ────────────────────────────────────────────────────────
   | {

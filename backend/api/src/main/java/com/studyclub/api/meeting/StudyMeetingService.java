@@ -733,8 +733,8 @@ public class StudyMeetingService {
     private Map<Long, String> discordNicknames(List<StudyParticipant> roster) {
         List<Long> accountIds = roster.stream().map(StudyParticipant::getAccountId).toList();
         return accountRepository.findAllById(accountIds).stream()
-                .filter(a -> a.getDiscordNickname() != null)
-                .collect(Collectors.toMap(Account::getId, Account::getDiscordNickname));
+                .filter(a -> a.visibleDiscordNickname() != null)
+                .collect(Collectors.toMap(Account::getId, Account::visibleDiscordNickname));
     }
 
     private StudyMeeting find(List<StudyMeeting> meetings, Long meetingId) {

@@ -22,7 +22,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
-vi.mock('@/features/auth/auth', () => ({ getUser: () => ({ id: 1 }) }));
+vi.mock('@/features/auth/auth', () => ({
+  getUser: () => ({ id: 1, onboardingCompletedAt: '2026-01-01T00:00:00Z', profileCompleted: true }),
+  USER_CHANGED_EVENT: 'sc:user-changed',
+}));
 const detail = vi.hoisted(() => ({ kind: 'study' as 'study' | 'club' }));
 vi.mock('@/features/studies/queries', () => ({
   useStudyDetail: () => ({ data: { ...studies[0], id: '20', kind: detail.kind }, isPending: false, isError: false }),

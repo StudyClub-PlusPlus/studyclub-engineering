@@ -1,5 +1,6 @@
 package com.studyclub.api.notice;
 
+import com.studyclub.api.auth.security.RequireOnboarding;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +35,7 @@ public class StudyNoticeController {
             summary = "보내기 화면 값",
             description = "받는 사람 후보(참여 중) · 디스코드 가능 여부 · 발송 한도. 그 반 네비게이터 또는 만든 캡틴. 이메일은 내려주지 않는다.")
     @SecurityRequirement(name = "bearerAuth")
+    @RequireOnboarding
     @GetMapping("/compose")
     public StudyNoticeComposeResponse compose(
             @PathVariable Long studyId, @PathVariable Long groupId, Authentication authentication) {
@@ -45,6 +47,7 @@ public class StudyNoticeController {
             description =
                     "접수까지만 응답한다. 메일은 받는 사람마다 한 통씩 큐에 넣고, 디스코드는 커밋 뒤 비동기로 올린다. 같은 반은 1분 간격 · 하루 30회(429).")
     @SecurityRequirement(name = "bearerAuth")
+    @RequireOnboarding
     @PostMapping
     public ResponseEntity<StudyNoticeSendResponse> send(
             @PathVariable Long studyId,
@@ -58,6 +61,7 @@ public class StudyNoticeController {
 
     @Operation(summary = "보낸 공지 기록", description = "이 반이 보낸 공지를 최근 순으로. 반 멤버(크루)는 볼 수 없다.")
     @SecurityRequirement(name = "bearerAuth")
+    @RequireOnboarding
     @GetMapping
     public StudyNoticeListResponse list(
             @PathVariable Long studyId,
