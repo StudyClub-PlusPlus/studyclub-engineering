@@ -253,7 +253,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 | `POST /api/me/profile-completion` | `allowIncompleteProfile = true` | 보충 저장 자체 |
 | `DELETE /api/me` (회원 탈퇴) | 가드 없음 (그대로) | 보충 전 탈퇴 허용 |
 | `DELETE /api/me/discord/link` (연결 해제) | 가드 없음 (그대로) | 참여 중 스터디 없을 때 해제 허용. 참여 중 판정(409)은 그대로 |
-| `GET /api/me/studies` · `GET /api/me/studies/{studyId}` (내 스터디룸 목록 · 상세) | `allowIncompleteProfile = true` | 기존 스터디 일정 읽기 전용 조회. 탈퇴 화면의 담당 스터디 확인도 이 API 다 |
+| `GET /api/me/studies` · `GET /api/me/studies/{studyId}` (내 스터디 목록 · 상세) | `allowIncompleteProfile = true` | 기존 스터디 일정 읽기 전용 조회. 탈퇴 화면의 담당 스터디 확인도 이 API 다 |
 | `GET /api/studies/{studyId}/meetings…` (회차 읽기) | 가드 없음 (그대로) | 기존 스터디 일정 조회. 참여 · 담당 검증은 그대로 |
 | `GET /api/me/events` · `GET /api/events/{eventId}/registrations/me` · `DELETE /api/events/{eventId}/registrations/me` | `allowIncompleteProfile = true` | 기존 행사 내역 조회 · 참가 확정 후 입장 · 기한 내 취소. 기한 · 상태 검증은 그대로 |
 | `POST /api/events/{eventId}/registrations` (행사 신청) | `allowIncompleteProfile = true` | **가드에서 막지 않는다.** 프로필 완성 여부는 행사 신청 조건(`ApplyBlockedReason`, 맨 뒤)에서 따로 판정한다. 가드가 먼저 막으면 기존 신청 · 마감 · 정원 판정보다 `PROFILE_REQUIRED` 가 앞서고, 상세 화면의 `applyBlockedReason` 과 제출 거절이 서로 다른 값을 쓰게 된다 (2026-12-19 리뷰) |
@@ -529,7 +529,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
    - 보충 입력으로 보낼 때는 쿼리 · 해시를 포함한 원래 경로를 `next` 로 넘긴다. 저장이 끝나면 그 경로로 돌아가 하던 일(스터디 신청 · 행사 신청 · 문의 작성)을 이어 간다.
 
 2. **보충 전에 열린 화면에서는 보충 입력으로 강제 이동하지 않는다.** 대신 상단에 프로필 완성 안내 줄을 그린다.
-   - 열린 화면: 공개 화면, 내 스터디룸 목록, 기존 스터디 일정(읽기 전용, 클럽 출석판 제외), 내 행사 · 신청 내역 · 입장 · 기한 내 취소, 내 문의 목록 · 상세, 웹 알림, 탈퇴 화면.
+   - 열린 화면: 공개 화면, 내 스터디 목록, 기존 스터디 일정(읽기 전용, 클럽 출석판 제외), 내 행사 · 신청 내역 · 입장 · 기한 내 취소, 내 문의 목록 · 상세, 웹 알림, 탈퇴 화면.
    - 알림을 눌러 간 페이지가 보충 입력이 필요한 기능이면 그 페이지의 제한을 그대로 따른다.
 
 3. **열린 화면에서는 막힌 API 를 자동으로 부르지 않는다.** 지금 일정 화면은 일정 조회 말고도 두 API 를 들어오자마자 부른다.
@@ -583,7 +583,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | | 온보딩 미완료 계정 | 403 `ONBOARDING_REQUIRED` |
 | | 동시에 두 번 | 한 번만 저장, 동의 행 중복 없음 |
 | 게이트 | 미완성 회원: 스터디 신청 · 행사 신청 · 북마크 · 새 문의 작성 · 회고 쓰기 · 회차 쓰기 · 발표 신청 · 반 공지 보내기 · 공지 작성 화면 값 · 보낸 기록 · 클럽 출석 판 · 디스코드 연결 | 403 `PROFILE_REQUIRED` |
-| | 미완성 회원: `GET /api/me` · 보충 저장 · 탈퇴 · 연결 해제 · 내 스터디룸 · 회차 읽기 · 내 행사 · 내 신청서 조회 · 기한 내 취소 · 내 신청 여부 · 내 문의 목록 · 상세 · 첨부 이미지 · 웹 알림 조회 · 읽음 | 허용 (기존 검증 그대로) |
+| | 미완성 회원: `GET /api/me` · 보충 저장 · 탈퇴 · 연결 해제 · 내 스터디 · 회차 읽기 · 내 행사 · 내 신청서 조회 · 기한 내 취소 · 내 신청 여부 · 내 문의 목록 · 상세 · 첨부 이미지 · 웹 알림 조회 · 읽음 | 허용 (기존 검증 그대로) |
 | | 미완성 캡틴: `/api/admin/**` · 회고 상태 · 회고 목록 | 허용 |
 | | 미완성 크루: 회고 상태 · 회고 목록 | 403 `PROFILE_REQUIRED` |
 | | 행사 상세 (미완성 회원 · 신청 가능한 행사) | `applyBlockedReason=PROFILE_REQUIRED` |
