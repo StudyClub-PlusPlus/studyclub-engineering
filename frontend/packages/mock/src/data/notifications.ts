@@ -42,7 +42,7 @@ const FEEDBACK_EXAMPLES: { id: string; type: 'question' | 'bug' | 'idea'; title:
   {
     id: 'notification-feedback-calendar', type: 'bug',
     title: { ko: '연동했는데 구글 캘린더에서 일정이 안 보여요', en: 'My study schedule is missing from Google Calendar' },
-    body: '내 스터디룸에서 구글 캘린더 연동을 완료했는데 캘린더 화면에 스터디 일정이 보이지 않습니다. 어디를 확인하면 될까요?',
+    body: '내 스터디에서 구글 캘린더 연동을 완료했는데 캘린더 화면에 스터디 일정이 보이지 않습니다. 어디를 확인하면 될까요?',
     reply: '구글 캘린더 왼쪽 목록에서 「StudyClub」 캘린더가 표시되도록 선택되어 있는지 확인해 주세요.\n\n연동할 때 선택한 구글 계정으로 보고 있는지도 확인해 주세요. 그래도 일정이 없다면 스터디 이름과 누락된 회차를 알려 주시면 함께 확인하겠습니다.',
   },
   {
@@ -65,7 +65,7 @@ const FEEDBACK_EXAMPLES: { id: string; type: 'question' | 'bug' | 'idea'; title:
   },
 ];
 
-// 내 스터디룸의 완주 카드와 같은 기수다. 데모 회원이 캡틴인 클럽에는 본인 출석 행이 없다.
+// 내 스터디의 완주 카드와 같은 기수다. 데모 회원이 캡틴인 클럽에는 본인 출석 행이 없다.
 export const NOTIFICATION_CLUB_COHORT_ID = 'weeklyx-g2';
 
 function clubCompletion(): Example {
@@ -79,7 +79,7 @@ function clubCompletion(): Example {
   return {
     kind: 'participation', context: club.title, target: '/my/joined?status=ended',
     message: {
-      ko: `${year}년 ${month}월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.`,
+      ko: `${year}년 ${month}월 기수를 완주했어요. 내 스터디에서 참여 기록을 확인해 주세요.`,
       en: `You completed the ${label} cohort. View your history in My study room.`,
     },
   };
@@ -154,7 +154,7 @@ export function createNotificationExamples(now = Date.now()): PreviewNotificatio
     { key: 'event-time-changed', example: event('preview-event-notification-confirmed-online', { ko: '행사 일정이 변경되었어요. 변경된 일시를 확인해 주세요.', en: 'The event schedule changed. Check the updated time.' }) },
     { key: 'event-venue-changed', example: event('preview-event-notification-confirmed-offline', { ko: '행사 장소 안내가 변경되었어요. 방문 전 위치를 확인해 주세요.', en: 'The venue information changed. Check it before travelling.' }) },
     { key: 'event-link-updated', example: event('preview-event-notification-confirmed-online', { ko: '온라인 참여 링크가 업데이트되었어요. 참여 링크를 확인해 주세요.', en: 'The online joining link was updated. Check the joining link.' }) },
-    { key: 'study-completed', example: activity('leetcode150-2026', { ko: '스터디를 완주했어요! 내 스터디룸에서 참여 기록을 확인해 주세요.', en: 'You completed the study! View your participation history.' }, '/my/joined?status=ended') },
+    { key: 'study-completed', example: activity('leetcode150-2026', { ko: '스터디를 완주했어요! 내 스터디에서 참여 기록을 확인해 주세요.', en: 'You completed the study! View your participation history.' }, '/my/joined?status=ended') },
     { key: 'navigator-assigned', example: activity('ddia-2nd', { ko: '수요일반 네비게이터로 지정되었어요. 일정과 출석을 관리할 수 있어요.', en: 'You were assigned as the Wednesday group navigator.' }) },
     { key: 'attendance-updated', example: activity('claude-code-source-study', { ko: '3회차 출결 기록이 출석으로 변경되었어요.', en: 'Your attendance record for session 3 was changed to present.' }, studyPath('claude-code-source-study', '/attendance')) },
     { key: 'attendance-late', example: activity('claude-code-source-study', { ko: '4회차 출결 기록이 지각으로 변경되었어요.', en: 'Your attendance record for session 4 was changed to late.' }, studyPath('claude-code-source-study', '/attendance')) },

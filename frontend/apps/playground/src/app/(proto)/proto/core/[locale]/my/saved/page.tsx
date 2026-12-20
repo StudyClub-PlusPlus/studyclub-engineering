@@ -18,7 +18,7 @@ import { Heart } from 'lucide-react';
 import { useMswStudies } from '@/proto/lib/use-msw-studies';
 
 /**
- * 찜한 스터디 — 내 스터디룸 탭 줄의 페이지 이동 목적지.
+ * 찜한 스터디 — 내 스터디 탭 줄의 페이지 이동 목적지.
  * 참여 목록과 섞지 않는다.
  */
 export default function SavedStudiesPage() {
@@ -53,7 +53,7 @@ export default function SavedStudiesPage() {
         <h1 className='type-headline-md sm:type-headline-lg'>찜한 스터디</h1>
         <div className='ml-auto flex shrink-0 items-center gap-2'>
           <Button variant='secondary' size='sm' onClick={() => router.push(`/proto/core/${locale}/my/joined`)}>
-            내 스터디룸
+            내 스터디
           </Button>
           <StudyFeedbackButton locale={locale} />
         </div>

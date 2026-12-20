@@ -17,7 +17,7 @@ export function setDiscordOutcome(value: DiscordOutcome) {
   localStorage.setItem(OUTCOME_KEY, value);
 }
 
-/** Prototype uses the same participation lifecycle as 내 스터디룸. Unknown records fail closed.
+/** Prototype uses the same participation lifecycle as 내 스터디. Unknown records fail closed.
  * TODO(api): 연결 해제 API에서 참여 상태를 원자적으로 재검증. 경로·상태 계약은 specs/profile-edit/spec.md 참조.
  */
 export function hasDiscordParticipation(): boolean {

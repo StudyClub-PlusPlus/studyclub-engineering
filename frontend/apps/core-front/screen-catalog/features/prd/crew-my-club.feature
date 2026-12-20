@@ -45,7 +45,7 @@ Feature: ST-044 크루는 클럽 기수의 출석 판을 볼 수 있다.
     Then 서버가 403 이고 「이 스터디의 일정을 볼 수 없습니다.」가 보인다
 
   @CORE-ST-044-S09 @catalog-partial
-  Scenario: CORE-ST-044-S09 내 스터디룸 클럽 카드는 날짜로
+  Scenario: CORE-ST-044-S09 내 스터디 클럽 카드는 날짜로
     When /ko/my/joined 를 연다
     Then 클럽 카드는 기간 1일~말일, 크루 「16일째 · 출석 N일 · 출석률」, 캡틴 「16일째 · 멤버 N · 출석률」로 보인다
     And 주간 일정에 클럽 회차가 없다
