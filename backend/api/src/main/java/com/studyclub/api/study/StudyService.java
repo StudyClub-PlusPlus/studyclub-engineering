@@ -138,10 +138,6 @@ public class StudyService {
         if (recruitDeadline == null) {
             violations.add("recruitDeadline: 모집 마감일을 입력하세요.");
         }
-        // 복제는 늘 STUDY 라 킥오프가 필수다. 원본 썸네일을 복사하기 전에 거른다 — 복사본을 만들었다 지우지 않도록
-        if (source != null && request.kickoffAt() == null) {
-            violations.add("kickoffAt: 킥오프 일시를 입력하세요.");
-        }
         if (recruitDeadline != null && !now.isBefore(recruitDeadline)) {
             violations.add("recruitDeadline: 모집 마감일은 미래여야 합니다.");
         }
@@ -298,20 +294,18 @@ public class StudyService {
                     StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
         }
 
-        // STUDY 종류는 킥오프 일시 필수 — 클럽은 킥오프 없음
-        if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "kickoffAt: 킥오프 일시를 입력하세요.");
-        }
-
-        // STUDY 종류이고 킥오프 일시가 있으면 킥오프 반·회차를 함께 만든다
-        if (program.getStudyKind() == StudyKind.STUDY && request.kickoffAt() != null) {
+        // STUDY 종류는 킥오프 반을 늘 만들고, 회차는 일시를 받았을 때만 만든다 — 킥오프는 선택이고, 비워 둔 스터디도
+        // 나중에 수정에서 넣을 수 있어야 한다. 클럽은 킥오프가 없다
+        if (program.getStudyKind() == StudyKind.STUDY) {
             StudyGroup kickoffGroup =
                     studyGroupRepository.save(StudyGroup.createKickoff(study.getId()));
-            studyMeetingRepository.save(
-                    StudyMeeting.schedule(
-                            kickoffGroup.getId(),
-                            request.kickoffAt(),
-                            StudyGroup.KICKOFF_GROUP_NAME));
+            if (request.kickoffAt() != null) {
+                studyMeetingRepository.save(
+                        StudyMeeting.schedule(
+                                kickoffGroup.getId(),
+                                request.kickoffAt(),
+                                StudyGroup.KICKOFF_GROUP_NAME));
+            }
         }
 
         return study.getId();
@@ -405,7 +399,7 @@ public class StudyService {
                     study, attachThumbnail(request.thumbnailFileId(), accountId, Instant.now()));
         }
         if (request.kickoffAtPresent()) {
-            updateKickoff(studyId, request.kickoffAt(), study);
+            updateKickoff(studyId, request.kickoffAt(), study, displayTimeZone);
         }
     }
 
@@ -425,7 +419,8 @@ public class StudyService {
      * 킥오프 일시를 바꾼다. 킥오프 반이 없으면 만들고, 회차도 없으면 만든다. 킥오프 반이 없는 스터디(CLUB 이거나 옛 스터디)는 변경 없이 무시한다. {@code
      * scheduledAt} 이 null 이면 400 — 킥오프 일시는 되돌릴 수 없다.
      */
-    private void updateKickoff(Long studyId, Instant scheduledAt, Study study) {
+    private void updateKickoff(
+            Long studyId, Instant scheduledAt, Study study, String displayTimeZone) {
         if (scheduledAt == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "kickoffAt: 킥오프 일시를 입력하세요.");
         }
@@ -437,6 +432,8 @@ public class StudyService {
                                     studyMeetingRepository.findByStudyGroupIdOrderByScheduledAt(
                                             kickoffGroup.getId());
                             if (meetings.isEmpty()) {
+                                assertKickoffNotAfterStart(
+                                        study, scheduledAt, true, displayTimeZone);
                                 studyMeetingRepository.save(
                                         StudyMeeting.schedule(
                                                 kickoffGroup.getId(),
