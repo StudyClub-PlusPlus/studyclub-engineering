@@ -9,6 +9,7 @@ public record StudyApplicationWithAccount(
         Long accountId,
         String nickname,
         String email,
+        String timeZone,
         String formAnswer,
         List<ApplicationQuestionSnapshot> questionsSnapshot,
         Instant createdAt) {}

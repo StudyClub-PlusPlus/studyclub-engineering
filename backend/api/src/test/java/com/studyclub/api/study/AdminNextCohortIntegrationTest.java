@@ -305,34 +305,13 @@ class AdminNextCohortIntegrationTest {
     }
 
     @Test
-    @DisplayName("클럽 등록 - COHORT_MONTH 를 시작일의 달로 채운다. 같은 클럽에 같은 달 기수를 또 등록하면 409")
+    @DisplayName("클럽 등록 - COHORT_MONTH 를 시작일의 달로 채운다")
     void register_setsCohortMonth() {
         YearMonth month = futureMonth();
-        Long studyId = clubStartingAt("등록 달", month.atDay(10));
-        assertThat(cohortMonthOf(studyId)).isEqualTo(month.atDay(1));
 
-        var duplicate =
-                rest.exchange(
-                        "/api/admin/studies?displayTimeZone=Asia/Seoul",
-                        HttpMethod.POST,
-                        authenticated(
-                                ADMIN_ID,
-                                Map.of(
-                                        "studyProgramId",
-                                        programIdOf(studyId),
-                                        "title",
-                                        "등록 달 둘",
-                                        "recruitDeadline",
-                                        Instant.now().plusSeconds(86_400).toString(),
-                                        "oneLineSummary",
-                                        "소개",
-                                        "category",
-                                        "DATA",
-                                        "startAt",
-                                        month.atDay(20).toString())),
-                        Map.class);
-        assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(cohortCount(studyId)).isEqualTo(1L);
+        Long studyId = clubStartingAt("등록 달", month.atDay(10));
+
+        assertThat(cohortMonthOf(studyId)).isEqualTo(month.atDay(1));
     }
 
     @Test
@@ -355,14 +334,9 @@ class AdminNextCohortIntegrationTest {
         YearMonth taken = futureMonth();
         YearMonth own = taken.plusMonths(1);
         Long first = clubStartingAt("옮길 수 없는 달", taken.atDay(10));
-        Long second =
-                createClub(
-                        Map.of(
-                                "studyProgramId", programIdOf(first),
-                                "title", "옮길 수 없는 달 둘",
-                                "oneLineSummary", "소개",
-                                "category", "DATA",
-                                "startAt", own.atDay(10).toString()));
+        Long second = clubStartingAt("옮길 수 없는 달 둘", own.atDay(10));
+        jdbcTemplate.update(
+                "UPDATE STUDY SET PROGRAM_ID = ? WHERE ID = ?", programIdOf(first), second);
 
         var response = patchStudy(second, Map.of("startAt", taken.atDay(20).toString()));
 

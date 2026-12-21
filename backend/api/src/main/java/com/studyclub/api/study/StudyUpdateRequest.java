@@ -16,7 +16,7 @@ import java.time.Instant;
  */
 public class StudyUpdateRequest {
 
-    @Size(max = 60) private String title;
+    @Size(max = 30) private String title;
 
     @Size(max = 255) private String oneLineSummary;
 

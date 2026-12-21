@@ -1,6 +1,6 @@
 'use client';
 
-import { Select, toast } from '@studyclub/ui';
+import { HelpPopover, Select, toast } from '@studyclub/ui';
 import { Loader2 } from 'lucide-react';
 
 import { useChangeOwnerCaptain } from '@/features/participants/queries';
@@ -31,13 +31,18 @@ export function OwnerCaptainSection({ studyId, owner }: { studyId: number; owner
     mutation.mutate(accountId, {
       onSuccess: () => toast.success('담당 캡틴을 바꿨습니다.'),
       onError: (error) =>
-        toast.error(error instanceof ApiError ? error.message : '담당 캡틴을 바꾸지 못했습니다. 다시 시도해 주세요.'),
+        toast.error(error instanceof ApiError ? error.message : '담당 캡틴을 바꾸지 못했습니다. 다시 시도하세요.'),
     });
   }
 
   return (
     <section aria-label='담당 캡틴' className='card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'>
-      <h2 className='font-semibold'>담당 캡틴</h2>
+      <div className='flex items-center gap-1.5'>
+        <h2 className='font-semibold'>담당 캡틴</h2>
+        <HelpPopover label='담당 캡틴 설명'>
+          신청 폼 수정 · 참여 중단 · 사이트 일정 관리를 맡습니다. 참여하지 않아도 됩니다.
+        </HelpPopover>
+      </div>
       <div className='flex items-center gap-2'>
         <Select
           size='sm'
@@ -62,7 +67,6 @@ export function OwnerCaptainSection({ studyId, owner }: { studyId: number; owner
           </span>
         )}
       </div>
-      <p className='type-body-sm text-fg-muted'>신청 폼 수정 · 참여 중단 · 사이트 일정 관리를 맡습니다. 참여하지 않아도 됩니다.</p>
     </section>
   );
 }

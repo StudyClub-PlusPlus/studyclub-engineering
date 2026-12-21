@@ -31,6 +31,13 @@
     },
     {
       "story": "crew-read-notifications",
+      "name": "offline",
+      "title": "전송 전 인터넷 연결이 끊긴 경우",
+      "scenario": "offline",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-read-notifications",
       "name": "bulk-error",
       "title": "모두 읽음 실패·재시도",
       "scenario": "bulk-error",

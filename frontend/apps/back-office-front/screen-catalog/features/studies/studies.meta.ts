@@ -20,6 +20,25 @@ export const studyScreenStates: ScreenStateDef[] = [
     screenshot: { fullPage: true },
   },
   {
+    id: 'study-list--help',
+    label: '스터디 목록 — 도움말 팝오버 열림',
+    pageId: 'study-list',
+    rationale: '필터 오른쪽 「?」 도움말을 열었을 때 종료·운영 종료 설명과 시간대 안내가 잘리지 않고 보이는지 확인한다.',
+    recipe: {
+      render: { url: '/studies' },
+      steps: [
+        { action: 'click', selector: 'button[aria-label="스터디 관리 도움말"]' },
+        { action: 'wait', ms: 200 },
+      ],
+    },
+    viewports: ['desktop'],
+    assertions: {
+      visible: ['[role="dialog"][aria-label="스터디 관리 도움말"]'],
+      text: { '[role="dialog"][aria-label="스터디 관리 도움말"]': '종료 vs 운영 종료' },
+    },
+    screenshot: { fullPage: true },
+  },
+  {
     // PRD 부분 연결: BO-ST-025-S01 BO-ST-025-V02 BO-ST-026-S01 BO-ST-026-V01. 전체 기준은 features/prd/와 대응표 참고.
     id: 'study-detail--applicants',
     label: '스터디 상세 — 신청자 탭 (study_id:1 ai-paper-study)',

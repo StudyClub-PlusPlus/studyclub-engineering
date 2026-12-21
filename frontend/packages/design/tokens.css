@@ -90,6 +90,10 @@
   --color-warning-bg: #FFF1D8;
   --color-warning-fg: #8A5D18;
   --color-warning-fg-inverse: #F2C46B; /* 어두운 바탕(툴팁 bg-neutral-900) 위 경고 문구 */
+  /* 완주 — 축하용 황금색. 경고(warning)와 섞지 않는다 */
+  --color-gold-bg:   #FFF7DB;
+  --color-gold-line: #E5B12C; /* 테두리 · 막대 · 아이콘 바탕 */
+  --color-gold-fg:   #8A6410; /* 글자. gold-bg 위 4.5:1 이상 */
   --color-danger-bg:  #FCE9E6;
   --color-danger-fg:  #A94740;
   --color-info-bg:    #E4F0F5;
@@ -237,6 +241,7 @@
   --color-closed-bg:      var(--color-neutral-bg); --color-closed-fg:      var(--color-neutral-fg); --color-closed-dot:      var(--color-neutral-fg);
   --color-inprogress-bg:  var(--color-info-bg);    --color-inprogress-fg:  var(--color-info-fg);    --color-inprogress-dot:  var(--color-info-fg);
   --color-ended-bg:       var(--color-neutral-bg); --color-ended-fg:       var(--color-neutral-fg); --color-ended-dot:       var(--color-neutral-fg);
+  --color-complete-bg:    var(--color-gold-bg);    --color-complete-fg:    var(--color-gold-fg);    --color-complete-line:   var(--color-gold-line);
 
   /* Heat — 칸의 많고 적음(순차). 한 색상의 밝기 단계라 카테고리 · 상태 색과 섞지 않는다 (§2-7) */
   --color-heat-0: var(--color-cloud);

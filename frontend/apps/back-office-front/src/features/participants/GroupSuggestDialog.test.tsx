@@ -147,6 +147,19 @@ describe('반 편성안 만들기 버튼', () => {
     expect(button).toHaveAccessibleDescription('저장하지 않은 변경 있음');
   });
 
+  it('저장하지 않은 변경이 있으면 반 추가 · 수정 · 삭제도 잠그고 같은 이유를 설명으로 잇는다', () => {
+    serve(roster);
+    mount(roster, true);
+    for (const name of ['반 추가', '빈반 수정', '빈반 삭제']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription('저장하지 않은 변경 있음');
+    }
+    expect(screen.getByRole('button', { name: '기본반 삭제' })).toHaveAccessibleDescription(
+      '저장하지 않은 변경 있음 기본반은 지울 수 없음',
+    );
+  });
+
   it('지울 수 없는 반은 그 이유를 삭제 버튼 옆 글로 보인다', () => {
     serve(roster);
     mount(roster);
@@ -165,6 +178,15 @@ describe('반 편성안 만들기 버튼', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('기본반 크루 없음');
   });
+
+  it('끝난 스터디라 기본반 크루가 모두 완료(COMPLETED)면 「기본반 크루 없음」이 아니라 「참여 중인 크루 없음」', () => {
+    const ended = { ...roster, participants: roster.participants.map((p) => ({ ...p, status: 'COMPLETED' as const })) };
+    serve(ended);
+    mount(ended);
+    const button = screen.getByRole('button', { name: '반 편성안 만들기' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('참여 중인 크루 없음');
+  });
 });
 
 describe('반 편성안 창', () => {
@@ -182,7 +204,7 @@ describe('반 편성안 창', () => {
     const title = within(dialog).getByLabelText('새 반 1 제목');
     await userEvent.clear(title);
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
-    expect(await within(dialog).findByText('반 제목을 입력해 주세요.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('반 제목을 입력하세요.')).toBeInTheDocument();
     await waitFor(() => expect(title).toHaveFocus());
 
     await userEvent.type(title, '빈반');
@@ -200,6 +222,15 @@ describe('반 편성안 창', () => {
     expect(within(confirm).getByText(/A반 · 매주 토 10:00 KST · 5명/)).toBeInTheDocument();
     expect(within(confirm).getByText(/기본반에 이미 있는 회차 3개는 옮기지 않습니다/)).toBeInTheDocument();
     expect(within(confirm).getByRole('button', { name: '돌아가기' })).toHaveFocus();
+  });
+
+  it('적용 확인 맨 위에 묻는 말과 회차를 만들지 않는다는 사실을 먼저 적는다', async () => {
+    const { dialog } = await open();
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
+    const question = within(confirm).getByText('이 편성안을 적용하시겠습니까? 회차는 만들지 않습니다.');
+    // 반별 목록보다 앞에 온다
+    expect(question.compareDocumentPosition(within(confirm).getByRole('list'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('반 만들기 → 반별 스터디 시간 저장(기본반 포함) → 일괄 배정 순서로 적용하고 일정 탭 링크를 띄운다', async () => {
@@ -381,9 +412,7 @@ describe('반 편성안 창', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
     const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
     await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
-    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
-      '적용하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-    );
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent('적용하지 못했습니다. 다시 시도하세요.');
   });
 
   it('서버가 같은 이름이라고 거절하면 편성안으로 돌아가 그 제목 칸에서 알린다', async () => {
@@ -413,7 +442,7 @@ describe('반 편성안 창', () => {
       const confirm = await screen.findByRole('dialog', { name: '반 편성안 적용' });
       await userEvent.click(within(confirm).getByRole('button', { name: '적용' }));
       expect(await within(confirm).findByRole('alert')).toHaveTextContent(
-        '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만들어 주세요.',
+        '명단이 바뀌었습니다. 다시 불러와 바뀐 명단으로 편성안을 만드세요.',
       );
       await userEvent.click(within(confirm).getByRole('button', { name: '다시 불러오기' }));
       expect(await screen.findByRole('dialog', { name: '반 편성안' })).toBeInTheDocument();
@@ -524,6 +553,12 @@ describe('반 개수 표', () => {
     ]);
     expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: '다시 만들기' })).not.toBeInTheDocument();
+    // 표를 읽는 법은 늘 펼쳐 두지 않고 「?」 안에 둔다
+    expect(within(dialog).queryByText(/다른 개수보다 나은 점이 있는 개수만/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: '편성 기준 설명' }));
+    expect(
+      await within(dialog).findByText(/반 개수 표에는 지금 안 · 추천 안 말고는 다른 개수보다 나은 점이 있는 개수만/),
+    ).toBeInTheDocument();
   });
 
   it('반 개수를 바꾸면 명단을 다시 받지 않고 계산해 둔 안을 연다 — 표의 「이 안으로」도 같다', async () => {
@@ -872,6 +907,9 @@ describe('반별 스터디 시간이 없는 기존 반 — 「반 추가」로 �
     const { writes, dialog } = await openWith(lonely, 5);
     // 자동(6명 ÷ 5 = 1개)은 월요일 크루를 수요일반에 몰아넣어 아무도 안 맞는다 — 크루가 들지 않는 1명 반은 세지 않아 2개를 추천
     expect(rowsOf(dialog)).toEqual(['2개추천5 / 5명없음5 · 1지금 안']);
+    // 새로 드는 크루가 없는 기존 반은 인원만 적는다
+    expect(card(dialog, '수요일반')).toHaveTextContent(/1명5명 미만/);
+    expect(card(dialog, '수요일반')).not.toHaveTextContent('새로 0');
     expect(card(dialog, '수요일반')).toHaveTextContent(
       '편성 대상 중 이 반에 들어갈 크루가 없어 1명 반으로 남습니다. 이 반 크루를 기본반으로 옮기고 다시 만들면 다른 반에 넣을 수 있습니다.',
     );
@@ -967,7 +1005,7 @@ describe('반별 스터디 시간이 없는 기존 반 — 「반 추가」로 �
     const kept = card(dialog, '빈칸반');
     expect(kept).toHaveTextContent('반별 스터디 시간 없음');
     expect(kept).toHaveTextContent(
-      '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정해 주세요.',
+      '이 반 크루에게 맞는 시간이 없어 반별 스터디 시간을 정하지 않습니다. 일정 탭에서 정하세요.',
     );
     expect(within(kept).queryByLabelText('빈칸반 요일')).not.toBeInTheDocument();
     const options = within(within(dialog).getByLabelText('크루401 바꿀 반'))

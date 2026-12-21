@@ -27,6 +27,8 @@ const data: ApplicationResultsResponse = {
       recruitmentId: 7,
       discordNickname: '별명1',
       email: 'one@example.com',
+      availableDays: ['mon', 'wed'],
+      timeZone: 'Asia/Seoul',
       answers: { choice: ['백엔드', '프론트', '직접 쓴 답'], text: '첫 줄\n둘째 줄' },
       questions: QUESTIONS,
     },
@@ -35,6 +37,8 @@ const data: ApplicationResultsResponse = {
       recruitmentId: 7,
       discordNickname: '별명2',
       email: null,
+      availableDays: ['wed'],
+      timeZone: null,
       answers: { choice: ['백엔드'], empty: [] },
       questions: QUESTIONS,
     },
@@ -53,6 +57,8 @@ const edited: ApplicationResultsResponse = {
       recruitmentId: 7,
       discordNickname: '먼저 낸 사람',
       email: null,
+      availableDays: [],
+      timeZone: null,
       answers: { choice: '데브옵스', old: '옛 답' },
       questions: [before, removed],
     },
@@ -61,22 +67,25 @@ const edited: ApplicationResultsResponse = {
       recruitmentId: 7,
       discordNickname: '나중에 낸 사람',
       email: null,
+      availableDays: [],
+      timeZone: null,
       answers: { choice: '프론트', goal: '취업' },
       questions: [after, goal],
     },
   ],
 };
-function mount(response = data, status = 200) {
+function mount(response = data, status = 200, { club = false } = {}) {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(response), { status }));
   vi.stubGlobal('fetch', fetch);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onEditForm = vi.fn();
+  const onOpenCrew = vi.fn();
   const view = render(
     <QueryClientProvider client={client}>
-      <ApplicationResultsTab studyId={20} onEditForm={onEditForm} />
+      <ApplicationResultsTab studyId={20} club={club} onEditForm={onEditForm} onOpenCrew={onOpenCrew} />
     </QueryClientProvider>,
   );
-  return { fetch, client, onEditForm, ...view };
+  return { fetch, client, onEditForm, onOpenCrew, ...view };
 }
 afterEach(() => {
   url.search = '';
@@ -180,9 +189,49 @@ describe('신청 결과', () => {
     await userEvent.click(screen.getByRole('button', { name: '신청 폼에서 질문 추가' }));
     expect(onEditForm).toHaveBeenCalledOnce();
   });
-  it('신청이 없으면 빈 상태를 표시한다', async () => {
+  it('신청이 없으면 빈 상태만 보이고 보기 전환 · 요일 칸은 두지 않는다', async () => {
     mount({ ...data, respondentCount: 0, applications: [] });
     expect(await screen.findByText('아직 들어온 신청이 없습니다.')).toBeVisible();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '참여 가능한 요일' })).not.toBeInTheDocument();
+  });
+  it('참여 가능한 요일을 요일마다 세고 가장 많은 요일을 굵게 보인다', async () => {
+    const { onOpenCrew } = mount();
+    const days = await screen.findByRole('region', { name: '참여 가능한 요일' });
+    expect(within(days).getByText('월').closest('li')).toHaveTextContent('1명');
+    expect(within(days).getByText('수').closest('li')).toHaveTextContent('2명');
+    expect(within(days).getByText('수')).toHaveClass('font-semibold');
+    expect(within(days).getByText('월')).not.toHaveClass('font-semibold');
+    await userEvent.click(within(days).getByRole('button', { name: '함께 모일 시간 보기' }));
+    expect(onOpenCrew).toHaveBeenCalledOnce();
+  });
+  it('추가 질문이 없어도 신청이 있으면 요일 칸을 보인다', async () => {
+    mount({
+      ...data,
+      questions: [],
+      applications: data.applications.map((application) => ({ ...application, questions: [] })),
+    });
+    await screen.findByText('이 스터디는 신청 폼에 추가 질문이 없습니다.');
+    expect(screen.getByRole('region', { name: '참여 가능한 요일' })).toBeVisible();
+  });
+  it('응답자별은 시간대 · 요일 열을 보이고 시간대가 없으면 미설정', async () => {
+    url.search = 'resultsView=individual';
+    mount();
+    const first = (await screen.findByText('별명1')).closest('tr')!;
+    const second = screen.getByText('별명2').closest('tr')!;
+    expect(screen.getByRole('columnheader', { name: '시간대' })).toBeVisible();
+    expect(within(first).getByText('KST')).toBeVisible();
+    expect(within(first).getByText('월 · 수')).toBeVisible();
+    expect(within(second).getByText('미설정')).toBeVisible();
+  });
+  it('클럽 기수는 요일 칸 · 요일 열이 없다', async () => {
+    url.search = 'resultsView=individual';
+    mount(data, 200, { club: true });
+    await screen.findByText('별명1');
+    expect(screen.queryByRole('columnheader', { name: '참여 가능한 요일' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '시간대' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: '질문별' }));
+    expect(screen.queryByRole('region', { name: '참여 가능한 요일' })).not.toBeInTheDocument();
   });
   it('조회 실패 시 서버 원문을 표시하지 않고 다시 조회한다', async () => {
     const { fetch } = mount({ errorMessage: 'private@example.com' } as unknown as ApplicationResultsResponse, 500);
@@ -201,6 +250,6 @@ describe('신청 결과', () => {
       await client.invalidateQueries();
     });
     await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
-    expect(screen.getByRole('alert')).toHaveTextContent('이 스터디의 신청 결과를 볼 권한이 없습니다.');
+    expect(screen.getByRole('alert')).toHaveTextContent('신청 결과를 볼 권한이 없습니다.');
   });
 });

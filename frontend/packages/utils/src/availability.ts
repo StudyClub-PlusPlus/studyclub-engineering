@@ -281,6 +281,14 @@ export type BestSlot<Id = string | number> = {
 };
 
 /**
+ * 시각 칸의 사람이 읽는 표기. 칸 하나는 그 시각(`21`), 이어진 칸은 마지막 칸이 끝나는 시각까지(`7~9` = 7시 · 8시 칸)
+ * — 가능 시간 규칙 설명의 「17~24시」와 같은 표기다.
+ */
+export function hourRangeText(startHour: number, endHour = startHour): string {
+  return endHour === startHour ? String(startHour) : `${startHour}~${endHour + 1}`;
+}
+
+/**
  * 「가장 많이 되는 시간」 — 요일마다 인원이 가장 많은 시각이 이어지는 가장 긴 구간을 하나 뽑고,
  * 인원이 많은 순(같으면 구간이 긴 순 · 이른 요일 순)으로 `limit` 개를 준다. 인원이 0 인 요일은 뺀다.
  * `hours` 에 든 시각만 본다(참여 가능 시간 표에 보이는 줄).

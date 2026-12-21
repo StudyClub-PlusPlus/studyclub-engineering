@@ -26,8 +26,8 @@ const study = studyDetailFixture({
   driveUrl: null,
 });
 
-// 표 맨 위 작업 바의 저장 — 고친 게 있으면 「변경 N명 저장」, 없으면 「저장」(#464)
-const SAVE = /^(변경 \d+명 )?저장$/;
+// 표 맨 위 작업 바의 저장 — 고친 것이 있든 없든 「저장」(POL-0008 「표 맨 위 작업 바」)
+const SAVE = /^저장$/;
 
 function participants() {
   return {
@@ -200,8 +200,9 @@ async function mockParticipants(
 test('참여자 반 편성: 반 생성·수정·삭제와 일괄 이동을 저장한다', async ({ page, context }) => {
   const writes = await mockParticipants(context);
   await page.goto('/studies/20?tab=crew');
-  await expect(page.getByRole('heading', { name: '반 3개' })).toBeVisible();
-  await expect(page.getByText('기본', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '반 3' })).toBeVisible();
+  // 이름이 그대로 「기본반」이면 옆 「기본반」 표시는 달지 않는다
+  await expect(page.getByRole('region', { name: '반 편성' }).getByText('기본반', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '기본반 삭제' })).toBeDisabled();
   await expect(page.getByText('박캡틴')).toBeVisible();
 
@@ -213,7 +214,7 @@ test('참여자 반 편성: 반 생성·수정·삭제와 일괄 이동을 저�
   await page.getByRole('textbox', { name: '반 제목' }).fill('주말반');
   await page.getByRole('region', { name: '반 편성' }).getByRole('button', { name: '저장' }).click();
   await page.getByRole('button', { name: '주말반 삭제' }).click();
-  await page.getByRole('button', { name: '삭제하기' }).click();
+  await page.getByRole('button', { name: '삭제', exact: true }).click();
   await expect(page.getByRole('button', { name: '주말반 삭제' })).toHaveCount(0);
 
   await page.getByRole('checkbox', { name: '김크루 선택' }).check();
@@ -222,7 +223,7 @@ test('참여자 반 편성: 반 생성·수정·삭제와 일괄 이동을 저�
   await expect(page.getByRole('button', { name: SAVE })).toBeEnabled();
   await page.screenshot({ path: 'test-results/participants-assignment.png', fullPage: true });
   await page.getByRole('button', { name: SAVE }).click();
-  await expect(page.getByRole('status')).toHaveText('저장했습니다.');
+  await expect(page.getByRole('status')).toHaveText('저장되었습니다.');
 
   expect(writes).toContainEqual({
     method: 'PATCH',
@@ -262,7 +263,7 @@ test('참여 가능 시간: 칸을 골라 그 시각에 되는 크루만 남기�
   await page.getByRole('checkbox', { name: '보이는 크루 전체 선택' }).check();
   await page.getByRole('combobox', { name: '바꿀 반' }).selectOption('2');
   await page.getByRole('button', { name: SAVE }).click();
-  await expect(page.getByRole('status')).toHaveText('저장했습니다.');
+  await expect(page.getByRole('status')).toHaveText('저장되었습니다.');
   expect(writes).toContainEqual({ method: 'PATCH', body: { changes: [{ participantId: 41, groupId: 2 }] } });
 
   await page.getByRole('button', { name: '시각 필터 풀기' }).click();
@@ -327,7 +328,7 @@ test('반 편성안: 기본반 크루를 요일로 나눈 안을 적용하고 �
   const assigned = (writes[3] as { body: { changes: { participantId: number; groupId?: number }[] } }).body.changes;
   expect(assigned.map((c) => c.participantId).sort((a, b) => a - b)).toEqual([42, 106, 107, 108, 109, 110]);
   expect(assigned.every((c) => c.groupId === 4)).toBe(true);
-  await expect(page.getByRole('heading', { name: '반 4개' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '반 4' })).toBeVisible();
 });
 
 test('저장 중 이동을 막고 권한 회수 응답이면 명단을 숨긴다', async ({ page, context }) => {
@@ -345,8 +346,8 @@ test('저장 중 이동을 막고 권한 회수 응답이면 명단을 숨긴다
   await expect(page.getByRole('tab', { name: '정보', exact: true })).toBeDisabled();
   await page.getByRole('link', { name: '스터디 관리', exact: true }).click();
   await expect(page).toHaveURL(/tab=crew/);
-  await expect(page.getByRole('dialog', { name: '변경을 취소하고 이동' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '변경 취소 후 이동' })).toBeDisabled();
+  await expect(page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '저장하지 않고 나가기' })).toBeDisabled();
   release();
   await expect(page.getByRole('alert').filter({ hasText: '권한' })).toBeVisible();
   await expect(page.getByText('crew@example.com', { exact: true })).toHaveCount(0);
@@ -370,7 +371,7 @@ test('저장 응답이 유실되어도 변경을 보존하고 재시도한다', 
   await expect(page.getByRole('combobox', { name: '김크루 반' })).toHaveValue('3');
   await page.getByRole('button', { name: SAVE }).click();
   // 첫 시도의 실패 토스트가 아직 떠 있다 — 성공 토스트만 집는다
-  await expect(page.getByRole('status').filter({ hasText: '저장했습니다.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '저장되었습니다.' })).toBeVisible();
   expect(attempts).toBe(2);
 });
 
@@ -391,14 +392,14 @@ for (const direction of ['back', 'forward'] as const) {
     }
     await page.getByRole('combobox', { name: '김크루 반' }).selectOption('3');
     await page.evaluate((direction) => history[direction](), direction);
-    await expect(page.getByRole('dialog', { name: '변경을 취소하고 이동' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' })).toBeVisible();
     await expect(page).toHaveURL(/tab=crew/);
-    await page.getByRole('button', { name: '계속 편집' }).click();
+    await page.getByRole('button', { name: '이 화면에 머물기' }).click();
     await expect(page.getByRole('combobox', { name: '김크루 반' })).toHaveValue('3');
     await page.evaluate((direction) => history[direction](), direction);
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page).toHaveURL(/tab=crew/);
-    await page.getByRole('button', { name: '변경 취소 후 이동' }).click();
+    await page.getByRole('button', { name: '저장하지 않고 나가기' }).click();
     await expect(page).toHaveURL(/tab=info/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -447,24 +448,25 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await page.goto('/studies/20?tab=crew');
   await page.getByRole('checkbox', { name: '김크루 선택' }).check();
   await page.getByRole('combobox', { name: '바꿀 반' }).selectOption('3');
-  const save = page.getByRole('button', { name: '변경 1명 저장' });
+  const save = page.getByRole('button', { name: SAVE });
   await expect(save).toBeEnabled();
 
   const copy = page.getByRole('button', { name: '스터디 복제' });
-  const confirmation = page.getByRole('dialog', { name: '변경을 취소하고 이동' });
+  const confirmation = page.getByRole('dialog', { name: '저장하지 않은 변경이 있습니다' });
   await copy.click();
-  await confirmation.getByRole('button', { name: '계속 편집' }).click();
+  await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
   await expect(save).toBeEnabled();
   await expect(page.getByRole('dialog', { name: '스터디 복제' })).toHaveCount(0);
 
   await copy.click();
-  await confirmation.getByRole('button', { name: '변경 취소 후 이동' }).click();
+  await confirmation.getByRole('button', { name: '저장하지 않고 나가기' }).click();
   const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
   await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tab', { name: '정보', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: '신청자' }).click();
-  await expect(save).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await expect(page.getByRole('button', { name: '변경 취소', exact: true })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: '김크루 선택' })).toBeVisible();
   expect(writes).toEqual([]);
 });
@@ -665,7 +667,7 @@ test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 
   const dialog = page.getByRole('dialog', { name: '스터디 복제' });
   const title = dialog.getByRole('textbox', { name: '제목', exact: true });
   await title.fill('새 모집 제목');
-  await expect(dialog.getByRole('combobox', { name: '종료 스터디 재활용' }).locator('option:checked')).toHaveText(
+  await expect(dialog.getByRole('combobox', { name: '복제할 스터디' }).locator('option:checked')).toHaveText(
     '백엔드 스터디 · #20',
   );
   await dialog.locator('#deadline').fill('2030-10-01');

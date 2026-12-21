@@ -26,7 +26,7 @@ export const LIFE_LABEL: Record<LifeStatus, string> = {
 };
 
 /** 참여 중단 배지. 완주는 이 배지를 쓰지 않는다. */
-export const LEFT_BADGE = { label: '종료', tone: 'ended' as const };
+export const LEFT_BADGE = { label: '중단', tone: 'ended' as const };
 
 export const SCHEDULE_ROLE_LABEL: Record<ScheduleRole, string> = {
   captain: '캡틴',

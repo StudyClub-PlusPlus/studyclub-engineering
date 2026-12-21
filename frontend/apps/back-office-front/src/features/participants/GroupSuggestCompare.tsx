@@ -148,11 +148,6 @@ export function CompareTable({
           </li>
         ))}
       </ul>
-      {rows.length > 1 && (
-        <p className='type-body-sm text-fg-muted'>
-          지금 안 · 추천 안 말고는 다른 개수보다 나은 점이 있는 개수만 보입니다.
-        </p>
-      )}
       {edited && (
         <p id={`${id}-note`} className='type-body-sm text-fg-muted'>
           개수를 바꾸면 고친 내용은 버려집니다.
