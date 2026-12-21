@@ -143,7 +143,7 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | discordNickname | String | Y | 제출 시점 서버 별명. 계정 `DISCORD_NICKNAME` 이 있으면 서버는 이 값 대신 계정 값을 저장한다(2026-11-25, 칸이 읽기 전용). 계정 값이 없는 계정만 요청 값을 받아 계정에도 저장 |
-| availableDays | String[] | 스터디 Y · 클럽 N | `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키. **클럽 기수(`STUDY_KIND = CLUB`)는 받지 않는다** — 보내도 무시하고 저장하지 않는다 |
+| availableDays | String[] | N | `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키. **클럽 기수(`STUDY_KIND = CLUB`)는 받지 않는다** — 보내도 무시하고 저장하지 않는다 |
 | scheduleAgreed | Boolean | 스터디 기수에 `STUDY.SCHEDULE` 이 있을 때만 Y (클럽 기수는 받지 않는다) | 일정이 있으면 `true`만 허용. 일정이 없으면 생략·null·false는 무시하고 저장하지 않으며 true는 거절 |
 | answers | Object | Y | `questions[].id` → 문자열 또는 문자열 배열. 추가 질문이 없으면 `{}` |
 
@@ -195,7 +195,7 @@ trim 후 판정. 화면과 서버가 같은 표. 실패 카피는 화면용. API
 | 필드 | Empty | MIN | MAX | ENUM | 기본값 | 사유 코드 | 실패 카피 |
 |------|-------|-----|-----|------|--------|-----------|-----------|
 | discordNickname | 불가(읽기 전용, 「새로고침」 만) | 1자 | 100자 | — | 계정 `DISCORD_NICKNAME`(연동할 때 디스코드에서 받은 값). 없으면 빈 칸 | `empty` / `max` | `디스코드 서버 별명을 입력해 주세요.` / `100자 이내로 입력해 주세요.` |
-| availableDays | 불가 | 1개 | 7개 | 요일 키 7종 | 없음 | `empty` / `max` / `enum` | `참여 가능한 요일을 하나 이상 선택해 주세요.` / `참여 가능한 요일을 다시 선택해 주세요.` |
+| availableDays | 가능 (선택) | 0개 | 7개 | 요일 키 7종 | 없음 | `max` / `enum` | `참여 가능한 요일을 다시 선택해 주세요.` |
 | scheduleAgreed | 일정 있으면 불가 | — | — | `true` | `false` | `empty` / `unexpected` | `일정 참여 가능 여부를 확인해 주세요.` |
 | 추가 질문 TEXT | 필수면 불가 | 1자 | 200자 | — | 빈 칸 | `empty` / `max` | `필수 질문에 답해 주세요.` / `{N}자 이내로 입력해 주세요.` |
 | 추가 질문 TEXTAREA | 필수면 불가 | 1자 | 2000자 | — | 빈 칸 | `empty` / `max` | 동일 |
@@ -539,7 +539,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 - 헤더 카피: `응답자 {n}명` — `n = applications.length`
 - 보기 전환 라벨: `질문별` / `응답자별`. 기본은 `질문별`
 - **질문별**: 질문마다 응답 수. 선택지는 옵션별 인원만. 단답·장문은 답 텍스트만. **누가 답했는지는 붙이지 않는다**
-- **응답자별**: 행 = 신청 1건. 열 = 디스코드 별명 · 이메일 · 추가 질문. 체크박스 답은 쉼표로 나열
+- **응답자별**: 행 = 신청 1건. 열 = 디스코드 별명 · 이메일 · 시간대 · 참여 가능한 요일(클럽 기수 제외) · 추가 질문. 체크박스 답은 쉼표로 나열
 - 플랫폼 기본 문항(별명·요일·일정 확인)은 질문별 카드에 넣지 않는다. 별명은 응답자별 표의 식별 컬럼으로만 쓴다
 - 지금 폼 질문도 신청 사본의 질문도 없으면(`questions` 와 모든 `applications[].questions` 가 `[]`) 탭은 두고 안내: `이 스터디는 신청 폼에 추가 질문이 없습니다.` 지금 폼 질문이 `[]` 여도 사본에 질문이 있으면 아래 「삭제된 질문」으로 그린다
 
@@ -572,6 +572,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
       "recruitmentId": 3,
       "discordNickname": "홍길동/SWE/산호세/시스템디자인",
       "email": "gildong@example.com",
+      "timeZone": "America/Los_Angeles",
       "availableDays": ["mon", "wed"],
       "scheduleAgreed": true,
       "answers": {
@@ -594,6 +595,7 @@ ERD 의 신청 행에는 거절 상태가 없다. 모든 행이 제출 완료다
 | applications[].discordNickname | String | N | 계정 실명이 아니라 제출 별명 | FORM_ANSWER.discordNickname |
 | applications[].applicantName | String | N | 신청자가 탈퇴했으면 `탈퇴한 회원` — 신청서는 탈퇴 후에도 보존된다 ([user-leave](../user-leave/spec.md)) | ACCOUNT.NICKNAME |
 | applications[].email | String | Y | 신청자가 탈퇴했으면 null | ACCOUNT.EMAIL |
+| applications[].timeZone | String | Y | 신청자 프로필 시간대(IANA). 응답자별 표의 시간대 열. 설정하지 않았거나 신청자가 탈퇴했으면 null | ACCOUNT.TIME_ZONE |
 | applications[].submittedAt | String | N | 신청 시각 | STUDY_APPLICATION.CREATED_AT |
 | applications[].previousParticipationCount | Long | N | 이 기수를 뺀 다른 기수 명부에서 `COMPLETED` · `WITHDRAWN` 으로 끝난 참여 수 | 계산: STUDY_PARTICIPANT |
 | applications[].completionRate | Integer | Y | 위 참여 중 `COMPLETED` 비율(%, 반올림). 이전 참여가 없으면 null | 계산: STUDY_PARTICIPANT |
@@ -739,7 +741,7 @@ Playground는 OAuth 없이 연결 성공·실패·인증 취소를 시뮬레이�
 | 401 | UNAUTHORIZED | 미로그인 |
 | 409 | DISCORD_UNLINK_BLOCKED | 명부 행이 `ACTIVE` 인 스터디가 하나라도 있다. 연동은 그대로 둔다. 화면은 차단 문구와 「내 스터디 확인하기」를 띄운다 |
 
-- 참여 중 판정은 내 스터디룸이 「시작 전 · 참여 중」으로 보여 주는 행과 같다. `WITHDRAWN` · `COMPLETED` 는 막지 않는다.
+- 참여 중 판정은 내 스터디가 「시작 전 · 참여 중」으로 보여 주는 행과 같다. `WITHDRAWN` · `COMPLETED` 는 막지 않는다.
 - 계정 행을 잠근 뒤 명부를 본다. 명부에 들어오는 길은 신청 제출뿐이고 그것도 계정을 먼저 잠그므로, 확인과 해제 사이에 새 참여가 끼어들지 못한다.
 - 캡틴(`ADMIN`)도 크루와 같은 규칙으로 해제한다 (2026-10-27 — 그전에는 `409 DISCORD_LINK_REQUIRED` 로 막았다. [share 10-27](../../docs/share/2026-10-27-captain-discord-optional.md)).
 

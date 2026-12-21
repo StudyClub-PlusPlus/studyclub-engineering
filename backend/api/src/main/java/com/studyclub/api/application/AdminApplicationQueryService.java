@@ -138,6 +138,7 @@ public class AdminApplicationQueryService {
                 application.nickname() != null ? application.nickname() : WITHDRAWN_APPLICANT_NAME,
                 answer.discordNickname(),
                 application.email(),
+                application.timeZone(),
                 application.createdAt(),
                 previousParticipationCount,
                 history != null ? history.completionRate() : null,

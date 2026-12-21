@@ -164,7 +164,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             href={`/${locale}/my/joined`}
             className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
           >
-            내 스터디룸으로
+            내 스터디로
           </Link>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </div>
@@ -208,7 +208,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           href={`/${locale}/my/joined`}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary hover:text-fg'
         >
-          <ArrowLeft size={15} /> 내 스터디룸
+          <ArrowLeft size={15} /> 내 스터디
         </Link>
         <header className='mt-3 flex items-center justify-between gap-3'>
           <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>

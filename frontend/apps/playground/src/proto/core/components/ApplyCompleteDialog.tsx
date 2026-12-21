@@ -12,8 +12,8 @@ import { ButtonLink, Modal } from '@studyclub/ui';
  * 장바구니에 담은 뒤 「장바구니로 갈까요?」를 묻는 것과 같다.
  * 제출한 폼은 여기서 고치지 않는다.
  *
- * 다음 길을 둘 준다 — **스터디 목록**(더 고르기)과 **내 스터디룸**(방금 신청한 것 보기).
- * 내 스터디룸은 **새 창**으로 연다 — 보던 목록·상세를 잃지 않게 한다 (2026-11-21 회의).
+ * 다음 길을 둘 준다 — **스터디 목록**(더 고르기)과 **내 스터디**(방금 신청한 것 보기).
+ * 내 스터디는 **새 창**으로 연다 — 보던 목록·상세를 잃지 않게 한다 (2026-11-21 회의).
  *
  * POL-0008 「창과 알림」의 「알리고 다음 길을 준다」 — 갈 곳 수만큼 액션 + X.
  * X 는 아무 데도 가지 않고 지금 화면(목록·상세)에 머문다는 뜻이다.
@@ -44,7 +44,7 @@ export function ApplyCompleteDialog({
             {t({ ko: '스터디 목록', en: 'Study list' }, locale)}
           </ButtonLink>
           <ButtonLink data-anno='complete:3' href={`/proto/core/${locale}/my/joined`} external>
-            {t({ ko: '내 스터디룸', en: 'My study room' }, locale)}
+            {t({ ko: '내 스터디', en: 'My study room' }, locale)}
           </ButtonLink>
         </>
       }
@@ -53,7 +53,7 @@ export function ApplyCompleteDialog({
         <p className='text-fg'>
           {t(
             {
-              ko: '스터디 신청이 완료되었습니다. 내 스터디룸에서 일정과 공지를 볼 수 있습니다.',
+              ko: '스터디 신청이 완료되었습니다. 내 스터디에서 일정과 공지를 볼 수 있습니다.',
               en: 'Your application is in. You can see the schedule and notices in My study room.',
             },
             locale,

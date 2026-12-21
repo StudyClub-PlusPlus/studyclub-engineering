@@ -28,7 +28,7 @@ export function NotificationUnavailable({ kind, locale }: { kind: 'event' | 'stu
             {en ? 'Back to notifications' : '알림함으로 돌아가기'}
           </ButtonLink>
           <ButtonLink linkAs={Link} variant='secondary' href={`/proto/core/${locale}/${event ? 'events' : 'my/joined'}`}>
-            {event ? en ? 'Browse events' : '다른 행사 둘러보기' : en ? 'My study room' : '내 스터디룸 보기'}
+            {event ? en ? 'Browse events' : '다른 행사 둘러보기' : en ? 'My study room' : '내 스터디 보기'}
           </ButtonLink>
         </div>
       </Card>

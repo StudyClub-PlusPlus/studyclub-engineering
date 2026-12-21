@@ -1,6 +1,13 @@
 'use client';
 
-import { isKickoff, withAdded, zonedInstant, zoneOfStudy, type ProtoMeeting } from '@core/lib/meetings';
+import {
+  isKickoff,
+  withAdded,
+  withDemoPresenters,
+  zonedInstant,
+  zoneOfStudy,
+  type ProtoMeeting,
+} from '@core/lib/meetings';
 import { demoMyAttendance, getStudyCrew, studies } from '@studyclub/mock';
 import { type Study, type StudyMeeting } from '@studyclub/types';
 import { attendancePoint } from '@studyclub/utils';
@@ -57,8 +64,15 @@ function write(store: Store) {
   }
 }
 
+/**
+ * 저장된 내 출석이 없거나 비었으면 데모 기록을 보인다 — 미리보기에 처음 들어온 날짜에 따라 시드가 비어 있을 수 있고,
+ * 캡처처럼 시드 없이 열면 내 줄 · 내 스터디룸 카드가 늘 비어 화면을 판단할 수 없다.
+ */
 export function getMyAttendance(studyId: string): Record<string, MyStatus> {
-  return read()[studyId] ?? {};
+  const stored = read()[studyId];
+  if (stored && Object.keys(stored).length > 0) return stored;
+  const study = studies.find((s) => s.id === studyId);
+  return study ? demoMyAttendance(study, meetingsOf(study), new Date().toISOString().slice(0, 10)) : {};
 }
 
 /**
@@ -78,13 +92,13 @@ export function seedMyAttendance(studyIds: string[]) {
 
 function save(studyId: string, meetingId: string, status: MyStatus) {
   const store = read();
-  store[studyId] = { ...(store[studyId] ?? {}), [meetingId]: status };
+  store[studyId] = { ...getMyAttendance(studyId), [meetingId]: status };
   write(store);
 }
 
 function clear(studyId: string, meetingId: string) {
   const store = read();
-  const row = { ...(store[studyId] ?? {}) };
+  const row = { ...getMyAttendance(studyId) };
   delete row[meetingId];
   store[studyId] = row;
   write(store);
@@ -149,7 +163,7 @@ export function resolveStatus(
   return raw;
 }
 
-/** 네비게이터가 출석을 찍는 흐름의 프로토 흉내. 내 스터디룸 지금 참석은 이 함수를 부르지 않는다. */
+/** 네비게이터가 출석을 찍는 흐름의 프로토 흉내. 내 스터디 지금 참석은 이 함수를 부르지 않는다. */
 export function checkIn(study: Study, meeting: StudyMeeting, now = new Date()): MyStatus | undefined {
   if (!canCheckIn(study, meeting, now)) return undefined;
   const { start } = meetingWindow(study, meeting);
@@ -183,7 +197,8 @@ export function todayMeeting(study: Study, today = new Date().toISOString().slic
 
 /** 스터디 회차 + 네비게이터가 추가한 회차. 번호는 날짜순. */
 export function meetingsOf(study: Study): ProtoMeeting[] {
-  return withAdded(getStudyCrew(study).meetings, study.id);
+  const { meetings, crew } = getStudyCrew(study);
+  return withAdded(withDemoPresenters(meetings, crew), study.id);
 }
 
 /** 내 출석률(%). (present + late × 0.5) / 대상 회차. 대상은 시작된 정규 회차 중 휴가가 아닌 것 — 킥오프는 뺀다. */

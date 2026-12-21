@@ -20,7 +20,6 @@ import com.studyclub.domain.study.StudyCategory;
 import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
@@ -62,10 +61,8 @@ class StudyServiceTest {
     // ── create ────────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("실패 - 존재하지 않는 studyProgramId 는 INVALID_INPUT")
-    void nonExistentStudyProgramIdThrowsInvalidInput() {
-        when(studyProgramRepository.findById(999L)).thenReturn(Optional.empty());
-
+    @DisplayName("실패 - studyProgramId 를 보내면 INVALID_INPUT · 프로그램을 찾아보지 않는다")
+    void studyProgramIdThrowsInvalidInput() {
         StudyCreateRequest request =
                 new StudyCreateRequest(
                         999L,
@@ -91,6 +88,7 @@ class StudyServiceTest {
                         e ->
                                 assertThat(((BusinessException) e).errorCode())
                                         .isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(studyProgramRepository, never()).findById(any());
     }
 
     @Test
@@ -116,70 +114,6 @@ class StudyServiceTest {
                         null);
 
         assertThat(request.studyKind()).isEqualTo(StudyKind.STUDY);
-        assertThatThrownBy(() -> studyService.create(1L, request, SEOUL))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(
-                        e ->
-                                assertThat(((BusinessException) e).errorCode())
-                                        .isEqualTo(ErrorCode.INVALID_INPUT));
-    }
-
-    @Test
-    @DisplayName("실패 - 기존 프로그램에 studyKind 를 함께 보내면 INVALID_INPUT")
-    void existingProgramWithKindThrowsInvalidInput() {
-        StudyCreateRequest request =
-                new StudyCreateRequest(
-                        999L,
-                        StudyKind.STUDY,
-                        "스터디",
-                        "소개",
-                        null,
-                        StudyCategory.ALGORITHM,
-                        null,
-                        StudyDateInput.of(Instant.now().plusSeconds(86_400)),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null);
-
-        assertThatThrownBy(() -> studyService.create(1L, request, SEOUL))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(
-                        e ->
-                                assertThat(((BusinessException) e).errorCode())
-                                        .isEqualTo(ErrorCode.INVALID_INPUT));
-    }
-
-    @Test
-    @DisplayName("실패 - STUDY 종류 프로그램에 새 기수를 붙이면 INVALID_INPUT")
-    void studyKindProgramRejectsNewCohort() {
-        StudyProgram studyProgram = mock(StudyProgram.class);
-        when(studyProgram.getStudyKind()).thenReturn(StudyKind.STUDY);
-        when(studyProgramRepository.findById(999L)).thenReturn(Optional.of(studyProgram));
-
-        StudyCreateRequest request =
-                new StudyCreateRequest(
-                        999L,
-                        null,
-                        "스터디",
-                        "소개",
-                        null,
-                        StudyCategory.ALGORITHM,
-                        null,
-                        StudyDateInput.of(Instant.now().plusSeconds(86_400)),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null);
-
         assertThatThrownBy(() -> studyService.create(1L, request, SEOUL))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(

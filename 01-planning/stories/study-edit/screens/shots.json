@@ -1,0 +1,25 @@
+{
+  "shots": [
+    {
+      "story": "study-edit",
+      "name": "edit-description",
+      "title": "정보 탭 — 상세 설명: 쓸 수 있는 문법은 「?」 안에",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "상세 설명 설명"
+      ],
+      "scrollTo": "[data-anno=\"5\"]"
+    },
+    {
+      "story": "study-edit",
+      "name": "delete-confirm",
+      "title": "스터디 삭제 확인 — 함께 사라지는 것",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "스터디 삭제"
+      ]
+    }
+  ]
+}

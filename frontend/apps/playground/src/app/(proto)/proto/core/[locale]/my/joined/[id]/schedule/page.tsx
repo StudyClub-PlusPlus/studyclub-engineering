@@ -6,6 +6,7 @@ import { useManage } from '@core/components/StudyManageShell';
 
 import { CLUB_BOARD_SPEC, MANAGE_SPEC, SCHEDULE_SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
+import { cohortMonthOf } from '@/proto/club/club-card';
 import { ClubAttendance } from '@/proto/club/ClubAttendance';
 import { kindRules } from '@/proto/lib/study-kind';
 import { CLUBBOOK_SPEC } from '@/proto/specs/club-cohort';
@@ -21,7 +22,13 @@ export default function StudyManageSchedulePage() {
         <ScreenSpecRegistrar spec={MANAGE_SPEC} />
         {/* 캡틴은 운영 콘솔 출석부와 같은 편집 판 — 번호도 그 명세(ST-043)를 따른다 */}
         <ScreenSpecRegistrar spec={role === 'captain' ? CLUBBOOK_SPEC : CLUB_BOARD_SPEC} />
-        <ClubAttendance club={club} captain={role === 'captain'} onDirtyChange={setDirty} />
+        <ClubAttendance
+          key={study.id}
+          club={club}
+          initialMonth={cohortMonthOf(study, study.status !== 'closed')}
+          captain={role === 'captain'}
+          onDirtyChange={setDirty}
+        />
       </>
     );
   }

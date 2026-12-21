@@ -23,6 +23,9 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
   const [read, setRead] = useState<NotificationInboxView['read']>(saved.read);
   const [kind, setKind] = useState<NotificationFilter | 'all'>(saved.kind);
   const [limit, setLimit] = useState(saved.limit);
+  // 계정과 언어별로 마운트한 동안 각 필터에서 펼친 범위만 기억한다. 알림 내용은 매번 최신 목록에서 가져온다.
+  const limits = useRef(new Map<string, number>());
+  const previousFilters = useRef(filters);
   const [restored, setRestored] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -44,10 +47,12 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
 
   function changeFilters(nextRead: typeof read, nextKind: typeof kind) {
     window.scrollTo({ top: 0, behavior: 'instant' });
+    limits.current.set(`${read}/${activeKind}`, renderLimit);
+    const nextLimit = limits.current.get(`${nextRead}/${nextKind}`) ?? NOTIFICATION_PAGE_SIZE;
     setRead(nextRead);
     setKind(nextKind);
-    setLimit(NOTIFICATION_PAGE_SIZE);
-    saveInboxView(storageKey, { read: nextRead, kind: nextKind, limit: NOTIFICATION_PAGE_SIZE, scrollY: 0 });
+    setLimit(nextLimit);
+    saveInboxView(storageKey, { read: nextRead, kind: nextKind, limit: nextLimit, scrollY: 0 });
   }
 
   useEffect(() => {
@@ -65,12 +70,16 @@ function InboxContent({ accountId, locale }: { accountId: number | null; locale:
     return () => cancelAnimationFrame(frame);
   }, [ready, signedIn, restored, saved, renderLimit]);
   useEffect(() => {
-    if (kind !== 'all' && !filters.includes(kind)) {
+    if (previousFilters.current !== filters) {
+      previousFilters.current = filters;
+      limits.current.clear();
+      setRestored(true);
+      window.scrollTo({ top: 0, behavior: 'instant' });
       setKind('all');
       setLimit(NOTIFICATION_PAGE_SIZE);
       saveInboxView(storageKey, { read, kind: 'all', limit: NOTIFICATION_PAGE_SIZE, scrollY: 0 });
     }
-  }, [filters, kind, read, storageKey]);
+  }, [filters, read, storageKey]);
   useEffect(() => {
     if (!restored || !hasMore || !moreRef.current || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(([entry]) => {

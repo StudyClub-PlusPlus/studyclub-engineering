@@ -16,7 +16,7 @@
     {
       "story": "crew-my-club",
       "name": "studyroom-card",
-      "title": "내 스터디룸 — 클럽 카드(날짜로 센 기간 · 진행)",
+      "title": "내 스터디 — 클럽 카드(날짜로 센 기간 · 진행)",
       "path": "/proto/core/ko/my/joined",
       "storage": {
         "sc_applications": [

@@ -17,14 +17,14 @@
     {
       "story": "crew-write-meeting-retro",
       "name": "retro-closed",
-      "title": "회고 탭 — 기한 지난 회차 「회고 마감」(비활성)",
+      "title": "회고 탭 — 기한 지난 회차 (작성 버튼 없음)",
       "path": "/proto/core/ko/my/joined/18/schedule/retro?meeting=claude-code-source-study-s5",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },
     {
       "story": "crew-write-meeting-retro",
       "name": "write",
-      "title": "회고 작성 — 날짜 · 마감 · 미팅 종료는 내 프로필 시간대 (약칭)",
+      "title": "회고 작성 — 날짜 · 마감은 내 프로필 시간대 (약칭)",
       "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "fullPage": true,
       "click": [
@@ -38,9 +38,19 @@
       "path": "/proto/core/ko/my/joined/18/schedule/retro",
       "click": [
         "회고 작성",
-        "회고 제출"
+        "제출"
       ],
       "fullPage": true
+    },
+    {
+      "story": "crew-write-meeting-retro",
+      "name": "write-mobile",
+      "title": "회고 작성 — 모바일 (스터디 정보 카드를 접어 입력 칸이 첫 화면에 보인다)",
+      "path": "/proto/core/ko/my/joined/18/schedule/retro",
+      "viewport": "mobile",
+      "click": [
+        "회고 작성"
+      ]
     },
     {
       "story": "crew-write-meeting-retro",
@@ -53,7 +63,7 @@
     {
       "story": "navigator-view-meeting-retros",
       "name": "retro-navigator",
-      "title": "회고 탭 — 네비게이터 (작성 현황 서랍은 처음엔 닫힘 · 답은 익명 · 「n명 중 m명 작성」)",
+      "title": "회고 탭 — 네비게이터 (작성 현황 서랍은 처음엔 닫힘 · 답은 익명 · 머리에 m/n)",
       "path": "/proto/core/ko/my/joined/20/schedule/retro",
       "scrollTo": "[data-anno~=\"retro:2-1\"]"
     },

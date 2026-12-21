@@ -14,12 +14,17 @@ import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew, recruitCapacity } from '@studyclub/mock';
 import { type LifecycleState, type Study } from '@studyclub/types';
-import { Badge, Button, Input, Modal, Pagination, Select, cx } from '@studyclub/ui';
-import { STUDY_CATEGORIES, applyFormUrl, categoriesOf, lifecycleState, publishState, toISODate, todayISO } from '@studyclub/utils';
-import { Check, Minus, Search } from 'lucide-react';
+import { Badge, Button, HelpPopover, Input, Modal, Pagination, Select, cx } from '@studyclub/ui';
+import { STUDY_CATEGORIES, applyFormUrl, categoriesOf, lifecycleState, publishState, toISODate, todayISO, zoneLabel } from '@studyclub/utils';
+import { ArrowDown, ArrowUp, Check, Minus, Search } from 'lucide-react';
 
 import { isReusedDraft, reusedDraftVisibility, updateReusedDraft } from '../lib/reused-drafts';
-import { recruitState, recruitmentDeadlineAt, recruitmentDeadlineLabel } from '@/proto/lib/recruitment-deadline';
+import {
+  recruitState,
+  recruitmentDeadlineAt,
+  recruitmentDeadlineDate,
+  recruitmentDeadlineLabel,
+} from '@/proto/lib/recruitment-deadline';
 import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
 
 /**
@@ -63,7 +68,7 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 ];
 
 const RECRUIT_OPTIONS: { value: RecruitFilter; label: string }[] = [
-  { value: 'apply', label: '모집중' },
+  { value: 'apply', label: '모집 중' },
   { value: 'closed', label: '마감' },
 ];
 
@@ -115,12 +120,12 @@ function FilterSelect<T extends string>({
   );
 }
 
-/** 카테고리 셀렉트. `STUDY.CATEGORY` 가 단일 값이라 단일 선택 드롭다운으로 고정한다. */
+/** 주제 셀렉트. `STUDY.CATEGORY` 가 단일 값이라 단일 선택 드롭다운으로 고정한다. */
 function CategorySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Select
       size='sm'
-      aria-label='카테고리'
+      aria-label='주제'
       value={value}
       onChange={(e) => onChange(e.target.value)}
       // 높이는 Select size='sm'(h-8) 그대로 — 검색 칸도 h-8. 걸러 낸 축은 브랜드 테두리 · 굵은 글씨로 드러낸다
@@ -129,7 +134,7 @@ function CategorySelect({ value, onChange }: { value: string; onChange: (v: stri
         value === 'all' ? 'border-border-strong text-fg-secondary' : 'border-brand font-semibold text-fg',
       )}
     >
-      <option value='all'>{value === 'all' ? '카테고리' : '전체'}</option>
+      <option value='all'>{value === 'all' ? '주제' : '전체'}</option>
       {CATEGORY_OPTIONS.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -191,7 +196,7 @@ const COLUMNS: Column[] = [
   },
   {
     key: 'category',
-    label: '카테고리',
+    label: '주제',
     cellClass: 'whitespace-nowrap text-fg-secondary',
     render: ({ s }) => <CategoryCell categories={categoriesOf(s)} />,
   },
@@ -214,7 +219,14 @@ const COLUMNS: Column[] = [
     label: '모집 종료일',
     cellClass: 'tnum whitespace-nowrap type-label-sm text-fg-secondary',
     anno: 'list:2-1',
-    render: ({ s }, { zone }) => recruitmentDeadlineLabel(s, zone) ?? <span className='text-fg-muted'>—</span>,
+    render: ({ s }, { zone }) => {
+      const date = recruitmentDeadlineDate(s, zone);
+      return date ? (
+        <span title={recruitmentDeadlineLabel(s, zone)}>{date}</span>
+      ) : (
+        <span className='text-fg-muted'>—</span>
+      );
+    },
   },
   {
     key: 'recruit',
@@ -222,7 +234,7 @@ const COLUMNS: Column[] = [
     cellClass: 'whitespace-nowrap',
     render: ({ open }) => (
       <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
-        {open ? '모집중' : '마감'}
+        {open ? '모집 중' : '마감'}
       </Badge>
     ),
   },
@@ -327,11 +339,25 @@ function SortLabel({
       data-anno={anno}
       onClick={() => onChange(active === 'asc' ? 'desc' : 'asc')}
       aria-label={`${label} ${active === 'asc' ? '내림차순으로' : '오름차순으로'} 정렬`}
-      className={`whitespace-nowrap rounded-sm text-left underline-offset-4 hover:underline ${active ? 'text-brand' : ''}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-left underline-offset-4 hover:underline ${active ? 'text-brand' : ''}`}
     >
       {label}
+      {active === 'asc' && <ArrowUp size={13} aria-hidden='true' />}
+      {active === 'desc' && <ArrowDown size={13} aria-hidden='true' />}
     </button>
   );
+}
+
+function cohortTagOf(study: Study): string | null {
+  if (study.kind !== 'club' && study.program?.kind !== 'club') return null;
+  const iso = toISODate(study.startAt);
+  if (!iso) return null;
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  const monthNum = Number(m[2]);
+  const title = tx(study.title);
+  if (title.includes(`${monthNum}월`)) return null;
+  return `${m[1]}년 ${monthNum}월`;
 }
 
 export function StudiesTable({ studies }: { studies: Study[] }) {
@@ -464,7 +490,7 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
         />
         <span data-anno='status:3' className='shrink-0'>
           <FilterSelect
-            label='상태'
+            label='스터디 상태'
             value={status}
             onChange={(v) => {
               setStatus(v);
@@ -474,7 +500,7 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
           />
         </span>
         <FilterSelect
-          label='모집'
+          label='모집 상태'
           value={recruit}
           onChange={(v) => {
             setRecruit(v);
@@ -505,6 +531,18 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
             options={FORM_OPTIONS}
           />
         </span>
+        <HelpPopover label='스터디 관리 도움말'>
+          <span className='block font-semibold text-fg'>종료 vs 운영 종료</span>
+          <span className='mt-1 block'>
+            <strong>종료</strong>: 스터디 활동 기간이 끝난 상태입니다.
+          </span>
+          <span className='mt-1 block'>
+            <strong>운영 종료</strong>: 디스코드 채널 삭제 등 운영 마무리까지 끝난 상태입니다.
+          </span>
+          <span className='mt-2 block border-t border-border pt-2'>
+            {`모집·시작 날짜는 헤더 시간대 기준입니다 (${zoneLabel(zone, 'ko')})`}
+          </span>
+        </HelpPopover>
         <span className='ml-auto shrink-0 pl-2 type-label-sm text-fg-muted'>{rows.length}개</span>
       </div>
 
@@ -562,9 +600,12 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
                     <td className='min-w-[24rem] max-w-[32rem]'>
                       <Link
                         href={`/proto/console/studies/${s.study_id}`}
-                        className='block truncate font-semibold underline-offset-4 hover:text-brand hover:underline'
+                        className='flex items-center gap-1.5 font-semibold underline-offset-4 hover:text-brand hover:underline'
                       >
-                        {tx(s.title)}
+                        <span className='truncate'>{tx(s.title)}</span>
+                        {cohortTagOf(s) && (
+                          <span className='shrink-0 type-label-sm font-normal text-fg-muted'>{cohortTagOf(s)}</span>
+                        )}
                       </Link>
                     </td>
                     {columns.map((c) => (

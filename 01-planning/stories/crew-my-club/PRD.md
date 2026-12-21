@@ -2,7 +2,7 @@
 
 story_id: ST-044 · IA: IA-044
 
-기준 프로토타입: 사용자 사이트 › 내 스터디룸 › 클럽 카드 › 스터디 일정(클럽) — https://playground.studyclub.life/proto/core/ko/my/joined/11/schedule
+기준 프로토타입: 사용자 사이트 › 내 스터디 › 클럽 카드 › 스터디 일정(클럽) — https://playground.studyclub.life/proto/core/ko/my/joined/11/schedule
 
 ## 1. 기본설명
 
@@ -19,7 +19,7 @@ story_id: ST-044 · IA: IA-044
 
 ```mermaid
 flowchart LR
-  A["내 스터디룸 › 클럽 카드"] --> B["스터디 일정(클럽) — 첫 탭이 출석 판"]
+  A["내 스터디 › 클럽 카드"] --> B["스터디 일정(클럽) — 첫 탭이 출석 판"]
   B --> C["내 줄(맨 위) · 멤버 전원 · 날마다 출석 수"]
 ```
 
@@ -33,7 +33,7 @@ flowchart LR
 6. 캡틴은 같은 자리에서 편집 · 모든 달 넘기기([ST-043](../captain-club-monthly-attendance/PRD.md))
 7. 정보 카드에 네비게이터 대신 「캡틴 · 이름」
 8. 그 기수 멤버가 아니면 접근 차단
-9. 내 스터디룸 클럽 카드는 날짜로 표시 — 기간 1일~말일 · 진행 「16일째 · 출석 11일 · 출석률」(캡틴은 멤버 수 · 기수 출석률) · 완주 「출석한 날 / 그 달 날짜 수 일」
+9. 내 스터디 클럽 카드는 날짜로 표시 — 기간 1일~말일 · 진행 「16일째 · 출석 11일 · 출석률」(캡틴은 멤버 수 · 기수 출석률) · 완주 「출석한 날 / 그 달 날짜 수 일」
 
 ---
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ![출석 판 — 휴대폰](screens/crew-board-mobile.png)
 
-![내 스터디룸 — 클럽 카드](screens/studyroom-card.png)
+![내 스터디 — 클럽 카드](screens/studyroom-card.png)
 
 <!-- spec:start clubboard -->
 
@@ -125,7 +125,7 @@ flowchart LR
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | core-front 스터디 일정 — 클럽 기수면 탭 「출석 · 공지」, 첫 탭이 출석 판 · 내 스터디룸 클럽 카드 | 구현완료 (2026-12-04) — 판은 `@studyclub/ui` `DayAttendanceBoard` | 프로토대로 — 판은 back-office-front 클럽 출석부(ST-043)와 같은 부품 |
+| FE | core-front 스터디 일정 — 클럽 기수면 탭 「출석 · 공지」, 첫 탭이 출석 판 · 내 스터디 클럽 카드 | 구현완료 (2026-12-04) — 판은 `@studyclub/ui` `DayAttendanceBoard` | 프로토대로 — 판은 back-office-front 클럽 출석부(ST-043)와 같은 부품 |
 | BE | `GET /api/me/studies/{studyId}/attendances` | 구현완료 | [club-cohort](../../../specs/club-cohort/spec.md) 「출석」의 크루 조회 — 클럽 기수는 멤버 전원 · `date` · `rosterAnswers` |
 
 ---

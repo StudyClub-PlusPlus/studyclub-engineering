@@ -1,0 +1,234 @@
+{
+  "shots": [
+    {
+      "story": "crew-joined-studies",
+      "name": "my-studies-after-active",
+      "title": "수정 후 — 참여중",
+      "path": "/proto/core/ko/my/joined",
+      "viewport": "desktop",
+      "fullPage": false,
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "ddia-2nd",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ai-paper-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "claude-code-source-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "python-pandas-ml-coding",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "early-bird-g3",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "leetcode150-2026",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "sql-for-data-analysis",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "system-design-interview-ongoing",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "db1-db2",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "aws-cpc",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "vibe-coding-basic-3",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "security-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "winning-resume",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ml-system-design-interview",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "superintelligence",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "streaming-systems",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "pytorch-ai-coding",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          }
+        ],
+        "sc_demo_seed": 15
+      }
+    },
+    {
+      "story": "crew-joined-studies",
+      "name": "my-studies-after-all",
+      "title": "수정 후 — 전체",
+      "path": "/proto/core/ko/my/joined?status=all",
+      "viewport": "desktop",
+      "fullPage": true,
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "ddia-2nd",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ai-paper-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "claude-code-source-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "python-pandas-ml-coding",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "early-bird-g3",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "leetcode150-2026",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "sql-for-data-analysis",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "system-design-interview-ongoing",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "db1-db2",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "aws-cpc",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "vibe-coding-basic-3",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "security-study",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "winning-resume",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ml-system-design-interview",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "superintelligence",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "streaming-systems",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "pytorch-ai-coding",
+            "appliedAt": "2026-08-01",
+            "status": "accepted",
+            "region": "KR"
+          }
+        ],
+        "sc_demo_seed": 15
+      }
+    }
+  ]
+}

@@ -96,7 +96,7 @@ export function ClubAttendanceBoard({
             data-anno='clubbook:4'
             selection={
               <>
-                <SelectionCount count={selected.length} total={active.length} unit='명' />
+                <SelectionCount count={selected.length} unit='명' />
                 <Select
                   data-anno='clubbook:4-1'
                   size='sm'

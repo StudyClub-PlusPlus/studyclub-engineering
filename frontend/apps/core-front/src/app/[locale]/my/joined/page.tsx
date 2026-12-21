@@ -235,13 +235,13 @@ function MissionClear({ book }: { book: MyAttendanceBook }) {
     return st !== undefined && st !== 'excused';
   });
   return (
-    <div className='mt-3 rounded-card border border-warning-400 bg-bg px-3 py-2.5 shadow-xs'>
-      <p className='flex items-center gap-1.5 type-label-lg text-warning-700'>
+    <div className='mt-3 rounded-card border border-complete-line bg-bg px-3 py-2.5 shadow-xs'>
+      <p className='flex items-center gap-1.5 type-label-lg text-complete-fg'>
         <Award size={15} strokeWidth={2.5} aria-hidden='true' />
         완주를 축하합니다!
       </p>
       <p className='mt-1 flex items-baseline gap-1'>
-        <span className='tnum type-headline-md text-warning-700'>{attended}</span>
+        <span className='tnum type-headline-md text-complete-fg'>{attended}</span>
         <span className='type-title-md text-fg-muted'>/</span>
         <span className='tnum type-title-md text-fg-muted'>{total}</span>
         <span className='ml-1 type-label-lg text-fg-muted'>회</span>
@@ -253,7 +253,7 @@ function MissionClear({ book }: { book: MyAttendanceBook }) {
           return (
             <li
               key={m.id}
-              className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-warning-400' : 'bg-surface-3')}
+              className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-complete-line' : 'bg-surface-3')}
             />
           );
         })}
@@ -266,20 +266,20 @@ function MissionClear({ book }: { book: MyAttendanceBook }) {
 function ClubMissionClear({ study }: { study: JoinedStudy }) {
   const { attended, total, bars } = cohortScore(study);
   return (
-    <div className='mt-3 rounded-card border border-warning-400 bg-bg px-3 py-2.5 shadow-xs'>
-      <p className='flex items-center gap-1.5 type-label-lg text-warning-700'>
+    <div className='mt-3 rounded-card border border-complete-line bg-bg px-3 py-2.5 shadow-xs'>
+      <p className='flex items-center gap-1.5 type-label-lg text-complete-fg'>
         <Award size={15} strokeWidth={2.5} aria-hidden='true' />
         완주를 축하합니다!
       </p>
       <p className='mt-1 flex items-baseline gap-1'>
-        <span className='tnum type-headline-md text-warning-700'>{attended}</span>
+        <span className='tnum type-headline-md text-complete-fg'>{attended}</span>
         <span className='type-title-md text-fg-muted'>/</span>
         <span className='tnum type-title-md text-fg-muted'>{total}</span>
         <span className='ml-1 type-label-lg text-fg-muted'>일</span>
       </p>
       <ol className='mt-2.5 flex gap-0.5' aria-hidden='true'>
         {bars.map((filled, i) => (
-          <li key={i} className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-warning-400' : 'bg-surface-3')} />
+          <li key={i} className={cx('h-2 min-w-0 flex-1 rounded-pill', filled ? 'bg-complete-line' : 'bg-surface-3')} />
         ))}
       </ol>
     </div>
@@ -327,10 +327,10 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
         className={cx(
           'relative flex gap-4 overflow-hidden',
           linked && 'cursor-pointer transition-colors hover:border-border-strong hover:bg-surface-1',
-          completed && 'border-warning-400 bg-warning-50 shadow-sm',
+          completed && 'border-complete-line bg-complete-bg shadow-sm',
         )}
       >
-        {completed && <span className='absolute inset-y-0 left-0 w-1 bg-warning-400' aria-hidden='true' />}
+        {completed && <span className='absolute inset-y-0 left-0 w-1 bg-complete-line' aria-hidden='true' />}
         <span
           className='relative grid h-12 w-12 shrink-0 place-items-center rounded-card text-white'
           style={{ background: categoryGradient(study.category) }}
@@ -338,7 +338,7 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
         >
           <Icon size={20} strokeWidth={1.75} />
           {completed && (
-            <span className='absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-warning-400 text-fg shadow-sm'>
+            <span className='absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-complete-line text-fg shadow-sm'>
               <Award size={12} strokeWidth={2.5} />
             </span>
           )}
@@ -358,9 +358,12 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
                 ) : (
                   <span className='min-w-0 truncate type-body-md text-fg'>{t(study.title, locale)}</span>
                 )}
-                <span className='shrink-0'>
-                  <Badge tone={role === 'crew' ? 'member' : role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
-                </span>
+                {/* 크루는 표시하지 않는다 — 대부분 모든 카드가 크루라 정보가 없다 */}
+                {role !== 'crew' && (
+                  <span className='shrink-0'>
+                    <Badge tone={role}>{SCHEDULE_ROLE_LABEL[role]}</Badge>
+                  </span>
+                )}
               </div>
               <p className='mt-0.5 type-body-sm text-fg-muted'>
                 {club ? (cohortSpan(study) ?? '기간 미정') : durationOf(study, locale, wallTz)}
@@ -369,7 +372,7 @@ function StudyItem({ study, locale, wallTz }: { study: JoinedStudy; locale: Loca
             <span className='flex shrink-0 items-center gap-0.5'>
               <span className='ml-1'>
                 {completed ? (
-                  <span className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-warning-100 px-2 py-0.5 type-label-sm text-warning-700'>
+                  <span className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill bg-complete-bg px-2 py-0.5 type-label-sm text-complete-fg'>
                     <Award size={12} strokeWidth={2.5} aria-hidden='true' />
                     완주
                   </span>
@@ -503,7 +506,7 @@ function MyJoinedPageContent() {
   return (
     <div className={`${PAGE} pb-16 pt-10`}>
       <div className='flex items-center justify-between gap-3'>
-        <h1 className='min-w-0 type-headline-lg'>내 스터디룸</h1>
+        <h1 className='min-w-0 type-headline-lg'>내 스터디</h1>
         <StudyFeedbackButton locale={locale} />
       </div>
 

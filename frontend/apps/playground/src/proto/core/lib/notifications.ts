@@ -80,6 +80,13 @@ function withRecipientExamples(rows: PreviewNotification[], accountId: number) {
   let changed = activeRows.length !== rows.length;
   const additionalExamples: PreviewNotification[] = [];
   const next = activeRows.map((row) => {
+    if (row.id === 'notification-scenario-club-completed') {
+      const example = examples.get(row.id)!;
+      if (row.context.ko === example.context.ko && row.context.en === example.context.en &&
+          row.message.ko === example.message.ko && row.message.en === example.message.en) return row;
+      changed = true;
+      return { ...example, createdAt: row.createdAt, readAt: row.readAt };
+    }
     if (row.id === 'notification-example-2' && row.target === '/events/preview-event-community') {
       const example = examples.get(row.id)!;
       changed = true;
@@ -107,6 +114,12 @@ function withRecipientExamples(rows: PreviewNotification[], accountId: number) {
     return { ...row, id, message: example.message, target: example.target, ...(example.eventCancellation ? { eventCancellation: true } : {}) };
   });
   next.push(...additionalExamples);
+  for (const key of ['club-completed', 'kickoff-attendance', 'kickoff-rescheduled', 'kickoff-added']) {
+    const id = `notification-scenario-${key}`;
+    if (next.some((row) => row.id === id)) continue;
+    next.push(examples.get(id)!);
+    changed = true;
+  }
   for (const id of ['notification-scenario-initial-schedule', 'notification-scenario-attendance-corrected', 'notification-scenario-event-details-changed', 'notification-scenario-event-cancelled-no-mail']) {
     if (next.some((row) => row.id === id)) continue;
     const example = examples.get(id)!;
