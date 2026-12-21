@@ -132,14 +132,17 @@ const ADDED_KEY = 'sc_added_meetings';
 const DELETED_KEY = 'sc_deleted_meetings';
 const EDITED_KEY = 'sc_edited_meetings';
 
-/** 원래 있던 회차에 얹는 수정값. 예전 저장분은 `date`·`time`(분반 벽시계)만 있다. */
+/**
+ * 원래 있던 회차에 얹는 수정값. 예전 저장분은 `date`·`time`(분반 벽시계)만 있다.
+ * 비운 발표자는 `null` 로 남긴다 — 원래 회차에 깔린 발표자(프로토 예시)를 덮어야 한다.
+ */
 type Edit = {
   scheduledAt?: string;
   date?: string;
   time?: string;
   title?: string;
-  presenter1?: string;
-  presenter2?: string;
+  presenter1?: string | null;
+  presenter2?: string | null;
 };
 
 /** 추가한 회차. 예전 저장분은 `scheduledAt` 대신 `date`·`time` 을 갖는다. */
@@ -215,8 +218,8 @@ export function patchMeeting(studyId: string, id: string, patch: MeetingPatch, t
   if (patch.scheduledAt) next.scheduledAt = patch.scheduledAt;
   else if (patch.date && patch.time) next.scheduledAt = zonedInstant(patch.date, patch.time, timeZone).toISOString();
   if (patch.title !== undefined) next.title = patch.title.trim() || undefined;
-  if (patch.presenter1 !== undefined) next.presenter1 = patch.presenter1 ?? undefined;
-  if (patch.presenter2 !== undefined) next.presenter2 = patch.presenter2 ?? undefined;
+  if (patch.presenter1 !== undefined) next.presenter1 = patch.presenter1;
+  if (patch.presenter2 !== undefined) next.presenter2 = patch.presenter2;
   // 저장값을 UTC 로 바꿨으면 예전 벽시계 값은 버린다 — 둘이 남으면 어느 쪽이 맞는지 모른다.
   const merge = <T extends Edit>(row: T): T => {
     const out = { ...row, ...next };
@@ -248,6 +251,11 @@ function readEdits(): Record<string, Record<string, Edit>> {
   } catch {
     return {};
   }
+}
+
+/** 비운 발표자(`null`)는 화면에 「없음」으로 넘긴다. */
+function withoutCleared<T extends { presenter1?: string | null; presenter2?: string | null }>(row: T) {
+  return { ...row, presenter1: row.presenter1 ?? undefined, presenter2: row.presenter2 ?? undefined };
 }
 
 /** 저장값(UTC)에 분반 시간대로 계산한 일자·시각을 붙인다. 예전 저장분은 벽시계 값을 UTC 로 올린다. */
@@ -285,6 +293,21 @@ const kickoffId = (studyId: string) => `${studyId}-kickoff`;
 const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''}`;
 
 /**
+ * 프로토 예시 발표자 — 앞의 세 회차. 발표자가 하나도 없으면 출석부의 마이크 · 발표 횟수 · 일정 탭 발표자 열을 볼 수 없다.
+ * 명부 5번째 · 9번째(프로토에서 참여 중단한 사람)는 넣지 않는다. 일정 탭에서 바꾸거나 비우면 그 값이 덮는다.
+ * 사용자 사이트(`meetingsOf`)와 백오피스 첫 반(`seedClasses`)이 같은 회차를 보도록 둘 다 이 함수로 깐다.
+ * TODO(api): 회차 응답의 presenter1 · presenter2
+ */
+export function withDemoPresenters(meetings: StudyMeeting[], crew: { id: string }[]): ProtoMeeting[] {
+  const pairs = [
+    [crew[1], crew[2]],
+    [crew[3], undefined],
+    [crew[0], crew[1]],
+  ];
+  return meetings.map((m, i) => (pairs[i] ? { ...m, presenter1: pairs[i][0]?.id, presenter2: pairs[i][1]?.id } : m));
+}
+
+/**
  * 킥오프를 맨 앞에 두고, 기존 회차에서 지운 것을 빼고, 고친 값을 얹고, 추가한 것을 붙인다.
  * 정규 회차는 일정순으로 1부터, 킥오프는 0. 회차 번호는 저장값이 아니라 순서다.
  *
@@ -292,7 +315,7 @@ const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''
  */
 export function withAdded(base: StudyMeeting[], studyId: string, zone = zoneOfStudy(studyId)): ProtoMeeting[] {
   const added = (readJSON<Stored>(ADDED_KEY)[studyId] ?? []).map(
-    (m) => ({ ...withWall(m, zone), no: 0 }) as ProtoMeeting,
+    (m) => withoutCleared({ ...withWall(m, zone), no: 0 }) as ProtoMeeting,
   );
   const deleted = new Set(readJSON<string>(DELETED_KEY)[studyId] ?? []);
   const edits = readEdits()[studyId] ?? {};
@@ -304,7 +327,7 @@ export function withAdded(base: StudyMeeting[], studyId: string, zone = zoneOfSt
       : undefined);
   const kept: ProtoMeeting[] = [...(kickoff ? [kickoff] : []), ...base]
     .filter((m) => !deleted.has(m.id))
-    .map((m) => (edits[m.id] ? ({ ...m, ...withWall(edits[m.id], zone) } as ProtoMeeting) : m));
+    .map((m) => (edits[m.id] ? (withoutCleared({ ...m, ...withWall(edits[m.id], zone) }) as ProtoMeeting) : m));
   const all = [...kept, ...added];
   const regular = all
     .filter((m) => !isKickoff(m))

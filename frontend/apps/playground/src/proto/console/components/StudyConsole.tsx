@@ -17,7 +17,7 @@ import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
 import { classView, FIRST_CLASS, type ClassView } from '@console/lib/class-view';
 import { classTime, hasSchedule, type StudyClass } from '@console/lib/classes';
-import { CLUB_MONTHS } from '@console/lib/club-seed';
+import { CLUB_MONTHS, clubRoster } from '@console/lib/club-seed';
 import { clubAverageRate, clubOfStudy } from '@console/lib/clubs';
 import { tx } from '@console/lib/l10n';
 import { useStudiesListHref } from '@console/lib/list-return';
@@ -43,7 +43,7 @@ import {
   publishState,
   recruitmentTimeZones,
 } from '@studyclub/utils';
-import { ArrowLeft, CalendarPlus, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Lock, Plus } from 'lucide-react';
 
 import { canCopyStudy, isReusedDraft, reusedDraftVisibility } from '../lib/reused-drafts';
 import { useAnnotate } from '@/proto/annotate';
@@ -87,9 +87,9 @@ type LeaveIntent = { kind: 'tab'; tab: TabKey } | { kind: 'href'; href: string }
 
 const LEAVE_COPY: Record<DirtyTab, string> = {
   form: '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.',
-  crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장해 주세요.',
+  crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장하세요.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다. 나가기 전에 저장해 주세요.',
-  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
+  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장하세요.',
 };
 
 type AttendanceBook = Record<string, Record<string, AttendanceStatus>>;
@@ -209,6 +209,8 @@ export function StudyConsole({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만
 
   const active = crew;
+  // 신청자 탭 명단 — 클럽 기수는 이번 기수 시트에서 참여 중인 멤버라, 위 카드 「참석자」와 같은 수가 된다
+  const roster = useMemo(() => (club ? clubRoster(clubSheet.members, crew) : crew), [club, clubSheet.members, crew]);
   // 위 카드의 출석률 — 모든 반의 분자 · 분모를 합친다(반별 평균을 다시 평균하지 않는다).
   // 출석 탭과 같은 규칙: 휴가 · 킥오프 · 중단 뒤 회차는 뺀다. 프로토는 목 데이터로 셈하고, 실제는 서버 값을 그린다.
   const studyRate = useMemo(() => {
@@ -500,11 +502,11 @@ export function StudyConsole({
             )}
           </div>
         </div>
-        {/* 오른쪽은 동작만 — 공개가 맨 위다 */}
-        <div className='flex shrink-0 flex-col items-end gap-2'>
+        {/* 오른쪽은 동작만 — 버튼은 가로 1줄로 두고, 잠김 안내는 헤더 아래 안내 바로 모은다 */}
+        <div className='ml-auto flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto'>
           {/* 토글이 아니라 단추인 이유는 design-system.md §9 Switch */}
           {(draft || lifecycleState(study) === 'OPEN') && (
-            <div data-anno='attendee:1-3' className='flex flex-col items-end gap-1'>
+            <span data-anno='attendee:1-3' className='inline-flex'>
               <Button
                 size='sm'
                 variant={draft ? 'primary' : 'tertiary'}
@@ -516,46 +518,39 @@ export function StudyConsole({
               >
                 {draft ? '사이트 공개' : '비공개 전환'}
               </Button>
-              {publishBlocked && (
-                <p id={reasonId} className='type-label-sm text-fg-muted'>
-                  {publishBlocked}
-                </p>
-              )}
-            </div>
+            </span>
           )}
-          <div className='flex items-center gap-2'>
-            {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
-            {reusable && (
-              <Button
-                data-anno='reuse:1'
-                size='sm'
-                variant='secondary'
-                leadingIcon={<Plus size={14} />}
-                onClick={() => setReuseOpen(true)}
-              >
-                스터디 복제
-              </Button>
-            )}
-            {/* 클럽 기수는 달마다 하나 — 다음 달 기수는 이번 기수를 복사해 만든다 (지금 다음 달 시트를 복사하는 일) */}
-            {rules.monthlyCohort && club && (
-              <Button
-                data-anno='cohort:0'
-                size='sm'
-                variant='secondary'
-                leadingIcon={<Plus size={14} />}
-                disabled={nextMade}
-                onClick={() => setNextOpen(true)}
-              >
-                {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
-              </Button>
-            )}
-            {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
-            {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
-              <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
-                {open ? '모집 즉시 마감' : '추가 모집 열기'}
-              </Button>
-            )}
-          </div>
+          {/* 기수를 잇는 것은 클럽뿐이다 — 스터디는 기수가 1개라 새 공고는 새 프로그램이다 */}
+          {reusable && (
+            <Button
+              data-anno='reuse:1'
+              size='sm'
+              variant='secondary'
+              leadingIcon={<Plus size={14} />}
+              onClick={() => setReuseOpen(true)}
+            >
+              스터디 복제
+            </Button>
+          )}
+          {/* 클럽 기수는 달마다 하나 — 다음 달 기수는 이번 기수를 복사해 만든다 (지금 다음 달 시트를 복사하는 일) */}
+          {rules.monthlyCohort && club && (
+            <Button
+              data-anno='cohort:0'
+              size='sm'
+              variant='secondary'
+              leadingIcon={<Plus size={14} />}
+              disabled={nextMade}
+              onClick={() => setNextOpen(true)}
+            >
+              {nextMade ? '다음 달 기수 만듦' : '다음 달 기수 만들기'}
+            </Button>
+          )}
+          {/* 공개했고 끝나지 않았으면 진행 중이어도 모집을 닫거나 다시 연다 */}
+          {!draft && (lifecycleState(study) === 'OPEN' || lifecycleState(study) === 'ONGOING') && (
+            <Button size='sm' variant='secondary' onClick={() => setRecruitDialog(open ? 'close' : 'reopen')}>
+              {open ? '모집 즉시 마감' : '추가 모집 열기'}
+            </Button>
+          )}
           <Modal
             open={recruitDialog === 'close'}
             onClose={() => setRecruitDialog(null)}
@@ -630,6 +625,36 @@ export function StudyConsole({
         </div>
       </header>
 
+      {publishBlocked && (
+        <div
+          role='note'
+          aria-label='버튼 사용 조건 안내'
+          className='mt-3 flex flex-col gap-1.5 rounded-card border border-border/80 bg-surface-raised px-4 py-2.5 type-label-sm'
+        >
+          <div className='flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5'>
+            <div className='flex items-center gap-2 text-fg'>
+              <Lock size={13} className='shrink-0 text-brand' aria-hidden='true' />
+              <span className='shrink-0 font-semibold text-brand'>사이트 공개</span>
+              <span className='text-fg-muted' aria-hidden='true'>
+                ·
+              </span>
+              <span id={reasonId}>{publishBlocked}</span>
+            </div>
+            {tab !== 'form' && (
+              <Button
+                size='sm'
+                variant='tertiary'
+                trailingIcon={<ArrowRight size={13} />}
+                onClick={() => requestTab('form')}
+                className='!h-7 shrink-0 !bg-brand/10 !px-2.5 !text-brand hover:!bg-brand/15'
+              >
+                신청 폼 작성하기
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
       <Modal
         open={publishConfirm !== null}
         onClose={() => {
@@ -700,7 +725,7 @@ export function StudyConsole({
       <div className='mt-5'>
         {tab === 'crew' && (
           <CrewTab
-            crew={crew}
+            crew={roster}
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
@@ -878,7 +903,7 @@ export function StudyConsole({
             })()
           ))}
         {tab === 'retro' && (
-          // 사용자 사이트 회고 탭과 같은 화면 — 캡틴으로 열람만 한다(작성 버튼 없음 · 작성 현황 · 「n명 중 m명 작성」). 작성은 사용자 사이트에서.
+          // 사용자 사이트 회고 탭과 같은 화면 — 캡틴으로 열람만 한다(작성 버튼 없음 · 작성 현황 m/n). 작성은 사용자 사이트에서.
           // TODO(api): 회고는 반의 회차에 붙는다 — 서버는 groupId 로 그 반 회차 · 참여자를 준다. 프로토는 스터디 회차에 그 반 크루만 걸러 본다
           <div>
             {/* 반 칩 — 일정 · 출석 탭과 같은 줄 · 같은 값. 반이 하나면 그리지 않는다 */}

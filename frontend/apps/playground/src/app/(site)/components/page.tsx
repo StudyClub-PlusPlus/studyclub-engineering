@@ -729,7 +729,7 @@ export default function ComponentsCatalog() {
 
         <Case
           title='StudyCard · StudyThumb'
-          note='스터디 목록 카드. 이미지가 없으면 StudyThumb 가 카테고리 그라디언트를 그린다.'
+          note='스터디 목록 카드. 제목 모바일 1줄 · PC 2줄, 썸네일은 64px 정사각형(사진은 가운데를 잘라 채움). StudyThumb 는 이미지가 없으면 카테고리 그라디언트를 그린다.'
         >
           <div className='grid gap-4 sm:grid-cols-2'>
             <StudyCard
@@ -747,6 +747,21 @@ export default function ComponentsCatalog() {
             <div className='overflow-hidden rounded-card border border-[var(--color-border)]'>
               <StudyThumb category='AI · ML' />
             </div>
+            <StudyCard
+              href='#'
+              category='AI · ML'
+              badge={{ label: '모집중 D-3', dotClassName: 'bg-recruiting-dot' }}
+              title='타입스크립트로 배우는 Next.js 완전 정복 기초부터 최신'
+              summary='제목은 30자까지, 카드에서는 PC 2줄(모바일 1줄)까지 보이고 넘치면 말줄임이며, 마우스를 올리면 전체가 보입니다.'
+            />
+            <StudyCard
+              href='#'
+              category='커리어'
+              badge={{ label: '진행중', dotClassName: 'bg-inprogress-dot' }}
+              title='가로 사진도 정사각형으로'
+              summary='올린 사진은 가운데를 64px 정사각형으로 잘라 채웁니다.'
+              image="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><rect width='640' height='360' fill='%23fcd34d'/><circle cx='320' cy='180' r='110' fill='%23f97316'/></svg>"
+            />
           </div>
         </Case>
 
@@ -898,7 +913,7 @@ export default function ComponentsCatalog() {
 
         <Case
           title='TableCard'
-          note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다.'
+          note='콘솔 표의 겉 상자. 가로로 넘치면 가려진 쪽 가장자리에 그늘, fitScreen 이면 높이를 화면에 맞추고 칸 제목 줄을 붙인다. stickyFirstColumn 이면 가로로 밀어도 첫 칸이 왼쪽에 남는다.'
         >
           <div className='grid gap-4'>
             <div className='max-w-sm'>
@@ -919,6 +934,26 @@ export default function ComponentsCatalog() {
                     <td>네비게이터</td>
                     <td>한국 · 서울</td>
                     <td>제이미/BE/서울</td>
+                  </tr>
+                </tbody>
+              </TableCard>
+            </div>
+            <div className='max-w-sm'>
+              <TableCard stickyFirstColumn tableClassName='min-w-[36rem]'>
+                <thead>
+                  <tr>
+                    <th>디스코드 별명</th>
+                    <th>이메일</th>
+                    <th>시간대</th>
+                    <th>지원 사유</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className='font-semibold'>제이미/BE/서울</td>
+                    <td>jamie@example.com</td>
+                    <td>한국 · 서울</td>
+                    <td>논문을 같이 읽고 싶습니다.</td>
                   </tr>
                 </tbody>
               </TableCard>

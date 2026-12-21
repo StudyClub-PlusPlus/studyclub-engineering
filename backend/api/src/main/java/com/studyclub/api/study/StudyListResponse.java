@@ -20,6 +20,7 @@ public record StudyListResponse(
 
     public record StudySummary(
             Long studyId,
+            Long programId,
             String title,
             String oneLineSummary,
             StudyCategory category,
@@ -61,6 +62,7 @@ public record StudyListResponse(
                 Instant kickoffAt) {
             return new StudySummary(
                     study.getId(),
+                    study.getProgramId(),
                     study.getTitle(),
                     study.getOneLineSummary(),
                     study.getCategory(),

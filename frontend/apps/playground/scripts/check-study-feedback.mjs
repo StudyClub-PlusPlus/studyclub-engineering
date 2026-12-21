@@ -29,7 +29,7 @@ test('스터디 화면마다 같은 문의창이 열리고 의견을 보내면 �
     if (route === write) await retroAnswer.fill(draft);
     if (route === 'my/joined' || route === 'my/saved') {
       const saved = route === 'my/saved';
-      const heading = page.getByRole('heading', { name: saved ? '찜한 스터디' : '내 스터디룸', exact: true });
+      const heading = page.getByRole('heading', { name: saved ? '찜한 스터디' : '내 스터디', exact: true });
       await heading.waitFor();
       for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 800 });
@@ -37,7 +37,7 @@ test('스터디 화면마다 같은 문의창이 열리고 의견을 보내면 �
         const buttonBox = await action.boundingBox();
         assert.ok(titleBox && buttonBox);
         if (saved) {
-          const roomBox = await page.getByRole('button', { name: '내 스터디룸', exact: true }).boundingBox();
+          const roomBox = await page.getByRole('button', { name: '내 스터디', exact: true }).boundingBox();
           assert.ok(roomBox);
           assert.ok(roomBox.x >= titleBox.x + titleBox.width);
           assert.ok(buttonBox.x >= roomBox.x + roomBox.width);

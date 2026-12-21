@@ -19,9 +19,10 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const stored = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+const markAll = page.getByRole('button', { name: '모두 읽음', exact: true });
 async function ready() {
   await page.getByRole('heading', { name: '내 알림함', exact: true }).waitFor();
-  await page.getByRole('button', { name: '모두 읽음', exact: true }).waitFor();
+  await markAll.waitFor();
 }
 async function shot(name) {
   assert.ok(manifest.shots.some((item) => item.name === name), `캡처 목록에 ${name} 포함`);
@@ -41,38 +42,87 @@ try {
   await page.goto(inbox, { waitUntil: 'networkidle' });
   await ready();
   const initial = await stored();
-  assert.equal(initial.length, 35);
+  assert.equal(initial.length, 39);
   const filters = page.getByRole('combobox', { name: '알림 종류' });
+  const management = filters.locator('option[value="management"]');
   assert.deepEqual(await filters.locator('option').allTextContents(), ['전체 종류', '스터디', '행사', '문의', '계정']);
   assert.equal(await page.locator('#mark-all-help').count(), 0, '대상 안내 문장 없음');
   await shot('inbox');
-  async function setRole(role) {
-    await page.evaluate((role) => {
-      localStorage.setItem('sc_user', JSON.stringify({ ...JSON.parse(localStorage.getItem('sc_user')), role }));
+  async function setSession(patch) {
+    await page.evaluate((patch) => {
+      localStorage.setItem('sc_user', JSON.stringify({ ...JSON.parse(localStorage.getItem('sc_user')), ...patch }));
       window.dispatchEvent(new Event('sc-session-change'));
-    }, role);
+    }, patch);
   }
-  await setRole('ADMIN');
-  await filters.locator('option[value="management"]').waitFor({ state: 'attached' });
+  await setSession({ role: 'ADMIN' });
+  await management.waitFor({ state: 'attached' });
   assert.deepEqual(await filters.locator('option').allTextContents(), ['전체 종류', '스터디', '행사', '문의', '계정', '스터디 운영']);
   await filters.selectOption('management');
   await page.getByRole('link').filter({ hasText: '담당 스터디에 새 신청이 도착했어요.' }).waitFor();
   await shot('captain-filter');
-  await setRole('MEMBER');
-  await filters.locator('option[value="management"]').waitFor({ state: 'detached' });
+  await setSession({ role: 'MEMBER' });
+  await management.waitFor({ state: 'detached' });
   assert.equal(await filters.inputValue(), 'all', '캡틴 권한 해제 시 전체 종류로 복귀');
   assert.equal(await page.getByRole('link').filter({ hasText: '담당 스터디에 새 신청이 도착했어요.' }).count(), 0);
   assert.deepEqual(await stored(), initial, '권한 변경 시 저장 이력 유지');
+
+  // 다른 탭의 변경 이벤트보다 저장 직전 검사가 먼저 실행되는 순서를 재현한다.
+  async function changeSessionDuringSave(patch) {
+    await markAll.evaluate((button, patch) => {
+      button.click();
+      localStorage.setItem('sc_user', JSON.stringify({ ...JSON.parse(localStorage.getItem('sc_user')), ...patch }));
+    }, patch);
+  }
+  const unreadManagement = initial.map((row) => row.kind === 'management' ? { ...row, readAt: null } : row);
+  await setRows(unreadManagement);
+  await setSession({ role: 'ADMIN' });
+  await management.waitFor({ state: 'attached' });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForFunction(() => window.scrollY > 0 && document.querySelectorAll('[data-anno="inbox:4"] [data-notification-id]').length === 39);
+  await changeSessionDuringSave({ role: 'MEMBER' });
+  await management.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => window.scrollY === 0 && document.querySelectorAll('[data-anno="inbox:4"] [data-notification-id]').length === 20);
+  assert.deepEqual(await stored(), unreadManagement, '저장 직전 권한 해제 시 기존 요청 취소');
+  await markAll.click();
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).filter((row) => row.kind !== 'management').every((row) => row.readAt), key);
+  assert.equal((await stored()).find((row) => row.kind === 'management').readAt, null, '일반 회원으로 다시 누르면 운영 알림은 읽지 않음');
+
+  await setRows(initial);
+  await changeSessionDuringSave({ id: -1002 });
+  await page.getByText('0개의 알림', { exact: true }).waitFor();
+  assert.deepEqual(await stored(), initial, '저장 직전 계정 전환 시 이전 계정의 읽음 상태 보존');
+  await setSession({ id: -1001 });
+  await page.getByText('38개의 알림', { exact: true }).waitFor();
   await filters.selectOption('study');
   const studyCount = initial.filter((row) => ['notice', 'participation', 'schedule'].includes(row.kind)).length;
   assert.ok((await page.locator('[aria-live="polite"]').allTextContents()).some((text) => text.includes(`${studyCount}개의 알림`)));
   await shot('study-filter');
+  for (const id of ['kickoff-added', 'kickoff-rescheduled', 'kickoff-attendance', 'club-completed']) {
+    await page.locator(`[data-notification-id="notification-scenario-${id}"]`).waitFor();
+  }
+  await page.getByRole('link', { name: /WeeklyX 2026년 8월 기수를 완주했어요. 내 스터디에서 참여 기록을 확인해 주세요\./ }).waitFor();
+  async function tryOffline() {
+    const before = await stored();
+    await context.setOffline(true);
+    try {
+      await page.waitForFunction(() => !navigator.onLine);
+      await markAll.click();
+      await page.getByRole('alert').filter({ hasText: '인터넷 연결을 확인한 후 다시 시도해 주세요.' }).waitFor();
+      assert.deepEqual(await stored(), before, '오프라인이면 읽음 상태 그대로');
+    } finally {
+      await context.setOffline(false);
+    }
+    await page.waitForFunction(() => navigator.onLine);
+    assert.deepEqual(await stored(), before, '재연결해도 모두 읽음을 자동 실행하지 않는다');
+  }
+  await tryOffline();
+  await shot('offline');
 
   await page.evaluate(() => {
     window.originalSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function(k, value) { if (k.startsWith('sc_notifications_')) throw new Error('테스트 저장 실패'); return window.originalSetItem.call(this, k, value); };
   });
-  await page.getByRole('button', { name: '모두 읽음', exact: true }).click();
+  await markAll.click();
   await page.getByRole('alert').filter({ hasText: '읽음 상태를 저장하지 못했어요' }).waitFor();
   assert.deepEqual(await stored(), initial, '저장 실패 시 읽음 상태 유지');
   await shot('bulk-error');
@@ -83,16 +133,17 @@ try {
     localStorage.setItem(k, JSON.stringify(rows));
     window.dispatchEvent(new StorageEvent('storage', { key: k }));
   }, { k: key });
-  await page.getByRole('button', { name: '모두 읽음', exact: true }).click();
+  await tryOffline();
+  await markAll.click();
   await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).filter((row) => !row.readAt).length === 1, key);
-  assert.equal((await stored()).find((row) => row.id === 'ui-test-new-arrival').readAt, null, '실패 후 재시도에 새 알림 제외');
+  assert.equal((await stored()).find((row) => row.id === 'ui-test-new-arrival').readAt, null, '저장 실패 후 오프라인 재시도를 거쳐도 새 알림 제외');
   assert.ok((await stored()).filter((row) => row.id !== 'ui-test-new-arrival').every((row) => row.readAt), '스터디 필터에서도 모든 종류를 읽음 처리');
-  await page.getByRole('button', { name: '모두 읽음', exact: true }).click();
+  await markAll.click();
   await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).every((row) => row.readAt), key);
-  assert.equal(await page.getByRole('button', { name: '모두 읽음', exact: true }).isDisabled(), true);
+  assert.equal(await markAll.isDisabled(), true);
   await filters.selectOption('all');
   await shot('all-read');
-  assert.equal((await stored()).length, 36, '모두 읽음은 삭제하지 않음');
+  assert.equal((await stored()).length, 40, '모두 읽음은 삭제하지 않음');
   await page.reload({ waitUntil: 'networkidle' });
   await ready();
   assert.ok((await stored()).every((row) => row.readAt), '새로고침 후 모두 읽음 유지');
@@ -136,7 +187,7 @@ try {
   const after = (await stored()).find((row) => row.id === 'notification-example-18');
   assert.equal(after.createdAt, before.createdAt);
   assert.equal(after.readAt, before.readAt);
-  assert.equal((await stored()).length, 35);
+  assert.equal((await stored()).length, 39);
   await page.getByRole('button').filter({ hasText: '행사가 취소되었어요. 취소 안내를 확인해 주세요.' }).click();
   await page.getByRole('dialog').waitFor();
   await page.frameLocator('iframe[title="안내 메일 본문"]').getByText(/우천 예보로 행사를 취소/).waitFor();
@@ -174,15 +225,15 @@ try {
   const expired = { ...initial[0], id: 'ui-test-expired', createdAt: new Date(now - 90 * 86400000).toISOString(), readAt: null };
   await setRows([...initial, expired]);
   assert.ok((await stored()).some((row) => row.id === expired.id), '90일 경과 데이터는 저장 유지');
-  assert.ok((await page.locator('[aria-live="polite"]').allTextContents()).some((text) => text.includes('34개의 알림')), '90일 경과·운영 알림은 일반 회원 목록 개수에서 제외');
-  await page.getByRole('button', { name: '모두 읽음', exact: true }).click();
+  assert.ok((await page.locator('[aria-live="polite"]').allTextContents()).some((text) => text.includes('38개의 알림')), '90일 경과·운영 알림은 일반 회원 목록 개수에서 제외');
+  await markAll.click();
   await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).filter((row) => !row.readAt).length === 1, key);
   assert.equal((await stored()).find((row) => row.id === expired.id).readAt, null);
-  assert.equal(await page.getByRole('button', { name: '모두 읽음', exact: true }).isDisabled(), true, '만료 미읽음은 버튼·배지에서 제외');
+  assert.equal(await markAll.isDisabled(), true, '만료 미읽음은 버튼·배지에서 제외');
 
   await setRows(initial);
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok(await page.getByRole('button', { name: '모두 읽음', exact: true }).isVisible());
+  assert.ok(await markAll.isVisible());
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, '모바일 가로 넘침 없음');
   await shot('mobile');
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -211,6 +262,10 @@ try {
   await page.waitForFunction(() => window.scrollY === 0 && document.querySelectorAll('[data-anno="inbox:4"] [data-notification-id]').length === 20);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForFunction(() => document.querySelectorAll('[data-anno="inbox:4"] [data-notification-id]').length === 40);
+  await filters.selectOption('all');
+  assert.equal(await rendered.count(), 60, '전체 필터로 복귀하면 이전 범위 재사용');
+  await filters.selectOption('event');
+  assert.equal(await rendered.count(), 40, '행사 필터도 따로 기억');
   await page.locator('[data-notification-id="ui-pagination-30"] a').click();
   await page.getByRole('heading', { name: '주말 공원 산책', exact: true }).waitFor();
   const savedView = await page.evaluate(() => JSON.parse(sessionStorage.getItem('sc_notification_inbox_v1_-1001_ko')));
@@ -223,7 +278,7 @@ try {
   assert.equal(await filters.inputValue(), 'event', '돌아와도 종류 필터 유지');
   assert.equal(await rendered.count(), 40, '돌아와도 불러온 개수 유지');
   await page.getByRole('tab', { name: /^안 읽음/ }).click();
-  assert.equal(await rendered.count(), 20, '읽음 필터 변경도 첫 20개로 복귀');
+  assert.equal(await rendered.count(), 20, '처음 보는 읽음 필터 조합은 20개부터 시작');
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   await setRows(initial);
   assert.deepEqual(errors, [], '화면 실행 오류 없음');
@@ -232,5 +287,5 @@ try {
     await mkdir(output, { recursive: true });
     await writeFile(path.join(output, 'notification-current-cases.json'), JSON.stringify({ rows: initial }, null, 2));
   }
-  console.log('✓ 화면: 캡틴 전용 운영·권한 해제·스터디 통합·모두 읽음·실패 재시도·새 알림 제외·취소메일 전후·90일·모바일·조회 불가');
+  console.log('✓ 화면: 캡틴 전용 운영·권한 해제·계정 전환·스터디 통합·모두 읽음·오프라인 재시도·새 알림 제외·취소메일 전후·90일·모바일·조회 불가');
 } finally { await browser.close(); }

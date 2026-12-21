@@ -111,11 +111,6 @@ function GroupRetros({ studyId, groupId }: { studyId: number; groupId: number })
           ))}
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          {progress && (
-            <span className='tnum type-body-sm text-fg-secondary'>
-              {progress.targets}명 중 <b className='text-fg'>{progress.written}명</b> 작성
-            </span>
-          )}
           <span className='tnum type-body-sm text-fg-muted'>{deadlineText(current, zone)}</span>
         </div>
       </div>
@@ -201,7 +196,7 @@ function WritingStatusPanel({ status }: { status: WritingStatus }) {
       className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
       aria-label='작성 현황'
     >
-      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 머리의 m/n 으로 보이니, 누가 썼는지는 열어서 본다 */}
       <summary
         tabIndex={0}
         className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'

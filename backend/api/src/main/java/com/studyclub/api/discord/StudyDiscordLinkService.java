@@ -61,7 +61,7 @@ public class StudyDiscordLinkService {
 
     /**
      * 스터디 등록이 커밋된 뒤 부른다. 어떻게 실패해도 던지지 않는다 — 스터디는 이미 만들어졌고, 연결 없는 스터디는 정상 상태다. 봇이 설정되지 않은
-     * 환경(로컬·테스트)과, 기존 클럽에 붙인 새 기수처럼 프로그램이 이미 연결된 경우에는 부르지도 않는다.
+     * 환경(로컬·테스트)에서는 부르지도 않는다.
      */
     public void linkAfterCreate(Long accountId, Long studyId) {
         if (!discordBotClient.isConfigured()) {

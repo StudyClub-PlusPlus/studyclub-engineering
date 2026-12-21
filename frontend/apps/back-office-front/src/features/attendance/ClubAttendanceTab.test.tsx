@@ -194,6 +194,8 @@ describe('출석 탭(클럽 기수)', () => {
     expect(within(row).getByText('75%')).toBeInTheDocument();
     expect(within(row).getByText('출석 1.5일')).toBeInTheDocument();
     expect(screen.getByText('2026년 12월')).toBeInTheDocument();
+    // 전체 수는 제목 옆 「전체 N」 하나 — 작업 바는 고른 수만 (회차 출석부와 같다, POL-0008)
+    expect(screen.getByRole('region', { name: '표 작업' })).toHaveTextContent(/^0명 선택/);
     const names = [...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('[title]')?.getAttribute('title'));
     expect(names.filter(Boolean)).toEqual(['새벽세시', '모닝커피', '꾸준함']);
     // 참여 중단 뒤 칸은 누를 수 없다(오늘 뒤 칸은 휴가만 — 아래)

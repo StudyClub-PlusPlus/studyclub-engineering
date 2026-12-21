@@ -174,7 +174,7 @@ describe('스터디 상세 회고 탭', () => {
     expect(paths).toContain('/api/me/studies/107/retros/status?studyGroupId=1');
   });
 
-  it('작성 현황 · 「n명 중 m명 작성」 · 마감 시각을 보이고, 작성 단추는 없다', async () => {
+  it('작성 현황 · 마감 시각을 보이고, 작성 단추는 없다', async () => {
     mount();
     // 작성 현황은 서랍 — 처음엔 닫혀 있고, 머리를 누르면 열린다
     const status = await screen.findByRole('group', { name: '작성 현황' });
@@ -187,7 +187,6 @@ describe('스터디 상세 회고 탭', () => {
       '하늘작성',
       '지우미작성',
     ]);
-    expect(screen.getByText(/3명 중/)).toHaveTextContent('3명 중 2명 작성');
     expect(screen.getByText('01.22 20:00 KST까지')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /회고 작성|내 회고 수정/ })).not.toBeInTheDocument();
   });
@@ -221,7 +220,7 @@ describe('스터디 상세 회고 탭', () => {
     expect(onGroup).toHaveBeenCalledWith('2');
     rerender('2');
     expect(await screen.findByText('아직 이 회차에 남긴 회고가 없습니다.')).toBeInTheDocument();
-    expect(screen.getByText(/2명 중/)).toHaveTextContent('2명 중 0명 작성');
+    expect(within(screen.getByRole('group', { name: '작성 현황' })).getByText('0/2')).toBeInTheDocument();
     expect(paths).toContain('/api/me/studies/107/retros/status?studyGroupId=2');
   });
 

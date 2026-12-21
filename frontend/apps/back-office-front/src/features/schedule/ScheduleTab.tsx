@@ -52,7 +52,7 @@ export function ScheduleTab({
   onDirtyChange: (dirty: boolean) => void;
   /** 저장하지 않은 고침이 있으면 먼저 묻고, 나가기로 하면 `go` 를 부른다. */
   guard: (go: () => void) => void;
-  /** 출석 탭의 「회차 추가하러 가기」로 왔다 — 회차 추가 창(스터디 시간이 없으면 스터디 시간 창)을 바로 연다. */
+  /** 출석 탭의 「회차 추가」(스터디 시간이 없으면 「스터디 시간 정하기」)로 왔다 — 그 창을 바로 연다. */
   startAdding?: boolean;
   onStartedAdding?: () => void;
 }) {

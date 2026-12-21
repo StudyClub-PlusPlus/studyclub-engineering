@@ -22,7 +22,7 @@ function club(marks: Record<number, 'present' | 'late' | 'absent' | 'excused'>, 
   } as unknown as JoinedStudy;
 }
 
-describe('내 스터디룸 클럽 카드', () => {
+describe('내 스터디 클럽 카드', () => {
   it('기간은 그 달 1일 ~ 말일', () => {
     expect(cohortSpan(club({}))).toBe('2026-12-01 ~ 2026-12-31');
   });

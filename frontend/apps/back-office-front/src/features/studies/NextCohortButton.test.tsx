@@ -44,7 +44,11 @@ const roster = {
   recruitmentCapacity: 20,
   ownerCaptain: null,
   groups: [],
-  participants: [participant(1, '바다', 'ACTIVE'), participant(2, '노을', 'COMPLETED'), participant(3, '구름', 'WITHDRAWN')],
+  participants: [
+    participant(1, '바다', 'ACTIVE'),
+    participant(2, '노을', 'COMPLETED'),
+    participant(3, '구름', 'WITHDRAWN'),
+  ],
 };
 
 function renderButton(detail: ApiStudyDetail, onGoAttendance = vi.fn()) {
@@ -156,6 +160,22 @@ describe('클럽 「다음 달 기수 만들기」 (ST-021)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('다음 달 기수가 이미 있습니다.');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('복사 항목은 「?」를 눌러야 펼쳐진다', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(roster));
+    const user = userEvent.setup();
+    renderButton(cohort());
+    await user.click(screen.getByRole('button', { name: '다음 달 기수 만들기' }));
+    expect(screen.queryByText(/한 줄 소개 · 상세 설명/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '복사 항목 설명' }));
+
+    const help = screen.getByRole('dialog', { name: '복사 항목 설명' });
+    expect(help).toHaveTextContent(
+      '한 줄 소개 · 상세 설명 · 카테고리 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 가져옵니다.',
+    );
+    expect(help).toHaveTextContent('썸네일 · 진행 일정 · 모집 시간대는 가져오지 않습니다.');
   });
 
   it('「출석 탭으로」는 창을 닫고 출석 탭으로 간다', async () => {

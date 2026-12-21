@@ -50,7 +50,7 @@ export const MESSAGES: Dict = {
     ko: '미국·캐나다·한국의 개발자 2,800여 명이 함께하는 글로벌 커뮤니티. 이력서·인터뷰·시스템 디자인부터 AI까지, 현직자와 함께 준비합니다.',
     en: 'A global community of 2,800+ engineers across the US, Canada, and Korea. From resumes and interviews to system design and AI, prepared together with working engineers.',
   },
-  'hero.cta': { ko: '지금 합류하기', en: 'Join now' },
+  'hero.cta': { ko: '디스코드 합류', en: 'Join Discord' },
   'hero.cta_studies': { ko: '스터디 둘러보기', en: 'Browse studies' },
 
   'studies.title': { ko: '스터디', en: 'Studies' },
