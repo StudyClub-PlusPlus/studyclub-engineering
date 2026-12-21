@@ -23,10 +23,10 @@ import {
   FormMode,
   KIND_LABEL,
   SUMMARY_RECOMMENDED,
+  TITLE_MAX_LENGTH,
   StudyFormErrors,
   StudyFormValues,
   StudyKind,
-  TITLE_RECOMMENDED,
   endAtMin,
   studyFormSchemaFor,
 } from '@/features/studies/form-schema';
@@ -312,7 +312,7 @@ export function StudyForm({
         value={value.title}
         onChange={(ev) => set('title', ev.target.value)}
         error={errors.title}
-        labelHint={<CharCount len={value.title.trim().length} max={TITLE_RECOMMENDED} />}
+        labelHint={<CharCount len={value.title.trim().length} max={TITLE_MAX_LENGTH} />}
       />
 
       <RecruitmentTimeZoneField

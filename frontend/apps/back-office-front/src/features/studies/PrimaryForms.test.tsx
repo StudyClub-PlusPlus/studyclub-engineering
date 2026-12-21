@@ -51,18 +51,18 @@ it.each(['create', 'edit'] as const)('%s blocks overlong values on submission wh
   const initial = mode === 'edit' ? { ...valid, programMode: 'existing' as const } : valid;
   const { result } = renderHook(() => useStudyForm(initial));
   const submit = vi.fn();
-  const draft = { ...initial, title: '가'.repeat(61), summary: '나'.repeat(256), discordUrl: 'https://example.com/' + 'a'.repeat(2048), driveUrl: 'https://example.com/' + 'b'.repeat(2048) };
+  const draft = { ...initial, title: '가'.repeat(31), summary: '나'.repeat(256), discordUrl: 'https://example.com/' + 'a'.repeat(2048), driveUrl: 'https://example.com/' + 'b'.repeat(2048) };
   act(() => result.current.change(draft));
   await act(async () => { await result.current.handleSubmit(submit)(); });
   expect(submit).not.toHaveBeenCalled();
-  expect(result.current.errors).toMatchObject({ title: '60자 이내로 입력하세요.', summary: '255자 이내로 입력하세요.', discordUrl: '2048자 이내로 입력하세요.', driveUrl: '2048자 이내로 입력하세요.' });
+  expect(result.current.errors).toMatchObject({ title: '30자 이내로 입력하세요.', summary: '255자 이내로 입력하세요.', discordUrl: '2048자 이내로 입력하세요.', driveUrl: '2048자 이내로 입력하세요.' });
   expect(result.current.value).toEqual(draft);
 });
 
 it.each(['title', 'summary', 'discordUrl', 'driveUrl'] as const)('blocks %s independently of other valid fields', async (field) => {
   const { result } = renderHook(() => useStudyForm(valid));
   const submit = vi.fn();
-  const invalid = field === 'title' ? '가'.repeat(61) : field === 'summary' ? '나'.repeat(256) : 'https://example.com/' + 'a'.repeat(2048);
+  const invalid = field === 'title' ? '가'.repeat(31) : field === 'summary' ? '나'.repeat(256) : 'https://example.com/' + 'a'.repeat(2048);
   act(() => result.current.change({ ...valid, [field]: invalid }));
   await act(async () => { await result.current.handleSubmit(submit)(); });
   expect(submit).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ it.each(['title', 'summary', 'discordUrl', 'driveUrl'] as const)('blocks %s inde
 
 it('accepts exactly the server limits for trimmed submission values', async () => {
   const url = 'https://example.com/' + 'a'.repeat(2048 - 'https://example.com/'.length);
-  const draft = { ...valid, title: '가'.repeat(60), summary: '나'.repeat(255), discordUrl: url, driveUrl: url };
+  const draft = { ...valid, title: '가'.repeat(30), summary: '나'.repeat(255), discordUrl: url, driveUrl: url };
   const { result } = renderHook(() => useStudyForm(draft));
   const submit = vi.fn();
   await act(async () => { await result.current.handleSubmit(submit)(); });

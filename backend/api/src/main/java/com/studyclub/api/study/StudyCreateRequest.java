@@ -34,7 +34,7 @@ import java.time.Instant;
 public record StudyCreateRequest(
         Long studyProgramId,
         StudyKind studyKind,
-        @NotBlank @Size(max = 60) String title,
+        @NotBlank @Size(max = 30) String title,
         @NotBlank @Size(max = 255) String oneLineSummary,
         String description,
         @NotNull StudyCategory category,
@@ -55,7 +55,7 @@ public record StudyCreateRequest(
     public StudyCreateRequest(
             Long studyProgramId,
             StudyKind studyKind,
-            @NotBlank @Size(max = 60) String title,
+            @NotBlank @Size(max = 30) String title,
             @NotBlank @Size(max = 255) String oneLineSummary,
             String description,
             @NotNull StudyCategory category,
