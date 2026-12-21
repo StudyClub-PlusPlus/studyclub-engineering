@@ -27,6 +27,19 @@
       "click": [
         "스터디 복제"
       ]
+    },
+    {
+      "story": "captain-reuse-ended-study",
+      "name": "reuse-search",
+      "title": "등록 창: 종료 스터디 검색 결과",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "fill": {
+        "종료 스터디 재활용": "독일어"
+      },
+      "clickAfter": [
+        "스터디 종류 설명"
+      ]
     }
   ]
 }

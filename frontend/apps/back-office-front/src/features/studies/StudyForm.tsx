@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -125,8 +125,12 @@ function ProgramField({
           <span className='ml-0.5 text-error-600'>*</span>
         </span>
         <HelpPopover label='스터디 종류 설명' className='-my-0.5'>
-          <span className='block'>스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.</span>
-          <span className='mt-1 block'>클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.</span>
+          <span className='block'>
+            스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.
+          </span>
+          <span className='mt-1 block'>
+            클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.
+          </span>
           <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
         </HelpPopover>
       </span>
@@ -287,6 +291,7 @@ export function StudyForm({
   onUploadingChange,
   mode = 'create',
   endAtLocked = false,
+  afterKind,
 }: {
   value: StudyFormValues;
   errors: StudyFormErrors;
@@ -296,6 +301,8 @@ export function StudyForm({
   mode?: FormMode;
   /** 끝난 스터디 — 서버 판정 `canChangeEndAt` 이 false 면 종료일 칸을 잠근다. */
   endAtLocked?: boolean;
+  /** 종류 바로 아래에 둘 칸 — 등록 창의 「종료 스터디 재활용」처럼 종류에 따라 생기는 칸. */
+  afterKind?: ReactNode;
 }) {
   const set = <K extends keyof StudyFormValues>(key: K, v: StudyFormValues[K]) => onChange({ ...value, [key]: v });
 
@@ -303,6 +310,7 @@ export function StudyForm({
     <div className='flex flex-col gap-3'>
       {/* 종류부터 정한다 — 스터디면 아래에 킥오프 칸이 생긴다 */}
       <ProgramField mode={mode} value={value} onChange={onChange} />
+      {afterKind}
 
       <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
 
