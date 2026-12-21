@@ -67,7 +67,7 @@ function state(id: string, scenario: string, pageId: string, url: string, text: 
 const tabUrl = `/studies/${study.id}?tab=retro`;
 
 export const prdRetroStates: ScreenStateDef[] = [
-  state('study-detail--retro', 'BO-ST-040-S01', 'study-detail', tabUrl, '4명 중 2명 작성', retroTabApi()),
+  state('study-detail--retro', 'BO-ST-040-S01', 'study-detail', tabUrl, '작성 현황', retroTabApi()),
   state('study-detail--retro-no-ended', 'BO-ST-040-S01', 'study-detail', tabUrl, '이 반은 아직 끝난 미팅이 없습니다.',
     retroTabApi([{ path: statusPath, query: { studyGroupId: '1' }, json: { meetings: [status.meetings[0], status.meetings[3]] } }])),
   state('study-detail--retro-empty', 'BO-ST-040-S01', 'study-detail', tabUrl, '아직 이 회차에 남긴 회고가 없습니다.',

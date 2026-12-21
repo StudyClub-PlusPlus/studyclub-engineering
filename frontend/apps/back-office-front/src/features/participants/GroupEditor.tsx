@@ -44,7 +44,7 @@ export function GroupEditor({
               (mutation.error
                 ? mutation.error instanceof ApiError
                   ? mutation.error.message
-                  : '반을 저장하지 못했습니다. 다시 시도해 주세요.'
+                  : '반을 저장하지 못했습니다. 다시 시도하세요.'
                 : undefined)
             }
           />

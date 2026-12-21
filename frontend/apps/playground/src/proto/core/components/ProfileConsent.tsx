@@ -388,7 +388,7 @@ function DiscordTransferBody() {
   );
 }
 
-/** 보충 입력 전 읽기 전용으로 열린 내 스터디룸·일정 화면 상단의 짧은 안내 줄. */
+/** 보충 입력 전 읽기 전용으로 열린 내 스터디·일정 화면 상단의 짧은 안내 줄. */
 export function ProfileBackfillBanner({ locale, next }: { locale: Locale; next: string }) {
   const ko = locale === 'ko';
   return (

@@ -5,7 +5,6 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
-import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
 import { ProfileBackfillBanner } from '@core/components/ProfileConsent';
 import { StudyBoard } from '@core/components/StudyBoard';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
@@ -122,7 +121,22 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   if (!ready || needsClubProfile) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
   if (!study || !access || (scheduleOnly && ((!getApplication(study.id) && access.role !== 'captain') || endKindOf(study) === 'withdrawn'))) {
-    return <NotificationUnavailable kind='study' locale={locale} />;
+    // TODO(api): 403 · 404 만 이 안내다. 네트워크 · 서버 오류는 「일정을 불러오지 못했습니다.」 + 「다시 시도」
+    return (
+      <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
+        <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
+        <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <Link
+            href={`/proto/core/${locale}/my/joined`}
+            className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
+          >
+            내 스터디로
+          </Link>
+          <StudyFeedbackButton key={pathname} locale={locale} />
+        </div>
+      </div>
+    );
   }
 
   // 일정 · 출석만 반을 고른다. 클럽은 반이 없다
@@ -164,7 +178,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           href={`/proto/core/${locale}/my/joined`}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary hover:text-fg'
         >
-          <ArrowLeft size={15} /> 내 스터디룸
+          <ArrowLeft size={15} /> 내 스터디
         </Link>
 
         <header data-anno='manage:1' className='mt-3 flex items-center justify-between gap-3'>
@@ -193,17 +207,20 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           </nav>
         )}
 
-        <div className='mt-5'>
-          <StudyBoard
-            key={group.id}
-            study={study}
-            group={group}
-            role={role}
-            canEdit={canEdit}
-            onDirtyChange={setRulesDirty}
-            otherGroup={otherGroup}
-          />
-        </div>
+        {/* 회고 작성 페이지는 스터디 정보 카드를 접어 작성 칸을 첫 화면에 보인다 — 다른 탭에서는 그대로 편다 */}
+        {!pathname.endsWith('/retro/write') && (
+          <div className='mt-5'>
+            <StudyBoard
+              key={group.id}
+              study={study}
+              group={group}
+              role={role}
+              canEdit={canEdit}
+              onDirtyChange={setRulesDirty}
+              otherGroup={otherGroup}
+            />
+          </div>
+        )}
 
         <nav data-anno='manage:2' className='mt-6 flex gap-1 border-b border-border'>
           {/* 일정 표에서 회고 열을 뺐다 — 내가 쓸 수 있는 회고가 남았으면 회고 탭 옆 점으로 알린다 */}

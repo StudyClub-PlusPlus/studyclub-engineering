@@ -11,16 +11,8 @@ export type StudyKind = 'STUDY' | 'CLUB';
 
 export const KIND_LABEL: Record<StudyKind, string> = { STUDY: '스터디', CLUB: '클럽' };
 
-/**
- * 카드 제목 권장 길이 = **말줄임이 나지 않는 최대 글자수**.
- *
- * 근거: 카드 제목 영역 315px · 24px extrabold · 2줄 clamp 조건에서
- * 무작위 한글 제목 5,000건을 렌더해 측정 → 25자부터 3줄로 넘어가 말줄임 발생,
- * 24자까지는 초과 0건. 어절이 길수록(띄어쓰기가 적을수록) 먼저 넘친다.
- */
-export const TITLE_RECOMMENDED = 24;
-/** Backend request limits; recommendation lengths above are visual guidance. */
-export const TITLE_MAX_LENGTH = 60;
+/** 서버 요청 한도. 제목은 카드 제목(PC 2줄)에 맞춰 30자까지다. */
+export const TITLE_MAX_LENGTH = 30;
 export const SUMMARY_MAX_LENGTH = 255;
 export const URL_MAX_LENGTH = 2048;
 
@@ -271,9 +263,9 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
     if (!f.category) e.category = '카테고리를 선택하세요.';
     if (f.recruitmentTimeZones.mode === 'selected' && !f.recruitmentTimeZones.zones.length)
       e.recruitmentTimeZones = '지역을 하나 이상 선택해 주세요.';
-    const kickoffRequired = f.programMode === 'new' && f.kind === 'STUDY';
-    if (!f.kickoffAt && (kickoffRequired || f.kickoffTime)) e.kickoffAt = '킥오프 일자를 입력하세요.';
-    else if (!f.kickoffTime && (kickoffRequired || f.kickoffAt)) e.kickoffTime = '킥오프 시각을 입력하세요.';
+    // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
+    if (!f.kickoffAt && f.kickoffTime) e.kickoffAt = '킥오프 일자를 입력하세요.';
+    else if (!f.kickoffTime && f.kickoffAt) e.kickoffTime = '킥오프 시각을 입력하세요.';
     const kickoffChanged = f.kickoffAt !== initial.kickoffAt;
     if (f.kind === 'STUDY' && f.startAt && f.kickoffAt > f.startAt) {
       if (kickoffChanged) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';

@@ -67,7 +67,7 @@ export default function SavedStudiesPage() {
         <h1 className='type-headline-md sm:type-headline-lg'>찜한 스터디</h1>
         <div className='ml-auto flex shrink-0 items-center gap-2'>
           <Button variant='secondary' size='sm' onClick={() => router.push(`/${locale}/my/joined`)}>
-            내 스터디룸
+            내 스터디
           </Button>
           <StudyFeedbackButton locale={locale} />
         </div>

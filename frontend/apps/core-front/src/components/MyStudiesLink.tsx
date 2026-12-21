@@ -18,7 +18,7 @@ import { t } from '@/lib/i18n';
 export function MyStudiesLink({ locale }: { locale: Locale }) {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
-    // 가입을 마치지 않았으면 내 스터디룸이 온보딩으로 돌려보낸다 — 헤더는 「가입 마무리」만 둔다
+    // 가입을 마치지 않았으면 내 스터디가 온보딩으로 돌려보낸다 — 헤더는 「가입 마무리」만 둔다
     const user = getUser();
     setSignedIn(Boolean(user) && user?.onboardingCompletedAt !== null);
   }, []);
@@ -31,7 +31,7 @@ export function MyStudiesLink({ locale }: { locale: Locale }) {
       href={`/${locale}/my/joined`}
       className='hidden sm:inline-flex'
     >
-      {t({ ko: '내 스터디룸', en: 'My study room' }, locale)}
+      {t({ ko: '내 스터디', en: 'My study room' }, locale)}
     </ButtonLink>
   );
 }

@@ -36,6 +36,8 @@ import { CalendarPlus, Mic, Undo2 } from 'lucide-react';
  * - `startAt`: 회차 시작 시각(HH:mm). 중단 시각과 견줘 그 뒤에 시작한 회차를 「—」로 비운다
  * - `title` · `toolbar`: 표 위 제목 줄 — 제목 옆에 「전체 N」, 오른쪽에 `toolbar`(KST/PDT). 선택 개수는 작업 바에만
  * - `whenOf`: 회차 머리의 일자 — 고른 시간대의 벽시계. 없으면 저장된 일자. 머리에는 일자만 두고 시각은 넣지 않는다
+ * - `instantOf`: 회차 시작 순간. 일괄 변경의 기본 회차(시작 시각이 지난 가장 최근 회차)와 처음 가로 스크롤 위치를 정한다
+ * - `withdrawBlockedText`: 「참여 중단」이 잠긴 이유. 막힌 줄을 받는다 — 백오피스는 네비게이터만 막고, 사용자 사이트는 나 · 캡틴 · 네비게이터를 막는다
  */
 
 type AttendanceBook = Record<string, Record<string, AttendanceStatus>>;
@@ -100,6 +102,7 @@ function Cell({
   disabled,
   readOnly,
   presenting,
+  who,
 }: {
   status: AttendanceStatus | undefined;
   changed?: boolean;
@@ -108,14 +111,17 @@ function Cell({
   readOnly?: boolean;
   /** 이 회차의 발표자 — 칸 왼쪽 위에 마이크 표시. */
   presenting?: boolean;
+  /** 「건우 3회」 — 스크린리더는 칸만 따로 읽으니 누구의 몇 회인지 이름 앞에 붙인다. 가리키면 보이는 글은 상태만. */
+  who: string;
 }) {
   const label = `${status ? CELL_LABEL[status] : '미체크'}${presenting ? ' · 발표' : ''}`;
+  const name = `${who} ${label}`;
   // 보기만 하는 칸은 버튼이 아니다 — 키보드 탭이 칸마다 멈추지 않게 한다.
   if (readOnly) {
     return (
       <span
         role='img'
-        aria-label={label}
+        aria-label={name}
         title={label}
         className={`relative grid h-8 w-full place-items-center rounded-sm type-label-sm ${
           status ? CELL_STYLE[status] : 'bg-surface-1 text-fg-muted'
@@ -141,7 +147,7 @@ function Cell({
       onClick={readOnly ? undefined : onClick}
       disabled={disabled}
       aria-disabled={readOnly || undefined}
-      aria-label={changed ? `${label} · 저장되지 않음` : label}
+      aria-label={changed ? `${name} · 저장되지 않음` : name}
       // 가리킬 때는 조작 방법만 — 저장 상태는 테두리 강조가 보여 준다(스크린리더는 aria-label 로 듣는다).
       // 평소에는 테두리 없이 색만 — 고치고 저장하기 전인 칸에만 그 상태 색 테두리를 두른다.
       title={readOnly ? label : '눌러서 출석 → 지각 → 결석 → 휴가 → 미체크'}
@@ -207,6 +213,17 @@ const PRESENT_COL = 'left-28 w-12 sm:left-88 sm:w-16';
 /** 회차 칸 — 상태와 상관없이 모두 같은 너비(중단 뒤 「—」 칸 포함). */
 const MEETING_COL = 'w-[3.6rem]';
 const RATE_COL = 'w-14 sm:w-20';
+
+/**
+ * 백오피스(캡틴)의 잠김 이유. 콘솔을 보는 사람이 캡틴이라 「캡틴에게 문의」가 아니라 다음 할 일을 말한다 (POL-0011 §3.4).
+ * 네비게이터는 신청자 탭에서 크루로 바꾼 뒤 중단한다 — 2026-10-24 확인 (ST-027 PRD §3).
+ */
+const NAVIGATOR_BLOCKED = '네비게이터는 신청자 탭에서 크루로 바꾼 뒤 참여 중단하세요.';
+
+/** 머리 줄과 본문은 따로 가로 스크롤한다(머리 줄만 화면 위에 붙는다) — 한쪽을 밀면 다른 쪽도 같은 자리로. */
+function followScroll(from: HTMLElement, to: HTMLElement | null) {
+  if (to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft;
+}
 
 /**
  * 출석부 제목 옆 「?」 — 칸 왼쪽 위 마이크가 무엇인지 알려 준다. 누르면 열고, 바깥 · Esc 로 닫는다.
@@ -311,6 +328,7 @@ export function AttendanceTab({
   toolbar,
   whenOf,
   instantOf,
+  withdrawBlockedText = () => NAVIGATOR_BLOCKED,
 }: {
   study: Study;
   /** 이름 칸에 쓰는 것만 받는다 — 사용자 사이트는 명부 밖의 「나」도 넣는다. */
@@ -346,6 +364,7 @@ export function AttendanceTab({
   toolbar?: ReactNode;
   instantOf?: (meeting: StudyMeeting) => Date;
   whenOf?: (meeting: StudyMeeting) => { date: string; time: string };
+  withdrawBlockedText?: (blocked: { role?: 'captain' | 'navigator' }[]) => string;
 }) {
   const [draft, setDraft] = useState(() => cloneBook(attendance));
   const [saving, setSaving] = useState(false);
@@ -358,36 +377,64 @@ export function AttendanceTab({
   /** 체크박스로 고른 크루. 중단돼 목록에서 빠진 사람은 아래에서 걸러 낸다. */
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [bulkMeeting, setBulkMeeting] = useState('');
+  const headScroll = useRef<HTMLDivElement>(null);
+  const bodyScroll = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraft(cloneBook(attendance));
   }, [attendance]);
 
   const pending = changedCount(draft, attendance);
+  // 표 칸은 닉네임만 보이고 옆 열이 디스코드 닉네임으로 가른다. 체크박스 이름 · 확인 창처럼 글자만 읽는 자리는
+  // 옆 열이 없으니, 닉네임이 겹칠 때만 디스코드 닉네임을 붙인다
+  const labelOf = (c: (typeof crew)[number]) =>
+    c.discordNickname && crew.filter((o) => o.name === c.name).length > 1 ? `${c.name} (${c.discordNickname})` : c.name;
   // 중단된 뒤 목록에서 빠진 사람은 예정에서도 뺀다.
   const withdrawIds = crew.filter((c) => !c.left && toWithdraw.has(c.id)).map((c) => c.id);
-  const withdrawNames = crew.filter((c) => withdrawIds.includes(c.id)).map((c) => c.name);
+  const withdrawNames = crew.filter((c) => withdrawIds.includes(c.id)).map(labelOf);
   const dirty = pending > 0 || withdrawIds.length > 0;
 
   const selecting = !readOnly && Boolean(onWithdraw);
-  const selectable = selecting ? crew.filter((c) => c.manageable && !c.left).map((c) => c.id) : [];
+  // 중단 예정 줄은 고르지 않는다 — 휴대폰은 그 자리에 되돌리기 아이콘이 있어 체크박스가 없다. 칸은 하나씩 고친다
+  const selectable = selecting
+    ? crew.filter((c) => c.manageable && !c.left && !withdrawIds.includes(c.id)).map((c) => c.id)
+    : [];
   const selected = selectable.filter((id) => picked.has(id));
   const allPicked = selectable.length > 0 && selected.length === selectable.length;
   // 운영진이 섞이면 참여 중단만 막는다 — 출석 일괄 변경은 그대로 된다.
-  const blockedNames = crew.filter((c) => selected.includes(c.id) && !c.withdrawable).map((c) => c.name);
+  const blocked = crew.filter((c) => selected.includes(c.id) && !c.withdrawable);
   /** 회차 머리 일자 `9/30` — 고른 시간대가 있으면 그 벽시계로. */
   const dayOf = (s: StudyMeeting) => {
     const ymd = whenOf ? whenOf(s).date : s.date;
     return `${Number(ymd.slice(5, 7))}/${ymd.slice(8, 10)}`;
   };
-  // 일괄 적용 회차 — 고르지 않았으면 오늘 이전 마지막 회차(방금 끝난 회차)를 먼저 둔다.
-  const today = new Date().toISOString().slice(0, 10);
-  const defaultMeeting = (instantOf
-    ? latestStartedMeeting(meetings, instantOf)?.id
-    : [...meetings].reverse().find((s) => s.date <= today)?.id) ?? meetings[0]?.id ?? '';
+  // 일괄 적용 회차 — 고르지 않았으면 시작 시각이 지난 가장 최근 회차. 날짜로 견주면 오늘 저녁 회차를 시작 전에 고른다
+  // instantOf 가 없으면 회차 일자 + 시작 시각을 이 기기 시간대로 읽는다 — 회차가 있는 표는 모두 instantOf 를 넘긴다
+  const startOf = instantOf ?? ((s: StudyMeeting) => new Date(`${s.date}T${startAt}`));
+  // 기준 시각은 연 때, 그리고 아무도 고르지 않은 상태에서 첫 사람을 고를 때 정한다 — 고르는 도중 회차가 시작해도
+  // 고르던 회차가 바뀌지 않고, 오래 열어 둔 탭에서 새로 고르기 시작하면 지난 회차에 일괄로 쓰지 않는다
+  const [basisAt, setBasisAt] = useState(() => Date.now());
+  const defaultMeeting = latestStartedMeeting(meetings, startOf, basisAt)?.id ?? meetings[0]?.id ?? '';
   const meetingId = bulkMeeting || defaultMeeting;
 
+  // 처음 그릴 때(반을 바꿨을 때도) 기본 회차가 보이게 회차 열을 밀어 둔다 — 휴대폰은 회차 칸이 두세 개라 킥오프에서 시작하면 지금 회차가 화면 밖이다
+  const revealedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const head = headScroll.current;
+    const col = head?.querySelector<HTMLElement>(`[data-meeting-id="${CSS.escape(defaultMeeting)}"]`);
+    if (!head || !col || revealedFor.current === classId) return;
+    revealedFor.current = classId;
+    // 출석률 열은 오른쪽에 붙어 회차 칸을 가린다 — 그 폭을 빼고 기본 회차의 오른쪽 끝이 보이게
+    const rateWidth = head.querySelector<HTMLElement>('[data-rate-col]')?.getBoundingClientRect().width ?? 0;
+    const right = col.getBoundingClientRect().right - head.getBoundingClientRect().left + head.scrollLeft;
+    const left = Math.max(0, right - (head.clientWidth - rateWidth));
+    if (left === 0) return;
+    head.scrollLeft = left;
+    if (bodyScroll.current) bodyScroll.current.scrollLeft = left;
+  }, [defaultMeeting, classId]);
+
   function pick(id: string) {
+    if (selected.length === 0) setBasisAt(Date.now());
     setPicked((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -397,6 +444,7 @@ export function AttendanceTab({
   }
 
   function pickAll() {
+    if (selected.length === 0) setBasisAt(Date.now());
     setPicked(allPicked ? new Set() : new Set(selectable));
   }
 
@@ -423,7 +471,7 @@ export function AttendanceTab({
 
   /** 고른 사람을 「중단 예정」으로 — 아직 반영하지 않는다. 저장할 때 확인 창을 거친다. */
   function markWithdraw() {
-    if (saving || selected.length === 0 || blockedNames.length > 0) return;
+    if (saving || selected.length === 0 || blocked.length > 0) return;
     setToWithdraw((cur) => new Set([...cur, ...selected]));
     setAnnounce(`${selected.length}명을 중단 예정으로 표시했습니다. 저장해야 반영됩니다.`);
     setPicked(new Set());
@@ -471,39 +519,45 @@ export function AttendanceTab({
     else void save();
   }
 
-  /** 출석과 참여 중단을 한 번에. 출석이 먼저 — 실패하면 중단도 하지 않는다(서버는 한 트랜잭션). */
+  /**
+   * 출석과 참여 중단을 한 번에. 출석이 먼저 — 실패하면 중단도 하지 않는다(서버는 한 트랜잭션).
+   * 확인 창은 저장이 끝날 때까지 열어 둔다. 실패하면 창과 고친 값을 그대로 두고 저장 중 표시만 푼다 —
+   * 실패 문구는 실제 구현(사용자 사이트 · 백오피스 출석부의 작업 바 · 확인 창 안)에만 있다. 프로토 저장은 이 기기 저장소라 실패하지 않는다.
+   */
   async function save() {
     if (!dirty || saving) return;
-    setConfirming(false);
     setSaving(true);
-    // TODO(api): 출석 updates[] 와 참여 중단 withdraw[] 를 한 요청 · 한 트랜잭션으로.
-    if (pending > 0) await onSave(cloneBook(draft));
     const ids = withdrawIds;
-    if (ids.length > 0) await onWithdraw?.(ids);
+    try {
+      // TODO(api): 출석 updates[] 와 참여 중단 withdraw[] 를 한 요청 · 한 트랜잭션으로.
+      if (pending > 0) await onSave(cloneBook(draft));
+      if (ids.length > 0) await onWithdraw?.(ids);
+    } finally {
+      setSaving(false);
+    }
+    setConfirming(false);
     setToWithdraw(new Set());
-    setSaving(false);
     const parts = [pending > 0 && `출석 ${pending}칸을 저장`, ids.length > 0 && `${ids.length}명의 참여를 중단`].filter(
       Boolean,
     );
     setAnnounce(`${parts.join('하고 ')}했습니다.`);
   }
 
+  // 고른 사람도 푼다 — 변경을 버린 뒤 남은 선택에 일괄 변경 · 참여 중단을 이어 누르지 않게 (사용자 사이트 · 백오피스 구현과 같다)
   function revert() {
     if (saving) return;
     setToWithdraw(new Set());
+    setPicked(new Set());
     setDraft(cloneBook(attendance));
   }
 
   const cls = classes.find((c) => c.id === classId);
   // 반이 없으면 출석부도 없다. 그 사실과 갈 곳을 같이 말한다 —
-  // 「아직 회차가 없습니다」만 두면 운영자는 여기서 무엇을 눌러야 하는지 알 수 없다.
+  // 「아직 회차가 없습니다」만 두면 운영자는 여기서 무엇을 눌러야 하는지 알 수 없다. 할 일은 버튼이 말해 둘째 줄 안내는 두지 않는다.
   if (!cls) {
     return (
       <div data-anno='attendance:5' className='card px-6 py-10 text-center'>
         <p className='type-label-lg text-fg'>아직 반이 없습니다.</p>
-        <p className='mt-1.5 type-body-sm text-fg-muted'>
-          신청자 탭에서 반을 만들고 일정 탭에서 일정을 정하면 그 반의 출석부가 만들어집니다.
-        </p>
         <Button size='sm' className='mt-4' leadingIcon={<CalendarPlus size={15} />} onClick={onGoCrew}>
           반 만들기
         </Button>
@@ -517,18 +571,14 @@ export function AttendanceTab({
 
       {meetings.length === 0 ? (
         // 반은 있는데 회차가 없다 — 회차는 일정 탭에서 만든다. 반 고르기는 위에 남겨 다른 반으로 옮길 수 있게 한다.
+        // 버튼은 일정 탭에서 여는 창의 이름과 같다(POL-0011 §5.1) — 할 일을 버튼이 말해 둘째 줄 안내를 두지 않는다
         <div data-anno='attendance:5' className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>
             {hasSchedule(cls) ? '이 반에는 아직 회차가 없습니다.' : '이 반은 아직 스터디 시간이 없습니다.'}
           </p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>
-            {hasSchedule(cls)
-              ? '일정 탭에서 회차를 추가하면 이 반의 출석부가 만들어집니다.'
-              : '일정 탭에서 스터디 시간을 정하고 회차를 추가하면 출석부가 만들어집니다.'}
-          </p>
           {onAddMeeting && (
             <Button size='sm' className='mt-4' leadingIcon={<CalendarPlus size={15} />} onClick={onAddMeeting}>
-              {hasSchedule(cls) ? '회차 추가하러 가기' : '스터디 시간 정하러 가기'}
+              {hasSchedule(cls) ? '회차 추가' : '스터디 시간 정하기'}
             </Button>
           )}
         </div>
@@ -550,150 +600,201 @@ export function AttendanceTab({
               {toolbar}
             </div>
           )}
-          {/* overflow-clip — 카드 모서리는 자르되 스크롤 상자는 만들지 않는다. 그래야 작업 바가 화면 위에 붙는다 */}
+          {/* overflow-clip — 카드 모서리는 자르되 스크롤 상자는 만들지 않는다. 그래야 작업 바 · 머리 줄이 화면 위에 붙는다 */}
           <div data-anno='attendance:3' className='card overflow-clip'>
-            {/* 표 맨 위 작업 바 — 한 줄. 왼쪽은 고른 크루에 하는 일(출석 일괄 변경 · 참여 중단), 오른쪽은 저장 (POL-0008) */}
-            {(selecting || !readOnly) && (
-              <TableActionBar
-                className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
-                data-anno='book:3-9'
-                selection={
-                  selecting ? (
-                    <>
-                      <SelectionCount count={selected.length} unit='명' />
-                      <Select
-                        size='sm'
-                        aria-label='바꿀 회차'
-                        disabled={selected.length === 0}
-                        value={meetingId}
-                        onChange={(e) => setBulkMeeting(e.target.value)}
-                      >
-                        {meetings.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {`${headOf ? headOf(s) : `${s.no}회`} · ${dayOf(s)}`}
-                          </option>
-                        ))}
-                      </Select>
-                      {/* 「적용」 버튼 없이 고르면 바뀐다(키보드는 Enter 로 확정) — 늘 「출석 상태」로 돌아와 같은 값을 또 고를 수 있다 */}
-                      <BulkSelect
-                        label='바꿀 출석 상태'
-                        placeholder='출석 상태'
-                        options={BULK_OPTIONS}
-                        disabled={saving || selected.length === 0}
-                        onPick={(v) => applyBulk(v as AttendanceStatus | 'clear')}
-                      />
-                      <Button
-                        size='sm'
-                        variant='danger'
-                        onClick={markWithdraw}
-                        disabled={saving || selected.length === 0 || blockedNames.length > 0}
-                        aria-describedby={blockedNames.length > 0 ? 'withdraw-blocked' : undefined}
-                      >
-                        참여 중단
-                      </Button>
-                      {selected.length > 0 && (
-                        <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
-                          선택 해제
-                        </Button>
-                      )}
-                      {withdrawIds.length > 0 && (
-                        // 몇 명이 중단 예정인지는 여기 한 번만 — 줄마다 칩을 붙이지 않는다
-                        <span data-anno='book:3-8' className='tnum type-label-sm text-error-700'>
-                          중단 예정 {withdrawIds.length}명
-                        </span>
-                      )}
-                      {blockedNames.length > 0 && (
-                        // 왜 잠겼는지 버튼 줄 끝에 — 운영진의 역할은 백오피스에서 캡틴이 바꾼다.
-                        <span id='withdraw-blocked' data-anno='book:3-12' className='type-label-sm text-fg-muted'>
-                          네비게이터는 참여 중단할 수 없습니다. 캡틴에게 문의하세요.
-                        </span>
-                      )}
-                    </>
-                  ) : undefined
-                }
-                save={
-                  readOnly ? undefined : (
-                    <>
-                      {dirty && (
-                        <Button variant='tertiary' size='sm' onClick={revert} disabled={saving}>
-                          변경 취소
-                        </Button>
-                      )}
-                      <span data-anno='attendance:7'>
-                        <Button size='sm' onClick={requestSave} loading={saving} disabled={!dirty}>
-                          저장
-                        </Button>
-                      </span>
-                    </>
-                  )
-                }
-              />
-            )}
             {/*
-              가로 스크롤은 회차 열만 — 크루 · 발표 횟수는 왼쪽, 출석률은 오른쪽에 고정(sticky)한다.
-              table-fixed: 열 너비를 머리 줄이 정한다. 너비가 없는 빈 열(마지막 회차 뒤)이 남는 폭을 다 가져가
-              크루와 킥오프 사이는 붙고, 마지막 회차와 출석률 사이가 벌어진다.
+              작업 바와 회차 머리 줄을 함께 화면 위에 붙인다. 표는 가로 스크롤 상자 안이라 표의 머리 줄은 세로로 붙지 못한다 —
+              그래서 머리 줄을 상자 밖에 따로 그리고 가로 스크롤만 본문과 맞춘다.
             */}
-            <div className='overflow-x-auto'>
-              <table className='w-full table-fixed border-separate border-spacing-0 type-body-sm'>
-                <thead>
-                  <tr>
-                    <th
-                      data-anno='attendance:3-1'
-                      className={`sticky left-0 z-[1] ${NAME_COL} bg-surface-raised px-4 py-3 text-left type-label-sm text-fg-muted`}
-                    >
-                      <span className='flex items-center gap-3'>
-                        {selecting && (
-                          <span data-anno='book:3-7' className='flex'>
-                            <SelectAll
-                              checked={allPicked}
-                              partial={selected.length > 0 && !allPicked}
-                              onChange={pickAll}
-                            />
+            <div className='sticky top-[var(--table-action-bar-top,4rem)] z-20 bg-surface-raised'>
+              {/* 표 맨 위 작업 바 — 한 줄. 왼쪽은 고른 크루에 하는 일(출석 일괄 변경 · 참여 중단), 오른쪽은 저장 (POL-0008) */}
+              {(selecting || !readOnly) && (
+                <TableActionBar
+                  className='border-b border-border bg-surface-raised px-4'
+                  data-anno='book:3-9'
+                  selection={
+                    selecting ? (
+                      <>
+                        <SelectionCount count={selected.length} unit='명' />
+                        <Select
+                          size='sm'
+                          aria-label='바꿀 회차'
+                          disabled={selected.length === 0}
+                          value={meetingId}
+                          onChange={(e) => setBulkMeeting(e.target.value)}
+                        >
+                          {meetings.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {`${headOf ? headOf(s) : `${s.no}회`} · ${dayOf(s)}`}
+                            </option>
+                          ))}
+                        </Select>
+                        {/* 「적용」 버튼 없이 고르면 바뀐다(키보드는 Enter 로 확정) — 늘 「출석 상태」로 돌아와 같은 값을 또 고를 수 있다 */}
+                        <BulkSelect
+                          label='바꿀 출석 상태'
+                          placeholder='출석 상태'
+                          options={BULK_OPTIONS}
+                          disabled={saving || selected.length === 0}
+                          onPick={(v) => applyBulk(v as AttendanceStatus | 'clear')}
+                        />
+                        <Button
+                          size='sm'
+                          variant='danger'
+                          onClick={markWithdraw}
+                          disabled={saving || selected.length === 0 || blocked.length > 0}
+                          aria-describedby={blocked.length > 0 ? 'withdraw-blocked' : undefined}
+                        >
+                          참여 중단
+                        </Button>
+                        {selected.length > 0 && (
+                          <Button size='sm' variant='tertiary' onClick={() => setPicked(new Set())}>
+                            선택 해제
+                          </Button>
+                        )}
+                        {withdrawIds.length > 0 && (
+                          // 몇 명이 중단 예정인지는 여기 한 번만 — 줄마다 칩을 붙이지 않는다
+                          <span data-anno='book:3-8' className='tnum type-label-sm text-error-700'>
+                            중단 예정 {withdrawIds.length}명
                           </span>
                         )}
-                        {/* 열 이름은 따로 감싼다 — 전체 선택 체크박스의 스크린리더 라벨과 한 글자 덩어리가 되지 않게 */}
-                        <span>닉네임</span>
-                      </span>
+                        {blocked.length > 0 && (
+                          // 왜 잠겼는지 버튼 줄 끝에 — 고른 사람 중 막힌 사람의 역할로 말한다
+                          <span id='withdraw-blocked' data-anno='book:3-12' className='type-label-sm text-fg-muted'>
+                            {withdrawBlockedText(blocked)}
+                          </span>
+                        )}
+                      </>
+                    ) : undefined
+                  }
+                  save={
+                    readOnly ? undefined : (
+                      <>
+                        {dirty && (
+                          <Button variant='tertiary' size='sm' onClick={revert} disabled={saving}>
+                            변경 취소
+                          </Button>
+                        )}
+                        <span data-anno='attendance:7'>
+                          <Button size='sm' onClick={requestSave} loading={saving} disabled={!dirty}>
+                            저장
+                          </Button>
+                        </span>
+                      </>
+                    )
+                  }
+                />
+              )}
+              {/*
+              가로 스크롤은 회차 열만 — 크루 · 발표 횟수는 왼쪽, 출석률은 오른쪽에 고정(sticky)한다.
+              table-fixed: 열 너비를 머리 줄이 정한다. 너비가 없는 빈 열(마지막 회차 뒤)이 남는 폭을 다 가져가
+              크루와 킥오프 사이는 붙고, 마지막 회차와 출석률 사이가 벌어진다. 머리 줄 표와 본문 표는 같은 열 너비를 쓴다.
+            */}
+              <div
+                ref={headScroll}
+                className='overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+                onScroll={(e) => followScroll(e.currentTarget, bodyScroll.current)}
+              >
+                {/* 보이는 머리 줄 — 열 이름은 본문 표의 숨은 머리 줄로 읽힌다. 여기서는 전체 선택 체크박스만 읽힌다 */}
+                <table role='presentation' className='w-full table-fixed border-separate border-spacing-0 type-body-sm'>
+                  <thead>
+                    <tr>
+                      <th
+                        data-anno='attendance:3-1'
+                        className={`sticky left-0 z-[1] ${NAME_COL} bg-surface-raised px-4 py-3 text-left type-label-sm text-fg-muted`}
+                      >
+                        <span className='flex items-center gap-3'>
+                          {selecting && (
+                            <span data-anno='book:3-7' className='flex'>
+                              <SelectAll
+                                checked={allPicked}
+                                partial={selected.length > 0 && !allPicked}
+                                onChange={pickAll}
+                              />
+                            </span>
+                          )}
+                          <span aria-hidden>닉네임</span>
+                        </span>
+                      </th>
+                      <th
+                        aria-hidden
+                        className={`sticky ${DISCORD_COL} z-[1] whitespace-nowrap bg-surface-raised px-3 py-3 text-left type-label-sm text-fg-muted`}
+                      >
+                        디스코드 닉네임
+                      </th>
+                      {presentersOf && (
+                        <th
+                          aria-hidden
+                          data-anno='attendance:3-5 book:3-5'
+                          className={`sticky ${PRESENT_COL} z-[1] whitespace-nowrap bg-surface-raised px-2 py-2 text-center type-label-sm text-fg-muted`}
+                          title='일정의 발표자1·2로 맡은 횟수'
+                        >
+                          <span className='sm:hidden'>발표</span>
+                          <span className='hidden sm:inline'>발표 횟수</span>
+                        </th>
+                      )}
+                      {meetings.map((s) => (
+                        <th
+                          key={s.id}
+                          aria-hidden
+                          data-meeting-id={s.id}
+                          data-anno='attendance:3-2'
+                          className={`tnum ${MEETING_COL} px-1 py-2 text-center type-label-sm text-fg-secondary`}
+                        >
+                          {headOf ? headOf(s) : `${s.no}회`}
+                          {/* 일자만 — 시각은 일정 탭에 있다. 고른 시간대(KST/PDT)의 날짜다 */}
+                          <span className='block type-label-sm text-fg-muted'>{dayOf(s)}</span>
+                        </th>
+                      ))}
+                      <th aria-hidden />
+                      <th
+                        aria-hidden
+                        data-rate-col
+                        data-anno='attendance:3-4'
+                        className={`sticky right-0 z-[1] ${RATE_COL} whitespace-nowrap bg-surface-raised px-3 py-2 text-center type-label-sm text-fg-muted`}
+                      >
+                        출석률
+                      </th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            <div
+              ref={bodyScroll}
+              className='overflow-x-auto'
+              onScroll={(e) => followScroll(e.currentTarget, headScroll.current)}
+            >
+              <table className='w-full table-fixed border-separate border-spacing-0 type-body-sm'>
+                {/* 스크린리더용 머리 줄 — 높이 0. 열 너비도 위 머리 줄 표와 같게 잡는다 */}
+                <thead>
+                  <tr>
+                    <th className={`${NAME_COL} h-0 p-0`}>
+                      <span className='sr-only'>닉네임</span>
                     </th>
-                    <th
-                      className={`sticky ${DISCORD_COL} z-[1] whitespace-nowrap bg-surface-raised px-3 py-3 text-left type-label-sm text-fg-muted`}
-                    >
-                      디스코드 닉네임
+                    <th className={`${DISCORD_COL} h-0 p-0`}>
+                      <span className='sr-only'>디스코드 닉네임</span>
                     </th>
                     {presentersOf && (
-                      <th
-                        data-anno='attendance:3-5 book:3-5'
-                        className={`sticky ${PRESENT_COL} z-[1] whitespace-nowrap bg-surface-raised px-2 py-2 text-center type-label-sm text-fg-muted`}
-                        title='일정의 발표자1·2로 맡은 횟수'
-                      >
-                        <span className='sm:hidden'>발표</span>
-                        <span className='hidden sm:inline'>발표 횟수</span>
+                      <th className={`${PRESENT_COL} h-0 p-0`}>
+                        <span className='sr-only'>발표 횟수</span>
                       </th>
                     )}
                     {meetings.map((s) => (
-                      <th
-                        key={s.id}
-                        data-anno='attendance:3-2'
-                        className={`tnum ${MEETING_COL} px-1 py-2 text-center type-label-sm text-fg-secondary`}
-                      >
-                        {headOf ? headOf(s) : `${s.no}회`}
-                        {/* 일자만 — 시각은 일정 탭에 있다. 고른 시간대(KST/PDT)의 날짜다 */}
-                        <span className='block type-label-sm text-fg-muted'>{dayOf(s)}</span>
+                      <th key={s.id} className={`${MEETING_COL} h-0 p-0`}>
+                        <span className='sr-only'>{`${headOf ? headOf(s) : `${s.no}회`} ${dayOf(s)}`}</span>
                       </th>
                     ))}
-                    <th aria-hidden />
-                    <th
-                      data-anno='attendance:3-4'
-                      className={`sticky right-0 z-[1] ${RATE_COL} whitespace-nowrap bg-surface-raised px-3 py-2 text-center type-label-sm text-fg-muted`}
-                    >
-                      출석률
+                    <th aria-hidden className='h-0 p-0' />
+                    <th className={`${RATE_COL} h-0 p-0`}>
+                      <span className='sr-only'>출석률</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {crew.map((c) => {
+                  {crew.map((c, i) => {
                     const row = draft[c.id];
+                    // 줄 사이 선 — 첫 줄 위 선은 머리 줄의 아래 선이 맡는다
+                    const line = i === 0 ? '' : 'border-t border-border';
                     // 킥오프처럼 세지 않는 회차는 칸에만 두고 출석률에서 뺀다.
                     // 중단한 사람은 중단 일자 뒤 회차를 칸에서 비우고 출석률에서도 뺀다.
                     // 시각으로 견준다 — 같은 날이라도 중단한 뒤에 시작한 회차는 비운다.
@@ -715,7 +816,7 @@ export function AttendanceTab({
                       <tr key={c.id} className={pendingLeave ? 'bg-error-50' : undefined}>
                         <td
                           // 되돌리기 말풍선이 옆 고정 열(디스코드 닉네임)에 가리지 않게 — 가리키거나 포커스한 동안 이 칸을 위로
-                          className={`sticky left-0 z-[1] ${NAME_COL} whitespace-nowrap border-t border-border ${rowBg} px-4 py-1.5 font-semibold ${
+                          className={`sticky left-0 z-[1] ${NAME_COL} whitespace-nowrap ${line} ${rowBg} px-4 py-1.5 font-semibold ${
                             pendingLeave ? 'focus-within:z-[3] hover:z-[3]' : ''
                           }`}
                         >
@@ -723,10 +824,11 @@ export function AttendanceTab({
                           <span className='flex min-w-0 items-center gap-1.5'>
                             {selecting && (
                               // 고를 수 없는 줄(중단한 사람)도 자리를 비워 이름 열을 맞춘다.
-                              <span className='mr-1.5 flex w-4 shrink-0'>
-                                {c.manageable && !c.left && (
+                              // 휴대폰 폭의 중단 예정 줄은 이 자리에 되돌리기 아이콘을 둔다 — 닉네임 옆에 두면 좁은 칸에서 닉네임이 잘린다
+                              <span className={`mr-1.5 w-4 shrink-0 ${pendingLeave ? 'hidden sm:flex' : 'flex'}`}>
+                                {c.manageable && !c.left && !pendingLeave && (
                                   <Checkbox
-                                    label={`${c.name} 선택`}
+                                    label={`${labelOf(c)} 선택`}
                                     hideLabel
                                     checked={picked.has(c.id)}
                                     onChange={() => pick(c.id)}
@@ -764,10 +866,10 @@ export function AttendanceTab({
                               <button
                                 // ui-native: 출석부 줄의 되돌리기 아이콘 — 옆으로 뜨는 고유 말풍선이 붙어 IconButton 으로 담지 못한다
                                 type='button'
-                                aria-label={`${c.name} 중단 예정 취소`}
+                                aria-label={`${labelOf(c)} 중단 예정 취소`}
                                 onClick={() => unmarkWithdraw(c.id)}
                                 disabled={saving}
-                                className='group relative grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-sm text-error-600 transition-colors hover:bg-error-100 hover:text-error-700 focus-visible:bg-error-100 focus-visible:text-error-700 focus-visible:outline-none focus-visible:shadow-(--ring) active:scale-95 disabled:cursor-default disabled:opacity-50'
+                                className='group relative order-first grid h-6 w-6 shrink-0 sm:order-none cursor-pointer place-items-center rounded-sm text-error-600 transition-colors hover:bg-error-100 hover:text-error-700 focus-visible:bg-error-100 focus-visible:text-error-700 focus-visible:outline-none focus-visible:shadow-(--ring) active:scale-95 disabled:cursor-default disabled:opacity-50'
                               >
                                 <Undo2
                                   size={14}
@@ -785,7 +887,7 @@ export function AttendanceTab({
                           </span>
                         </td>
                         <td
-                          className={`sticky ${DISCORD_COL} z-[1] whitespace-nowrap border-t border-border ${rowBg} px-3 py-1.5 text-fg-secondary`}
+                          className={`sticky ${DISCORD_COL} z-[1] whitespace-nowrap ${line} ${rowBg} px-3 py-1.5 text-fg-secondary`}
                         >
                           {c.discordNickname ? (
                             <span className='block truncate' title={c.discordNickname}>
@@ -797,7 +899,7 @@ export function AttendanceTab({
                         </td>
                         {presentersOf && (
                           <td
-                            className={`tnum sticky ${PRESENT_COL} z-[1] border-t border-border ${rowBg} px-2 py-1.5 text-center type-label-sm text-fg-secondary`}
+                            className={`tnum sticky ${PRESENT_COL} z-[1] ${line} ${rowBg} px-2 py-1.5 text-center type-label-sm text-fg-secondary`}
                           >
                             {presented || <span className='text-fg-muted'>0</span>}
                           </td>
@@ -806,16 +908,12 @@ export function AttendanceTab({
                           gone(s) ? (
                             <td
                               key={s.id}
-                              className={`${MEETING_COL} border-t border-border px-1 py-1.5 text-center type-label-sm text-fg-muted`}
+                              className={`${MEETING_COL} ${line} px-1 py-1.5 text-center type-label-sm text-fg-muted`}
                             >
                               -
                             </td>
                           ) : (
-                            <td
-                              key={s.id}
-                              data-anno='attendance:3-3'
-                              className={`${MEETING_COL} border-t border-border px-1 py-1.5`}
-                            >
+                            <td key={s.id} data-anno='attendance:3-3' className={`${MEETING_COL} ${line} px-1 py-1.5`}>
                               <Cell
                                 status={row?.[s.id]}
                                 changed={cellOf(draft, c.id, s.id) !== cellOf(attendance, c.id, s.id)}
@@ -823,13 +921,14 @@ export function AttendanceTab({
                                 disabled={saving}
                                 readOnly={readOnly}
                                 presenting={presentersOf?.(s.id).includes(c.id)}
+                                who={`${labelOf(c)} ${headOf ? headOf(s) : `${s.no}회`}`}
                               />
                             </td>
                           ),
                         )}
-                        <td aria-hidden className='border-t border-border' />
+                        <td aria-hidden className={line} />
                         <td
-                          className={`tnum sticky right-0 z-[1] ${RATE_COL} whitespace-nowrap border-t border-border ${rowBg} px-3 py-1.5 text-center font-semibold`}
+                          className={`tnum sticky right-0 z-[1] ${RATE_COL} whitespace-nowrap ${line} ${rowBg} px-3 py-1.5 text-center font-semibold`}
                         >
                           {rate === undefined ? (
                             <span className='text-fg-muted'>-</span>
@@ -864,7 +963,8 @@ export function AttendanceTab({
 
           <Modal
             open={confirming}
-            onClose={() => setConfirming(false)}
+            onClose={() => !saving && setConfirming(false)}
+            busy={saving}
             title={
               withdrawIds.length === 1
                 ? `${withdrawNames[0]} 님의 참여를 중단하고 저장할까요?`
@@ -872,11 +972,11 @@ export function AttendanceTab({
             }
             footer={
               <>
-                <Button variant='secondary' onClick={() => setConfirming(false)}>
+                <Button variant='secondary' disabled={saving} onClick={() => setConfirming(false)}>
                   취소
                 </Button>
                 <span data-anno='book:5'>
-                  <Button variant='destructive' onClick={() => void save()}>
+                  <Button variant='destructive' loading={saving} onClick={() => void save()}>
                     저장
                   </Button>
                 </span>

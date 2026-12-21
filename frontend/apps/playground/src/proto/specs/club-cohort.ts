@@ -181,7 +181,7 @@ export const CLUBBOOK_SPEC: ScreenSpec = {
       n: '4',
       title: '선택 · 저장 줄',
       when: CLUB_ONLY,
-      display: ['고른 사람 수 / 참여 중 인원'],
+      display: ['「n명 선택」. 전체 수는 제목 옆 「전체 N」 하나뿐이다 — 회차 출석부와 같다 (POL-0008 「표 맨 위 작업 바」)'],
     },
     { n: '4-1', title: '바꿀 날짜', when: CLUB_ONLY, display: ['1일부터 오늘까지. 오늘이 기본'] },
     {

@@ -53,7 +53,7 @@ export function lifeStatus(study: Study): LifeStatus {
 }
 
 /** 참여 중단 배지. 완주는 이 배지를 쓰지 않는다. */
-export const LEFT_BADGE = { label: '종료', tone: 'ended' as const };
+export const LEFT_BADGE = { label: '중단', tone: 'ended' as const };
 
 /**
  * 클럽 이어서 참여 — 같은 클럽의 진행 중인 기수에 참여 중(참여 중단 아님)이면 다음 기수로 넘어간다 (POL-0012).

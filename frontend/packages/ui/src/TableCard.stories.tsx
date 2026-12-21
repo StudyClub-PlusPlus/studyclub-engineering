@@ -72,3 +72,14 @@ export const FitScreen: Story = {
     </div>
   ),
 };
+
+/** 첫 칸을 붙인다 — 가로로 밀어도 닉네임이 왼쪽에 남는다. 붙은 칸 오른쪽에 선, 왼쪽 그늘은 없다. */
+export const StickyFirstColumn: Story = {
+  render: () => (
+    <div className='max-w-md'>
+      <TableCard stickyFirstColumn tableClassName='min-w-[48rem]'>
+        <Rows count={4} />
+      </TableCard>
+    </div>
+  ),
+};

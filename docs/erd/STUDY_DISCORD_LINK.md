@@ -42,8 +42,8 @@ snowflake 는 **문자열**이다 (`^[0-9]{17,20}$`). `BIGINT` 로 받으면 프
 이 테이블은 API 호출용 식별자다.
 
 ## 행을 만드는 주체
-스터디 등록(`POST /api/admin/studies`)이 커밋된 뒤 봇의 `create-study` 를 부르고 응답을 저장한다. 프로그램이 이미 연결돼 있으면
-(기존 클럽의 새 기수) 부르지 않는다. 실패하면 `POST /api/admin/studies/{studyId}/discord-link` 로 다시 붙인다.
+스터디 등록(`POST /api/admin/studies`)이 커밋된 뒤 봇의 `create-study` 를 부르고 응답을 저장한다.
+실패하면 `POST /api/admin/studies/{studyId}/discord-link` 로 다시 붙인다.
 다음 달 기수 만들기(`next-cohort`)는 행을 만들지 않는다 — 같은 프로그램의 연결을 쓴다.
 기수를 삭제해도 같은 프로그램에 다른 기수가 남아 있으면 행은 그대로다. 마지막 기수를 지울 때만 행을 지운다.
 → [specs/discord-study-link/spec.md](../../specs/discord-study-link/spec.md)
