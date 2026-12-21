@@ -360,7 +360,6 @@ export function StudyConsole({
         {tab === 'results' && (
           <ApplicationResultsTab
             studyId={detail.id}
-            club={club}
             onEditForm={() => setTab('form')}
             onOpenCrew={() => setTab('crew')}
           />

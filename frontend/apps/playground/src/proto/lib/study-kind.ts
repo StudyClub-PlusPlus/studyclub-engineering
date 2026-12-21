@@ -15,9 +15,7 @@ export type KindRules = {
   rateScope: string;
   /** 끝난 뒤 「이 내용으로 새 스터디」를 띄우는가 — 스터디는 기수가 1개라 새 공고가 곧 새 프로그램이다 */
   reusable: boolean;
-  /** 신청 때 참여 가능한 요일 · 일정 참여 확인을 묻는가 — 클럽은 모임 시각이 없어 묻지 않는다 */
-  asksDays: boolean;
-  /** 회차(모임)가 있는가 — 클럽은 없다. 주간 일정 · 다음 회차에 넣지 않는다 */
+  /** 회차(모임)가 있는가 — 클럽은 없다. 주간 일정 · 다음 회차 · 신청 때 일정 참여 확인에 넣지 않는다 */
   meetings: boolean;
   /**
    * 사용자 사이트 「스터디 일정」의 탭 — 껍데기(머리 · 규칙 카드 · 탭 줄)는 같고 탭만 다르다.
@@ -36,7 +34,6 @@ export const KIND_RULES: Record<StudyKind, KindRules> = {
     grouping: true,
     rateScope: '모든 반 · 지각 포함',
     reusable: true,
-    asksDays: true,
     meetings: true,
     crewTabs: { first: '일정', rest: ['attendance', 'retro', 'notice'] },
     monthlyCohort: false,
@@ -47,7 +44,6 @@ export const KIND_RULES: Record<StudyKind, KindRules> = {
     grouping: false,
     rateScope: '이번 기수 · 지각 0.5일',
     reusable: false,
-    asksDays: false,
     meetings: false,
     // 첫 탭이 곧 출석 판이다 — 클럽에는 일정 · 회고가 없다
     crewTabs: { first: '출석', rest: ['notice'] },
