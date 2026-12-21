@@ -14,7 +14,7 @@ import { CLUBBOOK_SPEC } from '@/proto/specs/club-cohort';
 /** 첫 탭 — 스터디는 일정(규칙 · 회차 · 발표자), 클럽은 출석 판(멤버 × 날짜 — 크루는 보기만, 캡틴은 고친다). 껍데기는 같다 */
 export default function StudyManageSchedulePage() {
   const { study, group, role, canEdit, scheduleOnly, setDirty, locale, otherGroup } = useManage();
-  // 탭 이름(출석)과 같은 종류 규칙 표로 가른다. 설정에 없는 클럽(르네상스 등)은 내 스터디룸 카드처럼 첫 클럽의 판을 빌린다
+  // 탭 이름(출석)과 같은 종류 규칙 표로 가른다. 설정에 없는 클럽(르네상스 등)은 내 스터디 카드처럼 첫 클럽의 판을 빌린다
   if (!kindRules(study).meetings) {
     const club = clubOfStudy(study) ?? CLUBS[0];
     return (

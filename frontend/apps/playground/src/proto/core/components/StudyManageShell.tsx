@@ -131,7 +131,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
             href={`/proto/core/${locale}/my/joined`}
             className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
           >
-            내 스터디룸으로
+            내 스터디로
           </Link>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </div>

@@ -229,11 +229,11 @@ describe('StudyManageShell 열지 못할 때', () => {
     return refetch;
   }
 
-  it('참여하지 않은 스터디(403)는 볼 수 없다고 알리고 내 스터디룸으로 보낸다', () => {
+  it('참여하지 않은 스터디(403)는 볼 수 없다고 알리고 내 스터디로 보낸다', () => {
     groupInfoFails(new ApiError(403, '권한이 없습니다.', { errorCode: 'FORBIDDEN' }));
     setup();
     expect(screen.getByText('이 스터디의 일정을 볼 수 없습니다.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '내 스터디룸으로' })).toHaveAttribute('href', '/ko/my/joined');
+    expect(screen.getByRole('link', { name: '내 스터디로' })).toHaveAttribute('href', '/ko/my/joined');
     expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
