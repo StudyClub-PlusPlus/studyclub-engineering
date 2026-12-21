@@ -3,7 +3,7 @@
     {
       "story": "study-create",
       "name": "register-top",
-      "title": "등록 창: 스터디 종류, 종료 스터디 재활용",
+      "title": "등록 창: 종료 스터디 재활용, 스터디 종류",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop"
     },
