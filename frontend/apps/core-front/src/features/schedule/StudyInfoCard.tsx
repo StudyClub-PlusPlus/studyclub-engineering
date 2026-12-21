@@ -59,7 +59,11 @@ export function StudyInfoCard({
   captainName?: string | null;
 }) {
   const club = captainName !== undefined;
+  // 휴대폰에서는 접은 채 시작한다 — 펼친 카드가 표를 첫 화면 밖으로 민다. 서버 렌더와 맞추려고 처음엔 펼쳐 두고, 붙은 뒤에 접는다
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia?.('(max-width: 639px)').matches) setOpen(false);
+  }, []);
   const [rulesExpanded, setRulesExpanded] = useState(false);
   const { watch, setValue, getValues, reset, handleSubmit, formState } = useForm<RulesValues>({
     defaultValues: { rules: initialRules ?? '' },

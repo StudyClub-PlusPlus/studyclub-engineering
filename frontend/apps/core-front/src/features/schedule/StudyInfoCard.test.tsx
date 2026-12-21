@@ -70,3 +70,19 @@ describe('StudyInfoCard 규칙', () => {
     expect(box.getAttribute('placeholder')).not.toMatch(/발표/);
   });
 });
+
+describe('StudyInfoCard 휴대폰', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('휴대폰 폭에서는 접은 채 시작한다', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+    setup('', '');
+    expect(screen.getByRole('button', { name: '스터디 규칙' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('넓은 화면에서는 펼친 채 시작한다', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    setup('', '');
+    expect(screen.getByRole('button', { name: '스터디 규칙' })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
