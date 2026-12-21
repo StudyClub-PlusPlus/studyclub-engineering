@@ -82,6 +82,7 @@ class AdminApplicationIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> application = (Map<String, Object>) applications.get(0);
         assertThat(application).containsEntry("email", "applicant@example.com");
+        assertThat(application).containsEntry("timeZone", "Asia/Seoul");
         assertThat(application).containsEntry("applicantName", "application_" + APPLICANT_ID);
         assertThat(application).containsEntry("discordNickname", "홍길동/SWE/서울/백엔드");
         assertThat(application).containsEntry("previousParticipationCount", 2);
@@ -190,7 +191,28 @@ class AdminApplicationIntegrationTest {
         Map<String, Object> application = (Map<String, Object>) applications.get(0);
         assertThat(application).containsEntry("applicantName", "탈퇴한 회원");
         assertThat(application).containsEntry("email", null);
+        assertThat(application).containsEntry("timeZone", null);
         assertThat(application).containsEntry("discordNickname", "홍길동/SWE/서울/백엔드");
+    }
+
+    @Test
+    @DisplayName("성공 - 프로필 시간대가 없는 신청자는 timeZone 이 null 이다")
+    void applicantWithoutTimeZone() {
+        jdbcTemplate.update("UPDATE ACCOUNT SET TIME_ZONE = NULL WHERE ID = ?", APPLICANT_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + STUDY_ID + "/applications",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<?> applications = (List<?>) response.getBody().get("applications");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> application = (Map<String, Object>) applications.get(0);
+        assertThat(application).containsEntry("timeZone", null);
+        assertThat(application).containsEntry("email", "applicant@example.com");
     }
 
     @Test

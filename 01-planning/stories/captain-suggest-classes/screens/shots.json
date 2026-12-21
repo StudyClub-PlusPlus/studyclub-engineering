@@ -111,13 +111,50 @@
     {
       "story": "captain-suggest-classes",
       "name": "suggest-confirm",
-      "title": "적용 확인 — 반별 목록",
+      "title": "적용 확인 — 맨 위 묻는 말과 「회차는 만들지 않습니다.」, 그 아래 반별 목록",
       "path": "/proto/console/studies/1",
       "viewport": "desktop",
       "click": [
         "신청자",
         "반 편성안 만들기",
         "적용"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-locked",
+      "title": "명단에 저장하지 않은 변경이 있으면 「반 편성안 만들기」 · 「반 추가」 · 「수정」 · 「삭제」가 잠기고, 이유는 제목 줄에 한 번",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ],
+      "select": {
+        "은서 역할": "navigator"
+      },
+      "scrollTo": "[data-anno~=\"suggest:1\"]"
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-existing-count",
+      "title": "새로 든 크루가 없는 기존 반은 인원만 「6명」",
+      "path": "/proto/console/studies/20",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기"
+      ]
+    },
+    {
+      "story": "captain-suggest-classes",
+      "name": "suggest-help",
+      "title": "「반 개수」 옆 「?」: 반 개수 표를 읽는 법은 표 아래가 아니라 여기 끝 문장으로",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 편성안 만들기",
+        "편성 기준 설명"
       ]
     }
   ]

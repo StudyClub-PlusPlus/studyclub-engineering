@@ -102,10 +102,10 @@ export function useGroupAssignment(
       {
         onSuccess: () => {
           setDrafts({});
-          toast.success('저장했습니다.');
+          toast.success('저장되었습니다.');
         },
         onError: () => {
-          toast.error('저장에 실패했습니다. 다시 시도해 주세요.');
+          toast.error('저장에 실패했습니다. 다시 시도하세요.');
         },
       },
     );

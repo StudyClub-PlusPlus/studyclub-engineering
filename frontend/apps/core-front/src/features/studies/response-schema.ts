@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const apiStudySchema = z.object({
   studyId: z.number(),
+  programId: z.number().optional(),
   title: z.string(),
   oneLineSummary: z.string(),
   category: z.string(),

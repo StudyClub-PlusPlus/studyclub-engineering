@@ -46,6 +46,10 @@ public final class AdminApplicationResponses {
                     String discordNickname,
             @Schema(description = "신청자 계정 이메일. 신청자가 탈퇴했으면 null", example = "gildong@example.com")
                     String email,
+            @Schema(
+                            description = "신청자 프로필 시간대(IANA). 설정하지 않았거나 신청자가 탈퇴했으면 null",
+                            example = "Australia/Sydney")
+                    String timeZone,
             @Schema(description = "신청서 제출 시각", example = "2026-09-20T12:00:00Z")
                     Instant submittedAt,
             @Schema(description = "현재 스터디를 제외한 이전 참여 횟수", example = "2")

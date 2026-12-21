@@ -4,7 +4,7 @@ import type { Study } from '@studyclub/types';
 import { CURRENT_MONTH, type ClubSheet } from './sheet';
 
 /**
- * 내 스터디룸 클럽 카드 — 클럽에는 회차가 없어 회차 대신 **날짜**로 센다 (POL-0012).
+ * 내 스터디 클럽 카드 — 클럽에는 회차가 없어 회차 대신 **날짜**로 센다 (POL-0012).
  * 카드가 쓰는 계산만 모아 둔다. 기록은 출석 판과 같은 시트다.
  */
 

@@ -2,7 +2,7 @@
 
 import { Segmented } from '@studyclub/ui';
 
-/** 알약 모양 구간 탭 — 내 스터디룸의 필터·KST/PDT, 스터디 관리 일정의 시간대가 같이 쓴다. 모양은 @studyclub/ui Segmented(pill). */
+/** 알약 모양 구간 탭 — 내 스터디의 필터·KST/PDT, 스터디 관리 일정의 시간대가 같이 쓴다. 모양은 @studyclub/ui Segmented(pill). */
 export function SegmentTabs<T extends string>({
   value,
   options,

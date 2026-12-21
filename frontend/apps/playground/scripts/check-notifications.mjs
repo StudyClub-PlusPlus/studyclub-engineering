@@ -24,11 +24,11 @@ try {
   await build({ entryPoints: [path.join(root, 'src/proto/core/lib/notifications.ts')], outfile: path.join(temp, 'model.mjs'), bundle: true, platform: 'node', format: 'esm', logLevel: 'silent' });
   const { loadNotifications, saveNotifications, markNotificationRead, filterNotifications, notificationKey, notificationFeedbackExamples, notificationHref, NOTIFICATION_KINDS, NOTIFICATION_FILTERS, notificationFiltersFor, notificationsForRole, visibleNotifications, captureUnreadNotifications, markCapturedNotificationsRead, mergeNotificationReadState } = await import(pathToFileURL(path.join(temp, 'model.mjs')));
   const rows = loadNotifications(0);
-  assert.equal(rows.length, 35);
-  assert.equal(rows.filter((row) => !row.readAt).length, 17);
+  assert.equal(rows.length, 39);
+  assert.equal(rows.filter((row) => !row.readAt).length, 21);
   assert.deepEqual(loadNotifications(0), rows, 'Opening the inbox preserves all unread states and timestamps');
   assert.deepEqual(loadNotifications(22), [], 'Another account must not see the preview persona’s notifications');
-  assert.equal(loadNotifications(-1001).length, 35, 'Login/Discord demo persona receives examples too');
+  assert.equal(loadNotifications(-1001).length, 39, 'Login/Discord demo persona receives examples too');
   assert.deepEqual(new Set(rows.map((row) => row.kind)), new Set(NOTIFICATION_KINDS));
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'Each scenario has an independent read state');
   for (const row of rows.filter((row) => row.kind === 'event' && !row.id.endsWith('-unavailable'))) {
@@ -43,6 +43,36 @@ try {
   }
   assert.ok(eventState.events.find((event) => event.id === 'preview-event-notification-confirmed-online').onlineUrl);
   assert.equal(eventState.events.find((event) => event.id === 'preview-event-notification-link-pending').onlineUrl, '');
+  const studyRows = filterNotifications(rows, false, 'study');
+  const additions = ['kickoff-added', 'kickoff-rescheduled', 'kickoff-attendance', 'club-completed']
+    .map((key) => studyRows.find((row) => row.id === 'notification-scenario-' + key));
+  assert.ok(additions.every(Boolean), '킥오프와 클럽 완주 예시는 스터디 필터에서 보인다');
+  const [added, moved, personal, cohort] = additions;
+  assert.equal(added.target, moved.target);
+  assert.equal(added.context.ko, moved.context.ko);
+  assert.doesNotMatch(added.context.ko, / · /, '공통 일정에는 분반명 미표시');
+  assert.match(personal.context.ko, /목요일반/, '개인 출결은 소속 분반을 표시');
+  assert.equal(personal.target, added.target + '/attendance');
+  for (const row of [added, moved, personal]) {
+    assert.match(row.message.ko, /^킥오프/);
+    assert.doesNotMatch(row.context.ko, /킥오프반|킥오프 반|0회차/);
+  }
+  assert.equal(cohort.context.ko, 'WeeklyX');
+  assert.equal(cohort.message.ko, '2026년 8월 기수를 완주했어요. 내 스터디에서 참여 기록을 확인해 주세요.');
+  assert.equal(cohort.message.en, 'You completed the August 2026 cohort. View your history in My study room.');
+  assert.equal(cohort.target, '/my/joined?status=ended');
+  assert.deepEqual(studyRows.filter((row) => row.context.ko === cohort.context.ko), [cohort]);
+  const previousClub = { ...cohort, context: { ko: '얼리버드', en: 'Early Bird' }, readAt: cohort.createdAt };
+  values.set(notificationKey(0), JSON.stringify(rows.map((row) => row === cohort ? previousClub : row)));
+  assert.deepEqual(loadNotifications(0).find((row) => row.id === cohort.id), { ...cohort, readAt: previousClub.readAt },
+    '기존 완주 예시도 크루로 참여한 클럽으로 갱신하고 읽음 상태와 생성 시각은 보존한다');
+  const oldInbox = rows.filter((row) => !additions.includes(row)).map((row) => ({ ...row, readAt: row.createdAt }));
+  values.set(notificationKey(0), JSON.stringify(oldInbox));
+  const upgraded = loadNotifications(0);
+  assert.equal(upgraded.length, rows.length);
+  assert.deepEqual(upgraded.filter((row) => oldInbox.some((old) => old.id === row.id)), oldInbox);
+  assert.deepEqual(loadNotifications(0), upgraded, '기존 알림과 읽음 상태를 유지하고 새 예시는 한 번만 추가한다');
+  values.set(notificationKey(0), JSON.stringify(rows));
   const management = rows.find((row) => row.kind === 'management');
   const managementUrl = new URL(notificationHref(management, 'ko'), 'https://preview.example');
   assert.ok(managementUrl.pathname.startsWith('/proto/console/studies/'));
@@ -59,7 +89,7 @@ try {
   for (const role of ['MEMBER', 'LEADER', 'navigator', undefined, 'UNKNOWN']) {
     assert.deepEqual(notificationFiltersFor(role), ['study', 'event', 'feedback', 'account'], '캡틴 외 역할은 운영 카테고리 숨김');
     const permitted = notificationsForRole(rows, role);
-    assert.equal(permitted.length, 34);
+    assert.equal(permitted.length, 38);
     assert.ok(!permitted.some((row) => row.kind === 'management'), '전체 목록과 헤더에도 운영 알림 노출 없음');
     const unreadManagement = { ...management, readAt: null };
     const roleRows = rows.map((row) => row.id === management.id ? unreadManagement : row);
@@ -84,7 +114,7 @@ try {
   const priorExamples = rows.filter((row) => row.id !== noMailCancellation.id);
   values.set(notificationKey(0), JSON.stringify(priorExamples));
   const migratedCancellation = loadNotifications(0);
-  assert.equal(migratedCancellation.length, 35);
+  assert.equal(migratedCancellation.length, 39);
   for (const row of priorExamples) assert.deepEqual(migratedCancellation.find((entry) => entry.id === row.id), row, '추가 예시가 기존 이력을 바꾸지 않음');
   assert.deepEqual(loadNotifications(0), migratedCancellation, '새 취소 예시는 한 번만 추가');
   values.set(notificationKey(0), JSON.stringify(rows));
@@ -142,7 +172,7 @@ try {
       : row);
   values.set(notificationKey(0), JSON.stringify(legacyRows));
   const recipientMigration = loadNotifications(0);
-  assert.equal(recipientMigration.length, 35);
+  assert.equal(recipientMigration.length, 39);
   assert.equal(recipientMigration.filter((row) => !row.readAt).length, legacyRows.filter((row) => !row.readAt).length, 'Adding a historical removal example preserves unread count');
   assert.equal(recipientMigration.find((row) => row.id === assigned.id).readAt, '2026-12-02T12:00:00Z');
   assert.equal(recipientMigration.find((row) => row.id === assigned.id).createdAt, assigned.createdAt);
@@ -275,8 +305,8 @@ try {
   assert.deepEqual(notificationFeedbackExamples(22, 'Another member'), []);
   const read = markNotificationRead(rows, rows[0].id, '2026-12-01T12:00:00Z');
   assert.equal(rows[0].readAt, null, 'Original state stays immutable');
-  assert.equal(read.length, 35, 'Read does not mean delete');
-  assert.equal(filterNotifications(read, true, 'all').length, 16);
+  assert.equal(read.length, 39, 'Read does not mean delete');
+  assert.equal(filterNotifications(read, true, 'all').length, 20);
   assert.ok(filterNotifications(read, true, 'notice', rows[0].id).some((row) => row.id === rows[0].id), 'Keep an opened notice visible until its dialog closes');
   assert.ok(!filterNotifications(read, true, 'notice').some((row) => row.id === rows[0].id));
   assert.deepEqual(markNotificationRead(read, rows[0].id), read, 'Acknowledgement is idempotent');
@@ -290,10 +320,39 @@ try {
   const allRead = read.reduce((current, row) => markNotificationRead(current, row.id), read);
   assert.deepEqual(filterNotifications(allRead, true, 'all'), []);
   values.set(notificationKey(0), '{bad json');
-  assert.equal(loadNotifications(0).length, 35, 'A damaged local fixture can be recovered');
+  assert.equal(loadNotifications(0).length, 39, 'A damaged local fixture can be recovered');
+  await build({ entryPoints: [path.join(root, 'src/proto/core/lib/me.ts')], outfile: path.join(temp, 'member.mjs'), bundle: true, platform: 'node', format: 'esm', logLevel: 'silent' });
+  const { seedDemoData, getApplications } = await import(pathToFileURL(path.join(temp, 'member.mjs')));
+  const original = [{ studyId: 'early-bird-g3', appliedAt: '2026-08-25', status: 'accepted', region: 'US', motivation: '직접 수정한 신청' }];
+  globalThis.window = { localStorage: globalThis.localStorage };
+  try {
+    values.set('sc_demo_seed', '15');
+    values.set('sc_applications', JSON.stringify(original));
+    seedDemoData();
+    seedDemoData();
+    const history = getApplications();
+    assert.deepEqual(history.filter((item) => item.studyId !== 'weeklyx-g2'), original, '기존 데모 신청을 변경하지 않는다');
+    assert.equal(history.filter((item) => item.studyId === 'weeklyx-g2').length, 1, '완주 알림의 8월 기수 이력을 한 번만 추가한다');
+    values.set('sc_demo_seed', '16');
+    const oldClub = { studyId: 'early-bird-g2', appliedAt: '2026-07-28', status: 'accepted', region: 'KR' };
+    values.set('sc_applications', JSON.stringify([...original, oldClub]));
+    seedDemoData();
+    assert.deepEqual(getApplications(), history, '기존 캡틴용 완주 예시만 크루의 기수로 교체');
+    values.set('sc_demo_seed', '16');
+    const customized = { ...oldClub, motivation: '수정한 내 신청' };
+    values.set('sc_applications', JSON.stringify([...original, customized]));
+    seedDemoData();
+    assert.ok(getApplications().some((app) => app.motivation === customized.motivation), '직접 수정한 참여 이력은 보존');
+    values.set('sc_demo_seed', '15');
+    values.set('sc_applications', '[]');
+    seedDemoData();
+    assert.deepEqual(getApplications(), [], '신규 회원에게 데모 참여 기록을 추가하지 않는다');
+  } finally {
+    delete globalThis.window;
+  }
   globalThis.localStorage.setItem = () => { throw new Error('Storage blocked'); };
   assert.equal(saveNotifications(0, read), false, 'Persistence failure is reported');
-  console.log('✓ 캡틴 전용 운영 카테고리·90일 모두 읽음·알림 필터·읽음·계정 격리·안내 메일별 원문·수신자·기존 상태 보존·온라인 확정 문구');
+  console.log('✓ 운영 권한·90일 모두 읽음·필터·계정 격리·행사 안내·기존 상태 보존·공통 킥오프·클럽 완주 이력');
 } finally {
   await rm(temp, { recursive: true, force: true });
   delete globalThis.localStorage;

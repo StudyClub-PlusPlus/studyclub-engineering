@@ -18,7 +18,7 @@
 | SC-CLOSE-01 | 다시 열어 창의 「운영 종료」(빨간 버튼) | 창이 닫히고 배지가 `운영 종료` 로 바뀐다. 「운영 종료」 버튼이 사라진다 |
 | SC-CLOSE-02 | 캡틴 토큰으로 `GET /api/admin/studies/{A}` | `status` 가 `CLOSED`, `canClose` 가 `false`, `closeBlockedReason` 이 `ALREADY_CLOSED` |
 | SC-CLOSE-03 | A 의 신청자 탭 | 완료 크루가 그대로 보이고 선택 칸이 잠겨 있다(명부는 바뀌지 않는다). 참여 중단 크루는 지금처럼 보이지 않는다 |
-| SC-CLOSE-04 | 크루로 사용자 사이트 › 내 스터디룸 | A 카드가 「참여 종료」 탭에 있고 「완주」 배지가 그대로다 |
+| SC-CLOSE-04 | 크루로 사용자 사이트 › 내 스터디 | A 카드가 「참여 종료」 탭에 있고 「완주」 배지가 그대로다 |
 | SC-CLOSE-05 | 사용자 사이트 › 스터디 목록 | A 가 「종료」 탭에 있다(운영 종료와 종료를 사용자에게는 나누지 않는다) |
 | SC-API-01 | 캡틴 토큰으로 `POST /api/admin/studies/{A}/close` 를 한 번 더 | 409 `STUDY_ALREADY_CLOSED` |
 | SC-API-02 | 캡틴 토큰으로 B1 · C 에 `POST /api/admin/studies/{id}/close` | B1 은 409 `STUDY_NOT_LATEST_COHORT`, C 는 409 `STUDY_NOT_ENDED`. 두 스터디의 상태는 그대로다 |

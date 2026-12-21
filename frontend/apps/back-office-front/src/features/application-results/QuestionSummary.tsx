@@ -4,20 +4,28 @@ import { TYPE_LABEL } from '@/features/application-form/question';
 import { summarizeAnswers } from '@/features/application-results/answers';
 import type { ApplicationResult, ResultColumn } from '@/features/application-results/types';
 
-function TallyList({
+export function TallyList({
   tallies,
   maximum,
   muted,
+  emphasizeMax,
 }: {
   tallies: { option: string; count: number }[];
   maximum: number;
   muted?: boolean;
+  /** 가장 많은 항목의 라벨을 굵게 — 요일 칸. */
+  emphasizeMax?: boolean;
 }) {
   return (
     <ul className='space-y-2'>
       {tallies.map(({ option, count }) => (
         <li key={option} className='flex items-center gap-3'>
-          <span className='w-32 shrink-0 truncate type-body-sm text-fg-secondary' title={option}>
+          <span
+            className={`w-32 shrink-0 truncate type-body-sm ${
+              emphasizeMax && count > 0 && count === maximum ? 'font-semibold text-fg' : 'text-fg-secondary'
+            }`}
+            title={option}
+          >
             {option}
           </span>
           <span aria-hidden='true' className='h-2.5 min-w-0 flex-1 overflow-hidden rounded-pill bg-surface-2'>

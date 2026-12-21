@@ -1,3 +1,5 @@
+import { WEEKDAY_KEYS, WEEKDAY_LABELS_KO } from '@studyclub/utils';
+
 import type {
   ApplicationResult,
   ApplicationResultsResponse,
@@ -85,4 +87,21 @@ export function summarizeAnswers(question: ResultQuestion, applications: Applica
       ? answers.flatMap(({ values, options: applied }) => values.filter((value) => !applied.includes(value)))
       : answers.flatMap(({ values }) => values),
   };
+}
+
+/** 요일마다 고른 신청 수 — 크루가 고른 요일 그대로 센다(시간대로 옮기지 않는다). 모르는 키는 세지 않는다. */
+export function tallyDays(applications: Pick<ApplicationResult, 'availableDays'>[]) {
+  return WEEKDAY_KEYS.map((day) => ({
+    option: WEEKDAY_LABELS_KO[day],
+    count: applications.filter((application) => application.availableDays.includes(day)).length,
+  }));
+}
+
+/** 응답자별 표의 요일 칸 — 월요일부터 차례로. 없으면 `-`. */
+export function daysText(days: string[]): string {
+  return (
+    WEEKDAY_KEYS.filter((day) => days.includes(day))
+      .map((day) => WEEKDAY_LABELS_KO[day])
+      .join(' · ') || '-'
+  );
 }

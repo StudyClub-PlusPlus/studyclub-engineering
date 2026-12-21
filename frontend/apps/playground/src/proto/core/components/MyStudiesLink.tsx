@@ -9,7 +9,7 @@ import { t } from '@core/lib/i18n';
 import { ButtonLink } from '@studyclub/ui';
 
 /**
- * 상단 「내 스터디룸」 — 로그인한 회원에게만 보인다.
+ * 상단 「내 스터디」 — 로그인한 회원에게만 보인다.
  *
  * 참여 목록으로 보낸다. 기본 탭은 참여중.
  */
@@ -28,7 +28,7 @@ export function MyStudiesLink({ locale }: { locale: Locale }) {
       href={`/proto/core/${locale}/my/joined`}
       className='hidden sm:inline-flex'
     >
-      {t({ ko: '내 스터디룸', en: 'My study room' }, locale)}
+      {t({ ko: '내 스터디', en: 'My study room' }, locale)}
     </ButtonLink>
   );
 }

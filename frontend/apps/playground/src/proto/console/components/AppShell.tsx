@@ -51,7 +51,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </div>
           </header>
-          <main className='mx-auto w-full max-w-5xl flex-1 px-6 py-8'>{children}</main>
+          <main className={`mx-auto w-full flex-1 px-6 py-8 ${pathname.endsWith('/studies') ? '' : 'max-w-5xl'}`}>
+            {children}
+          </main>
         </div>
       </div>
     </DisplayTimeZoneContext.Provider>

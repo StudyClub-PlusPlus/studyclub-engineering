@@ -5,12 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Study, type StudyLifecycleStatus } from '@studyclub/types';
-import { Badge, Input, Pagination, Select, cx, type BadgeTone } from '@studyclub/ui';
-import { applyFormUrl, publishState, toISODate } from '@studyclub/utils';
-import { Search } from 'lucide-react';
+import { Badge, HelpPopover, Input, Pagination, Select, cx, type BadgeTone } from '@studyclub/ui';
+import { applyFormUrl, publishState, toISODate, zoneLabel } from '@studyclub/utils';
+import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
 import { formatInstant } from '@/features/events/format';
-import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   CATEGORY_OPTIONS,
   FORM_OPTIONS,
@@ -200,11 +199,13 @@ function SortLabel({ label, active, onClick }: { label: string; active: SortDir 
       onClick={onClick}
       aria-label={`${label} ${active === 'asc' ? '내림차순으로' : '오름차순으로'} 정렬`}
       className={cx(
-        'whitespace-nowrap rounded-sm text-left underline-offset-4 hover:underline',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-left underline-offset-4 hover:underline',
         active && 'text-brand',
       )}
     >
       {label}
+      {active === 'asc' && <ArrowUp size={13} aria-hidden='true' />}
+      {active === 'desc' && <ArrowDown size={13} aria-hidden='true' />}
     </button>
   );
 }
@@ -337,6 +338,18 @@ function displayDate(value: string | undefined, tz: string) {
   return zonedDate(value, tz) ?? toISODate(value) ?? '—';
 }
 
+function cohortTagOf(study: Study, tz: string): string | null {
+  if (study.kind !== 'club' && study.program?.kind !== 'club') return null;
+  const iso = zonedDate(study.startAt, tz) ?? toISODate(study.startAt);
+  if (!iso) return null;
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  const monthNum = Number(m[2]);
+  const title = tx(study.title);
+  if (title.includes(`${monthNum}월`)) return null;
+  return `${m[1]}년 ${monthNum}월`;
+}
+
 export function StudiesTable({ list }: { list: StudyListData }) {
   // 조건·페이지는 URL 이 정본이다 — 운영 페이지에 들어갔다 뒤로 와도 걸어 둔 조건이 그대로다.
   // 조건을 바꾸면 페이지는 1로 돌아간다(같은 set 에서 함께 바꾼다).
@@ -448,10 +461,20 @@ export function StudiesTable({ list }: { list: StudyListData }) {
           options={PUBLISH_OPTIONS}
         />
         <FilterSelect value={form} onChange={(v) => setFilters({ form: v, page: '1' })} options={FORM_OPTIONS} />
+        <HelpPopover label='스터디 관리 도움말'>
+          <span className='block font-semibold text-fg'>종료 vs 운영 종료</span>
+          <span className='mt-1 block'>
+            <strong>종료</strong>: 스터디 활동 기간이 끝난 상태입니다.
+          </span>
+          <span className='mt-1 block'>
+            <strong>운영 종료</strong>: 디스코드 채널 삭제 등 운영 마무리까지 끝난 상태입니다.
+          </span>
+          <span className='mt-2 block border-t border-border pt-2'>
+            {`모집·시작 날짜는 헤더 시간대 기준입니다 (${zoneLabel(displayTz, 'ko')})`}
+          </span>
+        </HelpPopover>
         <span className='ml-auto shrink-0 whitespace-nowrap type-label-sm text-fg-muted'>{total}개</span>
       </div>
-
-      <TimezoneNote subject='모집·시작 날짜는' />
 
       <div className='card'>
         <div
@@ -499,9 +522,14 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                     <td className='w-[42%] max-w-0'>
                       <Link
                         href={`/studies/${s.id}`}
-                        className='block truncate font-semibold underline-offset-4 hover:text-brand hover:underline'
+                        className='flex items-center gap-1.5 font-semibold underline-offset-4 hover:text-brand hover:underline'
                       >
-                        {tx(s.title)}
+                        <span className='truncate'>{tx(s.title)}</span>
+                        {cohortTagOf(s, displayTz) && (
+                          <span className='shrink-0 type-label-sm font-normal text-fg-muted'>
+                            {cohortTagOf(s, displayTz)}
+                          </span>
+                        )}
                       </Link>
                     </td>
                     <td className='whitespace-nowrap'>
@@ -533,14 +561,19 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
                       {displayDate(s.recruitment?.start, displayTz)}
                     </td>
-                    <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {s.recruitment?.deadline?.includes('T')
-                        ? formatInstant(s.recruitment.deadline, displayTz)
-                        : displayDate(s.recruitment?.deadline, displayTz)}
+                    <td
+                      className='tnum whitespace-nowrap type-label-sm text-fg-secondary'
+                      title={
+                        s.recruitment?.deadline?.includes('T')
+                          ? formatInstant(s.recruitment.deadline, displayTz)
+                          : undefined
+                      }
+                    >
+                      {displayDate(s.recruitment?.deadline, displayTz)}
                     </td>
                     <td>
                       <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
-                        {open ? '모집중' : '마감'}
+                        {open ? '모집 중' : '마감'}
                       </Badge>
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
