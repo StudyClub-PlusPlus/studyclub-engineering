@@ -130,13 +130,13 @@ export function planDraft(
   now = new Date(),
 ): { errors: DraftErrors; plan?: MeetingPlan; ambiguous?: { date: string; choices: WallTimeChoice[] }[] } {
   const errors: DraftErrors = {};
-  if (!draft.date) errors.date = '일자를 정해 주세요.';
-  if (!draft.time) errors.time = '시작 시각을 정해 주세요.';
+  if (!draft.date) errors.date = '일자를 정하세요.';
+  if (!draft.time) errors.time = '시작 시각을 정하세요.';
   if (draft.title.trim().length > TITLE_MAX) errors.title = `제목은 ${TITLE_MAX}자까지 쓸 수 있습니다.`;
   if (draft.repeat === 'weekly' && draft.weekdays.length === 0)
-    errors.weekdays = '반복할 요일을 하나 이상 골라 주세요.';
+    errors.weekdays = '반복할 요일을 하나 이상 고르세요.';
   if (draft.repeat !== 'none') {
-    if (!draft.until) errors.until = '반복 종료일을 정해 주세요.';
+    if (!draft.until) errors.until = '반복 종료일을 정하세요.';
     else if (draft.date && draft.until < draft.date) errors.until = '종료일은 시작 일자보다 뒤여야 합니다.';
     else if (draft.date && draft.until > maxUntil(draft.date))
       errors.until = `반복은 시작 일자부터 ${REPEAT_SPAN_LABEL} 안에서만 만들 수 있습니다 (${dateWithDow(maxUntil(draft.date))}까지).`;
@@ -145,7 +145,7 @@ export function planDraft(
 
   const dates = expand(draft);
   if (dates.length === 0) {
-    errors.form = '고른 기간에 반복할 요일이 없습니다. 요일이나 종료일을 바꿔 주세요.';
+    errors.form = '고른 기간에 반복할 요일이 없습니다. 요일이나 종료일을 바꾸세요.';
     return { errors };
   }
 
@@ -181,7 +181,7 @@ export function planDraft(
   }
 
   if (past(dates[0])) {
-    errors.time = '첫 회차가 지난 시각입니다. 시작 일자나 시각을 바꿔 주세요.';
+    errors.time = '첫 회차가 지난 시각입니다. 시작 일자나 시각을 바꾸세요.';
     return { errors };
   }
   const skipped: MeetingPlan['skipped'] = [];
@@ -227,8 +227,8 @@ export function validateEdit(
  */
 export function validateKickoff(input: { date: string; time: string }, existing: Dated[]): DraftErrors {
   const errors: DraftErrors = {};
-  if (!input.date) errors.date = '일자를 정해 주세요.';
-  if (!input.time) errors.time = '시작 시각을 정해 주세요.';
+  if (!input.date) errors.date = '일자를 정하세요.';
+  if (!input.time) errors.time = '시작 시각을 정하세요.';
   if (errors.date) return errors;
   const regular = existing.filter((m) => !isKickoff(m));
   const firstRegular = regular.map((m) => m.date).sort()[0];
@@ -239,7 +239,7 @@ export function validateKickoff(input: { date: string; time: string }, existing:
   return errors;
 }
 
-/** 새 회차들이 몇 회차부터 몇 회차가 되는지, 뒤 회차 몇 개가 밀리는지, 기간이 늘어나는지. */
+/** 새 회차들이 몇 회차부터 몇 회차가 되는지, 뒤 회차 몇 개가 밀리는지. */
 export function previewOf(plan: Pick<MeetingPlan, 'dates' | 'skipped'>, all: Dated[]) {
   const existing = all
     .filter((m) => !isKickoff(m))
@@ -248,13 +248,10 @@ export function previewOf(plan: Pick<MeetingPlan, 'dates' | 'skipped'>, all: Dat
   const merged = [...existing, ...plan.dates].sort();
   const nos = plan.dates.map((d) => merged.indexOf(d) + 1);
   const first = plan.dates[0];
-  const lastNew = plan.dates[plan.dates.length - 1];
-  const lastOld = existing[existing.length - 1];
   return {
     from: Math.min(...nos),
     to: Math.max(...nos),
     shifted: existing.filter((d) => d > first).length,
-    extendsTo: lastOld && lastNew > lastOld ? lastNew : undefined,
   };
 }
 

@@ -5,9 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HelpPopover } from '../../../../packages/ui/src/HelpPopover';
 afterEach(() => vi.restoreAllMocks());
 it.each([
-  { align: 'start' as const, x: 291, expected: -205 },
-  { align: 'end' as const, x: 20, expected: -4 },
-  { align: 'start' as const, x: 40, expected: 0 },
+  { align: 'start' as const, x: 291, expected: 86 },
+  { align: 'end' as const, x: 20, expected: 16 },
+  { align: 'start' as const, x: 40, expected: 40 },
 ])('keeps $align help inside the viewport at x=$x', async ({ align, x, expected }) => {
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -34,8 +34,8 @@ it('repositions an open panel when the viewport shrinks', async () => {
   });
   render(<HelpPopover label='시간 안내'>설명</HelpPopover>);
   await userEvent.click(screen.getByRole('button'));
-  expect(screen.getByRole('dialog')).toHaveStyle({ left: '0px' });
+  expect(screen.getByRole('dialog')).toHaveStyle({ left: '291px' });
   viewport = 390;
   fireEvent(window, new Event('resize'));
-  expect(screen.getByRole('dialog')).toHaveStyle({ left: '-205px' });
+  expect(screen.getByRole('dialog')).toHaveStyle({ left: '86px' });
 });

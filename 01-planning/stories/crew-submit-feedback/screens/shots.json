@@ -3,7 +3,7 @@
     {
       "story": "crew-submit-feedback",
       "name": "study-room-feedback",
-      "title": "내 스터디룸의 개선 의견 버튼",
+      "title": "내 스터디의 개선 의견 버튼",
       "path": "/proto/core/ko/my/joined",
       "viewport": "desktop"
     }

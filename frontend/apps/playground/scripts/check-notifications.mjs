@@ -58,7 +58,7 @@ try {
     assert.doesNotMatch(row.context.ko, /킥오프반|킥오프 반|0회차/);
   }
   assert.equal(cohort.context.ko, 'WeeklyX');
-  assert.equal(cohort.message.ko, '2026년 8월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요.');
+  assert.equal(cohort.message.ko, '2026년 8월 기수를 완주했어요. 내 스터디에서 참여 기록을 확인해 주세요.');
   assert.equal(cohort.message.en, 'You completed the August 2026 cohort. View your history in My study room.');
   assert.equal(cohort.target, '/my/joined?status=ended');
   assert.deepEqual(studyRows.filter((row) => row.context.ko === cohort.context.ko), [cohort]);

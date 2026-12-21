@@ -255,7 +255,8 @@ export function DayAttendanceBoard({
             className='border-b border-border bg-surface-raised px-4'
             selection={
               <>
-                <SelectionCount count={selected.length} total={active.length} unit='명' />
+                {/* 전체 수는 제목 옆 「전체 N」 하나 — 작업 바는 고른 수만 (회차 출석부 · POL-0008 「표 맨 위 작업 바」) */}
+                <SelectionCount count={selected.length} unit='명' />
                 <Select
                   size='sm'
                   aria-label='바꿀 날짜'

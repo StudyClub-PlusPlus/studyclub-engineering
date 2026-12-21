@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 import { planDraft, RULES_MAX, validateKickoff, type Meeting } from '@/features/schedule/meetings';
 
-const date = z.union([z.literal(''), z.iso.date('올바른 일자를 입력해 주세요.')]);
-const time = z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '올바른 시각을 입력해 주세요.')]);
+const date = z.union([z.literal(''), z.iso.date('올바른 일자를 입력하세요.')]);
+const time = z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '올바른 시각을 입력하세요.')]);
 const weekdays = z.array(z.number().int().min(0).max(6));
 const meetingFields = z.object({
   date,
@@ -35,7 +35,7 @@ export function kickoffSchema(existing: Meeting[]) {
   });
 }
 export const groupTimeSchema = z.object({
-  weekdays: weekdays.min(1, '요일을 하나 이상 골라 주세요.'),
+  weekdays: weekdays.min(1, '요일을 하나 이상 고르세요.'),
   time,
   tz: z.string().refine(isNamedTimeZone),
 });

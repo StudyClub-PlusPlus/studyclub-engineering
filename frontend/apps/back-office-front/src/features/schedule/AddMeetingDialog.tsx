@@ -268,7 +268,6 @@ export function AddMeetingDialog({
                     기존 회차 <b className='tnum'>{preview.shifted}</b>개의 번호가 뒤로 밀립니다.
                   </li>
                 )}
-                {preview.extendsTo && <li>마지막 회차 뒤라 스터디 기간이 {preview.extendsTo}까지 늘어납니다.</li>}
               </ul>
             </>
           ) : touched && errors.root?.message ? (

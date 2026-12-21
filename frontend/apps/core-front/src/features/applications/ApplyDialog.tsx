@@ -552,7 +552,7 @@ export function ApplyDialog({
             </Button>
             {/* 새 창으로 연다 — 보던 스터디 상세를 잃지 않게. 기본 탭(참여중)에는 시작 전 새 스터디가 없어 「전체」로 */}
             <ButtonLink href={`/${locale}/my/joined?status=all`} external onClick={() => close()}>
-              {t({ ko: '내 스터디룸 보러 가기', en: 'Go to My study room' }, locale)}
+              {t({ ko: '내 스터디 보러 가기', en: 'Go to My study room' }, locale)}
             </ButtonLink>
           </>
         ) : (
@@ -572,7 +572,7 @@ export function ApplyDialog({
         <p className='py-4 type-body-sm text-fg'>
           {t(
             {
-              ko: '스터디 신청이 완료되었습니다. 내 스터디룸으로 이동할까요?',
+              ko: '스터디 신청이 완료되었습니다. 내 스터디로 이동할까요?',
               en: 'Your application is in. Go to My study room?',
             },
             locale,
@@ -619,7 +619,6 @@ export function ApplyDialog({
                 <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
                   <p className='type-label-lg text-neutral-800'>
                     {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-                    <span className='ml-0.5 text-error-600'>*</span>
                   </p>
                   <div className='mt-2 flex flex-col gap-2'>
                     {AVAILABLE_DAYS.map((d) => (

@@ -45,7 +45,11 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
       setSaved(false);
     } else if (!dirty.current) {
       // 모집 시간대 저장 알림으로 제목·설명 등 다른 입력값을 초기화하지 않는다.
-      setForm((current) => ({ ...current, recruitmentTimeZones: studyToForm(study, zone).recruitmentTimeZones, deadline: studyToForm(study, zone).deadline }));
+      setForm((current) => ({
+        ...current,
+        recruitmentTimeZones: studyToForm(study, zone).recruitmentTimeZones,
+        deadline: studyToForm(study, zone).deadline,
+      }));
     }
   }, [study, zone]);
 
@@ -81,7 +85,13 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
 
       <div className='mt-6 flex items-center gap-3 border-t border-border pt-4'>
         {/* 삭제는 저장 버튼과 멀리 떨어뜨린다 — 잘못 누르면 되돌릴 수 없다 */}
-        <Button type='button' variant='danger' data-anno='edit:3' onClick={() => setConfirmDelete(true)} disabled={saving}>
+        <Button
+          type='button'
+          variant='danger'
+          data-anno='edit:3'
+          onClick={() => setConfirmDelete(true)}
+          disabled={saving}
+        >
           스터디 삭제
         </Button>
         <div className='ml-auto flex items-center gap-3'>
@@ -112,7 +122,9 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
       >
         <div className='py-6 text-center'>
           <p className='type-label-lg text-fg'>‘{form.title}’ 스터디를 삭제합니다.</p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>크루 명단과 출석 기록도 함께 사라지며 되돌릴 수 없습니다.</p>
+          <p className='mt-1.5 type-body-sm text-balance text-fg-muted'>
+            크루 명단 · 신청서 · 반 · 일정 · 출석 기록 · 보낸 공지도 함께 사라지며 되돌릴 수 없습니다.
+          </p>
         </div>
       </Modal>
     </div>
