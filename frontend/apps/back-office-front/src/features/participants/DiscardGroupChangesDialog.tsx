@@ -1,5 +1,6 @@
 import { Button, Modal } from '@studyclub/ui';
 
+/** 반 · 역할을 고친 채 나가려 할 때 — 다른 탭의 나가기 확인 창(StudyConsole)과 같은 제목 · 버튼 */
 export function DiscardGroupChangesDialog({
   open,
   onClose,
@@ -15,19 +16,19 @@ export function DiscardGroupChangesDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title='변경을 취소하고 이동'
+      title='저장하지 않은 변경이 있습니다'
       footer={
         <>
-          <Button variant='secondary' onClick={onClose}>
-            계속 편집
+          <Button variant='secondary' disabled={busy} onClick={onConfirm}>
+            저장하지 않고 나가기
           </Button>
-          <Button variant='danger' disabled={busy} onClick={onConfirm}>
-            변경 취소 후 이동
-          </Button>
+          <Button onClick={onClose}>이 화면에 머물기</Button>
         </>
       }
     >
-      <p>저장하지 않은 반 · 역할 변경이 있습니다. 변경을 취소하고 이동하시겠습니까?</p>
+      <p className='type-body-sm text-fg-secondary'>
+        저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장하세요.
+      </p>
     </Modal>
   );
 }
