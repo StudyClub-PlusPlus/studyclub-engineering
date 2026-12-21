@@ -5,7 +5,6 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
-import { NotificationUnavailable } from '@core/components/NotificationUnavailable';
 import { ProfileBackfillBanner } from '@core/components/ProfileConsent';
 import { StudyBoard } from '@core/components/StudyBoard';
 import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
@@ -122,7 +121,22 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   if (!ready || needsClubProfile) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
   if (!study || !access || (scheduleOnly && ((!getApplication(study.id) && access.role !== 'captain') || endKindOf(study) === 'withdrawn'))) {
-    return <NotificationUnavailable kind='study' locale={locale} />;
+    // TODO(api): 403 · 404 만 이 안내다. 네트워크 · 서버 오류는 「일정을 불러오지 못했습니다.」 + 「다시 시도」
+    return (
+      <div className='mx-auto max-w-3xl px-6 py-16 text-center'>
+        <p className='font-semibold text-fg'>이 스터디의 일정을 볼 수 없습니다.</p>
+        <p className='mt-1.5 type-body-sm text-fg-muted'>참여 중인 스터디만 여기서 일정을 봅니다.</p>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <Link
+            href={`/proto/core/${locale}/my/joined`}
+            className='inline-block type-label-lg text-brand underline-offset-4 hover:underline'
+          >
+            내 스터디로
+          </Link>
+          <StudyFeedbackButton key={pathname} locale={locale} />
+        </div>
+      </div>
+    );
   }
 
   // 일정 · 출석만 반을 고른다. 클럽은 반이 없다

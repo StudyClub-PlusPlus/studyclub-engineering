@@ -456,7 +456,7 @@ export function resolveWallInput(
   if (choices.length === 0)
     return {
       choices,
-      errors: { time: '올바른 날짜와 시각을 입력해 주세요. 시계 전환으로 사라지는 시각은 선택할 수 없어요.' },
+      errors: { time: '올바른 날짜와 시각을 입력해 주세요. 시계 전환으로 사라지는 시각은 선택할 수 없습니다.' },
     };
   for (const value of preferred) {
     if (!value) continue;
@@ -466,7 +466,7 @@ export function resolveWallInput(
     if (wall.date === date && wall.time === time) return { choices, errors: {}, instant: at };
   }
   if (choices.length > 1)
-    return { choices, errors: { time: '같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.' } };
+    return { choices, errors: { time: '같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택해 주세요.' } };
   return { choices, errors: {}, instant: new Date(choices[0].scheduledAt) };
 }
 
@@ -654,7 +654,7 @@ export function planDraft(
   const lastAllowed = maxUntil(calendarDates[0]);
   if (calendarDates[calendarDates.length - 1] > lastAllowed) {
     const inputUntil = keep.filter((date) => calendarDate(date) <= lastAllowed).at(-1)!;
-    errors.until = `${zoneTitle(calendarZone)} 기준으로 ${REPEAT_SPAN_LABEL} 범위를 넘어요. 입력 종료일을 ${inputUntil}까지로 줄여 주세요.`;
+    errors.until = `${zoneTitle(calendarZone)} 기준으로 ${REPEAT_SPAN_LABEL} 범위를 넘습니다. 입력 종료일을 ${inputUntil}까지로 줄여 주세요.`;
     return { errors, ambiguousTimes };
   }
   if (Object.keys(errors).length) return { errors, ambiguousTimes };
@@ -696,13 +696,10 @@ export function previewOf(plan: Pick<MeetingPlan, 'dates'>, all_: StudyMeeting[]
   const all = [...existing.map((m) => m.date), ...plan.dates].sort();
   const nos = plan.dates.map((d) => all.indexOf(d) + 1);
   const first = plan.dates[0];
-  const lastNew = plan.dates[plan.dates.length - 1];
-  const lastOld = existing[existing.length - 1]?.date;
   return {
     from: Math.min(...nos),
     to: Math.max(...nos),
     shifted: existing.filter((m) => m.date > first).length,
-    extendsTo: lastOld && lastNew > lastOld ? lastNew : undefined,
   };
 }
 

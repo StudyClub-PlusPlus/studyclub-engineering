@@ -8,6 +8,7 @@ import {
   Button,
   ButtonLink,
   Checkbox,
+  IconButton,
   Input,
   Modal,
   Select,
@@ -20,7 +21,7 @@ import {
   TimeZoneField,
 } from '@studyclub/ui';
 import { localDateTime, relativeTimeChanges, scheduleZoneTitle } from '@studyclub/utils';
-import { CalendarPlus, Mic, Plus, X } from 'lucide-react';
+import { CalendarPlus, Plus, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { type ApiAttendance } from '@/features/attendance/types';
@@ -67,13 +68,16 @@ import { type ApiMeetingList } from '@/features/schedule/types';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
-/** 끝난 스터디 · 종료일 뒤 회차는 응답에 재료가 없어 화면이 미리 막지 못한다 — 이 거절은 서버 문구를 그대로 보인다. */
+/** 종료일 뒤 회차는 응답에 재료가 없어 화면이 미리 막지 못한다. 열어 둔 사이 스터디가 끝나기도 한다 — 이 거절은 서버 문구를 그대로 보인다. */
 const SERVER_ONLY_REJECTIONS = new Set(['STUDY_ENDED', 'MEETING_AFTER_STUDY_END']);
 
+function errorCodeOf(e: unknown): string | undefined {
+  return e instanceof ApiError ? (e.body as { errorCode?: string } | undefined)?.errorCode : undefined;
+}
+
 function serverOnlyRejection(e: unknown): string | null {
-  if (!(e instanceof ApiError)) return null;
-  const code = (e.body as { errorCode?: string } | undefined)?.errorCode;
-  return code && SERVER_ONLY_REJECTIONS.has(code) ? e.message : null;
+  const code = errorCodeOf(e);
+  return code && SERVER_ONLY_REJECTIONS.has(code) ? (e as ApiError).message : null;
 }
 
 function PresenterCell({
@@ -83,6 +87,7 @@ function PresenterCell({
   myParticipantId,
   people,
   started,
+  pending,
   onSign,
 }: {
   label: string;
@@ -92,6 +97,8 @@ function PresenterCell({
   myParticipantId: number | null;
   people: { id: string; name: string; displayName?: string; left?: boolean }[];
   started: boolean;
+  /** 이 칸의 신청 · 취소 요청이 오가는 중 — 두 번 눌리지 않게 잠근다 */
+  pending: boolean;
   onSign: (on: boolean) => void;
 }) {
   const myId = myParticipantId != null ? String(myParticipantId) : null;
@@ -103,35 +110,40 @@ function PresenterCell({
   if (!started && myId && !isMeWithdrawn) {
     if (!slotValue && otherValue !== myId) {
       return (
-        <Button type='button' variant='secondary' size='sm' aria-label={`${label} 신청`} onClick={() => onSign(true)} className='w-full rounded-pill'>
+        <Button
+          type='button'
+          variant='secondary'
+          size='sm'
+          aria-label={`${label} 신청`}
+          loading={pending}
+          onClick={() => onSign(true)}
+          // 칸 너비를 따르되 제목 열이 없어 칸이 넓어져도 길게 늘어나지 않게 한다
+          className='w-full max-w-32 rounded-pill'
+        >
           신청
         </Button>
       );
     }
     if (slotValue === myId) {
       return (
-        <span className='relative inline-flex h-8 w-full min-w-16 items-center rounded-pill bg-brand-subtle px-1 type-label-sm text-brand'>
-          <span className='flex-1 truncate text-center'>{name}</span>
-          <button
-            // ui-native: 내 이름 칩 안의 빼기 표시 — 칩의 일부
-            type='button'
+        <span className='relative inline-flex h-8 w-full min-w-16 max-w-32 items-center gap-1 rounded-pill bg-brand-subtle pl-7 pr-1 type-label-sm text-brand'>
+          <span className='min-w-0 flex-1 truncate text-center'>{name}</span>
+          <IconButton
+            size='xs'
+            variant='tertiary'
+            icon={<X strokeWidth={2.5} />}
             aria-label={`${label} 신청 취소`}
             title='신청 취소'
+            loading={pending}
             onClick={() => onSign(false)}
-            className='grid h-5 w-5 shrink-0 place-items-center rounded-full hover:bg-brand hover:text-on-brand'
-          >
-            <X size={11} strokeWidth={2.5} aria-hidden />
-          </button>
+          />
         </span>
       );
     }
   }
 
   return name ? (
-    <span className='inline-flex items-center gap-1'>
-      <Mic size={12} aria-hidden />
-      {name}
-    </span>
+    <span>{name}</span>
   ) : (
     <span className='block text-center text-fg-muted'>-</span>
   );
@@ -187,7 +199,6 @@ function AddMeetingForm({
         existing,
       )
     : undefined;
-  if (preview?.extendsTo && plan) preview.extendsTo = plan.dates[plan.dates.length - 1];
   const first = plan?.dates[0];
   const firstInstant = plan ? new Date(plan.scheduledAts[0]) : undefined;
   const inputInstant = resolveWallInput(draft.date, draft.time, inputZone, [draft.occurrences?.[draft.date]]).instant;
@@ -257,7 +268,7 @@ function AddMeetingForm({
           <Select
             key={date}
             label={`${date} 시각 구분`}
-            helper='이날은 같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.'
+            helper='이날은 같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택해 주세요.'
             value={choices.some((c) => c.scheduledAt === draft.occurrences?.[date]) ? draft.occurrences![date] : ''}
             onChange={(e) => change({ occurrences: { ...draft.occurrences, [date]: e.target.value } })}
           >
@@ -381,7 +392,6 @@ function AddMeetingForm({
                     기존 회차 <b className='tnum'>{preview.shifted}</b>개의 번호가 뒤로 밀립니다.
                   </li>
                 )}
-                {preview.extendsTo && <li>마지막 회차 뒤라 스터디 기간이 {preview.extendsTo}까지 늘어납니다.</li>}
               </ul>
             </>
           ) : formState.isSubmitted && errors.form ? (
@@ -404,7 +414,9 @@ export function ScheduleTab({
   meetingData,
   attendanceData,
   refetchMeetings,
-  canEdit,
+  canEdit: canEditGroup,
+  ended = false,
+  showCalendar = true,
   onDirty,
 }: {
   study: Study;
@@ -414,8 +426,13 @@ export function ScheduleTab({
   attendanceData?: ApiAttendance;
   refetchMeetings: () => Promise<unknown>;
   canEdit: boolean;
+  /** 끝난 스터디 — 회차를 만들거나 고치거나 지우지 않고, 발표 신청도 닫는다. 보기만 한다 */
+  ended?: boolean;
+  /** 「구글 캘린더에 추가」 — 내 반을 볼 때만. 다른 반 회차는 내 일정이 아니다 */
+  showCalendar?: boolean;
   onDirty: (value: boolean) => void;
 }) {
+  const canEdit = canEditGroup && !ended;
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const myParticipantId = meetingData?.me.participantId ?? null;
@@ -440,6 +457,8 @@ export function ScheduleTab({
   const [announce, setAnnounce] = useState<string | null>(null);
   /** 저장 · 삭제 요청 중 — 두 번 눌러 회차가 두 번 생기지 않게 잠근다. */
   const [saving, setSaving] = useState(false);
+  /** 신청 · 취소 요청이 오가는 발표자 칸 — `회차 ID:칸` */
+  const [signing, setSigning] = useState<Set<string>>(() => new Set());
 
   const apiMeetings = apiMeetingsOf(meetingData, group);
   const pendingMeetings: ProtoMeeting[] = pendingAdds.map((m) => ({
@@ -547,7 +566,9 @@ export function ScheduleTab({
         zonedInstant(m.date, m.time ?? group.startAt, group.timeZone).toISOString(),
     );
 
-  const nextMeeting = meetings.find((m) => m.scheduledAt && !pendingIds.has(m.id) && !startedOf(m));
+  const nextMeeting = showCalendar
+    ? meetings.find((m) => m.scheduledAt && !pendingIds.has(m.id) && !startedOf(m))
+    : undefined;
 
   const value = (m: ProtoMeeting) =>
     drafts[m.id] ?? {
@@ -557,6 +578,29 @@ export function ScheduleTab({
       presenter1: m.presenter1 ?? '',
       presenter2: m.presenter2 ?? '',
     };
+  /** 적은 제목만 — 킥오프의 기본 제목 「킥오프」는 회차 칸이 이미 말한다 */
+  const writtenTitle = (m: ProtoMeeting) => {
+    const title = value(m).title;
+    return isKickoff(m) && title === '킥오프' ? '' : title;
+  };
+  // 보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 빼고 발표자 칸을 넓힌다
+  const showTitle = canEdit || meetings.some((m) => writtenTitle(m));
+  const columns = (
+    <colgroup>
+      {canEdit && <col className='w-10' />}
+      {/* 「킥오프」 세 글자가 한 줄에 들어가는 폭 */}
+      <col className='w-20' />
+      <col className='w-36' />
+      <col className='w-36' />
+      {showTitle && <col />}
+      <col className={showTitle ? 'w-[13%]' : undefined} />
+      <col className={showTitle ? 'w-[13%]' : undefined} />
+    </colgroup>
+  );
+  const tableClass = cx(
+    'w-full table-fixed border-separate border-spacing-0 type-body-sm',
+    showTitle ? 'min-w-240' : 'min-w-160',
+  );
   const dirty = Object.keys(drafts).length > 0 || pendingAdds.length > 0;
   const changedIds = Object.keys(drafts).filter((id) => meetings.some((m) => m.id === id));
   const projected = meetings.map((m) => (drafts[m.id] ? { ...m, date: drafts[m.id]!.date } : m));
@@ -629,6 +673,9 @@ export function ScheduleTab({
   async function sign(m: ProtoMeeting, slot: 1 | 2, on: boolean) {
     const id = Number(m.id);
     const which = `발표자${slot}`;
+    const key = `${m.id}:${slot}`;
+    if (signing.has(key)) return;
+    setSigning((cur) => new Set(cur).add(key));
     try {
       if (on) {
         await registerPresenter(Number(study.id), id, slot);
@@ -644,15 +691,28 @@ export function ScheduleTab({
         on ? `${meetingLabel(m)} ${which}로 신청했습니다.` : `${meetingLabel(m)} ${which} 신청을 취소했습니다.`,
       );
     } catch (e) {
-      // 취소 실패는 남이 신청해서가 아니다 — 그사이 회차가 시작했거나 네비게이터가 칸을 바꿨을 수 있다
+      const code = errorCodeOf(e);
       setNotice(
         serverOnlyRejection(e) ??
-          (on
-            ? `방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`
-            : `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
+          (code === 'MEETING_ALREADY_STARTED'
+            ? '이미 시작한 회차라 바꿀 수 없습니다.'
+            : code === 'PRESENTER_SLOT_TAKEN'
+              ? `방금 다른 크루가 ${meetingLabel(m)} ${which}로 신청했습니다.`
+              : code === 'PRESENTER_ALREADY_ASSIGNED'
+                ? (e as ApiError).message
+                : on
+                ? '신청하지 못했습니다. 다시 시도해 주세요.'
+                : // 취소 실패는 남이 신청해서가 아니다 — 네비게이터가 그사이 칸을 바꿨을 수 있다
+                  `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
       );
     }
+    // 목록을 다시 받을 때까지 잠가 둔다 — 요청이 끝나자마자 풀면 다시 받는 동안 옛 칩이 눌린다
     await refetchMeetings();
+    setSigning((cur) => {
+      const next = new Set(cur);
+      next.delete(key);
+      return next;
+    });
   }
 
   /** 킥오프·시작한 회차는 체크박스 없음 — 출석이 걸려 있어 지우지 않는다 */
@@ -700,7 +760,7 @@ export function ScheduleTab({
         setNotice(
           e instanceof ApiError && e.status === 409
             ? e.message
-            : '회차를 지우지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+            : '회차를 지우지 못했습니다. 다시 시도해 주세요.',
         );
         await refetchMeetings();
         setSaving(false);
@@ -767,7 +827,7 @@ export function ScheduleTab({
       );
     } catch (e) {
       // 고친 값은 그대로 두어 다시 저장할 수 있게 한다. 이미 반영된 것이 있을 수 있어 목록은 다시 읽는다
-      setNotice(serverOnlyRejection(e) ?? '일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+      setNotice(serverOnlyRejection(e) ?? '일정을 저장하지 못했습니다. 다시 저장해 주세요.');
       await refetchMeetings();
       setSaving(false);
       return;
@@ -800,6 +860,7 @@ export function ScheduleTab({
               variant='secondary'
               size='sm'
               leadingIcon={<CalendarPlus size={15} />}
+              title={`다음 회차: ${meetingLabel(nextMeeting)}`}
               href={googleCalendarUrl({
                 title: [meetingData?.study.title ?? study.title.ko, meetingLabel(nextMeeting), nextMeeting.title]
                   .filter((part, i, all) => part && all.indexOf(part) === i)
@@ -808,7 +869,7 @@ export function ScheduleTab({
                 details: meetingData?.study.discordChannelUrl,
               })}
             >
-              다음 회차 구글 캘린더에 추가
+              구글 캘린더에 추가
             </ButtonLink>
           )}
           {canEdit ? (
@@ -825,16 +886,15 @@ export function ScheduleTab({
           ) : (
             <span className='type-label-sm text-fg-muted'>내 시간대: {scheduleZoneTitle(zone)}</span>
           )}
-          {canEdit && (
-            // 시간대를 고른 뒤 그 시간대로 회차를 더한다 — 셀렉트 오른쪽 (playground ScheduleManager 와 같은 순서)
-            <Button size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+          {canEdit && meetings.length > 0 && (
+            // 시간대를 고른 뒤 그 시간대로 회차를 더한다 — 셀렉트 오른쪽 (playground ScheduleManager 와 같은 순서).
+            // 회차가 없으면 빈 카드 안의 「회차 추가」 하나만 둔다
+            <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
               회차 추가
             </Button>
           )}
         </div>
       </div>
-
-      {canEdit && <p className='type-label-sm text-fg-muted'>선택한 지역의 시간으로 입력해 주세요.</p>}
 
       {notice && (
         <p role='status' className='rounded-control bg-warning-50 px-3 py-2 type-label-lg text-warning-700'>
@@ -877,7 +937,14 @@ export function ScheduleTab({
       )}
 
       {meetings.length === 0 ? (
-        <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>아직 회차가 없습니다.</div>
+        <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          <p>아직 회차가 없습니다.</p>
+          {canEdit && (
+            <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+              회차 추가
+            </Button>
+          )}
+        </div>
       ) : (
         <div className='card overflow-clip'>
           {/* 액션바 + 컬럼 헤더 — sticky로 함께 고정, overflow-x-auto 밖에 위치 */}
@@ -892,7 +959,7 @@ export function ScheduleTab({
                       size='sm'
                       variant='danger'
                       disabled={picked.length === 0}
-                      title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 고르세요' : undefined}
+                      title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 골라 주세요' : undefined}
                       onClick={() => setBulkConfirm(true)}
                     >
                       삭제
@@ -931,16 +998,8 @@ export function ScheduleTab({
             )}
             {/* 헤더 테이블 — 바디 테이블과 가로 스크롤 동기화 */}
             <div ref={headerScrollRef} className='overflow-x-hidden'>
-              <table className='w-full min-w-240 table-fixed border-separate border-spacing-0 type-body-sm'>
-                <colgroup>
-                  {canEdit && <col className='w-10' />}
-                  <col className='w-[6%]' />
-                  <col className='w-36' />
-                  <col className='w-36' />
-                  <col />
-                  <col className='w-[13%]' />
-                  <col className='w-[13%]' />
-                </colgroup>
+              <table className={tableClass}>
+                {columns}
                 <thead>
                   <tr className='text-left type-label-sm text-fg-muted'>
                     {canEdit && (
@@ -958,7 +1017,7 @@ export function ScheduleTab({
                     <th className='border-b border-border px-4 py-3 text-center'>회차</th>
                     <th className='border-b border-border px-2 py-3 text-center'>일자</th>
                     <th className='border-b border-border px-2 py-3 text-center'>시각 ({zoneLabel(zone)})</th>
-                    <th className='border-b border-border min-w-56 px-2 py-3 text-center'>제목</th>
+                    {showTitle && <th className='border-b border-border min-w-56 px-2 py-3 text-center'>제목</th>}
                     <th className='border-b border-border px-2 py-3 text-center'>발표자1</th>
                     <th className='border-b border-border px-2 py-3 text-center'>발표자2</th>
                   </tr>
@@ -968,16 +1027,8 @@ export function ScheduleTab({
           </div>
           {/* 바디 스크롤 컨테이너 */}
           <div ref={bodyScrollRef} className='overflow-x-auto'>
-            <table className='w-full min-w-240 table-fixed border-separate border-spacing-0 type-body-sm'>
-              <colgroup>
-                {canEdit && <col className='w-10' />}
-                <col className='w-[6%]' />
-                <col className='w-36' />
-                <col className='w-36' />
-                <col />
-                <col className='w-[13%]' />
-                <col className='w-[13%]' />
-              </colgroup>
+            <table className={tableClass}>
+              {columns}
               <tbody>
                 {meetings.map((m) => {
                   const v = value(m);
@@ -1022,8 +1073,8 @@ export function ScheduleTab({
                           )}
                         </td>
                       )}
-                      <td className='px-4 py-3 text-center font-semibold'>
-                        {m.no === 0 ? '0' : `${m.no}`}
+                      <td className='whitespace-nowrap px-4 py-3 text-center font-semibold'>
+                        {isKickoff(m) ? '킥오프' : m.no}
                         {pendingIds.has(m.id) && (
                           <span className='block text-xs font-normal text-warning-700'>저장 전</span>
                         )}
@@ -1078,22 +1129,24 @@ export function ScheduleTab({
                           </div>
                         )}
                       </td>
-                      <td className='px-2 py-3 text-center'>
-                        {editable ? (
-                          <Input
-                            aria-label={`${meetingLabel(m)} 제목`}
-                            size='sm'
-                            placeholder='제목'
-                            maxLength={50}
-                            value={v.title}
-                            error={errors.title}
-                            onChange={(e) => update(m, { title: e.target.value })}
-                            className='w-full px-2 py-1'
-                          />
-                        ) : (
-                          v.title || <span className='block text-center text-fg-muted'>-</span>
-                        )}
-                      </td>
+                      {showTitle && (
+                        <td className='px-2 py-3 text-center'>
+                          {editable ? (
+                            <Input
+                              aria-label={`${meetingLabel(m)} 제목`}
+                              size='sm'
+                              placeholder='제목'
+                              maxLength={50}
+                              value={v.title}
+                              error={errors.title}
+                              onChange={(e) => update(m, { title: e.target.value })}
+                              className='w-full px-2 py-1'
+                            />
+                          ) : (
+                            writtenTitle(m) || <span className='block text-center text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      )}
                       <td className='px-2 py-3 text-center'>
                         {isKickoff(m) ? (
                           <span className='block text-center text-fg-muted'>-</span>
@@ -1133,7 +1186,8 @@ export function ScheduleTab({
                             otherValue={v.presenter2}
                             myParticipantId={myParticipantId}
                             people={people}
-                            started={started}
+                            started={started || ended}
+                            pending={signing.has(`${m.id}:1`)}
                             onSign={(on) => void sign(m, 1, on)}
                           />
                         )}
@@ -1178,7 +1232,8 @@ export function ScheduleTab({
                             otherValue={v.presenter1}
                             myParticipantId={myParticipantId}
                             people={people}
-                            started={started}
+                            started={started || ended}
+                            pending={signing.has(`${m.id}:2`)}
                             onSign={(on) => void sign(m, 2, on)}
                           />
                         )}
@@ -1210,8 +1265,8 @@ export function ScheduleTab({
       >
         <p className='type-body-sm text-fg-secondary'>
           {picked.length === 1
-            ? `${meetingLabel(picked[0]!)}(${dayLabel(picked[0]!.date)})를 지울까요?`
-            : `회차 ${picked.length}개(${picked.map((m) => meetingLabel(m)).join(', ')})를 지울까요?`}{' '}
+            ? `${meetingLabel(picked[0]!)}(${dayLabel(picked[0]!.date)})를 삭제할까요?`
+            : `회차 ${picked.length}개(${picked.map((m) => meetingLabel(m)).join(', ')})를 삭제할까요?`}{' '}
           뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.
         </p>
       </Modal>

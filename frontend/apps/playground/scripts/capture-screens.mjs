@@ -20,7 +20,7 @@
  *         "viewport": "desktop",                     // desktop(1280×900) · mobile(390×844)
  *         "fullPage": false,                         // 기본 false — 첫 화면만
  *         "click": ["문항별"],                        // 찍기 전에 누를 버튼·링크·체크박스·서랍 머리의 글자 (순서대로)
- *         "fill": { "#reopen-deadline": "2026-12-24" }, // click 다음에 채울 입력 칸 — 라벨(aria-label) 또는 #id → 값
+ *         "fill": { "#reopen-deadline": "2026-12-24" }, // click 다음에 채울 입력 칸 — 라벨(aria-label) 또는 #id · `textarea[aria-label="…"]` 같은 CSS → 값
  *         "select": { "반 개수": "4" },                // fill 다음에 고를 셀렉트 — 라벨(aria-label) → option value
  *         "clickAfter": ["저장"],                     // select 다음에 누를 버튼·링크의 글자 (순서대로)
  *         "scrollTo": "[data-anno=\"retros:3\"]",     // 찍기 전에 이 요소를 화면 가운데로
@@ -164,7 +164,8 @@ async function capture(browser, shot) {
   };
   await clickAll(shot.click);
   for (const [label, value] of Object.entries(shot.fill ?? {})) {
-    const field = label.startsWith('#') ? page.locator(label) : page.getByLabel(label, { exact: true });
+    const css = label.startsWith('#') || label.includes('[');
+    const field = css ? page.locator(label) : page.getByLabel(label, { exact: true });
     await field.first().fill(value, { timeout: 15_000 });
     await page.waitForTimeout(400);
   }
