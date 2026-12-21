@@ -125,7 +125,7 @@ function CategorySelect({ value, onChange }: { value: string; onChange: (v: stri
   return (
     <Select
       size='sm'
-      aria-label='주제'
+      aria-label='카테고리'
       value={value}
       onChange={(e) => onChange(e.target.value)}
       // 높이는 Select size='sm'(h-8) 그대로 — 검색 칸도 h-8. 걸러 낸 축은 브랜드 테두리 · 굵은 글씨로 드러낸다
@@ -134,7 +134,7 @@ function CategorySelect({ value, onChange }: { value: string; onChange: (v: stri
         value === 'all' ? 'border-border-strong text-fg-secondary' : 'border-brand font-semibold text-fg',
       )}
     >
-      <option value='all'>{value === 'all' ? '주제' : '전체'}</option>
+      <option value='all'>{value === 'all' ? '카테고리' : '전체'}</option>
       {CATEGORY_OPTIONS.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -196,7 +196,7 @@ const COLUMNS: Column[] = [
   },
   {
     key: 'category',
-    label: '주제',
+    label: '카테고리',
     cellClass: 'whitespace-nowrap text-fg-secondary',
     render: ({ s }) => <CategoryCell categories={categoriesOf(s)} />,
   },

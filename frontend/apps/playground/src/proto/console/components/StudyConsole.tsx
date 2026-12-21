@@ -708,7 +708,7 @@ export function StudyConsole({
       <div data-anno='attendee:1-4' className='mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3'>
         <SummaryStat label='진행 일정' value={study.schedule ? tx(study.schedule) : '미정 · 신청자 조율'} small />
         <SummaryStat
-          label='참석자'
+          label='참여 크루'
           value={String(clubStats?.attendees ?? active.length)}
           sub={study.recruitment?.capacity ? `정원 ${study.recruitment.capacity}명` : '정원 제한 없음'}
         />
