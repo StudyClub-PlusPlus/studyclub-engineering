@@ -509,7 +509,7 @@ export function StudyConsole({
             <span data-anno='attendee:1-3' className='inline-flex'>
               <Button
                 size='sm'
-                variant={draft ? 'primary' : 'tertiary'}
+                variant={draft ? 'primary' : 'secondary'}
                 aria-disabled={publishBlocked ? true : undefined}
                 aria-describedby={publishBlocked ? reasonId : undefined}
                 onClick={() => {
