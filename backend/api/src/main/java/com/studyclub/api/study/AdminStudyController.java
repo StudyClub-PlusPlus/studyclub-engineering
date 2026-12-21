@@ -124,19 +124,6 @@ public class AdminStudyController {
                 displayTimeZone(displayTimeZone, authentication));
     }
 
-    @Operation(
-            summary = "복제 원본 검색",
-            description =
-                    "ADMIN만 호출 가능. 일반 STUDY 중 지금 상태가 ENDED·CLOSED 인 스터디를 제목·한 줄 소개로 찾아"
-                            + " ID·제목만 돌려준다. keyword 는 필수(specs/study/spec.md 복제 원본 검색).")
-    @GetMapping("/copy-sources")
-    public AdminStudyCopySourceResponse copySources(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "20") int limit) {
-        return backofficeStudyListService.searchCopySources(keyword, offset, limit);
-    }
-
     private String displayTimeZone(String query, Authentication authentication) {
         return displayTimeZoneResolver.forBackOffice(
                 query, "displayTimeZone", (Long) authentication.getPrincipal());

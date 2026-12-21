@@ -10,10 +10,4 @@ interface BackofficeStudyDao {
     List<Study> getStudies(BackofficeStudyListFilter filter, Instant asOf, int offset, int limit);
 
     long count(BackofficeStudyListFilter filter, Instant asOf);
-
-    /** {@link #getStudies} 와 같은 조건으로 ID·제목만 읽는다. 정렬은 ID 내림차순. */
-    List<IdAndTitle> getIdAndTitles(
-            BackofficeStudyListFilter filter, Instant asOf, int offset, int limit);
-
-    record IdAndTitle(Long id, String title) {}
 }

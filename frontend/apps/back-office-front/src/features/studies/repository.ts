@@ -29,10 +29,9 @@ export function studyDetail(studyId: number) {
   return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, apiStudyDetailSchema);
 }
 
-/** 「종료 스터디 재활용」 검색 — 종료·마감 일반 스터디의 ID·제목만 받는다. 고른 뒤 내용은 studyDetail 로 받는다. */
-export function searchCopySources(keyword: string) {
+export function copySources(offset: number) {
   return http(
-    '/api/admin/studies/copy-sources' + qs({ keyword, limit: 20 }),
+    '/api/admin/studies' + qs({ studyKind: 'STUDY', statuses: 'ENDED,CLOSED', offset, limit: 20 }),
     z.object({ items: z.array(z.object({ studyId: z.number(), title: z.string() })), total: z.number() }),
   );
 }

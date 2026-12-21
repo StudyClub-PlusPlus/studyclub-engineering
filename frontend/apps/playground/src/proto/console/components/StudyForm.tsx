@@ -16,13 +16,12 @@ import {
   HelpPopover,
   Input,
   Modal,
-  Radio,
   Segmented,
+  Select,
   Textarea,
   TimePicker,
 } from '@studyclub/ui';
 import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
-import { Search } from 'lucide-react';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { canCopyStudy } from '../lib/reused-drafts';
@@ -236,112 +235,6 @@ function CharCount({ len, max, anno }: { len: number; max: number; anno?: string
   );
 }
 
-const COPY_SOURCE_LIMIT = 20;
-
-/**
- * 「종료 스터디 재활용」 — 검색어를 넣고 Enter 를 누르거나 칸 밖을 누르면 찾고, 결과를 칸 아래에 늘어놓는다.
- * 방향키는 표시만 옮기고, 포인터로 누르거나 Enter 를 쳐야 원본을 가져온다.
- */
-function CopySourceSearch({ sourceId, onSelect }: { sourceId?: string; onSelect: (id: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [searched, setSearched] = useState<string | null>(null);
-  const [marked, setMarked] = useState<string | null>(null);
-  const pointerPick = useRef(false);
-
-  // TODO(api): GET /api/admin/studies/copy-sources?keyword=&limit=20
-  const matches = searched
-    ? studies
-        .filter(canCopyStudy)
-        .filter((study) =>
-          `${tx(study.title)} ${tx(study.summary)}`.toLocaleLowerCase().includes(searched.toLocaleLowerCase()),
-        )
-        .sort((a, b) => b.study_id - a.study_id)
-    : [];
-  const shown = matches.slice(0, COPY_SOURCE_LIMIT);
-  const exact = shown.filter((study) => tx(study.title).trim().toLocaleLowerCase() === searched?.toLocaleLowerCase());
-  const results = [...exact, ...shown.filter((study) => !exact.includes(study))];
-  const selected = studies.find((study) => study.id === sourceId);
-  const rows = selected && !results.includes(selected) ? [selected, ...results] : results;
-  const checked = marked ?? sourceId;
-
-  function search() {
-    const keyword = query.trim();
-    setSearched(keyword || null);
-    if (keyword !== searched) setMarked(null);
-  }
-  function pick(id: string | undefined) {
-    if (id && id !== sourceId) onSelect(id);
-  }
-
-  return (
-    <div className='flex flex-col gap-2'>
-      <Input
-        label='종료 스터디 재활용'
-        help='종료 스터디의 제목, 한 줄 소개, 상세 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.'
-        size='sm'
-        leadingIcon={<Search size={14} />}
-        placeholder='제목 · 한 줄 소개 검색'
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onBlur={search}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          search();
-        }}
-      />
-      {rows.length > 0 && (
-        <div
-          data-anno='reuse:2-1'
-          role='radiogroup'
-          aria-label='검색 결과'
-          className='flex max-h-48 flex-col gap-2 overflow-y-auto'
-          onPointerDown={() => (pointerPick.current = true)}
-          onKeyDown={(event) => {
-            pointerPick.current = false;
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            pick(checked);
-          }}
-        >
-          {rows.map((study) => (
-            <Radio
-              key={study.id}
-              name='sourceStudy'
-              label={`${tx(study.title)} · #${study.study_id}`}
-              description={study.id === sourceId ? '가져온 원본' : undefined}
-              checked={checked === study.id}
-              onChange={() => setMarked(study.id)}
-              onClick={() => {
-                if (!pointerPick.current) return;
-                pointerPick.current = false;
-                pick(study.id);
-              }}
-            />
-          ))}
-        </div>
-      )}
-      {selected && (
-        <div>
-          <Button data-anno='reuse:2-2' variant='tertiary' size='sm' onClick={() => onSelect('')}>
-            선택 해제
-          </Button>
-        </div>
-      )}
-      {searched && matches.length === 0 && (
-        <p role='status' className='type-label-sm text-fg-muted'>
-          검색 결과가 없습니다.
-        </p>
-      )}
-      {matches.length > shown.length && (
-        <p role='status' className='type-label-sm text-fg-muted'>
-          {matches.length}건 중 {shown.length}건 · 검색어를 더 구체적으로 입력하세요.
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function StudyForm({
   value,
   errors,
@@ -398,20 +291,42 @@ export function StudyForm({
       >
         작성한 내용이 선택한 스터디의 내용으로 바뀝니다.
       </Modal>
+      {mode === 'create' && value.programMode === 'new' && value.kind === 'study' && (
+        <div data-anno='reuse:2' className='flex items-center gap-3'>
+          <span className='flex shrink-0 items-center gap-1'>
+            <label htmlFor='sourceStudy' className='type-label-lg text-neutral-800'>
+              종료 스터디 재활용
+            </label>
+            <HelpPopover label='종료 스터디 재활용 설명'>
+              끝난 스터디의 제목, 소개, 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.
+            </HelpPopover>
+          </span>
+          <div className='min-w-0 flex-1'>
+            <Select
+              id='sourceStudy'
+              size='sm'
+              value={value.sourceId ?? ''}
+              onChange={(event) => {
+                const source = studies.find((study) => study.id === event.target.value);
+                replace(source ? copyStudyForm(source) : EMPTY_FORM);
+              }}
+            >
+              <option value=''>지난 스터디 선택하기</option>
+              {studies
+                .filter(canCopyStudy)
+                .sort((a, b) => b.study_id - a.study_id)
+                .map((study) => (
+                  <option key={study.id} value={study.id}>
+                    {tx(study.title)} · #{study.study_id}
+                  </option>
+                ))}
+            </Select>
+          </div>
+        </div>
+      )}
       <div data-anno='11'>
         <ProgramField mode={mode} value={value} onChange={replace} />
       </div>
-      {mode === 'create' && value.programMode === 'new' && value.kind === 'study' && (
-        <div data-anno='reuse:2'>
-          <CopySourceSearch
-            sourceId={value.sourceId}
-            onSelect={(id) => {
-              const source = studies.find((study) => study.id === id);
-              replace(source ? copyStudyForm(source) : EMPTY_FORM);
-            }}
-          />
-        </div>
-      )}
 
       <div data-anno='4'>
         <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
@@ -720,12 +635,8 @@ function ProgramField({
         </span>
         <span data-anno='12-1' className='inline-flex'>
           <HelpPopover label='스터디 종류 설명' className='-my-0.5'>
-            <span className='block'>
-              스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.
-            </span>
-            <span className='mt-1 block'>
-              클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.
-            </span>
+            <span className='block'>스터디: 정해진 미팅 시각에 모여 진행합니다. 반별 네비게이터가 크루의 출석을 기록합니다.</span>
+            <span className='mt-1 block'>클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.</span>
             <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
           </HelpPopover>
         </span>
