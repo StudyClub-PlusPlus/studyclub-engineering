@@ -126,6 +126,75 @@
         "저장",
         "빈반 삭제"
       ]
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "schedule-tab",
+      "title": "일정 탭 — 킥오프 정하기 버튼 없이 테두리 「회차 추가」 하나, 킥오프 줄은 회차 칸 「킥오프」",
+      "path": "/proto/console/studies/20",
+      "viewport": "desktop",
+      "fullPage": true,
+      "click": [
+        "일정"
+      ]
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "schedule-time-dialog",
+      "title": "스터디 시간 수정 — 늘 펼친 안내 문장 없이 요일 · 시각 · 시간대만",
+      "path": "/proto/console/studies/20",
+      "viewport": "desktop",
+      "click": [
+        "일정",
+        "스터디 시간 수정"
+      ]
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "schedule-time-move",
+      "title": "시각을 바꾸면 시작 전 정규 회차도 옮길지 묻는다 (킥오프는 세지 않는다)",
+      "path": "/proto/console/studies/20",
+      "viewport": "desktop",
+      "click": [
+        "일정",
+        "스터디 시간 수정"
+      ],
+      "fill": {
+        "#rule-time": "21:00"
+      },
+      "clickAfter": [
+        "저장"
+      ]
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "schedule-no-time",
+      "title": "막 만든 반 — 「아직 이 반의 스터디 시간이 없습니다.」와 「스터디 시간 정하기」만",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자",
+        "반 추가"
+      ],
+      "fill": {
+        "반 제목": "테스트반"
+      },
+      "clickAfter": [
+        "저장",
+        "일정",
+        "테스트반"
+      ]
+    },
+    {
+      "story": "captain-assign-classes",
+      "name": "schedule-ended",
+      "title": "끝난 스터디 — 회차는 보기만 (회차 추가 · 체크박스 · 작업 바 없음), 규칙 · 스터디 시간은 고친다",
+      "path": "/proto/console/studies/22",
+      "viewport": "desktop",
+      "fullPage": true,
+      "click": [
+        "일정"
+      ]
     }
   ]
 }

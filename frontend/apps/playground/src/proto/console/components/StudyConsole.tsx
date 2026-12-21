@@ -29,7 +29,7 @@ import { NotificationReadReceipt } from '@core/components/NotificationsProvider'
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { StudyInfoCard } from '@core/components/StudyInfoCard';
 import { discordUrl, driveUrl } from '@core/lib/joined';
-import { wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
+import { isKickoff, wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
 import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
@@ -300,7 +300,7 @@ export function StudyConsole({
   }
 
   /** 반의 스터디 시간(요일 · 시각 · 시간대)을 정하거나 고친다. 회차는 건드리지 않는다 — 회차는 일정 표에서만 만든다. */
-  function saveRule(id: string, rule: ScheduleRule) {
+  function saveRule(id: string, rule: ScheduleRule, moveUpcoming = false) {
     const previous = classView({
       study,
       cls: classes.find((c) => c.id === id),
@@ -313,6 +313,17 @@ export function StudyConsole({
       for (const meeting of previous.meetings) {
         if (!meeting.scheduledAt)
           previous.source.patch(meeting.id, { scheduledAt: previous.source.startOf(meeting).toISOString() });
+      }
+    }
+    // 「옮기기」면 시작 전 정규 회차를 같은 날짜(옛 시간대 기준)의 새 시각 · 시간대로 옮긴다 — 서버의 moveUpcomingMeetings 와 같다.
+    // 킥오프는 스터디 하나의 회차라 반 시각을 따라가지 않는다
+    if (previous && moveUpcoming) {
+      const now = Date.now();
+      for (const meeting of previous.meetings) {
+        const start = previous.source.startOf(meeting);
+        if (isKickoff(meeting) || start.getTime() <= now) continue;
+        const { date } = wallParts(start, previous.cls.rule.tz);
+        previous.source.patch(meeting.id, { scheduledAt: zonedInstant(date, rule.time, rule.tz).toISOString() });
       }
     }
     setClasses((list) => list.map((c) => (c.id === id ? { ...c, rule } : c)));
@@ -346,6 +357,8 @@ export function StudyConsole({
     navigators,
     left,
   });
+  // 끝난 스터디 — 실제 앱은 스터디 상세의 phase(CLOSED)로 같은 판정을 받는다 (사용자 사이트 일정 탭과 같다)
+  const ended = study.status === 'closed';
   // 회고 탭 — 고른 반의 크루만 쓸 사람으로 본다. 반이 하나면 나누지 않는다(스터디 전체)
   const classCrewKey =
     classes.length > 1
@@ -737,14 +750,11 @@ export function StudyConsole({
             <div>
               <ClassPicker classes={classes} classId={classId} onClass={requestClass} anno='schedule:0' />
               {/* 반을 바꾸면 카드와 표를 함께 새로 연다 — 고치던 규칙·줄은 그 반의 것이다. 키는 감싼 쪽 하나에만 둔다 */}
-              {!hasSchedule(view.cls) && view.meetings.length === 0 ? (
+              {/* 킥오프는 스터디 하나의 회차라 반을 막 만들어도 있을 수 있다 — 정규 회차로만 가른다 */}
+              {!hasSchedule(view.cls) && view.meetings.every(isKickoff) ? (
                 // 신청자 탭에서 제목만으로 만든 반 — 언제 모일지 정해야 회차와 출석부가 생긴다
                 <div data-anno='schedule:14' className='card px-6 py-10 text-center'>
                   <p className='type-label-lg text-fg'>아직 이 반의 스터디 시간이 없습니다.</p>
-                  <p className='mt-1.5 type-body-sm text-fg-muted'>
-                    요일 · 시각을 정한 뒤 일정 표의 「회차 추가」로 회차를 만듭니다. 그 요일 · 시각이 매주 반복으로
-                    채워집니다.
-                  </p>
                   <Button
                     size='sm'
                     className='mt-4'
@@ -774,7 +784,8 @@ export function StudyConsole({
                   <ScheduleManager
                     study={study}
                     group={view.group}
-                    canEdit
+                    // 끝난 스터디는 회차를 보기만 한다 — 서버가 회차 쓰기를 409 STUDY_ENDED 로 막는다. 규칙은 위 카드에서 고친다
+                    canEdit={!ended}
                     source={view.source}
                     onDirtyChange={setTableDirty}
                     startAdding={addOnOpen}
@@ -786,9 +797,15 @@ export function StudyConsole({
               <ClassScheduleDialog
                 open={ruleOpen}
                 cls={view.cls}
+                // 끝난 스터디는 옮기기를 서버가 409 로 막으므로 묻지 않는다
+                upcomingCount={
+                  ended
+                    ? 0
+                    : view.meetings.filter((m) => !isKickoff(m) && view.source.startOf(m).getTime() > Date.now()).length
+                }
                 onClose={() => setRuleOpen(false)}
-                onSave={(rule) => {
-                  saveRule(view.cls.id, rule);
+                onSave={(rule, moveUpcoming) => {
+                  saveRule(view.cls.id, rule, moveUpcoming);
                   setRuleOpen(false);
                 }}
               />
@@ -796,9 +813,6 @@ export function StudyConsole({
           ) : (
             <div data-anno='schedule:11' className='card px-6 py-10 text-center'>
               <p className='type-label-lg text-fg'>아직 반이 없습니다.</p>
-              <p className='mt-1.5 type-body-sm text-fg-muted'>
-                신청자 탭에서 반을 만들면 여기서 그 반이 언제 모일지 정할 수 있습니다.
-              </p>
               <Button
                 size='sm'
                 className='mt-4'
