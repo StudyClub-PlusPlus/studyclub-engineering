@@ -16,13 +16,12 @@ import {
   HelpPopover,
   Input,
   Modal,
-  Radio,
+  SearchCombobox,
   Segmented,
   Textarea,
   TimePicker,
 } from '@studyclub/ui';
 import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
-import { Search } from 'lucide-react';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { canCopyStudy } from '../lib/reused-drafts';
@@ -238,105 +237,54 @@ function CharCount({ len, max, anno }: { len: number; max: number; anno?: string
 
 const COPY_SOURCE_LIMIT = 20;
 
-/**
- * 「종료 스터디 재활용」 — 검색어를 넣고 Enter 를 누르거나 칸 밖을 누르면 찾고, 결과를 칸 아래에 늘어놓는다.
- * 방향키는 표시만 옮기고, 포인터로 누르거나 Enter 를 쳐야 원본을 가져온다.
- */
+/** 「종료 스터디 재활용」 — 치다 멈추면 찾아 목록 창에 띄우고, 고른 원본은 칸 아래 한 줄로 남긴다. */
 function CopySourceSearch({ sourceId, onSelect }: { sourceId?: string; onSelect: (id: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [searched, setSearched] = useState<string | null>(null);
-  const [marked, setMarked] = useState<string | null>(null);
-  const pointerPick = useRef(false);
+  const [keyword, setKeyword] = useState('');
 
   // TODO(api): GET /api/admin/studies/copy-sources?keyword=&limit=20
-  const matches = searched
+  const matches = keyword
     ? studies
         .filter(canCopyStudy)
         .filter((study) =>
-          `${tx(study.title)} ${tx(study.summary)}`.toLocaleLowerCase().includes(searched.toLocaleLowerCase()),
+          `${tx(study.title)} ${tx(study.summary)}`.toLocaleLowerCase().includes(keyword.toLocaleLowerCase()),
         )
         .sort((a, b) => b.study_id - a.study_id)
     : [];
   const shown = matches.slice(0, COPY_SOURCE_LIMIT);
-  const exact = shown.filter((study) => tx(study.title).trim().toLocaleLowerCase() === searched?.toLocaleLowerCase());
+  const exact = shown.filter((study) => tx(study.title).trim().toLocaleLowerCase() === keyword.toLocaleLowerCase());
   const results = [...exact, ...shown.filter((study) => !exact.includes(study))];
   const selected = studies.find((study) => study.id === sourceId);
-  const rows = selected && !results.includes(selected) ? [selected, ...results] : results;
-  const checked = marked ?? sourceId;
-
-  function search() {
-    const keyword = query.trim();
-    setSearched(keyword || null);
-    if (keyword !== searched) setMarked(null);
-  }
-  function pick(id: string | undefined) {
-    if (id && id !== sourceId) onSelect(id);
-  }
+  const status = !keyword
+    ? undefined
+    : matches.length === 0
+      ? '검색 결과가 없습니다.'
+      : matches.length > shown.length
+        ? `${matches.length}건 중 ${shown.length}건 · 검색어를 더 구체적으로 입력하세요.`
+        : undefined;
 
   return (
     <div className='flex flex-col gap-2'>
-      <Input
+      <SearchCombobox
         label='종료 스터디 재활용'
         help='종료 스터디의 제목, 한 줄 소개, 상세 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.'
-        size='sm'
-        leadingIcon={<Search size={14} />}
         placeholder='제목 · 한 줄 소개 검색'
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onBlur={search}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          search();
+        size='sm'
+        options={results.map((study) => ({ value: study.id, label: `${tx(study.title)} · #${study.study_id}` }))}
+        status={status}
+        onSearch={setKeyword}
+        onPick={(id) => {
+          if (id !== sourceId) onSelect(id);
         }}
       />
-      {rows.length > 0 && (
-        <div
-          data-anno='reuse:2-1'
-          role='radiogroup'
-          aria-label='검색 결과'
-          className='flex max-h-48 flex-col gap-2 overflow-y-auto'
-          onPointerDown={() => (pointerPick.current = true)}
-          onKeyDown={(event) => {
-            pointerPick.current = false;
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            pick(checked);
-          }}
-        >
-          {rows.map((study) => (
-            <Radio
-              key={study.id}
-              name='sourceStudy'
-              label={`${tx(study.title)} · #${study.study_id}`}
-              description={study.id === sourceId ? '가져온 원본' : undefined}
-              checked={checked === study.id}
-              onChange={() => setMarked(study.id)}
-              onClick={() => {
-                if (!pointerPick.current) return;
-                pointerPick.current = false;
-                pick(study.id);
-              }}
-            />
-          ))}
-        </div>
-      )}
       {selected && (
-        <div>
-          <Button data-anno='reuse:2-2' variant='tertiary' size='sm' onClick={() => onSelect('')}>
+        <div data-anno='reuse:2-1' className='flex items-center gap-2 type-label-sm text-fg-muted'>
+          <span className='min-w-0 truncate'>
+            가져온 원본: {tx(selected.title)} · #{selected.study_id}
+          </span>
+          <Button variant='tertiary' size='sm' onClick={() => onSelect('')}>
             선택 해제
           </Button>
         </div>
-      )}
-      {searched && matches.length === 0 && (
-        <p role='status' className='type-label-sm text-fg-muted'>
-          검색 결과가 없습니다.
-        </p>
-      )}
-      {matches.length > shown.length && (
-        <p role='status' className='type-label-sm text-fg-muted'>
-          {matches.length}건 중 {shown.length}건 · 검색어를 더 구체적으로 입력하세요.
-        </p>
       )}
     </div>
   );
