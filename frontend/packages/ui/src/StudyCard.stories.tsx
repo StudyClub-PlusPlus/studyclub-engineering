@@ -64,6 +64,19 @@ export const NarrowDates: Story = {
   ],
 };
 
+/** 30자 제목은 PC에서 2줄까지 보이고, 모바일에서는 1줄에서 말줄임된다. 썸네일과 겹치지 않는다 */
+export const LongTitle: Story = {
+  args: { title: '타입스크립트로 배우는 Next.js 완전 정복 기초부터 최신' },
+};
+
+/** 업로드한 가로 사진도 가운데를 정사각형으로 잘라 같은 틀에 채운다 */
+export const UploadedWideImage: Story = {
+  args: {
+    image:
+      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><rect width='640' height='360' fill='%23fcd34d'/><circle cx='320' cy='180' r='110' fill='%23f97316'/></svg>",
+  },
+};
+
 export const ClosingSoon: Story = {
   args: { category: 'AI · ML', badge: { label: '마감임박 D-1', dotClassName: 'bg-closingsoon-dot' } },
 };

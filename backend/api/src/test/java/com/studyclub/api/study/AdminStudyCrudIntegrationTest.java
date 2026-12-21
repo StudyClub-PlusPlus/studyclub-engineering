@@ -243,6 +243,23 @@ class AdminStudyCrudIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패(수정) - 제목이 30자를 넘으면 400 + errorCode INVALID_INPUT, 제목은 그대로")
+    void updateRejectsTitleOver30Chars() {
+        Long studyId = createStudy("수정 전 제목");
+
+        var response =
+                exchange(
+                        HttpMethod.PATCH,
+                        "/api/admin/studies/" + studyId,
+                        ADMIN_ID,
+                        Map.of("title", "가".repeat(31)));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+        assertThat(studyRepository.findById(studyId).orElseThrow().getTitle()).isEqualTo("수정 전 제목");
+    }
+
+    @Test
     @DisplayName("실패(수정) - 없는 스터디는 404 + errorCode NOT_FOUND")
     void updateNotFound() {
         var response =

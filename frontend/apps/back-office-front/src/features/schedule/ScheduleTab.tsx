@@ -21,7 +21,7 @@ import { GroupInfoCard } from '@/features/schedule/GroupInfoCard';
 import { GroupPicker } from '@/features/schedule/GroupPicker';
 import { useScheduleGroups, withServerTz } from '@/features/schedule/groups';
 import { GroupTimeDialog } from '@/features/schedule/GroupTimeDialog';
-import { groupTimeLabel, hasTime } from '@/features/schedule/meetings';
+import { groupTimeLabel, hasTime, isKickoff } from '@/features/schedule/meetings';
 import { ScheduleTable } from '@/features/schedule/ScheduleTable';
 import type { ApiStudyDetail } from '@/features/studies/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
@@ -52,20 +52,23 @@ export function ScheduleTab({
   onDirtyChange: (dirty: boolean) => void;
   /** 저장하지 않은 고침이 있으면 먼저 묻고, 나가기로 하면 `go` 를 부른다. */
   guard: (go: () => void) => void;
-  /** 출석 탭의 「회차 추가하러 가기」로 왔다 — 회차 추가 창(스터디 시간이 없으면 스터디 시간 창)을 바로 연다. */
+  /** 출석 탭의 「회차 추가」(스터디 시간이 없으면 「스터디 시간 정하기」)로 왔다 — 그 창을 바로 연다. */
   startAdding?: boolean;
   onStartedAdding?: () => void;
 }) {
   const studyId = detail.id;
   // 신청자 탭에서 만든 서버 반 — 둘 이상이면 반 칩이 선다
-  const { groups, error: groupsError } = useScheduleGroups(studyId);
+  const { groups, loading: groupsLoading, error: groupsError } = useScheduleGroups(studyId);
   const picked = groups.find((g) => g.id === groupId) ?? groups[0];
   const serverGroupId = picked ? Number(picked.id) : undefined;
   const query = useGroupMeetings(studyId, serverGroupId);
   const group = picked && withServerTz(picked, query.data);
   const meetings = useMemo(() => (query.data ? toMeetings(query.data) : []), [query.data]);
   const [timeOpen, setTimeOpen] = useState(false);
-  const noTime = group && query.data ? !hasTime(group) && meetings.length === 0 : false;
+  // 킥오프는 스터디에 하나라 서버가 반마다 붙여 준다 — 막 만든 반인지는 정규 회차로만 가른다
+  const noTime = group && query.data ? !hasTime(group) && meetings.every(isKickoff) : false;
+  // 끝난 스터디는 회차를 보기만 한다 — 서버가 회차 쓰기를 409 STUDY_ENDED 로 막는다. 규칙 · 스터디 시간은 고친다
+  const ended = detail.phase === 'CLOSED';
 
   // 스터디 시간이 없는 반은 회차 추가 창 대신 스터디 시간 창을 연다 — 시간을 정해야 회차 추가 기본값이 채워진다
   useEffect(() => {
@@ -110,9 +113,15 @@ export function ScheduleTab({
 
   // 반 목록(참여 명단)을 못 읽으면 빈 화면이 아니라 그 사실을 말한다
   if (!group) {
-    return groupsError ? (
-      <p role='alert' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-        {groupsError.message || '반 목록을 불러오지 못했습니다.'}
+    if (groupsError)
+      return (
+        <p role='alert' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          {groupsError.message || '반 목록을 불러오지 못했습니다.'}
+        </p>
+      );
+    return groupsLoading ? (
+      <p role='status' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+        반을 불러오는 중입니다.
       </p>
     ) : null;
   }
@@ -120,9 +129,19 @@ export function ScheduleTab({
     return (
       <div>
         <GroupPicker groups={groups} groupId={group.id} onPick={(id) => guard(() => onGroup(id))} />
-        <p role={query.isError ? 'alert' : 'status'} className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-          {query.isError ? query.error.message : '회차를 불러오는 중입니다.'}
-        </p>
+        {query.isError ? (
+          // 실패는 다음 행동까지 — 참여 명단 · 신청 폼 탭과 같은 「다시 시도」 (POL-0011)
+          <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+            <p role='alert'>{query.error.message || '회차를 불러오지 못했습니다.'}</p>
+            <Button variant='secondary' size='sm' className='mt-3' onClick={() => void query.refetch()}>
+              다시 시도
+            </Button>
+          </div>
+        ) : (
+          <p role='status' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+            회차를 불러오는 중입니다.
+          </p>
+        )}
       </div>
     );
   }
@@ -135,9 +154,6 @@ export function ScheduleTab({
         // 막 만든 반 — 언제 모일지 정해야 회차와 출석부가 생긴다
         <div className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>아직 이 반의 스터디 시간이 없습니다.</p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>
-            요일 · 시각을 정한 뒤 일정 표의 「회차 추가」로 회차를 만듭니다. 그 요일 · 시각이 매주 반복으로 채워집니다.
-          </p>
           <Button size='sm' className='mt-4' leadingIcon={<CalendarPlus size={15} />} onClick={() => setTimeOpen(true)}>
             스터디 시간 정하기
           </Button>
@@ -163,6 +179,7 @@ export function ScheduleTab({
             onDirtyChange={onTableDirty}
             startAdding={startAdding}
             onStartedAdding={onStartedAdding}
+            readOnly={ended}
             onAdd={(input) => addMeetings.mutate(input, { onError: onError('회차를 추가하지 못했습니다.') })}
             onSave={(patches) =>
               updateMeetings.mutateAsync(patches).then(
@@ -173,7 +190,7 @@ export function ScheduleTab({
                 },
               )
             }
-            onDelete={(ids) => deleteMeetings.mutate(ids, { onError: onError('회차를 지우지 못했습니다.') })}
+            onDelete={(ids) => deleteMeetings.mutate(ids, { onError: onError('회차를 삭제하지 못했습니다.') })}
           />
         </div>
       )}
@@ -181,7 +198,9 @@ export function ScheduleTab({
       {timeOpen && (
         <GroupTimeDialog
           group={group}
-          upcomingCount={meetings.filter((m) => !m.started).length}
+          // 킥오프는 다른 반과 함께 쓰는 스터디의 회차라 반 시각을 따라 옮기지 않는다 — 서버도 이 반의 회차만 옮긴다.
+          // 끝난 스터디는 옮기기를 서버가 409 로 막고 반 시간까지 되돌리므로 묻지 않는다
+          upcomingCount={ended ? 0 : meetings.filter((m) => !isKickoff(m) && !m.started).length}
           onClose={() => setTimeOpen(false)}
           onSave={(time, moveUpcomingMeetings) => {
             setTimeOpen(false);

@@ -123,14 +123,14 @@ function renderCopyDialog() {
 it('덮어쓰기 확인에서 Esc를 누르면 등록 입력을 유지한다', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ items: [], total: 0 }));
   const onClose = renderCopyDialog();
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: '종료 스터디 재활용' }), '');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: '복제할 스터디' }), '');
   expect(screen.getByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).toBeInTheDocument();
 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(screen.queryByRole('textbox', { name: '제목' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
-  expect(screen.getByRole('combobox', { name: '종료 스터디 재활용' })).toHaveFocus();
+  expect(screen.getByRole('combobox', { name: '복제할 스터디' })).toHaveFocus();
 
   expect(screen.queryByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
@@ -201,7 +201,7 @@ it.each(['원본 해제', '종류 전환'])('%s를 확정하면 이전 복제 �
   const notice = '원본 스터디를 찾을 수 없습니다. 다른 스터디를 선택해 주세요.';
   expect(await screen.findByText(notice)).toBeVisible();
   if (action === '원본 해제') {
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '종료 스터디 재활용' }), '');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '복제할 스터디' }), '');
   } else {
     await userEvent.click(screen.getByRole('radio', { name: '클럽' }));
   }

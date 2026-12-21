@@ -3,7 +3,7 @@ import { attendedDays, monthDays, seoulDay } from '@studyclub/ui';
 import type { JoinedStudy } from '@/features/my-studies/types';
 
 /**
- * 내 스터디룸 클럽 카드 — 클럽에는 회차 번호가 없어 회차 대신 **날짜**로 센다 (ST-044 완료 기준 9).
+ * 내 스터디 클럽 카드 — 클럽에는 회차 번호가 없어 회차 대신 **날짜**로 센다 (ST-044 완료 기준 9).
  * 기수의 달은 시작일(그 달 1일 0시 KST)의 달이다.
  */
 

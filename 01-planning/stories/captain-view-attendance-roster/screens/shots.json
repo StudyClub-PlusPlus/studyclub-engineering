@@ -1,0 +1,56 @@
+{
+  "shots": [
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-default",
+      "title": "운영 콘솔 출석: 반 칩 · 작업 바 · 기본 회차는 시작한 가장 최근 회차",
+      "path": "/proto/console/studies/20?tab=attendance",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-mobile",
+      "title": "휴대폰: 처음부터 기본 회차까지 회차 열을 밀어 둔다",
+      "path": "/proto/console/studies/20?tab=attendance",
+      "viewport": "mobile",
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-navigator-blocked",
+      "title": "네비게이터를 고름: 참여 중단 잠김과 다음 할 일",
+      "path": "/proto/console/studies/20?tab=crew",
+      "viewport": "desktop",
+      "select": { "건우 역할": "navigator" },
+      "clickAfter": ["저장", "출석", "건우 선택"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-pending",
+      "title": "중단 예정 줄은 체크박스가 없고 전체 선택에 들지 않는다",
+      "path": "/proto/console/studies/20?tab=attendance",
+      "viewport": "desktop",
+      "click": ["건우 선택", "참여 중단", "전체 선택"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-pending-mobile",
+      "title": "휴대폰: 중단 예정 줄의 되돌리기 아이콘은 체크박스 자리",
+      "path": "/proto/console/studies/20?tab=attendance",
+      "viewport": "mobile",
+      "click": ["건우 선택", "참여 중단"],
+      "scrollTo": "[data-anno=\"book:3-10\"]"
+    },
+    {
+      "story": "captain-view-attendance-roster",
+      "name": "console-confirm",
+      "title": "참여 중단 확인 창",
+      "path": "/proto/console/studies/20?tab=attendance",
+      "viewport": "desktop",
+      "click": ["건우 선택", "참여 중단", "저장"]
+    }
+  ]
+}

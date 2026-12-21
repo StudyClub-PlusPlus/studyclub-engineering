@@ -100,7 +100,7 @@ try {
   for (const id of ['kickoff-added', 'kickoff-rescheduled', 'kickoff-attendance', 'club-completed']) {
     await page.locator(`[data-notification-id="notification-scenario-${id}"]`).waitFor();
   }
-  await page.getByRole('link', { name: /WeeklyX 2026년 8월 기수를 완주했어요. 내 스터디룸에서 참여 기록을 확인해 주세요\./ }).waitFor();
+  await page.getByRole('link', { name: /WeeklyX 2026년 8월 기수를 완주했어요. 내 스터디에서 참여 기록을 확인해 주세요\./ }).waitFor();
   async function tryOffline() {
     const before = await stored();
     await context.setOffline(true);

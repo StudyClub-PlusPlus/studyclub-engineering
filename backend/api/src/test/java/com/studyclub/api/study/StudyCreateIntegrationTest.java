@@ -232,10 +232,6 @@ class StudyCreateIntegrationTest {
                                 "DATA",
                                 "sourceStudyId",
                                 sourceId));
-        var missing =
-                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
-        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-
         var deadline = java.time.LocalDate.now().plusDays(3);
         body.put("recruitDeadline", deadline.toString());
         body.put("startAt", deadline.minusDays(1).toString());
@@ -253,12 +249,6 @@ class StudyCreateIntegrationTest {
         body.put("endAt", endAt.toString());
 
         body.put("startAt", deadline.plusDays(3).toString());
-        // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
-        var noKickoff =
-                rest.postForEntity(
-                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
-        assertThat(noKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(noKickoff.getBody()).contains("kickoffAt");
         String newKickoff = kickoff();
         body.put("kickoffAt", newKickoff);
         long before = studyRepository.count();
@@ -332,6 +322,34 @@ class StudyCreateIntegrationTest {
         var laterKickoff = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
         assertThat(laterKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(laterKickoff.getBody()).contains("kickoffAt");
+        assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
+    }
+
+    @Test
+    @DisplayName("성공 - 킥오프 없이 STUDY 를 등록하고, 나중에 수정에서 넣는다")
+    void createsStudyWithoutKickoffAndAddsItLater() {
+        Map<String, Object> body =
+                new HashMap<>(
+                        Map.of(
+                                "title",
+                                "킥오프 나중에",
+                                "recruitDeadline",
+                                java.time.LocalDate.now().plusDays(3).toString(),
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA",
+                                "startAt",
+                                "2030-03-10"));
+        long studyId = createdStudyId(body);
+        assertThat(kickoffOf(studyId)).isNull();
+
+        var late = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(kickoffOf(studyId)).isNull();
+
+        var added = patchStudy(studyId, Map.of("kickoffAt", "2030-03-10T03:00:00Z"));
+        assertThat(added.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
     }
 
@@ -481,33 +499,21 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - studyProgramId 를 지정하면 그 클럽 아래 새 기수가 생성된다")
-    void adminCreatesStudyUnderExistingProgram() {
-        StudyProgram program = saveProgram("클럽 시리즈", StudyKind.CLUB);
-        Map<String, Object> body =
-                Map.of(
-                        "studyProgramId",
-                        program.getId(),
-                        "title",
-                        "클럽 3기",
-                        "recruitDeadline",
-                        Instant.now().plusSeconds(86_400).toString(),
-                        "oneLineSummary",
-                        "3기 모집",
-                        "category",
-                        "SOFTWARE",
-                        "startAt",
-                        CLUB_START);
+    @DisplayName("실패 - 제목이 30자를 넘으면 400 — 30자까지는 통과한다")
+    void rejectsTitleOver30Chars() {
+        long before = studyRepository.count();
+        Map<String, Object> tooLong = new HashMap<>(body("가".repeat(31)));
+        tooLong.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
 
-        var response =
-                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
+        var response = createForError(tooLong);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        String path = response.getHeaders().getLocation().getPath();
-        Long studyId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-        assertThat(studyRepository.findById(studyId))
-                .isPresent()
-                .hasValueSatisfying(s -> assertThat(s.getProgramId()).isEqualTo(program.getId()));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().toString()).contains("title");
+        assertThat(studyRepository.count()).isEqualTo(before);
+
+        Map<String, Object> ok = new HashMap<>(body("가".repeat(30)));
+        ok.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+        assertThat(createdStudyId(ok)).isNotNull();
     }
 
     @Test
@@ -582,19 +588,15 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다 (새 프로그램 · 기존 클럽의 새 기수)")
+    @DisplayName("실패 - 시작일 없이는 클럽을 등록할 수 없다")
     void clubRequiresStartAt() {
-        Map<String, Object> newProgram = new HashMap<>(body("시작일 없는 클럽"));
-        newProgram.put("studyKind", "CLUB");
-        Map<String, Object> nextCohort = new HashMap<>(body("시작일 없는 기수"));
-        nextCohort.put("studyProgramId", saveProgram("클럽", StudyKind.CLUB).getId());
+        Map<String, Object> body = new HashMap<>(body("시작일 없는 클럽"));
+        body.put("studyKind", "CLUB");
 
-        for (Map<String, Object> body : List.of(newProgram, nextCohort)) {
-            var response = createForError(body);
+        var response = createForError(body);
 
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
-        }
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("errorMessage")).contains("startAt");
     }
 
     @Test
@@ -728,38 +730,28 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - 스터디 프로그램에는 새 기수를 붙일 수 없다 (기수가 1개다)")
-    void rejectsNewCohortOnStudyProgram() {
-        StudyProgram program = saveProgram("한 번 하는 스터디", StudyKind.STUDY);
+    @DisplayName("실패 - studyProgramId 를 보내면 클럽이어도 400 · 기수가 생기지 않는다 (AC-7)")
+    void rejectsStudyProgramId() {
+        Long clubProgramId = saveProgram("클럽", StudyKind.CLUB).getId();
+        Map<String, Object> nextCohort = new HashMap<>(body("클럽 3기"));
+        nextCohort.put("studyProgramId", clubProgramId);
+        nextCohort.put("startAt", CLUB_START);
+        Map<String, Object> withKind = new HashMap<>(nextCohort);
+        withKind.put("studyKind", "CLUB");
+        Map<String, Object> missingProgram = new HashMap<>(nextCohort);
+        missingProgram.put("studyProgramId", 999_999L);
+        long before = studyRepository.count();
 
-        var response = createForError(bodyWith("studyProgramId", program.getId(), "2기"));
+        for (Map<String, Object> body : List.of(nextCohort, withKind, missingProgram)) {
+            var response = createForError(body);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyProgramId");
-    }
-
-    @Test
-    @DisplayName("실패 - 기존 프로그램에 종류를 함께 보내면 400 — 종류는 한 번 정하면 못 바꾼다")
-    void rejectsKindWithExistingProgram() {
-        StudyProgram program = saveProgram("클럽", StudyKind.CLUB);
-        Map<String, Object> body = new HashMap<>(body("3기"));
-        body.put("studyProgramId", program.getId());
-        body.put("studyKind", "STUDY");
-
-        var response = createForError(body);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyKind");
-    }
-
-    @Test
-    @DisplayName("실패 - 없는 프로그램이면 400")
-    void rejectsMissingProgram() {
-        var response = createForError(bodyWith("studyProgramId", 999_999L, "유령 기수"));
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat((String) response.getBody().get("errorMessage")).contains("studyProgramId");
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+            assertThat((String) response.getBody().get("errorMessage"))
+                    .startsWith("studyProgramId: ")
+                    .doesNotContain("kickoffAt");
+        }
+        assertThat(studyRepository.count()).isEqualTo(before);
     }
 
     // ── fixtures ─────────────────────────────────────────────────────────

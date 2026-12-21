@@ -38,7 +38,8 @@ import { resolveDateField } from '@/lib/wall-time';
  *
  * 예정 회차의 칸(일자 · 시각 · 제목 · 발표자)을 바로 고치고, 여러 줄을 「저장」으로 한 번에 보낸다.
  * 지우는 길은 체크박스 하나다. 킥오프와 시작한 회차(흐린 줄)는 고치거나 지울 수 없다 — 출석이 걸려 있다.
- * 킥오프 일자는 표가 아니라 제목 줄의 「킥오프 정하기 · 수정」으로만 정한다 (spec 결정 11).
+ * 킥오프는 스터디에 하나다 — 일시는 정보 탭(스터디 수정)의 킥오프 칸에서만 정하고, 표에서는 보기만 한다.
+ * 끝난 스터디(`readOnly`)는 표를 보기만 한다 — 서버가 회차 쓰기를 409 STUDY_ENDED 로 막는다.
  * 백오피스는 옆 메뉴 때문에 본문이 좁아 제목 · 발표자 열을 좁혀 가로 스크롤 없이 둔다 (share 10-18 D12).
  */
 export function ScheduleTable({
@@ -52,6 +53,7 @@ export function ScheduleTable({
   onDirtyChange,
   startAdding = false,
   onStartedAdding,
+  readOnly = false,
 }: {
   group: ScheduleGroup;
   meetings: Meeting[];
@@ -67,9 +69,11 @@ export function ScheduleTable({
   /** 열자마자 회차 추가 창을 띄운다. */
   startAdding?: boolean;
   onStartedAdding?: () => void;
+  /** 끝난 스터디 — 체크박스 · 작업 바 · 「회차 추가」 없이 보기만 한다. */
+  readOnly?: boolean;
 }) {
   const tz = group.time.tz;
-  const [adding, setAdding] = useState(startAdding);
+  const [adding, setAdding] = useState(startAdding && !readOnly);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [bulkConfirm, setBulkConfirm] = useState(false);
   /** 화면 문구 없이 스크린리더에만 결과를 알린다. */
@@ -87,6 +91,10 @@ export function ScheduleTable({
   // 서버는 디스코드에서 일찍 시작한 회차도 시작으로 본다 — 시각이 안 됐어도 고치거나 지우지 않는다
   const started = (m: Meeting) => m.started === true || new Date(m.scheduledAt).getTime() <= now;
   const upcomingCount = regular.filter((m) => !started(m)).length;
+  // 킥오프의 「킥오프」는 서버가 붙인 이름이다 — 회차 칸이 이미 말하므로 제목 칸에는 적은 제목만 둔다
+  const writtenTitle = (m: Meeting) => (isKickoff(m) && m.title === '킥오프' ? '' : m.title);
+  // 보기만 하는 표에 적은 제목이 하나도 없으면 빈 제목 열을 두지 않는다
+  const showTitle = !readOnly || meetings.some((m) => writtenTitle(m));
 
   const saved = (m: Meeting): RowDraft => ({
     ...wallParts(new Date(m.scheduledAt), zone),
@@ -113,8 +121,8 @@ export function ScheduleTable({
     const resolved = resolveRow(m);
     const found: RowErrors = resolved.iso
       ? validateEdit({ ...v, ...wallParts(new Date(resolved.iso), tz), scheduledAt: resolved.iso }, m.id, projected, tz)
-      : { time: resolved.error ?? '일자와 시각을 정해 주세요.' };
-    if (v.presenter1 && v.presenter1 === v.presenter2) found.presenter2 = '발표자1과 다른 사람을 골라 주세요.';
+      : { time: resolved.error ?? '일자와 시각을 정하세요.' };
+    if (v.presenter1 && v.presenter1 === v.presenter2) found.presenter2 = '발표자1과 다른 사람을 고르세요.';
     return found;
   };
   const errorCount = changedIds.reduce((n, id) => {
@@ -197,14 +205,14 @@ export function ScheduleTable({
     onDelete([...ids]);
     setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !ids.has(id))));
     setAnnounce(
-      targets.length === 1 ? `${meetingLabel(targets[0])}를 지웠습니다.` : `회차 ${targets.length}개를 지웠습니다.`,
+      targets.length === 1 ? `${meetingLabel(targets[0])}를 삭제했습니다.` : `회차 ${targets.length}개를 삭제했습니다.`,
     );
     setBulkConfirm(false);
     setChecked(new Set());
   }
 
   // 지울 수 있는 회차 — 예정된 정규 회차만
-  const deletable = meetings.filter((m) => !isKickoff(m) && !started(m));
+  const deletable = readOnly ? [] : meetings.filter((m) => !isKickoff(m) && !started(m));
   const picked = deletable.filter((m) => checked.has(m.id));
   const allChecked = deletable.length > 0 && picked.length === deletable.length;
   function toggle(id: string) {
@@ -217,6 +225,17 @@ export function ScheduleTable({
   }
   const toDelete = bulkConfirm ? picked : [];
 
+  const noMeetings = (
+    <div className='px-6 py-10 text-center type-body-sm text-fg-muted'>
+      <p>아직 회차가 없습니다.</p>
+      {!readOnly && (
+        <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+          회차 추가
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -226,12 +245,13 @@ export function ScheduleTable({
             전체 {regular.length} · 예정 {upcomingCount}
           </span>
         </h2>
-        <div className='flex items-center gap-2'>
-          {/* 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 */}
-          <Button size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+        {!readOnly && regular.length > 0 && (
+          // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다. 강조는 작업 바 「저장」 하나라 보조 버튼이다.
+          // 정규 회차가 없으면 빈 칸 안에 채운 버튼 하나만 둔다 — 서버가 붙여 준 킥오프만 있어도 그렇다
+          <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
             회차 추가
           </Button>
-        </div>
+        )}
       </div>
 
       <p className='sr-only' aria-live='polite'>
@@ -252,66 +272,74 @@ export function ScheduleTable({
       )}
 
       {meetings.length === 0 ? (
-        <p className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-          아직 회차가 없습니다. 「회차 추가」로 만드세요.
-        </p>
+        <div className='card'>{noMeetings}</div>
       ) : (
         // overflow-clip — 카드 모서리는 자르되 스크롤 상자는 만들지 않는다. 그래야 작업 바가 화면 위에 붙는다
         <div className='card overflow-clip'>
-          {/* 표 맨 위 작업 바 — 왼쪽은 고른 회차 삭제, 오른쪽은 저장 (POL-0008). 삭제는 고르기 전에도 늘 보인다 */}
-          <TableActionBar
-            className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
-            selection={
-              <>
-                <SelectionCount count={picked.length} unit='개' />
-                <Button
-                  size='sm'
-                  variant='danger'
-                  disabled={picked.length === 0}
-                  title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 고르세요' : undefined}
-                  onClick={() => setBulkConfirm(true)}
-                >
-                  삭제
-                </Button>
-                {picked.length > 0 && (
-                  <Button size='sm' variant='tertiary' onClick={() => setChecked(new Set())}>
-                    선택 해제
+          {/* 표 맨 위 작업 바 — 왼쪽은 고른 회차 삭제, 오른쪽은 저장 (POL-0008). 삭제는 고르기 전에도 늘 보인다.
+              고칠 수 있는 정규 회차가 없으면(킥오프만 · 끝난 스터디) 둘 다 할 일이 없어 두지 않는다 */}
+          {!readOnly && regular.length > 0 && (
+            <TableActionBar
+              className='top-[var(--table-action-bar-top,4rem)] bottom-auto border-b border-border bg-surface-raised px-4'
+              selection={
+                <>
+                  <SelectionCount count={picked.length} unit='개' />
+                  <Button
+                    size='sm'
+                    variant='danger'
+                    disabled={picked.length === 0}
+                    title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 고르세요' : undefined}
+                    onClick={() => setBulkConfirm(true)}
+                  >
+                    삭제
                   </Button>
-                )}
-              </>
-            }
-            save={
-              <span className='flex items-center gap-2'>
-                {errorCount > 0 && <p className='mr-1 type-label-sm text-error-700'>고칠 칸 {errorCount}개</p>}
-                {dirty && (
-                  <Button variant='tertiary' size='sm' onClick={clearDrafts} disabled={saving}>
-                    변경 취소
+                  {picked.length > 0 && (
+                    <Button size='sm' variant='tertiary' onClick={() => setChecked(new Set())}>
+                      선택 해제
+                    </Button>
+                  )}
+                </>
+              }
+              save={
+                <span className='flex items-center gap-2'>
+                  {errorCount > 0 && <p className='mr-1 type-label-sm text-error-700'>고칠 칸 {errorCount}개</p>}
+                  {dirty && (
+                    <Button variant='tertiary' size='sm' onClick={clearDrafts} disabled={saving}>
+                      변경 취소
+                    </Button>
+                  )}
+                  <Button size='sm' onClick={saveAll} disabled={saving || !dirty || errorCount > 0}>
+                    저장
                   </Button>
-                )}
-                <Button size='sm' onClick={saveAll} disabled={saving || !dirty || errorCount > 0}>
-                  저장
-                </Button>
-              </span>
-            }
-          />
+                </span>
+              }
+            />
+          )}
           <div className='overflow-x-auto'>
-            <table className='w-full min-w-[56rem] border-separate border-spacing-0 type-body-sm'>
+            <table
+              className={cx(
+                'w-full border-separate border-spacing-0 type-body-sm',
+                showTitle ? 'min-w-[56rem]' : 'min-w-[40rem]',
+              )}
+            >
               <thead>
                 <tr className='text-left type-label-sm text-fg-muted'>
-                  <th className='w-10 py-3 pl-4'>
-                    <Checkbox
-                      label=''
-                      aria-label='지울 수 있는 회차 전체 선택'
-                      checked={allChecked}
-                      disabled={deletable.length === 0}
-                      indeterminate={picked.length > 0 && !allChecked}
-                      onChange={() => setChecked(allChecked ? new Set() : new Set(deletable.map((m) => m.id)))}
-                    />
-                  </th>
+                  {!readOnly && (
+                    <th className='w-10 py-3 pl-4'>
+                      <Checkbox
+                        label=''
+                        aria-label='지울 수 있는 회차 전체 선택'
+                        checked={allChecked}
+                        disabled={deletable.length === 0}
+                        indeterminate={picked.length > 0 && !allChecked}
+                        onChange={() => setChecked(allChecked ? new Set() : new Set(deletable.map((m) => m.id)))}
+                      />
+                    </th>
+                  )}
                   <th className='w-24 px-4 py-3 text-center'>회차</th>
                   <th className='w-36 px-2 py-3'>일자</th>
                   <th className='w-32 px-2 py-3'>시각 ({zoneLabel(zone)})</th>
-                  <th className='w-60 px-2 py-3'>제목</th>
+                  {showTitle && <th className='w-60 px-2 py-3 text-center'>제목</th>}
                   <th className='w-32 px-2 py-3 text-center'>발표자1</th>
                   <th className='w-32 px-2 py-3 text-center'>발표자2</th>
                 </tr>
@@ -323,8 +351,8 @@ export function ScheduleTable({
                   const shown = wallParts(new Date(m.scheduledAt), zone);
                   const v = valueOf(m);
                   const errors = errorsOf(m);
-                  // 킥오프는 표에서 고치지 않는다 — 「킥오프 정하기 · 수정」으로만
-                  const editable = !past && !kickoff;
+                  // 킥오프는 표에서 고치지 않는다 — 정보 탭의 킥오프 칸으로만
+                  const editable = !readOnly && !past && !kickoff;
                   const wall = v;
                   const resolved = drafts[m.id] ? resolveRow(m) : undefined;
                   const cell = 'border-t border-border px-2 py-1.5 align-top';
@@ -349,6 +377,7 @@ export function ScheduleTable({
                   return (
                     <tr
                       key={m.id}
+                      title={!readOnly && kickoff ? '킥오프 일시는 정보 탭에서 바꾸세요.' : undefined}
                       className={cx(
                         // 시작한 회차는 흐린 글자 — 상태 열 없이도 고칠 수 없는 줄임을 알린다
                         past && 'text-fg-muted',
@@ -357,18 +386,20 @@ export function ScheduleTable({
                         bulkConfirm && checked.has(m.id) && 'bg-error-50',
                       )}
                     >
-                      <td className='border-t border-border py-2.5 pl-4 align-middle'>
-                        {!kickoff && !past && (
-                          <Checkbox
-                            label=''
-                            aria-label={`${meetingLabel(m)} 선택`}
-                            checked={checked.has(m.id)}
-                            onChange={() => toggle(m.id)}
-                          />
-                        )}
-                      </td>
+                      {!readOnly && (
+                        <td className='border-t border-border py-2.5 pl-4 align-middle'>
+                          {!kickoff && !past && (
+                            <Checkbox
+                              label=''
+                              aria-label={`${meetingLabel(m)} 선택`}
+                              checked={checked.has(m.id)}
+                              onChange={() => toggle(m.id)}
+                            />
+                          )}
+                        </td>
+                      )}
                       <td className='tnum border-t border-border px-4 py-2.5 text-center align-middle font-semibold'>
-                        {m.no}
+                        {kickoff ? '킥오프' : m.no}
                         {past && <span className='sr-only'> (지난 회차 · 고칠 수 없음)</span>}
                       </td>
                       <td className={cx(cell, 'tnum')}>
@@ -408,20 +439,24 @@ export function ScheduleTable({
                           </span>
                         )}
                       </td>
-                      <td className={cell}>
-                        {editable ? (
-                          <TitleInput
-                            label={`${meetingLabel(m)} 제목`}
-                            value={v.title}
-                            error={errors.title}
-                            onChange={(title) => change(m, { title })}
-                          />
-                        ) : m.title ? (
-                          <span className='inline-block whitespace-pre-wrap break-words py-1.5'>{m.title}</span>
-                        ) : (
-                          <span className='block py-1.5 text-center text-fg-muted'>-</span>
-                        )}
-                      </td>
+                      {showTitle && (
+                        <td className={cell}>
+                          {editable ? (
+                            <TitleInput
+                              label={`${meetingLabel(m)} 제목`}
+                              value={v.title}
+                              error={errors.title}
+                              onChange={(title) => change(m, { title })}
+                            />
+                          ) : writtenTitle(m) ? (
+                            <span className='inline-block whitespace-pre-wrap break-words py-1.5'>
+                              {writtenTitle(m)}
+                            </span>
+                          ) : (
+                            <span className='block py-1.5 text-center text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      )}
                       <td className={cx(cell, 'text-center')}>{presenterCell('presenter1')}</td>
                       <td className={cx(cell, 'text-center')}>
                         {presenterCell('presenter2')}
@@ -433,6 +468,8 @@ export function ScheduleTable({
               </tbody>
             </table>
           </div>
+          {/* 킥오프만 있는 반 — 서버는 스터디의 킥오프를 반마다 붙여 준다. 킥오프 줄은 두고 아래에 빈 안내를 잇는다 */}
+          {regular.length === 0 && <div className='border-t border-border'>{noMeetings}</div>}
         </div>
       )}
 
@@ -454,8 +491,8 @@ export function ScheduleTable({
       >
         <p className='type-body-sm text-fg-secondary'>
           {toDelete.length === 1
-            ? `${meetingLabel(toDelete[0])}(${dayLabel(toDelete[0].date)})를 지울까요?`
-            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 지울까요?`}{' '}
+            ? `${meetingLabel(toDelete[0])}(${dayLabel(toDelete[0].date)})를 삭제할까요?`
+            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 삭제할까요?`}{' '}
           뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.
         </p>
       </Modal>
