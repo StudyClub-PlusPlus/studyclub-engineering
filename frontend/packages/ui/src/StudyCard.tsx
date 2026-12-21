@@ -41,7 +41,7 @@ export interface StudyCardProps extends HTMLAttributes<HTMLDivElement> {
   summary?: ReactNode;
   /** 본문 정보 줄 — 위에서부터 차례로 */
   details?: StudyCardDetail[];
-  /** 스터디 썸네일 URL. 있으면 카테고리 그림 대신 64px 정사각형으로 잘라 표시한다. */
+  /** 스터디 썸네일 URL. 있으면 카테고리 그림 대신 정사각형(sm 이상 64px · 모바일 40px)으로 잘라 표시한다. */
   image?: string;
 }
 
