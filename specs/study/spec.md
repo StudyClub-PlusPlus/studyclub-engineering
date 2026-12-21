@@ -45,7 +45,8 @@
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
-| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`studyId`·`offset`·`limit`) | O (ADMIN) | 구현완료 — 콘솔 목록은 아직 `/api/studies` 를 부른다 (교체 여부 팀 확인 중) |
+| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`statuses`·`studyId`·`offset`·`limit` 등) | O (ADMIN) | 구현완료 — 콘솔 목록은 아직 `/api/studies` 를 부른다 (교체 여부 팀 확인 중) |
+| GET | /api/admin/studies/copy-sources | 복제 원본 검색 — 종료·마감 일반 스터디의 ID·제목만 (`keyword` 필수) | O (ADMIN) | 구현완료 — 등록 창 「종료 스터디 재활용」 검색이 부른다 |
 | GET | /api/admin/studies/{studyId} | 스터디 상세 (DRAFT 포함) | O (ADMIN) | 구현완료 — 콘솔 상세가 부른다 |
 | POST | /api/admin/studies | 스터디 등록 (새 프로그램) | O (ADMIN) | 구현완료 — 옛 `POST /api/studies` 는 없앴다 · `studyProgramId` 를 보내면 400 (AC-7) |
 | GET | /api/admin/study-programs | 프로그램 목록 (`studyKind` 필수). `programId`·`title`·`latestStudyId` 만 준다 | O (ADMIN) | 구현완료 · 지금 부르는 화면 없음 (등록 모달의 「기존 클럽의 새 기수」 드롭다운을 없앴다) |
@@ -95,7 +96,7 @@
 | `sourceStudyId` 지정, `studyProgramId` 생략 또는 null, `studyKind` 생략 또는 `STUDY` | 캡틴 권한을 확인하고 서버에서 원본을 조회한다. 일반 STUDY의 ENDED·CLOSED만 복제할 수 있다. 원본 목록과 등록 검증은 종료 시각을 반영한 상태로 판단한다. 공개 스터디는 종료 시각이 되면 스케줄러가 ENDED를 저장하기 전에도 복제할 수 있다 |
 | 복제에 `studyKind=CLUB` 지정 | 잘못된 등록 모드 조합으로 400. 생성 작업을 시작하지 않는다 |
 
-복제 원본 목록은 `GET /api/admin/studies?studyKind=STUDY&statuses=ENDED,CLOSED&offset=0&limit=20`으로 조회한다. `statuses`는 쉼표로 구분한 상태 목록이다. 기존 `status`와 함께 지정하면 400을 반환한다. 서버는 상태를 합쳐 필터링한 후 스터디 ID 내림차순으로 정렬하고 페이지를 나눈다. 프론트는 다음 페이지를 같은 조건으로 조회한다.
+복제 원본은 [복제 원본 검색](#복제-원본-검색-백오피스) `GET /api/admin/studies/copy-sources?keyword=…`으로 찾는다. 프론트는 검색어를 입력하고 Enter 를 누르거나 칸 밖을 누를 때 한 번 부르고, 검색어가 비어 있으면 부르지 않는다.
 
 - **AC-1 · 글과 모집 값.** 제목·한 줄 소개·상세 설명·카테고리는 편집 후 제출한 값을 저장한다. 제목 중복을 허용한다. 모집 마감일·정원·일정·시작일·종료일·킥오프 일시·디스코드·드라이브는 원본에서 상속하지 않는다. 복제본은 STUDY 이므로 `kickoffAt` 이 필수이며, 새 킥오프 반·회차를 요청 값으로 만든다. 누락은 원본 썸네일을 복사하기 전에 400 으로 거절한다. 종료일은 새 모집의 `endAt`을 사용하며, 비우면 종료일 없이 등록한다. 복제할 때 `recruitDeadline`은 필수이며 기존 미래 시각 검증을 따른다. 진행 시작일은 일반 등록과 같은 규칙을 따른다 — 마감일 앞이어도 된다(진행 중에도 모집할 수 있다, ST-049).
 - **AC-2 · 썸네일 수명.** 복제 요청의 `keepSourceThumbnail`은 기본 true다. true면 원본 이미지를 새 키로 복사하고, false면 `thumbnailFileId`가 있으면 새 이미지, 없으면 기본 이미지를 사용한다. true와 새 파일 ID를 함께 보내면 400이다. 기존 일반 등록의 `thumbnailFileId` 계약은 유지한다. 유지 시 서버가 원본으로부터 이미지를 확보한다. 다른 캡틴이 올린 파일도 원본 스터디의 복제 권한으로 처리한다. 새 이미지를 선택한 경우 기존 업로드 계약의 `thumbnailFileId`를 검증해 사용한다. 원본 또는 복제본의 썸네일을 나중에 교체·제거하거나 스터디를 삭제해도 **다른 쪽의 이미지 URL에서 실제 파일을 계속 읽을 수 있어야 한다.** 기존 교체 경로가 이전 파일을 삭제하므로 URL 문자열만 복사하는 구현은 이 조건을 충족하지 않는다. 서버에서 원본 파일을 새 키로 복사하여 수명을 독립시킨다.
@@ -278,12 +279,31 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **Method / Path**: `GET /api/admin/studies` — `AdminStudyController` · 구현완료
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
-- **Query**: `category`(StudyCategory) · `studyKind`(STUDY/CLUB) · `status`(StudyStatus) · `studyId`(Long) — 모두 선택. `offset`(기본 0) · `limit`(기본 20) 페이지네이션 지원
+- **Query**: `category`(StudyCategory) · `studyKind`(STUDY/CLUB) · `status`(StudyStatus) · `statuses`(쉼표로 구분한 StudyStatus 목록 — `status` 와 함께 쓰거나 비우면 400) · `studyId`(Long) — 모두 선택. 검색·필터·정렬(`visibility` · `recruitStatus` · `recruitFilter` · `keyword` · `hasApplicationForm` · `sort`)은 [dashboard §4.4](../dashboard/spec.md). `offset`(기본 0) · `limit`(기본 20, 1~100) 페이지네이션 지원
 - **설명**: DRAFT 포함 전 상태. 등록 직후 스터디가 여기 나온다
 - **Response — 200**: `{ items: [{ studyId, programId, title, status, category, studyKind, recruitmentCapacity, currentApplicants, recruitStatus, recruitmentStartAt, recruitDeadlineAt, recruitDeadlineFormatted, startAt, startAtFormatted, recruitmentTimeZones, recruitmentTimeZoneLabel, hasApplicationForm, authorNickname }], total, displayTimeZone, offset, limit }` (`BackofficeStudyListResponse`)
   - `recruitmentTimeZones` · `recruitmentTimeZoneLabel` — 최신 모집 회차의 값 그대로. 모집 회차가 없으면 `unset`. 일정 문구로 추정하지 않는다 ([captain-list-all-studies](../../01-planning/stories/captain-list-all-studies/PRD.md) 2-3). `recruitDeadlineFormatted` · `startAtFormatted` · 최상위 `displayTimeZone` 은 Query `displayTimeZone`(헤더) → 저장된 헤더 → 프로필 → 서울 (timezone §3.4)
   - `authorNickname` — 등록한 캡틴의 닉네임(`STUDY.CREATED_BY` → `ACCOUNT.NICKNAME`). 기록이 없으면 `null` (2026-10-31)
 - **프론트엔드 사용처**: back-office-front 스터디 관리 목록 — `lib/api.ts` `fetchStudies`(전부) · `fetchStudyListPage`(서버 페이지), 화면 `features/studies/StudiesTable.tsx`
+
+---
+
+## 복제 원본 검색 (백오피스)
+
+- **Method / Path**: `GET /api/admin/studies/copy-sources` — `AdminStudyController` · 구현완료
+- **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`AdminStudyController` 의 `@RequireAdmin` → `AdminGuardInterceptor` → `StudyCaptainGuard.assertCaptain`). 아니면 403 `FORBIDDEN`
+- **설명**: 등록 창 「종료 스터디 재활용」 검색용. 일반 STUDY 중 지금 상태(종료 시각 반영)가 ENDED·CLOSED 인 스터디를 제목 또는 한 줄 소개로 찾는다. 목록 API 와 같은 거르기 조건을 쓰지만 `STUDY` 의 ID·제목과 건수만 읽는다 — 모집·명부·작성자를 조회하지 않는다
+- **Query**:
+
+| 이름 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| keyword | String | O | 제목·한 줄 소개의 부분 검색. 앞뒤 공백 제거, 대소문자 구분 없음, `%`·`_` 도 글자로 찾는다. 없거나 비면 400 |
+| offset | int | X | 기본 0, 0 이상 |
+| limit | int | X | 기본 20, 1~100 |
+
+- **Response — 200**: `{ items: [{ studyId, title }], total, offset, limit }` — 스터디 ID 내림차순
+- **Error**: 400 `INVALID_INPUT`(keyword 누락·빈 값, offset·limit 범위) · 401 · 403 `FORBIDDEN`
+- **프론트엔드 사용처**: back-office-front `features/studies/repository.ts` `searchCopySources(keyword)` — 등록 창 「종료 스터디 재활용」 검색 결과 목록(최대 20건, 제목이 검색어와 같은 줄을 앞에 둔다)
 
 ---
 

@@ -93,6 +93,21 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
         return ((Number) query.getSingleResult()).longValue();
     }
 
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<IdAndTitle> getIdAndTitles(
+            BackofficeStudyListFilter filter, Instant asOf, int offset, int limit) {
+        Sql sql = assemble(filter, asOf, false);
+        Query query =
+                em.createNativeQuery(
+                        "SELECT s.ID, s.TITLE" + sql.fromWhere() + " ORDER BY s.ID DESC");
+        sql.params().forEach(query::setParameter);
+        List<Object[]> rows = query.setFirstResult(offset).setMaxResults(limit).getResultList();
+        return rows.stream()
+                .map(row -> new IdAndTitle(((Number) row[0]).longValue(), (String) row[1]))
+                .toList();
+    }
+
     private record Sql(String fromWhere, Map<String, Object> params) {}
 
     private static Sql assemble(BackofficeStudyListFilter filter, Instant asOf, boolean sorted) {
