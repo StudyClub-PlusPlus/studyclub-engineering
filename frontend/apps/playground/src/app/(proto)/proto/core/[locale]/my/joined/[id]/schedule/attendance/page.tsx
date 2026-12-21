@@ -32,6 +32,22 @@ import { ScreenSpecRegistrar } from '@/proto/annotate';
  * 저장을 누르면 확인 창을 거쳐 출석과 참여 중단이 함께 반영된다. 되돌리기는 없다.
  * 하차·제명을 가르지 않는다 — 사유는 묻지도 남기지도 않는다.
  */
+/**
+ * 참여 중단이 잠긴 이유 — 고른 사람 중 막힌 사람의 역할로 말한다. 사용자 사이트는 나 · 캡틴 · 네비게이터를 모두 막는다.
+ * 「나」는 운영진이라 늘 역할이 있다(크루는 이 화면을 고치지 않는다).
+ * 캡틴이 네비게이터를 골랐으면 다음 할 일을 붙인다 (POL-0011 §3.4) — 백오피스 출석부 화면도 네비게이터를 잠그니,
+ * 백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 중단한다. 네비게이터에게는 붙이지 않는다 — 백오피스에 들어가지 못한다.
+ */
+function withdrawBlockedText(blocked: { role?: 'captain' | 'navigator' }[], captain: boolean): string {
+  const navigator = blocked.some((c) => c.role === 'navigator');
+  const roles = [blocked.some((c) => c.role === 'captain') && '캡틴', navigator && '네비게이터'].filter(
+    (r): r is string => Boolean(r),
+  );
+  const reason = `${roles.join(' · ')}${roles.at(-1) === '캡틴' ? '은' : '는'} 참여 중단할 수 없습니다.`;
+  if (!captain || !navigator) return reason;
+  return `${reason} ${roles.length > 1 ? '네비게이터는 ' : ''}백오피스 신청자 탭에서 역할을 크루로 바꾼 뒤 참여 중단해 주세요.`;
+}
+
 /** 클럽 기수는 이 탭이 없다 — 첫 탭이 곧 출석 판이다 (`schedule/page.tsx`) */
 export default function StudyManageAttendancePage() {
   const { otherGroup } = useManage();
@@ -101,7 +117,7 @@ function OtherGroupAttendance({ view }: { view: OtherGroupView }) {
 
 function StudyAttendance() {
   const router = useRouter();
-  const { study, group, locale, canEdit, setDirty } = useManage();
+  const { study, group, locale, canEdit, captain, setDirty } = useManage();
   const [book, setBook] = useState<AttendanceBook | null>(null);
   const zone = useDisplayTimeZone();
   /** 중단·재개 뒤 다시 그려 명단을 새로 읽는다 — 프로토는 브라우저 저장소에서 읽는다. */
@@ -155,16 +171,20 @@ function StudyAttendance() {
       {meetings.length === 0 ? (
         <div data-anno='book:4' className='card px-6 py-10 text-center'>
           <p className='type-label-lg text-fg'>아직 회차가 없습니다.</p>
-          <p className='mt-1.5 type-body-sm text-fg-muted'>
-            {canEdit ? '일정 탭에서 회차를 만들면 이 반의 출석부가 만들어집니다.' : '회차가 생기면 출석부가 보입니다.'}
-          </p>
+          {/* 운영진은 아래 「일정으로 가기」가 할 일을 말한다. 크루만 언제 보이는지 한 줄 덧붙인다 */}
+          {!canEdit && <p className='mt-1.5 type-body-sm text-fg-muted'>회차가 생기면 출석부가 보입니다.</p>}
           {canEdit && (
             <Button size='sm' className='mt-4' onClick={() => router.push(schedulePath)}>
               일정으로 가기
             </Button>
           )}
         </div>
-      ) : book ? (
+      ) : !book ? (
+        // 브라우저 저장소를 읽는 한 순간 — 「회차 없음」이나 빈 화면으로 보이지 않게 (POL-0008)
+        <p role='status' className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          불러오는 중…
+        </p>
+      ) : (
         <div data-anno='book:3'>
           <AttendanceTab
             study={study}
@@ -189,10 +209,12 @@ function StudyAttendance() {
                 내 시간대: {scheduleZoneTitle(zone, locale === 'en' ? 'en' : 'ko')}
               </span>
             }
+            instantOf={(m) => meetingWindow(study, m).start}
             whenOf={(m) => wallParts(meetingWindow(study, m).start, zone)}
+            withdrawBlockedText={(blocked) => withdrawBlockedText(blocked, captain)}
           />
         </div>
-      ) : null}
+      )}
     </>
   );
 }
