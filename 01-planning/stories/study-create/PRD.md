@@ -4,6 +4,8 @@
 
 기준 프로토타입: 스터디 등록 모달 (playground 운영 콘솔 · 스터디 관리 → 스터디 등록) — https://playground.studyclub.life/proto/console/studies
 
+관련 결정: [12-21 제목 30자](../../../docs/share/2026-12-21-study-title-30-chars.md)
+
 ## 1. 기본설명
 
 · **진입·사용 흐름**

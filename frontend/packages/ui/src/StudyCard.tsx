@@ -13,7 +13,7 @@ import { categoryArtUrl, categoryMeta, categoryTint } from './StudyThumb';
  *
  * 구조:
  * - 컬러 헤더(고정 높이 160px, 모바일 두 칸일 땐 128px): 카테고리 그라디언트, 글래스 상태 배지, 카테고리 라벨, 제목(모바일 1줄 · sm 이상 2줄),
- *   오른쪽 위 64px 정사각형 둥근 썸네일(올린 사진은 가운데를 잘라 채우고, 없으면 카테고리 그림)
+ *   오른쪽 위 둥근 정사각형 썸네일(sm 이상 64px, 모바일 두 칸 40px로 배지 아래. 올린 사진은 가운데를 잘라 채우고, 없으면 카테고리 그림)
  * - 본문: 한 줄 소개(2줄) + 정보 줄(일정·시간대·시작 예정일 …)
  * - 카드 전체가 링크다(stretched link). 앱은 `linkAs` 로 Next.js `Link` 를 넘긴다.
  *
@@ -73,7 +73,7 @@ export function StudyCard({
       >
         {artUrl ? (
           <span
-            className='pointer-events-none absolute right-3 top-3 h-16 w-16 overflow-hidden rounded-xl bg-white/60 sm:right-4 sm:top-4'
+            className='pointer-events-none absolute right-3 top-11 h-10 w-10 overflow-hidden rounded-xl bg-white/60 sm:right-4 sm:top-4 sm:h-16 sm:w-16'
             aria-hidden='true'
           >
             {/* 올린 사진은 가운데를 정사각형으로 자르고, 카테고리 그림은 틀 안에 맞춘다 */}

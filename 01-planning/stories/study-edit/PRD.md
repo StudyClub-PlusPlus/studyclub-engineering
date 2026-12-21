@@ -4,6 +4,8 @@
 
 기준 프로토타입: 운영 콘솔 › 스터디 › 스터디 상세 › 정보 탭 — https://playground.studyclub.life/proto/console/studies
 
+관련 결정: [12-21 제목 30자](../../../docs/share/2026-12-21-study-title-30-chars.md)
+
 ## 1. 기본설명
 
 ### 완료 기준
