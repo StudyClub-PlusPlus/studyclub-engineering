@@ -46,6 +46,8 @@ export type ApplicationQuestion = {
   description?: string;
   /** 클럽 기수 전용 — 이 질문의 답을 출석부 닉네임 옆에 보인다. 폼에 2개까지 고를 수 있다 (specs/club-cohort) */
   showInRoster?: boolean;
+  /** 「시간」 문항 — 답은 `HH:mm`. 서버에 TIME 유형이 없어 프로토는 `type: 'text'` 에 얹어 둔다 (specs/study-application 초안) */
+  format?: 'time';
 };
 
 export type StudyWeek = { label: L10n; title: L10n };
@@ -58,6 +60,8 @@ export type StudyStats = {
 };
 
 export type Study = {
+  /** false 면 신청 폼에서 「참여 가능한 요일」을 뺀다. 없으면 묻는다 */
+  applicationFormAskDays?: boolean;
   id: string;
   study_id: number;
   title: L10n;

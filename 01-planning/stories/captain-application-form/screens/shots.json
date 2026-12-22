@@ -77,6 +77,52 @@
         "sc_discord_nickname": "crew_example"
       },
       "scrollTo": "[data-anno=\"apply:4\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-header-edit",
+      "title": "제목·설명 편집: 기본값이 칸에 들어 있고 마크다운 안내는 「?」",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "설문지 제목·설명 수정"
+      ]
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-days-removed",
+      "title": "요일 문항을 뺀 상태: 「요일 문항 추가」로 되돌린다",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "참여 가능한 요일 삭제"
+      ],
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-options",
+      "title": "객관식 선택지: 손잡이 끌기와 위·아래 화살표",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "질문 추가"
+      ],
+      "select": {
+        "질문 타입": "radio"
+      },
+      "clickAfter": [
+        "옵션 추가"
+      ]
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-time",
+      "title": "질문 추가 뒤 「시간」 유형",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "질문 추가"
+      ],
+      "select": {
+        "질문 타입": "time"
+      }
     }
   ]
 }

@@ -139,6 +139,7 @@ export function ApplyDialog({
   const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
+  const asksDays = study.applicationFormAskDays !== false;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
   useEffect(() => setMyRegion(getRegion()), [open]);
@@ -319,7 +320,7 @@ export function ApplyDialog({
     try {
       const reqBody: Record<string, unknown> = {
         discordNickname: draftNick.trim(),
-        availableDays: days,
+        ...(asksDays && { availableDays: days }),
         answers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -418,22 +419,24 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-            <p className='type-label-lg text-neutral-800'>
-              {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-            </p>
-            <div className='mt-2 flex flex-col gap-2'>
-              {AVAILABLE_DAYS.map((d) => (
-                <Checkbox
-                  key={d.key}
-                  label={locale === 'ko' ? d.ko : d.en}
-                  checked={days.includes(d.key)}
-                  onChange={() => toggleDay(d.key)}
-                />
-              ))}
-            </div>
-            <FieldHint field='days' />
-          </section>
+          {asksDays && (
+            <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+              <p className='type-label-lg text-neutral-800'>
+                {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+              </p>
+              <div className='mt-2 flex flex-col gap-2'>
+                {AVAILABLE_DAYS.map((d) => (
+                  <Checkbox
+                    key={d.key}
+                    label={locale === 'ko' ? d.ko : d.en}
+                    checked={days.includes(d.key)}
+                    onChange={() => toggleDay(d.key)}
+                  />
+                ))}
+              </div>
+              <FieldHint field='days' />
+            </section>
+          )}
 
           {fixedSchedule && (
             <section
