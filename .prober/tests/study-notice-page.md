@@ -1,0 +1,15 @@
+# 스터디 공고 · 신청 폼 읽기
+
+[상세 PRD](../../01-planning/stories/crew-view-study-detail/PRD.md) · [신청 PRD](../../01-planning/stories/crew-submit-application/PRD.md) · [시간대 명세](../../specs/timezone/spec.md)
+
+로컬 테스트 환경에서 캡틴 계정으로 모집 중인 공개 스터디 A 를 만든다. 상세 소개는 `## 소개` · 빈 줄 · `첫 문단` · 빈 줄 · `자료는 https://example.com/a_b에서 (https://example.com/c). [문서](https://example.com/doc) javascript:alert(1)` 이고, 모집 시간대는 한국 · LA 다. 크루 계정은 디스코드를 연동해 둔다.
+
+| ID | 절차 | 기대 결과 |
+|---|---|---|
+| NOTICE-01 | `/ko/studies/{A}` 의 스터디 소개를 본다 | `https://example.com/a_b` · `https://example.com/c` · `문서` 가 링크이고 새 탭으로 열린다. `에서`, `).` 는 주소에 들어가지 않는다. `javascript:alert(1)` 은 글자로만 보인다 |
+| NOTICE-02 | 같은 화면의 소개 글자색을 본다 | 제목과 같은 진한 색(`#282A43`)이다 |
+| NOTICE-03 | 크루로 `신청하기` 를 누른다 | 신청 폼의 스터디 소개는 `소개` 제목과 첫 문단만 보이고 `모두 보기` 가 있다 |
+| NOTICE-04 | `모두 보기` 를 누른 뒤 `접기` 를 누른다 | 전문과 링크가 보이고, 접으면 처음 상태로 돌아간다. 입력하던 답은 그대로다 |
+| NOTICE-05 | 소개가 한 줄인 스터디의 신청 폼을 연다 | `모두 보기` 가 없다 |
+| NOTICE-06 | `/ko/studies` 의 A 카드와 상세를 본다 | 진행 시간대가 `한국 미국 동시 진행` 이다 |
+| NOTICE-07 | 모집 시간대를 한국만, LA 만으로 바꿔 각각 본다 | `한국 단독 진행`, `미국 단독 진행` 이다 |

@@ -63,7 +63,7 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
     /** 카드 · 상세의 모집 시간대 한 줄. Playground {@code recruitmentZoneLabel} 과 같은 문구 · 순서. */
     public String label() {
         return switch (mode) {
-            case ALL -> "동시";
+            case ALL -> "한국 미국 동시";
             case UNSET -> "미정";
             case SELECTED ->
                     String.join(
@@ -72,6 +72,26 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
                                     .map(TimeZoneLabels::shortLabel)
                                     .toList());
         };
+    }
+
+    /** 사용자 사이트 카드 · 상세의 진행 시간대. 콘솔 목록은 {@link #label()} 을 쓴다. */
+    public String siteLabel() {
+        if (mode == RecruitmentTimeZoneMode.ALL) {
+            return "한국 미국 동시 진행";
+        }
+        Set<String> countries = new LinkedHashSet<>();
+        TimeZoneLabels.sorted(zones)
+                .forEach(zone -> countries.add(TimeZoneLabels.label(zone).split(" · ")[0]));
+        if (countries.equals(Set.of("한국", "미국"))) {
+            return "한국 미국 동시 진행";
+        }
+        if (countries.equals(Set.of("한국"))) {
+            return "한국 단독 진행";
+        }
+        if (countries.equals(Set.of("미국"))) {
+            return "미국 단독 진행";
+        }
+        return label();
     }
 
     private static BusinessException invalid(String reason) {

@@ -123,3 +123,38 @@ describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () 
     expect(body).not.toHaveProperty('questionVersion');
   });
 });
+
+describe('스터디 신청 — 스터디 소개는 접어 둔다', () => {
+  const detail = '## 소개\n\n첫 문단입니다.\n\n둘째 문단은 https://example.com 을 봐요.';
+
+  it('첫 문단만 보이고 「모두 보기」 · 「접기」로 펼치고 되돌린다', async () => {
+    mount([{ ...form(['처음'], 'v1'), detail }], []);
+    const toggle = await screen.findByRole('button', { name: '모두 보기' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('첫 문단입니다.')).toBeInTheDocument();
+    expect(screen.queryByText(/둘째 문단/)).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.getByText(/둘째 문단/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://example.com' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '접기' }));
+    expect(screen.queryByText(/둘째 문단/)).not.toBeInTheDocument();
+  });
+
+  it('한 문단이 다 보이면 「모두 보기」가 없다', async () => {
+    mount([{ ...form(['처음'], 'v1'), detail: '짧은 소개입니다.' }], []);
+
+    expect(await screen.findByText('짧은 소개입니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '모두 보기' })).not.toBeInTheDocument();
+  });
+
+  it('한 문단이라도 세 줄을 넘어 잘리면 「모두 보기」가 있다', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    mount([{ ...form(['처음'], 'v1'), detail: '아주 긴 한 문단입니다.' }], []);
+
+    expect(await screen.findByRole('button', { name: '모두 보기' })).toBeInTheDocument();
+    height.mockRestore();
+  });
+});

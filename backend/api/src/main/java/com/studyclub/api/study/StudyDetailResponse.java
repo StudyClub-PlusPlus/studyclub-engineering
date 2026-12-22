@@ -102,7 +102,7 @@ public record StudyDetailResponse(
                 recruitmentCapacity,
                 study.getSchedule(),
                 RecruitmentTimeZonesView.from(recruitmentTimeZones),
-                recruitmentTimeZones.label(),
+                recruitmentTimeZones.siteLabel(),
                 displayTimeZone,
                 recruitDeadlineAt,
                 TimeZoneFormatService.formatDeadline(recruitDeadlineAt, displayTimeZone, now),

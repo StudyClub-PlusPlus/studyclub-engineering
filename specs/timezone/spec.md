@@ -87,7 +87,16 @@
 - `mode=all` · `mode=unset` 은 후보 **항목을 추가하지 않는다** (선택 시 위 OR 규칙으로만 포함).
 - `한국+LA` 스터디는 후보에 **한국** · **LA** 두 줄로 각각 뜬다 (조합 옵션 없음).
 
-목록·상세 응답에 **항상** 이 객체를 넣는다 (`study` 스펙). 사이트 카드·필터 라벨용 `recruitmentTimeZoneLabel` 은 서버가 내려준다 — `unset` `미정`, `all` `동시`, `selected` 는 지역 짧은 이름(§3.5)을 표시 순서(한국 → 미국 → 캐나다 → 오스트레일리아 → 영국 → 나머지)로 ` / ` 로 잇는다 (예: `한국 / 미국 · LA`, Playground `recruitmentZoneLabel` 과 같다). 응답의 `zones` 도 같은 순서다.
+목록·상세 응답에 **항상** 이 객체를 넣는다 (`study` 스펙). `recruitmentTimeZoneLabel` 은 서버가 내려준다. 응답의 `zones` 는 표시 순서(한국 → 미국 → 캐나다 → 오스트레일리아 → 영국 → 나머지)다.
+
+| 값 | 사이트 목록·상세 (`/api/studies`) | 백오피스 목록 |
+| --- | --- | --- |
+| `unset` | `미정` | `미정` |
+| `all`, 또는 `selected` 가 한국+미국 지역뿐 | `한국 미국 동시 진행` | `all` 은 `한국 미국 동시`, `selected` 는 아래 행 |
+| `selected` 가 한국뿐 · 미국뿐 | `한국 단독 진행` · `미국 단독 진행` | 짧은 이름(§3.5)을 ` / ` 로 (`한국`, `미국 · LA`) |
+| `selected` 에 그 밖의 나라가 있음 | 짧은 이름을 ` / ` 로 | 짧은 이름을 ` / ` 로 |
+
+상세 응답은 백오피스 상세와 같은 객체라 사이트 문구가 실린다(콘솔은 상세의 라벨을 그리지 않는다).
 
 **필터 후보 API**: `GET /api/studies/recruitment-zones` → `{ items: [{ timeZone, recruitmentZoneShortLabel }] }` (공개, 인증 불필요). 사이트 목록 Query `recruitmentZone` 은 단일 IANA 이고, 무효 · 오프셋 값은 400.
 

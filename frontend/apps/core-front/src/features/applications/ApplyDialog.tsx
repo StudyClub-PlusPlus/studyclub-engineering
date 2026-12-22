@@ -18,6 +18,7 @@ import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/f
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
+import { StudyIntro } from '@/features/applications/StudyIntro';
 import { getUser, setUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { DiscordPopupError, linkDiscord, requestDiscordCode, syncDiscordNickname } from '@/features/profile/discord';
@@ -74,12 +75,7 @@ function StudyFormHeader({
             <dd className='text-fg-secondary'>{deadlineLabel}</dd>
           </div>
         </dl>
-        {form?.detail && (
-          <div className='mt-4 border-t border-border pt-4'>
-            <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
-            <p className='mt-2 whitespace-pre-line type-body-sm text-fg-secondary'>{form.detail}</p>
-          </div>
-        )}
+        {form?.detail && <StudyIntro detail={form.detail} locale={locale} />}
       </section>
     </div>
   );

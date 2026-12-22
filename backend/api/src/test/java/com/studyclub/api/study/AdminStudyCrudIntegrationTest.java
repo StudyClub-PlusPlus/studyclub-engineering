@@ -294,7 +294,7 @@ class AdminStudyCrudIntegrationTest {
                                 "selected",
                                 "zones",
                                 List.of("Asia/Seoul", "America/Los_Angeles")))
-                .containsEntry("recruitmentTimeZoneLabel", "한국 / 미국 · LA")
+                .containsEntry("recruitmentTimeZoneLabel", "한국 미국 동시 진행")
                 .doesNotContainKey("timezone");
         assertThat(zonesInDb(studyId))
                 .containsExactlyInAnyOrder("Asia/Seoul", "America/Los_Angeles");

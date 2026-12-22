@@ -11,10 +11,35 @@ export function formCardClass() {
   return 'rounded-xl border border-border bg-surface px-6 py-5';
 }
 
+/** 맨 URL 뒤에 붙은 문장 부호 · 짝 없는 닫는 괄호 · 조사를 떼어 낸다. `/`·`=` 뒤의 한글은 경로라 남긴다 */
+function trimUrl(raw: string): string {
+  let url = raw;
+  for (;;) {
+    let next = url.replace(/[.,;:!?\]}]+$/, '').replace(/(?<=[^가-힣/=\-_#?&])[가-힣]+$/, '');
+    if (next.endsWith(')') && next.split(')').length > next.split('(').length) next = next.slice(0, -1);
+    if (next === url) return url;
+    url = next;
+  }
+}
+
+function externalLink(key: string, href: string, label: string) {
+  return (
+    <a
+      key={key}
+      href={href}
+      target='_blank'
+      rel='noreferrer noopener'
+      className='break-all text-brand underline underline-offset-2'
+    >
+      {label}
+    </a>
+  );
+}
+
 function formatInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const regex =
-    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_/g;
+    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|(?<![A-Za-z0-9])_([^_]+)_(?![A-Za-z0-9])|(https?:\/\/[^\s<>"'`]+)/g;
   let last = 0;
   let i = 0;
   let m: RegExpExecArray | null;
@@ -28,11 +53,7 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
       const href = m[4].trim();
       const isSafe = /^https?:\/\//i.test(href) || href.startsWith('/');
       if (isSafe) {
-        nodes.push(
-          <a key={key} href={href} target='_blank' rel='noreferrer noopener' className='text-brand underline underline-offset-2'>
-            {m[3]}
-          </a>,
-        );
+        nodes.push(externalLink(key, href, m[3]));
       } else {
         nodes.push(<span key={key}>{m[3]}</span>);
       }
@@ -43,11 +64,14 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
         </code>,
       );
     } else if (m[6] !== undefined || m[7] !== undefined) {
-      nodes.push(<strong key={key}>{m[6] ?? m[7]}</strong>);
+      nodes.push(<strong key={key}>{formatInline(m[6] ?? m[7], key)}</strong>);
     } else if (m[8] !== undefined) {
-      nodes.push(<del key={key}>{m[8]}</del>);
+      nodes.push(<del key={key}>{formatInline(m[8], key)}</del>);
+    } else if (m[9] !== undefined || m[10] !== undefined) {
+      nodes.push(<em key={key}>{formatInline(m[9] ?? m[10], key)}</em>);
     } else {
-      nodes.push(<em key={key}>{m[9] ?? m[10]}</em>);
+      const url = trimUrl(m[11]);
+      nodes.push(externalLink(key, url, url), m[11].slice(url.length));
     }
     last = regex.lastIndex;
   }

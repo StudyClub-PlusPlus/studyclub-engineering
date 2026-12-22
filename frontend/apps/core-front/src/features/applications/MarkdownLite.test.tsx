@@ -12,3 +12,52 @@ describe('MarkdownLite', () => {
     expect(container.querySelector('strong')?.textContent).toBe('중요');
   });
 });
+
+describe('MarkdownLite 링크', () => {
+  const hrefs = (text: string) => {
+    const { container } = render(<MarkdownLite text={text} />);
+    return [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+  };
+
+  it('맨 URL 은 링크가 되고 새 탭으로 연다', () => {
+    const { container } = render(<MarkdownLite text='자료: https://example.com/a_b_c?x=1&y=2 참고' />);
+    const link = container.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('https://example.com/a_b_c?x=1&y=2');
+    expect(link.textContent).toBe('https://example.com/a_b_c?x=1&y=2');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noreferrer noopener');
+    expect(container.textContent).toBe('자료: https://example.com/a_b_c?x=1&y=2 참고');
+  });
+
+  it('문장 부호 · 닫는 괄호 · 붙은 조사는 링크에 넣지 않는다', () => {
+    expect(hrefs('(https://example.com/a). https://example.com에서, https://example.com/b!')).toEqual([
+      'https://example.com/a',
+      'https://example.com',
+      'https://example.com/b',
+    ]);
+  });
+
+  it('주소 안의 괄호와 한글 경로는 남긴다', () => {
+    expect(hrefs('https://en.wikipedia.org/wiki/A_(b) https://ko.wikipedia.org/wiki/스터디')).toEqual([
+      'https://en.wikipedia.org/wiki/A_(b)',
+      'https://ko.wikipedia.org/wiki/스터디',
+    ]);
+  });
+
+  it('굵게 안의 주소 · 마크다운 링크도 링크가 된다', () => {
+    expect(hrefs('**https://example.com** **[문서](https://example.com/doc)**')).toEqual([
+      'https://example.com',
+      'https://example.com/doc',
+    ]);
+  });
+
+  it('앞 단어의 밑줄이 뒤 주소를 끊지 않는다', () => {
+    expect(hrefs('snake_case 자료 https://example.com/a_b')).toEqual(['https://example.com/a_b']);
+  });
+
+  it('코드 안의 주소와 http(s) 가 아닌 스킴은 링크로 만들지 않는다', () => {
+    expect(
+      hrefs('`https://example.com` javascript:alert(1) data:text/html,x [x](javascript:alert(1)) ftp://example.com'),
+    ).toEqual([]);
+  });
+});
