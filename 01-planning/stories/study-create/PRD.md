@@ -166,7 +166,8 @@ flowchart LR
 
 - **내용**
   - 스터디 종류(스터디 · 클럽)를 Segmented Control 로 고른다. 기본은 스터디 — 등록은 늘 새 프로그램이다
-  - 폼 순서: 복제할 스터디 · 스터디 종류 · 카테고리 · 제목 · 모집 시간대 · 한 줄 소개 · 진행 일정 · 킥오프 일자 · 모집 정원 · 모집 마감일 · 진행 시작일 · 진행 종료일 · 상세 설명 · 썸네일 · 디스코드 · 드라이브
+  - 폼 순서: 스터디 종류 · 복제할 스터디(스터디일 때만) · 카테고리 · 제목 · 모집 시간대 · 한 줄 소개 · 진행 일정 · 킥오프 일자 · 모집 정원 · 모집 마감일 · 진행 시작일 · 진행 종료일 · 상세 설명 · 썸네일 · 디스코드 · 드라이브
+  - 복제할 스터디 칸의 검색·가져오기 동작은 [ST-042 PRD §2](../captain-reuse-ended-study/PRD.md#2--복제할-스터디)
 - **동작**
   - 프로그램과 첫 기수를 함께 만든다. 프로그램 제목은 이 스터디 제목이다
 - **정책**
@@ -325,6 +326,7 @@ erDiagram
 | 메서드 | 경로 | 권한 |
 | --- | --- | --- |
 | POST | `/api/admin/studies` | 캡틴 (`SYSTEM_ROLE = ADMIN`) |
+| GET | `/api/admin/studies/search` | 캡틴 — 복제할 스터디 검색 (`studyKind=STUDY&statuses=ENDED,CLOSED`, [ST-042](../captain-reuse-ended-study/PRD.md)) |
 
 계약은 [study/spec.md](../../../specs/study/spec.md).
 

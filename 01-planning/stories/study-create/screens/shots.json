@@ -3,7 +3,7 @@
     {
       "story": "study-create",
       "name": "register-top",
-      "title": "등록 창: 복제할 스터디, 스터디 종류",
+      "title": "등록 창: 스터디 종류, 복제할 스터디",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop"
     },
