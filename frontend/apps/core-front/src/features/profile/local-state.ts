@@ -5,7 +5,7 @@ import type { MemberRegion } from '@studyclub/types';
 
 import { getUser } from '@/features/auth/auth';
 
-export const DISCORD_NICKNAME_EXAMPLE = '홍길동/SWE/산호세/시스템디자인';
+export const DISCORD_NICKNAME_EXAMPLE = '홍길동/SWE/산호세';
 
 /** 신청 폼 별명 칸의 첫 값. 서버가 연동할 때 디스코드에서 받아 둔 별명(세션에 캐시)이다. 직접 입력하지 않는다. */
 export function getDiscordNickname(): string | undefined {

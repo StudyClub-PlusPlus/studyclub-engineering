@@ -20,6 +20,7 @@ public record StudyListResponse(
 
     public record StudySummary(
             Long studyId,
+            Long programId,
             String title,
             String oneLineSummary,
             StudyCategory category,
@@ -39,7 +40,9 @@ public record StudyListResponse(
             Instant startAt,
             FormattedInstant startAtFormatted,
             Instant endAt,
-            boolean closingSoon) {
+            boolean closingSoon,
+            Instant kickoffAt,
+            FormattedInstant kickoffAtFormatted) {
         /**
          * {@code studyKind} 는 프로그램의 값이라 밖에서 받는다 — docs/erd/STUDY_PROGRAM.md.
          *
@@ -55,9 +58,11 @@ public record StudyListResponse(
                 Integer recruitmentCapacity,
                 RecruitmentTimeZones recruitmentTimeZones,
                 String displayTimeZone,
-                Instant now) {
+                Instant now,
+                Instant kickoffAt) {
             return new StudySummary(
                     study.getId(),
+                    study.getProgramId(),
                     study.getTitle(),
                     study.getOneLineSummary(),
                     study.getCategory(),
@@ -67,7 +72,7 @@ public record StudyListResponse(
                     RecruitmentTimeZonesView.from(recruitmentTimeZones),
                     recruitmentTimeZones.label(),
                     study.getStatus(),
-                    study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity),
+                    study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                     study.recruitStatus(
                             capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                     study.canApply(
@@ -79,7 +84,9 @@ public record StudyListResponse(
                     study.getStartAt(),
                     TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
                     study.getEndAt(),
-                    study.isClosingSoon(recruitDeadlineAt, now));
+                    study.isClosingSoon(recruitDeadlineAt, now),
+                    kickoffAt,
+                    TimeZoneFormatService.format(kickoffAt, displayTimeZone));
         }
     }
 }

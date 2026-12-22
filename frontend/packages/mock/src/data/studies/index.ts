@@ -80,12 +80,21 @@ function deriveStartAt(s: StudyDraft): string | undefined {
   return started.toISOString().slice(0, 10);
 }
 
+/** 예시 킥오프 — 시작 전 스터디만, 시작 이틀 전 저녁. 클럽은 킥오프가 없다. */
+function deriveKickoffAt(s: StudyDraft): string | undefined {
+  if (s.kind === 'club' || (s.status !== 'recruiting' && s.status !== 'upcoming')) return undefined;
+  const start = toISODate(s.startAt ?? deriveStartAt(s));
+  if (!start) return undefined;
+  return new Date(Date.parse(`${start}T11:00:00Z`) - 2 * 86_400_000).toISOString();
+}
+
 export const studies: Study[] = STUDIES_SEED.map(
   (s, i) => ({
     ...s,
     /** STUDY.ID. 사용자 사이트 상세 조회 키 — 슬러그(id)는 URL에 쓰지 않는다. 시드에는 없고 여기서 순번으로 붙인다. */
     study_id: i + 1,
     startAt: s.startAt ?? deriveStartAt(s),
+    kickoffAt: deriveKickoffAt(s),
     program: (() => {
       const title = programStem(s.title);
       if (!DEMO_PROGRAM_IDS.has(title.ko))

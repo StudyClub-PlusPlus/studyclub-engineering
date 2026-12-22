@@ -1,8 +1,11 @@
 import { studies } from '@studyclub/mock';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StudyManageShell, useManage } from './StudyManageShell';
+import StudyManageAttendancePage from '@/app/[locale]/my/joined/[id]/schedule/attendance/page';
+import StudyManageSchedulePage from '@/app/[locale]/my/joined/[id]/schedule/page';
+import StudyManageRetroPage from '@/app/[locale]/my/joined/[id]/schedule/retro/page';
 import { useClubRoster } from '@/features/attendance/queries';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 
@@ -19,16 +22,52 @@ vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
-vi.mock('@/features/auth/auth', () => ({ getUser: () => ({ id: 1 }) }));
+vi.mock('@/features/auth/auth', () => ({
+  getUser: () => ({ id: 1, onboardingCompletedAt: '2026-01-01T00:00:00Z', profileCompleted: true }),
+  USER_CHANGED_EVENT: 'sc:user-changed',
+}));
 const detail = vi.hoisted(() => ({ kind: 'study' as 'study' | 'club' }));
 vi.mock('@/features/studies/queries', () => ({
   useStudyDetail: () => ({ data: { ...studies[0], id: '20', kind: detail.kind }, isPending: false, isError: false }),
 }));
-vi.mock('@/features/attendance/queries', () => ({ useClubRoster: vi.fn(() => ({ data: undefined })) }));
+const destination = vi.hoisted(() => ({
+  read: vi.fn(),
+  attendance: { isSuccess: false, isError: false, isFetching: false },
+  retros: { isSuccess: false, isError: false, isFetching: false },
+}));
+vi.mock('@/features/notifications/use-notification-account', () => ({ useNotificationAccount: () => 1 }));
+vi.mock('@/features/notifications/queries', () => ({ useMarkNotificationRead: () => ({ mutate: destination.read }) }));
+vi.mock('@/features/schedule/ScheduleTab', () => ({
+  ScheduleTab: ({ meetingData }: { meetingData?: { meetings: { scheduledAt: string }[] } }) => (
+    <>
+      <p>회차 목록</p>
+      <p>{meetingData?.meetings[0]?.scheduledAt}</p>
+    </>
+  ),
+}));
+vi.mock('@/features/attendance/AttendanceTabContent', () => ({ AttendanceTabContent: () => <p>출석부</p> }));
+vi.mock('@/features/attendance/queries', () => ({
+  useClubRoster: vi.fn(() => ({ data: undefined })),
+  useStudyAttendance: () => destination.attendance,
+  useClubMonths: () => [],
+  useSaveClubRoster: () => ({}),
+}));
+vi.mock('@/features/applications/queries', () => ({ useStudyApplicationForm: () => ({}) }));
+vi.mock('@/features/profile/use-display-timezone', () => ({ useDisplayTimeZone: () => 'Asia/Seoul' }));
 vi.mock('@/features/my-studies/queries', () => ({
   useJoinedStudyMemberships: () => ({ data: { items: [{ studyId: 20, captain: false }] } }),
 }));
-vi.mock('@/features/meeting-retro/queries', () => ({ useRetroStatus: () => ({ data: undefined }) }));
+vi.mock('@/features/meeting-retro/queries', () => ({
+  useRetroStatus: () => ({
+    isSuccess: true,
+    data: { meetings: [{ meetingId: 7, retroOpen: false, retroDeadline: '2025-01-02T00:00:00Z' }] },
+  }),
+  useMeetingRetros: () => ({
+    ...destination.retros,
+    data: destination.retros.isSuccess ? { targets: null, retros: [] } : undefined,
+  }),
+  useRetroViewer: () => ({}),
+}));
 vi.mock('@/features/schedule/queries', () => ({ useStudyGroupInfo: vi.fn(), useStudyMeetings: vi.fn() }));
 // 정보 카드는 따로 테스트한다 — 여기서는 어느 반 정보가 들어왔는지만 본다
 vi.mock('@/features/schedule/StudyInfoCard', () => ({
@@ -61,6 +100,7 @@ function mockGroups(groups = GROUPS) {
     data: { ...info(10, '수요일반', '홍길동', true), groups },
     isPending: false,
     isError: false,
+    isSuccess: true,
   } as unknown as ReturnType<typeof useStudyGroupInfo>);
   vi.mocked(useStudyMeetings).mockImplementation(
     (_studyId, groupId) =>
@@ -167,6 +207,26 @@ describe('StudyManageShell 반 고르기', () => {
     expect(screen.queryByRole('navigation', { name: '반' })).not.toBeInTheDocument();
   });
 
+  it('저장하지 않은 변경이 있으면 같은 일정 화면으로 연결되는 알림도 이동 전에 묻는다', () => {
+    const path = window.location.href;
+    window.history.replaceState(null, '', nav.pathname);
+    try {
+      setup();
+      render(
+        <a href={nav.pathname + '?notification=45'} onClick={(event) => event.preventDefault()}>
+          새 일정 알림
+        </a>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: '고침' }));
+      fireEvent.click(screen.getByRole('link', { name: '새 일정 알림' }));
+      expect(screen.getByText('저장하지 않은 변경이 있습니다')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '이 화면에 머물기' }));
+      expect(nav.push).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', path);
+    }
+  });
+
   it('저장하지 않은 변경이 있으면 반을 바꾸기 전에 묻는다', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: '고침' }));
@@ -209,5 +269,176 @@ describe('StudyManageShell 클럽 기수', () => {
     setup();
     expect(useClubRoster).toHaveBeenCalledWith(20, undefined, false);
     expect(screen.getByTestId('info')).toHaveTextContent('홍길동 · 편집');
+  });
+});
+
+describe('알림에서 스터디 탭 열기', () => {
+  beforeEach(() => {
+    nav.search = 'notification=42';
+    destination.attendance = { isSuccess: false, isError: false, isFetching: false };
+    destination.retros = { isSuccess: false, isError: false, isFetching: false };
+    vi.mocked(useStudyMeetings).mockReturnValue({
+      isSuccess: true,
+      data: {
+        ...info(10, '수요일반', '홍길동', true),
+        meetings: [{ id: 7, number: 3, scheduledAt: '2025-01-01T00:00:00Z' }],
+      },
+    } as unknown as ReturnType<typeof useStudyMeetings>);
+  });
+
+  it('같은 일정 화면에서 새 알림을 누르면 내 반과 회차를 다시 조회하고 변경된 시간 표시 후에만 읽는다', async () => {
+    nav.search = '';
+    const group = info(10, '수요일반', '홍길동', true);
+    const current = { ...group, meetings: [{ scheduledAt: '20:00' }] };
+    const access = vi.fn().mockResolvedValue({});
+    let finish!: () => void;
+    const meetings = vi.fn(
+      () => new Promise<void>((resolve) => {
+        finish = () => {
+          current.meetings = [{ scheduledAt: '21:00' }];
+          resolve();
+        };
+      }),
+    );
+    vi.mocked(useStudyGroupInfo).mockReturnValue({
+      data: group, isSuccess: true, refetch: access,
+    } as unknown as ReturnType<typeof useStudyGroupInfo>);
+    vi.mocked(useStudyMeetings).mockReturnValue({
+      data: current, isSuccess: true, refetch: meetings,
+    } as unknown as ReturnType<typeof useStudyMeetings>);
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>
+    );
+    const { rerender } = render(view());
+    expect(screen.getByText('20:00')).toBeInTheDocument();
+    expect(meetings).not.toHaveBeenCalled();
+    nav.search = 'notification=42';
+    rerender(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    expect(access).toHaveBeenCalledTimes(1);
+    expect(meetings).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(destination.read).toHaveBeenCalledWith(42));
+    expect(screen.getByText('21:00')).toBeInTheDocument();
+    expect(destination.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('일정 조회에 실패하면 공통 정보가 보여도 읽지 않는다', () => {
+    vi.mocked(useStudyMeetings).mockReturnValue({ isError: true } as ReturnType<typeof useStudyMeetings>);
+    render(
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>,
+    );
+    expect(destination.read).not.toHaveBeenCalled();
+    expect(screen.getByText('스터디 일정을 열 수 없어요')).toBeInTheDocument();
+  });
+
+  it('이전 분반 정보가 있어도 다시 확인하는 동안은 읽지 않는다', () => {
+    vi.mocked(useStudyGroupInfo).mockReturnValue({
+      data: info(10, '수요일반', '홍길동', true),
+      isFetching: true,
+      isSuccess: true,
+    } as unknown as ReturnType<typeof useStudyGroupInfo>);
+    render(
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>,
+    );
+    expect(destination.read).not.toHaveBeenCalled();
+  });
+
+  it('일정은 회차가 보이면 출석부를 기다리지 않고 읽는다', () => {
+    render(
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>,
+    );
+    expect(screen.getByText('회차 목록')).toBeInTheDocument();
+    expect(destination.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('출석부를 불러오는 동안에는 기다리고, 다시 불러와 성공하면 한 번만 읽는다', () => {
+    nav.pathname += '/attendance';
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageAttendancePage />
+      </StudyManageShell>
+    );
+    const { rerender } = render(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.attendance = { isSuccess: true, isError: false, isFetching: true };
+    rerender(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.attendance = { isSuccess: false, isError: true, isFetching: false };
+    rerender(view());
+    expect(screen.getByText('스터디 일정을 열 수 없어요')).toBeInTheDocument();
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.attendance = { isSuccess: true, isError: false, isFetching: false };
+    rerender(view());
+    expect(screen.getByText('출석부')).toBeInTheDocument();
+    expect(destination.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('클럽은 해당 기수 출석 판이 열려야 읽는다', () => {
+    detail.kind = 'club';
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageSchedulePage />
+      </StudyManageShell>
+    );
+    vi.mocked(useClubRoster).mockReturnValue({ isError: true } as ReturnType<typeof useClubRoster>);
+    const { rerender } = render(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    expect(screen.getByText('스터디 일정을 열 수 없어요')).toBeInTheDocument();
+    vi.mocked(useClubRoster).mockReturnValue({
+      isSuccess: true,
+      data: { participants: [], meetings: [] },
+    } as unknown as ReturnType<typeof useClubRoster>);
+    rerender(view());
+    expect(destination.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('회고는 지정한 회차의 회고 목록을 불러온 뒤에만 읽는다', () => {
+    nav.pathname += '/retro';
+    nav.search += '&meeting=7';
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageRetroPage />
+      </StudyManageShell>
+    );
+    const { rerender } = render(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.retros = { isSuccess: true, isError: false, isFetching: true };
+    rerender(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.retros = { isSuccess: false, isError: true, isFetching: false };
+    rerender(view());
+    expect(screen.getByText('스터디 일정을 열 수 없어요')).toBeInTheDocument();
+    expect(destination.read).not.toHaveBeenCalled();
+    destination.retros = { isSuccess: true, isError: false, isFetching: false };
+    rerender(view());
+    expect(screen.getByText('아직 이 회차에 남긴 회고가 없어요.')).toBeInTheDocument();
+    expect(destination.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('없어진 회차의 알림을 다른 회차로 대신 읽지 않는다. 일반 방문의 마지막 회차 선택은 유지한다', () => {
+    nav.pathname += '/retro';
+    nav.search += '&meeting=8';
+    destination.retros.isSuccess = true;
+    const view = () => (
+      <StudyManageShell>
+        <StudyManageRetroPage />
+      </StudyManageShell>
+    );
+    const { rerender } = render(view());
+    expect(destination.read).not.toHaveBeenCalled();
+    expect(screen.getByText('스터디 일정을 열 수 없어요')).toBeInTheDocument();
+    nav.search = 'meeting=8';
+    rerender(view());
+    expect(screen.getByRole('radio', { name: '3회차' })).toBeInTheDocument();
+    expect(destination.read).not.toHaveBeenCalled();
   });
 });

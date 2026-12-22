@@ -1,0 +1,8 @@
+{
+  "shots": [
+    { "story": "crew-browse-studies", "name": "list-default", "title": "스터디 목록 — 전체", "path": "/proto/core/ko/studies", "viewport": "desktop" },
+    { "story": "crew-browse-studies", "name": "list-recruiting", "title": "모집 중 — 킥오프 · 시작 날짜 줄", "path": "/proto/core/ko/studies", "viewport": "desktop", "click": ["모집 중"] },
+    { "story": "crew-browse-studies", "name": "list-upcoming", "title": "시작 예정 — 배지가 탭과 같은 말", "path": "/proto/core/ko/studies", "viewport": "desktop", "click": ["시작 예정"] },
+    { "story": "crew-browse-studies", "name": "list-mobile", "title": "모바일 — 카테고리 한 줄", "path": "/proto/core/ko/studies", "viewport": "mobile" }
+  ]
+}

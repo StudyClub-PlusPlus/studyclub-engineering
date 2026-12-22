@@ -93,6 +93,21 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
         return ((Number) query.getSingleResult()).longValue();
     }
 
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<IdAndTitle> getIdAndTitles(
+            BackofficeStudyListFilter filter, Instant asOf, int offset, int limit) {
+        Sql sql = assemble(filter, asOf, false);
+        Query query =
+                em.createNativeQuery(
+                        "SELECT s.ID, s.TITLE" + sql.fromWhere() + " ORDER BY s.ID DESC");
+        sql.params().forEach(query::setParameter);
+        List<Object[]> rows = query.setFirstResult(offset).setMaxResults(limit).getResultList();
+        return rows.stream()
+                .map(row -> new IdAndTitle(((Number) row[0]).longValue(), (String) row[1]))
+                .toList();
+    }
+
     private record Sql(String fromWhere, Map<String, Object> params) {}
 
     private static Sql assemble(BackofficeStudyListFilter filter, Instant asOf, boolean sorted) {
@@ -110,6 +125,11 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
         if (filter.status() != null) {
             conditions.add(StudyLifecycleQuery.STATUS_SQL + " = :status");
             params.put("status", filter.status().name());
+            params.put("asOf", Timestamp.from(asOf));
+        }
+        if (filter.statuses() != null) {
+            conditions.add(StudyLifecycleQuery.STATUS_SQL + " IN (:statuses)");
+            params.put("statuses", filter.statuses().stream().map(Enum::name).toList());
             params.put("asOf", Timestamp.from(asOf));
         }
         if (filter.studyId() != null) {

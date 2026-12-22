@@ -30,12 +30,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * 등록 모달의 「기존 클럽의 새 기수」 드롭다운이 쓰는 목록.
- *
- * <p>여기서 확인하는 것은 두 가지다 — <b>클럽만 나온다</b>(스터디는 기수가 1개라 새 기수를 붙일 수 없다)와 <b>{@code latestStudyId} 가 최신
- * 기수</b>라는 것(그 id 로 상세를 다시 불러 폼을 채운다).
- */
+/** 종류로 걸러지는지와 {@code latestStudyId} 가 최신 기수인지를 본다. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
 class AdminStudyProgramListIntegrationTest {
@@ -154,9 +149,9 @@ class AdminStudyProgramListIntegrationTest {
             return;
         }
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "programs_" + id,

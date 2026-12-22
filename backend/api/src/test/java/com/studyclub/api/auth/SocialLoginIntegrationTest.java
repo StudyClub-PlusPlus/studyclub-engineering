@@ -140,11 +140,11 @@ class SocialLoginIntegrationTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    @DisplayName("성공 - 다시 로그인하면 계정에 남은 디스코드 서버 별명이 응답에 실린다 (신청 폼 사전 입력)")
+    @DisplayName("성공 - 다시 로그인하면 계정에 계산된 디스코드 서버 별명이 응답에 실린다 (신청 폼 사전 입력)")
     void loginReturnsSavedDiscordNickname() {
         // given — 전에 신청하면서 서버 별명을 남긴 회원
         Account account = seedAccount(SystemRole.MEMBER, Instant.now());
-        account.changeDiscordNickname("길동/SWE/서울");
+        account.completeProfile("길동", "SWE", "KR", "Seoul");
         accounts.save(account);
         googleReturns(SUB, RAW_EMAIL, "홍길동");
 
@@ -324,7 +324,8 @@ class SocialLoginIntegrationTest {
         // given — 온보딩까지 마친 ADMIN
         Instant seededLogin = Instant.parse("2026-01-01T00:00:00Z");
         Account admin = seedAccount(SystemRole.ADMIN, seededLogin);
-        admin.completeOnboarding("captain", "Asia/Seoul", Instant.now());
+        admin.completeOnboarding(
+                "홍길동", "captain", "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         accounts.save(admin);
         googleReturns(SUB, RAW_EMAIL, "홍길동");
 

@@ -237,10 +237,18 @@ class AdminStudyPublishIntegrationTest {
                         authenticated(
                                 ADMIN_ID,
                                 Map.of(
-                                        "title", title,
-                                        "oneLineSummary", "소개",
-                                        "category", "DATA",
-                                        "studyKind", "CLUB")),
+                                        "title",
+                                        title,
+                                        "recruitDeadline",
+                                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                                        "oneLineSummary",
+                                        "소개",
+                                        "category",
+                                        "DATA",
+                                        "studyKind",
+                                        "CLUB",
+                                        "startAt",
+                                        "2099-01-01")),
                         Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();
@@ -304,9 +312,9 @@ class AdminStudyPublishIntegrationTest {
             return;
         }
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "publish_test_" + id,

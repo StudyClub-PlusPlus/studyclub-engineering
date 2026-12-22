@@ -14,6 +14,16 @@ export function t(value: L10n | undefined, locale: Locale): string {
   return value[locale] || value.ko || '';
 }
 
+export const DISCORD_NICKNAME_NOTICE = {
+  ko: '디스코드에 연결하면 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.',
+  en: 'When you connect Discord, your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
+};
+
+export const LINKED_DISCORD_NICKNAME_NOTICE = {
+  ko: '이름·직군·도시를 바꾸면 디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.',
+  en: 'Changes to your name, role, or city are automatically reflected in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
+};
+
 type Dict = Record<string, L10n>;
 
 export const MESSAGES: Dict = {
@@ -40,7 +50,7 @@ export const MESSAGES: Dict = {
     ko: '미국·캐나다·한국의 개발자 2,800여 명이 함께하는 글로벌 커뮤니티. 이력서·인터뷰·시스템 디자인부터 AI까지, 현직자와 함께 준비합니다.',
     en: 'A global community of 2,800+ engineers across the US, Canada, and Korea. From resumes and interviews to system design and AI, prepared together with working engineers.',
   },
-  'hero.cta': { ko: '지금 합류하기', en: 'Join now' },
+  'hero.cta': { ko: '디스코드 합류', en: 'Join Discord' },
   'hero.cta_studies': { ko: '스터디 둘러보기', en: 'Browse studies' },
 
   'studies.title': { ko: '스터디', en: 'Studies' },
@@ -76,6 +86,7 @@ export const MESSAGES: Dict = {
   'notice_tag.event': { ko: '행사', en: 'Event' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
+  'status.upcoming': { ko: '시작 예정', en: 'Starting soon' },
   'status.ongoing': { ko: '진행 중', en: 'Ongoing' },
   'status.closed': { ko: '종료', en: 'Closed' },
 
@@ -115,7 +126,6 @@ export const MESSAGES: Dict = {
   // recruitment status
   'recruit.open': { ko: '모집 중', en: 'Open' },
   'recruit.monthly': { ko: '매달 모집', en: 'Monthly' },
-  'recruit.always': { ko: '상시 모집', en: 'Always open' },
   'recruit.closed': { ko: '모집 마감', en: 'Closed' },
 
   // detail sections

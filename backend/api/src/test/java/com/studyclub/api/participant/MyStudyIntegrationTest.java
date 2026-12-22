@@ -201,6 +201,24 @@ class MyStudyIntegrationTest {
         assertThat(item(items, others)).containsEntry("captain", false);
     }
 
+    @Test
+    @DisplayName("성공 - 미공개(DRAFT) 스터디는 명부 행이 있어도 주지 않는다")
+    void hidesDraftStudies() {
+        Long open = enroll("공개", now.plus(DAY.multipliedBy(7)), ParticipantStatus.ACTIVE);
+        enroll(
+                "미공개",
+                now.plus(DAY.multipliedBy(7)),
+                ParticipantStatus.ACTIVE,
+                null,
+                StudyStatus.DRAFT);
+
+        List<Map<String, Object>> items = items(MEMBER_ID);
+
+        assertThat(items)
+                .extracting(i -> ((Number) i.get("studyId")).longValue())
+                .containsExactly(open);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     /** 스터디 · 반 · MEMBER_ID 명부 한 줄. 명부 편입은 10일 전. */
@@ -209,7 +227,16 @@ class MyStudyIntegrationTest {
     }
 
     private Long enroll(String title, Instant startAt, ParticipantStatus status, Long createdBy) {
-        Study study = createStudy(title, startAt, createdBy);
+        return enroll(title, startAt, status, createdBy, StudyStatus.ONGOING);
+    }
+
+    private Long enroll(
+            String title,
+            Instant startAt,
+            ParticipantStatus status,
+            Long createdBy,
+            StudyStatus studyStatus) {
+        Study study = createStudy(title, startAt, createdBy, studyStatus);
         StudyGroup group =
                 studyGroupRepository.save(
                         new StudyGroup(study.getId(), "수요일반", startAt, "Asia/Seoul", 10));
@@ -226,6 +253,11 @@ class MyStudyIntegrationTest {
     }
 
     private Study createStudy(String title, Instant startAt, Long createdBy) {
+        return createStudy(title, startAt, createdBy, StudyStatus.ONGOING);
+    }
+
+    private Study createStudy(
+            String title, Instant startAt, Long createdBy, StudyStatus studyStatus) {
         // 종류는 프로그램이 갖는다 — 응답의 studyKind 가 여기서 온다
         StudyProgram program =
                 studyProgramRepository.save(
@@ -237,7 +269,7 @@ class MyStudyIntegrationTest {
                                 .title(title)
                                 .oneLineSummary("소개")
                                 .category(StudyCategory.SOFTWARE)
-                                .status(StudyStatus.ONGOING)
+                                .status(studyStatus)
                                 .startAt(startAt)
                                 .discordChannelUrl(DISCORD_URL)
                                 .driveUrl(DRIVE_URL)
@@ -313,9 +345,9 @@ class MyStudyIntegrationTest {
         }
         Timestamp ts = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 "my-studies-" + id + "@example.test",
                 "my_studies_" + id,

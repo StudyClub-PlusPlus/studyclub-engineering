@@ -12,4 +12,9 @@ export const accountSchema = z.object({
   discordLinked: z.union([z.boolean(), z.null()]).optional(),
   discordHandle: z.union([z.string(), z.null()]).optional(),
   discordNickname: z.union([z.string(), z.null()]).optional(),
+  realName: z.union([z.string(), z.null()]),
+  jobTitle: z.union([z.string(), z.null()]),
+  countryCode: z.union([z.string(), z.null()]),
+  city: z.union([z.string(), z.null()]),
+  profileCompleted: z.boolean(),
 });

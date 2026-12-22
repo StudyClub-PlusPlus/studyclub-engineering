@@ -38,7 +38,7 @@ export const MESSAGES: Dict = {
     ko: '미국·캐나다·한국의 개발자 2,800여 명이 함께하는 글로벌 커뮤니티. 이력서·인터뷰·시스템 디자인부터 AI까지, 현직자와 함께 준비합니다.',
     en: 'A global community of 2,800+ engineers across the US, Canada, and Korea. From resumes and interviews to system design and AI, prepared together with working engineers.',
   },
-  'hero.cta': { ko: '지금 합류하기', en: 'Join now' },
+  'hero.cta': { ko: '디스코드 합류', en: 'Join Discord' },
   'hero.cta_studies': { ko: '스터디 둘러보기', en: 'Browse studies' },
 
   // ── SEO 전용 문구 ─────────────────────────────────────────────────
@@ -118,6 +118,7 @@ export const MESSAGES: Dict = {
   'notices.retry': { ko: '다시 시도', en: 'Try again' },
 
   'status.recruiting': { ko: '모집 중', en: 'Recruiting' },
+  'status.upcoming': { ko: '시작 예정', en: 'Starting soon' },
   'status.ongoing': { ko: '진행 중', en: 'Ongoing' },
   'status.closed': { ko: '종료', en: 'Closed' },
 
@@ -157,7 +158,6 @@ export const MESSAGES: Dict = {
   // recruitment status
   'recruit.open': { ko: '모집 중', en: 'Open' },
   'recruit.monthly': { ko: '매달 모집', en: 'Monthly' },
-  'recruit.always': { ko: '상시 모집', en: 'Always open' },
   'recruit.closed': { ko: '모집 마감', en: 'Closed' },
 
   // detail sections

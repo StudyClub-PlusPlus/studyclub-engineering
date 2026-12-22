@@ -408,7 +408,7 @@ assert.deepEqual(recruitmentZoneOptions([selectedRecruit, londonRecruit, allRecr
 assert.deepEqual(recruitmentZoneOptions([allRecruit, unsetRecruit], 'ko'), []);
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'PST' }), { mode: 'selected', zones: [west] });
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'both' }), { mode: 'selected', zones: [seoul, west] });
-assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '모든 시간대에서 모집');
+assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '동시');
 assert.equal(recruitmentZoneLabel(unsetRecruit, 'ko'), '미정');
 assert.deepEqual(meetingsOf(selectedRecruit), meetingsOf({ ...selectedRecruit, recruitmentTimeZones: allRecruit.recruitmentTimeZones }));
 console.log('모집 시간대: 복수 지역 OR·전체 및 미정 포함·기존 동시 진행·반 일정 독립 검사 통과');
@@ -446,7 +446,8 @@ const before = Date.parse('2026-11-30T14:00:00Z');
 assert.equal(recruitmentDaysLeft(timedRecruit, seoul, before), 1);
 assert.equal(recruitmentDaysLeft(timedRecruit, west, before), 0);
 for (const zone of [seoul, west, 'America/Toronto']) {
-  assert.equal(recruitBadge(timedRecruit, 'ko', zone, cutoff).label, '모집 마감');
+  // 시작 전에 모집이 닫히면 「시작 예정」 탭에 서므로 배지도 같은 말을 쓴다
+  assert.equal(recruitBadge(timedRecruit, 'ko', zone, cutoff).label, '시작 예정');
 }
 assert.equal(recruitState({ ...timedRecruit, recruitment: { ...timedRecruit.recruitment, status: 'closed' } }, before), 'closed');
 assert.equal(recruitmentDeadlineAt({ ...timedRecruit, id: 'unknown-legacy', recruitment: { status: 'open', deadline: '2026-12-01' } }), undefined);

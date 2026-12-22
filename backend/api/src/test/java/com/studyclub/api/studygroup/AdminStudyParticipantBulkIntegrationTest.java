@@ -301,6 +301,31 @@ class AdminStudyParticipantBulkIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽 기수는 반 이동 때 새 반 예정 회차에 ABSENT 를 만들지 않는다 (입력 전의 날은 기록 없음)")
+    void clubGroupChangeCreatesNoAttendance() {
+        jdbcTemplate.update(
+                "UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", program.getId());
+        StudyMeeting upcomingMeeting =
+                studyMeetingRepo.save(
+                        StudyMeeting.schedule(
+                                group2.getId(), Instant.now().plusSeconds(3600), "예정 회차"));
+
+        patch(
+                Map.of(
+                        "changes",
+                        List.of(Map.of("participantId", crew1.getId(), "groupId", group2.getId()))),
+                ADMIN_ID,
+                study.getId());
+
+        assertThat(studyParticipantRepo.findById(crew1.getId()).orElseThrow().getStudyGroupId())
+                .isEqualTo(group2.getId());
+        assertThat(
+                        studyAttendanceRepo.findByStudyMeetingIdAndAccountId(
+                                upcomingMeeting.getId(), CREW1_ID))
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("성공 - 반 이동 시 옛 반 예정 회차의 발표자 칸 비움")
     void groupChangeReleasesPresenterSlot() {
         StudyMeeting meeting =
@@ -1319,9 +1344,9 @@ class AdminStudyParticipantBulkIntegrationTest {
         }
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 nickname,

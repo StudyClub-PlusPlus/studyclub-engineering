@@ -1,6 +1,7 @@
 package com.studyclub.api.event;
 
 import com.studyclub.api.auth.security.RequireOnboarding;
+import com.studyclub.common.validation.IdempotencyKeys;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -61,7 +62,7 @@ public class ClubEventController {
             description =
                     "온보딩을 마친 회원만. Idempotency-Key(UUID v4) 필수 — 같은 계정 · 같은 키의 재시도는 처음 만든 신청을 201 로 다시"
                             + " 준다. 자동 확정 행사면 CONFIRMED, 운영진 확인 행사면 PENDING.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/{eventId}/registrations")
     public ResponseEntity<ClubEventRegistrationFormResponse> submit(
@@ -77,7 +78,7 @@ public class ClubEventController {
     }
 
     @Operation(summary = "내 신청서", description = "온보딩을 마친 회원만. 이 행사의 내 최신 신청과 신청 당시 질문 · 답.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/{eventId}/registrations/me")
     public ClubEventRegistrationFormResponse myForm(
@@ -90,7 +91,7 @@ public class ClubEventController {
             description =
                     "온보딩을 마친 회원만. 화면이 보던 신청(registrationId)만, 신청 마감 시각 전까지. 행은 지우지 않고 CANCELLED 로"
                             + " 남긴다.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/{eventId}/registrations/me")
     public ClubEventRegistrationFormResponse cancel(

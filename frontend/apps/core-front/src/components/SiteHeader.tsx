@@ -8,6 +8,7 @@ import { MobileNav } from '@/components/MobileNav';
 import { MyStudiesLink } from '@/components/MyStudiesLink';
 import { NavAuth } from '@/components/NavAuth';
 import { NavLinks } from '@/components/NavLinks';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { FEATURES } from '@/lib/features';
 import { m } from '@/lib/i18n';
 
@@ -59,6 +60,7 @@ export function SiteHeader({
             {m('nav.join', locale)}
           </ButtonLink>
           <MyStudiesLink locale={locale} />
+          <NotificationBell locale={locale} />
           <MobileNav
             locale={locale}
             links={links}

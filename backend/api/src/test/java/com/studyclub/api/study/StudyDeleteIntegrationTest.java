@@ -83,11 +83,12 @@ class StudyDeleteIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 삭제 시 STUDY_DISCORD_LINK 행도 함께 삭제된다")
+    @DisplayName("성공 - 프로그램의 마지막 기수를 지우면 STUDY_DISCORD_LINK 행도 함께 삭제된다")
     void deleteCascadesToDiscordLink() {
         Long studyId = createStudy("디스코드 스터디", "소개", "SOFTWARE");
+        Long programId = programIdOf(studyId);
         studyDiscordLinkRepository.save(
-                new StudyDiscordLink(studyId, "1327394882193888020", "1327394882193888021"));
+                new StudyDiscordLink(programId, "1327394882193888020", "1327394882193888021"));
 
         var response =
                 rest.exchange(
@@ -97,22 +98,77 @@ class StudyDeleteIntegrationTest {
                         Void.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(studyDiscordLinkRepository.existsByStudyId(studyId)).isFalse();
+        assertThat(studyDiscordLinkRepository.existsByProgramId(programId)).isFalse();
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 기수 하나를 지워도 다른 기수가 남아 있으면 클럽의 디스코드 연결은 남는다")
+    void deletingOneClubCohortKeepsDiscordLink() {
+        Long firstCohort = createStudy("디스코드 클럽", "소개", "SOFTWARE");
+        Long programId = programIdOf(firstCohort);
+        Long nextCohort =
+                createStudy(
+                        Map.of(
+                                "title",
+                                "디스코드 클럽 2월",
+                                "recruitDeadline",
+                                Instant.now().plusSeconds(86_400).toString(),
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "SOFTWARE",
+                                "studyKind",
+                                "CLUB",
+                                "startAt",
+                                "2099-02-01"));
+        jdbcTemplate.update("UPDATE STUDY SET PROGRAM_ID = ? WHERE ID = ?", programId, nextCohort);
+        studyDiscordLinkRepository.save(
+                new StudyDiscordLink(programId, "1327394882193888030", "1327394882193888031"));
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + firstCohort,
+                        HttpMethod.DELETE,
+                        authenticatedNoBody(ADMIN_ID),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(studyDiscordLinkRepository.findForStudy(nextCohort))
+                .hasValueSatisfying(
+                        link ->
+                                assertThat(link.getDiscordStudyId())
+                                        .isEqualTo("1327394882193888030"));
+    }
+
+    private Long programIdOf(Long studyId) {
+        return studyRepository.findById(studyId).orElseThrow().getProgramId();
     }
 
     private Long createStudy(String title, String oneLineSummary, String category) {
-        Map<String, Object> body =
+        return createStudy(
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", oneLineSummary,
-                        "category", category,
-                        "studyKind", "CLUB");
+                        "title",
+                        title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        oneLineSummary,
+                        "category",
+                        category,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01"));
+    }
+
+    private Long createStudy(Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(tokenFor(ADMIN_ID));
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();
         return Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
     }
@@ -133,9 +189,9 @@ class StudyDeleteIntegrationTest {
             return;
         }
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "delete_study_" + id,

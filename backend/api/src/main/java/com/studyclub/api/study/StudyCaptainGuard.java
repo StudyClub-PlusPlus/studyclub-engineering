@@ -200,15 +200,21 @@ public class StudyCaptainGuard {
      */
     public void assertCaptainNavigatorOrMemberOfStudy(
             Long accountId, Long studyId, Long studyGroupId, String message) {
-        if (accountId != null
+        if (!canViewAttendanceAsParticipant(accountId, studyId, studyGroupId)) {
+            assertCaptainOrNavigatorOfGroup(accountId, studyId, studyGroupId, message);
+        }
+    }
+
+    /** 개인 출결 알림은 참여자 본인의 열람 권한만 본다. 캡틴의 운영 권한은 포함하지 않는다. */
+    public boolean canViewAttendanceAsParticipant(Long accountId, Long studyId, Long studyGroupId) {
+        return accountId != null
+                && studyId != null
+                && studyGroupId != null
                 && studyGroupRepository
                         .findById(studyGroupId)
                         .filter(group -> studyId.equals(group.getStudyId()))
                         .isPresent()
-                && isViewerOfStudy(accountId, studyId)) {
-            return;
-        }
-        assertCaptainOrNavigatorOfGroup(accountId, studyId, studyGroupId, message);
+                && isViewerOfStudy(accountId, studyId);
     }
 
     /** 예외 대신 참·거짓 — 비공개 스터디를 권한 없는 사람에게 404 로 숨길 때 쓴다. 비로그인·없는 계정은 {@code false}. */

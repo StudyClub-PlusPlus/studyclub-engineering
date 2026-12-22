@@ -61,7 +61,13 @@ describe('toStudy', () => {
     expect(s.recruitment).toEqual({ status: 'open', deadline: '2026-09-30' });
   });
 
-  it('마감 없이 모집 중이면 상시 모집, 모집이 닫혔으면 closed', () => {
+  it('목록의 킥오프 날짜를 표시 시간대의 날짜로 싣는다', () => {
+    const formatted = { ...apiStudy, kickoffAtFormatted: { localDate: '2026-12-28' } } as typeof apiStudy;
+    expect(toStudy(formatted).kickoffLocalDate).toBe('2026-12-28');
+    expect(toStudy(apiStudy).kickoffLocalDate).toBeUndefined();
+  });
+
+  it('마감 없이 모집 중이면 always, 모집이 닫혔으면 closed', () => {
     expect(toStudy({ ...apiStudy, recruitDeadlineAt: null }).recruitment?.status).toBe('always');
     expect(toStudy({ ...apiStudy, recruitStatus: 'RECRUIT_CLOSED' }).recruitment?.status).toBe('closed');
   });

@@ -23,6 +23,7 @@ import {
 } from '@/features/auth/login-errors';
 import { exchangeSocialLogin } from '@/features/auth/repository';
 import { returnPath } from '@/features/onboarding/model';
+import { memberEntryPath } from '@/features/profile-fields/access';
 import { track } from '@/lib/analytics';
 import { afterAnalyticsReady } from '@/lib/analytics-privacy-state';
 
@@ -90,7 +91,10 @@ function LoginForm() {
               track({ name: 'User Logged In', props: { method: provider } });
             },
           );
-        router.replace(next);
+        // 보충 입력이 비어 있으면 거치되, 기존 일정 · 행사 같은 열린 화면으로 가던 길은 그대로 간다
+        const entry = data.account ? memberEntryPath(data.account, locale as Locale, next) : null;
+        if (entry) track({ name: 'Profile Backfill Redirected', props: { source: 'login' } });
+        router.replace(entry ?? next);
       } catch (e) {
         track({ name: 'Auth Login Failed', props: { error_message: String(e), http_status: httpStatus } });
         setError(loginErrorFromCaught(e));
@@ -145,7 +149,7 @@ function LoginForm() {
   return (
     <div className='mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-6 py-16 text-center'>
       <h1 className='type-headline-lg'>StudyClub 로그인</h1>
-      <p className='mt-2 type-body-sm text-fg-muted'>로그인하면 내 스터디룸에서 참여한 스터디를 볼 수 있어요.</p>
+      <p className='mt-2 type-body-sm text-fg-muted'>로그인하면 내 스터디에서 참여한 스터디를 볼 수 있어요.</p>
 
       <button
         // ui-native: 구글 로그인 — 구글 브랜드 표시 규정(흰 바탕 · 로고)을 따른다

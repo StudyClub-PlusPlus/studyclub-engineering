@@ -16,7 +16,7 @@ type StudyBaseProps = {
 type BookmarkSource = 'card_landing' | 'card_list' | 'detail' | 'saved_page';
 
 /** 디스코드 연동을 마친 화면 — 온보딩 디스코드 단계 · 신청 전 연동 창 · 마이페이지 디스코드 줄 */
-export type DiscordLinkSource = 'onboarding' | 'apply_gate' | 'my_page' | 'apply_nickname_refresh';
+export type DiscordLinkSource = 'onboarding' | 'apply_gate' | 'my_page';
 
 /** 디스코드 연동 실패 사유 — 팝업 단계(cancelled·popup_blocked)와 연동 API 단계(나머지) */
 export type DiscordConnectFailReason =
@@ -84,11 +84,13 @@ export type AnalyticsEvent =
     }
   | { name: 'Onboarding Completed'; props: { time_to_complete_sec: number; marketing_agreed: boolean } }
   | { name: 'Onboarding Discord Skipped'; props: { after_not_in_guild: boolean } }
+  | { name: 'Profile Backfill Completed'; props: { discord_linked: boolean } }
+  | { name: 'Profile Backfill Redirected'; props: { source: 'login' | 'action' | 'gate' } }
 
   // ── Study exploration ────────────────────────────────────────────────────────
   | {
       name: 'Study Filter Tab Changed';
-      props: { tab: 'all' | 'recruiting' | 'ongoing' | 'closed'; result_count: number; category: string };
+      props: { tab: 'all' | 'recruiting' | 'upcoming' | 'ongoing' | 'closed'; result_count: number; category: string };
     }
   | { name: 'Study Category Filtered'; props: { category: string; tab: string; result_count: number } }
   | { name: 'Study Searched'; props: { query_length: number; result_count: number; has_results: boolean } }

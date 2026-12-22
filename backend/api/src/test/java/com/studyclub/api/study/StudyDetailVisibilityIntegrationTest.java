@@ -206,12 +206,16 @@ class StudyDetailVisibilityIntegrationTest {
                 Map.of(
                         "title",
                         title,
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
                         "oneLineSummary",
                         "소개",
                         "category",
                         "DATA",
                         "studyKind",
-                        "CLUB");
+                        "CLUB",
+                        "startAt",
+                        "2099-01-01");
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);
@@ -241,9 +245,9 @@ class StudyDetailVisibilityIntegrationTest {
             return;
         }
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "detail_vis_" + id,

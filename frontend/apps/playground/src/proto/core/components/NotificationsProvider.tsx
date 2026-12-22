@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { getUser, SESSION_CHANGE } from '@core/lib/auth';
+import { canUseMemberFeatures, getUser, SESSION_CHANGE } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { renderNotificationStudyMail } from '@core/lib/notification-study-mail';
 import { captureUnreadNotifications, loadNotifications, markCapturedNotificationsRead, markNotificationRead, mergeNotificationReadState, notificationFiltersFor, notificationKey, notificationsForRole, saveNotifications, visibleNotifications, type NotificationFilter, type PreviewNotification } from '@core/lib/notifications';
@@ -105,7 +105,7 @@ export function NotificationsProvider({ children, locale, studyNoticeTemplate }:
   useEffect(() => {
     function refresh() {
       const user = getUser();
-      const id = user && user.onboardingCompletedAt !== null ? user.id : null;
+      const id = canUseMemberFeatures(user) ? user.id : null;
       const nextRole = id === null ? undefined : user?.role;
       if (accountRef.current !== id || roleRef.current !== nextRole) {
         setSelectedId(undefined);
@@ -159,6 +159,11 @@ export function NotificationsProvider({ children, locale, studyNoticeTemplate }:
     const accountId = accountRef.current;
     const operationRole = roleRef.current;
     if (accountId === null || bulkRunning.current) return;
+    // 전송 전에 연결이 끊기면 대상을 잡지 않는다. 이미 접수된 실패 건은 원래 범위를 보존한다.
+    if (!navigator.onLine || new URLSearchParams(window.location.search).get('scenario') === 'offline') {
+      setBulkError(locale === 'ko' ? '인터넷 연결을 확인한 후 다시 시도해 주세요.' : 'Check your internet connection and try again.');
+      return;
+    }
     if (!pendingBulk.current || pendingBulk.current.accountId !== accountId) {
       pendingBulk.current = { accountId, batch: captureUnreadNotifications(notificationsForRole(rowsRef.current, operationRole)) };
     }
@@ -169,8 +174,13 @@ export function NotificationsProvider({ children, locale, studyNoticeTemplate }:
     setBulkError('');
     try {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (pendingBulk.current !== operation) return;
       const user = getUser();
-      if (pendingBulk.current !== operation || accountRef.current !== accountId || user?.id !== accountId || roleRef.current !== operationRole || user.role !== operationRole) return;
+      if (!canUseMemberFeatures(user) || user.id !== accountId || user.role !== operationRole) {
+        // 다른 탭의 변경 이벤트가 아직 도착하지 않아도 이전 요청과 원문을 정리한다.
+        refreshRef.current();
+        return;
+      }
       const merged = mergeNotificationReadState(rowsRef.current, loadNotifications(accountId));
       const next = markCapturedNotificationsRead(merged, operation.batch);
       if (!saveNotifications(accountId, next)) {
@@ -240,7 +250,7 @@ function ReadReceipt({ target }: { target: string }) {
     }
     // 운영 콘솔은 사용자 사이트 Provider 밖에 있다. 실제 목적지가 표시된 뒤 같은 계정의 읽음만 기록한다.
     const user = getUser();
-    if (!user || user.onboardingCompletedAt === null) return;
+    if (!canUseMemberFeatures(user)) return;
     const rows = loadNotifications(user.id);
     if (!notificationsForRole(rows, user.role).some((row) => row.id === id && row.kind === 'management' && row.target === target)) return;
     saveNotifications(user.id, markNotificationRead(rows, id));

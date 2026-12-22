@@ -58,9 +58,7 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
   const cats = categoriesOf(study);
   const deadline = recruitmentDeadlineLabel(study, zone);
   const schedule = study.schedule ? t(study.schedule, locale) : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
-  const deadlineLabel = deadline
-    ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
-    : '';
+  const deadlineLabel = deadline ?? t({ ko: '미정', en: 'TBD' }, locale);
 
   return (
     <div data-anno='apply:1'>
@@ -274,13 +272,7 @@ export function ApplyDialog({
       );
     }
     const dayProblem = asksDays ? daysIssue(days) : undefined;
-    if (dayProblem === 'empty' || dayProblem === 'max') {
-      return markInvalid(
-        'days',
-        t({ ko: '참여 가능한 요일을 하나 이상 선택해 주세요.', en: 'Select at least one day you can join.' }, locale),
-      );
-    }
-    if (dayProblem === 'enum') {
+    if (dayProblem) {
       return markInvalid(
         'days',
         t({ ko: '참여 가능한 요일을 다시 선택해 주세요.', en: 'Select a valid weekday.' }, locale),
@@ -433,7 +425,6 @@ export function ApplyDialog({
           <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
             <p className='type-label-lg text-neutral-800'>
               {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-              <span className='ml-0.5 text-error-600'>*</span>
             </p>
             <div className='mt-2 flex flex-col gap-2'>
               {AVAILABLE_DAYS.map((d) => (
@@ -475,6 +466,7 @@ export function ApplyDialog({
             >
               <QuestionFillView
                 q={q}
+                locale={locale}
                 value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                 values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
                 onChange={(value) => {
@@ -496,7 +488,7 @@ export function ApplyDialog({
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {
-                      ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                      ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있습니다.',
                       en: 'Every crew member in this cohort can see this answer on the attendance board.',
                     },
                     locale,

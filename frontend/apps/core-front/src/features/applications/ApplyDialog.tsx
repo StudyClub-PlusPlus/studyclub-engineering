@@ -14,21 +14,19 @@ import type { z } from 'zod';
 
 import { FormHeaderCard, QuestionFillView, formCardClass } from '@/features/applications/ApplicationFormUi';
 import { DiscordNicknameField } from '@/features/applications/DiscordNicknameField';
+import { saveApplyDraft, takeApplyDraft } from '@/features/applications/draft';
 import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/form-changes';
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { getUser, setUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
-import { DiscordPopupError, linkDiscord, requestDiscordCode, syncDiscordNickname } from '@/features/profile/discord';
+import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
-import { profileKeys } from '@/features/profile/queries';
-import { fetchAccount } from '@/features/profile/repository';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
-import { getQueryClient } from '@/lib/query-client';
 
 const FORM_CHANGED = {
   ko: '신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.',
@@ -49,9 +47,7 @@ function StudyFormHeader({
   const viewer = useDisplayTimeZone();
   const deadline =
     study.deadlineLabel ?? (form?.recruitDeadline ? formatEventInstant(form.recruitDeadline, viewer, locale) : null);
-  const deadlineLabel = deadline
-    ? t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)
-    : t({ ko: '모집 기한 미정', en: 'Deadline TBD' }, locale);
+  const deadlineLabel = deadline ?? t({ ko: '미정', en: 'TBD' }, locale);
 
   return (
     <div>
@@ -85,37 +81,6 @@ function StudyFormHeader({
   );
 }
 
-/**
- * 새로고침 실패 문구. 새로고침은 디스코드 연동을 다시 하므로, 브라우저 디스코드에 다른 계정으로 로그인돼 있으면 서버가 409 로 막는다
- * (참여 중 계정 바꾸기 금지 POL-0007 · 다른 회원에 연동된 계정). 그때는 어느 계정으로 로그인해야 하는지 알려 준다.
- */
-async function nicknameRefreshError(e: unknown, accountId: number): Promise<{ ko: string; en: string }> {
-  if (e instanceof DiscordPopupError) {
-    return {
-      ko: '디스코드 창이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.',
-      en: 'The Discord window was blocked. Allow pop-ups in your browser and try again.',
-    };
-  }
-  if (e instanceof ApiError && e.status === 409) {
-    let handle: string | null = null;
-    try {
-      handle = (await getQueryClient().fetchQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount }))
-        .discordHandle ?? null;
-    } catch {
-      // 이름을 못 읽어도 안내는 한다
-    }
-    const who = handle ? `@${handle}` : '연동한 계정';
-    return {
-      ko: `디스코드 창에 로그인된 계정이 연동한 계정(${who})과 다릅니다. 디스코드에서 ${who} 으로 로그인한 뒤 다시 눌러 주세요. 지금 값으로도 신청할 수 있습니다.`,
-      en: `The Discord account you are signed in with is not the one you connected (${who}). Sign in to Discord as ${who} and try again. You can still apply with the current value.`,
-    };
-  }
-  return {
-    ko: '별명을 불러오지 못했습니다. 다시 시도해 주세요. 지금 값으로도 신청할 수 있습니다.',
-    en: 'Could not load your nickname. Please try again. You can still apply with the current value.',
-  };
-}
-
 export function ApplyDialog({
   study,
   locale,
@@ -124,6 +89,7 @@ export function ApplyDialog({
   onSubmitted,
   onDeadline,
   onRequireDiscord,
+  onRequireStep,
   onWithdrawn,
 }: {
   study: Study;
@@ -133,6 +99,8 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
   onRequireDiscord?: () => void;
+  /** 403 `ONBOARDING_REQUIRED` · `PROFILE_REQUIRED` — 가입 온보딩 / 기존 회원 보충 입력으로 보낸다 */
+  onRequireStep?: (step: 'onboarding' | 'profile') => void;
   onWithdrawn?: () => void;
 }) {
   const {
@@ -174,7 +142,7 @@ export function ApplyDialog({
 
   type FormInput = z.input<typeof applySchema>;
   type FormValues = z.output<typeof applySchema>;
-  const { control, setValue, getValues, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
+  const { control, setValue, getValues, getFieldState, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(applySchema),
     defaultValues: { agreed: false, days: [], discordNickname: '', answers: {}, otherSelected: {}, otherTexts: {} },
     shouldFocusError: false,
@@ -193,8 +161,6 @@ export function ApplyDialog({
   const [done, setDone] = useState(false);
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
-  const [refreshingNick, setRefreshingNick] = useState(false);
-  const [nickError, setNickError] = useState<string | null>(null);
   const shownQuestions = useRef<ApiStudyApplicationForm['questions'] | null>(null);
 
   const dialogOpenTracked = useRef(false);
@@ -284,20 +250,25 @@ export function ApplyDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset({
-      agreed: false,
-      days: [],
-      discordNickname: getDiscordNickname() ?? '',
-      answers: {},
-      otherSelected: {},
-      otherTexts: {},
-    });
-    setNickError(null);
+    // 온보딩 · 보충 입력 · 연동을 거쳐 돌아왔으면 쓰던 내용을 한 번 복원한다
+    const draftOwner = getUser();
+    const restored = draftOwner ? takeApplyDraft(draftOwner.id, study.study_id) : null;
+    reset(
+      restored ?? {
+        agreed: false,
+        days: [],
+        discordNickname: getDiscordNickname() ?? '',
+        answers: {},
+        otherSelected: {},
+        otherTexts: {},
+      },
+    );
     // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
     const user = getUser();
-    if (user) {
+    if (user && !restored) {
       void syncDiscordNickname(user.id).then((nick) => {
-        if (nick) setValue('discordNickname', nick);
+        // 그새 지원자가 고쳤으면 덮어쓰지 않는다
+        if (nick && !getFieldState('discordNickname').isDirty) setValue('discordNickname', nick);
       });
     }
     setError(null);
@@ -306,7 +277,7 @@ export function ApplyDialog({
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
-  }, [open, reset, setValue]);
+  }, [open, reset, setValue, getFieldState, study.study_id]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
@@ -340,28 +311,6 @@ export function ApplyDialog({
     if (done) onSubmitted();
     setDone(false);
     onClose();
-  }
-
-  /** 새로고침 — 디스코드 연동을 한 번 더 해서 서버가 별명을 다시 받게 한다. 팝업은 클릭과 같은 틱에 연다 */
-  async function refreshNickname() {
-    const user = getUser();
-    if (!user || refreshingNick) return;
-    const code = requestDiscordCode();
-    setRefreshingNick(true);
-    setNickError(null);
-    try {
-      await linkDiscord(user.id, code, 'apply_nickname_refresh');
-      const nick = await syncDiscordNickname(user.id);
-      if (nick) {
-        clearInvalid('discord');
-        setValue('discordNickname', nick, { shouldDirty: true });
-      }
-    } catch (e) {
-      if (e instanceof DiscordPopupError && e.reason === 'cancelled') return;
-      setNickError(t(await nicknameRefreshError(e, user.id), locale));
-    } finally {
-      setRefreshingNick(false);
-    }
   }
 
   function toggleDay(key: string) {
@@ -461,7 +410,15 @@ export function ApplyDialog({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 403) {
+          // 403 은 셋이다: 온보딩 미완료 · 프로필 미완성 · 디스코드 미연동. 상태 코드가 아니라 errorCode 로 가른다
+          const code = (err.body as { errorCode?: string } | undefined)?.errorCode;
+          const draftOwner = getUser();
+          if (draftOwner) saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
           close(true);
+          if (code === 'ONBOARDING_REQUIRED' || code === 'PROFILE_REQUIRED') {
+            onRequireStep?.(code === 'ONBOARDING_REQUIRED' ? 'onboarding' : 'profile');
+            return;
+          }
           onRequireDiscord?.();
           return;
         }
@@ -552,7 +509,7 @@ export function ApplyDialog({
             </Button>
             {/* 새 창으로 연다 — 보던 스터디 상세를 잃지 않게. 기본 탭(참여중)에는 시작 전 새 스터디가 없어 「전체」로 */}
             <ButtonLink href={`/${locale}/my/joined?status=all`} external onClick={() => close()}>
-              {t({ ko: '내 스터디룸 보러 가기', en: 'Go to My study room' }, locale)}
+              {t({ ko: '내 스터디 보러 가기', en: 'Go to My study room' }, locale)}
             </ButtonLink>
           </>
         ) : (
@@ -572,7 +529,7 @@ export function ApplyDialog({
         <p className='py-4 type-body-sm text-fg'>
           {t(
             {
-              ko: '스터디 신청이 완료되었습니다. 내 스터디룸으로 이동할까요?',
+              ko: '스터디 신청이 완료되었습니다. 내 스터디로 이동할까요?',
               en: 'Your application is in. Go to My study room?',
             },
             locale,
@@ -606,12 +563,12 @@ export function ApplyDialog({
 
                 <section ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
                   <DiscordNicknameField
-                    locale={locale}
                     value={draftNick}
                     invalid={invalidKey === 'discord'}
-                    refreshing={refreshingNick}
-                    error={nickError}
-                    onRefresh={() => void refreshNickname()}
+                    onChange={(v) => {
+                      clearInvalid('discord');
+                      setValue('discordNickname', v, { shouldDirty: true });
+                    }}
                   />
                   <FieldHint field='discord' />
                 </section>
@@ -619,7 +576,6 @@ export function ApplyDialog({
                 <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
                   <p className='type-label-lg text-neutral-800'>
                     {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-                    <span className='ml-0.5 text-error-600'>*</span>
                   </p>
                   <div className='mt-2 flex flex-col gap-2'>
                     {AVAILABLE_DAYS.map((d) => (
@@ -664,6 +620,7 @@ export function ApplyDialog({
                   >
                     <QuestionFillView
                       q={q}
+                      locale={locale}
                       invalid={invalidKey === q.id}
                       value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                       values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
@@ -705,7 +662,7 @@ export function ApplyDialog({
                       <p className='mt-2 type-label-sm text-fg-muted'>
                         {t(
                           {
-                            ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있어요.',
+                            ko: '이 답변은 모든 참여 크루가 출석부에서 볼 수 있습니다.',
                             en: 'Every crew member in this cohort can see this answer on the attendance board.',
                           },
                           locale,

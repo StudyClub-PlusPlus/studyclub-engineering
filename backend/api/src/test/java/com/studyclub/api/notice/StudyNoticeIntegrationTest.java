@@ -171,7 +171,16 @@ class StudyNoticeIntegrationTest {
                 studyProgramRepo.save(
                         StudyProgram.builder().title("공지 프로그램").studyKind(StudyKind.STUDY).build());
         study = study(program, "공지 테스트 스터디", StudyStatus.ONGOING);
-        otherStudy = study(program, "다른 스터디", StudyStatus.ONGOING);
+        // 일반 스터디는 프로그램 하나에 기수 하나다 — 디스코드 연결이 프로그램에 걸리므로 다른 스터디는 다른 프로그램에 둔다
+        otherStudy =
+                study(
+                        studyProgramRepo.save(
+                                StudyProgram.builder()
+                                        .title("다른 프로그램")
+                                        .studyKind(StudyKind.STUDY)
+                                        .build()),
+                        "다른 스터디",
+                        StudyStatus.ONGOING);
         group = studyGroupRepo.save(new StudyGroup(study.getId(), "수요일반", null, null, 10));
         otherGroup = studyGroupRepo.save(new StudyGroup(study.getId(), "목요일반", null, null, 10));
         otherStudyGroup =
@@ -1131,7 +1140,8 @@ class StudyNoticeIntegrationTest {
 
     private void linkDiscord() {
         studyDiscordLinkRepo.save(
-                new StudyDiscordLink(study.getId(), DISCORD_STUDY_ID, "1327394882193883140"));
+                new StudyDiscordLink(
+                        study.getProgramId(), DISCORD_STUDY_ID, "1327394882193883140"));
     }
 
     private static void waitUntil(BooleanSupplier condition) {
@@ -1213,9 +1223,9 @@ class StudyNoticeIntegrationTest {
         }
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 nickname,

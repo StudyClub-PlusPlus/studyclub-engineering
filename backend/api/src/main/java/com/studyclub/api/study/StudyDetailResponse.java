@@ -6,6 +6,7 @@ import com.studyclub.domain.study.RecruitStatus;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyCloseBlockedReason;
+import com.studyclub.domain.study.StudyPhase;
 import com.studyclub.domain.study.StudyProgram;
 import java.time.Instant;
 
@@ -21,6 +22,8 @@ public record StudyDetailResponse(
         String thumbnailUrl,
         String status,
         RecruitStatus recruitStatus,
+        /** 사이트 목록과 같은 단계 — 모집 중 · 시작 예정 · 진행 중 · 종료. 작성 중이면 null. 진행 중의 추가 모집은 canApply 가 말한다 */
+        StudyPhase phase,
         boolean canApply,
         String curriculum,
         Integer capacity,
@@ -35,8 +38,10 @@ public record StudyDetailResponse(
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
+        boolean canCopy,
         boolean canClose,
         StudyCloseBlockedReason closeBlockedReason,
+        boolean canCreateNextCohort,
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked,
@@ -67,6 +72,7 @@ public record StudyDetailResponse(
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
             Long latestStudyIdInProgram,
+            Boolean nextCohortExists,
             String displayTimeZone,
             Instant now,
             Instant kickoffAt) {
@@ -75,6 +81,9 @@ public record StudyDetailResponse(
                         ? null
                         : study.closeBlockedReason(latestStudyIdInProgram);
         boolean canClose = latestStudyIdInProgram != null && closeBlocked == null;
+        boolean canCreateNextCohort =
+                nextCohortExists != null
+                        && study.canCreateNextCohort(program.getStudyKind(), nextCohortExists, now);
         return new StudyDetailResponse(
                 study.getId(),
                 study.getProgramId(),
@@ -87,6 +96,7 @@ public record StudyDetailResponse(
                 study.getThumbnailUrl(),
                 study.getStatus().name(),
                 study.recruitStatus(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
+                study.phase(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.canApply(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.getCurriculum(),
                 recruitmentCapacity,
@@ -104,8 +114,10 @@ public record StudyDetailResponse(
                         ? null
                         : StudyDateInput.lastDayOf(study.getEndAt(), displayTimeZone).toString(),
                 study.canChangeEndAt(now),
+                study.canCopy(program.getStudyKind(), now),
                 canClose,
                 closeBlocked,
+                canCreateNextCohort,
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked,
@@ -127,6 +139,7 @@ public record StudyDetailResponse(
                 thumbnailUrl,
                 status,
                 recruitStatus,
+                phase,
                 canApply,
                 curriculum,
                 capacity,
@@ -141,8 +154,10 @@ public record StudyDetailResponse(
                 endAt,
                 endDate,
                 canChangeEndAt,
+                canCopy,
                 canClose,
                 closeBlockedReason,
+                canCreateNextCohort,
                 null,
                 null,
                 discordLinked,

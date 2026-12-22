@@ -95,7 +95,10 @@ class AdminStudyCrudIntegrationTest {
         assertThat(unlinked.getBody()).containsEntry("discordLinked", false);
 
         studyDiscordLinkRepository.save(
-                new StudyDiscordLink(studyId, "1327394882193883136", "1327394882193883140"));
+                new StudyDiscordLink(
+                        studyRepository.findById(studyId).orElseThrow().getProgramId(),
+                        "1327394882193883136",
+                        "1327394882193883140"));
         jdbcTemplate.update("UPDATE STUDY SET DISCORD_CHANNEL_URL = NULL WHERE ID = ?", studyId);
         var linked = exchange(HttpMethod.GET, "/api/admin/studies/" + studyId, ADMIN_ID, null);
         assertThat(linked.getBody()).containsEntry("discordLinked", true);
@@ -161,7 +164,14 @@ class AdminStudyCrudIntegrationTest {
     @Test
     @DisplayName("실패(등록) - 제목이 없으면 400 + errorCode INVALID_INPUT")
     void createRejectsMissingTitle() {
-        Map<String, Object> body = Map.of("oneLineSummary", "소개", "category", "DATA");
+        Map<String, Object> body =
+                Map.of(
+                        "recruitDeadline",
+                        java.time.Instant.now().plusSeconds(86_400).toString(),
+                        "oneLineSummary",
+                        "소개",
+                        "category",
+                        "DATA");
 
         var response = exchange(HttpMethod.POST, "/api/admin/studies", ADMIN_ID, body);
 
@@ -844,7 +854,18 @@ class AdminStudyCrudIntegrationTest {
 
     private static Map<String, Object> createBody(String title) {
         return Map.of(
-                "title", title, "oneLineSummary", "소개", "category", "DATA", "studyKind", "CLUB");
+                "title",
+                title,
+                "recruitDeadline",
+                java.time.Instant.now().plusSeconds(86_400).toString(),
+                "oneLineSummary",
+                "소개",
+                "category",
+                "DATA",
+                "studyKind",
+                "CLUB",
+                "startAt",
+                "2026-01-01");
     }
 
     @SuppressWarnings("rawtypes")
@@ -871,9 +892,9 @@ class AdminStudyCrudIntegrationTest {
             return;
         }
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "admin_study_" + id,

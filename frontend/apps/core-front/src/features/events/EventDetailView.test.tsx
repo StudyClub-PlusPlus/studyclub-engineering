@@ -1,21 +1,41 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EventDetailView } from './EventDetailView';
 import type { ApiEventDetail } from './repository';
 import { viewerSchedule, eventSchedule } from './schedule.fixture';
 import { track } from '@/lib/analytics';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const routerReplace = vi.fn();
+const detailQuery: { data?: ApiEventDetail; isPlaceholderData: boolean } = { isPlaceholderData: false };
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: routerReplace }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('./queries', () => ({
-  useEventDetail: (_id: number, initial: ApiEventDetail) => ({ data: initial, refetch: vi.fn(), isFetching: false }),
+  useEventDetail: (_id: number, initial: ApiEventDetail) => ({
+    data: detailQuery.data ?? initial,
+    refetch: vi.fn(),
+    isFetching: false,
+    isPlaceholderData: detailQuery.isPlaceholderData,
+  }),
   useSubmitEventRegistration: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelEventRegistration: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useMyEventRegistration: () => ({ data: undefined, refetch: vi.fn() }),
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  routerReplace.mockClear();
+  detailQuery.data = undefined;
+  detailQuery.isPlaceholderData = false;
+});
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  window.history.replaceState({}, '', '/');
+});
 
 const event: ApiEventDetail = {
   eventId: 1,
@@ -150,5 +170,47 @@ describe('구글 캘린더에 추가', () => {
     render(<EventDetailView eventId={1} locale='ko' initial={addable} />);
     fireEvent.click(screen.getByRole('link', { name: '구글 캘린더에 추가' }));
     expect(track).toHaveBeenCalledWith({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: '1' } });
+  });
+});
+
+describe('프로필 보충 입력을 마치고 돌아오면 신청 창을 연다 (?apply=1)', () => {
+  const applicable: ApiEventDetail = { ...event, canApply: true, applyBlockedReason: null, myRegistration: null };
+
+  function signIn() {
+    window.localStorage.setItem(
+      'sc_user',
+      JSON.stringify({
+        id: 7,
+        email: 'member@example.com',
+        nickname: '크루',
+        picture: null,
+        role: 'MEMBER',
+        timeZone: 'Asia/Seoul',
+        onboardingCompletedAt: '2026-01-01T00:00:00Z',
+        profileCompleted: true,
+      }),
+    );
+    window.history.replaceState({}, '', '/ko/events/1?apply=1');
+  }
+
+  it('로그인 없이 미리 그린 값(placeholder)일 때는 의도를 쓰지 않고 기다렸다가, 회원 기준 응답이 오면 연다', () => {
+    signIn();
+    detailQuery.isPlaceholderData = true;
+    const view = render(<EventDetailView eventId={1} locale='ko' initial={{ ...applicable, canApply: false }} />);
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    detailQuery.data = applicable;
+    detailQuery.isPlaceholderData = false;
+    view.rerender(<EventDetailView eventId={1} locale='ko' initial={{ ...applicable, canApply: false }} />);
+    expect(routerReplace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('회원 기준 응답이 신청할 수 없다고 하면 창을 열지 않고 주소의 apply 만 지운다', () => {
+    signIn();
+    render(<EventDetailView eventId={1} locale='ko' initial={{ ...applicable, canApply: false }} />);
+    expect(routerReplace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

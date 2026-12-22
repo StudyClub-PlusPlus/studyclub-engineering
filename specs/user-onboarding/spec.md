@@ -1,5 +1,7 @@
 # 회원가입·온보딩 흐름
 
+> **이름·직군·거주 지역 필수 (2026-12 개편, #621):** 온보딩 요청에 `realName`·`jobTitle`·`countryCode`·`city` 가 필수로 붙고, 기존 회원 보충 입력·프로필 게이트(`403 PROFILE_REQUIRED`)·새 동의 두 종류가 생긴다. 정본은 [profile-fields/spec.md](../profile-fields/spec.md) 이고, 아래 문서의 「실명을 갖지 않는다」는 그 스펙으로 바뀌었다.
+>
 > Story PRD: [Google 로그인·온보딩](../../01-planning/stories/crew-google-login-onboarding/PRD.md) · [프로필 수정](../../01-planning/stories/crew-edit-profile/PRD.md)
 
 소셜 로그인 **첫 성공이 곧 가입**이다. 로그인 직후 ACCOUNT·ACCOUNT_IDENTITY 를 만들고, 온보딩(필수 약관 + 닉네임 + 타임존)을 마쳐야 가입 완료. 완료 시점에 `UserRegisteredEvent` 를 **ACCOUNT 당 1회** 발행하고 웰컴메일은 알림팀이 받아서 보낸다.
@@ -98,7 +100,7 @@ ACCOUNT_IDENTITY
 
 - 구글 문서: "Use `sub` within your application as the unique-identifier key for the user." — 이메일은 바뀔 수 있어서 식별자로 쓰지 말라고 못박아 뒀다. ([OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect))
 - `ACCOUNT.EMAIL` 은 식별자가 아니라 **연락처**. **첫 가입한 제공자의 이메일**을 넣는다. 자유 입력 수정은 PRD 대로 없고, 제공자를 둘 이상 연결한 뒤 그중 하나로 바꾸는 것만 허용 — [미확정](#미확정-팀-결정).
-- 제공자 `name` 은 **저장 안 한다.** 로그인 응답에 실어 온보딩 닉네임 칸 초기값으로만 쓴다. 사이트에서 부르는 이름은 `NICKNAME` 하나면 되고, 실명은 안 갖고 있는 게 낫다.
+- 제공자 `name` 은 **저장 안 한다.** 로그인 응답에 실어 온보딩 닉네임 칸 초기값으로만 쓴다. 사이트에서 부르는 이름은 `NICKNAME` 하나다. 실명은 제공자 이름이 아니라 온보딩에서 회원이 직접 입력한 값을 `ACCOUNT.REAL_NAME` 에 저장한다([profile-fields](../profile-fields/spec.md), 2026-12 개편).
 - 같은 `sub` 가 동시에 두 번 들어와 4 에서 INSERT 가 겹치면 UNIQUE 에 걸린다 → 재조회해서 2 로 태운다.
 
 ## 온보딩 입력
@@ -127,7 +129,8 @@ ACCOUNT_IDENTITY
 | POST | `/auth/social-login` | 구글 로그인. 신규면 ACCOUNT+ACCOUNT_IDENTITY 생성, 기존이면 조회. 동일 이메일 충돌 시 `ACCOUNT_LINK_REQUIRED`를 반환하며 토큰을 발급하지 않음 | X | 구현완료 |
 | GET | `/api/me` | 현재 사용자 조회 — 온보딩 완료 여부 판단용. 처음엔 `/auth/me` 였고 프로필 수정 뒤 마이페이지 경로로 옮겼다 | O (미완료도 가능) | 구현완료 |
 | GET | `/api/nicknames/availability` | 입력 중 닉네임 사용 가능 여부 조회 | O (미완료도 가능) | 구현완료 |
-| POST | `/accounts/onboarding` | 만 14세 이상 확인 후 온보딩 완료 처리 (약관 3종 + 닉네임 + 타임존, 한 트랜잭션) | O (미완료도 가능) | 구현완료 |
+| POST | `/accounts/onboarding` | 만 14세 이상 확인 후 온보딩 완료 처리 (약관 3종 + 닉네임 + 타임존, 한 트랜잭션) | O (미완료도 가능) | 구현완료 · 이름·직군·국가·도시 추가는 [profile-fields](../profile-fields/spec.md) 스펙작성중 |
+| POST | `/api/me/profile-completion` | 개편 전 가입자의 이름·직군·거주 지역 보충 입력 + 추가 동의 | O (온보딩 완료) | 스펙작성중 ([profile-fields](../profile-fields/spec.md)) |
 
 `POST /accounts/onboarding`은 기존 ACCOUNT 리소스 경로를 사용한다. 온보딩은 1회성 완료 액션이라 마이페이지 수정 API(별도 스펙, `/accounts/me` 형태 예상)와 경로를 분리한다.
 
@@ -241,7 +244,7 @@ ACCOUNT_IDENTITY
 - `NICKNAME` — `NOT NULL` 그대로. 로그인 직후엔 `account_<랜덤>` 임시값을 넣고 온보딩에서 정한다. **`UNIQUE(NICKNAME)` 추가** — 임시값이 겹치면 다시 생성
 - `ONBOARDING_COMPLETED_AT` — **추가**, `DATETIME NULL`. NULL = 미완료. 이벤트 1회 기준
 - `TIME_ZONE` — 온보딩시 정함. NULL 가능
-- `NAME` — 안 만든다. 굳이 실명을 써야할 이유가 없음
+- `REAL_NAME` — 2026-12 개편으로 추가(NULL 허용, 개편 전 가입자는 보충 입력으로 받는다). [profile-fields](../profile-fields/spec.md) 「데이터」
 
 **ACCOUNT_IDENTITY**
 

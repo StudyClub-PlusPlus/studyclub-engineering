@@ -18,6 +18,7 @@ import {
   requestDiscordCode,
 } from '@/features/profile/discord';
 import { profileKeys } from '@/features/profile/queries';
+import { DiscordTransferConsentRow } from '@/features/profile-fields/ProfileConsent';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { getQueryClient } from '@/lib/query-client';
@@ -38,6 +39,7 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notInGuild, setNotInGuild] = useState(false);
+  const [transferAgreed, setTransferAgreed] = useState(false);
   /** 팝업 인증 중에 다른 페이지로 떠나면 나중에 router.replace(next) 하지 않는다 */
   const onPage = useRef(true);
 
@@ -100,13 +102,14 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
       );
       return;
     }
+    if (!transferAgreed) return;
     // 팝업은 클릭과 같은 틱에 연다 — await 뒤에 열면 브라우저가 차단한다
     const code = requestDiscordCode();
     setLinking(true);
     setError(null);
     setNotInGuild(false);
     try {
-      await linkDiscord(user.id, code, 'onboarding');
+      await linkDiscord(user.id, code, 'onboarding', true);
       // linkDiscord 가 캐시를 무효화하지만, 마이페이지로 가기 전에 한 번 더 맞춰 둔다 (DiscordRow 와 동일)
       await getQueryClient().invalidateQueries({ queryKey: profileKeys.account(user.id) });
       setLinking(false);
@@ -209,11 +212,24 @@ export function OnboardingDiscord({ locale, next }: { locale: Locale; next: stri
           </p>
         )}
 
+        {DISCORD_LINK_READY && (
+          <div className='mt-5'>
+            <DiscordTransferConsentRow
+              id='onboarding-discord-transfer'
+              locale={locale}
+              agreed={transferAgreed}
+              onChange={setTransferAgreed}
+              disabled={linking}
+            />
+          </div>
+        )}
+
         <div className='mt-7 flex flex-col gap-3'>
           {DISCORD_LINK_READY ? (
             <Button
               size='lg'
               loading={linking}
+              disabled={!transferAgreed}
               leadingIcon={<MessageCircle size={18} />}
               onClick={connect}
             >

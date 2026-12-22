@@ -22,6 +22,8 @@ public enum ErrorCode {
     FORBIDDEN(403, "권한이 없습니다."),
     /** 온보딩(약관·닉네임·타임존)을 아직 완료하지 않은 회원이 회원 전용 기능을 호출함 */
     ONBOARDING_REQUIRED(403, "온보딩을 완료해야 합니다."),
+    /** 온보딩은 마쳤지만 이름 · 직군 · 거주 지역이 비어 있는 회원이 프로필 완성이 필요한 기능을 호출함 (보충 입력 화면으로 간다) */
+    PROFILE_REQUIRED(403, "프로필을 완성해야 합니다."),
     /** 백오피스 로그인인데 계정이 없음 → 만들지 않고 "먼저 서비스에서 로그인" 안내. FORBIDDEN 뒤에 둘 것 (fromStatus 는 첫 403 을 씀) */
     SIGNUP_REQUIRED(403, "먼저 서비스에서 로그인해 계정을 만들어 주세요."),
     /** 디스코드 연동인데 스터디클럽 디스코드 서버(길드) 멤버가 아님. 온보딩은 「나중에 연동하기」로, 신청은 가입 안내로 화면이 분기 */
@@ -104,6 +106,12 @@ public enum ErrorCode {
     STUDY_NOT_LATEST_COHORT(409, "가장 최신 기수만 운영 종료할 수 있습니다."),
     /** 이미 운영 종료(CLOSED)한 스터디 — 두 번 누름 */
     STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다."),
+    /** 이미 마감된 모집을 즉시 마감하려 함 — 마감일이 지났거나 정원이 찼다 (specs/study-recruit-status 「즉시 마감」) */
+    RECRUITMENT_ALREADY_CLOSED(409, "이미 마감된 모집입니다."),
+    /** 모집이 열려 있는데 추가 모집을 열려 함. 마감일 · 정원은 정보 탭에서 바꾼다 (specs/study-recruit-status 「추가 모집」) */
+    RECRUITMENT_STILL_OPEN(409, "모집이 아직 열려 있습니다. 마감일과 정원은 정보 탭에서 바꾸세요."),
+    /** 작성 중(DRAFT) 스터디의 모집을 열거나 닫으려 함 — 공개가 곧 모집 시작이다 */
+    STUDY_NOT_PUBLISHED(409, "공개한 스터디만 모집을 열거나 닫을 수 있습니다."),
     /** 스터디 공지를 너무 자주 보냈다 — 같은 반 직전 발송 1분 안, 또는 하루 한도 (specs/study-notice). 화면은 보내기를 끄고 사유를 보여 준다 */
     STUDY_NOTICE_RATE_LIMITED(429, "공지를 너무 자주 보냈습니다. 잠시 뒤에 다시 보내 주세요."),
     /** 회신 없이 문의를 완료로 바꾸려 함 — 완료는 회신으로만 된다. 화면은 「완료」를 막고 같은 문구를 보인다 (specs/feedback/spec.md) */
@@ -157,6 +165,16 @@ public enum ErrorCode {
     EMAIL_CODE_WRONG(400, "코드가 맞지 않아요."),
     /** stage 테스트 로그인 — 코드가 만료 · 이미 씀 · 5번 틀림 · 없음. 화면은 확인 버튼을 끄고 「코드 다시 받기」 만 남긴다 */
     EMAIL_CODE_EXPIRED(400, "코드가 만료됐어요. 새 코드를 받아 주세요."),
+    /** 웹 알림 — 이어보기 커서의 스냅샷이 1시간을 넘었거나 미래. 화면은 첫 20건부터 다시 조회한다 (specs/web-notification) */
+    NOTIFICATION_SNAPSHOT_EXPIRED(400, "알림 목록을 처음부터 다시 불러와 주세요."),
+    /** 웹 알림 — 운영 종류(MANAGEMENT)를 캡틴이 아닌 계정이 요청함. 화면은 종류 필터를 「전체 종류」로 되돌린다 */
+    NOTIFICATION_CATEGORY_NOT_ALLOWED(403, "볼 수 없는 알림 종류입니다."),
+    /** 웹 알림 — 없음 · 남의 알림 · 90일 경과 · 1년 만료 · 역할 범위 밖. 존재 여부를 흘리지 않으려고 한 코드로 응답한다 */
+    NOTIFICATION_NOT_FOUND(404, "알림을 찾을 수 없습니다."),
+    /** 웹 알림 — 원문을 줄 수 없음(원본 삭제 · 수신 기록 없음 · 본인 메일 행 없음 · 취소메일 미연결). 읽음 상태는 유지한다 */
+    NOTIFICATION_CONTENT_UNAVAILABLE(404, "알림 원문을 불러올 수 없습니다."),
+    /** 웹 알림 — 같은 Idempotency-Key 재시도인데 첫 시도 뒤 역할 범위가 바뀜. 화면은 키를 버리고 개수·필터를 갱신한다 */
+    NOTIFICATION_READ_ALL_SCOPE_CHANGED(409, "알림 범위가 바뀌었어요. 다시 확인해 주세요."),
     /** 짧은 시간에 같은 요청을 반복함 (문의 제출 rate limit). 화면은 입력을 남긴 채 같은 문구를 보인다 */
     TOO_MANY_REQUESTS(429, "잠시 후 다시 시도해 주세요."),
     /** 캘린더 OAuth state 가 만료·변조됐거나 로그인 계정과 다름 (specs/calendar) */
@@ -169,6 +187,8 @@ public enum ErrorCode {
     CALENDAR_OPERATION_IN_PROGRESS(409, "캘린더 연동 작업이 진행 중입니다."),
     /** 해제 폐기 결과를 확인하지 못함 — 토큰은 남김 (specs/calendar) */
     CALENDAR_DISCONNECT_UNCONFIRMED(503, "캘린더 연동 해제를 완료했는지 확인하지 못했습니다."),
+    STUDY_COPY_THUMBNAIL_CHANGED(409, "원본 썸네일이 변경되었습니다. 원본 썸네일을 다시 선택해 주세요."),
+    STUDY_COPY_THUMBNAIL_FAILED(503, "원본 썸네일을 복사할 수 없습니다."),
     /** 외부 연동 실패 (구글 OAuth 미설정 등) */
     EXTERNAL_SERVICE_ERROR(503, "외부 서비스와 통신하지 못했습니다."),
     /** 회원 시간대 후보 집계 실패 — 빈 집계와 다르다. 화면은 이전 후보를 두고 재시도를 보인다 (specs/timezone §6) */

@@ -4,30 +4,34 @@ import com.studyclub.api.participant.ParticipantWithdrawalService;
 import com.studyclub.api.study.StudyCaptainGuard;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.common.event.EventMeta;
 import com.studyclub.domain.attendance.AttendanceStatus;
+import com.studyclub.domain.attendance.StudyAttendance;
+import com.studyclub.domain.attendance.StudyAttendanceChanged;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.GroupType;
+import com.studyclub.domain.study.MeetingSnapshot;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
-import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
-import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,8 +44,8 @@ public class AttendanceUpsertService {
     private final StudyMeetingRepository studyMeetingRepository;
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final ParticipantWithdrawalService participantWithdrawalService;
-    private final StudyProgramRepository studyProgramRepository;
     private final StudyCaptainGuard studyCaptainGuard;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AttendanceUpsertService(
             StudyRepository studyRepository,
@@ -50,16 +54,16 @@ public class AttendanceUpsertService {
             StudyMeetingRepository studyMeetingRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             ParticipantWithdrawalService participantWithdrawalService,
-            StudyProgramRepository studyProgramRepository,
-            StudyCaptainGuard studyCaptainGuard) {
+            StudyCaptainGuard studyCaptainGuard,
+            ApplicationEventPublisher eventPublisher) {
         this.studyRepository = studyRepository;
         this.studyGroupRepository = studyGroupRepository;
         this.studyParticipantRepository = studyParticipantRepository;
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyAttendanceRepository = studyAttendanceRepository;
         this.participantWithdrawalService = participantWithdrawalService;
-        this.studyProgramRepository = studyProgramRepository;
         this.studyCaptainGuard = studyCaptainGuard;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -158,18 +162,30 @@ public class AttendanceUpsertService {
 
         ValidRequestContext validRequestContext = validateRequests(upsertRequests);
 
-        List<StudyMeeting> meetings =
+        List<StudyMeeting> lockedMeetings =
                 loadAndValidateMeetings(validRequestContext.meetingIds(), studyId, studyGroupId);
         Map<Long, StudyParticipant> participantById =
                 loadAndValidateParticipants(
                         validRequestContext.participantIds(), studyId, studyGroupId);
 
-        if (isClubCohort(study)) {
+        boolean club = isClubCohort(study);
+        if (club) {
             Map<Long, StudyMeeting> meetingById =
-                    meetings.stream().collect(Collectors.toMap(StudyMeeting::getId, m -> m));
+                    lockedMeetings.stream().collect(Collectors.toMap(StudyMeeting::getId, m -> m));
             validateClubCohortDateRules(
-                    upsertRequests, validRequestContext.statuses(), meetingById, participantById);
+                    study.getStartAt(),
+                    upsertRequests,
+                    validRequestContext.statuses(),
+                    meetingById,
+                    participantById);
         }
+
+        Map<Pair<Long, Long>, AttendanceStatus> before =
+                club
+                        ? Map.of()
+                        : loadPreviousStatuses(
+                                validRequestContext, participantById, upsertRequests);
+        List<ChangedCell> changed = new ArrayList<>();
 
         Instant now = Instant.now();
         for (int i = 0; i < upsertRequests.size(); i++) {
@@ -177,10 +193,12 @@ public class AttendanceUpsertService {
             StudyParticipant participant = participantById.get(item.participantId());
             AttendanceStatus status = validRequestContext.statuses().get(i);
             if (status == null) {
-                // null = 미체크로 되돌리기 — 출석 행을 지운다
+                // null = 미체크로 되돌리기 — 출석 행을 지운다 (알림 없음)
                 studyAttendanceRepository.deleteByStudyMeetingIdAndAccountId(
                         item.meetingId(), participant.getAccountId());
             } else {
+                AttendanceStatus previous =
+                        before.get(Pair.of(item.meetingId(), participant.getAccountId()));
                 studyAttendanceRepository.upsertStatus(
                         participant.getAccountId(),
                         studyId,
@@ -188,24 +206,98 @@ public class AttendanceUpsertService {
                         item.meetingId(),
                         status.name(),
                         now);
+                if (!club && previous != status) {
+                    changed.add(
+                            new ChangedCell(
+                                    item.meetingId(),
+                                    participant.getAccountId(),
+                                    previous,
+                                    status));
+                }
             }
         }
+        publishChanged(studyId, studyGroupId, lockedMeetings, changed);
     }
 
+    private Map<Pair<Long, Long>, AttendanceStatus> loadPreviousStatuses(
+            ValidRequestContext context,
+            Map<Long, StudyParticipant> participantById,
+            List<AttendanceUpsertRequest.AttendanceUpsertItem> items) {
+        Set<Long> accountIds = new HashSet<>();
+        for (int i = 0; i < items.size(); i++) {
+            if (context.statuses().get(i) != null) {
+                accountIds.add(participantById.get(items.get(i).participantId()).getAccountId());
+            }
+        }
+        if (accountIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Pair<Long, Long>, AttendanceStatus> before = new HashMap<>();
+        for (StudyAttendance row :
+                studyAttendanceRepository.findForUpdateByMeetingsAndAccounts(
+                        context.meetingIds(), accountIds)) {
+            before.put(Pair.of(row.getStudyMeetingId(), row.getAccountId()), row.getStatus());
+        }
+        return before;
+    }
+
+    /** 실제로 바뀐 칸이 있을 때만 한 번 발행한다. 회차 번호는 이벤트를 낸 순간의 표시 번호다. */
+    private void publishChanged(
+            Long studyId,
+            Long studyGroupId,
+            List<StudyMeeting> lockedMeetings,
+            List<ChangedCell> changed) {
+        if (changed.isEmpty()) {
+            return;
+        }
+        Set<Long> meetingIds =
+                changed.stream().map(ChangedCell::meetingId).collect(Collectors.toSet());
+        // 킥오프는 별도 반에 있어 일반 회차 번호에서 빼고, 수신자 소속 반은 그대로 둔다.
+        List<StudyMeeting> regular =
+                lockedMeetings.stream()
+                        .filter(m -> studyGroupId.equals(m.getStudyGroupId()))
+                        .toList();
+        Map<Long, MeetingSnapshot> snapshots = new HashMap<>();
+        for (MeetingSnapshot snapshot : MeetingSnapshot.of(regular, meetingIds)) {
+            snapshots.put(snapshot.meetingId(), snapshot);
+        }
+        for (StudyMeeting meeting : lockedMeetings) {
+            if (!studyGroupId.equals(meeting.getStudyGroupId())) {
+                snapshots.put(meeting.getId(), MeetingSnapshot.kickoff(meeting.getId()));
+            }
+        }
+        List<StudyAttendanceChanged.Change> changes =
+                changed.stream()
+                        .map(
+                                c ->
+                                        new StudyAttendanceChanged.Change(
+                                                snapshots.get(c.meetingId()),
+                                                c.accountId(),
+                                                c.previousStatus(),
+                                                c.status()))
+                        .toList();
+        eventPublisher.publishEvent(
+                new StudyAttendanceChanged(EventMeta.now(null), studyId, studyGroupId, changes));
+    }
+
+    private record ChangedCell(
+            Long meetingId,
+            Long accountId,
+            AttendanceStatus previousStatus,
+            AttendanceStatus status) {}
+
     private boolean isClubCohort(Study study) {
-        return study.getProgramId() != null
-                && studyProgramRepository
-                        .findById(study.getProgramId())
-                        .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                        .orElse(false);
+        return studyRepository.isClub(study.getId());
     }
 
     private void validateClubCohortDateRules(
+            Instant cohortStartAt,
             List<AttendanceUpsertRequest.AttendanceUpsertItem> items,
             List<AttendanceStatus> statuses,
             Map<Long, StudyMeeting> meetingById,
             Map<Long, StudyParticipant> participantById) {
-        LocalDate today = LocalDate.now(KST);
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, KST);
         for (int i = 0; i < items.size(); i++) {
             AttendanceUpsertRequest.AttendanceUpsertItem item = items.get(i);
             AttendanceStatus status = statuses.get(i);
@@ -213,6 +305,18 @@ public class AttendanceUpsertService {
             StudyParticipant participant = participantById.get(item.participantId());
 
             LocalDate meetingDate = LocalDate.ofInstant(meeting.getScheduledAt(), KST);
+
+            // 기수가 시작하기 전에는 출석을 받지 않는다 — 미리 내는 휴가도 시작한 뒤부터. 시작 전에 달을 옮기면 회차를 다시 만드는데, 그때 지울
+            // 출석이 생기지 않게 한다 (2026-12-13, specs/club-cohort/spec.md 「출석」)
+            if (status != null && (cohortStartAt == null || now.isBefore(cohortStartAt))) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT, "기수가 시작하기 전에는 출석을 저장할 수 없습니다.");
+            }
+
+            // 시작 전 날은 입력하는 곳이 아니다. 지우기(null)는 받는다 — 예전에 들어간 값을 치울 수 있게
+            if (status != null && meeting.isBeforeCohortStart(cohortStartAt)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "기수 시작 전 날에는 출석을 저장할 수 없습니다.");
+            }
 
             if (participant.getLeftAt() != null) {
                 LocalDate withdrawalDate = LocalDate.ofInstant(participant.getLeftAt(), KST);
@@ -252,19 +356,13 @@ public class AttendanceUpsertService {
                         .findById(studyId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 
-        boolean isClub =
-                study.getProgramId() != null
-                        && studyProgramRepository
-                                .findById(study.getProgramId())
-                                .map(p -> p.getStudyKind() == StudyKind.CLUB)
-                                .orElse(false);
-        if (!isClub) {
+        if (!isClubCohort(study)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "undoWithdrawals 는 클럽 기수 전용입니다.");
         }
         studyCaptainGuard.assertOwnerCaptain(
                 actorAccountId, study.getOwnerCaptainId(), "담당 캡틴만 참여 중단을 취소할 수 있습니다.");
         if (study.isEnded()) {
-            throw new BusinessException(ErrorCode.CONFLICT, "끝난 기수의 참여 중단은 취소할 수 없습니다.");
+            throw new BusinessException(ErrorCode.STUDY_ENDED, "끝난 기수의 참여 중단은 취소할 수 없습니다.");
         }
 
         Set<Long> ids = new HashSet<>(participantIds);
@@ -353,21 +451,18 @@ public class AttendanceUpsertService {
                     ErrorCode.INVALID_INPUT, "회차가 서로 다른 분반이거나 studyGroupId와 일치하지 않습니다.");
         }
         // 잠금 순서: 요청한 반의 회차 → 킥오프 반의 회차 (킥오프를 함께 적을 때만)
-        Set<Long> lockedIds =
-                studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId).stream()
-                        .map(StudyMeeting::getId)
-                        .collect(Collectors.toSet());
+        List<StudyMeeting> locked =
+                new ArrayList<>(studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId));
         if (kickoffGroupId != null
                 && !kickoffGroupId.equals(studyGroupId)
                 && meetings.stream().anyMatch(m -> kickoffGroupId.equals(m.getStudyGroupId()))) {
-            studyMeetingRepository.findByStudyGroupIdForUpdate(kickoffGroupId).stream()
-                    .map(StudyMeeting::getId)
-                    .forEach(lockedIds::add);
+            locked.addAll(studyMeetingRepository.findByStudyGroupIdForUpdate(kickoffGroupId));
         }
+        Set<Long> lockedIds = locked.stream().map(StudyMeeting::getId).collect(Collectors.toSet());
         if (!lockedIds.containsAll(meetingIds)) {
             throw meetingNotInStudy();
         }
-        return meetings;
+        return locked;
     }
 
     private static BusinessException meetingNotInStudy() {

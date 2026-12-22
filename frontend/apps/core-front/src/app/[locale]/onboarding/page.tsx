@@ -7,9 +7,11 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Locale } from '@studyclub/types';
 import { TimeZoneField, Button, Input } from '@studyclub/ui';
+import { jobError, realNameError, regionError, resolveJobCode } from '@studyclub/utils';
 import { AlertCircle, ArrowRight, Check } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { toSessionUser } from '@/features/account/session';
 import {
   getLoginMethod,
   getSuggestedNickname,
@@ -35,6 +37,9 @@ import { OnboardingDiscord } from '@/features/onboarding/OnboardingDiscord';
 import { completeOnboarding } from '@/features/onboarding/repository';
 import { makeOnboardingSchema, type OnboardingFormValues } from '@/features/onboarding/schema';
 import { checkNicknameAvailability } from '@/features/profile/nickname-repository';
+import { needsProfile, profileCompletionPath } from '@/features/profile-fields/access';
+import { ProfileBackfill } from '@/features/profile-fields/ProfileBackfill';
+import { JobField, RealNameField, RegionField } from '@/features/profile-fields/ProfileFields';
 import { readGaClientId, track, trackSignUp } from '@/lib/analytics';
 import { afterAnalyticsReady } from '@/lib/analytics-privacy-state';
 import { ApiError } from '@/lib/http';
@@ -54,6 +59,7 @@ function OnboardingScreen() {
   const router = useRouter();
   const next = returnPath(search.get('next'), locale);
   const discordStep = search.get('step') === 'discord';
+  const profileStep = search.get('step') === 'profile';
   const [ready, setReady] = useState(false);
   const [accountId, setAccountId] = useState<number | null>(null);
 
@@ -64,20 +70,40 @@ function OnboardingScreen() {
     }
     const user = getUser();
     if (!user) {
-      router.replace(
-        `/${locale}/login?next=${encodeURIComponent(`/${locale}/onboarding?next=${encodeURIComponent(next)}`)}`,
-      );
+      const here = profileStep
+        ? profileCompletionPath(locale, next)
+        : `/${locale}/onboarding?next=${encodeURIComponent(next)}`;
+      router.replace(`/${locale}/login?next=${encodeURIComponent(here)}`);
+      return;
+    }
+    // 분기 순서: 온보딩 완료 여부 → 프로필 완성 여부
+    if (profileStep) {
+      if (!user.onboardingCompletedAt) {
+        router.replace(`/${locale}/onboarding?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      setReady(true);
       return;
     }
     if (user.onboardingCompletedAt) {
-      router.replace(next);
+      router.replace(needsProfile(user) ? profileCompletionPath(locale, next) : next);
       return;
     }
     setAccountId(user.id);
     setReady(true);
-  }, [discordStep, locale, next, router]);
+  }, [discordStep, profileStep, locale, next, router]);
 
   if (discordStep) return <OnboardingDiscord locale={locale} next={next} />;
+
+  if (profileStep) {
+    return (
+      <div className='min-h-[80vh] bg-surface-1 px-4 pb-24 pt-8 sm:px-6 sm:pt-12'>
+        <div className='mx-auto max-w-[540px]'>
+          {ready ? <ProfileBackfill locale={locale} next={next} /> : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className='min-h-[80vh] bg-surface-1 px-4 pb-24 pt-8 sm:px-6 sm:pt-12'>
@@ -137,7 +163,13 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
 
   function update(field: keyof OnboardingDraft, value: OnboardingDraft[keyof OnboardingDraft]) {
     setValue(field, value, { shouldDirty: true });
-    if (field === 'nickname') {
+    if (field === 'realName') {
+      setFieldErrors((previous) => ({ ...previous, realName: undefined }));
+    } else if (field === 'jobSelection' || field === 'jobCustom') {
+      setFieldErrors((previous) => ({ ...previous, jobTitle: undefined }));
+    } else if (field === 'countryCode' || field === 'city') {
+      setFieldErrors((previous) => ({ ...previous, region: undefined }));
+    } else if (field === 'nickname') {
       setFieldErrors((previous) => ({ ...previous, nickname: undefined }));
     } else if (field === 'timeZone') {
       setFieldErrors((previous) => ({ ...previous, timeZone: undefined }));
@@ -183,6 +215,10 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
   }, [trimmedNick, composing, nickFormatError]);
 
   const requiredAgreed = ageConfirmed && draft.termsOfServiceAgreed && draft.privacyPolicyAgreed;
+  const [nameTouched, setNameTouched] = useState(false);
+  const nameErr = realNameError(draft.realName, locale);
+  const roleErr = jobError(draft.jobSelection, draft.jobCustom, locale);
+  const regionErr = regionError(draft.countryCode, draft.city, locale);
 
   useEffect(() => {
     if (requiredAgreed && !prevRequiredAgreed.current) {
@@ -299,19 +335,15 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
         termsOfServiceAgreed: draft.termsOfServiceAgreed,
         privacyPolicyAgreed: draft.privacyPolicyAgreed,
         marketingAgreed: draft.marketingAgreed,
+        realName: draft.realName.trim(),
         nickname: draft.nickname.trim(),
+        jobTitle: resolveJobCode(draft.jobSelection, draft.jobCustom),
+        countryCode: draft.countryCode,
+        city: draft.city,
         timeZone: draft.timeZone,
         gaClientId: readGaClientId(),
       });
-      setUser({
-        id: account.id,
-        email: account.email,
-        nickname: account.nickname,
-        picture: account.picture,
-        role: account.role,
-        timeZone: account.timeZone,
-        onboardingCompletedAt: account.onboardingCompletedAt,
-      });
+      setUser(toSessionUser(account, getUser()));
       setSuggestedNickname(null);
       clearDraft(accountId);
       // 온보딩 최초 완료 = 가입 확정 (서버 user.registered 와 같은 지점)
@@ -411,6 +443,16 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
 
       <fieldset disabled={disabled} className='min-w-0 space-y-6'>
         <legend className='sr-only'>{ko ? '기본 정보와 약관 동의' : 'Profile details and agreements'}</legend>
+        <RealNameField
+          id='onboarding-real-name'
+          value={draft.realName}
+          onChange={(value) => update('realName', value)}
+          onBlur={() => setNameTouched(true)}
+          locale={locale}
+          disabled={disabled}
+          error={fieldErrors.realName ?? (touched || nameTouched || draft.realName.trim() ? nameErr : undefined)}
+        />
+
         <div>
           <Input
             id='onboarding-nickname'
@@ -447,6 +489,29 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
             {nickLine.text}
           </p>
         </div>
+
+        <JobField
+          id='onboarding-job'
+          selection={draft.jobSelection}
+          custom={draft.jobCustom}
+          onSelectionChange={(value) => update('jobSelection', value)}
+          onCustomChange={(value) => update('jobCustom', value)}
+          locale={locale}
+          disabled={disabled}
+          error={fieldErrors.jobTitle ?? (touched || draft.jobSelection ? roleErr : undefined)}
+        />
+
+        <RegionField
+          id='onboarding-region'
+          countryCode={draft.countryCode}
+          city={draft.city}
+          onCountryChange={(value) => update('countryCode', value)}
+          onCityChange={(value) => update('city', value)}
+          onSuggestedTimeZone={(zone) => update('timeZone', zone)}
+          locale={locale}
+          disabled={disabled}
+          error={fieldErrors.region ?? (touched ? regionErr : undefined)}
+        />
 
         <TimeZoneField
           value={draft.timeZone}

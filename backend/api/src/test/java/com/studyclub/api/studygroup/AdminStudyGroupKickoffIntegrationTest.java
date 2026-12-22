@@ -193,6 +193,7 @@ class AdminStudyGroupKickoffIntegrationTest {
     private Long createStudy(Instant kickoffAt) {
         Map<String, Object> body = new HashMap<>();
         body.put("title", "킥오프 테스트");
+        body.put("recruitDeadline", java.time.Instant.now().plusSeconds(86_400).toString());
         body.put("oneLineSummary", "소개");
         body.put("category", "ALGORITHM");
         if (kickoffAt != null) {
@@ -229,9 +230,9 @@ class AdminStudyGroupKickoffIntegrationTest {
         }
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 nickname,

@@ -1,10 +1,12 @@
 package com.studyclub.domain.attendance;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -109,6 +111,18 @@ public interface StudyAttendanceRepository extends JpaRepository<StudyAttendance
     List<StudyAttendance> findByStudyMeetingIdInAndAccountIdIn(
             Collection<Long> studyMeetingIds, Collection<Long> accountIds);
 
+    /**
+     * 저장 직전 서버 값을 쓰기 잠금으로 읽는다 (N13). 잠금 읽기는 트랜잭션 스냅샷이 아니라 커밋된 최신 값을 본다 — 앞선 저장이 있으면 그 결과를 이전 값으로
+     * 본다. 요청한 (회차, 계정) 보다 넓게 읽지만 같은 반 회차는 이미 잠겨 있어 더 기다리지 않는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "SELECT a FROM StudyAttendance a"
+                    + " WHERE a.studyMeetingId IN :studyMeetingIds AND a.accountId IN :accountIds")
+    List<StudyAttendance> findForUpdateByMeetingsAndAccounts(
+            @Param("studyMeetingIds") Collection<Long> studyMeetingIds,
+            @Param("accountIds") Collection<Long> accountIds);
+
     /** 출석 한 행을 지운다 — 미체크로 되돌리기. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
@@ -133,4 +147,13 @@ public interface StudyAttendanceRepository extends JpaRepository<StudyAttendance
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM StudyAttendance a WHERE a.studyMeetingId IN :studyMeetingIds")
     int deleteByStudyMeetingIdIn(@Param("studyMeetingIds") Collection<Long> studyMeetingIds);
+
+    /**
+     * 여러 회차의 출석을 한 문장으로 지우되 영속성 컨텍스트는 비우지 않는다 — 호출자가 이어서 스터디 엔티티를 고친다(클럽 기수 시작일 수정의 회차 다시 만들기). 비우면
+     * 그 뒤에 바꾼 디스코드 · 자료실 링크 · 썸네일이 detached 엔티티에 들어가 저장되지 않는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM StudyAttendance a WHERE a.studyMeetingId IN :studyMeetingIds")
+    int deleteByStudyMeetingIdInKeepingContext(
+            @Param("studyMeetingIds") Collection<Long> studyMeetingIds);
 }

@@ -1,7 +1,7 @@
 package com.studyclub.api.auth;
 
 import com.studyclub.api.auth.dto.AccountDtos.OnboardingRequest;
-import com.studyclub.api.auth.dto.AuthDtos.AccountView;
+import com.studyclub.api.auth.dto.AuthDtos.AccountSelfView;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
@@ -9,14 +9,10 @@ import com.studyclub.domain.account.AccountConsent;
 import com.studyclub.domain.account.AccountConsentRepository;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.ConsentType;
+import com.studyclub.domain.account.ProfilePolicy;
 import com.studyclub.domain.account.UserRegisteredEvent;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validator;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -48,53 +44,35 @@ public class AccountOnboardingService {
     private final AccountRepository accountRepository;
     private final AccountConsentRepository accountConsentRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final Validator validator;
+    private final RequestValidation requestValidation;
 
     public AccountOnboardingService(
             AccountRepository accountRepository,
             AccountConsentRepository accountConsentRepository,
             ApplicationEventPublisher applicationEventPublisher,
-            Validator validator) {
+            RequestValidation requestValidation) {
         this.accountRepository = accountRepository;
         this.accountConsentRepository = accountConsentRepository;
         this.applicationEventPublisher = applicationEventPublisher;
-        this.validator = validator;
+        this.requestValidation = requestValidation;
     }
 
     @Transactional
-    public AccountView complete(Long accountId, OnboardingRequest request) {
+    public AccountSelfView complete(Long accountId, OnboardingRequest request) {
         // 처음부터 잠금 조회 하나만 쓴다 — 락 없는 선조회를 두면 Hibernate 1차 캐시 때문에
         // 이 잠금 조회가 사실상 무의미해진다 (클래스 Javadoc 참고).
         Account account = requireAccountByIdForUpdate(accountId);
         if (account.getOnboardingCompletedAt() != null) {
-            return AccountView.from(account);
+            return AccountSelfView.from(account);
         }
 
         // 연령 확인도 최초 완료 때만 검증한다. 동의 기록과 달리 확인값을 따로 저장하지 않는다.
-        validateOrThrow(request);
+        requestValidation.validateOrThrow(request);
 
         if (applyOnboarding(account, request)) {
             recordConsentsAndPublishEvent(account, request);
         }
-        return AccountView.from(account);
-    }
-
-    /**
-     * {@code GlobalExceptionHandler.handleValidation} 과 같은 "필드: 사유" 콤마 join 포맷을 수동으로 재현한다 — 컨트롤러의
-     * {@code @Valid} 대신 여기서 검증하기 때문에 {@code MethodArgumentNotValidException} 경로를 안 타지만, 응답 모양은 같아야
-     * 한다.
-     */
-    private void validateOrThrow(OnboardingRequest request) {
-        Set<ConstraintViolation<OnboardingRequest>> violations = validator.validate(request);
-        if (violations.isEmpty()) {
-            return;
-        }
-        String message =
-                violations.stream()
-                        .sorted(Comparator.comparing(v -> v.getPropertyPath().toString()))
-                        .map(v -> v.getPropertyPath() + ": " + v.getMessage())
-                        .collect(Collectors.joining(", "));
-        throw new BusinessException(ErrorCode.INVALID_INPUT, message);
+        return AccountSelfView.from(account);
     }
 
     private Account requireAccountByIdForUpdate(Long accountId) {
@@ -111,7 +89,14 @@ public class AccountOnboardingService {
         }
 
         boolean firstCompletion =
-                lockedAccount.completeOnboarding(nickname, request.timeZone(), Instant.now());
+                lockedAccount.completeOnboarding(
+                        ProfilePolicy.normalize(request.realName()),
+                        nickname,
+                        ProfilePolicy.normalize(request.jobTitle()),
+                        request.countryCode(),
+                        request.city(),
+                        request.timeZone(),
+                        Instant.now());
         try {
             accountRepository.saveAndFlush(lockedAccount);
         } catch (DataIntegrityViolationException e) {

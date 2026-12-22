@@ -5,7 +5,7 @@ import { discordLinkSchema } from '@/features/studies/discord-link-schema';
 import { EMPTY_FORM } from '@/features/studies/form-schema';
 import { useStudyForm } from '@/features/studies/StudyForm';
 
-const valid = { ...EMPTY_FORM, kind: 'CLUB' as const, title: '스터디', summary: '소개', category: 'DATA', deadline: '2026-11-01' };
+const valid = { ...EMPTY_FORM, kind: 'CLUB' as const, title: '스터디', summary: '소개', category: 'DATA', deadline: '2026-11-01', startAt: '2026-11-02' };
 
 describe('스터디 RHF 상태', () => {
   it('검증 실패는 제출하지 않고 프로그램 기본값과 업로드 값을 제출한다', async () => {
@@ -48,7 +48,7 @@ describe('디스코드 스키마', () => {
 });
 
 it.each(['create', 'edit'] as const)('%s blocks overlong values on submission while preserving the draft', async (mode) => {
-  const initial = mode === 'edit' ? { ...valid, programMode: 'existing' as const, programId: '1' } : valid;
+  const initial = mode === 'edit' ? { ...valid, programMode: 'existing' as const } : valid;
   const { result } = renderHook(() => useStudyForm(initial));
   const submit = vi.fn();
   const draft = { ...initial, title: '가'.repeat(61), summary: '나'.repeat(256), discordUrl: 'https://example.com/' + 'a'.repeat(2048), driveUrl: 'https://example.com/' + 'b'.repeat(2048) };

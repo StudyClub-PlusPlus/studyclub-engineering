@@ -1,43 +1,26 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
-import { type StudyFormValues } from '@/features/studies/form-schema';
-import { clubPrograms, studyDetail } from '@/features/studies/repository';
-import { StudyCreateDialog } from '@/features/studies/StudyCreateDialog';
-import { nextCohortForm } from '@/features/studies/StudyForm';
+import { NextCohortDialog } from '@/features/studies/NextCohortDialog';
+import { stageOf } from '@/features/studies/study-stage';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
 /**
- * 클럽 운영 화면 머리의 「다음 기수 만들기」 (playground 정보 탭 명세 1-2). 클럽에만 보인다 — 스터디는 기수가 1개다.
+ * 클럽 기수 상세 머리의 「다음 달 기수 만들기」 (ST-021 PRD 명세 0 · POL-0012).
  *
- * 누르면 등록 팝업이 이 클럽으로 정해진 채 열린다. 지금 보는 기수가 최신이 아닐 수 있어, 클럽 목록에서
- * 최신 기수를 찾아 그 값으로 채운다. 최신 기수를 못 찾으면 지금 기수 값으로 연다.
+ * 열고 닫기는 서버 판정 `canCreateNextCohort` 를 따른다 — 진행 중인 클럽 기수이고 다음 달 기수가 없을 때만 true.
+ * 진행 중인데 false 면 다음 달 기수를 이미 만든 것이라 「다음 달 기수 만듦」으로 닫아 보인다.
+ * 진행 중이 아닌 기수(작성 중 · 시작 전 · 종료)와 스터디에는 버튼이 없다.
  */
-export function NextCohortButton({ detail }: { detail: ApiStudyDetail }) {
-  const router = useRouter();
-  const [form, setForm] = useState<StudyFormValues | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function open() {
-    if (loading) return;
-    setLoading(true);
-    let latest = detail;
-    try {
-      const { items } = await clubPrograms();
-      const latestId = items.find((p) => p.programId === detail.programId)?.latestStudyId;
-      if (latestId && latestId !== detail.id) latest = await studyDetail(latestId);
-    } catch {
-      // 최신 기수를 못 읽어도 지금 기수 값으로 시작한다 — 운영자가 고치면 된다
-    } finally {
-      setLoading(false);
-    }
-    setForm(nextCohortForm(latest));
-  }
+export function NextCohortButton({ detail, onGoAttendance }: { detail: ApiStudyDetail; onGoAttendance: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (detail.studyKind !== 'CLUB') return null;
+  const canCreate = detail.canCreateNextCohort === true;
+  if (!canCreate && stageOf(detail) !== 'ONGOING') return null;
 
   return (
     <>
@@ -45,25 +28,12 @@ export function NextCohortButton({ detail }: { detail: ApiStudyDetail }) {
         size='sm'
         variant='secondary'
         leadingIcon={<Plus size={14} />}
-        loading={loading}
-        onClick={() => void open()}
+        disabled={!canCreate}
+        onClick={() => setOpen(true)}
       >
-        다음 기수 만들기
+        {canCreate ? '다음 달 기수 만들기' : '다음 달 기수 만듦'}
       </Button>
-      {form && (
-        <StudyCreateDialog
-          open
-          mode='next'
-          title='다음 기수 만들기'
-          initial={form}
-          onClose={() => setForm(null)}
-          onConfirmed={() => {
-            // 새 기수는 비공개로 만들어진다 — 목록에서 찾아 들어간다
-            router.push('/studies');
-            router.refresh();
-          }}
-        />
-      )}
+      {open && <NextCohortDialog detail={detail} onClose={() => setOpen(false)} onGoAttendance={onGoAttendance} />}
     </>
   );
 }

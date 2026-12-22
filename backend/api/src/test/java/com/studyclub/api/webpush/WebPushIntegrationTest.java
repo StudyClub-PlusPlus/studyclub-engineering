@@ -73,7 +73,8 @@ class WebPushIntegrationTest {
         String unique = UUID.randomUUID().toString();
         Account account =
                 new Account(unique + "@example.com", "n" + unique.substring(0, 10), null, role);
-        account.completeOnboarding(account.getNickname(), "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", account.getNickname(), "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         account = accountRepository.save(account);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(

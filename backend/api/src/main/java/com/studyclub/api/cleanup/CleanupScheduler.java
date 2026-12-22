@@ -4,6 +4,7 @@ import com.studyclub.api.analytics.AnalyticsDeletionCleanup;
 import com.studyclub.api.audit.AuditRetentionService;
 import com.studyclub.api.feedback.FeedbackRetentionService;
 import com.studyclub.api.upload.UploadService;
+import com.studyclub.api.webnotification.WebNotificationRetentionService;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +24,8 @@ public class CleanupScheduler {
     private final boolean feedbackEnabled;
     private final boolean storageEnabled;
     private final boolean auditEnabled;
+    private final WebNotificationRetentionService webNotification;
+    private final boolean webNotificationEnabled;
 
     public CleanupScheduler(
             CleanupRunner runner,
@@ -33,7 +36,9 @@ public class CleanupScheduler {
             AuditRetentionService audit,
             @Value("${feedback.retention.enabled:true}") boolean feedbackEnabled,
             @Value("${upload.cleanup.enabled:true}") boolean storageEnabled,
-            @Value("${audit.retention.enabled:true}") boolean auditEnabled) {
+            @Value("${audit.retention.enabled:true}") boolean auditEnabled,
+            WebNotificationRetentionService webNotification,
+            @Value("${web-notification.retention.enabled:true}") boolean webNotificationEnabled) {
         this.analytics = analytics;
         this.analyticsEnabled = analyticsEnabled;
         this.runner = runner;
@@ -43,6 +48,9 @@ public class CleanupScheduler {
         this.feedbackEnabled = feedbackEnabled;
         this.storageEnabled = storageEnabled;
         this.auditEnabled = auditEnabled;
+        this.webNotification = webNotification;
+        this.webNotificationEnabled = webNotificationEnabled;
+        runner.register("webNotification", webNotificationEnabled);
         runner.register("feedback", feedbackEnabled);
         runner.register("storage", storageEnabled);
         runner.register("audit", auditEnabled);
@@ -80,5 +88,14 @@ public class CleanupScheduler {
             initialDelayString = "${cleanup.initial-delay-ms:60000}")
     public void analytics() {
         if (analyticsEnabled) runner.run("analytics", () -> analytics.cleanUp(Instant.now()));
+    }
+
+    @Scheduled(
+            scheduler = "dataCleanupScheduler",
+            fixedDelayString = "${cleanup.fixed-delay-ms:86400000}",
+            initialDelayString = "${cleanup.initial-delay-ms:60000}")
+    public void webNotification() {
+        if (webNotificationEnabled)
+            runner.run("webNotification", () -> webNotification.cleanUp(Instant.now()));
     }
 }

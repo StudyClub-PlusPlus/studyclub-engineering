@@ -106,7 +106,7 @@ const SEED: Omit<Feedback, 'status' | 'memo'>[] = [
   { id: 'fb-20', type: 'idea', title: '공지에 이미지도 넣을 수 있으면', author: '홍길동', body: '행사 공지에 장소 지도를 같이 올리면 좋겠어요.', userAgent: UA_WIN, viewport: '1920 × 1080', createdAt: '2026-10-16T09:15:00Z' },
   { id: 'fb-19', type: 'question', title: '스터디 중간에 그만두면 다음 기수 신청에 불이익이 있나요', body: '개인 사정으로 이번 기수를 중간에 그만둬야 할 것 같은데, 다음 기수 신청할 때 영향이 있는지 궁금합니다.', author: '서연', userAgent: UA_MAC, viewport: '1512 × 982', createdAt: '2026-10-15T14:48:00Z' },
   { id: 'fb-18', type: 'bug', title: '<b>마감</b> 이라고 글자가 그대로 보여요', author: '라온', body: '스터디 카드에 <b>마감</b> 처럼 태그가 그대로 나옵니다.', userAgent: UA_AND, viewport: '412 × 915', createdAt: '2026-10-15T02:10:00Z' },
-  { id: 'fb-17', type: 'idea', title: '내 스터디룸에서 다음 회차까지 남은 시간 표시', body: '다음 모임이 몇 시간 남았는지 바로 보이면 좋겠습니다.', author: 'eunbi', userAgent: UA_MAC, viewport: '1440 × 900', createdAt: '2026-10-14T19:22:00Z' },
+  { id: 'fb-17', type: 'idea', title: '내 스터디에서 다음 회차까지 남은 시간 표시', body: '다음 모임이 몇 시간 남았는지 바로 보이면 좋겠습니다.', author: 'eunbi', userAgent: UA_MAC, viewport: '1440 × 900', createdAt: '2026-10-14T19:22:00Z' },
   { id: 'fb-16', type: 'bug', title: '닉네임 바꿨는데 출석부에는 예전 이름이 나와요', body: '마이페이지에서 닉네임을 바꿨는데 출석부에 예전 닉네임이 남아 있습니다.', author: '준호', userAgent: UA_WIN, viewport: '1366 × 768', createdAt: '2026-10-13T08:05:00Z' },
   { id: 'fb-15', type: 'question', title: '클럽이랑 스터디는 뭐가 다른가요', author: '홍길동', body: '모집 중인 목록에 클럽과 스터디가 섞여 있는데 차이를 모르겠습니다.', userAgent: UA_IOS, viewport: '390 × 844', createdAt: '2026-10-12T16:40:00Z' },
   { id: 'fb-14', type: 'idea', title: '다크 모드 지원해 주세요', body: '밤에 출석 체크할 때 화면이 너무 밝아요.', author: 'night_owl', userAgent: UA_AND, viewport: '412 × 915', createdAt: '2026-10-11T23:58:00Z' },

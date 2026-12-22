@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 
-import { Badge, Button, ButtonLink, FilterChip, cx, toast } from '@studyclub/ui';
+import { Badge, ButtonLink, FilterChip, cx, toast } from '@studyclub/ui';
 import { ChevronDown, ThumbsUp } from 'lucide-react';
 
 import {
@@ -19,26 +19,34 @@ import {
 } from '@/features/meeting-retro/model';
 import { useMeetingRetros, useRetroStatus, useRetroViewer, useToggleRetroLike } from '@/features/meeting-retro/queries';
 import type { ApiRetroList, ApiRetroViewer } from '@/features/meeting-retro/types';
+import { NotificationReadReceipt } from '@/features/notifications/components/NotificationReadReceipt';
+import { NotificationUnavailable } from '@/features/notifications/components/NotificationUnavailable';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { useStudyMeetings } from '@/features/schedule/queries';
 import { useManage } from '@/features/schedule/StudyManageShell';
 import { track } from '@/lib/analytics';
 
 export function RetroBoard({ meetingId }: { meetingId?: number }) {
-  const { study, groupId, locale } = useManage();
+  const { study, groupId, locale, notificationId, checkingAccess } = useManage();
+  const fromNotification = Boolean(notificationId);
   const router = useRouter();
   const zone = useDisplayTimeZone();
   const studyId = Number(study.id);
   const statusQuery = useRetroStatus(studyId, groupId);
   const meetingsQuery = useStudyMeetings(studyId, groupId);
   const ended = endedRetroMeetings(statusQuery.data, meetingsQuery.data?.meetings);
-  const current = ended.find((m) => m.meetingId === meetingId) ?? ended.at(-1);
+  const current = ended.find((m) => m.meetingId === meetingId) ?? (fromNotification ? undefined : ended.at(-1));
   const listQuery = useMeetingRetros(studyId, current?.meetingId);
   const viewerQuery = useRetroViewer(studyId, current?.meetingId);
   const myParticipantId = meetingsQuery.data?.me.participantId ?? null;
 
-  if (statusQuery.isPending || meetingsQuery.isPending) {
+  const checkingDestination =
+    fromNotification && (checkingAccess || statusQuery.isFetching || meetingsQuery.isFetching || listQuery.isFetching);
+  if (statusQuery.isPending || meetingsQuery.isPending || checkingDestination) {
     return <p className='py-16 text-center type-body-sm text-fg-muted'>불러오는 중…</p>;
+  }
+  if (fromNotification && (statusQuery.isError || meetingsQuery.isError || !current || listQuery.isError)) {
+    return <NotificationUnavailable kind='study' locale={locale} />;
   }
   if (statusQuery.isError || meetingsQuery.isError) {
     return (
@@ -62,6 +70,7 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
 
   return (
     <div className='flex flex-col gap-4'>
+      {fromNotification && listQuery.isSuccess && <NotificationReadReceipt />}
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div role='radiogroup' aria-label='회차' className='flex flex-wrap gap-1.5'>
           {ended.map((m) => (
@@ -77,40 +86,23 @@ export function RetroBoard({ meetingId }: { meetingId?: number }) {
           ))}
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          {progress && (
-            <span className='tnum type-body-sm text-fg-secondary'>
-              {progress.targets}명 중 <b className='text-fg'>{progress.written}명</b> 작성
-            </span>
-          )}
           <span className='tnum type-body-sm text-fg-muted'>{deadlineText(current, zone)}</span>
-          {writer &&
-            (!current.open ? (
-              <Button size='sm' disabled>
-                회고 마감
-              </Button>
-            ) : (
-              <ButtonLink
-                size='sm'
-                variant={current.mine ? 'secondary' : 'primary'}
-                linkAs={Link}
-                href={retroHref(locale, study.id, current.meetingId, true)}
-              >
-                {current.mine ? '내 회고 수정' : '회고 작성'}
-              </ButtonLink>
-            ))}
+          {canWrite && (
+            <ButtonLink
+              size='sm'
+              variant={current.mine ? 'secondary' : 'primary'}
+              linkAs={Link}
+              href={retroHref(locale, study.id, current.meetingId, true)}
+            >
+              {current.mine ? '내 회고 수정' : '회고 작성'}
+            </ButtonLink>
+          )}
         </div>
       </div>
 
       <div className={cx(progress && 'grid gap-4 lg:grid-cols-[13rem_1fr]')}>
         {progress && <WritingStatusPanel status={progress} />}
         <div className='flex min-w-0 flex-col gap-4'>
-          {/* 크루에게는 누가 안 썼는지(이름)를 보이지 않는다. 내가 안 썼을 때만 쓰자고 권한다 */}
-          {canWrite && current.mine === false && (
-            <p className='rounded-card bg-info-bg px-5 py-3 type-body-sm text-info-fg'>
-              아직 회고를 작성하지 않았어요! 회고를 작성해 생각을 나누어 보아요.
-            </p>
-          )}
-
           {listQuery.isPending ? (
             <p className='py-12 text-center type-body-sm text-fg-muted'>불러오는 중…</p>
           ) : listQuery.isError || !listQuery.data ? (
@@ -260,7 +252,7 @@ function WritingStatusPanel({ status }: { status: WritingStatus }) {
       className='group h-fit rounded-card border border-border bg-surface-raised shadow-sm'
       aria-label='작성 현황'
     >
-      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 위 「n명 중 m명 작성」으로 보이니, 누가 썼는지는 열어서 본다 */}
+      {/* 서랍 — 처음엔 닫혀 있다. 쓴 수는 머리의 m/n 으로 보이니, 누가 썼는지는 열어서 본다 */}
       <summary
         tabIndex={0}
         className='flex cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 [&::-webkit-details-marker]:hidden'

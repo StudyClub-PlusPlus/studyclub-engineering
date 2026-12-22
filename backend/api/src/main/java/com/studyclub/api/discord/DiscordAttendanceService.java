@@ -13,9 +13,15 @@ import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.GroupType;
 import com.studyclub.domain.study.MeetingSchedule;
+import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroupRepository;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyMeeting;
 import com.studyclub.domain.study.StudyMeetingRepository;
+import com.studyclub.domain.study.StudyProgram;
+import com.studyclub.domain.study.StudyProgramRepository;
+import com.studyclub.domain.study.StudyRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -29,7 +35,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>화면에서 찍는 경로({@code AttendanceUpsertService})와 같은 테이블을 쓰지만 진입점이 다르다 — 회차를 호출자가 고르지 않고 여기서 판정하며,
  * 인증도 JWT 가 아니라 서비스 키다.
+ *
+ * <p><b>기수도 요청이 정하지 않는다.</b> 연결은 프로그램에 걸려 있다. 클럽은 그날(KST)이 속한 달({@code COHORT_MONTH})의 기수에, 스터디는
+ * 프로그램의 하나뿐인 기수에 찍는다.
  *
  * <p><b>반은 요청이 정하지 않는다.</b> 봇은 카테고리 ID 하나만 보내고 반이 여러 개라도 공부방(보이스)은 하나라, 어느 채널에서 쳤는지로는 반을 가를 수 없다.
  * 스냅샷에 찍힌 사람 각자의 명부 소속으로 가른다.
@@ -65,15 +76,46 @@ public class DiscordAttendanceService {
     private final StudyAttendanceRepository studyAttendanceRepository;
     private final AccountRepository accountRepository;
     private final StudyGroupRepository studyGroupRepository;
+    private final StudyRepository studyRepository;
+    private final StudyProgramRepository studyProgramRepository;
+    private final Clock clock;
 
+    @Autowired
     public DiscordAttendanceService(
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyMeetingRepository studyMeetingRepository,
             StudyParticipantRepository studyParticipantRepository,
             StudyAttendanceRepository studyAttendanceRepository,
             AccountRepository accountRepository,
-            StudyGroupRepository studyGroupRepository) {
+            StudyGroupRepository studyGroupRepository,
+            StudyRepository studyRepository,
+            StudyProgramRepository studyProgramRepository) {
+        this(
+                studyDiscordLinkRepository,
+                studyMeetingRepository,
+                studyParticipantRepository,
+                studyAttendanceRepository,
+                accountRepository,
+                studyGroupRepository,
+                studyRepository,
+                studyProgramRepository,
+                Clock.systemUTC());
+    }
+
+    DiscordAttendanceService(
+            StudyDiscordLinkRepository studyDiscordLinkRepository,
+            StudyMeetingRepository studyMeetingRepository,
+            StudyParticipantRepository studyParticipantRepository,
+            StudyAttendanceRepository studyAttendanceRepository,
+            AccountRepository accountRepository,
+            StudyGroupRepository studyGroupRepository,
+            StudyRepository studyRepository,
+            StudyProgramRepository studyProgramRepository,
+            Clock clock) {
+        this.clock = clock;
         this.studyGroupRepository = studyGroupRepository;
+        this.studyRepository = studyRepository;
+        this.studyProgramRepository = studyProgramRepository;
         this.studyDiscordLinkRepository = studyDiscordLinkRepository;
         this.studyMeetingRepository = studyMeetingRepository;
         this.studyParticipantRepository = studyParticipantRepository;
@@ -87,9 +129,10 @@ public class DiscordAttendanceService {
                 studyDiscordLinkRepository
                         .findByDiscordStudyId(discordStudyId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        Long studyId = cohortOn(link.getProgramId(), clock.instant());
 
         Map<Long, StudyParticipant> participantByAccountId =
-                studyParticipantRepository.findByStudyId(link.getStudyId()).stream()
+                studyParticipantRepository.findByStudyId(studyId).stream()
                         .collect(
                                 Collectors.toMap(
                                         StudyParticipant::getAccountId,
@@ -106,7 +149,27 @@ public class DiscordAttendanceService {
 
         Classified classified =
                 classify(request.discordUserIds(), accountIdByDiscordId, participantByAccountId);
-        return markByGroup(classified, link);
+        return markByGroup(classified, studyId);
+    }
+
+    /**
+     * 출석을 찍을 기수. 클럽은 그날(KST)이 속한 달의 기수다 — 말일까지는 이번 기수, 1일부터는 다음 기수. 스터디는 프로그램 하나에 기수 하나다. 찍을 기수가
+     * 없으면(다음 달 기수를 아직 만들지 않음) 연결이 없을 때와 같이 404 — 아무 기수에도 쓰지 않는다.
+     */
+    private Long cohortOn(Long programId, Instant now) {
+        boolean club =
+                studyProgramRepository
+                        .findById(programId)
+                        .map(StudyProgram::getStudyKind)
+                        .filter(kind -> kind == StudyKind.CLUB)
+                        .isPresent();
+        Optional<Study> cohort =
+                club
+                        ? studyRepository.findByProgramIdAndCohortMonth(
+                                programId, StudyMeeting.clubMonthOf(now).atDay(1))
+                        : studyRepository.findFirstByProgramIdOrderByIdDesc(programId);
+        return cohort.map(Study::getId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "출석을 찍을 기수가 없습니다."));
     }
 
     private Map<String, Long> loadAccountIds(String callerDiscordId, List<String> discordUserIds) {
@@ -166,7 +229,7 @@ public class DiscordAttendanceService {
         return new Classified(byGroupId, unmatched, notParticipant, accountIdByDiscordId);
     }
 
-    private DiscordAttendanceResponse markByGroup(Classified classified, StudyDiscordLink link) {
+    private DiscordAttendanceResponse markByGroup(Classified classified, Long studyId) {
         List<DiscordAttendanceResponse.MarkedGroup> groups = new ArrayList<>();
         List<String> noMeeting = new ArrayList<>();
         List<DiscordAttendanceResponse.NoMeetingGroup> noMeetingGroups = new ArrayList<>();
@@ -176,17 +239,21 @@ public class DiscordAttendanceService {
         List<Long> groupIds = new ArrayList<>(classified.byGroupId().keySet());
         Collections.sort(groupIds);
 
+        // 클럽 기수는 화면 출석 저장과 같은 규칙 — 기수가 시작하기 전이면 찍지 않고, 시작 전 날 회차는 고르지 않는다. 고를 회차가 없으면 그 반은
+        // noMeeting 이 된다 (specs/club-cohort/spec.md 「출석」)
+        Predicate<StudyMeeting> attendable = attendableMeetings(studyId, clock.instant());
+
         // 1) 반마다 그 반의 회차를 먼저 고른다 (반 id 오름차순 잠금)
         Map<Long, Optional<PickedMeeting>> pickedByGroup = new LinkedHashMap<>();
         for (Long groupId : groupIds) {
-            pickedByGroup.put(groupId, pickMeeting(groupId));
+            pickedByGroup.put(groupId, pickMeeting(groupId, attendable));
         }
         // 2) 지금 열린 회차가 없는 반이 있으면 킥오프가 지금인지 본다. 킥오프는 스터디에 하나인 킥오프 반의 회차라
         //    크루의 반 회차 목록에 없다. 킥오프 반은 일반 반을 모두 잠근 뒤에 잠근다 — 화면 출석 저장
         //    (요청한 반 → 킥오프 반)과 같은 순서라 교착하지 않는다
         Optional<PickedMeeting> kickoff =
                 pickedByGroup.values().stream().anyMatch(Optional::isEmpty)
-                        ? pickKickoff(link.getStudyId())
+                        ? pickKickoff(studyId)
                         : Optional.empty();
 
         for (Long groupId : groupIds) {
@@ -204,7 +271,7 @@ public class DiscordAttendanceService {
                 continue;
             }
             Long meetingId = picked.get().meeting().getId();
-            Instant now = Instant.now();
+            Instant now = clock.instant();
 
             List<String> marked = new ArrayList<>();
             for (String discordUserId : discordUserIds) {
@@ -212,8 +279,7 @@ public class DiscordAttendanceService {
                 marked.add(discordUserId);
                 // 조회 없이 한 문장으로 찍는다. 있으면 ABSENT 일 때만 올라가므로 LATE·EXCUSED 가
                 // 살아남고, 겹쳐 들어온 요청도 유니크 제약을 때리지 않는다.
-                studyAttendanceRepository.markPresent(
-                        accountId, link.getStudyId(), groupId, meetingId, now);
+                studyAttendanceRepository.markPresent(accountId, studyId, groupId, meetingId, now);
             }
             groups.add(
                     new DiscordAttendanceResponse.MarkedGroup(
@@ -237,7 +303,7 @@ public class DiscordAttendanceService {
     private DiscordAttendanceResponse.NoMeetingGroup noMeetingGroup(Long groupId) {
         List<StudyMeeting> meetings = studyMeetingRepository.findByStudyGroupIdForUpdate(groupId);
         Map<Long, Integer> numbers = MeetingSchedule.numbersOf(meetings);
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         DiscordAttendanceResponse.NearestMeeting nearest =
                 meetings.stream()
                         .filter(m -> m.getEndAt() == null && m.getScheduledAt() != null)
@@ -265,11 +331,28 @@ public class DiscordAttendanceService {
      * 진행 중인 회차가 있으면 그것, 없으면 예정 시각이 지금 ±2h 인 아직 시작 안 한 회차를 열어 쓴다. 반장이 {@code !시작} 을 빼먹었을 때 출석이 통째로
      * 날아가는 걸 막으려고 커맨드를 하나로 둔다. 둘 다 없으면 이 반은 지금 모이는 중이 아니라는 뜻이라 비어서 돌아간다.
      */
-    private Optional<PickedMeeting> pickMeeting(Long studyGroupId) {
+    private Optional<PickedMeeting> pickMeeting(
+            Long studyGroupId, Predicate<StudyMeeting> attendable) {
         // 잠금 조회 — 여기부터 출석 쓰기까지가 한 덩어리라 반 단위로 직렬화한다.
         List<StudyMeeting> meetings =
                 studyMeetingRepository.findByStudyGroupIdForUpdate(studyGroupId);
-        return pickFrom(meetings, MeetingSchedule.numbersOf(meetings), REGULAR);
+        return pickFrom(meetings, MeetingSchedule.numbersOf(meetings), REGULAR, attendable);
+    }
+
+    /**
+     * 출석을 찍을 수 있는 회차. 스터디는 모두. 클럽 기수는 기수가 시작하기 전(시작이 없거나 지금 < 시작)이면 없고, 시작한 뒤에는 시작 전 날 회차를 뺀다 — 화면
+     * 출석 저장이 400 으로 막는 날과 같다.
+     */
+    private Predicate<StudyMeeting> attendableMeetings(Long studyId, Instant now) {
+        if (!studyRepository.isClub(studyId)) {
+            return m -> true;
+        }
+        Instant cohortStartAt =
+                studyRepository.findById(studyId).map(Study::getStartAt).orElse(null);
+        if (cohortStartAt == null || now.isBefore(cohortStartAt)) {
+            return m -> false;
+        }
+        return m -> !m.isBeforeCohortStart(cohortStartAt);
     }
 
     /**
@@ -285,12 +368,15 @@ public class DiscordAttendanceService {
                                         .findByStudyGroupIdForUpdate(kg.getId())
                                         .stream()
                                         .findFirst())
-                .flatMap(m -> pickFrom(List.of(m), Map.of(m.getId(), 0), KICKOFF));
+                .flatMap(m -> pickFrom(List.of(m), Map.of(m.getId(), 0), KICKOFF, k -> true));
     }
 
     private Optional<PickedMeeting> pickFrom(
-            List<StudyMeeting> meetings, Map<Long, Integer> numbers, String type) {
-        Instant now = Instant.now();
+            List<StudyMeeting> meetings,
+            Map<Long, Integer> numbers,
+            String type,
+            Predicate<StudyMeeting> attendable) {
+        Instant now = clock.instant();
 
         // 4시간 이상 열려 있는 회차는 오래전에 끝난 것으로 보고 닫는다.
         // END_AT 이 없어서 영원히 「진행 중」에 걸려 2주차 이후 출석이 1주차에 쌓이는 버그를 막는다
@@ -310,6 +396,7 @@ public class DiscordAttendanceService {
         Optional<StudyMeeting> inProgress =
                 meetings.stream()
                         .filter(StudyMeeting::isInProgress)
+                        .filter(attendable)
                         .max(Comparator.comparing(StudyMeeting::getStartAt));
         if (inProgress.isPresent()) {
             return Optional.of(
@@ -321,6 +408,7 @@ public class DiscordAttendanceService {
         Optional<StudyMeeting> startable =
                 meetings.stream()
                         .filter(StudyMeeting::isNotStarted)
+                        .filter(attendable)
                         .filter(m -> withinWindow(m.getScheduledAt(), now))
                         .min(
                                 Comparator.comparing(

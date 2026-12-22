@@ -1,0 +1,28 @@
+// 이름·직군·거주 지역 규칙은 core-front 와 같은 `@studyclub/utils` 를 쓴다. 지역 표 사본도 거기 있다.
+export {
+  allCountries,
+  citiesForCountry,
+  cityDisplayLabel,
+  countryCodeForTimeZone,
+  CUSTOM_JOB_VALUE,
+  defaultLocationForTimeZone,
+  DISCORD_NICKNAME_MAX,
+  findCity,
+  findCountry,
+  formatDiscordNickname,
+  formatRegionDisplay,
+  isJobPresetCode,
+  JOB_CUSTOM_MAX,
+  JOB_PRESETS,
+  jobDisplayLabel,
+  jobError,
+  NICKNAME_CITY_MAX,
+  nicknameCityFor,
+  REAL_NAME_MAX,
+  realNameError,
+  regionError,
+  resolveJobCode,
+  splitStoredJob,
+  suggestedTimeZoneForLocation,
+} from '@studyclub/utils';
+export type { CityOption, CountryOption, JobPreset } from '@studyclub/utils';

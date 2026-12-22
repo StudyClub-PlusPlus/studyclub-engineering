@@ -7,6 +7,7 @@ import { latestCohort, studies as mockStudies } from '..';
 // ── 스터디 목록/상세 API 타입 ───────────────────────────────────────────
 export type ApiStudy = {
   studyId: number;
+  programId: number;
   title: string;
   oneLineSummary: string;
   category: string;
@@ -16,7 +17,7 @@ export type ApiStudy = {
   recruitmentTimeZones: NonNullable<Study['recruitmentTimeZones']>;
   recruitmentTimeZoneLabel: string;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
-  phase: 'RECRUITING' | 'ONGOING' | 'CLOSED';
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
   capacity: number | null;
   currentApplicants: number;
@@ -24,6 +25,7 @@ export type ApiStudy = {
   startAt: string | null;
   endAt: string | null;
   closingSoon: boolean;
+  kickoffAtFormatted: ReturnType<typeof mockLocalTime> | null;
 };
 
 export type ApiStudyDetail = {
@@ -37,6 +39,7 @@ export type ApiStudyDetail = {
   thumbnailUrl: string | null;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
+  phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
   curriculum: string | null;
   capacity: number | null;
   recruitDeadlineAt: string | null;
@@ -47,9 +50,12 @@ export type ApiStudyDetail = {
   endAt: string | null;
   /** 끝나지 않은 스터디(운영 종료가 아니고 종료일이 안 지남)만 true — 실제 API `StudyDetailResponse.canChangeEndAt` */
   canChangeEndAt: boolean;
+  canCopy: boolean;
   /** 종료(ENDED)된 그 프로그램의 최신 기수만 true — 실제 API `StudyDetailResponse.canClose` */
   canClose: boolean;
   closeBlockedReason: 'ALREADY_CLOSED' | 'NOT_LATEST_COHORT' | 'NOT_ENDED' | null;
+  /** 진행 중인 클럽 기수이고 다음 달 기수가 없을 때만 true — 실제 API `StudyDetailResponse.canCreateNextCohort` */
+  canCreateNextCohort: boolean;
   discordChannelUrl: string | null;
   driveUrl: string | null;
   /** 프로그램(시리즈) 이름. 별도 프로그램이 없는 예시 스터디는 자신의 제목을 사용한다. */
@@ -105,8 +111,16 @@ export function isoEnd(date?: string): string | null {
 
 function toPhase(status: Study['status']): ApiStudy['phase'] {
   if (status === 'recruiting') return 'RECRUITING';
+  if (status === 'upcoming') return 'UPCOMING';
   if (status === 'ongoing') return 'ONGOING';
   return 'CLOSED';
+}
+
+/** 모집 마감 — 진행 중 시드는 `canApply: true` 로 추가 모집을 표시한 것만 열려 있다. 시작 예정은 늘 마감이다. */
+function isRecruitClosed(s: Study): boolean {
+  if (s.status === 'closed' || s.status === 'upcoming') return true;
+  if (s.status === 'ongoing' && s.canApply !== true) return true;
+  return s.recruitment?.status === 'closed';
 }
 
 /** `Study.isEnded` 와 같은 판정 — 작성 중은 종료일이 지나도 끝나지 않는다. */
@@ -139,10 +153,10 @@ function closeBlockedReason(s: Study, status: ApiStudyDetail['status']): ApiStud
 }
 
 export function studyToApiStudy(s: Study): ApiStudy {
-  const recruitClosed =
-    s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   return {
     studyId: s.study_id,
+    programId: Number(s.program?.id ?? s.study_id),
     title: s.title.ko,
     oneLineSummary: s.summary.ko,
     category: categoryEnum(s.category ?? ''),
@@ -160,14 +174,16 @@ export function studyToApiStudy(s: Study): ApiStudy {
     startAt: isoDate(s.startAt),
     endAt: isoEnd(s.date),
     closingSoon: false,
+    kickoffAtFormatted: s.kickoffAt ? mockLocalTime(s.kickoffAt, 'Asia/Seoul') : null,
   };
 }
 
 export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
-  const recruitClosed = s.status === 'closed' || s.status === 'ongoing' || s.recruitment?.status === 'closed';
+  const recruitClosed = isRecruitClosed(s);
   const endAt = isoEnd(s.date);
   const status = toStudyStatus(s);
   const blocked = closeBlockedReason(s, status);
+  const ended = isEndedMock(status, endAt);
   const detail = studyTimes(
     {
       id: s.study_id,
@@ -180,6 +196,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       thumbnailUrl: s.image ?? null,
       status,
       recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
+      phase: toPhase(s.status),
       curriculum: null,
       capacity: s.seats?.total ?? null,
       recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
@@ -189,14 +206,17 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       startAt: isoDate(s.startAt),
       endAt,
       // 실제 API 처럼 끝난 스터디(종료 · 운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다
-      canChangeEndAt: !isEndedMock(status, endAt),
+      canChangeEndAt: !ended,
+      canCopy: s.kind !== 'club' && ended,
       canClose: blocked === null,
       closeBlockedReason: blocked,
+      // mock 은 다음 달 기수를 따로 두지 않는다 — 진행 중인 클럽 기수면 늘 만들 수 있다
+      canCreateNextCohort: s.kind === 'club' && toPhase(s.status) === 'ONGOING',
       discordChannelUrl: s.discord_url ?? null,
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
       discordLinked: Boolean(s.discord_url),
-      kickoffAt: null,
+      kickoffAt: s.kickoffAt ?? null,
     } satisfies ApiStudyDetail,
     zone,
   );

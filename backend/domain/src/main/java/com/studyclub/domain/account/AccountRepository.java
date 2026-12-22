@@ -14,6 +14,14 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByEmail(String email);
 
     /**
+     * 웹 알림 전달기 — 계정 행을 공유 잠금으로 읽는다. 탈퇴 트랜잭션의 쓰기 잠금과 직렬화돼, 탈퇴 커밋 뒤면 행이 없어 알림을 만들지 않고, 알림 스냅샷 경계를 잡는
+     * {@code FOR UPDATE} 는 이 잠금을 쥔 전달이 끝날 때까지 기다린다 (specs/web-notification/spec.md 「수신 대상 재검증」).
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForShare(@Param("id") Long id);
+
+    /**
      * 행을 잠근다. 두 탭에서 동시에 온보딩 완료 요청을 보내도 한쪽이 먼저 커밋할 때까지 다른 쪽을 블록시켜, {@code UserRegisteredEvent} 가 두 번
      * 나가는 걸 막는다 (specs/user-onboarding/spec.md). 일반 조회(findById)에는 락을 걸지 않는다 — 로그인 등 훨씬 빈번한 경로의
      * 동시성을 불필요하게 낮추지 않기 위해서다.

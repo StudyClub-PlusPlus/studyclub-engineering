@@ -7,7 +7,12 @@ export type OnboardingZone = string;
 
 /** Matches POST /accounts/onboarding. No real API is called in playground. */
 export type OnboardingRequest = {
+  realName: string;
   nickname: string;
+  jobSelection: string;
+  jobCustom: string;
+  countryCode: string;
+  city: string;
   timeZone: string;
   termsOfServiceAgreed: boolean;
   privacyPolicyAgreed: boolean;
@@ -16,6 +21,7 @@ export type OnboardingRequest = {
 
 export const ONBOARDING_SCENARIOS = [
   'default',
+  'backfill',
   'empty',
   'nickname',
   'duplicate',
@@ -24,11 +30,58 @@ export const ONBOARDING_SCENARIOS = [
   'loading',
 ] as const;
 export type OnboardingScenario = (typeof ONBOARDING_SCENARIOS)[number];
-export const LOGIN_SCENARIOS = ['new', 'returning', 'existing', 'cancelled', 'error'] as const;
+export const LOGIN_SCENARIOS = ['new', 'returning', 'backfill', 'existing', 'cancelled', 'error'] as const;
 export type LoginScenario = (typeof LOGIN_SCENARIOS)[number];
 
-const DRAFT_PREFIX = 'playground_onboarding_draft_';
+const DRAFT_PREFIX = 'playground_onboarding_draft_v2_';
+const BACKFILL_DRAFT_KEY = 'playground_onboarding_backfill_draft_v1';
 export const SUCCESS_KEY = 'playground_onboarding_success';
+
+export type BackfillDraft = {
+  realName: string;
+  jobSelection: string;
+  jobCustom: string;
+  countryCode: string;
+  city: string;
+};
+
+export function readBackfillDraft(): BackfillDraft | null {
+  try {
+    const raw = sessionStorage.getItem(BACKFILL_DRAFT_KEY);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object') return null;
+    const d = value as Record<string, unknown>;
+    if (
+      typeof d.realName !== 'string' ||
+      typeof d.jobSelection !== 'string' ||
+      typeof d.jobCustom !== 'string' ||
+      typeof d.countryCode !== 'string' ||
+      typeof d.city !== 'string'
+    ) {
+      return null;
+    }
+    return d as BackfillDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBackfillDraft(draft: BackfillDraft) {
+  try {
+    sessionStorage.setItem(BACKFILL_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage may be disabled. The current form still works in React state.
+  }
+}
+
+export function clearBackfillDraft() {
+  try {
+    sessionStorage.removeItem(BACKFILL_DRAFT_KEY);
+  } catch {
+    // Preview storage is optional.
+  }
+}
 
 export function readDraft(scenario: OnboardingScenario): OnboardingRequest | null {
   try {
@@ -37,7 +90,17 @@ export function readDraft(scenario: OnboardingScenario): OnboardingRequest | nul
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== 'object') return null;
     const d = value as Record<string, unknown>;
-    if (typeof d.nickname !== 'string' || typeof d.timeZone !== 'string') return null;
+    if (
+      typeof d.realName !== 'string' ||
+      typeof d.nickname !== 'string' ||
+      typeof d.jobSelection !== 'string' ||
+      typeof d.jobCustom !== 'string' ||
+      typeof d.countryCode !== 'string' ||
+      typeof d.city !== 'string' ||
+      typeof d.timeZone !== 'string'
+    ) {
+      return null;
+    }
     if (['termsOfServiceAgreed', 'privacyPolicyAgreed', 'marketingAgreed'].some((key) => typeof d[key] !== 'boolean'))
       return null;
     return d as OnboardingRequest;
@@ -57,6 +120,7 @@ export function saveDraft(scenario: OnboardingScenario, draft: OnboardingRequest
 export function clearDrafts() {
   try {
     for (const scenario of ONBOARDING_SCENARIOS) sessionStorage.removeItem(DRAFT_PREFIX + scenario);
+    sessionStorage.removeItem(BACKFILL_DRAFT_KEY);
   } catch {
     // Preview storage is optional.
   }
@@ -67,7 +131,8 @@ export function snapToOnboardingZone(iana: string): OnboardingZone | '' {
   return isValidZone(iana) ? iana : '';
 }
 
-export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
+/** Playground의 Google 로그인 예시는 닉네임 제안값으로 Journey를 반환한다. */
+export function initialDraft(scenario: OnboardingScenario, suggestedNickname: string | null = 'Journey'): OnboardingRequest {
   const saved = readDraft(scenario);
   if (saved) return { ...saved, timeZone: snapToOnboardingZone(saved.timeZone) };
   let timeZone = '';
@@ -76,18 +141,24 @@ export function initialDraft(scenario: OnboardingScenario): OnboardingRequest {
   } catch {
     /* Allow manual selection. */
   }
+  const prefilled = ['server', 'expired', 'loading'].includes(scenario);
   return {
+    realName: prefilled ? '서준호' : '',
     nickname:
-      scenario === 'empty'
+      scenario === 'empty' || scenario === 'backfill'
         ? ''
         : scenario === 'nickname'
           ? 'Journey Park'
           : scenario === 'duplicate'
             ? 'studyclub'
-            : 'Journey',
-    timeZone: scenario === 'empty' ? '' : snapToOnboardingZone(timeZone),
-    termsOfServiceAgreed: !['default', 'empty', 'nickname'].includes(scenario),
-    privacyPolicyAgreed: !['default', 'empty', 'nickname'].includes(scenario),
+            : suggestedNickname?.trim() ?? '',
+    jobSelection: prefilled ? 'SWE' : '',
+    jobCustom: '',
+    countryCode: prefilled ? 'KR' : '',
+    city: prefilled ? 'Seoul' : '',
+    timeZone: scenario === 'empty' ? '' : prefilled ? 'Asia/Seoul' : snapToOnboardingZone(timeZone),
+    termsOfServiceAgreed: prefilled,
+    privacyPolicyAgreed: prefilled,
     marketingAgreed: false,
   };
 }
@@ -154,4 +225,19 @@ export function returnPath(raw: string | null, locale: Locale): string {
   } catch {
     return fallback;
   }
+}
+
+/** 스터디 상세는 apply=1을 받아 디스코드 연결을 확인한 뒤 신청서를 연다. */
+export function afterSignupPath(raw: string, locale: Locale): string {
+  const next = returnPath(raw, locale);
+  const { pathname, searchParams } = new URL(next, 'https://playground.invalid');
+  const base = `/proto/core/${locale}`;
+  const path = pathname.slice(base.length);
+  const application = /^\/(events|studies)\/[^/]+$/.test(path) && searchParams.get('apply') === '1';
+  const feedback = path === '/my/feedbacks' && searchParams.get('write') === '1';
+  const idea =
+    /^\/(?:studies(?:\/[^/]+)?|my\/saved|my\/joined(?:\/\d+\/schedule(?:\/.*)?)?)$/.test(path) &&
+    searchParams.get('feedback') === 'idea';
+  if (application || feedback || idea) return next;
+  return `${base}/onboarding?step=discord&next=${encodeURIComponent(next)}`;
 }

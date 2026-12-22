@@ -40,7 +40,7 @@ const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
   label: '참여 가능한 요일',
   type: 'checkbox',
-  required: true,
+  required: false,
   options: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'],
 };
 
@@ -54,6 +54,7 @@ export function ApplicationFormEditor({
   message,
   club = false,
   onSave,
+  onDirtyChange,
 }: {
   initialValues: ApplicationFormValues;
   title: string;
@@ -62,6 +63,7 @@ export function ApplicationFormEditor({
   saving: boolean;
   saved: boolean;
   message?: string;
+  onDirtyChange?: (dirty: boolean) => void;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
   club?: boolean;
   onSave: (values: ApplicationFormValues) => Promise<void>;
@@ -85,6 +87,11 @@ export function ApplicationFormEditor({
   const cards = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(initialValues.questions);
   const disabled = readOnly || saving;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (!selectedId || saving) return;

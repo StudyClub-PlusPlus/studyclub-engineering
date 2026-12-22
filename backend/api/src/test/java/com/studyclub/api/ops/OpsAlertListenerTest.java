@@ -123,12 +123,12 @@ class OpsAlertListenerTest {
         when(studyRepository.findAllById(List.of(3L, 4L, 5L)))
                 .thenReturn(
                         List.of(
-                                Study.builder().id(3L).title("알고리즘 스터디").build(),
-                                Study.builder().id(4L).title("영어 스터디").build()));
+                                Study.builder().id(3L).programId(30L).title("알고리즘 스터디").build(),
+                                Study.builder().id(4L).programId(40L).title("영어 스터디").build()));
         StudyDiscordLinkRepository linkRepository = mock(StudyDiscordLinkRepository.class);
-        when(linkRepository.findByStudyId(3L))
-                .thenReturn(Optional.of(new StudyDiscordLink(3L, "d-3", "555")));
-        when(linkRepository.findByStudyId(4L)).thenReturn(Optional.empty());
+        when(linkRepository.findByProgramId(30L))
+                .thenReturn(Optional.of(new StudyDiscordLink(30L, "d-3", "555")));
+        when(linkRepository.findByProgramId(40L)).thenReturn(Optional.empty());
         OpsAlertListener listener =
                 new OpsAlertListener(
                         notifier, mock(AccountRepository.class), studyRepository, linkRepository);

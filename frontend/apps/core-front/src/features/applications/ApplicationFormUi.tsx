@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import type { ApplicationQuestion } from '@studyclub/types';
+import type { ApplicationQuestion, Locale } from '@studyclub/types';
 import { Checkbox, Input, Select, Textarea } from '@studyclub/ui';
 
 import { OTHER_ANSWER_MAX, TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@/features/applications/schema';
@@ -152,14 +152,28 @@ export function FormHeaderCard({ title, summary }: { title: string; summary?: st
   );
 }
 
-function QuestionLabel({ label, required, description }: { label: string; required?: boolean; description?: string }) {
+function QuestionLabel({
+  label,
+  required,
+  description,
+  locale = 'ko',
+}: {
+  label: string;
+  required?: boolean;
+  description?: string;
+  locale?: Locale;
+}) {
   return (
     <div className='flex flex-col gap-0.5'>
       <p className='type-label-lg text-neutral-800'>
         {label}
-        {required && (
+        {required ? (
           <span className='ml-0.5 text-error-600' aria-hidden='true'>
             *
+          </span>
+        ) : (
+          <span className='ml-1.5 type-label-sm font-normal text-fg-muted'>
+            {locale === 'ko' ? '선택' : 'Optional'}
           </span>
         )}
       </p>
@@ -170,6 +184,7 @@ function QuestionLabel({ label, required, description }: { label: string; requir
 
 export function QuestionFillView({
   q,
+  locale = 'ko',
   value,
   values,
   otherChecked,
@@ -181,6 +196,7 @@ export function QuestionFillView({
   onOtherChange,
 }: {
   q: ApplicationQuestion;
+  locale?: Locale;
   value?: string;
   values?: string[];
   otherChecked?: boolean;
@@ -191,13 +207,17 @@ export function QuestionFillView({
   onOtherToggle?: (checked: boolean) => void;
   onOtherChange?: (value: string) => void;
 }) {
-  const label = q.label.trim() || '(질문을 입력하세요)';
+  const label = q.label.trim() || (locale === 'ko' ? '(질문을 입력하세요)' : '(Enter a question)');
   const options = (q.options ?? []).filter(Boolean);
+  const answerPlaceholder = q.placeholder ?? (locale === 'ko' ? '내 답변' : 'Your answer');
+  const selectPlaceholder = locale === 'ko' ? '선택해 주세요' : 'Please select';
+  const otherLabel = locale === 'ko' ? '기타:' : 'Other:';
+  const otherPlaceholder = locale === 'ko' ? '내용을 입력해 주세요' : 'Please enter details';
 
   if (q.type === 'textarea') {
     return (
       <div className='flex flex-col gap-1.5'>
-        <QuestionLabel label={label} required={q.required} description={q.description} />
+        <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
         <Textarea
           required={q.required}
           aria-label={label}
@@ -206,7 +226,7 @@ export function QuestionFillView({
           maxLength={TEXTAREA_ANSWER_MAX}
           value={value}
           onChange={(ev) => onChange?.(ev.target.value)}
-          placeholder={q.placeholder ?? '내 답변'}
+          placeholder={answerPlaceholder}
         />
       </div>
     );
@@ -215,7 +235,7 @@ export function QuestionFillView({
   if (q.type === 'select') {
     return (
       <div className='flex flex-col gap-1.5'>
-        <QuestionLabel label={label} required={q.required} description={q.description} />
+        <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
         <Select
           required={q.required}
           aria-label={label}
@@ -223,7 +243,7 @@ export function QuestionFillView({
           value={value ?? ''}
           onChange={(ev) => onChange?.(ev.target.value)}
         >
-          <option value=''>선택하세요</option>
+          <option value=''>{selectPlaceholder}</option>
           {options.map((o, i) => (
             <option key={`${o}-${i}`} value={o}>
               {o}
@@ -237,7 +257,7 @@ export function QuestionFillView({
   if (q.type === 'radio') {
     return (
       <div className='flex flex-col gap-1.5'>
-        <QuestionLabel label={label} required={q.required} description={q.description} />
+        <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
         <div className='flex flex-col gap-2'>
           {options.map((o, i) => (
             <label key={`${o}-${i}`} className='inline-flex cursor-pointer items-center gap-2'>
@@ -270,14 +290,14 @@ export function QuestionFillView({
                   }}
                   className='h-4 w-4 shrink-0 border-border-strong accent-(--color-brand)'
                 />
-                <span className='type-body-sm text-neutral-800'>기타:</span>
+                <span className='type-body-sm text-neutral-800'>{otherLabel}</span>
               </label>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
                 maxLength={OTHER_ANSWER_MAX}
                 value={otherValue ?? ''}
                 aria-invalid={invalid && otherChecked ? 'true' : undefined}
-                placeholder='내용을 입력해 주세요'
+                placeholder={otherPlaceholder}
                 onChange={(ev) => {
                   onOtherToggle?.(true);
                   onOtherChange?.(ev.target.value);
@@ -294,7 +314,7 @@ export function QuestionFillView({
   if (q.type === 'checkbox') {
     return (
       <div className='flex flex-col gap-1.5'>
-        <QuestionLabel label={label} required={q.required} description={q.description} />
+        <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
         <div className='flex flex-col gap-2'>
           {options.map((o, i) => (
             <Checkbox
@@ -307,7 +327,7 @@ export function QuestionFillView({
           {q.allowOther && (
             <div className='flex items-center gap-2'>
               <Checkbox
-                label='기타:'
+                label={otherLabel}
                 checked={Boolean(otherChecked)}
                 onChange={(e) => onOtherToggle?.(e.target.checked)}
               />
@@ -316,7 +336,7 @@ export function QuestionFillView({
                 maxLength={OTHER_ANSWER_MAX}
                 value={otherValue ?? ''}
                 aria-invalid={invalid && otherChecked ? 'true' : undefined}
-                placeholder='내용을 입력해 주세요'
+                placeholder={otherPlaceholder}
                 disabled={!otherChecked}
                 onChange={(ev) => onOtherChange?.(ev.target.value)}
                 className={`h-8 min-w-0 flex-1 border-0 border-b border-border bg-transparent px-1 type-body-md focus:border-brand focus:outline-none ${!otherChecked ? 'cursor-not-allowed opacity-40' : ''}`}
@@ -330,7 +350,7 @@ export function QuestionFillView({
 
   return (
     <div className='flex flex-col gap-1.5'>
-      <QuestionLabel label={label} required={q.required} description={q.description} />
+      <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
       <Input
         required={q.required}
         aria-label={label}
@@ -338,7 +358,7 @@ export function QuestionFillView({
         maxLength={TEXT_ANSWER_MAX}
         value={value ?? ''}
         onChange={(ev) => onChange?.(ev.target.value)}
-        placeholder={q.placeholder ?? '내 답변'}
+        placeholder={answerPlaceholder}
       />
     </div>
   );

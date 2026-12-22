@@ -77,7 +77,7 @@ erDiagram
   STUDY_GROUP ||--o{ STUDY_MEETING : "회차"
   STUDY_MEETING ||--o{ STUDY_ATTENDANCE : "출석"
   ACCOUNT ||--o{ STUDY_ATTENDANCE : ""
-  STUDY ||--o| STUDY_DISCORD_LINK : "디스코드 연결 (없을 수 있음)"
+  STUDY_PROGRAM ||--o| STUDY_DISCORD_LINK : "디스코드 연결 (없을 수 있음, 기수들이 같이 씀)"
   STUDY ||--o{ STUDY_RECRUITMENT : "모집"
   STUDY_RECRUITMENT ||--o{ STUDY_APPLICATION : "신청서"
   STUDY_RECRUITMENT ||--o{ STUDY_RECRUITMENT_ZONE : "모집 지역"
@@ -191,7 +191,8 @@ erDiagram
     varchar  EMAIL             UK "대표 이메일"
     varchar  NICKNAME          UK "화면 표시명"
     varchar  PROFILE_IMG_URL
-    varchar  JOB_TITLE            "SWE, PM …"
+    varchar  REAL_NAME            "이름(실명), NULL=개편 전 가입자"
+    varchar  JOB_TITLE            "SWE, PM … 또는 직접 입력"
     char     COUNTRY_CODE         "ISO 3166-1 alpha-2"
     varchar  CITY
     varchar  REGION_GROUP         "KR / NA / ETC"
@@ -219,7 +220,7 @@ erDiagram
   ACCOUNT_CONSENT {
     bigint   ID                PK
     bigint   ACCOUNT_ID           FK
-    varchar  CONSENT_TYPE         "MARKETING / TERMS_OF_SERVICE / PRIVACY_POLICY"
+    varchar  CONSENT_TYPE         "MARKETING / TERMS_OF_SERVICE / PRIVACY_POLICY / PRIVACY_ADDITIONAL / THIRD_PARTY_TRANSFER"
     boolean  AGREED
     datetime AGREED_AT
     varchar  CONSENT_VERSION      "동의한 약관 버전"
@@ -544,7 +545,7 @@ erDiagram
 
   STUDY_DISCORD_LINK {
     bigint   ID                 PK
-    bigint   STUDY_ID           FK "→ STUDY"
+    bigint   PROGRAM_ID            "→ STUDY_PROGRAM (FK 없음)"
     varchar  DISCORD_STUDY_ID      "카테고리 snowflake (문자열)"
     varchar  DISCORD_ROLE_ID       "역할 snowflake (문자열)"
   }
@@ -592,7 +593,7 @@ erDiagram
   STUDY_PROGRAM         ||--o{ STUDY_REVIEW         : "전체 후기 조회 (비정규화)"
 
   STUDY                 ||--o{ STUDY_GROUP           : "분반"
-  STUDY                 ||--o| STUDY_DISCORD_LINK    : "디스코드 연결 (없을 수 있음)"
+  STUDY_PROGRAM         ||--o| STUDY_DISCORD_LINK    : "디스코드 연결 (없을 수 있음, 기수들이 같이 씀)"
   STUDY                 ||--o{ STUDY_RECRUITMENT     : "모집"
   STUDY_RECRUITMENT     ||--o{ STUDY_APPLICATION     : "신청서"
   STUDY                 ||--o{ STUDY_REVIEW          : "후기"
@@ -638,7 +639,7 @@ erDiagram
 | 운영  | [STUDY_ATTENDANCE](./STUDY_ATTENDANCE.md)                           | 회차별 출석                 | `STATUS`                             |
 | 운영  | [STUDY_MEETING_RETRO](./STUDY_MEETING_RETRO.md)                     | 미팅 회고 — 참여자가 남긴 좋았던 점·개선할 점·소감 | —                           |
 | 운영  | [STUDY_MEETING_RETRO_LIKE](./STUDY_MEETING_RETRO_LIKE.md)           | 회고 공감 — 회고 × 문항 × 계정 한 줄 | —                                 |
-| 운영  | [STUDY_DISCORD_LINK](./STUDY_DISCORD_LINK.md)           | 스터디 ↔ 디스코드 카테고리·역할 ID  | —                                    |
+| 운영  | [STUDY_DISCORD_LINK](./STUDY_DISCORD_LINK.md)           | 프로그램 ↔ 디스코드 카테고리·역할 ID | —                                    |
 | 반응  | [STUDY_REVIEW](./STUDY_REVIEW.md)                       | 후기                     | —                                    |
 | 반응  | [STUDY_BOOKMARK](./STUDY_BOOKMARK.md)                   | 북마크                    | —                                    |
 | 제안  | [STUDY_PROPOSAL](./STUDY_PROPOSAL.md)                   | "이런 스터디 열어주세요"         | `STATUS`                             |
