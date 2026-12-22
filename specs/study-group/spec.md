@@ -105,6 +105,9 @@
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |
+| captainCandidates[] | Array | N | 담당 캡틴 후보 — `SYSTEM_ROLE = ADMIN` 계정 전체, 닉네임순 | ACCOUNT |
+| captainCandidates[].accountId · nickname | Long · String | N | 계정 ID · 닉네임 전체. 가리지 않는다 | ACCOUNT.ID · ACCOUNT.NICKNAME |
+| captainCandidates[].onboarded | Boolean | N | false 면 `nickname` 은 가입 때 붙은 임시값(`account_…`) — 화면이 「온보딩 전」을 붙인다 | ACCOUNT.ONBOARDING_COMPLETED_AT |
 | groups[] | Array | N | 그 스터디의 분반. 만든 순서(`ID` 오름차순). 킥오프 반(`GROUP_TYPE = KICKOFF`)은 넣지 않는다 — 크루를 배정하는 반이 아니다 | STUDY_GROUP |
 | groups[].isDefault | Boolean | N | 기본 반(그 스터디에서 처음 만든 일반 반)이면 true — 「기본」 칩. 「반 삭제」의 `DEFAULT_GROUP_NOT_DELETABLE` 과 같은 판정 | 계산 |
 | groups[].daysOfWeek | String[] | N | 스터디 요일 `mon` ~ `sun`, 월 → 일 순서. 정하지 않았으면 `[]` — 반 편성안이 시각이 정해진 기존 반을 후보로 넣는다 (2026-12-02) | STUDY_GROUP.DAYS_OF_WEEK |
@@ -245,7 +248,7 @@
 |------|------|------|------|
 | accountId | Long | Y | 새 담당 캡틴. `SYSTEM_ROLE = ADMIN` 인 계정. 비우는 요청은 받지 않는다 — 담당 캡틴은 탈퇴 · 권한 해제로만 비워진다 |
 
-후보 목록은 새 API 를 두지 않고 [백오피스 회원 목록](../admin-users/spec.md#회원-목록-조회) `GET /api/admin/users?role=CAPTAIN&limit=100` 을 쓴다.
+후보 목록은 [참여 명단](#참여-명단) 응답의 `captainCandidates` 다. 백오피스는 캡틴만 들어오므로 온보딩 전 캡틴도 저장된 닉네임 전체를 보인다 (2026-12-22). 이메일은 싣지 않는다.
 
 ### 서버 동작
 

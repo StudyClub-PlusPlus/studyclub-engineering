@@ -42,6 +42,7 @@ const roster: ParticipantsResponse = {
   participantCount: 10,
   recruitmentCapacity: 20,
   ownerCaptain: null,
+  captainCandidates: [],
   groups: [
     { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
     { groupId: 2, name: '빈반', isDefault: false, canDelete: true, ...NO_SCHEDULE },

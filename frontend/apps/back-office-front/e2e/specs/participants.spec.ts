@@ -36,6 +36,7 @@ function participants() {
     recruitmentCapacity: 10,
     // 담당 캡틴(44faf092 에서 응답에 더해짐) — 이 시험은 반 편성만 보므로 지정 전으로 둔다
     ownerCaptain: null,
+    captainCandidates: [],
     groups: [
       { groupId: 1, name: '기본반', isDefault: true, canDelete: false },
       { groupId: 2, name: '목요일반', isDefault: false, canDelete: false },

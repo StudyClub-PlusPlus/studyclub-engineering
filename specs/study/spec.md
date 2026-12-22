@@ -406,7 +406,11 @@ private StudyDetailResponse toDetail(Study study) {
 | closeBlockedReason | String | Y | 운영 종료할 수 없는 이유 (enum). `ALREADY_CLOSED` 이미 운영 종료 · `NOT_LATEST_COHORT` 같은 프로그램에 `ID` 가 더 큰 기수가 있다(상태와 관계없이, 종료돼도 풀리지 않는다) · `NOT_ENDED` 아직 `ENDED` 로 저장되지 않았다. 이 순서로 하나만 준다. null = 운영 종료할 수 있다 | `Study.closeBlockedReason` (최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`) |
 | canCreateNextCohort | Boolean | N | 「다음 달 기수 만들기」를 열 수 있는가. 진행 중인 클럽 기수이고 같은 프로그램에 다음 달 기수(`COHORT_MONTH` = 이 기수의 다음 달)가 없을 때만 true. 백오피스 상세 머리의 버튼을 열지, 「다음 달 기수 만듦」으로 닫을지 정한다 ([ST-021 PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md) 명세 0). **사이트 상세는 판정하지 않고 늘 `false` 다** — 백오피스 버튼이고, 공개하지 않은 다음 기수가 있다는 것을 알리지 않는다(`canClose` 와 같다). API 는 이 값을 보지 않는다 — 끝난 기수에서도 만든다 ([다음 달 기수 만들기](../club-cohort/spec.md#다음-달-기수-만들기)) | `Study.canCreateNextCohort` · `StudyService.toDetail` |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
-| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다. 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 만들 수 있는지는 `canLinkDiscord` 가 말한다. 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| closesOnPublish | Boolean | N | 공개하면 정원 때문에 바로 모집 마감되는가. 작성 중이고 정원을 차지하는 인원(다음 달 기수는 이어받은 인원 포함)이 정원 이상일 때만 true, 정원 제한이 없으면 false. 공개는 막지 않고 백오피스 공개 확인 창이 경고한다 (2026-12-22). **사이트 상세는 늘 false** | `Study.closesOnPublish` |
+| canLinkDiscord | Boolean | N | 디스코드 카테고리 · 역할을 새로 만들 수 있는가. 미연결이고 `discordChannelUrl` 이 비어 있을 때만 true (2026-12-22). **사이트 상세는 늘 false** | `Study.canLinkDiscord` |
+| creatorNickname | String | Y | 등록한 사람의 닉네임. 백오피스 상세에만, 기록이 없으면(탈퇴 포함) null | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
+| createdAtFormatted | Object | Y | 등록 시각의 `FormattedInstant`. 백오피스 상세에만 | STUDY.CREATED_AT |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
 | kickoffAt | String | Y | 킥오프 일시 (ISO 8601 UTC). 킥오프 반·회차가 없으면 null(클럽은 늘 null). 사이트 상세 · 백오피스 상세 모두 싣는다 — 사이트 상세 화면이 「킥오프」 칸으로 보인다 (2026-12-10) | 계산: `StudyService.kickoffAtOf` — 킥오프 반(`GROUP_TYPE=KICKOFF`)의 첫 회차 `SCHEDULED_AT` |
 | kickoffAtFormatted | Object | Y | `kickoffAt` 을 `displayTimeZone` 으로 포맷한 `FormattedInstant`. `kickoffAt` 이 null 이면 null | timezone §3.3 |
@@ -460,7 +464,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **설명**: 사이트 상세와 같은 응답이되 **DRAFT 도 보여 준다.** 서비스 `getDetailForBackOffice` → 공유 본문 `toDetail`.
   등록 응답의 `Location` 이 가리키는 곳
-- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` 는 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
+- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` · `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` 는 백오피스 상세만 싣는다 — [운영 종료](#스터디-운영-종료))
 - **Error Responses**
 
 | 상태 | errorCode | 조건 |
@@ -620,6 +624,7 @@ Location: /api/admin/studies/{id}
 - `CLOSED` 에서 unpublish 도 불가 (409 `CONFLICT`).
 - 종료일이 지난 `DRAFT` 는 publish 불가 (409 `CONFLICT`). 작성 중은 종료일이 지나도 끝나지 않지만, 공개하는 순간 끝나 1분 안에 `ENDED` 로 저장되고 명부가 완료로 바뀐다. 종료일을 먼저 늦추고 공개한다 (2026-12-06, ZAPP #195).
 - 프로토타입은 공개·공개 취소 모두 확인 팝업을 거친다. 서버에 확인 단계는 없다.
+- 정원이 이미 찬 작성 중 기수도 공개할 수 있다. 백오피스 확인 창은 상세의 `closesOnPublish` 로 「공개하면 바로 모집 마감됩니다」를 경고만 한다 (2026-12-22).
 
 ### Error Responses
 

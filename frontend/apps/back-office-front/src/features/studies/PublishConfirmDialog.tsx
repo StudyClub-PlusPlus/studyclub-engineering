@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 
 import { Button, Modal } from '@studyclub/ui';
 
-import { usePublishStudy } from '@/features/studies/queries';
+import { usePublishStudy, useStudyDetail } from '@/features/studies/queries';
 
 export type PublishTarget = { studyId: number; title: string; next: boolean; afterFormSave?: boolean };
 
@@ -17,6 +17,9 @@ export type PublishTarget = { studyId: number; title: string; next: boolean; aft
 export function PublishConfirmDialog({ target, onClose }: { target: PublishTarget | null; onClose: () => void }) {
   const router = useRouter();
   const mutation = usePublishStudy();
+  // 정원 판정은 누른 순간의 값이어야 한다 — 창을 열 때마다 상세를 다시 읽는다. 읽지 못해도 공개는 막지 않는다
+  const detail = useStudyDetail(target?.studyId ?? 0, { enabled: target?.next === true, staleTime: 0 });
+  const checking = target?.next === true && detail.isFetching;
 
   function close() {
     if (mutation.isPending) return;
@@ -50,7 +53,7 @@ export function PublishConfirmDialog({ target, onClose }: { target: PublishTarge
           <Button variant='secondary' data-autofocus disabled={mutation.isPending} onClick={close}>
             {target?.afterFormSave ? '닫기' : '취소'}
           </Button>
-          <Button loading={mutation.isPending} onClick={apply}>
+          <Button loading={mutation.isPending} disabled={checking} onClick={apply}>
             {target?.next ? '공개' : '비공개로 전환'}
           </Button>
         </>
@@ -67,6 +70,11 @@ export function PublishConfirmDialog({ target, onClose }: { target: PublishTarge
             ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
             : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
         </p>
+        {target?.next && !checking && detail.data?.closesOnPublish && (
+          <p role='alert' className='mt-3 rounded-control bg-warning-bg p-3 type-body-sm text-warning-fg'>
+            정원이 이미 찼습니다. 공개하면 바로 모집 마감됩니다.
+          </p>
+        )}
         {mutation.error && (
           <p role='alert' className='mt-3 type-label-lg text-error-600'>
             {mutation.error.message}

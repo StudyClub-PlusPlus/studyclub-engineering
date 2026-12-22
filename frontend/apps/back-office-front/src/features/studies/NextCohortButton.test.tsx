@@ -43,6 +43,7 @@ const roster = {
   participantCount: 3,
   recruitmentCapacity: 20,
   ownerCaptain: null,
+  captainCandidates: [],
   groups: [],
   participants: [
     participant(1, '바다', 'ACTIVE'),

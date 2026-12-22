@@ -45,6 +45,14 @@ public record StudyDetailResponse(
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked,
+        /** {@link Study#closesOnPublish}. 사이트 상세는 늘 false. */
+        boolean closesOnPublish,
+        /** {@link Study#canLinkDiscord}. 사이트 상세는 늘 false. */
+        boolean canLinkDiscord,
+        /** 등록한 사람의 닉네임 — 백오피스 상세에만. 기록이 없으면 null. */
+        String creatorNickname,
+        /** 등록 시각 — 백오피스 상세에만. */
+        FormattedInstant createdAtFormatted,
         /** 킥오프 일시 — STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. */
         Instant kickoffAt,
         /**
@@ -71,6 +79,8 @@ public record StudyDetailResponse(
             Integer recruitmentCapacity,
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
+            boolean forBackOffice,
+            String creatorNickname,
             Long latestStudyIdInProgram,
             Boolean nextCohortExists,
             String displayTimeZone,
@@ -121,6 +131,12 @@ public record StudyDetailResponse(
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked,
+                forBackOffice && study.closesOnPublish(applicantCount, recruitmentCapacity),
+                forBackOffice && study.canLinkDiscord(discordLinked),
+                creatorNickname,
+                forBackOffice
+                        ? TimeZoneFormatService.format(study.getCreatedAt(), displayTimeZone)
+                        : null,
                 kickoffAt,
                 TimeZoneFormatService.format(kickoffAt, displayTimeZone));
     }
@@ -161,6 +177,10 @@ public record StudyDetailResponse(
                 null,
                 null,
                 discordLinked,
+                false,
+                false,
+                null,
+                null,
                 kickoffAt,
                 kickoffAtFormatted);
     }

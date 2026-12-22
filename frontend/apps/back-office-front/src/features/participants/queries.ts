@@ -67,13 +67,8 @@ export function useChangeOwnerCaptain(studyId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationKey: participantKeys.ownerCaptain(studyId),
-    onError: async (error) => {
-      // 후보가 그새 캡틴이 아니게 됐을 수 있다(409 OWNER_CAPTAIN_NOT_ADMIN · 404) — 후보 목록도 다시 받는다
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401) {
-        await client.invalidateQueries({ queryKey: userKeys.all });
-      }
-      return handleParticipantError(client, studyId, error);
-    },
+    // 후보가 그새 캡틴이 아니게 됐으면(409 · 404) 명단을 다시 받아 후보도 갱신된다
+    onError: (error) => handleParticipantError(client, studyId, error),
     mutationFn: (accountId: number) => changeOwnerCaptain(studyId, accountId),
     // 옛 · 새 담당 캡틴의 권한 잠금(OWNS_STUDY)이 바뀌므로 유저 목록도 다시 받는다
     onSuccess: () =>

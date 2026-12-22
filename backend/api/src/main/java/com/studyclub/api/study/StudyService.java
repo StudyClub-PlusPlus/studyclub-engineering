@@ -4,6 +4,7 @@ import com.studyclub.api.application.StudyApplicationFormService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -691,7 +692,7 @@ public class StudyService {
         return toDetail(findStudy(studyId), displayTimeZone, true);
     }
 
-    // 상세 본문 — 권한을 검사하지 않는다. 운영 종료 판정은 백오피스 상세에만 싣는다
+    // 상세 본문 — 권한을 검사하지 않는다. 운영 종료 판정 · 디스코드 만들기 판정 · 생성자는 백오피스 상세에만 싣는다
     private StudyDetailResponse toDetail(
             Study study, String displayTimeZone, boolean withCloseJudgement) {
         StudyRecruitment latestRecruitment =
@@ -720,6 +721,8 @@ public class StudyService {
                         ? latestRecruitment.timeZones()
                         : RecruitmentTimeZones.UNSET,
                 studyDiscordLinkRepository.existsByProgramId(study.getProgramId()),
+                withCloseJudgement,
+                withCloseJudgement ? creatorNicknameOf(study) : null,
                 withCloseJudgement
                         ? studyRepository.findLatestIdByProgramId(study.getProgramId())
                         : null,
@@ -727,6 +730,14 @@ public class StudyService {
                 displayTimeZone,
                 Instant.now(),
                 kickoffAt);
+    }
+
+    private String creatorNicknameOf(Study study) {
+        if (study.getCreatedBy() == null) return null;
+        return accountRepository
+                .findById(study.getCreatedBy())
+                .map(Account::getNickname)
+                .orElse(null);
     }
 
     private boolean nextClubCohortExists(Study study, StudyProgram program) {

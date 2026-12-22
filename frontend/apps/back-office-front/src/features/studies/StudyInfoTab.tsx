@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Modal } from '@studyclub/ui';
+import { Button, HelpPopover, Modal } from '@studyclub/ui';
+import { formattedTimeLabel } from '@studyclub/utils';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { detailToForm, formToPayload, serverErrorToField, type StudyFormValues } from '@/features/studies/form-schema';
@@ -130,22 +131,43 @@ export function StudyInfoTab({
 
   return (
     <div className='card px-6 py-5'>
+      <dl className='mb-4 flex flex-wrap gap-x-6 gap-y-1 type-body-sm'>
+        <div className='flex gap-2'>
+          <dt className='text-fg-muted'>생성자</dt>
+          <dd>{detail.creatorNickname ?? '-'}</dd>
+        </div>
+        <div className='flex gap-2'>
+          <dt className='text-fg-muted'>생성일시</dt>
+          <dd className='tnum'>{detail.createdAtFormatted ? formattedTimeLabel(detail.createdAtFormatted) : '-'}</dd>
+        </div>
+      </dl>
       <section
         aria-label='디스코드 연결'
         className='mb-6 flex flex-wrap items-center gap-3 border-b border-border pb-4'
       >
-        <span className='type-label-lg'>디스코드 연결</span>
+        <div className='flex items-center gap-1.5'>
+          <span className='type-label-lg'>디스코드 연결</span>
+          <HelpPopover label='디스코드 연결 설명'>
+            디스코드에 이 스터디의 카테고리 · 채널 · 역할을 만들고 참여 중인 크루에게 역할을 줍니다. 디스코드 채널
+            주소가 이미 있으면 만들 수 없습니다.
+          </HelpPopover>
+        </div>
         <span role='status' className='type-body-sm text-fg-muted'>
           {detail.discordLinked ? '연결됨' : '미연결'}
         </span>
-        {detail.discordLinked === false && (
-          <Button variant='secondary' disabled={busy || dirty} onClick={() => setShowDiscordLink(true)}>
-            다시 연결
+        {!detail.discordLinked && (
+          <Button
+            variant='secondary'
+            disabled={busy || dirty || !detail.canLinkDiscord}
+            onClick={() => setShowDiscordLink(true)}
+          >
+            디스코드 채널 만들기
           </Button>
         )}
-        {detail.discordLinked === false && dirty && (
-          <p className='type-body-sm text-fg-muted'>변경 사항을 저장한 뒤 다시 연결해 주세요.</p>
+        {!detail.discordLinked && !detail.canLinkDiscord && (
+          <p className='type-body-sm text-fg-muted'>채널 주소가 이미 있습니다.</p>
         )}
+        {detail.canLinkDiscord && dirty && <p className='type-body-sm text-fg-muted'>저장 후 만들 수 있습니다.</p>}
       </section>
       <fieldset disabled={busy} className='min-w-0' aria-label='스터디 정보'>
         <StudyForm
