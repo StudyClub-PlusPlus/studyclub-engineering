@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { TableCard } from '@studyclub/ui';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { FeedbackStatusBadge, FeedbackTypeBadge } from '@/features/feedbacks/components/FeedbackBadges';
 import { EMPTY_VALUE, formatStamp, personLabel } from '@/features/feedbacks/labels';
 import { FEEDBACK_PAGE_SIZE, type ApiAdminFeedback } from '@/features/feedbacks/types';
@@ -56,7 +57,9 @@ export function FeedbacksTable({ rows, onOpen }: { rows: ApiAdminFeedback[]; onO
             }}
             className='cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
           >
-            <td className='tnum whitespace-nowrap text-fg-secondary'>{formatStamp(f.createdAt, tz)}</td>
+            <td className='tnum whitespace-nowrap text-fg-secondary'>
+              <ZoneValue>{formatStamp(f.createdAt, tz)}</ZoneValue>
+            </td>
             <td className='whitespace-nowrap'>
               <FeedbackTypeBadge type={f.type} />
             </td>

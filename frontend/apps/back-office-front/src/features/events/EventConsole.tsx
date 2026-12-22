@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Badge, Button, Modal, Tabs } from '@studyclub/ui';
 import { ArrowLeft } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { EventEditor } from '@/features/events/EventEditor';
 import { EventMailComposer } from '@/features/events/EventMailComposer';
 import { DISPLAY_STATUS_TONE, formatInstant } from '@/features/events/format';
@@ -32,8 +33,7 @@ type StatusAction = 'CLOSE' | 'REOPEN' | 'REOPEN_BLOCKED' | 'CANCEL';
 
 const REOPEN_BLOCKED_TEXT = {
   STARTED: '이미 시작한 행사에는 새 신청을 받을 수 없어요.',
-  DEADLINE_PASSED:
-    '신청 마감 시간이 지났어요. 행사 정보·신청폼에서 신청 마감 시간을 미래로 바꾼 뒤 다시 열어 주세요.',
+  DEADLINE_PASSED: '신청 마감 시간이 지났어요. 행사 정보·신청폼에서 신청 마감 시간을 미래로 바꾼 뒤 다시 열어 주세요.',
 } as const;
 
 /** 행사 상세: 상태 전환 · 모집 현황 · 참가자 · 행사 정보 · 메일 이력. 버튼은 서버의 `can*` 판정으로만 보인다. */
@@ -81,7 +81,9 @@ export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch
           setAction(null);
           const code = e instanceof ApiError ? e.code : undefined;
           if (code === 'EVENT_VERSION_CONFLICT')
-            setError('다른 캡틴이 먼저 저장했거나 행사 상태가 바뀌었어요. 최신 상태를 불러왔으니 확인한 뒤 다시 시도해 주세요.');
+            setError(
+              '다른 캡틴이 먼저 저장했거나 행사 상태가 바뀌었어요. 최신 상태를 불러왔으니 확인한 뒤 다시 시도해 주세요.',
+            );
           else if (code === 'EVENT_REOPEN_DEADLINE_PASSED') {
             setError(REOPEN_BLOCKED_TEXT.DEADLINE_PASSED);
             goTab('info');
@@ -156,7 +158,8 @@ export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch
         </div>
         <h1 className='type-headline-md'>{detail.title}</h1>
         <p className='type-body-sm text-fg-muted'>
-          {formatInstant(detail.startsAt, zone)} · 신청 마감 {formatInstant(detail.deadlineAt, zone)}
+          <ZoneValue>{formatInstant(detail.startsAt, zone)}</ZoneValue> · 신청 마감{' '}
+          <ZoneValue>{formatInstant(detail.deadlineAt, zone)}</ZoneValue>
         </p>
         <div className='flex flex-wrap items-center gap-2'>
           {detail.canClose && (
@@ -235,9 +238,7 @@ export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch
             onReload={reload}
           />
         )}
-        {tab === 'mails' && (
-          <MailHistoryTab eventId={detail.eventId} page={page} onPage={setPage} />
-        )}
+        {tab === 'mails' && <MailHistoryTab eventId={detail.eventId} page={page} onPage={setPage} />}
       </div>
 
       <Modal
@@ -285,7 +286,9 @@ export function EventConsole({ detail, refetch }: { detail: EventDetail; refetch
           </>
         }
       >
-        <p className='type-body-md'>{detail.reopenBlockedReason ? REOPEN_BLOCKED_TEXT[detail.reopenBlockedReason] : ''}</p>
+        <p className='type-body-md'>
+          {detail.reopenBlockedReason ? REOPEN_BLOCKED_TEXT[detail.reopenBlockedReason] : ''}
+        </p>
       </Modal>
 
       {compose && (

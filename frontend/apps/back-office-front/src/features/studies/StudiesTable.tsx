@@ -9,6 +9,7 @@ import { Badge, HelpPopover, Input, Pagination, Select, cx, type BadgeTone } fro
 import { applyFormUrl, publishState, toISODate, zoneLabel } from '@studyclub/utils';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { formatInstant } from '@/features/events/format';
 import {
   CATEGORY_OPTIONS,
@@ -51,7 +52,6 @@ import './studies-table.css';
  *
  * 모든 조건은 서버에 전달한다. 받은 한 페이지의 순서와 전체 건수를 그대로 표시한다.
  */
-
 
 const STUDY_STATUS_GUIDE = [
   {
@@ -527,7 +527,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                         <span className='truncate'>{tx(s.title)}</span>
                         {cohortTagOf(s, displayTz) && (
                           <span className='shrink-0 type-label-sm font-normal text-fg-muted'>
-                            {cohortTagOf(s, displayTz)}
+                            <ZoneValue>{cohortTagOf(s, displayTz)}</ZoneValue>
                           </span>
                         )}
                       </Link>
@@ -559,7 +559,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       )}
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {displayDate(s.recruitment?.start, displayTz)}
+                      <ZoneValue when={Boolean(s.recruitment?.start)}>
+                        {displayDate(s.recruitment?.start, displayTz)}
+                      </ZoneValue>
                     </td>
                     <td
                       className='tnum whitespace-nowrap type-label-sm text-fg-secondary'
@@ -569,7 +571,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                           : undefined
                       }
                     >
-                      {displayDate(s.recruitment?.deadline, displayTz)}
+                      <ZoneValue when={Boolean(s.recruitment?.deadline)}>
+                        {displayDate(s.recruitment?.deadline, displayTz)}
+                      </ZoneValue>
                     </td>
                     <td>
                       <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
@@ -582,7 +586,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       <span className='text-fg-muted'>{capacity === undefined ? ' · 제한 없음' : `/${capacity}`}</span>
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {zonedDate(s.startAt, displayTz) ?? toISODate(s.date) ?? '미정'}
+                      <ZoneValue when={Boolean(s.startAt)}>
+                        {zonedDate(s.startAt, displayTz) ?? toISODate(s.date) ?? '미정'}
+                      </ZoneValue>
                     </td>
                     <td
                       className='whitespace-nowrap text-center type-body-sm'

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { StatCard } from '@studyclub/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { LOAD_FAILED, SkeletonBar } from '@/features/dashboard/components/DashboardSection';
 import { formatCount, formatDelta, formatPerCrew, formatRate } from '@/features/dashboard/format';
 import type { AggregateKey, ApiAttendanceComparison, ApiDashboardSummary } from '@/features/dashboard/types';
@@ -103,7 +104,9 @@ export function KpiCards({ summary }: { summary: Pick<UseQueryResult<ApiDashboar
           <span className='inline-flex items-baseline gap-2'>
             {valueOf(attendanceRate, formatRate)}
             {attendanceRate.status === 'ok' && comparison.status === 'ok' && (
-              <AttendanceDelta comparison={comparison.value ?? undefined} />
+              <ZoneValue>
+                <AttendanceDelta comparison={comparison.value ?? undefined} />
+              </ZoneValue>
             )}
           </span>
         }

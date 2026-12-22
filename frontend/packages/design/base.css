@@ -57,3 +57,20 @@ html {
     display: none;
   }
 }
+
+/* Flash (design-system.md §9-8) */
+.sc-flash {
+  border-radius: var(--radius-xs);
+  animation: sc-flash var(--duration-flash) var(--ease-out);
+}
+@keyframes sc-flash {
+  0%, 35% { background-color: var(--color-flash-bg); box-shadow: var(--shadow-flash); }
+  100% { background-color: transparent; box-shadow: 0 0 0 3px transparent, 0 0 12px 3px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-flash {
+    animation: none;
+    background-color: var(--color-flash-bg);
+    box-shadow: var(--shadow-flash);
+  }
+}

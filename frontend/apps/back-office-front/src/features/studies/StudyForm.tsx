@@ -18,6 +18,7 @@ import {
 import { useForm } from 'react-hook-form';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
+import { ZoneValue } from '@/components/ZoneValue';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   FormMode,
@@ -349,21 +350,25 @@ export function StudyForm({
       <TimezoneNote subject='킥오프 일자, 모집 마감일, 진행 시작일 · 종료일은' />
       {value.kind === 'STUDY' && (
         <div className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker
-            id='kickoffAt'
-            label='킥오프 일자'
-            max={value.startAt || undefined}
-            value={value.kickoffAt}
-            onChange={(v) => set('kickoffAt', v)}
-            error={errors.kickoffAt}
-          />
-          <TimePicker
-            id='kickoffTime'
-            label='킥오프 시각'
-            value={value.kickoffTime}
-            onChange={(v) => set('kickoffTime', v)}
-            error={errors.kickoffTime}
-          />
+          <ZoneValue as='div' when={mode === 'edit' && Boolean(value.kickoffAt)}>
+            <DatePicker
+              id='kickoffAt'
+              label='킥오프 일자'
+              max={value.startAt || undefined}
+              value={value.kickoffAt}
+              onChange={(v) => set('kickoffAt', v)}
+              error={errors.kickoffAt}
+            />
+          </ZoneValue>
+          <ZoneValue as='div' when={mode === 'edit' && Boolean(value.kickoffTime)}>
+            <TimePicker
+              id='kickoffTime'
+              label='킥오프 시각'
+              value={value.kickoffTime}
+              onChange={(v) => set('kickoffTime', v)}
+              error={errors.kickoffTime}
+            />
+          </ZoneValue>
         </div>
       )}
 
@@ -388,38 +393,44 @@ export function StudyForm({
           }
         />
 
-        <DatePicker
-          id='deadline'
-          label='모집 마감일'
-          required
-          value={value.deadline}
-          onChange={(value) => set('deadline', value)}
-          error={errors.deadline}
-          help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
-        />
+        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.deadline)}>
+          <DatePicker
+            id='deadline'
+            label='모집 마감일'
+            required
+            value={value.deadline}
+            onChange={(value) => set('deadline', value)}
+            error={errors.deadline}
+            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
+          />
+        </ZoneValue>
       </div>
 
       <div className='grid gap-3 sm:grid-cols-2'>
-        <DatePicker
-          id='startAt'
-          label='진행 시작일'
-          required={value.kind === 'CLUB'}
-          value={value.startAt}
-          onChange={(value) => set('startAt', value)}
-          error={errors.startAt}
-        />
+        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.startAt)}>
+          <DatePicker
+            id='startAt'
+            label='진행 시작일'
+            required={value.kind === 'CLUB'}
+            value={value.startAt}
+            onChange={(value) => set('startAt', value)}
+            error={errors.startAt}
+          />
+        </ZoneValue>
 
-        <DatePicker
-          id='endAt'
-          label='진행 종료일'
-          min={endAtMin(value)}
-          value={value.endAt}
-          onChange={(value) => set('endAt', value)}
-          disabled={endAtLocked}
-          error={errors.endAt}
-          helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}
-          help='이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
-        />
+        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.endAt)}>
+          <DatePicker
+            id='endAt'
+            label='진행 종료일'
+            min={endAtMin(value)}
+            value={value.endAt}
+            onChange={(value) => set('endAt', value)}
+            disabled={endAtLocked}
+            error={errors.endAt}
+            helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}
+            help='이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+          />
+        </ZoneValue>
       </div>
 
       <Textarea

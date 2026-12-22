@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge, Button, Modal, Tabs } from '@studyclub/ui';
 import { formattedTimeLabel } from '@studyclub/utils';
@@ -10,6 +10,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 
 import { CopyStudyButton } from './CopyStudyButton';
+import { ZoneValue } from '@/components/ZoneValue';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
 import { useApplicationForm } from '@/features/application-form/queries';
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
@@ -245,7 +246,11 @@ export function StudyConsole({
                 <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
                   {open ? '모집중' : '모집 마감'}
                 </Badge>
-                {deadline && <span className='tnum type-label-sm text-fg-muted'>~{deadline}</span>}
+                {deadline && (
+                  <span className='tnum type-label-sm text-fg-muted'>
+                    <ZoneValue>~{deadline}</ZoneValue>
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -329,7 +334,7 @@ export function StudyConsole({
           label='진행 일정'
           value={detail.schedule || '미정 · 신청자 조율'}
           small
-          sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
+          sub={detail.endDate ? <ZoneValue>{`${detail.endDate}까지`}</ZoneValue> : '종료일 없음'}
         />
         <Stat
           label='참여 크루'
@@ -454,7 +459,7 @@ function Stat({
   value: string;
   tone?: 'warn';
   small?: boolean;
-  sub?: string;
+  sub?: ReactNode;
 }) {
   return (
     <div className='card px-4 py-3'>

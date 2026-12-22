@@ -2,6 +2,7 @@
 
 import { TableCard } from '@studyclub/ui';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { AccountRoleCell } from '@/features/users/components/AccountRoleCell';
 import { DiscordCell } from '@/features/users/components/DiscordCell';
 import { EmailCell } from '@/features/users/components/EmailCell';
@@ -108,7 +109,9 @@ export function UsersTable({
               <td className='whitespace-nowrap type-label-sm text-fg-secondary'>
                 <NavigatorCell studies={a.navigatorOf} />
               </td>
-              <td className='tnum whitespace-nowrap type-label-sm text-fg-muted'>{zonedDate(a.joinedAt, tz) ?? '-'}</td>
+              <td className='tnum whitespace-nowrap type-label-sm text-fg-muted'>
+                <ZoneValue when={Boolean(a.joinedAt)}>{zonedDate(a.joinedAt, tz) ?? '-'}</ZoneValue>
+              </td>
             </tr>
           ))}
           {rows.length === 0 && (

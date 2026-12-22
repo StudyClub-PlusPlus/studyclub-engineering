@@ -121,3 +121,6 @@ export type { TableCardProps } from './TableCard';
 
 export { SearchCombobox } from './SearchCombobox';
 export type { SearchComboboxOption, SearchComboboxProps } from './SearchCombobox';
+
+export { Flash } from './Flash';
+export type { FlashProps } from './Flash';

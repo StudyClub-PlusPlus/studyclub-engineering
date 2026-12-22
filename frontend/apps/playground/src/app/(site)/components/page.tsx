@@ -45,10 +45,25 @@ import {
   DayAttendanceBoard,
   TableCard,
   SearchCombobox,
+  Flash,
 } from '@studyclub/ui';
 import type { DayAttendanceBook, DayBoardMember, HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
 import { BookOpen, CalendarClock, CalendarDays, Globe, LayoutDashboard, Rocket, Search, Users } from 'lucide-react';
+
+function FlashDemo() {
+  const [count, setCount] = useState(0);
+  return (
+    <div className='flex items-center gap-3'>
+      <Flash flashKey={count || null} className='tnum type-body-sm'>
+        2026-12-05 19:00 KST
+      </Flash>
+      <Button size='sm' variant='secondary' onClick={() => setCount((n) => n + 1)}>
+        다시 빛내기
+      </Button>
+    </div>
+  );
+}
 
 const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'tertiary', 'danger', 'destructive'];
 const SIZES: ButtonSize[] = ['sm', 'md', 'lg'];
@@ -985,6 +1000,10 @@ export default function ComponentsCatalog() {
           note='서버에서 찾아 고르는 칸(복제할 스터디). 치다 멈추면 찾아 목록 창을 띄우고, ↑↓ · Enter · 클릭으로 고른다. 「리액트」를 쳐 본다.'
         >
           <SearchComboboxDemo />
+        </Case>
+
+        <Case title='Flash' note='기준이 바뀌어 다시 적힌 값을 한 번 반짝인다. 백오피스 표시 시간대 변경.'>
+          <FlashDemo />
         </Case>
 
         {/* new-component: pnpm --filter @studyclub/ui new-component 이 새 부품 칸을 이 줄 위에 넣는다 */}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { formattedTimeLabel } from '@studyclub/utils';
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { LOAD_FAILED, SkeletonBar, queryState } from '@/features/dashboard/components/DashboardSection';
 import { deadlineLabel, formatCount, type DeadlineTone } from '@/features/dashboard/format';
 import { BOARD_PREVIEW } from '@/features/dashboard/queries';
@@ -149,7 +150,7 @@ function DeadlineCell({ item, asOf, timeZone }: { item: ApiStudyBoardItem; asOf:
       title={item.recruitDeadlineFormatted ? formattedTimeLabel(item.recruitDeadlineFormatted) : undefined}
       className={`tnum shrink-0 whitespace-nowrap text-right type-label-lg ${DEADLINE_TONE[tone]}`}
     >
-      {text}
+      <ZoneValue>{text}</ZoneValue>
     </span>
   );
 }
