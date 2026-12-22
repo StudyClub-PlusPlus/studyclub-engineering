@@ -39,6 +39,7 @@
 |--------|------|------|------|------|
 | GET | /api/studies | 스터디 목록 (DRAFT 제외) | X | 구현완료 |
 | GET | /api/studies/{studyId} | 스터디 상세 조회 — DRAFT 는 캡틴·그 스터디 네비게이터에게만, 그 밖엔 404 | 선택 | 구현완료 |
+| POST | /api/studies/{studyId}/views | 공고 조회 기록 | 선택 | 스펙작성중 |
 | PATCH | /api/studies/{studyId} | 스터디 수정 (네비게이터가 맡은 스터디를). 종료일(`endAt`)은 받지 않는다 | O (캡틴·네비게이터) | 구현완료. 부르는 사이트 화면은 아직 없다 |
 
 **백오피스 — `/api/admin/studies` (`AdminStudyController`, 캡틴만)**
@@ -437,6 +438,29 @@ private StudyDetailResponse toDetail(Study study) {
 |------|-----------|------|
 | 404 | NOT_FOUND | studyId 에 해당하는 스터디 없음 |
 | 404 | NOT_FOUND | 공개 전(`STATUS = DRAFT`)인데 호출자가 캡틴도 그 스터디 네비게이터도 아님 (비로그인 포함). 403 이 아니다 |
+
+### 담당 캡틴 · 조회 수 · 진행 시간대 (스펙작성중)
+
+[상세 PRD](../../01-planning/stories/crew-view-study-detail/PRD.md) 의 초안이다. 백엔드에 없다. BE·FE 리뷰 뒤 확정한다.
+
+| 필드 | 타입 | NULL | 설명 | 소스 |
+|------|------|------|------|------|
+| ownerCaptain | Object | Y | 담당 캡틴. 없으면 null | STUDY.OWNER_CAPTAIN_ID |
+| ownerCaptain.nickname | String | N | 닉네임. 계정 ID · 실명 · 이메일은 싣지 않는다 | ACCOUNT.NICKNAME |
+| ownerCaptain.profileImgUrl | String | Y | 프로필 사진 | ACCOUNT.PROFILE_IMG_URL |
+| viewCount | Long | N | 공고 조회 수. 누구에게나 준다 | 저장 위치 미확정 (`STUDY.VIEW_COUNT` 또는 조회 기록 테이블) |
+
+`recruitmentTimeZoneLabel` 은 `한국 미국 동시 진행` · `한국 단독 진행` · `미국 단독 진행` · `미정` 으로 바꾼다. 한국·미국 밖의 지역은 지금처럼 이름을 잇는다. 이 값을 쓰는 백오피스 화면도 함께 확인한다.
+
+#### POST /api/studies/{studyId}/views
+
+- **인증**: 선택
+- **요청 본문**: 없음
+- **응답**: 204
+- **동작**: 상세 화면이 열리면 브라우저가 한 번 부른다. 상세 GET 에서 세지 않는다. 서버 렌더와 검색 로봇의 GET 이 섞이기 때문이다
+- **오류**: 404 NOT_FOUND (없거나 공개 전인 스터디)
+- [NEEDS CLARIFICATION] 집계 방식. 권장: 사람당 하루 1회(Asia/Seoul 날짜), 등록자·캡틴 제외
+- [NEEDS CLARIFICATION] 비로그인 방문자를 가르는 키와 보관 기간
 
 ### 프론트엔드 사용처
 

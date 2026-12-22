@@ -9,14 +9,33 @@ const HEADER_CLASS: Record<number, string> = {
   6: 'type-label-sm',
 };
 
+const LINK_CLASS = 'text-brand underline underline-offset-2 [overflow-wrap:anywhere]';
+
+/** 문장 끝 부호와 짝 없는 닫는 괄호는 주소에서 뺀다. */
+function trimUrl(url: string): string {
+  let out = url.replace(/[.,!?;:\]]+$/, '');
+  while (out.endsWith(')') && out.split('(').length < out.split(')').length) {
+    out = out.slice(0, -1).replace(/[.,!?;:\]]+$/, '');
+  }
+  return out;
+}
+
+function link(href: string, label: string, key: string) {
+  return (
+    <a key={key} href={href} target='_blank' rel='noreferrer noopener' className={LINK_CLASS}>
+      {label}
+    </a>
+  );
+}
+
 /**
  * 인라인 마크다운을 치환한다.
- * 지원: 이미지 · 링크 · 인라인 코드 · 굵게 · 취소선 · 기울임.
+ * 지원: 이미지 · 링크 · 주소만 적은 URL · 인라인 코드 · 굵게 · 취소선 · 기울임.
  */
 function formatInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const regex =
-    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_/g;
+    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_|(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&()+,;=%]+)/g;
   let last = 0;
   let i = 0;
   let m: RegExpExecArray | null;
@@ -29,11 +48,7 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
       const href = m[4].trim();
       const isSafe = /^https?:\/\//i.test(href) || href.startsWith('/');
       if (isSafe) {
-        nodes.push(
-          <a key={key} href={href} target='_blank' rel='noreferrer noopener' className='text-brand underline underline-offset-2'>
-            {m[3]}
-          </a>,
-        );
+        nodes.push(link(href, m[3], key));
       } else {
         nodes.push(<span key={key}>{m[3]}</span>);
       }
@@ -47,6 +62,9 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(<strong key={key}>{m[6] ?? m[7]}</strong>);
     } else if (m[8] !== undefined) {
       nodes.push(<del key={key}>{m[8]}</del>);
+    } else if (m[11] !== undefined) {
+      const url = trimUrl(m[11]);
+      nodes.push(link(url, url, key), m[11].slice(url.length));
     } else {
       nodes.push(<em key={key}>{m[9] ?? m[10]}</em>);
     }

@@ -56,6 +56,11 @@ export const Link: Story = {
   ),
 };
 
+export const BareUrl: Story = {
+  name: '링크 — 주소만 적음',
+  render: () => <MarkdownLite text='읽을 논문 목록: https://arxiv.org/list/cs.LG/recent 에서 확인하세요.' />,
+};
+
 export const Full: Story = {
   name: '전체 — 신청 폼 설명 예시',
   render: () => (

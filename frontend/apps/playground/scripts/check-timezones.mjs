@@ -9,11 +9,16 @@ const temp = await mkdtemp(path.join(tmpdir(), 'study-timezones-'));
 try {
   const output = path.join(temp, 'check.cjs');
   await build({
-    entryPoints: [path.join(root, 'src/proto/core/lib/schedule-timezone.test.ts')],
+    stdin: {
+      contents: "import './schedule-timezone.test'; import './progress-zone.test'; import './markdown-link.test';",
+      resolveDir: path.join(root, 'src/proto/core/lib'),
+    },
+    tsconfig: path.join(root, 'tsconfig.json'),
     outfile: output,
     bundle: true,
     format: 'cjs',
     platform: 'node',
+    jsx: 'automatic',
     logLevel: 'silent',
   });
   execFileSync(process.execPath, [output], { stdio: 'inherit' });
