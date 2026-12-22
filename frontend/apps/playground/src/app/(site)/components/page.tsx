@@ -45,6 +45,7 @@ import {
   DayAttendanceBoard,
   TableCard,
   SearchCombobox,
+  MarkdownEditor,
 } from '@studyclub/ui';
 import type { DayAttendanceBook, DayBoardMember, HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
@@ -987,6 +988,10 @@ export default function ComponentsCatalog() {
           <SearchComboboxDemo />
         </Case>
 
+        <Case title='MarkdownEditor' note='마크다운 글을 쓰고 「미리보기」로 결과를 본다(스터디 상세 설명).'>
+          <MarkdownEditorDemo />
+        </Case>
+
         {/* new-component: pnpm --filter @studyclub/ui new-component 이 새 부품 칸을 이 줄 위에 넣는다 */}
       </div>
     </div>
@@ -1005,6 +1010,15 @@ const SEARCH_DEMO = ['리액트', '리액트 기초', '실전 리액트 프로�
   value: String(40 - i),
   label: `${title} · #${40 - i}`,
 }));
+
+function MarkdownEditorDemo() {
+  const [value, setValue] = useState('## 목표\n- 매주 **한 편** 읽기');
+  return (
+    <div className='max-w-xl'>
+      <MarkdownEditor label='상세 설명' value={value} onChange={setValue} />
+    </div>
+  );
+}
 
 function SearchComboboxDemo() {
   const [keyword, setKeyword] = useState('');

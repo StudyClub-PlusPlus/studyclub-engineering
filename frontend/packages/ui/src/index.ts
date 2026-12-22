@@ -121,3 +121,6 @@ export type { TableCardProps } from './TableCard';
 
 export { SearchCombobox } from './SearchCombobox';
 export type { SearchComboboxOption, SearchComboboxProps } from './SearchCombobox';
+
+export { MarkdownEditor } from './MarkdownEditor';
+export type { MarkdownEditorProps } from './MarkdownEditor';
