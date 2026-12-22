@@ -471,7 +471,17 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **프론트엔드 사용처**: `back-office-front` `features/studies/queries.ts` 의 `useStudyDetail`
 
+### 작성자 · 작성일시 (스펙작성중, 2026-12-22)
+
+Story PRD: [study-edit](../../01-planning/stories/study-edit/PRD.md) 5. 백오피스 상세 응답에만 더한다. 공개 상세(`GET /api/studies/{studyId}`)에는 싣지 않는다.
+
+| 필드 | 타입 | Nullable | 설명 | 출처 |
+|---|---|---|---|---|
+| authorNickname | String | Y | 작성자 닉네임. `CREATED_BY` 가 null(옛 데이터 · 탈퇴)이면 null. 목록의 `authorNickname` 과 같은 값 | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
+| createdAt | String (UTC ISO 8601) | N | 이 기수를 등록한 일시 | STUDY.CREATED_AT |
+
 ---
+
 
 ## 스터디 등록
 
@@ -642,6 +652,14 @@ Location: /api/admin/studies/{id}
 | 404 | NOT_FOUND | studyId 없음 |
 | 409 | STUDY_ALREADY_STARTED | 시작일 경과(진행 중) 또는 종료일 경과·`ENDED` (저장된 `STATUS` 가 `OPEN` 이어도) |
 | 409 | CONFLICT | `DRAFT`·`CLOSED` 상태에서 unpublish |
+
+### 공개 전 정원 경고 (스펙작성중, 2026-12-22)
+
+Story PRD: [captain-publish-study](../../01-planning/stories/captain-publish-study/PRD.md) 4-1. `publish` 의 선행 조건과 결과는 바뀌지 않는다. 백오피스 상세와 목록 응답에 판정 필드를 더한다.
+
+| 필드 | 타입 | Nullable | 설명 | 출처 |
+|---|---|---|---|---|
+| willCloseOnPublish | Boolean | N | 지금 공개하면 정원이 차 있어 바로 모집 마감되는가. `STATUS=DRAFT` 이고 정원이 있고 인원이 정원 이상일 때 true. 인원은 `recruitStatus` 판정과 같은 재료(이어받은 인원 포함) | 최신 회차 `RECRUITMENT_CAPACITY` · 참여 인원 |
 
 ### 신규 ErrorCode
 

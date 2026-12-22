@@ -194,7 +194,11 @@ export function studyAuthor(study: Study): { id: string; name: string; email: st
  * TODO(api): GET /api/admin/users?role=CAPTAIN&limit=100
  */
 export function captainOptions(): { id: string; name: string }[] {
-  return CAPTAINS.map(({ id, name }) => ({ id, name }));
+  // 닉네임이 아직 없는(온보딩 전) 캡틴의 상태를 보이는 예시 한 명
+  return [
+    ...CAPTAINS.map(({ id, name }) => ({ id, name })),
+    { id: 'no-nickname', name: '닉네임 없음 · k***@studyclub.life' },
+  ];
 }
 
 /**

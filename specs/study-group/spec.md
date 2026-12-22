@@ -104,7 +104,8 @@
 | participantCount | Int | N | `ACTIVE` · `COMPLETED` 행 수 — 끝난 스터디는 완료자 수. 신청한 담당 캡틴도 크루와 같이 센다 | 계산 |
 | recruitmentCapacity | Int | Y | 정원. null 이면 제한 없음 | 최신 STUDY_RECRUITMENT.RECRUITMENT_CAPACITY |
 | ownerCaptain | Object | Y | 담당 캡틴 — 신청자 탭 맨 위 「담당 캡틴」 칸. 명부에 있는지와 상관없다. 없으면 null — 화면은 「없음 · 캡틴 누구나」 | STUDY.OWNER_CAPTAIN_ID |
-| ownerCaptain.accountId · nickname | Long · String | N | 계정 ID · 닉네임 | ACCOUNT.ID · ACCOUNT.NICKNAME |
+| ownerCaptain.accountId | Long | N | 계정 ID | ACCOUNT.ID |
+| ownerCaptain.nickname | String | Y | 닉네임 전체(가리지 않는다). **변경 예정(스펙작성중, 2026-12-22)**: 온보딩 전이면 null. 지금 구현은 임시값 `account_…` 을 그대로 준다 | ACCOUNT.NICKNAME |
 | groups[] | Array | N | 그 스터디의 분반. 만든 순서(`ID` 오름차순). 킥오프 반(`GROUP_TYPE = KICKOFF`)은 넣지 않는다 — 크루를 배정하는 반이 아니다 | STUDY_GROUP |
 | groups[].isDefault | Boolean | N | 기본 반(그 스터디에서 처음 만든 일반 반)이면 true — 「기본」 칩. 「반 삭제」의 `DEFAULT_GROUP_NOT_DELETABLE` 과 같은 판정 | 계산 |
 | groups[].daysOfWeek | String[] | N | 스터디 요일 `mon` ~ `sun`, 월 → 일 순서. 정하지 않았으면 `[]` — 반 편성안이 시각이 정해진 기존 반을 후보로 넣는다 (2026-12-02) | STUDY_GROUP.DAYS_OF_WEEK |
@@ -267,7 +268,7 @@
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | studyId | Long | N | | STUDY.ID |
-| ownerCaptain.accountId · nickname | Long · String | N | 바뀐 뒤 담당 캡틴 | STUDY.OWNER_CAPTAIN_ID → ACCOUNT |
+| ownerCaptain.accountId · nickname | Long · String | accountId N · nickname Y | 바뀐 뒤 담당 캡틴. nickname 의 null 규칙은 참여 명단의 `ownerCaptain.nickname` 과 같다 | STUDY.OWNER_CAPTAIN_ID → ACCOUNT |
 
 화면은 이 값으로 칸을 다시 그리고, 명단의 「캡틴」 칩(`participants[].captain`)은 참여 명단을 다시 받아 맞춘다.
 

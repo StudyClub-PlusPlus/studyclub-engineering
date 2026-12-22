@@ -20,6 +20,46 @@
       "click": [
         "스터디 삭제"
       ]
+    },
+    {
+      "story": "study-edit",
+      "name": "info-author-discord",
+      "title": "정보 탭: 작성자 · 작성일시 · 디스코드 채널(미연결)",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop"
+    },
+    {
+      "story": "study-edit",
+      "name": "discord-help",
+      "title": "디스코드 채널 「?」",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "디스코드 채널 설명"
+      ]
+    },
+    {
+      "story": "study-edit",
+      "name": "discord-create",
+      "title": "채널 만들기 창",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "채널 만들기"
+      ]
+    },
+    {
+      "story": "study-edit",
+      "name": "discord-blocked-url",
+      "title": "채널 주소가 있으면 잠김",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "fill": {
+        "디스코드 채널 주소": "https://discord.gg/example"
+      },
+      "clickAfter": [
+        "저장"
+      ]
     }
   ]
 }
