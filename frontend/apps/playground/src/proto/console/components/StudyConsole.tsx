@@ -23,7 +23,7 @@ import { tx } from '@console/lib/l10n';
 import { useStudiesListHref } from '@console/lib/list-return';
 import { type ScheduleRule } from '@console/lib/schedule';
 import { seedClasses } from '@console/lib/seed-classes';
-import { studyAuthor } from '@console/lib/users';
+import { studyOwnerCaptain } from '@console/lib/users';
 import { RetroBoard } from '@core/components/MeetingRetro';
 import { NotificationReadReceipt } from '@core/components/NotificationsProvider';
 import { ScheduleManager } from '@core/components/ScheduleManager';
@@ -143,7 +143,7 @@ export function StudyConsole({
   // TODO(api): STUDY_PARTICIPANT 에 담당 표시가 필요하다. 지금은 화면 상태로만 둔다.
   const [navigators, setNavigators] = useState<string[]>([]);
   // 담당 캡틴 — 스터디당 한 명. 처음 값은 만든 캡틴이다. 명부와 따로 선다 (STUDY.OWNER_CAPTAIN_ID)
-  const [ownerCaptainId, setOwnerCaptainId] = useState<string>(() => studyAuthor(study).id);
+  const [ownerCaptainId, setOwnerCaptainId] = useState<string>(() => studyOwnerCaptain(study).id);
   // 참여 중단한 크루 — 출석부에서 고른다. 하차 · 제명을 가르지 않고, 되돌리지 않는다 (사용자 사이트와 같다).
   // TODO(api): STUDY_PARTICIPANT.STATUS = WITHDRAWN · LEFT_AT
   const [left, setLeft] = useState<Record<string, { at: string }>>({});
