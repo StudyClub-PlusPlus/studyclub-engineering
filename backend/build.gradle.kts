@@ -7,6 +7,12 @@ plugins {
     id("com.diffplug.spotless") version "7.0.2"
 }
 
+// 루트에도 저장소를 둔다 — Spotless 는 루트(spotlessInternalRegisterDependencies)에서도 포맷터를 찾고,
+// 저장소가 subprojects 에만 있으면 CI 에서 「You need to add a repository containing … google-java-format」으로 멈췄다
+repositories {
+    mavenCentral()
+}
+
 subprojects {
     apply(plugin = "java")
     apply(plugin = "com.diffplug.spotless")
