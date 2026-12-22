@@ -265,3 +265,8 @@ it('편집 중에 질문을 추가하면 새 질문이 열리고 아래쪽으로
   expect(screen.getByRole('textbox', { name: '질문 제목' })).toHaveAttribute('placeholder', '질문 2');
   expect(scroll).toHaveBeenCalledWith({ block: 'end', behavior: 'smooth' });
 });
+
+it('클럽 기수는 진행 일정 글이 있어도 참여 확인 문항이 없다', () => {
+  renderEditor({ club: true, schedule: '매일 아침' });
+  expect(screen.queryByRole('checkbox', { name: /참여 가능합니다/ })).toBeNull();
+});

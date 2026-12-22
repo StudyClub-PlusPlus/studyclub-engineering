@@ -68,7 +68,7 @@ export function ApplicationFormEditor({
   onDirtyChange?: (dirty: boolean) => void;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
   club?: boolean;
-  /** 진행 일정 글. 있으면 지원자 폼에 참여 확인 문항이 저절로 붙는다 */
+  /** 진행 일정 글. 클럽이 아닌 기수에 있으면 지원자 폼에 참여 확인 문항이 저절로 붙는다 (POL-0012) */
   schedule?: string | null;
   onSave: (values: ApplicationFormValues) => Promise<void>;
 }) {
@@ -191,7 +191,7 @@ export function ApplicationFormEditor({
         <section className={formCardClass()}>
           <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
         </section>
-        {schedule?.trim() && (
+        {!club && schedule?.trim() && (
           <section className={formCardClass()} aria-label='진행 일정 참여 확인'>
             <Checkbox label={`${schedule} 참여 가능합니다`} disabled />
             <p className='mt-2 type-label-sm text-fg-muted'>자동 추가</p>
