@@ -1,5 +1,6 @@
 package com.studyclub.api.study;
 
+import com.studyclub.api.studygroup.OwnerCaptainResponse;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.common.time.TimeZoneFormatService;
@@ -17,11 +18,13 @@ import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -193,19 +196,18 @@ public class BackofficeStudyListService {
                         .stream()
                         .collect(Collectors.toMap(StudyProgram::getId, p -> p));
 
-        // 작성자 닉네임 — 한 번에 받는다(행마다 부르면 N+1)
-        List<Long> authorIds =
+        // 작성자 · 담당 캡틴 — 한 번에 받는다(행마다 부르면 N+1)
+        List<Long> accountIds =
                 studies.stream()
-                        .map(Study::getCreatedBy)
+                        .flatMap(s -> Stream.of(s.getCreatedBy(), s.getOwnerCaptainId()))
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList();
-        Map<Long, String> authorNicknames =
-                authorIds.isEmpty()
+        Map<Long, Account> accounts =
+                accountIds.isEmpty()
                         ? Map.of()
-                        : accountRepository.findAllById(authorIds).stream()
-                                .filter(a -> a.getNickname() != null)
-                                .collect(Collectors.toMap(Account::getId, Account::getNickname));
+                        : accountRepository.findAllById(accountIds).stream()
+                                .collect(Collectors.toMap(Account::getId, a -> a));
 
         return studies.stream()
                 .map(
@@ -256,9 +258,29 @@ public class BackofficeStudyListService {
                                     hasQuestions(study.getApplicationForm()),
                                     study.getCreatedBy() == null
                                             ? null
-                                            : authorNicknames.get(study.getCreatedBy()));
+                                            : Optional.ofNullable(
+                                                            accounts.get(study.getCreatedBy()))
+                                                    .map(Account::getNickname)
+                                                    .orElse(null),
+                                    ownerCaptain(study, accounts),
+                                    cohortMonth(study, program));
                         })
                 .toList();
+    }
+
+    private static OwnerCaptainResponse.OwnerCaptain ownerCaptain(
+            Study study, Map<Long, Account> accounts) {
+        if (study.getOwnerCaptainId() == null) return null;
+        Account captain = accounts.get(study.getOwnerCaptainId());
+        return captain == null
+                ? null
+                : new OwnerCaptainResponse.OwnerCaptain(captain.getId(), captain.getNickname());
+    }
+
+    private static String cohortMonth(Study study, StudyProgram program) {
+        if (program.getStudyKind() != StudyKind.CLUB) return null;
+        YearMonth month = study.clubCohortMonth();
+        return month == null ? null : month.toString();
     }
 
     private boolean hasQuestions(String applicationForm) {

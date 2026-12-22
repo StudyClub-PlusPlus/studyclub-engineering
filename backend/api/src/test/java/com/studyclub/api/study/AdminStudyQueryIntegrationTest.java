@@ -319,6 +319,9 @@ class AdminStudyQueryIntegrationTest {
                     Timestamp.from(AS_OF));
             jdbc.update("UPDATE STUDY SET CREATED_BY=? WHERE ID=?", 990_000 + i, i);
         }
+        // 담당 캡틴 정렬은 작성자와 반대 순서로 — 두 정렬이 같은 칼럼을 보면 드러난다
+        jdbc.update("UPDATE STUDY SET OWNER_CAPTAIN_ID=990003 WHERE ID=1");
+        jdbc.update("UPDATE STUDY SET OWNER_CAPTAIN_ID=990001 WHERE ID=3");
         recruitment(1, 1, AS_OF.plusSeconds(200), null);
         recruitment(2, 2, null, null);
         recruitment(3, 3, AS_OF.plusSeconds(100), null);
@@ -352,6 +355,8 @@ class AdminStudyQueryIntegrationTest {
                         Map.entry(BackofficeStudySort.VISIBILITY_DESC, List.of(1L, 3L, 2L)),
                         Map.entry(BackofficeStudySort.AUTHOR_ASC, List.of(3L, 1L, 2L)),
                         Map.entry(BackofficeStudySort.AUTHOR_DESC, List.of(1L, 3L, 2L)),
+                        Map.entry(BackofficeStudySort.OWNER_CAPTAIN_ASC, List.of(1L, 3L, 2L)),
+                        Map.entry(BackofficeStudySort.OWNER_CAPTAIN_DESC, List.of(3L, 1L, 2L)),
                         Map.entry(BackofficeStudySort.RECRUITMENT_FIRST, List.of(1L, 3L, 2L)),
                         Map.entry(BackofficeStudySort.RECRUIT_DESC, List.of(2L, 3L, 1L)));
         expected.forEach(

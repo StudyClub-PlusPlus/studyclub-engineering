@@ -46,6 +46,8 @@ export function mapToStudy(api: ApiStudy): Study {
     applicantCount: api.currentApplicants,
     hasApplicationForm: api.hasApplicationForm,
     authorNickname: api.authorNickname ?? undefined,
+    ownerCaptain: api.ownerCaptain ?? undefined,
+    cohortMonth: api.cohortMonth ?? undefined,
     seats:
       api.recruitmentCapacity === null ? undefined : { total: api.recruitmentCapacity, taken: api.currentApplicants },
     recruitment: {

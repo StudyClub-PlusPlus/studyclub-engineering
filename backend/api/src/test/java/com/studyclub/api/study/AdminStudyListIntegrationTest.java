@@ -129,12 +129,61 @@ class AdminStudyListIntegrationTest {
                 .containsKeys("recruitDeadlineFormatted", "startAtFormatted")
                 .doesNotContainKey("timezone")
                 .doesNotContainKey("leaderNickname");
+        // 담당 캡틴이 지정되지 않은 스터디 — 화면은 「—」
+        assertThat(study).containsEntry("ownerCaptain", null).containsEntry("cohortMonth", null);
         assertThat(response.getBody()).containsEntry("displayTimeZone", "Asia/Seoul");
 
         Map<String, Object> draft = itemById(response.getBody(), DRAFT_STUDY_ID);
         // 작성자가 기록되지 않은 스터디 — 화면은 「—」
         assertThat(draft).containsEntry("authorNickname", null);
         assertThat(draft).containsEntry("hasApplicationForm", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 담당 캡틴은 작성자와 따로, 지금 지정된 계정으로 준다")
+    void ownerCaptainIsSeparateFromAuthor() {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET CREATED_BY = ?, OWNER_CAPTAIN_ID = ? WHERE ID = ?",
+                ADMIN_ID,
+                MEMBER_ID,
+                STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(itemById(response.getBody(), STUDY_ID))
+                .containsEntry("authorNickname", "studylist_" + ADMIN_ID)
+                .containsEntry(
+                        "ownerCaptain",
+                        Map.of(
+                                "accountId",
+                                MEMBER_ID.intValue(),
+                                "nickname",
+                                "studylist_" + MEMBER_ID));
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 기수의 달은 표시 시간대와 무관하게 yyyy-MM 으로 준다")
+    void clubCohortMonthIgnoresDisplayTimeZone() {
+        // 1월 기수는 KST 1월 1일 0시에 시작한다 — LA 로 바꾸면 전년 12월이다
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ?, COHORT_MONTH = NULL WHERE ID = ?",
+                Timestamp.from(Instant.parse("2026-12-31T15:00:00Z")),
+                CLUB_STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies?displayTimeZone=America/Los_Angeles",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(itemById(response.getBody(), CLUB_STUDY_ID))
+                .containsEntry("cohortMonth", "2027-01");
     }
 
     @Test
