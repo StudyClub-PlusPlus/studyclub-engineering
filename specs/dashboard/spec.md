@@ -597,6 +597,7 @@ KST·ET·PT는 차트 그룹 코드다. 실제 날짜 계산에는 IANA 시간�
 | category | Enum | `StudyCategory` 코드. 생략 시 전체 |
 | studyKind | Enum | `STUDY / CLUB`. 생략 시 전체 |
 | status | Enum | `DRAFT / OPEN / ONGOING / ENDED / CLOSED` 중 하나. 저장값이 아니라 날짜까지 읽은 지금 상태(`Study.statusAsOf(asOf)`)로 거른다. 생략 시 전체 |
+| statuses | Enum 목록 | 쉼표로 구분한 `status` 값 목록(예 `ENDED,CLOSED`). `status` 와 같은 지금 상태 기준으로 하나라도 맞으면 포함. `status` 와 함께 지정하거나 비우면 400. 생략 시 전체. 등록 창의 복제 원본은 같은 값을 [스터디 검색](../study/spec.md#스터디-검색-백오피스)에 보낸다 |
 | studyId | Long | 특정 `STUDY.ID`. 생략 시 제한 없음 |
 | visibility | Enum | `PUBLIC / PRIVATE`. 생략 시 전체 |
 | recruitStatus | Enum | `RECRUITING / RECRUIT_CLOSED`. 생략 시 모집 조건 없음 |

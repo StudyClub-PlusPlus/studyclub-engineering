@@ -10,6 +10,7 @@ import com.studyclub.domain.participant.ParticipantRole;
 import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
+import com.studyclub.domain.study.StudyKind;
 import com.studyclub.domain.study.StudyProgram;
 import com.studyclub.domain.study.StudyProgramRepository;
 import com.studyclub.domain.study.StudyRecruitment;
@@ -95,6 +96,41 @@ public class BackofficeStudyListService {
                 toSummaries(studies, asOf, displayTimeZone), total, offset, limit, displayTimeZone);
     }
 
+    public AdminStudySearchResponse searchStudies(
+            String keyword,
+            StudyKind studyKind,
+            List<StudyStatus> statuses,
+            int offset,
+            int limit) {
+        if (keyword == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "keyword 값이 비어 있습니다.");
+        }
+        BackofficeStudyListFilter filter =
+                new BackofficeStudyListFilter(
+                        null,
+                        studyKind,
+                        null,
+                        null,
+                        null,
+                        null,
+                        BackofficeStudySort.ID_DESC,
+                        keyword,
+                        null,
+                        null,
+                        statuses);
+        validate(filter, offset, limit);
+        Instant asOf = Instant.now();
+        long total = backofficeStudyDao.count(filter, asOf);
+        if (total == 0) {
+            return new AdminStudySearchResponse(List.of(), 0, offset, limit);
+        }
+        List<AdminStudySearchResponse.Item> items =
+                backofficeStudyDao.getIdAndTitles(filter, asOf, offset, limit).stream()
+                        .map(row -> new AdminStudySearchResponse.Item(row.id(), row.title()))
+                        .toList();
+        return new AdminStudySearchResponse(items, total, offset, limit);
+    }
+
     private void validate(BackofficeStudyListFilter filter, int offset, int limit) {
         if (filter.statuses() != null
                 && (filter.status() != null
@@ -110,13 +146,17 @@ public class BackofficeStudyListService {
         if (filter.keyword() != null && filter.keyword().isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "keyword 값이 비어 있습니다.");
         }
-        if (offset < 0 || limit < 1 || limit > 100) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "offset·limit 이 올바르지 않습니다.");
-        }
+        validatePage(offset, limit);
         if (filter.effectiveSort() == BackofficeStudySort.RECRUITMENT
                 && filter.status() != StudyStatus.OPEN) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "sort=RECRUITMENT 는 status=OPEN 과 함께 요청해야 합니다.");
+        }
+    }
+
+    private static void validatePage(int offset, int limit) {
+        if (offset < 0 || limit < 1 || limit > 100) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "offset·limit 이 올바르지 않습니다.");
         }
     }
 
