@@ -14,6 +14,7 @@ export const applicationFormResponseSchema = z.object({
         z.literal('RADIO'),
         z.literal('CHECKBOX'),
         z.literal('SELECT'),
+        z.literal('TIME'),
       ]),
       required: z.boolean(),
       description: z.union([z.undefined(), z.null(), z.string()]).optional(),

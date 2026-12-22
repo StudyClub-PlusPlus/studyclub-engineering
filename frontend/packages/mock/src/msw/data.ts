@@ -230,7 +230,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
 export type ApiApplicationFormQuestion = {
   id: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT';
+  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT' | 'TIME';
   required: boolean;
   placeholder?: string;
   description?: string;

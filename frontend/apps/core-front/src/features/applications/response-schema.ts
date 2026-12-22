@@ -31,6 +31,7 @@ export const apiStudyApplicationFormSchema = z.object({
         z.literal('RADIO'),
         z.literal('CHECKBOX'),
         z.literal('SELECT'),
+        z.literal('TIME'),
       ]),
       required: z.boolean(),
       // 서버는 해당 없는 칸을 null 로 보낸다(텍스트형 질문의 options · allowOther 등) — 화면은 「없음」(undefined)으로 다룬다

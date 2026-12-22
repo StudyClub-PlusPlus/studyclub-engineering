@@ -29,7 +29,14 @@ public final class StudyApplicationFormRequests {
             @Schema(
                             description = "질문 타입",
                             example = "TEXT",
-                            allowableValues = {"TEXT", "TEXTAREA", "RADIO", "CHECKBOX", "SELECT"})
+                            allowableValues = {
+                                "TEXT",
+                                "TEXTAREA",
+                                "RADIO",
+                                "CHECKBOX",
+                                "SELECT",
+                                "TIME"
+                            })
                     @NotBlank(message = "questions[].type 값을 입력해 주세요.") String type,
             @Schema(description = "필수 응답 여부", example = "true")
                     @NotNull(message = "required는 필수입니다.") Boolean required,

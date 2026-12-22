@@ -5,10 +5,10 @@ import type { ReactNode } from 'react';
 
 import { OTHER_ANSWER_MAX, TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@core/lib/apply-validation';
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Checkbox, Input, Select, Textarea, Button, IconButton } from '@studyclub/ui';
+import { Checkbox, Input, Select, Textarea, TimePicker, Button, IconButton } from '@studyclub/ui';
 import { Pencil, X } from 'lucide-react';
 
-export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select'];
+export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select', 'time'];
 
 export const TYPE_LABEL: Record<ApplicationQuestionType, string> = {
   text: '단답형',
@@ -16,6 +16,7 @@ export const TYPE_LABEL: Record<ApplicationQuestionType, string> = {
   radio: '객관식',
   checkbox: '체크박스',
   select: '드롭다운',
+  time: '시각',
 };
 
 export function needsOptions(type: ApplicationQuestionType) {
@@ -401,6 +402,20 @@ export function QuestionFillView({
           value={ghost ? '' : value}
           onChange={ghost ? undefined : (ev) => onChange?.(ev.target.value)}
           placeholder={ghost ? '장문형 텍스트' : (q.placeholder ?? '내 답변')}
+        />
+      </div>
+    );
+  }
+
+  if (q.type === 'time') {
+    return (
+      <div className='flex flex-col gap-1.5'>
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        <TimePicker
+          aria-label={ghost ? '시각 답 미리보기' : label}
+          disabled={locked}
+          value={ghost ? '' : (value ?? '')}
+          onChange={(next) => onChange?.(next)}
         />
       </div>
     );

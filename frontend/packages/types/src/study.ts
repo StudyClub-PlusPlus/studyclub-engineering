@@ -33,7 +33,7 @@ export type Recruitment = {
   note?: L10n;
 };
 
-export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select';
+export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select' | 'time';
 
 export type ApplicationQuestion = {
   id: string;

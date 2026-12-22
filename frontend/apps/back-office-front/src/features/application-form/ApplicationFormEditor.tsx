@@ -11,7 +11,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import {
   formCardClass,
   FormHeaderCard,
-  MARKDOWN_HINT,
+  MARKDOWN_PLACEHOLDER,
   OptionEditor,
   QuestionFillView,
 } from '@/features/application-form/ApplicationFormUi';
@@ -24,6 +24,7 @@ import {
 } from '@/features/application-form/question';
 import {
   applicationFormSchema,
+  dropDefaultTexts,
   MAX_ROSTER_QUESTIONS,
   type ApplicationFormValues,
 } from '@/features/application-form/schema';
@@ -34,7 +35,7 @@ const DISCORD_QUESTION: ApplicationQuestion = {
   label: '[스터디클럽] 디스코드 서버 별명',
   type: 'text',
   required: true,
-  placeholder: '홍길동/SWE/산호세/시스템디자인',
+  description: '예) 홍길동/SWE/산호세/시스템디자인',
 };
 const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
@@ -53,6 +54,7 @@ export function ApplicationFormEditor({
   saved,
   message,
   club = false,
+  schedule,
   onSave,
   onDirtyChange,
 }: {
@@ -66,6 +68,8 @@ export function ApplicationFormEditor({
   onDirtyChange?: (dirty: boolean) => void;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스를 둔다 — 서버가 클럽 기수 출석부에만 답을 붙인다 (specs/club-cohort) */
   club?: boolean;
+  /** 진행 일정 글. 있으면 지원자 폼에 참여 확인 문항이 저절로 붙는다 */
+  schedule?: string | null;
   onSave: (values: ApplicationFormValues) => Promise<void>;
 }) {
   const {
@@ -86,6 +90,8 @@ export function ApplicationFormEditor({
   const [focusOption, setFocusOption] = useState<{ id: string; index: number } | null>(null);
   const cards = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(initialValues.questions);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [addedCount, setAddedCount] = useState(0);
   const disabled = readOnly || saving;
 
   useEffect(() => {
@@ -96,12 +102,23 @@ export function ApplicationFormEditor({
   useEffect(() => {
     if (!selectedId || saving) return;
     const close = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('button[type="submit"]')) return;
+      // 누르는 순간 카드가 접히면 아래 단추가 올라가 클릭이 빗나간다
+      if (event.target instanceof Element && event.target.closest('button[type="submit"], [data-keep-selection]')) return;
       if (!cards.current[selectedId]?.contains(event.target as Node)) setSelectedId(null);
     };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [selectedId, saving]);
+
+  useEffect(() => {
+    if (addedCount) actionsRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
+  }, [addedCount]);
+
+  function selectHeader() {
+    if (!values.title.trim()) setValue('title', title);
+    if (!values.description) setValue('description', summary);
+    setSelectedId(HEADER_ID);
+  }
 
   function update(index: number, patch: Partial<ApplicationQuestion>) {
     const question = values.questions[index];
@@ -120,7 +137,7 @@ export function ApplicationFormEditor({
     async (data) => {
       if (disabled) return;
       const next = { ...data, questions: reassignIdsOnAnswerShapeChange(savedQuestions.current, data.questions) };
-      await onSave(next);
+      await onSave(dropDefaultTexts(next, { title, description: summary }));
       savedQuestions.current = next.questions;
       reset(next);
     },
@@ -156,7 +173,7 @@ export function ApplicationFormEditor({
           }}
           editable={!disabled}
           selected={!disabled && selectedId === HEADER_ID}
-          onSelect={() => setSelectedId(HEADER_ID)}
+          onSelect={selectHeader}
           title={selectedId === HEADER_ID ? values.title : values.title.trim() || title}
           summary={selectedId === HEADER_ID ? values.description : values.description || summary}
           onTitleChange={(value) => setValue('title', value, { shouldDirty: true })}
@@ -174,6 +191,12 @@ export function ApplicationFormEditor({
         <section className={formCardClass()}>
           <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
         </section>
+        {schedule?.trim() && (
+          <section className={formCardClass()} aria-label='진행 일정 참여 확인'>
+            <Checkbox label={`${schedule} 참여 가능합니다`} disabled />
+            <p className='mt-2 type-label-sm text-fg-muted'>자동 추가</p>
+          </section>
+        )}
         {!readOnly && <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>}
         {fields.map((field, index) => {
           const question = values.questions[index];
@@ -241,10 +264,9 @@ export function ApplicationFormEditor({
                   </div>
                   <Textarea
                     aria-label='질문 설명'
-                    placeholder='설명 (선택)'
+                    placeholder={`설명 (선택) · ${MARKDOWN_PLACEHOLDER}`}
                     maxLength={5000}
                     rows={3}
-                    helper={MARKDOWN_HINT}
                     value={question.description ?? ''}
                     onChange={(event) => update(index, { description: event.target.value })}
                   />
@@ -273,6 +295,12 @@ export function ApplicationFormEditor({
                       onRemove={(optionIndex) =>
                         update(index, { options: question.options?.filter((_, i) => i !== optionIndex) })
                       }
+                      onMove={(from, to) => {
+                        const options = [...(question.options ?? [])];
+                        options.splice(to, 0, ...options.splice(from, 1));
+                        update(index, { options });
+                        setFocusOption(null);
+                      }}
                       onToggleOther={(allowOther) => update(index, { allowOther })}
                     />
                   ) : (
@@ -370,7 +398,7 @@ export function ApplicationFormEditor({
           );
         })}
         {!readOnly && (
-          <div>
+          <div data-keep-selection>
             <Button
               type='button'
               size='sm'
@@ -380,6 +408,7 @@ export function ApplicationFormEditor({
                 const id = crypto.randomUUID();
                 append({ id, label: '', type: 'text', required: true });
                 setSelectedId(id);
+                setAddedCount((count) => count + 1);
               }}
             >
               질문 추가
@@ -387,7 +416,7 @@ export function ApplicationFormEditor({
           </div>
         )}
       </fieldset>
-      <div className='flex items-center gap-3 pt-1'>
+      <div ref={actionsRef} className='flex items-center gap-3 pt-1'>
         {message && (
           <p role='alert' className='type-body-sm text-error-700'>
             {message}

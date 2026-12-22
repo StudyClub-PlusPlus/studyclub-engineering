@@ -5,7 +5,9 @@ public enum ApplicationFormQuestionType {
     TEXTAREA,
     RADIO,
     CHECKBOX,
-    SELECT;
+    SELECT,
+    /** 24시간 {@code HH:mm} 문자열. 시간대를 옮기지 않는다 */
+    TIME;
 
     public boolean usesOptions() {
         return this == RADIO || this == CHECKBOX || this == SELECT;

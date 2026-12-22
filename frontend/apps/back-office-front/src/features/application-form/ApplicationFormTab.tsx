@@ -77,6 +77,7 @@ export function ApplicationFormTab({
       message={message}
       onDirtyChange={onDirtyChange}
       club={study.studyKind === 'CLUB'}
+      schedule={study.schedule}
       onSave={async (values) => {
         const first = query.data.questions.length === 0;
         const saved = await mutation.mutateAsync(values);

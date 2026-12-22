@@ -386,7 +386,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 | --- | --- | --- |
 | `id` | Y | 문자열. `FORM_ANSWER.answers` 키 |
 | `label` | Y | 질문 제목 |
-| `type` | Y | ENUM `TEXT` `TEXTAREA` `RADIO` `CHECKBOX` `SELECT` |
+| `type` | Y | ENUM `TEXT` `TEXTAREA` `RADIO` `CHECKBOX` `SELECT` `TIME` |
 | `required` | Y | `true`면 해당 타입 행의 Empty 불가 |
 | `options` | `RADIO`·`CHECKBOX`·`SELECT`이면 Y | 문자열 배열. 유효값 표 ENUM |
 | `allowOther` | N | `RADIO`·`CHECKBOX`만. `true`면 라벨 `기타`와 자유 입력 |
@@ -395,7 +395,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 
 min/max 필드 없음. 길이·개수 상한은 유효값 표.
 
-타입 → 유효값 표: `TEXT` 단답 · `TEXTAREA` 장문 · `RADIO`/`SELECT` 하나만 고름 · `CHECKBOX` 여러 개 고름
+타입 → 유효값 표: `TEXT` 단답 · `TEXTAREA` 장문 · `RADIO`/`SELECT` 하나만 고름 · `CHECKBOX` 여러 개 고름 · `TIME` 시각(`HH:mm` 24시간, 시간대 변환 없음. 형식이 다르면 `시각을 HH:mm 으로 입력해 주세요.`)
 
 `FORM_ANSWER` 구성:
 

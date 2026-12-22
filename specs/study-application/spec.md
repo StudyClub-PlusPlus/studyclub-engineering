@@ -1,6 +1,7 @@
 # 스터디 신청 API Spec
 
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_APPLICATION](../../docs/erd/STUDY_APPLICATION.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md) · [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [ACCOUNT](../../docs/erd/ACCOUNT.md)
+> 갱신: 2026-12-22 — 추가 질문 타입에 `TIME`(시각, `HH:mm`)을 더한다. 백오피스 신청 폼은 설문 제목·설명을 기본 문구가 채워진 채 편집하고, 기본 문구 그대로면 비워 보낸다
 > 갱신: 2026-12-11 — 신청자가 들어가는 기본 반은 일반 반(`GROUP_TYPE = REGULAR`) 중 처음 만든 반이다. 킥오프 반(V78)에는 넣지 않는다
 > 갱신: 2026-12-01 — 모집이 시작되거나 신청이 들어온 뒤에도 담당 캡틴이 신청 폼을 고친다 (ZAPP #165, ST-023). 신청 행에 신청 당시 질문 사본(`QUESTIONS_SNAPSHOT`)을 함께 저장하고, 작성 중 폼이 바뀌면 질문 버전으로 막는다. 행사 신청과 같은 방식이다 ([event 「신청 질문의 보존」](../event/spec.md#신청-질문의-보존)). 아래 [신청 질문의 보존](#신청-질문의-보존) (→ [share 12-01](../../docs/share/2026-12-01-study-form-edit-after-recruit.md))
 > 갱신: 2026-11-18 — 참여 중단(`WITHDRAWN`)된 사람은 같은 스터디에 다시 신청할 수 없다(`409 STUDY_WITHDRAWN`). 내 신청 여부는 스터디 전체 기준 `applied` 와 `withdrawn` 을 준다
@@ -116,7 +117,7 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 | questions | Array | Y | 빈 배열 허용 — 추가 질문 없음 | 캡틴이 만든 추가 질문. 순서 = 화면 순서 |
 | questions[].id | String | Y | 폼 안에서 UNIQUE. 공백 불가 | `FORM_ANSWER.answers` 키 |
 | questions[].label | String | Y | trim 후 1~200자 | 질문 제목 |
-| questions[].type | String | Y | `TEXT` / `TEXTAREA` / `RADIO` / `CHECKBOX` / `SELECT` | |
+| questions[].type | String | Y | `TEXT` / `TEXTAREA` / `RADIO` / `CHECKBOX` / `SELECT` / `TIME` | `TIME` 답은 `HH:mm` |
 | questions[].required | Boolean | Y | | `true` 면 해당 타입 Empty 불가 |
 | questions[].options | String[] | RADIO·CHECKBOX·SELECT 이면 Y | 1개 이상. 빈 문자열 옵션 불가 | 선택지. 유효값 ENUM |
 | questions[].allowOther | Boolean | N | RADIO·CHECKBOX 만. 그 외 타입에 있으면 400 | `true` 면 라벨 `기타` + 자유 입력 |
@@ -164,9 +165,9 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 |------|------|------|
 | id | String | `APPLICATION_FORM.questions[].id`. `FORM_ANSWER.answers` 의 키와 같다 |
 | label | String | 신청 당시 질문 제목 |
-| type | String | `TEXT` / `TEXTAREA` / `RADIO` / `CHECKBOX` / `SELECT` |
+| type | String | `TEXT` / `TEXTAREA` / `RADIO` / `CHECKBOX` / `SELECT` / `TIME` |
 | required | Boolean | 신청 당시 필수 여부 |
-| options | String[] | 신청 당시 선택지. TEXT·TEXTAREA 는 `[]` |
+| options | String[] | 신청 당시 선택지. TEXT·TEXTAREA·TIME 은 `[]` |
 | allowOther | Boolean | 신청 당시 기타 허용. 폼에 없으면 `false` |
 
 `placeholder` · `description` 은 담지 않는다. 결과 화면이 쓰지 않는다. 컬럼은 NULL 을 허용한다. NULL 인 행은 아래 「사본이 없는 신청」이다.
@@ -199,6 +200,7 @@ trim 후 판정. 화면과 서버가 같은 표. 실패 카피는 화면용. API
 | scheduleAgreed | 일정 있으면 불가 | — | — | `true` | `false` | `empty` / `unexpected` | `일정 참여 가능 여부를 확인해 주세요.` |
 | 추가 질문 TEXT | 필수면 불가 | 1자 | 200자 | — | 빈 칸 | `empty` / `max` | `필수 질문에 답해 주세요.` / `{N}자 이내로 입력해 주세요.` |
 | 추가 질문 TEXTAREA | 필수면 불가 | 1자 | 2000자 | — | 빈 칸 | `empty` / `max` | 동일 |
+| 추가 질문 TIME | 필수면 불가 | — | — | `00:00`~`23:59` (24시간 `HH:mm`) | 빈 칸 | `empty` / `format` | `필수 질문에 답해 주세요.` / `시각을 HH:mm 으로 입력해 주세요.` |
 | 추가 질문 RADIO·SELECT | 필수면 불가 | 1개 | 1개 | 그 질문 `options`. 기타면 자유 입력 | 미선택 | `empty` / `enum` / `other-empty` / `other-max` | `필수 질문에 답해 주세요.` / `선택지를 다시 골라 주세요.` / `기타 내용을 입력해 주세요.` / `100자 이내로 입력해 주세요.` |
 | 추가 질문 CHECKBOX | 필수면 불가 | 1개 | 옵션 수(+기타 1) | `options` + (기타 시) 자유 입력 | 없음 | 동일 | 동일 |
 | 기타 자유 입력 | 기타를 고르면 불가 | 1자 | 100자 | — | 빈 칸 | `other-empty` / `other-max` | `기타 내용을 입력해 주세요.` / `100자 이내로 입력해 주세요.` |
@@ -276,6 +278,8 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | detail | String | Y | 상세 소개 | STUDY.DESCRIPTION |
 | questions | Array | N | 캡틴 추가 질문. 없으면 `[]` | APPLICATION_FORM.questions |
 | questionVersion | String | N | 지금 질문의 지문. 신청 제출에 그대로 보낸다 | 계산: [신청 질문의 보존](#신청-질문의-보존) 「질문 버전」 |
+
+`TIME` 답은 고른 사람이 적은 시각 그대로 저장하고 보여 준다. 시간대를 옮기지 않는다.
 
 `APPLICATION_FORM` 이 null 이면 `title`/`description` 은 기수 제목·한 줄 소개, `questions` 는 `[]`.
 

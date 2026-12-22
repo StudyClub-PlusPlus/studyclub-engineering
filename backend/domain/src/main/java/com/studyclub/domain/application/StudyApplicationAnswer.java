@@ -10,12 +10,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public record StudyApplicationAnswer(
         String discordNickname,
         List<ApplicationDay> availableDays,
         Boolean scheduleAgreed,
         Map<String, Object> answers) {
+
+    private static final Pattern TIME_PATTERN = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
 
     public static StudyApplicationAnswer create(
             String rawDiscordNickname,
@@ -97,7 +100,16 @@ public record StudyApplicationAnswer(
             case TEXTAREA -> normalizeText(question, raw, 2_000, true);
             case RADIO, SELECT -> normalizeSingleChoice(question, raw);
             case CHECKBOX -> normalizeMultipleChoice(question, raw);
+            case TIME -> normalizeTime(question, raw);
         };
+    }
+
+    private static String normalizeTime(ApplicationFormQuestion question, Object raw) {
+        String value = normalizeText(question, raw, Integer.MAX_VALUE, false);
+        if (value != null && !TIME_PATTERN.matcher(value).matches()) {
+            throw invalid(answerField(question), "format");
+        }
+        return value;
     }
 
     private static String normalizeText(

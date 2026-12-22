@@ -31,7 +31,14 @@ public final class StudyApplicationFormResponses {
             @Schema(
                             description = "질문 타입",
                             example = "TEXT",
-                            allowableValues = {"TEXT", "TEXTAREA", "RADIO", "CHECKBOX", "SELECT"})
+                            allowableValues = {
+                                "TEXT",
+                                "TEXTAREA",
+                                "RADIO",
+                                "CHECKBOX",
+                                "SELECT",
+                                "TIME"
+                            })
                     String type,
             @Schema(description = "필수 응답 여부", example = "true") Boolean required,
             @Schema(description = "TEXT/TEXTAREA 전용 자리 표시 문구") String placeholder,

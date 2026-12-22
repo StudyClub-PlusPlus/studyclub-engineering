@@ -383,6 +383,41 @@ class StudyApplicationFormIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 시각 질문을 저장하고 자리 표시 문구는 버린다")
+    void savesTimeQuestion() {
+        Map<String, Object> request =
+                Map.of(
+                        "questions",
+                        List.of(
+                                Map.of(
+                                        "id",
+                                        "wakeUp",
+                                        "label",
+                                        "목표 시각",
+                                        "type",
+                                        "TIME",
+                                        "required",
+                                        true,
+                                        "placeholder",
+                                        "버려진다")));
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, request),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("questions"))
+                .asList()
+                .singleElement()
+                .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsEntry("type", "TIME")
+                .containsEntry("placeholder", null);
+    }
+
+    @Test
     @DisplayName("성공 - 출석부에 표시는 질문 2개까지 켤 수 있다")
     void acceptsTwoRosterQuestions() {
         var response =

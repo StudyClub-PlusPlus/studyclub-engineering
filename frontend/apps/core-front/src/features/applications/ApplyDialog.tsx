@@ -664,6 +664,7 @@ export function ApplyDialog({
                     <QuestionFillView
                       q={q}
                       invalid={invalidKey === q.id}
+                      locale={locale}
                       value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                       values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
                       otherChecked={Boolean(otherSelected[q.id])}
