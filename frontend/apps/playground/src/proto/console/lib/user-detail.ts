@@ -1,7 +1,10 @@
 import { studies } from '@studyclub/mock';
 import type { LifecycleState, MemberRegion, Study } from '@studyclub/types';
-import { lifecycleState } from '@studyclub/utils';
+import { lifecycleState, seoulDate } from '@studyclub/utils';
 
+import { CLUB_MONTHS, CLUB_TODAY } from './club-seed';
+import { daysIn, isoDay, monthOf, nextMonth, type Month } from './clubs';
+import { discordHandle } from './discord';
 import { tx } from './l10n';
 import { assignBlockReason, type AccountRole } from './roles';
 import { consoleUsers, studyAuthor, type ConsoleUser } from './users';
@@ -58,13 +61,12 @@ export type UserDetailRecord = {
   jobTitle: string | null;
   /** `국가/도시` 형식 (예: 한국/서울, 미국/시애틀). 미입력 시 null. */
   regionLabel: string | null;
-  /** 개편 전 가입자가 신청 시 적어 둔 디스코드 별명. 직군·지역이 비었을 때 헤더 보조 줄에 표시한다. */
-  legacyDiscordNickname: string | null;
+  discordNickname: string | null;
   onboardingCompletedAt: string | null;
   superAdmin: boolean;
   timeZone: string | null;
   loginProviders: string[];
-  marketingConsent: { agreed: boolean; date: string } | null;
+  marketingConsent: { agreed: boolean; date: string | null } | null;
   ownedStudies: UserOwnedStudy[];
   participations: UserStudyParticipation[];
   events: UserEventItem[];
@@ -86,13 +88,21 @@ export type UserDetailSummary = {
 };
 
 const GROUPS = ['화요일반', '수요일반', '목요일반', '토요일반', '일요일반'];
-const JOBS = ['백엔드 개발자', '프론트엔드 개발자', '풀스택 개발자', 'AI 엔지니어', '프로덕트 매니저', '데이터 엔지니어'];
+const PM = { code: 'PM', label: '프로덕트 매니저 · 기획' };
+const JOBS = [
+  { code: 'BE', label: '백엔드 엔지니어' },
+  { code: 'FE', label: '프론트엔드 엔지니어' },
+  { code: '기술 작가', label: '기술 작가' },
+  { code: 'MLE', label: 'AI · 머신러닝 엔지니어' },
+  PM,
+  { code: 'DE', label: '데이터 엔지니어' },
+];
 const REAL_NAMES = ['김하늘', '박서윤', '이도현', '정지우', '최민서', '윤서진', '한유진', '강태윤'];
 
-const REGION_LABEL: Record<MemberRegion, string> = {
-  KR: '한국/서울',
-  NA: '미국/시애틀',
-  ETC: '영국/런던',
+const REGIONS: Record<MemberRegion, { country: string; city: string }> = {
+  KR: { country: '한국', city: '서울' },
+  NA: { country: '미국', city: '시애틀' },
+  ETC: { country: '영국', city: '런던' },
 };
 
 const REGION_TIMEZONE: Record<MemberRegion, string> = {
@@ -114,7 +124,17 @@ function studyKindOf(study: Study): 'STUDY' | 'CLUB' {
   return kindOf(study) === 'club' || study.id === 'early-bird' ? 'CLUB' : 'STUDY';
 }
 
+function clubPeriod(month: Month): string {
+  return `${isoDay(month, 1)} ~ ${isoDay(month, daysIn(month))}`;
+}
+
+function clubPeriodOf(study: Study): string {
+  const start = seoulDate(study.startAt ?? study.date);
+  return start ? clubPeriod(monthOf(start)) : '—';
+}
+
 function studyPeriod(study: Study, joinedAt: string, status: UserParticipationStatus, endedAt?: string | null): string {
+  if (studyKindOf(study) === 'CLUB') return clubPeriodOf(study);
   const start = joinedAt.slice(0, 10) || study.date?.slice(0, 10) || '2026-09-01';
   if (status === 'ACTIVE') return `${start} ~`;
   const end = endedAt?.slice(0, 10) || '2026-10-31';
@@ -122,6 +142,7 @@ function studyPeriod(study: Study, joinedAt: string, status: UserParticipationSt
 }
 
 function studyLifecyclePeriod(study: Study): string {
+  if (studyKindOf(study) === 'CLUB') return clubPeriodOf(study);
   const start = study.startAt?.slice(0, 10) ?? study.date?.slice(0, 10) ?? '2026-10-01';
   return study.status === 'closed' ? `${start} ~ 2026-10-31` : `${start} ~`;
 }
@@ -129,28 +150,20 @@ function studyLifecyclePeriod(study: Study): string {
 /** R1 클럽 범위(POL-0012): 얼리버드 기수(제목은 클럽 이름 그대로, 달은 기간으로 구분)와 기존 출석률 산식만 표시한다. */
 function buildClubShowcaseParticipations(): UserStudyParticipation[] {
   const earlyBird = studies.find((s) => s.id === 'early-bird');
-  const fallbackId = studies[0]?.study_id ?? 1;
+  if (!earlyBird) return [];
+  const base = {
+    studyId: earlyBird.study_id,
+    title: tx(earlyBird.title),
+    kind: 'CLUB',
+    groupName: null,
+    role: 'MEMBER',
+  } as const;
+  const current = monthOf(CLUB_TODAY);
   return [
-    {
-      studyId: earlyBird?.study_id ?? fallbackId,
-      title: '얼리버드',
-      kind: 'CLUB',
-      groupName: null,
-      role: 'MEMBER',
-      status: 'ACTIVE',
-      attendanceMain: '88%',
-      period: '2026-12-01 ~',
-    },
-    {
-      studyId: earlyBird?.study_id ?? fallbackId,
-      title: '얼리버드',
-      kind: 'CLUB',
-      groupName: null,
-      role: 'MEMBER',
-      status: 'COMPLETED',
-      attendanceMain: '93%',
-      period: '2026-11-01 ~ 2026-11-30',
-    },
+    // 공개 전인 다음 달에도 이어서 참여하는 회원은 명부에 있다.
+    { ...base, status: 'ACTIVE', attendanceMain: '—', period: clubPeriod(nextMonth(current)) },
+    { ...base, status: 'ACTIVE', attendanceMain: '88%', period: clubPeriod(current) },
+    { ...base, status: 'COMPLETED', attendanceMain: '93%', period: clubPeriod(monthOf(CLUB_MONTHS.at(-2)!)) },
   ];
 }
 
@@ -164,15 +177,27 @@ function participationSortRank(status: UserParticipationStatus): number {
  * 프로토용 유저 상세 조립.
  * TODO(api): GET /api/admin/users/{accountId} 및 탭별 상세 조회 API 로 교체.
  */
-export function getUserDetail(id: string): UserDetailRecord | null {
-  const user = consoleUsers.find((u) => u.id === id);
-  if (!user) return null;
+export function getUserDetail(id: string, savedRole?: AccountRole): UserDetailRecord | null {
+  const original = consoleUsers.find((u) => u.id === id);
+  if (!original) return null;
+  const user = savedRole ? { ...original, account: savedRole } : original;
 
   const seed = hash(user.email);
   const showcaseNavigatorId = consoleUsers.find((u) => u.navigatorOf.length >= 2)?.id;
   const isShowcaseCrew = user.id === showcaseNavigatorId;
   const isOnboardingPending = user.id === 'activity-demo-unknown-login';
   const isLegacyProfile = user.id === 'robin' || user.id === 'activity-demo-old-completed';
+
+  const hasProfile = !isOnboardingPending && !isLegacyProfile;
+  const realName = hasProfile ? (user.id === 'alex' ? '서준호' : REAL_NAMES[seed % REAL_NAMES.length]!) : null;
+  const job = hasProfile ? (user.id === 'alex' ? PM : JOBS[seed % JOBS.length]!) : null;
+  const region = hasProfile ? REGIONS[user.region] : null;
+  const storedNickname =
+    realName && job && region
+      ? `${realName}/${job.code}/${region.city}`
+      : isLegacyProfile
+        ? `${user.name}/프론트/부산`
+        : null;
 
   const ownedStudies: UserOwnedStudy[] =
     user.account === 'captain'
@@ -185,7 +210,13 @@ export function getUserDetail(id: string): UserDetailRecord | null {
             lifecycle: lifecycleState(s),
             period: studyLifecyclePeriod(s),
           }))
-          .sort((a, b) => Number(a.lifecycle === 'ENDED' || a.lifecycle === 'CLOSED') - Number(b.lifecycle === 'ENDED' || b.lifecycle === 'CLOSED'))
+          .sort(
+            (a, b) =>
+              Number(a.lifecycle === 'ENDED' || a.lifecycle === 'CLOSED') -
+                Number(b.lifecycle === 'ENDED' || b.lifecycle === 'CLOSED') ||
+              b.period.localeCompare(a.period) ||
+              b.studyId - a.studyId,
+          )
       : [];
 
   const studyById = new Map(studies.map((s) => [s.id, s]));
@@ -223,7 +254,9 @@ export function getUserDetail(id: string): UserDetailRecord | null {
         baseParticipations.push(clubRow);
       }
     }
-    const closedStudy = studies.find((s) => s.status === 'closed' && !baseParticipations.some((p) => p.studyId === s.study_id));
+    const closedStudy = studies.find(
+      (s) => s.status === 'closed' && studyKindOf(s) === 'STUDY' && !baseParticipations.some((p) => p.studyId === s.study_id),
+    );
     if (closedStudy) {
       baseParticipations.push({
         studyId: closedStudy.study_id,
@@ -238,8 +271,8 @@ export function getUserDetail(id: string): UserDetailRecord | null {
       });
     }
   } else if (user.id === 'alex' && baseParticipations.length === 0) {
-    const ongoing = studies.find((s) => s.status === 'ongoing');
-    const closed = studies.find((s) => s.status === 'closed');
+    const ongoing = studies.find((s) => s.status === 'ongoing' && studyKindOf(s) === 'STUDY');
+    const closed = studies.find((s) => s.status === 'closed' && studyKindOf(s) === 'STUDY');
     if (ongoing) {
       baseParticipations.push({
         studyId: ongoing.study_id,
@@ -361,15 +394,19 @@ export function getUserDetail(id: string): UserDetailRecord | null {
 
   return {
     user,
-    realName: isOnboardingPending || isLegacyProfile ? null : user.id === 'alex' ? '서준호' : REAL_NAMES[seed % REAL_NAMES.length]!,
-    jobTitle: isOnboardingPending || isLegacyProfile ? null : user.id === 'alex' ? '프로덕트 매니저' : JOBS[seed % JOBS.length]!,
-    regionLabel: isOnboardingPending || isLegacyProfile ? null : REGION_LABEL[user.region],
-    legacyDiscordNickname: isLegacyProfile ? `${user.name}/프론트/부산` : null,
+    realName,
+    jobTitle: job?.label ?? null,
+    regionLabel: region ? `${region.country}/${region.city}` : null,
+    discordNickname: discordHandle(user.email) && storedNickname?.trim() ? storedNickname : null,
     onboardingCompletedAt: isOnboardingPending ? null : user.joinedAt,
     superAdmin: user.id === 'alex',
     timeZone: isOnboardingPending ? null : REGION_TIMEZONE[user.region],
     loginProviders: user.account === 'crew' && seed % 4 === 1 ? ['Apple'] : ['Google'],
-    marketingConsent: isOnboardingPending ? null : { agreed: seed % 3 !== 0, date: user.joinedAt },
+    marketingConsent: isOnboardingPending
+      ? null
+      : user.id === 'activity-demo-unknown-end'
+        ? { agreed: false, date: null }
+        : { agreed: seed % 3 !== 0, date: user.joinedAt },
     ownedStudies,
     participations: baseParticipations,
     events,
@@ -417,15 +454,13 @@ export function detailRoleBlockReason(args: {
 
 export function summarizeUserDetail(detail: UserDetailRecord): UserDetailSummary {
   const active = detail.participations.filter((p) => p.status === 'ACTIVE');
-  const uniqueStudies = new Set<string>();
-  for (const s of detail.ownedStudies) uniqueStudies.add(`study:${s.studyId}`);
-  for (const p of detail.participations) {
-    // 실제 DB에서는 클럽 기수마다 별도 STUDY.ID를 갖는다. 프로토에서 동일 fallback ID를 쓰는 기수만 기간으로 구분한다.
-    uniqueStudies.add(p.kind === 'CLUB' ? `club:${p.studyId}:${p.period}` : `study:${p.studyId}`);
-  }
+  // 프로토는 여러 기수가 하나의 스터디 상세 주소를 사용하므로 클럽은 기간까지 묶어 센다.
+  const studyKey = (s: UserOwnedStudy | UserStudyParticipation) =>
+    s.kind === 'CLUB' ? `club:${s.studyId}:${s.period}` : `study:${s.studyId}`;
+  const uniqueStudies = new Set([...detail.ownedStudies, ...detail.participations].map(studyKey));
   return {
-    activeCount: active.length,
-    navigatorCount: active.filter((p) => p.role === 'LEADER').length,
+    activeCount: new Set(active.map(studyKey)).size,
+    navigatorCount: new Set(active.filter((p) => p.role === 'LEADER').map(studyKey)).size,
     ownedOngoingCount: detail.ownedStudies.filter((s) => s.lifecycle !== 'ENDED' && s.lifecycle !== 'CLOSED').length,
     uniqueStudyCount: uniqueStudies.size,
     completedCount: detail.participations.filter((p) => p.status === 'COMPLETED').length,
