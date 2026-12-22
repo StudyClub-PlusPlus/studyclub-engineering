@@ -325,6 +325,8 @@ class StudyUpdateIntegrationTest {
                         oneLineSummary,
                         "category",
                         category,
+                        "programTitle",
+                        "클럽",
                         "studyKind",
                         "CLUB",
                         "startAt",

@@ -10,9 +10,9 @@
 | NC-DETAIL-02 | `GET /api/studies/{A}` (사이트 상세) | `canCreateNextCohort` 가 `false` |
 | NC-DIALOG-01 | 백오피스에서 A 상세의 「다음 달 기수 만들기」를 누르고 「복사 항목」 옆 「?」를 누른다. 확인한 뒤 만들지 않고 창을 닫는다 | 처음에는 「이번 기수와 같음」만 보이고, 누르면 가져오는 항목과 가져오지 않는 항목(썸네일 · 진행 일정 · 모집 시간대)이 말풍선에 나온다 |
 | NC-CREATE-01 | 캡틴으로 `POST /api/admin/studies/{A}/next-cohort` 본문 `{ "capacity": 20 }` | 201. `Location` 이 `/api/admin/studies/{새 ID}`, 본문 `carried` 가 A 의 `ACTIVE` · `COMPLETED` 인원 수(참여 중단한 크루는 세지 않는다) |
-| NC-CREATE-02 | `GET /api/admin/studies/{새 ID}` | `status` 가 `DRAFT`. 제목은 클럽 프로그램 제목, 시작일은 다음 달 1일, 종료일은 그다음 달 1일 0시(KST). 소개 · 상세 설명 · 카테고리 · 디스코드 · 드라이브가 A 와 같다. 모집 회차 「1차 모집」의 마감이 A 달의 말일 23:59(KST), 정원 20 |
+| NC-CREATE-02 | `GET /api/admin/studies/{새 ID}` | `status` 가 `DRAFT`. 제목은 클럽 프로그램 제목, 시작일은 다음 달 첫 월요일 0시, 종료일은 그다음 달 첫 월요일 0시(KST). 소개 · 상세 설명 · 카테고리 · 디스코드 · 드라이브가 A 와 같다. 모집 회차 「1차 모집」의 마감이 A 달의 말일 23:59(KST), 정원 20 |
 | NC-CREATE-03 | 새 기수의 신청 폼 탭 | A 의 질문이 그대로 있고 「출석부 표시」도 켜져 있다 |
-| NC-CREATE-04 | 캡틴으로 새 기수의 출석 API `GET /api/admin/studies/{새 ID}/attendances?studyGroupId={기본 반}` | 다음 달 1일~말일 날마다 회차가 있고 출석 기록은 없다. `ACTIVE` 크루가 명단에 있고 역할은 `MEMBER`, `rosterAnswers` 에 A 에서 낸 답이 있다. 참여 중단한 크루는 없다 |
+| NC-CREATE-04 | 캡틴으로 새 기수의 출석 API `GET /api/admin/studies/{새 ID}/attendances?studyGroupId={기본 반}` | 시작일부터 종료 전날까지 날마다 회차가 있고 출석 기록은 없다. `ACTIVE` 크루가 명단에 있고 역할은 `MEMBER`, `rosterAnswers` 에 A 에서 낸 답이 있다. 참여 중단한 크루는 없다 |
 | NC-MY-01 | `ACTIVE` 크루로 사용자 사이트 › 내 스터디 (`GET /api/me/studies`) | 새 기수가 없다(미공개). 캡틴이 새 기수를 공개(`publish`)한 뒤 다시 열면 보인다 |
 | NC-AGAIN-01 | NC-CREATE-01 을 한 번 더 보낸다 | 409. 새 기수가 하나 더 생기지 않는다 |
 | NC-AGAIN-02 | 캡틴으로 `GET /api/admin/studies/{A}` | `canCreateNextCohort` 가 `false` |

@@ -44,7 +44,7 @@ class StudyNextClubCohortTest {
         assertThat(next.getTitle()).isEqualTo("새벽 클럽");
         assertThat(next.getStatus()).isEqualTo(StudyStatus.DRAFT);
         assertThat(next.getCohortMonth()).isEqualTo(LocalDate.of(2027, 1, 1));
-        assertThat(next.getStartAt()).isEqualTo(at(2027, 1, 1));
+        assertThat(next.getStartAt()).isEqualTo(at(2027, 1, 4));
         assertThat(next.getEndAt()).isEqualTo(at(2027, 2, 1));
         assertThat(next.getOneLineSummary()).isEqualTo("소개");
         assertThat(next.getDescription()).isEqualTo("설명");

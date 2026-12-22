@@ -12,7 +12,9 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantJoined;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.ClubPeriod;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -120,8 +122,8 @@ class AdminNextCohortIntegrationTest {
         assertThat(study.get("DRIVE_URL")).isEqualTo("https://drive.example.test/club");
         assertThat(((Number) study.get("OWNER_CAPTAIN_ID")).longValue()).isEqualTo(ADMIN_ID);
         assertThat(cohortMonthOf(nextId)).isEqualTo(next.atDay(1));
-        assertThat(instant(study.get("START_AT"))).isEqualTo(firstMoment(next));
-        assertThat(instant(study.get("END_AT"))).isEqualTo(firstMoment(next.plusMonths(1)));
+        assertThat(instant(study.get("START_AT"))).isEqualTo(ClubPeriod.of(next).startAt());
+        assertThat(instant(study.get("END_AT"))).isEqualTo(ClubPeriod.of(next).endAt());
 
         Map<String, Object> recruitment =
                 jdbcTemplate.queryForMap(
@@ -144,7 +146,9 @@ class AdminNextCohortIntegrationTest {
                                 "SELECT COUNT(*) FROM STUDY_MEETING WHERE STUDY_GROUP_ID = ?",
                                 Long.class,
                                 groupId))
-                .isEqualTo((long) next.lengthOfMonth());
+                .isEqualTo(
+                        Duration.between(ClubPeriod.of(next).startAt(), ClubPeriod.of(next).endAt())
+                                .toDays());
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT COUNT(*) FROM STUDY_ATTENDANCE a JOIN STUDY_MEETING m"
@@ -325,7 +329,7 @@ class AdminNextCohortIntegrationTest {
 
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(cohortMonthOf(studyId)).isEqualTo(to.atDay(1));
-        assertThat(meetingCountOf(studyId)).isEqualTo((long) to.lengthOfMonth());
+        assertThat(meetingCountOf(studyId)).isEqualTo((long) to.lengthOfMonth() - 4); // 5일~말일
     }
 
     @Test
@@ -342,19 +346,27 @@ class AdminNextCohortIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(cohortMonthOf(second)).isEqualTo(own.atDay(1));
-        assertThat(meetingCountOf(second)).isEqualTo((long) own.lengthOfMonth());
+        assertThat(meetingCountOf(second)).isEqualTo((long) own.lengthOfMonth() - 9); // 10일~말일
     }
 
     private Long ongoingClubCohort(String title) {
         Long studyId =
                 createClub(
                         Map.of(
-                                "title", title,
-                                "oneLineSummary", "소개",
-                                "category", "DATA",
-                                "studyKind", "CLUB",
-                                "startAt", YearMonth.now(KST).atDay(1).toString(),
-                                "driveUrl", "https://drive.example.test/club"));
+                                "title",
+                                title,
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA",
+                                "programTitle",
+                                title,
+                                "studyKind",
+                                "CLUB",
+                                "startAt",
+                                YearMonth.now(KST).atDay(1).toString(),
+                                "driveUrl",
+                                "https://drive.example.test/club"));
         jdbcTemplate.update(
                 "UPDATE STUDY SET APPLICATION_FORM = CAST(? AS JSON) WHERE ID = ?", FORM, studyId);
         var publish =
@@ -381,11 +393,18 @@ class AdminNextCohortIntegrationTest {
     private Long clubStartingAt(String title, LocalDate startDate) {
         return createClub(
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", "소개",
-                        "category", "DATA",
-                        "studyKind", "CLUB",
-                        "startAt", startDate.toString()));
+                        "title",
+                        title,
+                        "oneLineSummary",
+                        "소개",
+                        "category",
+                        "DATA",
+                        "programTitle",
+                        title,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        startDate.toString()));
     }
 
     @SuppressWarnings("rawtypes")

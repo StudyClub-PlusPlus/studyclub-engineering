@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   closeRecruitment,
-  clubCohorts,
   closeStudy,
+  clubCohorts,
+  clubPeriod,
   createNextCohort,
   createStudy,
   deleteStudy,
   linkStudyDiscord,
+  nextCohortPreview,
   publishStudy,
   reopenRecruitment,
   studyDetail,
@@ -61,6 +63,18 @@ export function useStudyDetail(studyId: number) {
   return useQuery({
     queryKey: [...studyKeys.detail(studyId), zone],
     queryFn: () => studyDetail(studyId),
+    retry: false,
+  });
+}
+
+export function useClubPeriod(enabled: boolean) {
+  return useQuery({ queryKey: [...studyKeys.all, 'club-period'], queryFn: clubPeriod, enabled, retry: false });
+}
+
+export function useNextCohortPreview(studyId: number) {
+  return useQuery({
+    queryKey: [...studyKeys.detail(studyId), 'next-cohort'],
+    queryFn: () => nextCohortPreview(studyId),
     retry: false,
   });
 }

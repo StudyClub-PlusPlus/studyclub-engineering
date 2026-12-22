@@ -212,6 +212,8 @@ class StudyDetailVisibilityIntegrationTest {
                         "소개",
                         "category",
                         "DATA",
+                        "programTitle",
+                        title,
                         "studyKind",
                         "CLUB",
                         "startAt",

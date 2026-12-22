@@ -444,8 +444,8 @@ public class Study extends BaseEntity {
                 .createdBy(accountId)
                 .ownerCaptainId(accountId)
                 .cohortMonth(next.atDay(1))
-                .startAt(firstMomentOf(next))
-                .endAt(firstMomentOf(next.plusMonths(1)))
+                .startAt(ClubPeriod.of(next).startAt())
+                .endAt(ClubPeriod.of(next).endAt())
                 .build();
     }
 
@@ -455,10 +455,6 @@ public class Study extends BaseEntity {
                 ? null
                 : TimeZoneFormatService.endOfDay(
                         month.atEndOfMonth(), MeetingSchedule.DEFAULT_ZONE.getId());
-    }
-
-    private static Instant firstMomentOf(YearMonth month) {
-        return month.atDay(1).atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant();
     }
 
     public boolean canCopy(StudyKind kind, Instant asOf) {

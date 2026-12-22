@@ -111,6 +111,8 @@ export function endAtToLastDay(iso: string | null, tz: string): string {
  * @param tz POL-0006 표시 시간대 — `useDisplayTimeZone()` 결과를 넘긴다.
  */
 export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
+  // 클럽 기수의 날짜는 누가 보든 한국 날짜다 (POL-0012)
+  const periodZone = d.studyKind === 'CLUB' ? 'Asia/Seoul' : tz;
   return {
     programMode: 'existing',
     kind: d.studyKind,
@@ -124,8 +126,8 @@ export function detailToForm(d: ApiStudyDetail, tz: string): StudyFormValues {
     unlimited: d.capacity == null,
     schedule: d.schedule ?? '',
     recruitmentTimeZones: d.recruitmentTimeZones,
-    startAt: toDisplayDate(d.startAt, tz),
-    endAt: endAtToLastDay(d.endAt, tz),
+    startAt: toDisplayDate(d.startAt, periodZone),
+    endAt: endAtToLastDay(d.endAt, periodZone),
     discordUrl: d.discordChannelUrl ?? '',
     driveUrl: d.driveUrl ?? '',
     thumbnailUrl: d.thumbnailUrl ?? '',
@@ -204,6 +206,7 @@ export function formToCreatePayload(form: StudyFormValues, tz: string): StudyCre
     if (payload.keepSourceThumbnail) payload.expectedSourceThumbnailUrl = form.thumbnailUrl;
   }
   payload.studyKind = form.kind;
+  if (form.kind === 'CLUB') payload.programTitle = form.programTitle.trim();
   if (form.description.trim()) payload.description = form.description;
   if (form.schedule.trim()) payload.schedule = form.schedule.trim();
   payload.recruitmentTimeZones = form.recruitmentTimeZones;
@@ -256,6 +259,10 @@ const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 export const studyFormSchemaFor = (initial: StudyFormValues) =>
   studyFields.superRefine((f, ctx) => {
     const e: StudyFormErrors = {};
+    if (f.kind === 'CLUB' && f.programMode === 'new') {
+      if (!f.programTitle.trim()) e.programTitle = '프로그램 제목을 입력하세요.';
+      else if (f.programTitle.trim().length > TITLE_MAX_LENGTH) e.programTitle = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
+    }
     if (!f.title.trim()) e.title = '제목을 입력하세요.';
     else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
     if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';

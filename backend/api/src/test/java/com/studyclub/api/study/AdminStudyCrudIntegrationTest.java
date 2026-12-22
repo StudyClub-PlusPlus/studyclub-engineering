@@ -393,6 +393,7 @@ class AdminStudyCrudIntegrationTest {
         Map<String, Object> body = new HashMap<>(createBody("날짜 입력"));
         body.put("recruitDeadline", deadlineDate);
         body.put("startAt", startDate);
+        body.put("studyKind", "STUDY"); // 클럽의 날짜는 표시 시간대와 무관하게 KST 다
 
         Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
 
@@ -507,6 +508,7 @@ class AdminStudyCrudIntegrationTest {
         Map<String, Object> body = new HashMap<>(createBody("종료일 등록"));
         body.put("startAt", startDate);
         body.put("endAt", endDate);
+        body.put("studyKind", "STUDY"); // 클럽의 날짜는 표시 시간대와 무관하게 KST 다
 
         Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
 
@@ -879,6 +881,8 @@ class AdminStudyCrudIntegrationTest {
                 "소개",
                 "category",
                 "DATA",
+                "programTitle",
+                title,
                 "studyKind",
                 "CLUB",
                 "startAt",

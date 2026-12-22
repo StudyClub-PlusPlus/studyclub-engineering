@@ -45,4 +45,18 @@ describe('내 스터디 클럽 카드', () => {
     expect(score.bars.filter(Boolean)).toHaveLength(3);
     expect(score.bars[30]).toBe(true);
   });
+
+  it('기간이 다음 달로 넘어가는 기수는 종료 전날까지 센다', () => {
+    const march = {
+      startAt: '2027-02-28T15:00:00Z',
+      endAt: '2027-04-04T15:00:00Z',
+      meetings: [{ id: '1', no: 1, date: '', scheduledAt: '2027-04-03T15:00:00Z' }],
+      myAttendance: { '1': 'present' },
+      attendanceRate: 1,
+    } as unknown as JoinedStudy;
+
+    expect(cohortSpan(march)).toBe('2027-03-01 ~ 2027-04-04');
+    expect(cohortScore(march)).toMatchObject({ attended: 1, total: 35 });
+    expect(crewProgress(march, new Date('2027-04-02T00:00:00Z'))).toContain('33일째');
+  });
 });

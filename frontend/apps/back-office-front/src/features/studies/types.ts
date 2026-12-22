@@ -66,6 +66,8 @@ export type StudyCreatePayload = {
   keepSourceThumbnail?: boolean;
   expectedSourceThumbnailUrl?: string;
   studyKind?: 'STUDY' | 'CLUB';
+  /** 클럽에서만 보낸다 — 클럽 이름. 스터디는 프로그램 제목이 `title` 이다. */
+  programTitle?: string;
   title: string;
   oneLineSummary: string;
   description?: string;

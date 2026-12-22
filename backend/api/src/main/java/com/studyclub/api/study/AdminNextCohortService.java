@@ -10,6 +10,7 @@ import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantJoined;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
 import com.studyclub.domain.study.StudyGroupRepository;
@@ -21,7 +22,9 @@ import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +73,31 @@ public class AdminNextCohortService {
         this.eventPublisher = eventPublisher;
     }
 
+    @Transactional(readOnly = true)
+    public NextCohortPreviewResponse preview(Long accountId, Long studyId) {
+        studyCaptainGuard.assertCaptain(accountId, "다음 달 기수를 만들 권한이 없습니다.");
+        Study current =
+                studyRepository
+                        .findById(studyId)
+                        .orElseThrow(
+                                () ->
+                                        new BusinessException(
+                                                ErrorCode.NOT_FOUND, "스터디를 찾을 수 없습니다."));
+        StudyProgram program =
+                studyProgramRepository
+                        .findById(current.getProgramId())
+                        .orElseThrow(
+                                () ->
+                                        new BusinessException(
+                                                ErrorCode.NOT_FOUND, "스터디 프로그램을 찾을 수 없습니다."));
+        Study next = current.nextClubCohort(program.getStudyKind(), program.getTitle(), accountId);
+        ZoneId zone = MeetingSchedule.DEFAULT_ZONE;
+        return new NextCohortPreviewResponse(
+                LocalDate.ofInstant(next.getStartAt(), zone),
+                LocalDate.ofInstant(next.getEndAt().minusMillis(1), zone),
+                LocalDate.ofInstant(current.nextCohortRecruitDeadline(), zone));
+    }
+
     // REPEATABLE READ 면 두 번째 요청의 중복 조회가 앞 요청의 커밋을 못 봐 409 대신 UNIQUE 위반 500 이 난다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public NextCohortResponse create(Long accountId, Long studyId, NextCohortRequest request) {
@@ -109,7 +137,8 @@ public class AdminNextCohortService {
                                 carrying.size()));
         studyApplicationFormService.copyQuestions(current, next);
         StudyGroup group = studyGroupRepository.save(StudyGroup.defaultOf(next.getId()));
-        studyMeetingRepository.saveAll(StudyMeeting.clubDaily(group.getId(), next.getStartAt()));
+        studyMeetingRepository.saveAll(
+                StudyMeeting.clubDaily(group.getId(), next.getStartAt(), next.getEndAt()));
 
         carryOver(accountId, current, carrying, next, group, recruitment);
         return new NextCohortResponse(next.getId(), carrying.size());

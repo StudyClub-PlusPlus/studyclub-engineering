@@ -504,7 +504,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 
 ### 9-6-1. Day Attendance Board (클럽 날짜 출석 판)
 
-클럽 기수(한 달)의 출석부 — `DayAttendanceBoard`. 구글 시트와 같은 모양이라 **열이 회차가 아니라 날짜**(1일~말일)다. 캡틴은 고치고, 크루는 같은 판을 보기만 한다.
+클럽 기수의 출석부 — `DayAttendanceBoard`. 구글 시트와 같은 모양이라 **열이 회차가 아니라 날짜**(기수 시작일~마지막 진행일)다. 기수의 달이 아닌 날은 머리에 「4/1」처럼 달을 함께 적는다. 캡틴은 고치고, 크루는 같은 판을 보기만 한다.
 
 - 제목 줄: 「출석」 type-title-md · 「전체 N」 type-label-lg text-muted · 「?」 Help Popover(입력 주체 · 칸 글자의 뜻) · 바로 오른쪽 Month Stepper
 - 칸: h-8 · radius-sm · 값의 **첫 글자**(출 · 지 · 결 · 휴). 색은 §9-6 과 같다(출석 success-100/700 · 지각 warning-100/700 · 결석 error-50/700 · 휴가 surface-2/fg-secondary · 기록 없음 surface-1). 색만으로 가르지 않는다
@@ -560,6 +560,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 | Heat Grid | 행 × 열 칸(예: 요일 × 시각)의 많고 적음을 §2-7 히트 단계로 칠한다. 칸 사이 2px 간격 · 칸 radius-xs(2px) · 행 머리 type-label-sm text-secondary · 열 머리는 몇 칸마다만 type-label-sm text-muted. 칸은 누르는 단추 — 고른 칸은 2px `fg` 테두리 + `aria-pressed`, 다시 누르면 풀린다. 마우스 · 포커스가 올라간 칸의 설명을 격자 아래 한 줄(aria-live)에 보이고, `tooltip` 을 주면 칸 옆에 말풍선(surface-raised · border · radius-card · shadow-md, 자리가 모자라면 왼쪽)으로 설명과 내용(예: 사람 이름)을 띄우며, 칸이 넓으면(열 12칸 이하) `showValues` 로 값을 칸 안에 type-label-sm 굵게 적고(0 은 비움, 색은 §2-7), 화살표 키로 칸을 옮긴다(로빙 tabindex). 아래에 「적음 → 많음」 범례와 최대값. 열이 12칸을 넘으면 좁은 화면에서 격자만 가로 스크롤 |
 | Capacity Bar | 높이 6px(h-1.5) · radius pill · 트랙 surface-3. `capacity`(기본)는 정원 대비 — primary, 80% 이상 warning-fg. `goal` 은 목표 대비 진행 — primary, 100% 이상 success-fg, 100% 를 넘어도 가득 찬 데서 멈춘다. `role="progressbar"` · aria-valuenow(%) · 라벨은 아래 type-label-sm text-placeholder |
 | Pagination / Segmented | segmented control은 track cloud, active surface-raised + shadow-xs. 화면 전환은 `tablist`, 선택지가 둘셋인 폼 값(프로그램 종류)은 `selectionRole="radio"` (`radiogroup` + aria-checked) |
+| Markdown Editor | 라벨(+「?」) 아래 서식 줄(IconButton tertiary sm: 제목 · 굵게 · 기울임 · 목록 · 번호 목록 · 링크)과 오른쪽 「작성 · 미리보기」 Segmented sm. 작성은 Textarea, 미리보기는 radius-control · border 상자에 읽는 화면과 같은 렌더러로 그린다(min-h-24, 비면 「내용이 없습니다.」). 미리보기 중에는 서식 단추를 닫는다 |
 | Month Stepper | 「‹ 2026년 12월 ›」. IconButton tertiary sm 두 개 사이에 type-label-lg tnum(min-w-24 가운데). 고를 수 있는 달만 오가고(빠진 달은 건너뜀) 처음 · 끝 달에서는 그쪽 화살표를 닫는다. 저장 안 한 고침이 있으면 `locked` 로 둘 다 닫는다. 달 글자는 aria-live |
 
 ---

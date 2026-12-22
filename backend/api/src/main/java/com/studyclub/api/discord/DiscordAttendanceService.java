@@ -24,6 +24,7 @@ import com.studyclub.domain.study.StudyRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -153,8 +154,8 @@ public class DiscordAttendanceService {
     }
 
     /**
-     * 출석을 찍을 기수. 클럽은 그날(KST)이 속한 달의 기수다 — 말일까지는 이번 기수, 1일부터는 다음 기수. 스터디는 프로그램 하나에 기수 하나다. 찍을 기수가
-     * 없으면(다음 달 기수를 아직 만들지 않음) 연결이 없을 때와 같이 404 — 아무 기수에도 쓰지 않는다.
+     * 출석을 찍을 기수. 클럽은 지금이 진행 기간에 든 기수다 — 기간이 다음 달로 넘어가면 다음 기수가 시작하기 전까지 지난달 기수에 찍는다. 스터디는 프로그램 하나에
+     * 기수 하나다. 찍을 기수가 없으면(다음 달 기수를 아직 만들지 않음) 연결이 없을 때와 같이 404 — 아무 기수에도 쓰지 않는다.
      */
     private Long cohortOn(Long programId, Instant now) {
         boolean club =
@@ -165,11 +166,22 @@ public class DiscordAttendanceService {
                         .isPresent();
         Optional<Study> cohort =
                 club
-                        ? studyRepository.findByProgramIdAndCohortMonth(
-                                programId, StudyMeeting.clubMonthOf(now).atDay(1))
+                        ? clubCohortOn(programId, now)
                         : studyRepository.findFirstByProgramIdOrderByIdDesc(programId);
         return cohort.map(Study::getId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "출석을 찍을 기수가 없습니다."));
+    }
+
+    private Optional<Study> clubCohortOn(Long programId, Instant now) {
+        LocalDate month = StudyMeeting.clubMonthOf(now).atDay(1);
+        Optional<Study> current = studyRepository.findByProgramIdAndCohortMonth(programId, month);
+        if (current.map(Study::getStartAt).filter(startAt -> !now.isBefore(startAt)).isPresent()) {
+            return current;
+        }
+        return studyRepository
+                .findByProgramIdAndCohortMonth(programId, month.minusMonths(1))
+                .filter(s -> s.getEndAt() != null && now.isBefore(s.getEndAt()))
+                .or(() -> current);
     }
 
     private Map<String, Long> loadAccountIds(String callerDiscordId, List<String> discordUserIds) {

@@ -61,3 +61,7 @@ export const clubCohortsSchema = z.object({
 });
 
 export const nextCohortSchema = z.object({ studyId: z.number(), carried: z.number() });
+
+export const clubPeriodSchema = z.object({ startDate: z.string(), endDate: z.string() });
+
+export const nextCohortPreviewSchema = clubPeriodSchema.extend({ recruitDeadlineDate: z.string() });

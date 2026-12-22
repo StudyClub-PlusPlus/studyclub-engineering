@@ -287,6 +287,8 @@ class StudyDiscordLinkIntegrationTest {
                                         "한 줄 소개",
                                         "category",
                                         "ALGORITHM",
+                                        "programTitle",
+                                        title,
                                         "studyKind",
                                         "CLUB",
                                         "startAt",
