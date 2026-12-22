@@ -332,7 +332,7 @@ export function StudyConsole({
           sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
         />
         <Stat
-          label='참석자'
+          label='참여 크루'
           value={participantCount == null ? '-' : String(participantCount)}
           sub={detail.capacity == null ? '정원 제한 없음' : `정원 ${detail.capacity}명`}
         />

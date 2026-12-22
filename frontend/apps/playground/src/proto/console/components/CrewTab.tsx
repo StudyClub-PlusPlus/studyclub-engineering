@@ -5,7 +5,6 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { BulkSelect, SelectAll } from '@console/components/AttendanceTab';
 import { AvailabilityBoard, pickLabel, type AvailabilityPick } from '@console/components/AvailabilityBoard';
 import { ClassSuggestDialog, type SuggestPlan } from '@console/components/ClassSuggestDialog';
-import { DiscordCell } from '@console/components/DiscordCell';
 import { dummyDays } from '@console/lib/availability';
 import { CLASS_TITLE_MAX, classLabel, hasSchedule, type StudyClass } from '@console/lib/classes';
 import { crewTimeZone, crewZoneLabel, UNKNOWN_ZONE } from '@console/lib/crew-timezones';
@@ -671,7 +670,6 @@ export function CrewTab({
                 )}
                 <th className='whitespace-nowrap'>시간대</th>
                 <th className='whitespace-nowrap'>디스코드 닉네임</th>
-                <th className='whitespace-nowrap'>디스코드</th>
               </tr>
             </thead>
             <tbody>
@@ -721,11 +719,6 @@ export function CrewTab({
                   >
                     {c.discordNickname || '-'}
                   </td>
-                  {/*
-                    별명은 **신청서에 적어 낸 이름**이고 이쪽은 **계정 그 자체**다. 둘은 다를 수 있다.
-                    아이디는 가린 채로 두고 필요한 줄만 펼친다 — 유저 목록과 같은 규칙 (POL-0007).
-                  */}
-                  <DiscordCell email={c.email} />
                 </tr>
               ))}
               {shown.length === 0 && (
