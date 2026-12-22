@@ -150,7 +150,7 @@ function DeadlineCell({ item, asOf, timeZone }: { item: ApiStudyBoardItem; asOf:
       title={item.recruitDeadlineFormatted ? formattedTimeLabel(item.recruitDeadlineFormatted) : undefined}
       className={`tnum shrink-0 whitespace-nowrap text-right type-label-lg ${DEADLINE_TONE[tone]}`}
     >
-      <ZoneValue>{text}</ZoneValue>
+      <ZoneValue when={Boolean(item.recruitDeadlineAt)}>{text}</ZoneValue>
     </span>
   );
 }

@@ -104,7 +104,7 @@ export function KpiCards({ summary }: { summary: Pick<UseQueryResult<ApiDashboar
           <span className='inline-flex items-baseline gap-2'>
             {valueOf(attendanceRate, formatRate)}
             {attendanceRate.status === 'ok' && comparison.status === 'ok' && (
-              <ZoneValue>
+              <ZoneValue className='type-label-lg'>
                 <AttendanceDelta comparison={comparison.value ?? undefined} />
               </ZoneValue>
             )}
