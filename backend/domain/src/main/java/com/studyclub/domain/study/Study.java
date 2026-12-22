@@ -457,6 +457,11 @@ public class Study extends BaseEntity {
                         month.atEndOfMonth(), MeetingSchedule.DEFAULT_ZONE.getId());
     }
 
+    /** 신청할 때 「일정 참여 확인」을 받는가. 클럽은 모임 시각이 없어 묻지 않는다 (POL-0012). */
+    public boolean requiresScheduleAgreement(boolean club) {
+        return !club && schedule != null && !schedule.isBlank();
+    }
+
     public boolean canCopy(StudyKind kind, Instant asOf) {
         return kind == StudyKind.STUDY && isEnded(asOf);
     }

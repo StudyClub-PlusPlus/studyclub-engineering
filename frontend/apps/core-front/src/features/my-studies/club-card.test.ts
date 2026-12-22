@@ -46,6 +46,18 @@ describe('내 스터디 클럽 카드', () => {
     expect(score.bars[30]).toBe(true);
   });
 
+  it.each([
+    ['첫 월요일 시작', '2027-01-03T15:00:00Z', '2027-01-31T15:00:00Z', '2027-01-04 ~ 2027-01-31', 28],
+    ['달 중간 시작', '2027-03-14T15:00:00Z', '2027-03-31T15:00:00Z', '2027-03-15 ~ 2027-03-31', 17],
+    ['달 중간 시작 · 종료 없음', '2027-03-14T15:00:00Z', null, '2027-03-15 ~ 2027-03-31', 17],
+  ])('저장된 시작일부터 센다 — %s', (_, startAt, endAt, span, total) => {
+    const cohort = { startAt, endAt, meetings: [], myAttendance: {} } as unknown as JoinedStudy;
+
+    expect(cohortSpan(cohort)).toBe(span);
+    expect(cohortScore(cohort).total).toBe(total);
+    expect(crewProgress(cohort, new Date(startAt))).toContain('1일째');
+  });
+
   it('기간이 다음 달로 넘어가는 기수는 종료 전날까지 센다', () => {
     const march = {
       startAt: '2027-02-28T15:00:00Z',

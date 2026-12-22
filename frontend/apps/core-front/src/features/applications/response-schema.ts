@@ -17,6 +17,8 @@ export const apiStudyApplicationFormSchema = z.object({
   title: z.string(),
   description: z.union([z.string(), z.null()]),
   schedule: z.union([z.string(), z.null()]),
+  // 이 값을 내려주기 전의 서버면 없다 — 그때는 진행 일정이 있으면 묻는다
+  scheduleConfirmRequired: optionalFromNull(z.boolean()),
   recruitDeadline: z.union([z.string(), z.null()]),
   category: z.string(),
   summary: z.string(),

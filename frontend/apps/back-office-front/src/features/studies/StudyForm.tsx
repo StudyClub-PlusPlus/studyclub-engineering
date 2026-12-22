@@ -361,7 +361,7 @@ export function StudyForm({
         value={value.schedule}
         onChange={(ev) => set('schedule', ev.target.value)}
         placeholder='매주 목 20:00 KST · 8주 과정'
-        help='입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.'
+        help={value.kind === 'STUDY' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
       />
 
       {/* 클럽의 진행 시작일 · 종료일은 헤더와 무관하게 한국 날짜다 */}

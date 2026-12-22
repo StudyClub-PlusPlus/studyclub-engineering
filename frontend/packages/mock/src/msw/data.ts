@@ -245,6 +245,8 @@ export type ApiStudyApplicationForm = {
   title: string;
   description: string | null;
   schedule: string | null;
+  /** 신청할 때 일정 참여 확인을 받는가. 클럽은 false. */
+  scheduleConfirmRequired?: boolean;
   recruitDeadline: string | null;
   category: string;
   summary: string;
@@ -278,6 +280,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     title: s.applicationFormTitle ?? s.title.ko,
     description: s.applicationFormDescription ?? s.summary.ko ?? null,
     schedule: s.schedule?.ko ?? null,
+    scheduleConfirmRequired: s.kind !== 'club' && Boolean(s.schedule?.ko),
     recruitDeadline: isoDeadline(s.recruitment?.deadline),
     category: categoryEnum(s.category ?? ''),
     summary: s.summary.ko,

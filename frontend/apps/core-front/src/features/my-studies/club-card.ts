@@ -14,15 +14,14 @@ export function cohortMonthOf(study: Pick<JoinedStudy, 'startAt'>): string | und
 
 type Period = Pick<JoinedStudy, 'startAt' | 'endAt'>;
 
-/** 기수의 날짜들(KST). 종료가 없거나 다음 달 1일이면(1일~말일 기수) 그 달 전체다. */
+/** 기수의 날짜들(KST) — 시작일부터 종료 전날까지. 종료가 없거나 시작보다 앞서면 시작한 달의 말일까지다 (서버의 회차 생성과 같다). */
 function cohortDays(study: Period): string[] {
   const month = cohortMonthOf(study);
-  if (!month) return [];
-  const calendar = monthDays(month);
-  if (!study.startAt || !study.endAt) return calendar;
-  const end = seoulDay(study.endAt);
-  const last = seoulDay(new Date(Date.parse(study.endAt) - 1));
-  if (end.endsWith('-01') && last === calendar.at(-1)) return calendar;
+  if (!study.startAt || !month) return [];
+  const last =
+    study.endAt && Date.parse(study.endAt) > Date.parse(study.startAt)
+      ? seoulDay(new Date(Date.parse(study.endAt) - 1))
+      : monthDays(month).at(-1)!;
   const days: string[] = [];
   for (let at = Date.parse(`${seoulDay(study.startAt)}T00:00:00Z`); ; at += 86_400_000) {
     const day = new Date(at).toISOString().slice(0, 10);

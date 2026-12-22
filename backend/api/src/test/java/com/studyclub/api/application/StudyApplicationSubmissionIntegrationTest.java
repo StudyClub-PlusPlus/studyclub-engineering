@@ -1039,6 +1039,53 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 클럽은 진행 일정이 있어도 일정 확인을 요구하지 않는다 (POL-0012)")
+    void clubNeedsNoScheduleAgreement() {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", STUDY_ID);
+        var form =
+                rest.exchange(
+                        "/api/studies/" + STUDY_ID + "/application-form",
+                        org.springframework.http.HttpMethod.GET,
+                        authenticatedRequest(LINKED_ACCOUNT_ID, null),
+                        Map.class);
+        assertThat(form.getBody())
+                .containsEntry("schedule", "매주 수 20:00")
+                .containsEntry("scheduleConfirmRequired", false);
+
+        Map<String, Object> body = new HashMap<>(validRequest());
+        body.remove("scheduleAgreed");
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, body),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    @DisplayName("성공 - 예전 화면이 클럽에 동의값을 보내도 받고 저장하지 않는다")
+    void clubIgnoresScheduleAgreement() {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", STUDY_ID);
+
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT FORM_ANSWER FROM STUDY_APPLICATION WHERE RECRUITMENT_ID = ?"
+                                        + " AND ACCOUNT_ID = ?",
+                                String.class,
+                                RECRUITMENT_ID,
+                                LINKED_ACCOUNT_ID))
+                .doesNotContain("scheduleAgreed");
+    }
+
+    @Test
     @DisplayName("성공 - 일정 없는 폼의 false 동의값은 답변 JSON에 저장하지 않는다")
     void omitsFalseAgreementWithoutSchedule() {
         jdbcTemplate.update("UPDATE STUDY SET SCHEDULE = NULL WHERE ID = ?", STUDY_ID);

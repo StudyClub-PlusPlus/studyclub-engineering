@@ -264,7 +264,7 @@ public class StudyApplicationService {
             SubmitStudyApplicationRequest request,
             String accountNickname,
             List<ApplicationFormQuestion> questions) {
-        boolean hasSchedule = study.getSchedule() != null && !study.getSchedule().isBlank();
+        boolean club = studyRepository.isClub(study.getId());
         String nickname =
                 accountNickname != null && !accountNickname.isBlank()
                         ? accountNickname
@@ -272,9 +272,10 @@ public class StudyApplicationService {
         return StudyApplicationAnswer.create(
                 nickname,
                 request.availableDays(),
-                request.scheduleAgreed(),
+                // 클럽은 받지 않는다 — 문항을 보여 주던 예전 화면이 보낸 값은 버린다
+                club ? null : request.scheduleAgreed(),
                 request.answers(),
-                hasSchedule,
+                study.requiresScheduleAgreement(club),
                 questions);
     }
 
