@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test;
 class ProfilePolicyTest {
 
     @Test
+    @DisplayName("제어 문자는 trim 전 원문에서 본다 — 앞뒤 줄바꿈 · 탭도 거절하고, 공백 · 정상 값은 통과한다")
+    void controlCharIsCheckedOnRawValue() {
+        assertThat(ProfilePolicy.controlCharViolation("홍길동\n")).isNotNull();
+        assertThat(ProfilePolicy.controlCharViolation("\t백엔드")).isNotNull();
+        assertThat(ProfilePolicy.controlCharViolation("홍\n길동")).isNotNull();
+        assertThat(ProfilePolicy.controlCharViolation(" 홍길동 ")).isNull();
+        assertThat(ProfilePolicy.controlCharViolation("홍길동")).isNull();
+        assertThat(ProfilePolicy.controlCharViolation(null)).isNull();
+        // trim 한 값만 보면 앞뒤 줄바꿈이 사라져 통과한다 — 원문 검사가 따로 필요한 이유
+        assertThat(ProfilePolicy.realNameViolation(ProfilePolicy.normalize("홍길동\n"))).isNull();
+    }
+
+    @Test
     @DisplayName("이름: 12자까지, 13자 · '/' · 줄바꿈 · 이모지 · 공백만은 거절한다")
     void realName() {
         assertThat(ProfilePolicy.realNameViolation("가".repeat(12))).isNull();

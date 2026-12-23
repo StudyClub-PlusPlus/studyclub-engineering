@@ -18,6 +18,8 @@ public final class ProfilePolicy {
     /** 서버 별명({@code 이름/직군/지역})의 구분자라 이름 · 직군에 들어갈 수 없다. */
     private static final char SEPARATOR = '/';
 
+    private static final String FORBIDDEN_CHAR_MESSAGE = "'/' · 줄바꿈 · 이모지는 쓸 수 없습니다";
+
     private ProfilePolicy() {}
 
     /** 저장하는 값은 앞뒤 공백을 지운 값이다. 화면의 JS {@code trim()} 과 같은 기준이라 NBSP · BOM 만 있는 값은 빈 값이다. */
@@ -80,6 +82,19 @@ public final class ProfilePolicy {
         return realName + SEPARATOR + jobTitle + SEPARATOR + region;
     }
 
+    /**
+     * 제어 문자(줄바꿈 · 탭 포함, {@code \p{Cc}}) 검사. trim 이 앞뒤의 줄바꿈 · 탭을 지우기 전에 받은 원문에 해야 한다 — 정리한 값만 보면
+     * 「홍길동\n」 · 「\t백엔드」 가 통과해 화면과 서버의 판정이 달라진다. 길이 검사와 저장은 정리한 값이다.
+     */
+    public static String controlCharViolation(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        return raw.codePoints().anyMatch(cp -> Character.getType(cp) == Character.CONTROL)
+                ? FORBIDDEN_CHAR_MESSAGE
+                : null;
+    }
+
     private static String forbiddenCharViolation(String normalized) {
         boolean forbidden =
                 normalized
@@ -89,6 +104,6 @@ public final class ProfilePolicy {
                                         cp == SEPARATOR
                                                 || Character.getType(cp) == Character.CONTROL
                                                 || Character.isExtendedPictographic(cp));
-        return forbidden ? "'/' · 줄바꿈 · 이모지는 쓸 수 없습니다" : null;
+        return forbidden ? FORBIDDEN_CHAR_MESSAGE : null;
     }
 }

@@ -82,8 +82,8 @@
 
 | 필드 | 규칙 | 실패 |
 |---|---|---|
-| `realName` | trim 후 1~12자(코드 포인트 기준). `/` · 제어 문자(줄바꿈 포함, `\p{Cc}`) · 이모지(`\p{Extended_Pictographic}`) 금지. 저장은 trim 한 값 | `400 INVALID_INPUT` `realName: 사유` |
-| `jobTitle` | 프리셋 코드 14개 중 하나(정확히 일치), **또는** 직접 입력: trim 후 1~10자, `/` · 제어 문자 · 이모지 금지. 저장은 trim 한 값 | `400 INVALID_INPUT` `jobTitle: 사유` |
+| `realName` | trim 후 1~12자(코드 포인트 기준). `/` · 제어 문자(줄바꿈 포함, `\p{Cc}`) · 이모지(`\p{Extended_Pictographic}`) 금지. **제어 문자는 trim 하기 전 원문에서 먼저 본다**(「홍길동\n」 · 「\t백엔드」 도 거절 — 정리한 값만 보면 앞뒤 줄바꿈이 사라져 통과한다). 길이 검사와 저장은 trim 한 값 | `400 INVALID_INPUT` `realName: 사유` |
+| `jobTitle` | 프리셋 코드 14개 중 하나(정확히 일치), **또는** 직접 입력: trim 후 1~10자, `/` · 제어 문자 · 이모지 금지. 제어 문자는 `realName` 과 같이 trim 전 원문에서 먼저 본다(프리셋 코드 뒤 「BE\n」 도 거절). 저장은 trim 한 값 | `400 INVALID_INPUT` `jobTitle: 사유` |
 | `countryCode` | 서버 지역 표(아래)에 있는 ISO alpha-2 코드. 대문자만 받는다 — 서버가 대소문자를 바꿔 주지 않는다 | `400 INVALID_INPUT` `countryCode: 사유` |
 | `city` | **그 `countryCode` 의 도시 목록**에 있는 표준 영문 이름과 정확히 일치. 다른 나라 도시 · 한국어 이름 · 별칭(`LA`, `판교`)은 받지 않는다. 별칭 검색은 화면 기능이다 | `400 INVALID_INPUT` `city: 사유` |
 
@@ -146,6 +146,8 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
   - 지금 출석부(`AttendanceService`)와 일정(`StudyMeetingService`)은 연동 여부를 보지 않고, 값만 있으면 별명을 내려준다. 그대로 두면 지난 스터디의 다른 참여자에게 새로 입력한 실명이 보인다.
   - 그래서 사용자 사이트 스터디 화면이 별명을 내려줄 때는 `Account.visibleDiscordNickname()` 을 쓴다. 연동했으면(`isDiscordLinked()`) `DISCORD_NICKNAME`, 아니면 null 이다. 그 칸이 null 일 때는 지금처럼 닉네임으로 대신 그린다.
   - 고칠 곳: `AttendanceService`(출석부 명부) · `StudyMeetingService`(일정 · 발표자 · 네비게이터). 별명을 내려주는 사용자 사이트 응답이 더 생기면 같은 메서드를 쓴다.
+  - **참여를 중단한 사람의 별명은 사용자 사이트 출석부에서 비운다.** 동의 문구상 이름 · 직군 · 도시는 참여 중이거나 완주한 스터디 화면에 보이는 범위다. `includeWithdrawn=true` 로 중단자 행을 함께 내려줘도 그 행의 `discordNickname` 은 null 이고(중단 기록 행 · 닉네임 · 상태는 그대로), 참여 중(`ACTIVE`) · 완주(`COMPLETED`) 행만 값을 싣는다(2026-12-24 리뷰). 운영진용 명단(`/api/admin/**`)은 기존 정책대로 내려준다.
+  - 일정(`StudyMeetingService`)은 발표자 후보를 참여 중(`ACTIVE`)으로만 거르고 발표자 표시에는 별명을 싣지 않아 중단자의 별명이 내려가지 않는다(코드 확인 2026-12-24).
   - 다시 연동하면 바로 최신 별명이 보인다. 컬럼에는 언제나 최신 계산값이 있고, 보이는지 여부만 연동으로 정하기 때문이다.
   - 본인 응답(`GET /api/me` 의 `discordNickname`)은 연동과 상관없이 값을 그대로 싣는다. 본인 정보다.
   - 백오피스 참여 명단(`AdminStudyParticipantQueryService`)은 바꾸지 않는다. 캡틴 운영 콘솔은 실명도 보이는 지면이다(POL-0007).

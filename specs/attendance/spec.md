@@ -194,7 +194,7 @@ STUDY_ATTENDANCE {
 | meetings[].beforeStart | Boolean | N | 클럽 기수의 시작 전 날이면 true — 화면은 그 칸의 입력을 막는다, 출석률에서 빠지고 저장은 400. 일반 스터디는 항상 false (2026-12-13, ZAPP #232) | 계산: STUDY.START_AT |
 | participants[].participantId | Long | N | | STUDY_PARTICIPANT.ID |
 | participants[].displayName | String | N | 사이트 닉네임 | ACCOUNT.NICKNAME |
-| participants[].discordNickname | String | Y | 디스코드 서버 별명. 연동 안 했거나 회원 탈퇴면 null (share D6) | ACCOUNT.DISCORD_NICKNAME |
+| participants[].discordNickname | String | Y | 디스코드 서버 별명. 연동 안 했거나 회원 탈퇴면 null (share D6). `/api/me` 명단은 참여를 중단한 사람의 값도 null (참여 중 · 완주만 보임, 2026-12-24). `/api/admin` 명단은 중단자도 내려줌 | ACCOUNT.DISCORD_NICKNAME |
 | participants[].participantRole | String | N | `LEADER` · `MEMBER`. 스터디 일정 출석부의 이름 옆 역할 칩(네비게이터) | STUDY_PARTICIPANT.PARTICIPANT_ROLE |
 | participants[].captain | Boolean | N | 그 스터디의 담당 캡틴이면 true — 이름 옆 「캡틴」 칩. 다른 캡틴(ADMIN)이 참여했으면 false(크루) | 계산: `Study.isOwnedBy(ACCOUNT_ID)` — `STUDY.OWNER_CAPTAIN_ID = ACCOUNT_ID` |
 | participants[].participantStatus | String | N | `ACTIVE` · `WITHDRAWN` · `COMPLETED` · `DELETED`. `WITHDRAWN`·`DELETED` 행은 `includeWithdrawn=true`일 때만 응답에 포함된다. 화면은 흐린 이름 + 칩, 맨 아래 줄 | STUDY_PARTICIPANT.STATUS |
