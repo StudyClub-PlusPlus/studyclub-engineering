@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Badge, FilterChip, cx } from '@studyclub/ui';
 import { ChevronDown, ThumbsUp } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import {
   RETRO_SECTIONS,
   deadlineText,
@@ -111,7 +112,7 @@ function GroupRetros({ studyId, groupId }: { studyId: number; groupId: number })
           ))}
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          <span className='tnum type-body-sm text-fg-muted'>{deadlineText(current, zone)}</span>
+          <ZoneValue className='tnum type-body-sm text-fg-muted'>{deadlineText(current, zone)}</ZoneValue>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button, Modal, Textarea } from '@studyclub/ui';
 import { ChevronLeft } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { FeedbackTypeBadge } from '@/features/feedbacks/components/FeedbackBadges';
 import { RetryableImage } from '@/features/feedbacks/components/RetryableImage';
 import { StatusPicker } from '@/features/feedbacks/components/StatusPicker';
@@ -58,7 +59,7 @@ export function FeedbackDetail({ detail }: { detail: ApiAdminFeedbackDetail }) {
               <h1 className='min-w-0 break-words text-xl font-extrabold tracking-tight'>{detail.title}</h1>
             </div>
             <p className='tnum mt-1.5 text-sm text-fg-muted'>
-              {personLabel(detail.submitter)} · {formatStamp(detail.createdAt, tz)}
+              {personLabel(detail.submitter)} · <ZoneValue>{formatStamp(detail.createdAt, tz)}</ZoneValue>
             </p>
           </div>
           <div className='flex shrink-0 items-center gap-2 text-sm text-fg-secondary'>
@@ -95,7 +96,11 @@ export function FeedbackDetail({ detail }: { detail: ApiAdminFeedbackDetail }) {
                   aria-label={`첨부 이미지 ${i + 1} 크게 보기`}
                   className='h-28 w-40 overflow-hidden rounded-control border border-border hover:border-brand'
                 >
-                  <RetryableImage src={apiUrl(image.url)} alt={`첨부 이미지 ${i + 1}`} className='h-full w-full object-cover' />
+                  <RetryableImage
+                    src={apiUrl(image.url)}
+                    alt={`첨부 이미지 ${i + 1}`}
+                    className='h-full w-full object-cover'
+                  />
                 </button>
               ))}
             </div>
@@ -124,7 +129,12 @@ export function FeedbackDetail({ detail }: { detail: ApiAdminFeedbackDetail }) {
         size='lg'
       >
         {zoom !== null && detail.images[zoom] && (
-          <RetryableImage key={detail.images[zoom].id} src={apiUrl(detail.images[zoom].url)} alt={`첨부 이미지 ${zoom + 1}`} className='mx-auto max-h-[70vh] w-auto rounded-control' />
+          <RetryableImage
+            key={detail.images[zoom].id}
+            src={apiUrl(detail.images[zoom].url)}
+            alt={`첨부 이미지 ${zoom + 1}`}
+            className='mx-auto max-h-[70vh] w-auto rounded-control'
+          />
         )}
       </Modal>
     </div>
@@ -159,7 +169,9 @@ function ReplySection({ detail }: { detail: ApiAdminFeedbackDetail }) {
       <section className='px-6 py-5' aria-label='회신'>
         <div className='flex items-baseline justify-between gap-3'>
           <span className='text-sm font-medium text-neutral-800'>회신</span>
-          <span className='tnum text-xs text-fg-muted'>{formatStamp(detail.reply.repliedAt, tz)} 보냄</span>
+          <span className='tnum text-xs text-fg-muted'>
+            <ZoneValue>{formatStamp(detail.reply.repliedAt, tz)}</ZoneValue> 보냄
+          </span>
         </div>
         <p
           data-testid='feedback-reply'
@@ -191,7 +203,9 @@ function ReplySection({ detail }: { detail: ApiAdminFeedbackDetail }) {
         value={draft}
         maxLength={REPLY_MAX}
         onChange={(e) => setDraft(e.target.value)}
-        placeholder={first ? "제출자에게 보이는 답변으로, 전송 시 이 문의는 '완료' 처리됩니다" : '제출자에게 보이는 답변입니다'}
+        placeholder={
+          first ? "제출자에게 보이는 답변으로, 전송 시 이 문의는 '완료' 처리됩니다" : '제출자에게 보이는 답변입니다'
+        }
         labelHint={
           <span className={`tnum ${length > 0 && invalid ? 'text-warning-700' : 'text-fg-placeholder'}`}>
             {length}/{REPLY_MAX}

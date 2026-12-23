@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { applicationFormKeys } from '@/features/application-form/queries';
 import { participantKeys } from '@/features/participants/queries';
 import { StudyConsole } from '@/features/studies/StudyConsole';
 import type { ApiStudyDetail } from '@/features/studies/types';
+import { clearZoneChange, markZoneChange } from '@/lib/zone-flash';
 
 const nav = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -79,6 +80,19 @@ const renderConsole = (d: ApiStudyDetail) =>
 it('진행 일정 아래에 서버가 준 마지막 진행일을 보인다 — 종료일 칸과 같은 날', () => {
   renderConsole({ ...detail, endAt: '2026-12-15T15:00:00Z', endDate: '2026-12-15' });
   expect(screen.getByText('2026-12-15까지')).toBeInTheDocument();
+});
+
+it.each([
+  ['STUDY', '2027-02-01까지', true],
+  ['CLUB', '2027-01-31까지', false],
+] as const)('%s 의 마지막 진행일: %s, 시간대를 바꾸면 빛남 %s', (studyKind, text, flashes) => {
+  // endDate 는 서버가 헤더 시간대로 준다(여기서는 서울보다 동쪽). 클럽은 서울 날짜를 보인다
+  renderConsole({ ...detail, studyKind, endAt: '2027-01-31T15:00:00Z', endDate: '2027-02-01' });
+
+  act(() => markZoneChange());
+
+  expect(screen.getByText(text).closest('.sc-flash') !== null).toBe(flashes);
+  act(() => clearZoneChange());
 });
 
 it('종료일이 없으면 「종료일 없음」을 보인다', () => {

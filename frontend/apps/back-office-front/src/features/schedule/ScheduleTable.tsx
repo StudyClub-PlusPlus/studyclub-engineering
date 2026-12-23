@@ -17,6 +17,7 @@ import {
 import { Plus } from 'lucide-react';
 
 import { FoldField } from './FoldField';
+import { ZoneValue } from '@/components/ZoneValue';
 import { AddMeetingDialog } from '@/features/schedule/AddMeetingDialog';
 import {
   isKickoff,
@@ -338,7 +339,9 @@ export function ScheduleTable({
                   )}
                   <th className='w-24 px-4 py-3 text-center'>회차</th>
                   <th className='w-36 px-2 py-3'>일자</th>
-                  <th className='w-32 px-2 py-3'>시각 ({zoneLabel(zone)})</th>
+                  <th className='w-32 px-2 py-3'>
+                    <ZoneValue>시각 ({zoneLabel(zone)})</ZoneValue>
+                  </th>
                   {showTitle && <th className='w-60 px-2 py-3 text-center'>제목</th>}
                   <th className='w-32 px-2 py-3 text-center'>발표자1</th>
                   <th className='w-32 px-2 py-3 text-center'>발표자2</th>
@@ -404,26 +407,32 @@ export function ScheduleTable({
                       </td>
                       <td className={cx(cell, 'tnum')}>
                         {editable ? (
-                          <CellInput
-                            label={`${meetingLabel(m)} 일자 (${zoneLabel(zone)})`}
-                            value={wall.date}
-                            error={errors.date}
-                            onChange={(date) => changeWall(m, { date })}
-                          />
+                          <ZoneValue as='div'>
+                            <CellInput
+                              label={`${meetingLabel(m)} 일자 (${zoneLabel(zone)})`}
+                              value={wall.date}
+                              error={errors.date}
+                              onChange={(date) => changeWall(m, { date })}
+                            />
+                          </ZoneValue>
                         ) : (
-                          <span className='inline-block whitespace-nowrap py-1.5'>{dateWithDow(shown.date)}</span>
+                          <ZoneValue className='inline-block whitespace-nowrap py-1.5'>
+                            {dateWithDow(shown.date)}
+                          </ZoneValue>
                         )}
                       </td>
                       <td className={cx(cell, 'tnum')}>
                         {editable ? (
                           <>
-                            <TimePicker
-                              size='sm'
-                              aria-label={`${meetingLabel(m)} 시작 시각 (${zoneLabel(zone)})`}
-                              value={wall.time}
-                              error={errors.time}
-                              onChange={(time) => changeWall(m, { time })}
-                            />
+                            <ZoneValue as='div'>
+                              <TimePicker
+                                size='sm'
+                                aria-label={`${meetingLabel(m)} 시작 시각 (${zoneLabel(zone)})`}
+                                value={wall.time}
+                                error={errors.time}
+                                onChange={(time) => changeWall(m, { time })}
+                              />
+                            </ZoneValue>
                             {resolved && resolved.choices.length > 1 && (
                               <FoldField
                                 date={v.date}
@@ -434,9 +443,9 @@ export function ScheduleTable({
                             )}
                           </>
                         ) : (
-                          <span className='inline-block py-1.5'>
+                          <ZoneValue className='inline-block py-1.5'>
                             {shown.time} {tzAbbr(zone, new Date(m.scheduledAt))}
-                          </span>
+                          </ZoneValue>
                         )}
                       </td>
                       {showTitle && (

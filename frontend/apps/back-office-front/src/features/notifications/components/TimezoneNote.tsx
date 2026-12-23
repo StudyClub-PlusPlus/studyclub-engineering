@@ -2,6 +2,7 @@
 
 import { zoneLabel } from '@studyclub/utils';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /**
@@ -13,7 +14,7 @@ export function TimezoneNote({ subject = '표의 시각은' }: { subject?: strin
   const label = zoneLabel(zone, 'ko');
   return (
     <p className='mb-2 min-h-5 type-label-sm text-fg-muted' data-testid='timezone-note'>
-      {`${subject} 헤더 시간대 기준입니다 (${label})`}
+      <ZoneValue>{`${subject} 헤더 시간대 기준입니다 (${label})`}</ZoneValue>
     </p>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { Badge, TableCard } from '@studyclub/ui';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { DISPLAY_STATUS_TONE, formatInstant } from '@/features/events/format';
 import { DISPLAY_STATUS_LABEL, type EventListItem } from '@/features/events/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
@@ -27,7 +28,9 @@ export function EventsTable({ rows }: { rows: EventListItem[] }) {
                 {event.title}
               </Link>
             </td>
-            <td className='min-w-40 type-body-sm text-fg-secondary'>{formatInstant(event.startsAt, zone)}</td>
+            <td className='min-w-40 type-body-sm text-fg-secondary'>
+              <ZoneValue>{formatInstant(event.startsAt, zone)}</ZoneValue>
+            </td>
             <td>
               <Badge tone={DISPLAY_STATUS_TONE[event.displayStatus]} dot>
                 {DISPLAY_STATUS_LABEL[event.displayStatus]}

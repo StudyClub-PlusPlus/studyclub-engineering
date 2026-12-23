@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, DatePicker, Input, Radio, Select, Textarea, TimePicker, TimeZoneField } from '@studyclub/ui';
 
 import { formatInstant } from './format';
+import { ZoneValue } from '@/components/ZoneValue';
 import {
   emptyEventForm,
   fieldOfServerError,
@@ -17,12 +18,7 @@ import {
   type EventFormValues,
 } from '@/features/events/form-schema';
 import { QuestionEditor } from '@/features/events/QuestionEditor';
-import {
-  EVENT_LIMITS,
-  type EventDetail,
-  type EventFormat,
-  type EventPayload,
-} from '@/features/events/types';
+import { EVENT_LIMITS, type EventDetail, type EventFormat, type EventPayload } from '@/features/events/types';
 import { ApiError } from '@/lib/http';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 import { wallTime } from '@/lib/wall-time';
@@ -69,7 +65,11 @@ export function EventEditor({
       endsAt: wallTime(endsAt.iso, timeZone),
       deadlineAt: wallTime(deadlineAt.iso, timeZone),
     }));
-    setPicked({ startsAt: startsAt.iso ?? undefined, endsAt: endsAt.iso ?? undefined, deadlineAt: deadlineAt.iso ?? undefined });
+    setPicked({
+      startsAt: startsAt.iso ?? undefined,
+      endsAt: endsAt.iso ?? undefined,
+      deadlineAt: deadlineAt.iso ?? undefined,
+    });
   }
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
@@ -88,7 +88,8 @@ export function EventEditor({
       // 신청이 남은 참여 방식을 없애거나 정원을 줄이는 변경은 서버가 막는다. 값은 서버가 내려준 모집 현황이다
       const kept = new Set(values.format === 'HYBRID' ? ['ONLINE', 'OFFLINE'] : [values.format]);
       const blocked = detail.seats.some((s) => !kept.has(s.channel) && s.pending + s.confirmed > 0);
-      if (blocked) found.format = '확인 대기·참가 확정 신청자가 있는 참여 방식은 없앨 수 없어요. 기존 신청을 먼저 정리해 주세요.';
+      if (blocked)
+        found.format = '확인 대기·참가 확정 신청자가 있는 참여 방식은 없앨 수 없어요. 기존 신청을 먼저 정리해 주세요.';
       for (const seat of detail.seats) {
         const raw = seat.channel === 'ONLINE' ? values.onlineCapacity : values.offlineCapacity;
         const key = seat.channel === 'ONLINE' ? 'onlineCapacity' : 'offlineCapacity';
@@ -132,7 +133,9 @@ export function EventEditor({
           />
         </div>
         {viewer !== values.timeZone && dates[field].iso && (
-          <p className='type-label-sm text-fg-muted'>내 시간 {formatInstant(dates[field].iso, viewer)}</p>
+          <p className='type-label-sm text-fg-muted'>
+            <ZoneValue>내 시간 {formatInstant(dates[field].iso, viewer)}</ZoneValue>
+          </p>
         )}
         {!readOnly && ambiguous && (
           <Select
@@ -219,7 +222,10 @@ export function EventEditor({
             value={values.timeZone}
             locale='ko'
             disabled={readOnly || unresolvedDate}
-            error={errorOf('timeZone') ?? (unresolvedDate && !readOnly ? '날짜·시각 입력을 완료한 뒤 시간대를 변경해 주세요.' : undefined)}
+            error={
+              errorOf('timeZone') ??
+              (unresolvedDate && !readOnly ? '날짜·시각 입력을 완료한 뒤 시간대를 변경해 주세요.' : undefined)
+            }
             onChange={changeTimeZone}
           />
           <div className='grid gap-4 sm:grid-cols-2'>

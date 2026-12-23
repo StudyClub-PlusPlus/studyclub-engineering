@@ -2,11 +2,13 @@ import type { ReactElement } from 'react';
 
 import type { Study } from '@studyclub/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { USER_KEY } from '@/features/auth/auth';
 import { entryFilters, resolveListFilters, serverListQuery } from '@/features/studies/list-filters';
 import { StudiesTable } from '@/features/studies/StudiesTable';
+import { clearZoneChange, markZoneChange } from '@/lib/zone-flash';
 
 // 목록은 필터·정렬을 URL 로 든다(useUrlState). 테스트에는 Next 라우터가 없어 메모리 URL 로 대신한다.
 const memoryUrl = vi.hoisted(() => {
@@ -249,6 +251,51 @@ describe('클럽 기수의 달 배지', () => {
   it('스터디 행에는 배지가 없다', () => {
     render(<StudiesTable list={page([study(41, '스터디', { startAt: '2026-12-31T15:00:00Z' })])} />);
     expect(screen.queryByText(/\d{4}년 \d{1,2}월/)).not.toBeInTheDocument();
+  });
+});
+
+describe('표시 시간대를 바꿨을 때', () => {
+  afterEach(() => act(() => clearZoneChange()));
+
+  it('클럽의 연·월 꼬리표는 빛나지 않는다', () => {
+    // cohortMonth 는 변수에 담아 넘긴다. 꼬리표를 서버의 달로 그리는 PR #678 전후 모두에서 타입이 맞는다
+    const club = { kind: 'club' as const, startAt: '2026-10-05T03:00:00Z', cohortMonth: '2026-10' };
+    const other = study(2, '알고리즘', { startAt: '2026-10-07T03:00:00Z' });
+    render(<StudiesTable list={page([study(1, '얼리버드', club), other])} />);
+
+    act(() => markZoneChange());
+
+    // 같은 표의 스터디 시작일은 빛난다
+    expect(screen.getByText('2026-10-07').closest('.sc-flash')).not.toBeNull();
+    expect(screen.getByText('2026년 10월').closest('.sc-flash')).toBeNull();
+  });
+
+  it.each([
+    ['study', '2026-12-31', true],
+    ['club', '2027-01-01', false],
+  ] as const)('%s 의 시작일: %s, 빛남 %s', (kind, date, flashes) => {
+    // 서울 1월 1일 0시에 시작한다. 로스앤젤레스에서는 아직 12월 31일이지만 클럽은 서울 날짜다
+    displayZone.current = 'America/Los_Angeles';
+    localStorage.setItem(
+      USER_KEY,
+      JSON.stringify({
+        id: 1,
+        email: 'a@b.c',
+        nickname: null,
+        picture: null,
+        role: 'ADMIN',
+        timeZone: 'America/Los_Angeles',
+      }),
+    );
+    try {
+      render(<StudiesTable list={page([study(1, '얼리버드', { kind, startAt: '2026-12-31T15:00:00Z' })])} />);
+
+      act(() => markZoneChange());
+
+      expect(screen.getByText(date).closest('.sc-flash') !== null).toBe(flashes);
+    } finally {
+      localStorage.removeItem(USER_KEY);
+    }
   });
 });
 

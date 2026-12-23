@@ -2,6 +2,7 @@
 
 import { TableCard } from '@studyclub/ui';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { formatStamp } from '@/features/notifications/labels';
 import type { ApiSiteNotice, SiteNoticeOrder, SiteNoticeSort } from '@/features/site-notices/types';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
@@ -95,8 +96,12 @@ export function SiteNoticesTable({
               </button>
             </td>
             <td className='whitespace-nowrap text-fg-secondary'>{n.author}</td>
-            <td className='tnum whitespace-nowrap text-fg-secondary'>{formatStamp(n.publishedAt, tz)}</td>
-            <td className='tnum whitespace-nowrap text-fg-secondary'>{formatStamp(n.updatedAt, tz)}</td>
+            <td className='tnum whitespace-nowrap text-fg-secondary'>
+              <ZoneValue>{formatStamp(n.publishedAt, tz)}</ZoneValue>
+            </td>
+            <td className='tnum whitespace-nowrap text-fg-secondary'>
+              <ZoneValue>{formatStamp(n.updatedAt, tz)}</ZoneValue>
+            </td>
           </tr>
         ))}
         {rows.length === 0 && (
