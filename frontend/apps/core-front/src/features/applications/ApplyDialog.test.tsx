@@ -137,3 +137,21 @@ describe('스터디 신청 — 요일 문항을 끈 폼', () => {
     expect(body.availableDays).toEqual([]);
   });
 });
+
+describe('스터디 신청 — 디스코드 서버 별명', () => {
+  it('계정 값으로 채워 두고, 고친 값을 그대로 보낸다', async () => {
+    const fetch = mount([form(['처음'], 'v1')], [new Response(null, { status: 201 })]);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    const nickname = screen.getByRole('textbox', { name: /디스코드 서버 별명/ });
+    expect(nickname).toHaveValue('홍길동/SWE/서울/백엔드');
+    expect(screen.queryByRole('button', { name: '새로고침' })).not.toBeInTheDocument();
+    await userEvent.clear(nickname);
+    await userEvent.type(nickname, '예시/BE/서울');
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
+    expect(body.discordNickname).toBe('예시/BE/서울');
+  });
+});

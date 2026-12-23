@@ -8,7 +8,7 @@ import { DiscordNicknameField } from '@core/components/DiscordNicknameField';
 import { AVAILABLE_DAYS, daysIssue, extraAnswerIssue, nicknameIssue } from '@core/lib/apply-validation';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
-import { addApplication, getApplication, getDiscordNickname, getRegion, setDiscordNickname } from '@core/lib/me';
+import { addApplication, getApplication, getDiscordNickname, getRegion } from '@core/lib/me';
 import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type MemberRegion } from '@studyclub/types';
@@ -24,7 +24,7 @@ import { kindRules } from '@/proto/lib/study-kind';
  *
  * 이름·이메일은 폼에 두지 않는다 — 계정에서 읽기만 한다.
  * 디스코드 **계정 연동**은 이 화면 앞에서 확인한다. 서버 별명이 있으면 기본값으로 채우고
- * 지원자가 고칠 수 있다. 고친 값은 계정에 다시 저장한다.
+ * 지원자가 고칠 수 있다. 고친 값은 신청서에만 남는다.
  *
  * 참여 가능한 요일은 스터디 신청 폼에서 받는다. 확정된 진행 일정이 있으면 그 시간에
  * 참여 가능한지 확인도 받는다. 클럽은 모임 시각이 없어 둘 다 묻지 않는다 (POL-0012).
@@ -315,7 +315,6 @@ export function ApplyDialog({
     setInvalidKey(null);
     setSubmitError(null);
     setSaving(true);
-    setDiscordNickname(draftNick);
     try {
       const reqBody: Record<string, unknown> = {
         discordNickname: draftNick.trim(),

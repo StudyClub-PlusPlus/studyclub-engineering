@@ -20,15 +20,12 @@ import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { getUser, setUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
-import { DiscordPopupError, linkDiscord, requestDiscordCode, syncDiscordNickname } from '@/features/profile/discord';
+import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
-import { profileKeys } from '@/features/profile/queries';
-import { fetchAccount } from '@/features/profile/repository';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
-import { getQueryClient } from '@/lib/query-client';
 
 const FORM_CHANGED = {
   ko: '신청 폼이 변경되었어요. 바뀐 질문을 확인한 뒤 다시 신청해 주세요.',
@@ -83,37 +80,6 @@ function StudyFormHeader({
       </section>
     </div>
   );
-}
-
-/**
- * 새로고침 실패 문구. 새로고침은 디스코드 연동을 다시 하므로, 브라우저 디스코드에 다른 계정으로 로그인돼 있으면 서버가 409 로 막는다
- * (참여 중 계정 바꾸기 금지 POL-0007 · 다른 회원에 연동된 계정). 그때는 어느 계정으로 로그인해야 하는지 알려 준다.
- */
-async function nicknameRefreshError(e: unknown, accountId: number): Promise<{ ko: string; en: string }> {
-  if (e instanceof DiscordPopupError) {
-    return {
-      ko: '디스코드 창이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.',
-      en: 'The Discord window was blocked. Allow pop-ups in your browser and try again.',
-    };
-  }
-  if (e instanceof ApiError && e.status === 409) {
-    let handle: string | null = null;
-    try {
-      handle = (await getQueryClient().fetchQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount }))
-        .discordHandle ?? null;
-    } catch {
-      // 이름을 못 읽어도 안내는 한다
-    }
-    const who = handle ? `@${handle}` : '연동한 계정';
-    return {
-      ko: `디스코드 창에 로그인된 계정이 연동한 계정(${who})과 다릅니다. 디스코드에서 ${who} 으로 로그인한 뒤 다시 눌러 주세요. 지금 값으로도 신청할 수 있습니다.`,
-      en: `The Discord account you are signed in with is not the one you connected (${who}). Sign in to Discord as ${who} and try again. You can still apply with the current value.`,
-    };
-  }
-  return {
-    ko: '별명을 불러오지 못했습니다. 다시 시도해 주세요. 지금 값으로도 신청할 수 있습니다.',
-    en: 'Could not load your nickname. Please try again. You can still apply with the current value.',
-  };
 }
 
 export function ApplyDialog({
@@ -175,7 +141,7 @@ export function ApplyDialog({
 
   type FormInput = z.input<typeof applySchema>;
   type FormValues = z.output<typeof applySchema>;
-  const { control, setValue, getValues, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
+  const { control, setValue, getValues, getFieldState, reset, handleSubmit } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(applySchema),
     defaultValues: { agreed: false, days: [], discordNickname: '', answers: {}, otherSelected: {}, otherTexts: {} },
     shouldFocusError: false,
@@ -194,8 +160,6 @@ export function ApplyDialog({
   const [done, setDone] = useState(false);
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
-  const [refreshingNick, setRefreshingNick] = useState(false);
-  const [nickError, setNickError] = useState<string | null>(null);
   const shownQuestions = useRef<ApiStudyApplicationForm['questions'] | null>(null);
 
   const dialogOpenTracked = useRef(false);
@@ -293,12 +257,12 @@ export function ApplyDialog({
       otherSelected: {},
       otherTexts: {},
     });
-    setNickError(null);
     // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
     const user = getUser();
     if (user) {
       void syncDiscordNickname(user.id).then((nick) => {
-        if (nick) setValue('discordNickname', nick);
+        // 그새 지원자가 고쳤으면 덮어쓰지 않는다
+        if (nick && !getFieldState('discordNickname').isDirty) setValue('discordNickname', nick);
       });
     }
     setError(null);
@@ -307,7 +271,7 @@ export function ApplyDialog({
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
-  }, [open, reset, setValue]);
+  }, [open, reset, setValue, getFieldState]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
   useEffect(() => {
@@ -341,28 +305,6 @@ export function ApplyDialog({
     if (done) onSubmitted();
     setDone(false);
     onClose();
-  }
-
-  /** 새로고침 — 디스코드 연동을 한 번 더 해서 서버가 별명을 다시 받게 한다. 팝업은 클릭과 같은 틱에 연다 */
-  async function refreshNickname() {
-    const user = getUser();
-    if (!user || refreshingNick) return;
-    const code = requestDiscordCode();
-    setRefreshingNick(true);
-    setNickError(null);
-    try {
-      await linkDiscord(user.id, code, 'apply_nickname_refresh');
-      const nick = await syncDiscordNickname(user.id);
-      if (nick) {
-        clearInvalid('discord');
-        setValue('discordNickname', nick, { shouldDirty: true });
-      }
-    } catch (e) {
-      if (e instanceof DiscordPopupError && e.reason === 'cancelled') return;
-      setNickError(t(await nicknameRefreshError(e, user.id), locale));
-    } finally {
-      setRefreshingNick(false);
-    }
   }
 
   function toggleDay(key: string) {
@@ -607,12 +549,12 @@ export function ApplyDialog({
 
                 <section ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
                   <DiscordNicknameField
-                    locale={locale}
                     value={draftNick}
                     invalid={invalidKey === 'discord'}
-                    refreshing={refreshingNick}
-                    error={nickError}
-                    onRefresh={() => void refreshNickname()}
+                    onChange={(v) => {
+                      clearInvalid('discord');
+                      setValue('discordNickname', v, { shouldDirty: true });
+                    }}
                   />
                   <FieldHint field='discord' />
                 </section>

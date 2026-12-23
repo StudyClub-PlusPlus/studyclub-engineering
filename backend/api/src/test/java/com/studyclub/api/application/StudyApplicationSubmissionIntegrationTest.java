@@ -63,7 +63,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청 제출은 신청서와 계정 별명을 저장하고 기본 반 명부에 넣는다")
+    @DisplayName("성공 - 신청 제출은 신청서를 저장하고 기본 반 명부에 넣으며 계정 별명은 바꾸지 않는다")
     void submitsApplicationAndJoinsDefaultGroup() {
         var response =
                 rest.postForEntity(
@@ -86,7 +86,7 @@ class StudyApplicationSubmissionIntegrationTest {
                                 "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
                                 String.class,
                                 LINKED_ACCOUNT_ID))
-                .isEqualTo("새 별명");
+                .isNull();
         assertThat(
                         jdbcTemplate.queryForList(
                                 "SELECT STUDY_GROUP_ID, STATUS, PARTICIPANT_ROLE FROM STUDY_PARTICIPANT"
@@ -221,8 +221,8 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 연동 때 받아 둔 서버 별명이 있으면 요청의 별명 대신 그 값을 쓴다")
-    void usesStoredDiscordNicknameOverRequest() {
+    @DisplayName("성공 - 지원자가 고친 별명은 신청서에만 저장하고 계정 별명은 그대로 둔다")
+    void savesRequestNicknameWithoutChangingAccount() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
                 "서버별명/SWE",
@@ -241,8 +241,8 @@ class StudyApplicationSubmissionIntegrationTest {
                                 String.class,
                                 RECRUITMENT_ID,
                                 LINKED_ACCOUNT_ID))
-                .contains("\"discordNickname\":\"서버별명/SWE\"")
-                .doesNotContain("새 별명");
+                .contains("\"discordNickname\":\"새 별명\"")
+                .doesNotContain("서버별명/SWE");
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
@@ -1060,8 +1060,12 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 본인 계정 조회는 제출한 서버 별명을 반환한다")
-    void ownAccountReturnsSubmittedNickname() {
+    @DisplayName("성공 - 신청을 제출해도 본인 계정의 서버 별명은 바뀌지 않는다")
+    void submissionKeepsOwnAccountNickname() {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
+                "서버별명/SWE",
+                LINKED_ACCOUNT_ID);
         var submitted =
                 rest.postForEntity(
                         "/api/studies/" + STUDY_ID + "/applications",
@@ -1077,7 +1081,7 @@ class StudyApplicationSubmissionIntegrationTest {
                         Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).containsEntry("discordNickname", "새 별명");
+        assertThat(response.getBody()).containsEntry("discordNickname", "서버별명/SWE");
 
         var other =
                 rest.exchange(
