@@ -29,6 +29,7 @@ import {
   parseOnboardingFieldErrors,
   returnPath,
   saveDraft,
+  skipsDiscordStep,
   type OnboardingDraft,
   type OnboardingFieldErrors,
 } from '@/features/onboarding/model';
@@ -360,8 +361,11 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
           });
         },
       );
-      // 가입 완료와 디스코드 연결은 독립 — 연결 선택 단계로 보낸다 (DSC-03)
-      router.replace(`/${locale}/onboarding?step=discord&next=${encodeURIComponent(next)}`);
+      // 가입 완료와 디스코드 연결은 독립 — 일반 가입 · 스터디 신청은 연결 단계로 보내고,
+      // 행사 신청 · 문의 작성 · 개선 의견은 디스코드 단계 없이 바로 원래 작성 창으로 돌아간다 (DSC-03, #621)
+      router.replace(
+        skipsDiscordStep(next) ? next : `/${locale}/onboarding?step=discord&next=${encodeURIComponent(next)}`,
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {

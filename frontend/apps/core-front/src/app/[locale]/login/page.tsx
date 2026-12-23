@@ -22,8 +22,7 @@ import {
   loginErrorFromOAuthPopup,
 } from '@/features/auth/login-errors';
 import { exchangeSocialLogin } from '@/features/auth/repository';
-import { returnPath } from '@/features/onboarding/model';
-import { memberEntryPath } from '@/features/profile-fields/access';
+import { loginReturnTarget, memberEntryPath } from '@/features/profile-fields/access';
 import { track } from '@/lib/analytics';
 import { afterAnalyticsReady } from '@/lib/analytics-privacy-state';
 
@@ -44,7 +43,7 @@ function LoginForm() {
   const router = useRouter();
   const search = useSearchParams();
   const locale = (params?.locale as string) ?? 'ko';
-  const next = returnPath(search.get('next'), locale as Locale);
+  const next = loginReturnTarget(search.get('next'), locale as Locale);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

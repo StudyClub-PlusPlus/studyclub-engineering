@@ -5,12 +5,18 @@ import OnboardingPage from './page';
 import { ONBOARDING_CONSENT_VERSION } from '@/features/onboarding/model';
 import { ApiError } from '@/lib/http';
 
-const mocks = vi.hoisted(() => ({ complete: vi.fn(), availability: vi.fn(), replace: vi.fn(), setUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  complete: vi.fn(),
+  availability: vi.fn(),
+  replace: vi.fn(),
+  setUser: vi.fn(),
+  search: new URLSearchParams(),
+}));
 const router = { replace: mocks.replace };
 vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'ko' }),
   useRouter: () => router,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mocks.search,
 }));
 vi.mock('@/features/onboarding/repository', () => ({ completeOnboarding: mocks.complete }));
 vi.mock('@/features/profile/nickname-repository', () => ({ checkNicknameAvailability: mocks.availability }));
@@ -52,6 +58,7 @@ const draftKey = 'sc_onboarding_draft_1';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.search = new URLSearchParams();
   sessionStorage.clear();
   // 현재 동의 문안 버전으로 저장된 초안 — 버전이 다르거나 없으면 동의 체크는 복원되지 않는다
   sessionStorage.setItem(draftKey, JSON.stringify({ ...draft, consentVersion: ONBOARDING_CONSENT_VERSION }));
@@ -182,6 +189,20 @@ describe('onboarding form', () => {
     await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
     expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ ...payloadFields, nickname: '테스터', age14Confirmed: true }));
     expect(sessionStorage.getItem(draftKey)).toBeNull();
+  });
+
+  it.each([
+    ['일반 가입', '', '/ko/onboarding?step=discord&next=%2Fko%2Fmy'],
+    ['스터디 신청', '/ko/studies/3?apply=1', '/ko/onboarding?step=discord&next=%2Fko%2Fstudies%2F3%3Fapply%3D1'],
+    ['행사 신청', '/ko/events/5?apply=1', '/ko/events/5?apply=1'],
+    ['문의 작성', '/ko/my/feedbacks?write=1', '/ko/my/feedbacks?write=1'],
+    ['개선 의견', '/ko/studies/3?feedback=idea', '/ko/studies/3?feedback=idea'],
+  ])('가입 목적별 복귀 — %s', async (_purpose, next, expected) => {
+    if (next) mocks.search = new URLSearchParams({ next });
+    mocks.complete.mockResolvedValue({ id: 1, nickname: '테스터', timeZone: 'Asia/Seoul' });
+    const form = await readyForm();
+    fireEvent.submit(form);
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(expected));
   });
 
   it('blocks submission when the asynchronous nickname check reports a conflict', async () => {

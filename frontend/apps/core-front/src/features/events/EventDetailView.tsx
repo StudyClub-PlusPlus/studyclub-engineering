@@ -126,7 +126,8 @@ export function EventDetailView({
   function openApply() {
     const user = getUser();
     if (event.applyBlockedReason === 'LOGIN_REQUIRED' || !user) {
-      router.push(`/${locale}/login?next=${encodeURIComponent(`/${locale}/events/${eventId}`)}`);
+      // 로그인 · 가입을 마치면 이 행사의 신청 창이 열리도록 신청 의도(`apply=1`)를 남긴다
+      router.push(`/${locale}/login?next=${encodeURIComponent(`/${locale}/events/${eventId}?apply=1`)}`);
       return;
     }
     if (event.applyBlockedReason === 'ONBOARDING_REQUIRED' || !user.onboardingCompletedAt) {
@@ -158,15 +159,16 @@ export function EventDetailView({
   openApplyRef.current = openApply;
   const consumedApplyIntent = useRef(false);
   useEffect(() => {
-    // 서버가 로그인 없이 미리 그린 값(placeholder)의 canApply 는 늘 false 라, 회원 기준 응답이 올 때까지 기다린다
-    if (consumedApplyIntent.current || isPlaceholderData) return;
+    // 서버가 로그인 없이 미리 그린 값(placeholder)의 canApply 는 늘 false 라, 회원 기준 응답이 올 때까지 기다린다.
+    // 보충 입력 전에 받아 둔 옛 조회(PROFILE_REQUIRED)가 캐시에 남아 있을 수도 있어, 돌아온 뒤의 최신 조회가 끝날 때까지도 기다린다
+    if (consumedApplyIntent.current || isPlaceholderData || isFetching) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('apply') !== '1') return;
     consumedApplyIntent.current = true;
     url.searchParams.delete('apply');
     router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
     if (event.canApply) openApplyRef.current();
-  }, [event.canApply, isPlaceholderData, router]);
+  }, [event.canApply, isPlaceholderData, isFetching, router]);
 
   useEffect(() => {
     if (!applyOpen) return;

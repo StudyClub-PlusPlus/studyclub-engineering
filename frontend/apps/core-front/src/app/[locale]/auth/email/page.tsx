@@ -8,8 +8,7 @@ import { Button, Input, Segmented } from '@studyclub/ui';
 
 import { setLoginMethod, setSuggestedNickname, setUser } from '@/features/auth/auth';
 import { browserLoginResponseSchema } from '@/features/auth/response-schema';
-import { returnPath } from '@/features/onboarding/model';
-import { memberEntryPath } from '@/features/profile-fields/access';
+import { loginReturnTarget, memberEntryPath } from '@/features/profile-fields/access';
 
 // 메뉴에 없는 테스트 로그인 (specs/stage-email-login). 백엔드 스위치가 꺼진 환경에서는 API 가 404 다.
 type Step = 'login' | 'signup' | 'verify';
@@ -50,7 +49,7 @@ function TestLoginForm() {
   const router = useRouter();
   const search = useSearchParams();
   const locale = (params?.locale as string) ?? 'ko';
-  const next = returnPath(search.get('next'), locale as Locale);
+  const next = loginReturnTarget(search.get('next'), locale as Locale);
   const invited = search.get('email') ?? '';
 
   const [step, setStep] = useState<Step>(invited ? 'signup' : 'login');

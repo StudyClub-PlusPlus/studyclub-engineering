@@ -155,6 +155,22 @@ export function returnPath(raw: string | null, locale: Locale): string {
 }
 
 /**
+ * 가입을 마친 뒤 디스코드 연결 단계를 건너뛰고 바로 원래 작성 창으로 돌아가는 목적인가(#621 PRD).
+ * 행사 신청 · 문의 작성 · 개선 의견 남기기는 건너뛴다. 일반 가입 · 스터디 신청은 디스코드 연결 선택 · 안내를 거친다.
+ */
+export function skipsDiscordStep(next: string): boolean {
+  try {
+    const url = new URL(next, 'https://studyclub.invalid');
+    const path = url.pathname.replace(/^\/(ko|en)(?=\/|$)/, '').replace(/\/$/, '');
+    if (/^\/events\/[^/]+$/.test(path) && url.searchParams.get('apply') === '1') return true;
+    if (path === '/my/feedbacks' && url.searchParams.get('write') === '1') return true;
+    return url.searchParams.get('feedback') === 'idea';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 신청하기 → 로그인·온보딩·디스코드 연결을 거치는 동안 「이 스터디 신청서를 열 의도」를 주소에 남긴다.
  * 상세로 돌아온 뒤 ApplyButton 이 소비하고 지운다 (새로고침 때 반복 방지).
  */
