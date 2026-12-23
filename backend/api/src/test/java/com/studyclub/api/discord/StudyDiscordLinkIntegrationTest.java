@@ -190,6 +190,33 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패_채널_주소가_있으면_재시도는_봇을_부르지_않고_409_이고_주소를_지우면_만든다")
+    void 실패_채널_주소가_있으면_재시도는_봇을_부르지_않고_409() {
+        bot.respond(409, DUPLICATE_NAME);
+        Long studyId = createStudy("알고리즘 스터디");
+        bot.reset();
+        bot.respond(201, created());
+        jdbcTemplate.update(
+                "UPDATE STUDY SET DISCORD_CHANNEL_URL = ? WHERE ID = ?",
+                "https://discord.com/channels/123/456",
+                studyId);
+
+        var rejected =
+                rest.postForEntity(linkPath(studyId), authenticated(ADMIN_ID, null), Map.class);
+
+        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(rejected.getBody()).containsEntry("errorCode", "CONFLICT");
+        assertThat(bot.requests).isEmpty();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
+
+        jdbcTemplate.update("UPDATE STUDY SET DISCORD_CHANNEL_URL = NULL WHERE ID = ?", studyId);
+        var created =
+                rest.postForEntity(linkPath(studyId), authenticated(ADMIN_ID, null), Map.class);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
     @DisplayName("실패_재시도에서_봇이_409_를_주면_409")
     void 실패_재시도에서_봇이_409_를_주면_409() {
         bot.respond(409, DUPLICATE_NAME);

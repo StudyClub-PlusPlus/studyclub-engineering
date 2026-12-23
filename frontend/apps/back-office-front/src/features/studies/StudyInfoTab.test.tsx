@@ -101,7 +101,7 @@ describe('디스코드 채널 만들기 · 생성 기록', () => {
     detail = { ...original, discordChannelUrl: 'https://discord.com/channels/1/2', canLinkDiscord: false };
     await open();
     expect(screen.getByRole('button', { name: '디스코드 채널 만들기' })).toBeDisabled();
-    expect(screen.getByText('채널 주소가 이미 있습니다.')).toBeVisible();
+    expect(screen.getByText('채널 주소를 지우고 저장하면 만들 수 있습니다.')).toBeVisible();
   });
 
   it('하는 일은 「?」 안에 둔다', async () => {

@@ -149,7 +149,7 @@ export function StudyInfoTab({
           <span className='type-label-lg'>디스코드 연결</span>
           <HelpPopover label='디스코드 연결 설명'>
             디스코드에 이 스터디의 카테고리 · 채널 · 역할을 만들고 참여 중인 크루에게 역할을 줍니다. 디스코드 채널
-            주소가 이미 있으면 만들 수 없습니다.
+            주소가 있으면 지우고 저장한 뒤 만듭니다.
           </HelpPopover>
         </div>
         <span role='status' className='type-body-sm text-fg-muted'>
@@ -165,7 +165,7 @@ export function StudyInfoTab({
           </Button>
         )}
         {!detail.discordLinked && !detail.canLinkDiscord && (
-          <p className='type-body-sm text-fg-muted'>채널 주소가 이미 있습니다.</p>
+          <p className='type-body-sm text-fg-muted'>채널 주소를 지우고 저장하면 만들 수 있습니다.</p>
         )}
         {detail.canLinkDiscord && dirty && <p className='type-body-sm text-fg-muted'>저장 후 만들 수 있습니다.</p>}
       </section>
