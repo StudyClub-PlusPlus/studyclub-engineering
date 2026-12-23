@@ -340,7 +340,7 @@ erDiagram
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
 | BE | `GET /api/studies/{studyId}/applications/me` | 구현완료 | 없음 |
-| BE | `PATCH /api/me` (별명 갱신) | 구현완료 · 2026-12 개편으로 별명은 서버가 `이름/직군/지역`으로 만든다 ([profile-fields 스펙](../../../specs/profile-fields/spec.md)) | 신청 제출이 계정 별명을 덮어쓰지 않도록 변경 · 제출 403 을 `errorCode` 로 분기. 신청서 별명 항목 제거는 이번 개발 뒤 스터디 스쿼드에 따로 요청 |
+| BE | `PATCH /api/me` (별명 갱신) | 구현완료 · 2026-12 개편으로 별명은 서버가 `이름/직군/지역`으로 만든다 ([profile-fields 스펙](../../../specs/profile-fields/spec.md)) | 제출 403 을 `errorCode` 로 분기 (계정 별명을 덮어쓰지 않는 것은 PR #684 에서 구현). 신청서 별명 항목 제거는 이번 개발 뒤 스터디 스쿼드에 따로 요청 |
 | BE | `POST /api/me/discord/link` | 구현완료 — 프론트 OAuth 팝업 연결됨 (DSC-04, #369) | 없음 |
 | Playground | 가입 후 선택·신청 복귀·연결 실패 | 구현 · 브라우저 시뮬레이션 | 없음 |
 
@@ -363,7 +363,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 
 | 대상 | 필드 | 제약 |
 | --- | --- | --- |
-| 계정 | `DISCORD_NICKNAME` | VARCHAR(100). 위 표. 신청 제출 때 계정에도 쓴다 |
+| 계정 | `DISCORD_NICKNAME` | VARCHAR(100). 신청 칸의 기본값. 신청 제출은 이 값을 바꾸지 않는다 — 고친 값은 신청의 `FORM_ANSWER` 에만 저장한다 |
 | 계정 | `DISCORD_ID` · `DISCORD_HANDLE` | 연동 완료 뒤에만 폼을 연다. 신청 POST도 이 값이 있어야 한다 |
 | 신청 | `FORM_ANSWER` | JSON. 별명·요일·일정 확인·추가 질문 답. 행이 있으면 제출 완료 |
 | 신청 | `QUESTIONS_SNAPSHOT` | JSON. 답을 검사한 그 질문의 사본. 캡틴이 폼을 고쳐도 이 신청은 이 사본으로 읽는다 |
