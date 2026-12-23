@@ -42,6 +42,7 @@ import {
   lifecycleState,
   publishState,
   recruitmentTimeZones,
+  toISODate,
 } from '@studyclub/utils';
 import { ArrowLeft, ArrowRight, CalendarPlus, Lock, Plus } from 'lucide-react';
 
@@ -159,6 +160,8 @@ export function StudyConsole({
   // 클럽 기수면 출석은 날짜별 출석부(구글 시트를 대신한다) — 위 숫자 칸 · 출석 탭 · 다음 달 기수 창이 같은 시트를 본다
   const club = clubOfStudy(study);
   const [clubSheet] = useClubCohort(club);
+  // 정보 탭에서 종료일을 당기면 「다음 달 기수 만들기」가 그 날짜로 계산한다
+  const [endAt, setEndAt] = useState(() => toISODate(study.endAt) ?? undefined);
   const clubStats = useMemo(
     () =>
       club && {
@@ -933,7 +936,13 @@ export function StudyConsole({
           />
         )}
         {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
-        {tab === 'info' && <StudyInfoTab study={study} onSave={onSave} />}
+        {tab === 'info' && <StudyInfoTab
+            study={study}
+            onSave={(patch) => {
+              setEndAt(toISODate(patch.endAt) ?? undefined);
+              onSave?.(patch);
+            }}
+          />}
       </div>
 
       {reusable && <StudyCreateDialog open={reuseOpen} onClose={() => setReuseOpen(false)} reuseOf={study} />}
@@ -942,6 +951,7 @@ export function StudyConsole({
           open={nextOpen}
           onClose={() => setNextOpen(false)}
           sheet={clubSheet}
+          endAt={endAt}
           onCreated={() => setNextMade(true)}
           onGoAttendance={() => requestTab('attendance')}
         />

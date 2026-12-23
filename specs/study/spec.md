@@ -543,6 +543,10 @@ private StudyDetailResponse toDetail(Study study) {
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
 | kickoffAt         | String  | N | ISO 8601 UTC. 킥오프 일시. 선택이다. `startAt` 이 있으면 `displayTimeZone` 기준 시작일 당일까지만 받는다(늦으면 400 `kickoffAt: …`). `CLUB` 에는 없다. `STUDY` 는 킥오프 반(`GROUP_TYPE = KICKOFF`)을 늘 만들고 회차는 일시를 보냈을 때만 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
 
+#### 원본 검색 응답 추가분 — 스펙작성중 (2026-12-22, 미구현)
+
+[ST-001 PRD](../../01-planning/stories/study-create/PRD.md) 의 「복제할 스터디」 둘째 줄·가져온 원본 카드에 필요한 계약 초안이다. 원본 검색 응답 `items[]` 에 `category` · `startAt` · `thumbnailUrl` 을 더한다. 지금 응답은 `studyId` · `title` 뿐이다.
+
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**
 
 | 필드                       | 고정값                     | 비고                                                                                                                                          |
