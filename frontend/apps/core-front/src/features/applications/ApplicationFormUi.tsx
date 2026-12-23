@@ -11,10 +11,53 @@ export function formCardClass() {
   return 'rounded-xl border border-border bg-surface px-6 py-5';
 }
 
+// 경로 뒤에서는 낱말(`GPT모델` · `AI평가`)과 조사 · 어미를 가려야 한다. 붙은 한글이 조사 · 어미로 시작하면 통째로,
+// 낱말 뒤에 붙었으면 그 꼬리만 뗀다. 한 글자 조사는 붙은 한글이 그것뿐일 때만 뗀다. 규칙만으로 다 가를 수는 없다
+const PARTICLE_START =
+  /^(에서|에게|에는|에도|으로|로는|로도|부터|까지|처럼|입니다|이에요|예요|이라|인데|인지|이며|이고|이랑|참고|참조|확인|보세요|를)/;
+const PARTICLE_SUFFIX =
+  /(에서|에게|에는|에도|로는|로도|으로|부터|까지|처럼|입니다|이에요|예요|이라는|이라고|인데|인지|참고하세요|참고|를|을)(?:만|의|도|는|요)*$/;
+const PARTICLE_ONLY = /^(?:에|로|은|는|이|가|의|와|과|도|만|나|랑|이나|이랑|보다|이고|이며)+$/;
+
+function trimParticle(url: string): string {
+  // `/`·`=` 등 바로 뒤에서 시작하는 한글은 경로라 남긴다
+  const run = /(?<=[^가-힣/=\-_#?&])[가-힣]+$/.exec(url)?.[0];
+  if (!run) return url;
+  // 도메인만 있는 주소에는 한글 경로가 올 수 없다
+  const hostOnly = /^https?:\/\/[^/?#]+$/i.test(url);
+  if (hostOnly || PARTICLE_ONLY.test(run) || PARTICLE_START.test(run)) return url.slice(0, -run.length);
+  return url.replace(PARTICLE_SUFFIX, '');
+}
+
+/** 맨 URL 뒤에 붙은 문장 부호 · 짝 없는 닫는 괄호 · 조사를 떼어 낸다 */
+function trimUrl(raw: string): string {
+  let url = raw;
+  for (;;) {
+    let next = trimParticle(url.replace(/[.,;:!?\]}]+$/, ''));
+    if (next.endsWith(')') && next.split(')').length > next.split('(').length) next = next.slice(0, -1);
+    if (next === url) return url;
+    url = next;
+  }
+}
+
+function externalLink(key: string, href: string, label: string) {
+  return (
+    <a
+      key={key}
+      href={href}
+      target='_blank'
+      rel='noreferrer noopener'
+      className='break-all text-brand underline underline-offset-2'
+    >
+      {label}
+    </a>
+  );
+}
+
 function formatInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const regex =
-    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_/g;
+    /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|(?<![A-Za-z0-9])_([^_]+)_(?![A-Za-z0-9])|(https?:\/\/[^\s<>"'`]+)/g;
   let last = 0;
   let i = 0;
   let m: RegExpExecArray | null;
@@ -28,11 +71,7 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
       const href = m[4].trim();
       const isSafe = /^https?:\/\//i.test(href) || href.startsWith('/');
       if (isSafe) {
-        nodes.push(
-          <a key={key} href={href} target='_blank' rel='noreferrer noopener' className='text-brand underline underline-offset-2'>
-            {m[3]}
-          </a>,
-        );
+        nodes.push(externalLink(key, href, m[3]));
       } else {
         nodes.push(<span key={key}>{m[3]}</span>);
       }
@@ -43,11 +82,14 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
         </code>,
       );
     } else if (m[6] !== undefined || m[7] !== undefined) {
-      nodes.push(<strong key={key}>{m[6] ?? m[7]}</strong>);
+      nodes.push(<strong key={key}>{formatInline(m[6] ?? m[7], key)}</strong>);
     } else if (m[8] !== undefined) {
-      nodes.push(<del key={key}>{m[8]}</del>);
+      nodes.push(<del key={key}>{formatInline(m[8], key)}</del>);
+    } else if (m[9] !== undefined || m[10] !== undefined) {
+      nodes.push(<em key={key}>{formatInline(m[9] ?? m[10], key)}</em>);
     } else {
-      nodes.push(<em key={key}>{m[9] ?? m[10]}</em>);
+      const url = trimUrl(m[11]);
+      nodes.push(externalLink(key, url, url), m[11].slice(url.length));
     }
     last = regex.lastIndex;
   }
@@ -333,12 +375,7 @@ export function QuestionFillView({
         <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />
         <div className='flex flex-col gap-2'>
           {options.map((o, i) => (
-            <Checkbox
-              key={`${o}-${i}`}
-              label={o}
-              checked={(values ?? []).includes(o)}
-              onChange={() => onToggle?.(o)}
-            />
+            <Checkbox key={`${o}-${i}`} label={o} checked={(values ?? []).includes(o)} onChange={() => onToggle?.(o)} />
           ))}
           {q.allowOther && (
             <div className='flex items-center gap-2'>

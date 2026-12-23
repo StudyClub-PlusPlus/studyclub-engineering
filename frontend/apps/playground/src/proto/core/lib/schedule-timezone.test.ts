@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+
+import { RecruitmentTimeZoneField } from '@console/components/RecruitmentTimeZoneField';
 import { classView, FIRST_CLASS } from '@console/lib/class-view';
 import { countCrewTimeZones, groupTimeZones, usedMemberTimeZones } from '@console/lib/crew-timezones';
 import { daysUntil, upcomingEvents } from '@console/lib/dashboard';
@@ -32,6 +35,7 @@ import {
 import { zoneOffset } from '@core/lib/time-zones';
 import { createEventPreviewState, getStudyCrew, studies } from '@studyclub/mock';
 import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 import { snapToOnboardingZone, isOnboardingTimeZone } from './onboarding';
 import { matchesRecruitmentZone, recruitmentTimeZones, recruitmentZoneOptions, recruitmentZoneLabel } from './recruitment-timezones';
@@ -529,3 +533,10 @@ setTimeZone(uniqueZone, 'preview-timezone-test@example.com');
 assert.equal(readMemberTimeZones()['preview-timezone-test@example.com'], uniqueZone);
 assert.equal(countCrewTimeZones([{email:'preview-timezone-test@example.com'}, {email:'PREVIEW-TIMEZONE-TEST@example.com'}])[0]?.count, 1);
 console.log('회원 설정 집계 연결·스냅샷 유지·마감 순간 경계·지역별 D-day 검사 통과');
+
+// 등록·수정 창의 모집 시간대 선택지 이름은 목록 라벨과 같다.
+const zoneField = renderToStaticMarkup(
+  createElement(RecruitmentTimeZoneField, { value: { mode: 'unset', zones: [] }, onChange: () => {} }),
+);
+assert(zoneField.includes('>한국 미국 동시<'));
+console.log('모집 시간대 선택지 이름 검사 통과');

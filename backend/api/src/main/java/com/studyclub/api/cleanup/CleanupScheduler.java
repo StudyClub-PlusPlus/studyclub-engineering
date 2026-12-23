@@ -3,6 +3,7 @@ package com.studyclub.api.cleanup;
 import com.studyclub.api.analytics.AnalyticsDeletionCleanup;
 import com.studyclub.api.audit.AuditRetentionService;
 import com.studyclub.api.feedback.FeedbackRetentionService;
+import com.studyclub.api.study.StudyViewRetentionService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.api.webnotification.WebNotificationRetentionService;
 import java.time.Instant;
@@ -26,6 +27,8 @@ public class CleanupScheduler {
     private final boolean auditEnabled;
     private final WebNotificationRetentionService webNotification;
     private final boolean webNotificationEnabled;
+    private final StudyViewRetentionService studyViews;
+    private final boolean studyViewsEnabled;
 
     public CleanupScheduler(
             CleanupRunner runner,
@@ -38,7 +41,9 @@ public class CleanupScheduler {
             @Value("${upload.cleanup.enabled:true}") boolean storageEnabled,
             @Value("${audit.retention.enabled:true}") boolean auditEnabled,
             WebNotificationRetentionService webNotification,
-            @Value("${web-notification.retention.enabled:true}") boolean webNotificationEnabled) {
+            @Value("${web-notification.retention.enabled:true}") boolean webNotificationEnabled,
+            StudyViewRetentionService studyViews,
+            @Value("${study-view.retention.enabled:true}") boolean studyViewsEnabled) {
         this.analytics = analytics;
         this.analyticsEnabled = analyticsEnabled;
         this.runner = runner;
@@ -51,10 +56,13 @@ public class CleanupScheduler {
         this.webNotification = webNotification;
         this.webNotificationEnabled = webNotificationEnabled;
         runner.register("webNotification", webNotificationEnabled);
+        this.studyViews = studyViews;
+        this.studyViewsEnabled = studyViewsEnabled;
         runner.register("feedback", feedbackEnabled);
         runner.register("storage", storageEnabled);
         runner.register("audit", auditEnabled);
         runner.register("analytics", analyticsEnabled);
+        runner.register("study-view", studyViewsEnabled);
     }
 
     @Scheduled(
@@ -97,5 +105,13 @@ public class CleanupScheduler {
     public void webNotification() {
         if (webNotificationEnabled)
             runner.run("webNotification", () -> webNotification.cleanUp(Instant.now()));
+    }
+
+    @Scheduled(
+            scheduler = "dataCleanupScheduler",
+            fixedDelayString = "${cleanup.fixed-delay-ms:86400000}",
+            initialDelayString = "${cleanup.initial-delay-ms:60000}")
+    public void studyViews() {
+        if (studyViewsEnabled) runner.run("study-view", () -> studyViews.cleanUp(Instant.now()));
     }
 }

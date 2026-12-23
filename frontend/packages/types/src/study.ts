@@ -79,6 +79,10 @@ export type Study = {
   kickoffLabel?: string;
   /** 목록 카드의 킥오프 날짜(`YYYY-MM-DD`, 표시 시간대). 킥오프가 없는 스터디는 비어 있다 */
   kickoffLocalDate?: string;
+  /** 담당 캡틴의 닉네임. 상세에만 온다 (POL-0007 — 닉네임 말고는 공개하지 않는다) */
+  captainNickname?: string;
+  /** 공고를 본 사람 수. 상세에만 온다 */
+  viewCount?: number;
   displayTimeZone?: string;
   lead?: string;
   seats?: { total: number; taken: number };

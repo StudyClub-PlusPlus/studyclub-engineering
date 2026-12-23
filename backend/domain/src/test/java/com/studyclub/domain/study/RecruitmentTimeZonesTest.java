@@ -84,7 +84,7 @@ class RecruitmentTimeZonesTest {
     @DisplayName("라벨: 미정 · 모든 시간대 · 짧은 이름을 표시 순서로 / 로 잇는다")
     void label() {
         assertThat(RecruitmentTimeZones.UNSET.label()).isEqualTo("미정");
-        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("동시");
+        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("한국 미국 동시");
         assertThat(
                         RecruitmentTimeZones.of(
                                         "selected", List.of("America/Los_Angeles", "Asia/Seoul"))

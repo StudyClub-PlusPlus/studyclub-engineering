@@ -14,7 +14,7 @@ import { APPLY_COMPLETE_SPEC, APPLY_SPEC, DISCORD_GATE_SPEC } from '@/proto/spec
 export const VIEW_SPEC: ScreenSpec = {
   screen: '스터디 상세',
   notes: [
-    '시간대 공통 규칙: 01-planning/stories/timezone-expansion/PRD.md.','진행 일정은 운영자가 직접 입력한 문구를 그대로 표시한다. 회원 시간대로 자동 변환하지 않는다', '모집 시간대는 일정 문구와 별개로 표시한다', '모집 마감 일시는 회원 시간대로 변환하고 약칭을 붙인다. 현재 시각이 저장된 UTC 마감 이상이면 D-day와 관계없이 마감이다'],
+    '시간대 공통 규칙: 01-planning/stories/timezone-expansion/PRD.md.','진행 일정은 운영자가 직접 입력한 문구를 그대로 표시한다. 회원 시간대로 자동 변환하지 않는다', '진행 시간대는 일정 문구와 별개로 표시한다', '모집 마감 일시는 회원 시간대로 변환하고 약칭을 붙인다. 현재 시각이 저장된 UTC 마감 이상이면 D-day와 관계없이 마감이다'],
   chip: '스터디 상세보기',
   scope: 'view',
   entries: [
@@ -68,6 +68,53 @@ export const VIEW_SPEC: ScreenSpec = {
         '자동 유지가 실제로 어떻게 동작하는지(이월 명단 표시 등)는 이 프로토에서 보여주지 않는다',
       ],
       data: ['study.kind (club / study)'],
+    },
+    {
+      n: '5',
+      title: '담당 캡틴',
+      display: ['「담당 캡틴」 · 닉네임'],
+      policy: [
+        '그 기수의 담당 캡틴(STUDY.OWNER_CAPTAIN_ID) 한 명만 보인다',
+        '닉네임만 공개한다. 사진 · 실명 · 직군 · 지역은 보이지 않는다 (2026-12-23 결정)',
+      ],
+      data: ['study.host → 실서비스는 상세 응답의 captainNickname'],
+      when: '담당 캡틴이 있을 때. 없으면 이 자리를 비운다',
+    },
+    {
+      n: '6',
+      title: '조회 수',
+      display: ['「조회 N명」: 통틀어 본 사람 수'],
+      policy: [
+        '로그인하지 않은 사람을 포함해 누구에게나 보인다. 0 도 보인다',
+        '같은 사람은 하루 1회 기록한다. 화면 값은 전체 기간의 중복 없는 사람 수이고 다른 날 다시 와도 늘지 않는다',
+        '캡틴의 조회는 기록하지도 세지도 않는다',
+        '프로토의 값은 예시다. 방문해도 늘지 않는다',
+      ],
+      data: ['TODO(api): viewCount'],
+    },
+    {
+      n: '7',
+      title: '스터디 소개',
+      display: ['상세 소개 마크다운. 본문 색은 기본 글자색'],
+      behavior: ['링크를 누르면 새 탭으로 연다'],
+      policy: [
+        '[글](주소) 와 주소만 적은 http(s) URL 을 링크로 만든다. 그 밖의 스킴은 글자로만 보인다',
+        '문장 끝 부호와 주소에 붙여 쓴 한글은 링크에 넣지 않는다',
+      ],
+      data: ['study.description'],
+      when: '상세 소개가 있을 때',
+    },
+    {
+      n: '8',
+      title: '진행 시간대',
+      display: ['「한국 미국 동시 진행」 · 「한국 단독 진행」 · 「미국 단독 진행」 · 「미정」'],
+      policy: [
+        '동시(all) 이거나 한국 · 미국 지역이 함께 있으면 동시 진행',
+        '한 나라 지역만 있으면 단독 진행',
+        '그 밖의 나라가 저장된 옛 데이터는 지역 이름을 그대로 보인다',
+        '목록 카드 · 신청 폼도 같은 문구. 목록 카드는 미정이면 적지 않는다',
+      ],
+      data: ['study.recruitmentTimeZones'],
     },
   ],
 };

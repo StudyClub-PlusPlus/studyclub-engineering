@@ -133,6 +133,8 @@ public class SecurityConfig {
                                         .requestMatchers(
                                                 HttpMethod.GET, "/api/studies/*/application-form")
                                         .permitAll()
+                                        .requestMatchers(HttpMethod.POST, "/api/studies/*/views")
+                                        .permitAll()
                                         // 로컬 저장소가 내주는 사진 — 켜지 않으면 핸들러가 없어 404 다
                                         .requestMatchers(
                                                 HttpMethod.GET, LocalObjectStorage.PATH + "/**")

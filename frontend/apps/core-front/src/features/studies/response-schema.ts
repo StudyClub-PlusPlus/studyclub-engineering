@@ -61,7 +61,13 @@ export const apiStudyDetailSchema = z.object({
   /** 킥오프 일시 — STUDY 이고 킥오프 회차가 있을 때만. CLUB 이면 null */
   kickoffAt: z.union([z.string(), z.null()]),
   kickoffAtFormatted: formattedInstantSchema.nullable(),
+  /** 담당 캡틴의 닉네임만. 담당이 없으면 null. 옛 서버를 위해 비어 있어도 받는다 */
+  captainNickname: z.string().nullish(),
+  /** 공고를 본 사람 수. 옛 서버를 위해 비어 있어도 받는다 */
+  viewCount: z.number().optional(),
 });
+
+export const apiStudyViewSchema = z.object({ viewCount: z.number() });
 
 export const apiStudyPageSchema = z.object({
   items: z.array(apiStudySchema),

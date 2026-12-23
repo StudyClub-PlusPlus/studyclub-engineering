@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.studyclub.api.analytics.AnalyticsDeletionCleanup;
 import com.studyclub.api.audit.AuditRetentionService;
 import com.studyclub.api.feedback.FeedbackRetentionService;
+import com.studyclub.api.study.StudyViewRetentionService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.api.webnotification.WebNotificationRetentionService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -30,6 +31,7 @@ class CleanupSchedulerTest {
     private final AnalyticsDeletionCleanup analytics = mock(AnalyticsDeletionCleanup.class);
     private final WebNotificationRetentionService webNotification =
             mock(WebNotificationRetentionService.class);
+    private final StudyViewRetentionService studyViews = mock(StudyViewRetentionService.class);
     private final MeterRegistry registry = new SimpleMeterRegistry();
     private final ApplicationContextRunner context =
             new ApplicationContextRunner()
@@ -43,6 +45,7 @@ class CleanupSchedulerTest {
                     .withBean(AuditRetentionService.class, () -> audit)
                     .withBean(AnalyticsDeletionCleanup.class, () -> analytics)
                     .withBean(WebNotificationRetentionService.class, () -> webNotification)
+                    .withBean(StudyViewRetentionService.class, () -> studyViews)
                     .withBean(MeterRegistry.class, () -> registry);
 
     @Test
@@ -61,6 +64,7 @@ class CleanupSchedulerTest {
         when(analytics.cleanUp(any())).thenReturn(CleanupResult.completed(0, 0));
         when(webNotification.cleanUp(any())).thenReturn(CleanupResult.completed(0, 0));
         when(audit.cleanUp(any())).thenReturn(new CleanupResult(1, 0, 2, false));
+        when(studyViews.cleanUp(any())).thenReturn(CleanupResult.completed(0, 0));
         context.withBean(DefaultTask.class)
                 .withPropertyValues("cleanup.initial-delay-ms=0")
                 .run(
@@ -78,6 +82,8 @@ class CleanupSchedulerTest {
                                     .cleanUpWithResult(any(Instant.class));
                             verify(audit, timeout(3000).atLeastOnce()).cleanUp(any(Instant.class));
                             verify(analytics, timeout(3000).times(1)).cleanUp(any(Instant.class));
+                            verify(studyViews, timeout(3000).atLeastOnce())
+                                    .cleanUp(any(Instant.class));
                             DefaultTask defaultTask = ctx.getBean(DefaultTask.class);
                             assertThat(defaultTask.ran.await(3, TimeUnit.SECONDS)).isTrue();
                             assertThat(defaultTask.thread).doesNotStartWith("data-cleanup-");
@@ -112,7 +118,8 @@ class CleanupSchedulerTest {
                         "upload.cleanup.enabled=false",
                         "audit.retention.enabled=false",
                         "analytics.deletion.enabled=false",
-                        "web-notification.retention.enabled=false")
+                        "web-notification.retention.enabled=false",
+                        "study-view.retention.enabled=false")
                 .run(
                         ctx -> {
                             assertThat(
@@ -121,7 +128,7 @@ class CleanupSchedulerTest {
                                                     .await(3, TimeUnit.SECONDS))
                                     .isTrue();
                             verifyNoInteractions(
-                                    feedback, storage, audit, analytics, webNotification);
+                                    feedback, storage, audit, analytics, webNotification, studyViews);
                             assertThat(
                                             registry.get("cleanup.enabled")
                                                     .tag("task", "audit")
