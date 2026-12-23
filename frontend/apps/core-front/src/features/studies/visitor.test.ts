@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getVisitorId } from './visitor';
 
@@ -18,5 +18,14 @@ describe('getVisitorId', () => {
     document.cookie = 'sc_visitor=someone@example.com; path=/';
 
     expect(getVisitorId()).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('만든 날부터 1년 남는다', () => {
+    const write = vi.spyOn(document, 'cookie', 'set');
+
+    getVisitorId();
+
+    expect(write.mock.calls.at(-1)?.[0]).toContain(`Max-Age=${365 * 24 * 60 * 60};`);
+    write.mockRestore();
   });
 });
