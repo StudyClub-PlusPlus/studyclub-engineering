@@ -22,21 +22,24 @@ export function NextCohortDialog({
   open,
   onClose,
   sheet,
+  endAt,
   onCreated,
   onGoAttendance,
 }: {
   open: boolean;
   onClose: () => void;
   sheet: ClubSheet;
+  /** 이번 기수의 진행 종료일(`yyyy-mm-dd`) */
+  endAt?: string;
   onCreated: () => void;
   /** 「출석 탭으로」 — 뺄 사람을 참여 중단하러 간다 */
   onGoAttendance: () => void;
 }) {
   const { club, today, members } = sheet;
-  // 프로토의 이번 기수는 이번 달 말일에 끝난다
+  // 목 기수에 종료일이 없으면 이번 달 말일로 본다
   const cur = monthOf(today);
-  const period = nextCohortPeriod(isoDay(cur, daysIn(cur)));
-  const next = monthOf(period.startAt);
+  const period = nextCohortPeriod(cur, endAt || isoDay(cur, daysIn(cur)));
+  const next = period.month;
   const active = members.filter((m) => !m.leftOn);
   const [capacity, setCapacity] = useState('');
   const [saving, setSaving] = useState(false);
@@ -78,6 +81,10 @@ export function NextCohortDialog({
         <dl data-anno='cohort:1' className='grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2 type-body-sm'>
           <dt className='text-fg-muted'>제목</dt>
           <dd className='text-fg'>{club.title}</dd>
+          <dt className='text-fg-muted'>기수</dt>
+          <dd className='tnum text-fg'>
+            {next.year}년 {next.month}월
+          </dd>
           <dt className='text-fg-muted'>진행</dt>
           <dd className='tnum text-fg'>
             {fullDate(period.startAt)} ~ {fullDate(period.endAt)}

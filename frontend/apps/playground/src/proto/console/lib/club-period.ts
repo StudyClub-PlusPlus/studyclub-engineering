@@ -17,21 +17,29 @@ function addDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** 시작일이 속한 달의 다음 달 첫 월요일 전날. */
-function cohortEnd(startAt: string): string {
-  const after = nextMonth(monthOf(startAt));
+/** 기수 달의 다음 달 첫 월요일 전날. */
+function cohortEnd(month: Month): string {
+  const after = nextMonth(month);
   return addDays(isoDay(after, firstMonday(after)), -1);
 }
 
 /** 첫 기수 — 작성일(KST) 다음 달 첫 월요일부터. 캡틴이 날짜를 고칠 수 있는 기본값이다. */
 export function firstCohortPeriod(now = new Date()): { startAt: string; endAt: string } {
   const month = nextMonth(monthOf(seoulDay(now)));
-  const startAt = isoDay(month, firstMonday(month));
-  return { startAt, endAt: cohortEnd(startAt) };
+  return { startAt: isoDay(month, firstMonday(month)), endAt: cohortEnd(month) };
 }
 
-/** 다음 기수 — 이전 종료일 다음 날 시작, 모집 마감은 새 시작일 전날. */
-export function nextCohortPeriod(prevEndAt: string): { startAt: string; endAt: string; deadline: string } {
+/**
+ * 다음 기수 — 이전 종료일 다음 날 시작, 모집 마감은 새 시작일 전날.
+ * 종료일을 당겨 시작일이 이번 기수와 같은 달이 되면 다음 달 기수로 만든다.
+ */
+export function nextCohortPeriod(
+  prevMonth: Month,
+  prevEndAt: string,
+): { month: Month; startAt: string; endAt: string; deadline: string } {
   const startAt = addDays(prevEndAt, 1);
-  return { startAt, endAt: cohortEnd(startAt), deadline: addDays(startAt, -1) };
+  const startMonth = monthOf(startAt);
+  const following = nextMonth(prevMonth);
+  const month = isoDay(startMonth, 1) > isoDay(following, 1) ? startMonth : following;
+  return { month, startAt, endAt: cohortEnd(month), deadline: prevEndAt };
 }

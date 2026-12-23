@@ -42,6 +42,7 @@ import {
   lifecycleState,
   publishState,
   recruitmentTimeZones,
+  toISODate,
 } from '@studyclub/utils';
 import { ArrowLeft, ArrowRight, CalendarPlus, Lock, Plus } from 'lucide-react';
 
@@ -942,6 +943,7 @@ export function StudyConsole({
           open={nextOpen}
           onClose={() => setNextOpen(false)}
           sheet={clubSheet}
+          endAt={toISODate(study.endAt) ?? undefined}
           onCreated={() => setNextMade(true)}
           onGoAttendance={() => requestTab('attendance')}
         />

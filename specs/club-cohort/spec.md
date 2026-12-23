@@ -77,7 +77,8 @@
 
 아래 「날마다 회차」 · 「기수 상태」의 「1일~말일」 · 「다음 달 1일 0시」는 지금 구현이다. 바뀌는 계약은 다음과 같다 — [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md).
 
-- 클럽 기수의 `START_AT` · `END_AT` 은 필수다
+- 클럽 기수의 `START_AT` · `END_AT` 은 필수다. 서비스를 이제 열어 종료일 없는 옛 기수는 없다: 보정 처리를 두지 않는다
+- 다음 기수의 `COHORT_MONTH` 는 시작일의 달이다. 시작일이 이번 기수의 달과 같으면 그다음 달이다. 시작일 수정이 이 값을 시작일의 달로 덮어쓰지 않게 고쳐야 한다(지금은 「데이터」 표대로 시작일의 달로 채운다)
 - 날마다 회차 · 출석 판의 열은 시작일 ~ 종료일의 날짜다. 다음 달 날짜가 들어갈 수 있다
 - 종료일이 끝나면 완료다. `END_AT` 은 종료일 다음 날 0시(KST)
 - 주 단위: 첫 월요일 ~ 다음 달 첫 월요일 전날. 월 단위 규칙은 Daily LeetCode 를 옮길 때 정한다
@@ -106,7 +107,7 @@
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `START_AT` 이전 기수 종료일 다음 날, `END_AT` 시작한 달의 다음 달 첫 월요일 0시(KST) — 마지막 날이 끝나는 순간, `COHORT_MONTH` 시작일의 달 1일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 새 시작일 전날 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 시작일~종료일의 날마다 회차
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `START_AT` 이전 기수 종료일 다음 날, `END_AT` 기수 달의 다음 달 첫 월요일 0시(KST) — 마지막 날이 끝나는 순간, `COHORT_MONTH` 기수 달 1일: 시작일의 달, 이번 기수와 같으면 그다음 달) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 새 시작일 전날 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 시작일~종료일의 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
 4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
