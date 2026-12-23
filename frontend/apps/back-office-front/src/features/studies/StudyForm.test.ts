@@ -140,6 +140,7 @@ describe('validateStudyForm', () => {
     category: 'DATA',
     deadline: '2026-11-01',
     startAt: '2026-10-01',
+    endAt: '2026-12-31',
     programTitle: '얼리버드',
   };
 
@@ -161,6 +162,15 @@ describe('validateStudyForm', () => {
     expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', startAt: '' })).toEqual(
       {},
     );
+  });
+
+  it('클럽은 진행 종료일도 필수다. 스터디는 비워도 된다', () => {
+    expect(validateStudyForm({ ...valid, endAt: '' })).toEqual({ endAt: '진행 종료일을 입력하세요.' });
+    expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', endAt: '' })).toEqual({});
+  });
+
+  it('제목의 연월은 막지 않는다', () => {
+    expect(validateStudyForm({ ...valid, title: '얼리버드 2027년 1월', programTitle: '얼리버드 2027년 1월' })).toEqual({});
   });
 
   it('진행 시작일은 모집 마감일 앞이어도 된다 — 진행 중에도 모집할 수 있다 (ST-049)', () => {

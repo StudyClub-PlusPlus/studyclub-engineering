@@ -169,6 +169,9 @@ public class StudyService {
         if (request.studyKind() == StudyKind.CLUB && startAt == null) {
             violations.add("startAt: 진행 시작일을 입력하세요.");
         }
+        if (request.studyKind() == StudyKind.CLUB && endAt == null) {
+            violations.add("endAt: 진행 종료일을 입력하세요.");
+        }
         if (request.studyKind() == StudyKind.CLUB
                 && (request.programTitle() == null || request.programTitle().isBlank())) {
             violations.add("programTitle: 프로그램 제목을 입력하세요.");
@@ -623,6 +626,14 @@ public class StudyService {
                 && study.getStartAt() != null
                 && studyRepository.isClub(study.getId())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 클럽은 진행 시작일을 비울 수 없습니다.");
+        }
+        if (request.endAtPresent()
+                && endAt == null
+                && study.getEndAt() != null
+                // 끝난 기수는 아래 changePeriod 가 409 STUDY_ENDED 로 답한다
+                && study.canChangeEndAt(Instant.now())
+                && studyRepository.isClub(study.getId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 클럽은 진행 종료일을 비울 수 없습니다.");
         }
 
         study.update(

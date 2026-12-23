@@ -122,7 +122,7 @@ class AdminNextCohortIntegrationTest {
         assertThat(study.get("DRIVE_URL")).isEqualTo("https://drive.example.test/club");
         assertThat(((Number) study.get("OWNER_CAPTAIN_ID")).longValue()).isEqualTo(ADMIN_ID);
         assertThat(cohortMonthOf(nextId)).isEqualTo(next.atDay(1));
-        assertThat(instant(study.get("START_AT"))).isEqualTo(ClubPeriod.of(next).startAt());
+        assertThat(instant(study.get("START_AT"))).isEqualTo(firstMoment(next)); // 이전 기수 종료 다음 날
         assertThat(instant(study.get("END_AT"))).isEqualTo(ClubPeriod.of(next).endAt());
 
         Map<String, Object> recruitment =
@@ -147,8 +147,7 @@ class AdminNextCohortIntegrationTest {
                                 Long.class,
                                 groupId))
                 .isEqualTo(
-                        Duration.between(ClubPeriod.of(next).startAt(), ClubPeriod.of(next).endAt())
-                                .toDays());
+                        Duration.between(firstMoment(next), ClubPeriod.of(next).endAt()).toDays());
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT COUNT(*) FROM STUDY_ATTENDANCE a JOIN STUDY_MEETING m"
@@ -325,7 +324,14 @@ class AdminNextCohortIntegrationTest {
         YearMonth to = from.plusMonths(1);
         Long studyId = clubStartingAt("옮길 달", from.atDay(10));
 
-        var response = patchStudy(studyId, Map.of("startAt", to.atDay(5).toString()));
+        var response =
+                patchStudy(
+                        studyId,
+                        Map.of(
+                                "startAt",
+                                to.atDay(5).toString(),
+                                "endAt",
+                                to.atEndOfMonth().toString()));
 
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(cohortMonthOf(studyId)).isEqualTo(to.atDay(1));
@@ -365,6 +371,8 @@ class AdminNextCohortIntegrationTest {
                                 "CLUB",
                                 "startAt",
                                 YearMonth.now(KST).atDay(1).toString(),
+                                "endAt",
+                                LocalDate.now(KST).plusMonths(1).toString(),
                                 "driveUrl",
                                 "https://drive.example.test/club"));
         jdbcTemplate.update(
@@ -404,7 +412,9 @@ class AdminNextCohortIntegrationTest {
                         "studyKind",
                         "CLUB",
                         "startAt",
-                        startDate.toString()));
+                        startDate.toString(),
+                        "endAt",
+                        YearMonth.from(startDate).atEndOfMonth().toString()));
     }
 
     @SuppressWarnings("rawtypes")

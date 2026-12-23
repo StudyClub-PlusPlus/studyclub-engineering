@@ -37,7 +37,7 @@
 | 연결 · 재연결 | 기수의 프로그램에 연결이 있으면 봇을 부르지 않는다 (등록: 건너뜀 INFO, 재연결: 409) | `StudyDiscordLinkService` |
 | 역할 부여 | 들어온 기수의 프로그램 연결로 준다. 공개 뒤 새 신청자도 바로 받는다 | `StudyRoleSyncListener` |
 | 역할 회수 | 참여 중단(`withdrawn`) 때 같은 프로그램의 **어느 기수에든** `ACTIVE` 면 둔다. 어느 기수에도 `ACTIVE` 가 아닐 때만 뗀다 (1월 기수 참여 중에 2월 기수에서 중단해도 둔다). 1월 기수가 끝나 완료(`COMPLETED`)로 넘어갈 때는 떼지 않는다 — 완료는 role 을 회수하지 않는다 ([study-participant](../study-participant/spec.md) 「기획 결정」) | `StudyRoleSyncListener` |
-| 디스코드 출석 | 클럽은 같은 프로그램 기수 중 **지금이 진행 기간에 든** 기수 — 지난달 기수의 `END_AT` 이 지나지 않았고 이번 달 기수가 시작 전이면 지난달 기수다. 스터디는 프로그램의 기수 | `DiscordAttendanceService` ([discord-attendance](../discord-attendance/spec.md) 「기수 고르기」) |
+| 디스코드 출석 | 클럽은 같은 프로그램 기수 중 **지금이 진행 기간에 든** 기수. 그런 기수가 없으면 이번 달 기수다. 스터디는 프로그램의 기수 | `DiscordAttendanceService` ([discord-attendance](../discord-attendance/spec.md) 「기수 고르기」) |
 | 공지 디스코드 전송 · 탈퇴 ops 알림 · 상세 `discordLinked` | 그 기수의 프로그램 연결 | `StudyNoticeDiscordGate` · `StudyNoticeDiscordRecorder` · `OpsAlertListener` · `StudyService` |
 | 기수 삭제 | 같은 프로그램에 다른 기수가 남아 있으면 연결을 두고, 마지막 기수를 지울 때만 지운다 | `StudyService.delete` |
 

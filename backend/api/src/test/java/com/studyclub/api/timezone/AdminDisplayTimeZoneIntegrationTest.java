@@ -94,6 +94,7 @@ class AdminDisplayTimeZoneIntegrationTest {
         body.put("programTitle", "클럽");
         body.put("studyKind", "CLUB");
         body.put("startAt", "2099-01-01");
+        body.put("endAt", "2099-01-31");
         var created =
                 rest.exchange(
                         "/api/admin/studies",

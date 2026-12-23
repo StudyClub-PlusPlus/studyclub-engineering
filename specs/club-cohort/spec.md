@@ -52,7 +52,7 @@
   - 클럽의 첫 기수 — `POST /api/admin/studies` 로 클럽 기수를 등록할 때 (기본 반에)
   - 다음 기수 — `POST /api/admin/studies/{studyId}/next-cohort` (아래 「처리」 2)
 - **출석 행을 미리 넣지 않는다.** 스터디는 회차를 만들 때와 반을 옮길 때 명부 전원에게 `ABSENT` 를 미리 넣는데, 클럽 기수는 넣지 않는다. 캡틴이 디스코드 인증을 보고 나중에 몰아서 입력하므로, 아직 입력하지 않은 날은 「기록 없음」이다 — 미리 넣으면 입력 전의 날이 모두 결석으로 보이고 출석률이 떨어진다
-- 날짜는 KST 로 본 `START_AT` 부터 `END_AT` 바로 앞 날까지다. `END_AT` 이 비어 있으면 시작한 달의 말일까지다. `START_AT` 이 없으면 만들지 않는다. 구현: `StudyMeeting.clubDaily` — 다음 기수 만들기도 이것을 부른다. 시작일·종료일을 고치면 빠진 날을 더하고, 기간 밖 날은 출석 기록이 없을 때만 지운다
+- 날짜는 KST 로 본 `START_AT` 부터 `END_AT` 바로 앞 날까지다. 시작일과 종료일은 둘 다 필수다(등록 · 수정, 2026-12-23). `END_AT` 이 없는 옛 기수만 시작한 달의 말일까지로 본다. `START_AT` 이 없으면 만들지 않는다. 구현: `StudyMeeting.clubDaily` — 다음 기수 만들기도 이것을 부른다. 시작일·종료일을 고치면 빠진 날을 더하고, 기간 밖 날은 출석 기록이 없을 때만 지운다
 - **시작 전 날** — 시작일보다 앞선 날의 회차(시작일을 늦췄는데 기록이 남았거나, 1일부터 만든 옛 기수)는 「시작 전 날」이다 (`StudyMeeting.isBeforeCohortStart`)
   - 출석률에서 뺀다 — 출석부 · 기수 출석률 요약 · 내 스터디 모두
   - 출석 저장은 400 `INVALID_INPUT` — 지우기(`status: null`)는 받는다
@@ -99,8 +99,8 @@
 
 ### 처리 — 한 트랜잭션
 
-1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT`·`END_AT` 다음 달의 기본 기간(`ClubPeriod`), 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
+1. 이번 기수에 `END_AT` 이 없으면 400 `INVALID_INPUT` (`endAt: …`). 같은 프로그램에 새 시작일이 속한 달의 기수가 있으면 409 — 종료일을 앞당겨 새 시작일이 이번 기수와 같은 달이 되는 경우도 여기에 걸린다
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `START_AT` 은 이번 기수 마지막 진행일 다음 날 0시, `END_AT` 은 그 시작일이 속한 달의 다음 달 첫 월요일 0시(`ClubPeriod.startingOn`), `COHORT_MONTH` 는 시작일의 달, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 새 기수 시작 전날 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
 4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 

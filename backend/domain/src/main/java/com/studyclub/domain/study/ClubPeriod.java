@@ -19,6 +19,11 @@ public record ClubPeriod(LocalDate firstDay, LocalDate lastDay) {
         return new ClubPeriod(firstMonday(month), firstMonday(month.plusMonths(1)).minusDays(1));
     }
 
+    /** 이어 만드는 기수 — 주어진 날에 시작해 그 달 기간의 마지막 날에 끝난다 (POL-0012 「다음 달 기수」). */
+    public static ClubPeriod startingOn(LocalDate firstDay) {
+        return new ClubPeriod(firstDay, of(YearMonth.from(firstDay)).lastDay());
+    }
+
     /** 작성 시각의 KST 달 다음 달 기간. */
     public static ClubPeriod following(Instant writtenAt) {
         return of(YearMonth.from(writtenAt.atZone(MeetingSchedule.DEFAULT_ZONE)).plusMonths(1));

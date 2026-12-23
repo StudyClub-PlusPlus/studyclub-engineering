@@ -394,6 +394,7 @@ class AdminStudyCrudIntegrationTest {
         body.put("recruitDeadline", deadlineDate);
         body.put("startAt", startDate);
         body.put("studyKind", "STUDY"); // 클럽의 날짜는 표시 시간대와 무관하게 KST 다
+        body.remove("endAt");
 
         Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
 
@@ -659,7 +660,11 @@ class AdminStudyCrudIntegrationTest {
     @Test
     @DisplayName("성공(종료일) - 진행 중인 스터디는 종료일을 넣고 · 늦추고 · null 로 비운다")
     void updateChangesEndAtWhileOngoing() {
-        Long studyId = createStudy("진행 중 종료일");
+        // 종료일을 비울 수 있는 것은 일반 스터디다
+        Map<String, Object> study = new HashMap<>(createBody("진행 중 종료일"));
+        study.put("studyKind", "STUDY");
+        study.remove("endAt");
+        Long studyId = createStudy(study);
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'OPEN', START_AT = ? WHERE ID = ?",
                 Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)),
@@ -886,7 +891,9 @@ class AdminStudyCrudIntegrationTest {
                 "studyKind",
                 "CLUB",
                 "startAt",
-                "2026-01-01");
+                "2026-01-01",
+                "endAt",
+                java.time.LocalDate.now().plusDays(60).toString());
     }
 
     @SuppressWarnings("rawtypes")

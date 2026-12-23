@@ -624,7 +624,9 @@ class DiscordAttendanceServiceTest {
                                 .endAt(ZonedDateTime.of(2027, 4, 5, 0, 0, 0, 0, KST).toInstant())
                                 .build(),
                         NEXT_COHORT_ID);
-        when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, LocalDate.of(2027, 3, 1)))
+        when(studyRepository
+                        .findFirstByProgramIdAndCohortMonthNotNullAndStartAtLessThanEqualAndEndAtAfterOrderByStartAtDesc(
+                                PROGRAM_ID, now, now))
                 .thenReturn(Optional.of(march));
         when(studyRepository.findById(NEXT_COHORT_ID)).thenReturn(Optional.of(march));
         org.mockito.Mockito.lenient()
@@ -661,7 +663,9 @@ class DiscordAttendanceServiceTest {
     /** 그 달 기수 — 1일에 시작했고, 반장 · 크루가 한 반에 있으며, 그날 회차가 지금 열려 있다. */
     private void givenClubCohort(Long studyId, Long groupId, LocalDate month, Instant now) {
         Study cohort = withId(cohort(month.atStartOfDay(KST).toInstant()), studyId);
-        when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, month))
+        // 진행 중 조회가 먼저 잡는 테스트는 이 달 조회를 타지 않는다
+        org.mockito.Mockito.lenient()
+                .when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, month))
                 .thenReturn(Optional.of(cohort));
         when(studyRepository.isClub(studyId)).thenReturn(true);
         when(studyRepository.findById(studyId)).thenReturn(Optional.of(cohort));

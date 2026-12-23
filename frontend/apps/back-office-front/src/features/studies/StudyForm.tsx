@@ -437,6 +437,7 @@ export function StudyForm({
           min={endAtMin(value)}
           value={value.endAt}
           onChange={(value) => set('endAt', value)}
+          required={value.kind === 'CLUB'}
           disabled={endAtLocked}
           error={errors.endAt}
           helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}

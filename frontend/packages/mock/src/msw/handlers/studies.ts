@@ -390,7 +390,7 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       {
         label: '성공',
         status: 200,
-        response: { startDate: '2027-01-04', endDate: '2027-01-31', recruitDeadlineDate: '2026-12-31' },
+        response: { startDate: '2027-01-04', endDate: '2027-01-31', recruitDeadlineDate: '2027-01-03' },
       },
     ],
   },

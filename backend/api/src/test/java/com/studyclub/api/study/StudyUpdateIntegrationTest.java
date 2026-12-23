@@ -330,7 +330,9 @@ class StudyUpdateIntegrationTest {
                         "studyKind",
                         "CLUB",
                         "startAt",
-                        "2099-01-01");
+                        "2099-01-01",
+                        "endAt",
+                        "2099-01-31");
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         String path = response.getHeaders().getLocation().getPath();
