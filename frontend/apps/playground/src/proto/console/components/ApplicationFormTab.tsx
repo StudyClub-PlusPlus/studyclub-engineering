@@ -21,7 +21,7 @@ import {
 import { DISCORD_NICKNAME_LABEL } from '@core/components/DiscordNicknameField';
 import { DISCORD_NICKNAME_EXAMPLE } from '@core/lib/me';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
-import { Button, Checkbox, HelpPopover, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, HelpPopover, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { kindRules } from '@/proto/lib/study-kind';
@@ -90,7 +90,8 @@ function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
     .filter((q) => q.id !== DISCORD_QUESTION.id)
     .map((q) =>
       rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label.startsWith(rosterLabel) } : q,
-    );
+    )
+    .map((q) => (q.type === 'textarea' && q.showInRoster ? { ...q, showInRoster: false } : q));
 }
 
 export function ApplicationFormTab({
@@ -318,26 +319,24 @@ export function ApplicationFormTab({
       <section data-anno='form:2' className={formCardClass()}>
         <QuestionFillView q={DISCORD_QUESTION} disabled />
       </section>
-      {askDays && (
-        <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
-          <div className='min-w-0 flex-1'>
-            <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
-          </div>
-          <HelpPopover label='참여 가능한 요일 설명'>
-            신청자 탭의 참여 가능 시간 · 반 편성안이 이 답을 써요.
-          </HelpPopover>
-          <IconButton
-            variant='tertiary'
-            size='xs'
-            aria-label='참여 가능한 요일 삭제'
-            onClick={() => {
-              setAskDays(false);
-              setSaved(false);
-            }}
-            icon={<Trash2 />}
-          />
-        </section>
-      )}
+      <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
+        <div className={`min-w-0 flex-1 ${askDays ? '' : 'opacity-50'}`}>
+          <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+        </div>
+        <HelpPopover label='참여 가능한 요일 설명'>
+          신청자 탭의 참여 가능 시간 · 반 편성안이 이 답을 써요. 끄면 신청 창에서 묻지 않아요.
+        </HelpPopover>
+        <Switch
+          data-anno='form:2-3'
+          label='묻기'
+          aria-label='참여 가능한 요일 묻기'
+          checked={askDays}
+          onCheckedChange={(next) => {
+            setAskDays(next);
+            setSaved(false);
+          }}
+        />
+      </section>
       {fixedSchedule && (
         <section data-anno='form:2-2' className={`${formCardClass()} flex items-start gap-2`}>
           <div className='min-w-0 flex-1'>
@@ -394,6 +393,7 @@ export function ApplicationFormTab({
                         format: picked === 'time' ? 'time' : undefined,
                         options: needsOptions(type) ? seedOptions(q.options) : undefined,
                         allowOther: allowsOther(type) ? q.allowOther : undefined,
+                        showInRoster: type === 'textarea' && q.showInRoster ? false : q.showInRoster,
                       });
                     }}
                   >
@@ -448,11 +448,13 @@ export function ApplicationFormTab({
                         data-anno='form:3-3'
                         label='출석부 표시'
                         checked={Boolean(q.showInRoster)}
-                        disabled={rosterFull && !q.showInRoster}
+                        disabled={q.type === 'textarea' || (rosterFull && !q.showInRoster)}
                         title={
-                          rosterFull && !q.showInRoster
-                            ? `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다`
-                            : undefined
+                          q.type === 'textarea'
+                            ? '장문형은 출석부에 표시할 수 없습니다'
+                            : rosterFull && !q.showInRoster
+                              ? `출석부에는 질문 ${MAX_ROSTER_QUESTIONS}개까지 표시할 수 있습니다`
+                              : undefined
                         }
                         onChange={(ev) => update(q.id, { showInRoster: ev.target.checked })}
                       />
@@ -529,20 +531,6 @@ export function ApplicationFormTab({
         <Button data-anno='form:3-1' size='sm' variant='secondary' leadingIcon={<Plus size={15} />} onClick={add}>
           질문 추가
         </Button>
-        {!askDays && (
-          <Button
-            data-anno='form:2-3'
-            size='sm'
-            variant='tertiary'
-            leadingIcon={<Plus size={15} />}
-            onClick={() => {
-              setAskDays(true);
-              setSaved(false);
-            }}
-          >
-            요일 문항 추가
-          </Button>
-        )}
       </div>
 
       <div ref={bottomRef} data-keep-editing className='flex items-center gap-3 pt-1'>

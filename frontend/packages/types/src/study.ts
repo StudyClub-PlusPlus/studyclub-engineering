@@ -60,7 +60,7 @@ export type StudyStats = {
 };
 
 export type Study = {
-  /** false 면 신청 폼에서 「참여 가능한 요일」을 뺀다. 없으면 묻는다 */
+  /** false 면 신청 폼에서 「참여 가능한 요일」을 끈다. 없으면 묻는다 */
   applicationFormAskDays?: boolean;
   id: string;
   study_id: number;

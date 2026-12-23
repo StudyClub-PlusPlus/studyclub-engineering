@@ -358,13 +358,14 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 | 403 | FORBIDDEN | 이 기수 담당 캡틴이 아님 |
 | 404 | NOT_FOUND | studyId 없음 |
 
-### 초안: 요일 문항 빼기 · 시간 유형 (상태: 스펙작성중)
+### 초안: 요일 묻기 끄기 · 시간 유형 · 출석부 표시 제한 (상태: 스펙작성중)
 
 > 기획: [신청 폼 작성 PRD](../../01-planning/stories/captain-application-form/PRD.md) §2-1 · §3-2. 구현 전이며 위 계약은 그대로다. BE·FE 리뷰 뒤 본문 표에 합친다.
 
 | 대상 | 변경 |
 |---|---|
-| `APPLICATION_FORM.askAvailableDays` | Boolean, 선택. 없거나 NULL 이면 `true`. 저장 · 두 조회 응답에 포함 |
+| `APPLICATION_FORM.askAvailableDays` | Boolean, 선택. 없거나 NULL 이면 `true`. `false` 는 끔(문항 삭제 아님). 저장 · 두 조회 응답에 포함 |
+| `questions[].showInRoster` | `TEXTAREA` 는 `true` 불가. 저장 시 `400 INVALID_INPUT` |
 | 신청 제출 | `askAvailableDays=false` 면 `availableDays` 를 받지 않고 빈 값으로 저장한다(보내도 무시) |
 | `questions[].type` | `TIME` 추가. `options` · `allowOther` · `placeholder` 없음 |
 | `FORM_ANSWER.answers` 의 `TIME` | 문자열 `HH:mm`(00:00~23:59). 필수면 Empty 불가. 형식이 틀리면 `400 INVALID_INPUT`, 사유 `format` |

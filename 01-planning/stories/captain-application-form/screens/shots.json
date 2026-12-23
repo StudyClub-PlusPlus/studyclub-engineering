@@ -46,13 +46,12 @@
     {
       "story": "captain-application-form",
       "name": "form-roster-limit",
-      "title": "신청 폼 탭(클럽 기수) — 2개를 고르면 나머지 질문의 체크박스는 막힌다",
+      "title": "신청 폼 탭(클럽 기수) — 2개를 고르면 새 질문의 체크박스는 막힌다",
       "path": "/proto/console/studies/4?tab=form",
       "click": [
-        "질문 2 수정",
+        "질문 3 수정",
         "출석부 표시",
-        "신청 폼",
-        "질문 3 수정"
+        "질문 추가"
       ],
       "scrollTo": "[data-anno=\"form:3-3\"]"
     },
@@ -89,11 +88,11 @@
     },
     {
       "story": "captain-application-form",
-      "name": "form-days-removed",
-      "title": "요일 문항을 뺀 상태: 「요일 문항 추가」로 되돌린다",
+      "name": "form-days-off",
+      "title": "요일 묻기를 끈 상태: 카드는 흐리게 남는다",
       "path": "/proto/console/studies/1?tab=form",
       "click": [
-        "참여 가능한 요일 삭제"
+        "참여 가능한 요일 묻기"
       ],
       "fullPage": true
     },

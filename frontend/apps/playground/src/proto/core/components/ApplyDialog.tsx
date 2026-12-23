@@ -486,7 +486,7 @@ export function ApplyDialog({
                   });
                 }}
               />
-              {(q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
+              {q.type !== 'textarea' && (q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {
