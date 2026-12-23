@@ -75,11 +75,8 @@ flowchart LR
   - 설명은 `APPLICATION_FORM.description`, 없으면 스터디 한 줄 소개
   - 이름·이메일은 이 화면에 두지 않는다. 계정에서 읽는다
   - 제목·설명은 말줄임 없이 줄바꿈으로 모두 보인다. 설명의 마크다운·살균은 캡틴 폼 스토리와 같다
-  - 스터디 소개는 **첫 문단**에서 끊는다 — 문장이 끝난 자리에서 멈춘다
-  - 뒤에 더 있을 때만 `모두 보기`가 보인다. 첫 문단이 전부면 소개가 그대로 다 보인다
-  - 소개는 상세와 같은 마크다운 · 링크 규칙으로 그린다. 첫 문단이 제목뿐이면 그 아래 문단까지 보인다. 한 문단이라도 세 줄을 넘으면 잘라 `모두 보기`를 보인다
-  - 펼치는 길은 잘린 글이 끝난 자리에 둔다 — 어디서 끊겼는지 눈으로 좇을 수 있게 한다
-  - 2026-12-23 프로토는 소개를 길이와 관계없이 접힌 채 시작한다(입력 칸이 먼저 보이게). 실제 앱은 아직 위 규칙이다
+  - 소개는 길이와 관계없이 접힌 채 시작한다. 상세에서 이미 읽은 내용이라 입력 칸이 먼저 보이게 한다
+  - 펼친 소개는 상세와 같은 마크다운 · 링크 규칙 · 본문색을 쓴다 ([상세 PRD §7](../crew-view-study-detail/PRD.md))
   - 소개를 펼쳐도 신청 폼은 그대로 열려 있다. 팝업을 다시 열면 접힌 상태로 시작한다
   - 펼침 여부는 보조 기술에 전달한다
 - **데이터**: 스터디 제목·소개·상세, 주제, 진행 일정, `STUDY_COHORT.RECRUIT_DEADLINE`
@@ -107,8 +104,10 @@ flowchart LR
 - **내용**: 라벨 `참여 가능한 요일`. 월요일부터 일요일
 - **동작**: 여러 요일을 고르거나 해제한다
 - **정책**
-  - 스터디 신청 폼에만 둔다. 진행 일정 유무와 무관하다
-  - 클럽 기수는 요일도 일정 참여 확인(§2)도 묻지 않는다 — 모임 시각이 없다 ([share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md))
+  - 스터디 신청 폼에 둔다. 진행 일정 유무와 무관하다
+  - 클럽 신청 폼에는 두지 않고 요일을 받지 않는다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
+  - 캡틴이 폼에서 끄면 이 항목을 보이지 않고 요일을 보내지 않는다
+  - 클럽 기수는 일정 참여 확인(§2)도 묻지 않는다 — 모임 시각이 없다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
   - Empty 불가. MIN 1개. MAX 7개
   - ENUM `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키로 저장한다
   - 기본값 없음(미선택)
@@ -338,7 +337,7 @@ erDiagram
 |---|---|---|---|
 | FE | core-front 신청 창 (`ApplyButton` · `ApplyDialog`) | 있음 — 폼 조회 · 내 신청 · 제출 API 연결, 신청 폼 변경 409 처리 (ZAPP #165) | 없음 |
 | FE | 디스코드 연동 (`ApplyDiscordGate`) | 있음 — 연동 여부는 `GET /api/me` 의 `discordLinked`(DSC-02, #327), 연동은 디스코드 OAuth 팝업으로 받은 코드로 `POST /api/me/discord/link` 를 부른다 (#292, DSC-04). 빌드에 `NEXT_PUBLIC_DISCORD_CLIENT_ID` 가 없는 환경은 「준비 중」만 보인다 | 운영·stage 에 client id · 서버 OAuth 시크릿 · Discord Redirects 를 넣는다 |
-| FE | core-front 신청 창의 스터디 소개·시간대 | 첫 문단 + `모두 보기`, 평문. 「모집 시간대」 | 접힌 채 시작, 마크다운·링크, `진행 시간대` 문구 |
+| FE | core-front 신청 창의 스터디 소개·시간대 | 첫 문단 + `모두 보기`, 마크다운·링크. 「모집 시간대」 | 접힌 채 시작, 라벨 `진행 시간대` |
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
 | BE | `GET /api/studies/{studyId}/applications/me` | 구현완료 | 없음 |
