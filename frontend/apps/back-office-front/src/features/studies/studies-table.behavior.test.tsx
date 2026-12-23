@@ -27,11 +27,18 @@ const memoryUrl = vi.hoisted(() => {
 
 const routerRefresh = vi.hoisted(() => vi.fn());
 
-const displayZone = vi.hoisted(() => ({ current: 'Asia/Seoul' }));
-vi.mock('@/lib/use-display-timezone', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/use-display-timezone')>()),
-  useDisplayTimeZone: () => displayZone.current,
-}));
+/** 값을 넣은 테스트에서만 표시 시간대를 덮는다. 비어 있으면 실제 hook(저장된 로그인 설정)을 따른다 */
+const displayZone = vi.hoisted(() => ({ current: undefined as string | undefined }));
+vi.mock('@/lib/use-display-timezone', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/use-display-timezone')>();
+  return {
+    ...actual,
+    useDisplayTimeZone: () => {
+      const zone = actual.useDisplayTimeZone();
+      return displayZone.current ?? zone;
+    },
+  };
+});
 
 vi.mock('next/navigation', async () => {
   const { useMemo, useSyncExternalStore } = await import('react');
@@ -117,7 +124,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   routerRefresh.mockReset();
-  displayZone.current = 'Asia/Seoul';
+  displayZone.current = undefined;
 });
 
 describe('대시보드 진입 주소 → 목록 필터·정렬 (specs/dashboard 4.4)', () => {
