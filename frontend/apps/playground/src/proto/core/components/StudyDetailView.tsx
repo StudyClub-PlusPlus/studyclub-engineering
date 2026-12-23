@@ -15,7 +15,7 @@ import { recruitBadge, studyStartValue } from '@core/lib/recruit';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { mockViewCount } from '@core/lib/view-count';
 import { getStudyCrew, recruitCapacity, studies as mockStudies } from '@studyclub/mock';
-import { Avatar, ButtonLink, categoryArtUrl, categoryMeta, categoryTint, MarkdownLite } from '@studyclub/ui';
+import { ButtonLink, categoryArtUrl, categoryMeta, categoryTint, MarkdownLite } from '@studyclub/ui';
 import { ArrowLeft, CalendarClock, Eye, Globe, Rocket } from 'lucide-react';
 
 import { SPECS } from '@/app/(proto)/proto/core/[locale]/studies/[id]/spec';
@@ -177,19 +177,19 @@ export function StudyDetailView({
         <aside className={`card flex flex-col overflow-hidden ${DETAIL_ASIDE}`}>
           <div className='flex items-center justify-between gap-3 border-b border-border px-6 py-4'>
             {study.host ? (
-              <div data-anno='view:5' className='flex min-w-0 items-center gap-3'>
-                <Avatar name={t(study.host.name, locale)} src={study.host.avatar} size={40} role='captain' />
-                <div className='min-w-0'>
-                  <p className='type-label-sm text-fg-muted'>{t({ ko: '담당 캡틴', en: 'Captain' }, locale)}</p>
-                  <p className='truncate type-label-lg text-fg'>{t(study.host.name, locale)}</p>
-                </div>
+              <div data-anno='view:5' className='min-w-0'>
+                <p className='type-label-sm text-fg-muted'>{t({ ko: '담당 캡틴', en: 'Captain' }, locale)}</p>
+                <p className='truncate type-label-lg text-fg'>{t(study.host.name, locale)}</p>
               </div>
             ) : (
               <span />
             )}
             <span data-anno='view:6' className='tnum flex shrink-0 items-center gap-1 type-label-sm text-fg-muted'>
               <Eye size={14} aria-hidden='true' />
-              {t({ ko: '조회', en: 'Views' }, locale)} {mockViewCount(study.study_id).toLocaleString()}
+              {t(
+                { ko: `조회 ${mockViewCount(study.study_id)}명`, en: `${mockViewCount(study.study_id)} viewers` },
+                locale,
+              )}
             </span>
           </div>
           <dl className='flex flex-col divide-y divide-border'>

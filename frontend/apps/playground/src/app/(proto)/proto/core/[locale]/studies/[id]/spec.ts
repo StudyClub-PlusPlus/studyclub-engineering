@@ -72,21 +72,22 @@ export const VIEW_SPEC: ScreenSpec = {
     {
       n: '5',
       title: '담당 캡틴',
-      display: ['프로필 사진 · 「담당 캡틴」 · 닉네임'],
+      display: ['「담당 캡틴」 · 닉네임'],
       policy: [
         '그 기수의 담당 캡틴(STUDY.OWNER_CAPTAIN_ID) 한 명만 보인다',
-        '공개 화면이라 실명 · 직군 · 지역은 보이지 않는다 (POL-0007). 사진이 없으면 이니셜',
+        '닉네임만 공개한다. 사진 · 실명 · 직군 · 지역은 보이지 않는다 (2026-12-23 결정)',
       ],
-      data: ['study.host → 실서비스는 상세 응답의 ownerCaptain { nickname, profileImgUrl }'],
+      data: ['study.host → 실서비스는 상세 응답의 ownerCaptain { nickname }'],
       when: '담당 캡틴이 있을 때. 없으면 이 자리를 비운다',
     },
     {
       n: '6',
       title: '조회 수',
-      display: ['「조회 N」'],
+      display: ['「조회 N명」: 통틀어 본 사람 수'],
       policy: [
         '로그인하지 않은 사람을 포함해 누구에게나 보인다. 0 도 보인다',
-        '집계 방식은 미확정. 권장: 사람당 하루 1회, 본인(등록자)·캡틴 제외',
+        '같은 사람은 하루 1회 기록한다. 화면 값은 전체 기간의 중복 없는 사람 수이고 다른 날 다시 와도 늘지 않는다',
+        '캡틴의 조회는 기록하지도 세지도 않는다',
         '프로토의 값은 예시다. 방문해도 늘지 않는다',
       ],
       data: ['TODO(api): viewCount'],

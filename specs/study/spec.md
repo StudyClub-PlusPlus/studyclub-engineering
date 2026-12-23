@@ -446,9 +446,8 @@ private StudyDetailResponse toDetail(Study study) {
 | 필드 | 타입 | NULL | 설명 | 소스 |
 |------|------|------|------|------|
 | ownerCaptain | Object | Y | 담당 캡틴. 없으면 null | STUDY.OWNER_CAPTAIN_ID |
-| ownerCaptain.nickname | String | N | 닉네임. 계정 ID · 실명 · 이메일은 싣지 않는다 | ACCOUNT.NICKNAME |
-| ownerCaptain.profileImgUrl | String | Y | 프로필 사진 | ACCOUNT.PROFILE_IMG_URL |
-| viewCount | Long | N | 공고 조회 수. 누구에게나 준다 | 저장 위치 미확정 (`STUDY.VIEW_COUNT` 또는 조회 기록 테이블) |
+| ownerCaptain.nickname | String | N | 닉네임만 싣는다. 사진 · 계정 ID · 실명 · 이메일은 싣지 않는다 (2026-12-23 결정) | ACCOUNT.NICKNAME |
+| viewCount | Long | N | 통틀어 본 사람 수(중복 없음). 캡틴 제외. 누구에게나 준다 | 계산: 조회 기록의 서로 다른 사람 수. 사람별 기록이 필요해 `STUDY` 카운터 컬럼 하나로는 안 된다. 테이블 설계는 미확정 |
 
 `recruitmentTimeZoneLabel` 은 `한국 미국 동시 진행` · `한국 단독 진행` · `미국 단독 진행` · `미정` 으로 바꾼다. 한국·미국 밖의 지역은 지금처럼 이름을 잇는다. 이 값을 쓰는 백오피스 화면도 함께 확인한다.
 
@@ -459,8 +458,11 @@ private StudyDetailResponse toDetail(Study study) {
 - **응답**: 204
 - **동작**: 상세 화면이 열리면 브라우저가 한 번 부른다. 상세 GET 에서 세지 않는다. 서버 렌더와 검색 로봇의 GET 이 섞이기 때문이다
 - **오류**: 404 NOT_FOUND (없거나 공개 전인 스터디)
-- [NEEDS CLARIFICATION] 집계 방식. 권장: 사람당 하루 1회(Asia/Seoul 날짜), 등록자·캡틴 제외
-- [NEEDS CLARIFICATION] 비로그인 방문자를 가르는 키와 보관 기간
+- **기록**: 같은 사람은 하루(Asia/Seoul 날짜) 1회만 남긴다. 그날 다시 불러도 204 이고 행은 늘지 않는다 (2026-12-23 결정)
+- **캡틴**: 로그인한 캡틴(ADMIN)의 호출은 204 를 주고 기록하지 않는다
+- [NEEDS CLARIFICATION] 비로그인 방문자를 가르는 키, 로그인 전후를 한 사람으로 합칠지, 보관 기간
+- [NEEDS CLARIFICATION] 캡틴이 아닌 네비게이터·등록자를 뺄지. 지금은 캡틴만 뺀다
+- [NEEDS CLARIFICATION] 캡틴이 되기 전에 남긴 기록을 셀지
 
 ### 프론트엔드 사용처
 
