@@ -306,6 +306,8 @@ export function StudyForm({
   afterKind?: ReactNode;
 }) {
   const set = <K extends keyof StudyFormValues>(key: K, v: StudyFormValues[K]) => onChange({ ...value, [key]: v });
+  // 클럽의 진행 시작일 · 종료일은 서울 날짜라 표시 시간대를 바꿔도 달라지지 않는다
+  const flashDates = mode === 'edit' && value.kind !== 'CLUB';
 
   return (
     <div className='flex flex-col gap-3'>
@@ -407,7 +409,7 @@ export function StudyForm({
       </div>
 
       <div className='grid gap-3 sm:grid-cols-2'>
-        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.startAt)}>
+        <ZoneValue as='div' when={flashDates && Boolean(value.startAt)}>
           <DatePicker
             id='startAt'
             label='진행 시작일'
@@ -418,7 +420,7 @@ export function StudyForm({
           />
         </ZoneValue>
 
-        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.endAt)}>
+        <ZoneValue as='div' when={flashDates && Boolean(value.endAt)}>
           <DatePicker
             id='endAt'
             label='진행 종료일'

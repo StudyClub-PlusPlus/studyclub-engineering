@@ -8,6 +8,7 @@ import { END_NOT_AFTER_DEADLINE } from '@/features/studies/form-schema';
 import { useStudyDetail } from '@/features/studies/queries';
 import { StudyInfoTab } from '@/features/studies/StudyInfoTab';
 import type { ApiStudyDetail } from '@/features/studies/types';
+import { clearZoneChange, markZoneChange } from '@/lib/zone-flash';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -461,5 +462,30 @@ describe('디스코드 연결 재시도', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('디스코드 연결에 실패했습니다.');
     expect(screen.getByRole('button', { name: '연결하기' })).toBeEnabled();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  });
+});
+
+describe('표시 시간대를 바꿨을 때', () => {
+  afterEach(() => act(() => clearZoneChange()));
+
+  it.each([
+    ['STUDY', true],
+    ['CLUB', false],
+  ] as const)('%s 의 진행 시작일 · 종료일 칸이 빛나는지: %s', async (studyKind, flashes) => {
+    detail = { ...original, studyKind, startAt: '2026-12-31T15:00:00Z', endAt: '2027-01-31T15:00:00Z' };
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <Detail />
+      </QueryClientProvider>,
+    );
+    await screen.findByDisplayValue('기존 제목');
+
+    act(() => markZoneChange());
+
+    const flashing = (id: string) => container.querySelector(`#${id}`)!.closest('.sc-flash') !== null;
+    expect(flashing('startAt')).toBe(flashes);
+    expect(flashing('endAt')).toBe(flashes);
+    // 모집 마감일은 클럽도 표시 시간대를 따른다
+    expect(flashing('deadline')).toBe(true);
   });
 });

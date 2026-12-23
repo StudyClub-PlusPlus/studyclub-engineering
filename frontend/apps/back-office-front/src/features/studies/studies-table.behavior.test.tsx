@@ -195,7 +195,9 @@ describe('표시 시간대를 바꿨을 때', () => {
   afterEach(() => act(() => clearZoneChange()));
 
   it('스터디 시작일은 빛나고 클럽의 연·월 꼬리표는 빛나지 않는다', () => {
-    render(<StudiesTable list={page([study(1, '얼리버드', { kind: 'club', startAt: '2026-10-05T03:00:00Z' })])} />);
+    // cohortMonth 는 변수에 담아 넘긴다. 꼬리표를 서버의 달로 그리는 PR #678 전후 모두에서 타입이 맞는다
+    const club = { kind: 'club' as const, startAt: '2026-10-05T03:00:00Z', cohortMonth: '2026-10' };
+    render(<StudiesTable list={page([study(1, '얼리버드', club)])} />);
 
     act(() => markZoneChange());
 
