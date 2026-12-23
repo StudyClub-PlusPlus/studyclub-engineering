@@ -114,6 +114,31 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 - 워크트리는 짧은 경로에 만든다 — 폴더 이름은 영문 slug 로 짧게(예: `crew-table`), 저장소 경로 포함 80자 안
 - 근본 해결은 Windows 긴 경로 켜기 (관리자 PowerShell, 한 번만): `New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force` 와 `git config --global core.longpaths true`
 
+## 작업 순서와 파일 담당
+
+### 작업 순서
+
+| 순서 | 단계 | 다음으로 넘어가는 조건 |
+|------|------|------------------------|
+| 1 | 우선순위 | 소유자 확인 |
+| 2 | 기획 | 미확정 0건, 소유자 확정 |
+| 3 | 개발 | 테스트와 CI 통과 |
+| 4 | 검증 | 검증 통과 후 소유자 머지 |
+
+- **개발로 넘기기 전에 개발까지 진행할지 먼저 확인한다** — 개발까지 진행하면 기획과 같은 브랜치에서 작업해 PR 하나를 쓴다. 기획만 하면 기획 PR 을 올린다
+- **예외** — 화면이나 정책이 바뀌지 않는 버그 수정은 바로 개발한다
+
+### 파일 담당
+
+| 담당 | 고치는 것 |
+|------|-----------|
+| 기획 | `01-planning/` · PRD · 정책 · 스펙 · playground 프로토타입 |
+| 개발 | 실제 앱 · 백엔드 · 테스트 |
+| 작업마다 하나 지정 | `frontend/packages/` |
+
+- **개발 중 스펙이 틀린 것을 발견하면 직접 고치지 않고 기획에 요청한다**
+- **같은 파일을 쓰는 작업은 동시에 하지 않는다**
+
 ## 작업 룰
 
 - **푸시 전에 빌드한다** — 백엔드는 `cd backend && ./gradlew check` (테스트 + 포맷 검사),
