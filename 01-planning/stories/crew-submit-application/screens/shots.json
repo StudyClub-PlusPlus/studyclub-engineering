@@ -1,0 +1,6 @@
+{
+  "shots": [
+    {"story": "crew-submit-application", "name": "apply-intro-closed", "title": "신청 창 — 스터디 소개는 접힌 채 시작", "path": "/proto/core/ko/studies/1?apply=1", "viewport": "desktop", "storage": {"sc_discord": "crew_example"}},
+    {"story": "crew-submit-application", "name": "apply-intro-open", "title": "신청 창 — 소개를 펼침 (링크)", "path": "/proto/core/ko/studies/1?apply=1", "viewport": "desktop", "storage": {"sc_discord": "crew_example"}, "click": ["스터디 소개"]}
+  ]
+}
