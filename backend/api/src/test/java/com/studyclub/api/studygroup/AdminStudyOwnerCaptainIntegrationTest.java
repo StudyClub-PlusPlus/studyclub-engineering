@@ -1,6 +1,7 @@
 package com.studyclub.api.studygroup;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.studyclub.api.auth.JwtService;
 import com.studyclub.domain.account.AccountRepository;
@@ -272,6 +273,48 @@ class AdminStudyOwnerCaptainIntegrationTest {
                         Map.class,
                         targetId);
         return (ResponseEntity<Map<String, Object>>) (ResponseEntity<?>) response;
+    }
+
+    @Test
+    @DisplayName("성공 - 담당 캡틴 후보는 캡틴 계정 전부, 온보딩 전 캡틴도 닉네임 전체를 준다")
+    @SuppressWarnings("unchecked")
+    void listsCaptainCandidates() {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET NICKNAME = 'account_0123456789ab', ONBOARDING_COMPLETED_AT = NULL"
+                        + " WHERE ID = ?",
+                OTHER_ADMIN_ID);
+
+        List<Map<String, Object>> candidates =
+                (List<Map<String, Object>>) list(OWNER_ID, study.getId()).get("captainCandidates");
+
+        assertThat(candidates)
+                .filteredOn(c -> ((Number) c.get("accountId")).longValue() >= OTHER_ADMIN_ID - 1)
+                .extracting(c -> c.get("nickname"), c -> c.get("onboarded"))
+                .containsExactlyInAnyOrder(
+                        tuple("담당캡틴", true), tuple("account_0123456789ab", false));
+        assertThat(candidates).allSatisfy(c -> assertThat(c).doesNotContainKeys("email"));
+    }
+
+    @Test
+    @DisplayName("실패 - 캡틴 닉네임이 실린 참여 명단은 토큰이 없으면 401, 캡틴이 아니면 403")
+    void captainCandidatesRequireAdmin() {
+        String url = "/api/admin/studies/{studyId}/participants";
+
+        ResponseEntity<String> anonymous = rest.getForEntity(url, String.class, study.getId());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(jwt.issueAccess(String.valueOf(CREW_ID), "crew@owner-test.com"));
+        ResponseEntity<String> crew =
+                rest.exchange(
+                        url,
+                        HttpMethod.GET,
+                        new HttpEntity<>(headers),
+                        String.class,
+                        study.getId());
+
+        assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(crew.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(anonymous.getBody()).doesNotContain("담당캡틴");
+        assertThat(crew.getBody()).doesNotContain("담당캡틴");
     }
 
     private void insertAccount(Long id, String nickname, String email, SystemRole role) {

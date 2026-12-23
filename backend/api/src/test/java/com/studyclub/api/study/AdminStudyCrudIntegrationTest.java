@@ -105,6 +105,53 @@ class AdminStudyCrudIntegrationTest {
     }
 
     @Test
+    @DisplayName("상세 - 연결이 없고 채널 주소도 비었을 때만 디스코드 채널을 만들 수 있다")
+    void detailJudgesDiscordLinkable() {
+        Long studyId = createStudy("디스코드 만들기 판정");
+        String url = "/api/admin/studies/" + studyId;
+        jdbcTemplate.update("UPDATE STUDY SET DISCORD_CHANNEL_URL = NULL WHERE ID = ?", studyId);
+        assertThat(exchange(HttpMethod.GET, url, ADMIN_ID, null).getBody())
+                .containsEntry("canLinkDiscord", true);
+
+        jdbcTemplate.update(
+                "UPDATE STUDY SET DISCORD_CHANNEL_URL = ? WHERE ID = ?",
+                "https://discord.com/channels/123/456",
+                studyId);
+        assertThat(exchange(HttpMethod.GET, url, ADMIN_ID, null).getBody())
+                .containsEntry("canLinkDiscord", false);
+
+        jdbcTemplate.update("UPDATE STUDY SET DISCORD_CHANNEL_URL = NULL WHERE ID = ?", studyId);
+        studyDiscordLinkRepository.save(
+                new StudyDiscordLink(
+                        studyRepository.findById(studyId).orElseThrow().getProgramId(),
+                        "1327394882193883141",
+                        "1327394882193883142"));
+        assertThat(exchange(HttpMethod.GET, url, ADMIN_ID, null).getBody())
+                .containsEntry("canLinkDiscord", false);
+    }
+
+    @Test
+    @DisplayName("상세 - 생성자 닉네임과 생성일시를 주고, 사이트 상세에는 싣지 않는다")
+    @SuppressWarnings("unchecked")
+    void detailShowsCreator() {
+        Long studyId = createStudy("생성자 표시");
+
+        Map<String, Object> admin =
+                exchange(HttpMethod.GET, "/api/admin/studies/" + studyId, ADMIN_ID, null).getBody();
+        Map<String, Object> site =
+                exchange(HttpMethod.GET, "/api/studies/" + studyId, ADMIN_ID, null).getBody();
+
+        assertThat(admin)
+                .containsEntry(
+                        "creatorNickname",
+                        accountRepository.findById(ADMIN_ID).orElseThrow().getNickname());
+        assertThat((Map<String, Object>) admin.get("createdAtFormatted")).containsKey("localDate");
+        assertThat(site)
+                .containsEntry("creatorNickname", null)
+                .containsEntry("createdAtFormatted", null);
+    }
+
+    @Test
     @DisplayName("실패(상세) - 토큰 없이 조회하면 401 + errorCode UNAUTHORIZED")
     void detailRejectsUnauthenticated() {
         Long studyId = createStudy("상세 401");

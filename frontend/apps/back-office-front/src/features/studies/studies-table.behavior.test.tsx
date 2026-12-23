@@ -257,15 +257,22 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
   const toggleOf = (title: string) =>
     [...rowOf(title).querySelectorAll('button')].find((b) => b.textContent === '공개' || b.textContent === '미공개')!;
 
+  /** 확인 창은 정원 판정(상세)을 읽는 동안 「공개」를 잠근다. */
+  async function confirmPublish() {
+    const button = within(screen.getByRole('dialog')).getByRole('button', { name: '공개' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+  }
+
   it('미공개를 누르면 확인 팝업이 뜨고, 「공개」를 눌러야 publish 를 부르고 목록을 다시 받는다', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     render(<StudiesTable list={list} />);
 
     fireEvent.click(toggleOf('작성 중 폼 있음'));
     expect(screen.getByText('‘작성 중 폼 있음’ 스터디를 공개하시겠습니까?')).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/publish$/), expect.anything());
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '공개' }));
+    await confirmPublish();
     await waitFor(() => expect(routerRefresh).toHaveBeenCalledOnce());
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/api\/admin\/studies\/20\/publish$/),
@@ -317,18 +324,16 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
   });
 
   it('서버가 거절하면 팝업에 이유를 보이고 목록을 다시 받지 않는다', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({ errorCode: 'APPLICATION_FORM_REQUIRED', errorMessage: '신청 폼을 먼저 연결하세요.' }),
-        {
-          status: 409,
-        },
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json(
+        { errorCode: 'APPLICATION_FORM_REQUIRED', errorMessage: '신청 폼을 먼저 연결하세요.' },
+        { status: 409 },
       ),
     );
     render(<StudiesTable list={list} />);
 
     fireEvent.click(toggleOf('작성 중 폼 있음'));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '공개' }));
+    await confirmPublish();
     expect(await screen.findByRole('alert')).toHaveTextContent('신청 폼을 먼저 연결하세요.');
     expect(routerRefresh).not.toHaveBeenCalled();
   });
