@@ -18,7 +18,6 @@ import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.time.Instant;
-import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -253,6 +252,9 @@ public class BackofficeStudyListService {
                                     study.getStartAt(),
                                     TimeZoneFormatService.format(
                                             study.getStartAt(), displayTimeZone),
+                                    program.getStudyKind() == StudyKind.CLUB
+                                            ? Objects.toString(study.clubCohortMonth(), null)
+                                            : null,
                                     RecruitmentTimeZonesView.from(timeZones),
                                     timeZones.label(),
                                     hasQuestions(study.getApplicationForm()),
@@ -262,8 +264,7 @@ public class BackofficeStudyListService {
                                                             accounts.get(study.getCreatedBy()))
                                                     .map(Account::getNickname)
                                                     .orElse(null),
-                                    ownerCaptain(study, accounts),
-                                    cohortMonth(study, program));
+                                    ownerCaptain(study, accounts));
                         })
                 .toList();
     }
@@ -275,12 +276,6 @@ public class BackofficeStudyListService {
         return captain == null
                 ? null
                 : new OwnerCaptainResponse.OwnerCaptain(captain.getId(), captain.getNickname());
-    }
-
-    private static String cohortMonth(Study study, StudyProgram program) {
-        if (program.getStudyKind() != StudyKind.CLUB) return null;
-        YearMonth month = study.clubCohortMonth();
-        return month == null ? null : month.toString();
     }
 
     private boolean hasQuestions(String applicationForm) {

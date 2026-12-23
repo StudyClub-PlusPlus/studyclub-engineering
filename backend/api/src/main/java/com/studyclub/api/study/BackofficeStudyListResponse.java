@@ -30,6 +30,8 @@ public record BackofficeStudyListResponse(
             FormattedInstant recruitDeadlineFormatted,
             Instant startAt,
             FormattedInstant startAtFormatted,
+            /** 클럽 기수의 달({@code yyyy-MM}). 표시 시간대와 무관하다. 스터디는 {@code null}. */
+            String cohortMonth,
             /** 최신 모집 회차의 값 그대로. 모집 회차가 없으면 {@code unset}. */
             RecruitmentTimeZonesView recruitmentTimeZones,
             String recruitmentTimeZoneLabel,
@@ -40,7 +42,5 @@ public record BackofficeStudyListResponse(
              */
             String authorNickname,
             /** 지금의 담당 캡틴({@code STUDY.OWNER_CAPTAIN_ID}). 없으면 {@code null}. */
-            OwnerCaptainResponse.OwnerCaptain ownerCaptain,
-            /** 클럽 기수의 달({@code yyyy-MM}). 표시 시간대와 무관하다. 스터디는 {@code null}. */
-            String cohortMonth) {}
+            OwnerCaptainResponse.OwnerCaptain ownerCaptain) {}
 }
