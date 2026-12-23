@@ -88,4 +88,21 @@ describe('MarkdownLite 링크', () => {
       'https://example.com/g',
     ]);
   });
+
+  it.each(['에서만', '에서의', '이라는', '인데', '참고하세요'])(
+    '경로 뒤에 붙은 「%s」 는 링크에 넣지 않는다',
+    (tail) => {
+      expect(hrefs(`https://example.com/a${tail} https://example.com/GPT모델${tail}`)).toEqual([
+        'https://example.com/a',
+        'https://example.com/GPT모델',
+      ]);
+    },
+  );
+
+  it('조사 글자로 시작하는 낱말은 경로로 남긴다', () => {
+    expect(hrefs('https://example.com/AI가이드 https://example.com/AI도구')).toEqual([
+      'https://example.com/AI가이드',
+      'https://example.com/AI도구',
+    ]);
+  });
 });

@@ -11,9 +11,12 @@ export function formCardClass() {
   return 'rounded-xl border border-border bg-surface px-6 py-5';
 }
 
-// 경로 뒤에서는 낱말(`GPT모델` · `AI평가`)과 조사를 가려야 한다. 낱말 끝에 잘 오지 않는 것은 뒤에서 떼고,
-// 한 글자 조사는 붙은 한글이 그것뿐일 때만 뗀다.
-const PARTICLE_SUFFIX = /(에서는|에서도|에서|에는|에도|로는|로도|에게|으로|부터|까지|처럼|입니다|이에요|예요|를|을)$/;
+// 경로 뒤에서는 낱말(`GPT모델` · `AI평가`)과 조사 · 어미를 가려야 한다. 붙은 한글이 조사 · 어미로 시작하면 통째로,
+// 낱말 뒤에 붙었으면 그 꼬리만 뗀다. 한 글자 조사는 붙은 한글이 그것뿐일 때만 뗀다. 규칙만으로 다 가를 수는 없다
+const PARTICLE_START =
+  /^(에서|에게|에는|에도|으로|로는|로도|부터|까지|처럼|입니다|이에요|예요|이라|인데|인지|이며|이고|이랑|참고|참조|확인|보세요|를)/;
+const PARTICLE_SUFFIX =
+  /(에서|에게|에는|에도|로는|로도|으로|부터|까지|처럼|입니다|이에요|예요|이라는|이라고|인데|인지|참고하세요|참고|를|을)(?:만|의|도|는|요)*$/;
 const PARTICLE_ONLY = /^(?:에|로|은|는|이|가|의|와|과|도|만|나|랑|이나|이랑|보다|이고|이며)+$/;
 
 function trimParticle(url: string): string {
@@ -22,7 +25,7 @@ function trimParticle(url: string): string {
   if (!run) return url;
   // 도메인만 있는 주소에는 한글 경로가 올 수 없다
   const hostOnly = /^https?:\/\/[^/?#]+$/i.test(url);
-  if (hostOnly || PARTICLE_ONLY.test(run)) return url.slice(0, -run.length);
+  if (hostOnly || PARTICLE_ONLY.test(run) || PARTICLE_START.test(run)) return url.slice(0, -run.length);
   return url.replace(PARTICLE_SUFFIX, '');
 }
 
@@ -336,12 +339,7 @@ export function QuestionFillView({
         <QuestionLabel label={label} required={q.required} description={q.description} />
         <div className='flex flex-col gap-2'>
           {options.map((o, i) => (
-            <Checkbox
-              key={`${o}-${i}`}
-              label={o}
-              checked={(values ?? []).includes(o)}
-              onChange={() => onToggle?.(o)}
-            />
+            <Checkbox key={`${o}-${i}`} label={o} checked={(values ?? []).includes(o)} onChange={() => onToggle?.(o)} />
           ))}
           {q.allowOther && (
             <div className='flex items-center gap-2'>
