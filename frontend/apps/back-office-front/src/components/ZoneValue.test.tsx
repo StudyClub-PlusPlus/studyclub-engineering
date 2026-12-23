@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ZoneValue } from './ZoneValue';
 import { USER_KEY } from '@/features/auth/auth';
+import { KpiCards } from '@/features/dashboard/components/KpiCards';
 import { saveDisplayTimeZone, syncProfileTimeZone } from '@/lib/use-display-timezone';
 import { clearZoneChange, markZoneChange } from '@/lib/zone-flash';
 
@@ -59,6 +60,27 @@ describe('표시 시간대를 바꾸면 영향 받는 값이 빛난다', () => {
     act(() => vi.advanceTimersByTime(2000));
     render(<ZoneValue>나중에 연 값</ZoneValue>);
     expect(flashing('나중에 연 값')).toBe(false);
+  });
+
+  it('표시가 만료되기 직전에 그려진 값도 끝까지 빛난다', () => {
+    vi.useFakeTimers();
+    act(() => markZoneChange());
+    act(() => vi.advanceTimersByTime(4500));
+    render(<ZoneValue>아슬한 응답</ZoneValue>);
+
+    act(() => vi.advanceTimersByTime(800));
+    expect(flashing('아슬한 응답')).toBe(true);
+
+    act(() => vi.advanceTimersByTime(400));
+    expect(flashing('아슬한 응답')).toBe(false);
+  });
+
+  it('전주 대비 값이 없으면 빈 자리가 빛나지 않는다', () => {
+    const { container } = render(
+      <KpiCards summary={{ data: { attendanceRate: 78, attendanceComparison: null } as never, isError: false }} />,
+    );
+    act(() => markZoneChange());
+    expect(container.querySelector('.sc-flash')).toBeNull();
   });
 
   it('값이 비어 있는 칸은 빛나지 않는다', () => {

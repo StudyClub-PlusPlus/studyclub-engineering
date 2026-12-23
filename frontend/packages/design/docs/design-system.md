@@ -63,6 +63,8 @@
 | `--color-primary-light` | `#E9ECFF` | 선택 영역과 보조 배경 |
 | `--color-highlight` | `#FF805C` | 알림, 제한적인 강조, 아이콘 버튼 |
 | `--color-highlight-hover` | `#EF704F` | Highlight hover |
+| `--color-flash-bg` | highlight 32% | Flash 배경 (§9-8) |
+| `--color-flash-glow` | highlight 60% | Flash 가장자리 빛 (§9-8) |
 
 흰색 텍스트 대비는 Primary `4.89:1`, hover `5.78:1`, active `6.55:1`로 모두 AA를 통과합니다. Highlight 위에는 흰색 대신 `--color-on-highlight`(`#282A43`, `5.65:1`)를 사용합니다. 모집 중 chip은 highlight가 아니라 success를 사용합니다.
 
@@ -280,6 +282,7 @@
 | shadow-lg | `0 4px 8px rgba(23,25,35,.06), 0 12px 28px rgba(23,25,35,.12)` | 팝오버, 중앙 모달 |
 | shadow-xl | `0 8px 16px rgba(23,25,35,.08), 0 24px 56px rgba(23,25,35,.16)` | 다이얼로그, 커맨드 팔레트 |
 | shadow-card | `0 16px 40px rgba(52,65,131,.14)` | floating card, raised surface |
+| shadow-flash | `0 0 0 3px flash-bg, 0 0 12px 3px flash-glow` | Flash 전용. 엘리베이션이 아니다 |
 
 **넘침 그늘**: `--color-scroll-shade` `rgba(23,25,35,.12)`. 가로로 넘친 표의 가려진 쪽 가장자리에 24px 폭으로 이 색에서 투명으로 번진다. 칸이 더 있다는 표시이며 엘리베이션이 아니다 — 끝까지 밀면 그 쪽 그늘은 사라진다(§9-7-2).
 

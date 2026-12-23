@@ -59,12 +59,14 @@ function AttendanceDelta({ comparison }: { comparison: ApiAttendanceComparison |
   const color = tone === 'up' ? 'text-success-fg' : tone === 'down' ? 'text-danger-fg' : 'text-fg-muted';
   const word = tone === 'up' ? '상승' : tone === 'down' ? '하락' : '변화 없음';
   return (
-    <span className={`tnum type-label-lg ${color}`} title='전주 대비'>
-      <span aria-hidden='true'>{text}</span>
-      <span className='sr-only'>
-        전주 대비 {text.replace(/[▲▼–]/g, '')} {word}
+    <ZoneValue className='type-label-lg'>
+      <span className={`tnum type-label-lg ${color}`} title='전주 대비'>
+        <span aria-hidden='true'>{text}</span>
+        <span className='sr-only'>
+          전주 대비 {text.replace(/[▲▼–]/g, '')} {word}
+        </span>
       </span>
-    </span>
+    </ZoneValue>
   );
 }
 
@@ -104,9 +106,7 @@ export function KpiCards({ summary }: { summary: Pick<UseQueryResult<ApiDashboar
           <span className='inline-flex items-baseline gap-2'>
             {valueOf(attendanceRate, formatRate)}
             {attendanceRate.status === 'ok' && comparison.status === 'ok' && (
-              <ZoneValue className='type-label-lg'>
-                <AttendanceDelta comparison={comparison.value ?? undefined} />
-              </ZoneValue>
+              <AttendanceDelta comparison={comparison.value ?? undefined} />
             )}
           </span>
         }
