@@ -129,3 +129,16 @@ describe('탈퇴 화면 — 취소가 돌아가는 곳 (리뷰 12)', () => {
     expect(mocks.push).toHaveBeenCalledWith('/ko/my');
   });
 });
+
+describe('탈퇴 화면 — 디스코드 별명 안내 (리뷰 12)', () => {
+  it('연동 정보는 삭제되지만 이미 설정된 디스코드 서버 별명은 자동 삭제되지 않는다고 알린다', async () => {
+    mocks.studies.mockResolvedValue({ status: 'ok', crewStudies: [], navigatorStudies: [] });
+    render(<LeavePage />);
+
+    expect(
+      await screen.findByText(
+        '· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보는 삭제되지만, 이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않습니다.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

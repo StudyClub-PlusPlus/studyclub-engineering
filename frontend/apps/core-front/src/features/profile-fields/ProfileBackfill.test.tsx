@@ -3,11 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { allowAnalytics, analyticsAllowed, suspendAnalytics } from '@/lib/analytics-privacy-state';
+
 const replace = vi.fn();
 let sessionUserId: number | null = 7;
 const completeProfileMock = vi.fn(async () => ({ id: 7 }));
 const unlinkDiscordMock = vi.fn(async () => undefined);
 const setUserMock = vi.fn();
+const trackSent = vi.fn();
 
 const account = {
   id: 7,
@@ -29,14 +32,23 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: vi.fn() }
 vi.mock('@/features/auth/auth', () => ({
   USER_CHANGED_EVENT: 'sc:user-changed',
   getUser: () => (sessionUserId === null ? null : { id: sessionUserId }),
-  setUser: (user: unknown) => setUserMock(user),
+  // 실제 setUser 처럼 분석 전송을 잠시 멈춘다
+  setUser: (user: unknown) => {
+    setUserMock(user);
+    suspendAnalytics();
+  },
   clearSession: vi.fn(),
 }));
 vi.mock('@/features/profile/repository', () => ({ fetchAccount: async () => account }));
 vi.mock('@/features/profile/discord', () => ({ unlinkDiscord: () => unlinkDiscordMock() }));
 vi.mock('./repository', () => ({ completeProfile: () => completeProfileMock() }));
 vi.mock('@/features/account/session', () => ({ toSessionUser: (saved: unknown) => saved }));
-vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
+// 실제 track 처럼 전송이 허용돼 있을 때만 나간다
+vi.mock('@/lib/analytics', () => ({
+  track: (event: unknown) => {
+    if (analyticsAllowed()) trackSent(event);
+  },
+}));
 
 async function openFilledForm() {
   // 작성 중이던 값은 초안으로 복원된다 — 필수 입력을 채운 상태로 화면을 연다
@@ -60,6 +72,8 @@ describe('ProfileBackfill — 화면을 연 뒤 로그인 계정이 바뀐 경�
     completeProfileMock.mockClear();
     unlinkDiscordMock.mockClear();
     setUserMock.mockClear();
+    trackSent.mockClear();
+    allowAnalytics('7');
   });
   afterEach(() => {
     cleanup();
@@ -106,5 +120,31 @@ describe('ProfileBackfill — 화면을 연 뒤 로그인 계정이 바뀐 경�
 
     expect(unlinkDiscordMock).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent('로그인한 계정이 바뀌었어요');
+  });
+
+  it('저장 직후 setUser 가 분석 전송을 멈춰도 「보충 완료」 이벤트는 허용 확인 뒤 한 번 나간다 (리뷰 16)', async () => {
+    const user = await openFilledForm();
+    await user.click(screen.getByRole('button', { name: '입력 완료' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/ko/studies/1?apply=1'));
+
+    // setUser 로 전송이 멈춘 상태 — 바로 보내려던 이벤트는 아직 나가지 않았다
+    expect(analyticsAllowed()).toBe(false);
+    expect(trackSent).not.toHaveBeenCalled();
+
+    allowAnalytics('7'); // 서버의 허용 확인이 끝났다
+    await waitFor(() => expect(trackSent).toHaveBeenCalledTimes(1));
+    expect(trackSent).toHaveBeenCalledWith({ name: 'Profile Backfill Completed', props: { discord_linked: true } });
+  });
+
+  it('허용 확인이 끝나기 전에 계정이 바뀌면 보충 완료 이벤트는 버린다', async () => {
+    const user = await openFilledForm();
+    await user.click(screen.getByRole('button', { name: '입력 완료' }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+
+    sessionUserId = 9;
+    allowAnalytics('9');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(trackSent).not.toHaveBeenCalled();
   });
 });

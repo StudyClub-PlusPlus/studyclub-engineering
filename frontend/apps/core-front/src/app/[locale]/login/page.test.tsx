@@ -3,11 +3,14 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoginPage from './page';
+import { allowAnalytics, analyticsAllowed, suspendAnalytics } from '@/lib/analytics-privacy-state';
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   exchange: vi.fn(),
   search: new URLSearchParams(),
+  currentUser: null as { id: number } | null,
+  trackSent: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -23,11 +26,19 @@ vi.mock('@/features/auth/auth', () => ({
   isConfigured: () => true,
   setLoginMethod: vi.fn(),
   setSuggestedNickname: vi.fn(),
-  getUser: () => null,
-  setUser: vi.fn(),
+  getUser: () => mocks.currentUser,
+  // 실제 setUser 처럼 세션을 바꾸고 분석 전송을 잠시 멈춘다
+  setUser: (user: { id: number }) => {
+    mocks.currentUser = user;
+    suspendAnalytics();
+  },
 }));
-vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('@/lib/analytics-privacy-state', () => ({ afterAnalyticsReady: vi.fn() }));
+// 실제 track 처럼 전송이 허용돼 있을 때만 나간다
+vi.mock('@/lib/analytics', () => ({
+  track: (event: { name: string }) => {
+    if (analyticsAllowed()) mocks.trackSent(event);
+  },
+}));
 
 const account = {
   id: 7,
@@ -57,6 +68,9 @@ describe('로그인 — 보충 입력 중 세션이 만료된 뒤 돌아오는 �
   beforeEach(() => {
     mocks.replace.mockClear();
     mocks.exchange.mockReset();
+    mocks.trackSent.mockClear();
+    mocks.currentUser = null;
+    allowAnalytics('7');
   });
   afterEach(() => {
     cleanup();
@@ -79,5 +93,29 @@ describe('로그인 — 보충 입력 중 세션이 만료된 뒤 돌아오는 �
     const target = await loginWith('/ko/onboarding?next=%2Fko%2Fstudies%2F3', true);
 
     expect(target).toBe('/ko/my');
+  });
+
+  it('보충으로 보내는 로그인 직후 「보충 이동」 이벤트는 허용 확인 뒤 같은 계정일 때 한 번 나간다 (리뷰 16)', async () => {
+    await loginWith('/ko/studies/3?apply=1', false);
+    const redirected = () =>
+      mocks.trackSent.mock.calls.filter(([event]) => (event as { name: string }).name === 'Profile Backfill Redirected');
+
+    // setUser 로 전송이 멈춘 직후 — 바로 보내려던 이벤트는 아직 나가지 않았다
+    expect(redirected()).toHaveLength(0);
+
+    allowAnalytics('7');
+    await waitFor(() => expect(redirected()).toHaveLength(1));
+    expect(redirected()[0]![0]).toEqual({ name: 'Profile Backfill Redirected', props: { source: 'login' } });
+  });
+
+  it('허용 확인 전에 다른 계정이 되면 보충 이동 이벤트는 버린다', async () => {
+    await loginWith('/ko/studies/3?apply=1', false);
+
+    mocks.currentUser = { id: 9 };
+    allowAnalytics('9');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const names = mocks.trackSent.mock.calls.map(([event]) => (event as { name: string }).name);
+    expect(names).not.toContain('Profile Backfill Redirected');
   });
 });

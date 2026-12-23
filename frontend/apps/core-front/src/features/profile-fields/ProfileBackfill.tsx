@@ -28,6 +28,7 @@ import { clearSession, getUser, setUser, USER_CHANGED_EVENT } from '@/features/a
 import { unlinkDiscord } from '@/features/profile/discord';
 import { fetchAccount } from '@/features/profile/repository';
 import { track } from '@/lib/analytics';
+import { afterAnalyticsReady } from '@/lib/analytics-privacy-state';
 import { ApiError } from '@/lib/http';
 
 /**
@@ -181,7 +182,11 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
       });
       setUser(toSessionUser(saved, getUser()));
       clearProfileDraft(account.id);
-      track({ name: 'Profile Backfill Completed', props: { discord_linked: linked } });
+      // setUser 가 분석 전송을 잠시 멈춘다 — 바로 track 하면 사라진다. 같은 회원이고 허용 확인이 끝난 뒤 한 번 보낸다
+      afterAnalyticsReady(
+        () => getUser()?.id === account.id,
+        () => track({ name: 'Profile Backfill Completed', props: { discord_linked: linked } }),
+      );
       router.replace(next);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setProblem('expired');
