@@ -303,7 +303,7 @@ class AdminStudyQueryIntegrationTest {
     }
 
     @Test
-    @DisplayName("열 정렬은 표시 값·신청서 수를 비교하고 작성자 누락은 항상 뒤에 둔다")
+    @DisplayName("열 정렬은 표시 값·신청서 수를 비교하고 생성자 누락은 항상 뒤에 둔다")
     void columnSortValues() {
         study(1, "Z", "", StudyStatus.OPEN, "[{}]");
         study(2, "A", "", StudyStatus.DRAFT, null);
@@ -319,7 +319,7 @@ class AdminStudyQueryIntegrationTest {
                     Timestamp.from(AS_OF));
             jdbc.update("UPDATE STUDY SET CREATED_BY=? WHERE ID=?", 990_000 + i, i);
         }
-        // 담당 캡틴 정렬은 작성자와 반대 순서로 — 두 정렬이 같은 칼럼을 보면 드러난다
+        // 담당 캡틴 정렬은 생성자와 반대 순서로 — 두 정렬이 같은 칼럼을 보면 드러난다
         jdbc.update("UPDATE STUDY SET OWNER_CAPTAIN_ID=990003 WHERE ID=1");
         jdbc.update("UPDATE STUDY SET OWNER_CAPTAIN_ID=990001 WHERE ID=3");
         recruitment(1, 1, AS_OF.plusSeconds(200), null);

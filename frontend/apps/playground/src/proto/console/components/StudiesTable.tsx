@@ -287,7 +287,7 @@ const COLUMNS: Column[] = [
   },
   {
     key: 'author',
-    label: '작성자',
+    label: '생성자',
     cellClass: 'whitespace-nowrap type-label-sm text-fg-secondary',
     anno: 'list:10',
     render: ({ s }) => studyAuthor(s).name,

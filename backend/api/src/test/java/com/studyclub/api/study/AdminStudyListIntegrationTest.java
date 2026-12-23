@@ -103,7 +103,7 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 응답에 제목·상태·카테고리·종류·모집정원·작성자가 조립된다. 시간대는 고른 값 그대로(없으면 null)")
+    @DisplayName("성공 - 응답에 제목·상태·카테고리·종류·모집정원·생성자가 조립된다. 시간대는 고른 값 그대로(없으면 null)")
     void responseFieldsAreAssembled() {
         jdbcTemplate.update("UPDATE STUDY SET CREATED_BY = ? WHERE ID = ?", ADMIN_ID, STUDY_ID);
         var response =
@@ -134,13 +134,13 @@ class AdminStudyListIntegrationTest {
         assertThat(response.getBody()).containsEntry("displayTimeZone", "Asia/Seoul");
 
         Map<String, Object> draft = itemById(response.getBody(), DRAFT_STUDY_ID);
-        // 작성자가 기록되지 않은 스터디 — 화면은 「—」
+        // 생성자가 기록되지 않은 스터디 — 화면은 「—」
         assertThat(draft).containsEntry("authorNickname", null);
         assertThat(draft).containsEntry("hasApplicationForm", false);
     }
 
     @Test
-    @DisplayName("성공 - 담당 캡틴은 작성자와 따로, 지금 지정된 계정으로 준다")
+    @DisplayName("성공 - 담당 캡틴은 생성자와 따로, 지금 지정된 계정으로 준다")
     void ownerCaptainIsSeparateFromAuthor() {
         jdbcTemplate.update(
                 "UPDATE STUDY SET CREATED_BY = ?, OWNER_CAPTAIN_ID = ? WHERE ID = ?",

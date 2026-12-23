@@ -204,7 +204,7 @@ describe('담당 캡틴 열', () => {
     return screen.getByRole('link', { name: title }).closest('tr')!.querySelectorAll('td')[index]!;
   };
 
-  it('「스터디 상태」 오른쪽에 작성자와 따로 담당 캡틴 닉네임을 그리고, 없으면 「없음」', () => {
+  it('「스터디 상태」 오른쪽에 생성자와 따로 담당 캡틴 닉네임을 그리고, 없으면 「없음」', () => {
     render(
       <StudiesTable
         list={page([
@@ -217,7 +217,7 @@ describe('담당 캡틴 열', () => {
 
     expect(headers().indexOf('담당 캡틴')).toBe(headers().indexOf('스터디 상태') + 1);
     expect(cell('담당 있음', '담당 캡틴')).toHaveTextContent('맡은이');
-    expect(cell('담당 있음', '작성자')).toHaveTextContent('만든이');
+    expect(cell('담당 있음', '생성자')).toHaveTextContent('만든이');
     expect(cell('담당 없음', '담당 캡틴')).toHaveTextContent('없음');
     expect(cell('닉네임 없음', '담당 캡틴')).toHaveTextContent('—');
   });

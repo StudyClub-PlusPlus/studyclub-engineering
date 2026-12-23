@@ -208,7 +208,7 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
         if (recruitFilter || recruitSort || statusSort) {
             params.put("asOf", Timestamp.from(asOf));
         }
-        // 일반 필터·건수 조회에는 필요 없는 모집/작성자/담당 캡틴 JOIN을 붙이지 않는다.
+        // 일반 필터·건수 조회에는 필요 없는 모집/생성자/담당 캡틴 JOIN을 붙이지 않는다.
         String from = " FROM STUDY s";
         if (recruitFilter || recruitSort || recruitmentDataSort) {
             from +=

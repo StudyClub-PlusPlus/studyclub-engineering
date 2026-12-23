@@ -501,7 +501,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                 {th('startAt', '스터디 시작일')}
                 {th('form', '신청 폼')}
                 {th('publish', '공개 상태')}
-                {th('author', '작성자')}
+                {th('author', '생성자')}
               </tr>
             </thead>
             <tbody>

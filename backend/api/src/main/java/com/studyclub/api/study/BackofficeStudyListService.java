@@ -196,7 +196,7 @@ public class BackofficeStudyListService {
                         .stream()
                         .collect(Collectors.toMap(StudyProgram::getId, p -> p));
 
-        // 작성자 · 담당 캡틴 — 한 번에 받는다(행마다 부르면 N+1)
+        // 생성자 · 담당 캡틴 — 한 번에 받는다(행마다 부르면 N+1)
         List<Long> accountIds =
                 studies.stream()
                         .flatMap(s -> Stream.of(s.getCreatedBy(), s.getOwnerCaptainId()))
