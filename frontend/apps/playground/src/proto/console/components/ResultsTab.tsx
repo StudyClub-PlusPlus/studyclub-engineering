@@ -156,7 +156,7 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
   const respondents = crew.filter((c) => c.answers);
   const columns = resultColumns(questions, respondents);
   // 클럽 기수는 참여 가능한 요일을 받지 않는다
-  const hasDays = kindRules(study).meetings;
+  const hasDays = kindRules(study).asksDays;
 
   if (columns.length === 0) {
     return (

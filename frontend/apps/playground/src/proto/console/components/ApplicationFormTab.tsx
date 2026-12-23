@@ -319,7 +319,7 @@ export function ApplicationFormTab({
       <section data-anno='form:2' className={formCardClass()}>
         <QuestionFillView q={DISCORD_QUESTION} disabled />
       </section>
-      {kindRules(study).meetings && (
+      {kindRules(study).asksDays && (
         <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
           <div className={`min-w-0 flex-1 ${askDays ? '' : 'opacity-50'}`}>
             <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />

@@ -109,12 +109,12 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
 }) {
-  const { meetings } = kindRules(study);
+  const { meetings, asksDays: kindAsksDays } = kindRules(study);
   // 클럽은 일정 참여 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
   const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
-  const asksDays = meetings && study.applicationFormAskDays !== false;
+  const asksDays = kindAsksDays && study.applicationFormAskDays !== false;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
   useEffect(() => setMyRegion(getRegion()), [open]);

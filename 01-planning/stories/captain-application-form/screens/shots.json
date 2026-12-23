@@ -75,7 +75,7 @@
         "sc_discord": "crew_example",
         "sc_discord_nickname": "crew_example"
       },
-      "scrollTo": "[data-anno=\"apply:5-1\"]"
+      "scrollTo": "[data-anno=\"apply:2\"]"
     },
     {
       "story": "captain-application-form",

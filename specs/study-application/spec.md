@@ -365,6 +365,7 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 | 대상 | 변경 |
 |---|---|
 | `APPLICATION_FORM.askAvailableDays` | Boolean, 선택. 없거나 NULL 이면 `true`. `false` 는 끔(문항 삭제 아님). 저장 · 두 조회 응답에 포함 |
+| 클럽 기수의 `availableDays` | 받지 않는다(2026-12-23 확정). 신청 창에 문항이 없고, 보내도 빈 값으로 저장한다 |
 | `questions[].showInRoster` | `TEXTAREA` 는 `true` 불가. 저장 시 `400 INVALID_INPUT` |
 | 신청 제출 | `askAvailableDays=false` 면 `availableDays` 를 받지 않고 빈 값으로 저장한다(보내도 무시) |
 | `questions[].type` | `TIME` 추가. `options` · `allowOther` · `placeholder` 없음 |
