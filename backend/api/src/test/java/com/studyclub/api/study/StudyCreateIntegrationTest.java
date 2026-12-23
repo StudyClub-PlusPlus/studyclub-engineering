@@ -232,10 +232,6 @@ class StudyCreateIntegrationTest {
                                 "DATA",
                                 "sourceStudyId",
                                 sourceId));
-        var missing =
-                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
-        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-
         var deadline = java.time.LocalDate.now().plusDays(3);
         body.put("recruitDeadline", deadline.toString());
         body.put("startAt", deadline.minusDays(1).toString());
@@ -253,12 +249,6 @@ class StudyCreateIntegrationTest {
         body.put("endAt", endAt.toString());
 
         body.put("startAt", deadline.plusDays(3).toString());
-        // 복제도 STUDY 라 킥오프가 필수다 — 원본 킥오프를 가져오지 않는다
-        var noKickoff =
-                rest.postForEntity(
-                        "/api/admin/studies", authenticated(ADMIN_ID, body), String.class);
-        assertThat(noKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(noKickoff.getBody()).contains("kickoffAt");
         String newKickoff = kickoff();
         body.put("kickoffAt", newKickoff);
         long before = studyRepository.count();
@@ -332,6 +322,34 @@ class StudyCreateIntegrationTest {
         var laterKickoff = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
         assertThat(laterKickoff.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(laterKickoff.getBody()).contains("kickoffAt");
+        assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
+    }
+
+    @Test
+    @DisplayName("성공 - 킥오프 없이 STUDY 를 등록하고, 나중에 수정에서 넣는다")
+    void createsStudyWithoutKickoffAndAddsItLater() {
+        Map<String, Object> body =
+                new HashMap<>(
+                        Map.of(
+                                "title",
+                                "킥오프 나중에",
+                                "recruitDeadline",
+                                java.time.LocalDate.now().plusDays(3).toString(),
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA",
+                                "startAt",
+                                "2030-03-10"));
+        long studyId = createdStudyId(body);
+        assertThat(kickoffOf(studyId)).isNull();
+
+        var late = patchStudy(studyId, Map.of("kickoffAt", "2030-03-11T03:00:00Z"));
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(kickoffOf(studyId)).isNull();
+
+        var added = patchStudy(studyId, Map.of("kickoffAt", "2030-03-10T03:00:00Z"));
+        assertThat(added.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(kickoffOf(studyId)).isEqualTo("2030-03-10T03:00:00Z");
     }
 
@@ -478,6 +496,24 @@ class StudyCreateIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().toString()).contains("recruitDeadline");
         assertThat(studyRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("실패 - 제목이 30자를 넘으면 400 — 30자까지는 통과한다")
+    void rejectsTitleOver30Chars() {
+        long before = studyRepository.count();
+        Map<String, Object> tooLong = new HashMap<>(body("가".repeat(31)));
+        tooLong.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+
+        var response = createForError(tooLong);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().toString()).contains("title");
+        assertThat(studyRepository.count()).isEqualTo(before);
+
+        Map<String, Object> ok = new HashMap<>(body("가".repeat(30)));
+        ok.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+        assertThat(createdStudyId(ok)).isNotNull();
     }
 
     @Test

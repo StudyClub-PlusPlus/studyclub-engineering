@@ -1017,11 +1017,10 @@ class StudyApplicationSubmissionIntegrationTest {
         List<String> errors =
                 List.of(
                         "discordNickname: empty",
-                        "availableDays: empty",
                         "answers: empty",
                         "availableDays: max",
                         "availableDays: enum");
-        for (String missing : List.of("discordNickname", "availableDays", "answers")) {
+        for (String missing : List.of("discordNickname", "answers")) {
             Map<String, Object> body = new HashMap<>(validRequest());
             body.remove(missing);
             invalidBodies.add(body);

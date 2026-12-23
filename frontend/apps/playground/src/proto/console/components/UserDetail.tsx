@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 
 import { StatusBadge, TYPE_TONE } from '@console/components/FeedbacksTable';
 import { LIFECYCLE_LABEL, LIFECYCLE_TONE } from '@console/components/lifecycle';
 import { RoleBadgeSelect } from '@console/components/RoleBadgeSelect';
+import { STORAGE_PREFIX } from '@console/lib/auth';
 import { discordHandle } from '@console/lib/discord';
 import { formatConsoleTimestamp } from '@console/lib/display-timezone';
 import { maskEmail } from '@console/lib/mask';
@@ -24,12 +25,11 @@ import {
 } from '@console/lib/user-detail';
 import { DORMANCY_DESCRIPTION } from '@console/lib/user-dormancy';
 import { consoleUsers, ownedOngoingStudies } from '@console/lib/users';
-import { useUsersListHref } from '@console/lib/users-list-return';
+import { replaceUserDetailTab, useUsersListHref } from '@console/lib/users-list-return';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import {
   Avatar,
   Badge,
-  Button,
   ButtonLink,
   EmptyState,
   IconButton,
@@ -41,6 +41,7 @@ import {
   toast,
   type BadgeTone,
 } from '@studyclub/ui';
+import { zoneLabel } from '@studyclub/utils';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 
 import { FEEDBACK_TYPE_LABEL } from '@/proto/lib/feedback';
@@ -83,17 +84,21 @@ function displayNameOf(detail: UserDetailRecord): string {
 }
 
 export function UserDetail({ id }: { id: string }) {
-  const router = useRouter();
+  // 다른 회원의 첫 렌더에 이전 회원의 열람 상태를 적용하지 않는다.
+  return <UserDetailScreen key={id} id={id} />;
+}
+
+function UserDetailScreen({ id }: { id: string }) {
   const searchParams = useSearchParams();
-  const listHref = useUsersListHref();
+  const listHref = useUsersListHref(id);
   const zone = useDisplayTimeZone();
 
-  const detail = useMemo(() => getUserDetail(id), [id]);
+  const [detail, setDetail] = useState(() => getUserDetail(id));
 
   const rawTab = searchParams.get('tab');
   const activeTab: DetailTab = VALID_TABS.includes(rawTab as DetailTab) ? (rawTab as DetailTab) : 'studies';
 
-  const [accountRole, setAccountRole] = useState<AccountRole>(detail?.user.account ?? 'crew');
+  const accountRole = detail?.user.account;
   const [savingRole, setSavingRole] = useState(false);
   const [emailShown, setEmailShown] = useState(false);
   const [discordShown, setDiscordShown] = useState(false);
@@ -101,16 +106,23 @@ export function UserDetail({ id }: { id: string }) {
   const [eventsPage, setEventsPage] = useState(1);
   const [feedbacksPage, setFeedbacksPage] = useState(1);
 
-  // 다른 유저로 옮겨 가면 열람 상태·필터를 즉시 초기화한다 (POL-0007).
   useEffect(() => {
-    setAccountRole(detail?.user.account ?? 'crew');
-    setSavingRole(false);
-    setEmailShown(false);
-    setDiscordShown(false);
-    setStudyFilter('ALL');
-    setEventsPage(1);
-    setFeedbacksPage(1);
-  }, [detail]);
+    function hide() {
+      setEmailShown(false);
+      setDiscordShown(false);
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === null || event.key === `${STORAGE_PREFIX}user`) hide();
+    }
+    window.addEventListener('bo:session-change', hide);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pagehide', hide);
+    return () => {
+      window.removeEventListener('bo:session-change', hide);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pagehide', hide);
+    };
+  }, []);
 
   const setTab = useCallback(
     (next: string) => {
@@ -118,51 +130,32 @@ export function UserDetail({ id }: { id: string }) {
       const params = new URLSearchParams(searchParams.toString());
       if (next === 'studies') params.delete('tab');
       else params.set('tab', next);
-      const qs = params.toString();
-      router.replace(`/proto/console/users/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`, { scroll: false });
+      replaceUserDetailTab(id, params.toString());
+      setEventsPage(1);
+      setFeedbacksPage(1);
     },
-    [id, router, searchParams],
+    [id, searchParams],
   );
 
   const changeAccount = useCallback(
     async (next: AccountRole) => {
-      if (!detail || accountRole === next || savingRole) return;
+      if (!accountRole || accountRole === next || savingRole) return;
       setSavingRole(true);
       try {
-        await requestRoleChange(detail.user.id);
-        setAccountRole(next);
-        // 상세 재조회 시 열려 있던 민감정보를 즉시 다시 가린다 (POL-0007).
-        setEmailShown(false);
-        setDiscordShown(false);
+        await requestRoleChange(id);
+        setDetail(getUserDetail(id, next));
         toast.success('변경 성공. 디스코드 권한은 별도로 변경해야 합니다.', { duration: 6000 });
       } catch {
-        toast.error(
-          (t) => (
-            <span className='flex items-center gap-3'>
-              권한을 바꾸지 못했습니다. 다시 시도하세요.
-              <Button
-                type='button'
-                variant='tertiary'
-                size='sm'
-                onClick={() => {
-                  toast.dismiss(t.id);
-                  void changeAccount(next);
-                }}
-              >
-                다시 시도
-              </Button>
-            </span>
-          ),
-          { duration: 8000 },
-        );
+        setDetail(getUserDetail(id, accountRole));
+        toast.error('권한을 바꾸지 못했습니다. 다시 시도하세요.');
       } finally {
         setSavingRole(false);
       }
     },
-    [accountRole, detail, savingRole],
+    [accountRole, id, savingRole],
   );
 
-  if (!detail) {
+  if (!detail || !accountRole) {
     return (
       <div className='flex flex-col gap-4'>
         <Link
@@ -208,7 +201,7 @@ export function UserDetail({ id }: { id: string }) {
   const pagedFeedbacks = detail.feedbacks.slice((feedbacksPage - 1) * PAGE_SIZE, feedbacksPage * PAGE_SIZE);
 
   const lastLoginText = detail.user.lastLoginAt ? formatConsoleTimestamp(detail.user.lastLoginAt, zone) : '—';
-  const showLegacyNickname = !detail.jobTitle && !detail.regionLabel && Boolean(detail.legacyDiscordNickname);
+  const consent = detail.marketingConsent;
 
   return (
     <div className='flex flex-col gap-5'>
@@ -244,9 +237,9 @@ export function UserDetail({ id }: { id: string }) {
                 {detail.superAdmin && <Badge tone='captain'>최고 관리자</Badge>}
               </div>
               <p className='tnum mt-1 type-label-sm text-fg-muted'>
-                {detail.onboardingCompletedAt ? `온보딩 완료 (${detail.onboardingCompletedAt})` : '온보딩 미완료'} · 최근 로그인{' '}
-                {lastLoginText}
-                {showLegacyNickname && ` · 디스코드 별명 ${detail.legacyDiscordNickname}`}
+                {detail.onboardingCompletedAt && `온보딩 완료 (${detail.onboardingCompletedAt}) · `}
+                최근 로그인 {lastLoginText}
+                {detail.discordNickname && ` · 디스코드 별명 ${detail.discordNickname}`}
               </p>
             </div>
           </div>
@@ -291,7 +284,9 @@ export function UserDetail({ id }: { id: string }) {
 
           <div className='flex items-center justify-between gap-3 py-0.5'>
             <span className='shrink-0 text-fg-muted'>시간대</span>
-            <span className={detail.timeZone ? 'font-medium text-fg' : 'text-fg-muted'}>{detail.timeZone ?? '—'}</span>
+            <span className={detail.timeZone ? 'font-medium text-fg' : 'text-fg-muted'}>
+              {detail.timeZone ? zoneLabel(detail.timeZone, 'ko') : '—'}
+            </span>
           </div>
 
           <div className='flex items-center justify-between gap-3 py-0.5'>
@@ -325,10 +320,9 @@ export function UserDetail({ id }: { id: string }) {
 
           <div className='flex items-center justify-between gap-3 py-0.5'>
             <span className='shrink-0 text-fg-muted'>마케팅 동의</span>
-            <span className={detail.marketingConsent ? 'tnum font-medium text-fg' : 'text-fg-muted'}>
-              {detail.marketingConsent
-                ? `${detail.marketingConsent.agreed ? '동의' : '미동의'} (${detail.marketingConsent.date})`
-                : '—'}
+            <span className={consent ? 'tnum font-medium text-fg' : 'text-fg-muted'}>
+              {consent ? (consent.agreed ? '동의' : '미동의') : '—'}
+              {consent?.date && ` (${consent.date})`}
             </span>
           </div>
         </section>

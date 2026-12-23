@@ -118,3 +118,6 @@ export type { DayAttendanceBook, DayAttendanceStatus, DayRosterResponse, DayUpda
 
 export { TableCard } from './TableCard';
 export type { TableCardProps } from './TableCard';
+
+export { SearchCombobox } from './SearchCombobox';
+export type { SearchComboboxOption, SearchComboboxProps } from './SearchCombobox';

@@ -74,7 +74,7 @@ export const STUDIES_RECRUITING: StudyDraft[] = [
     id: 'python-pandas-ml-coding',
     kind: 'study',
     title: {
-      ko: 'Python(Pandas) & ML(Numpy) 실전 코딩',
+      ko: 'Python(Pandas) & ML(Numpy) 코딩',
       en: 'Python (Pandas) & ML (Numpy) Coding',
     },
     host: {

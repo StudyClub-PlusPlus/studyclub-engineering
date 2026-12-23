@@ -15,7 +15,8 @@ export function meetingRows<T extends StudyMeeting>(meetings: T[]): (T & { no: n
 
 export function apiMeetingsOf(data: ApiMeetingList | undefined, group: NavigatorGroup): ProtoMeeting[] {
   return (data?.meetings ?? []).map((m) => {
-    const isKickoffMeeting = m.type === 'KICKOFF' || m.number === 0 || m.title === '킥오프';
+    // 서버가 늘 type 을 준다 — 제목으로 가르면 「킥오프」라고 적은 정규 회차까지 킥오프가 된다
+    const isKickoffMeeting = m.type === 'KICKOFF' || m.number === 0;
     return {
       id: String(m.id),
       no: isKickoffMeeting ? 0 : m.number,

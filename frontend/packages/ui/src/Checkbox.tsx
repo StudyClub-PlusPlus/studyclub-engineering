@@ -13,21 +13,39 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
   hideLabel?: boolean;
 }
 
-export function Checkbox({ label, className, id, indeterminate = false, hideLabel = false, ...rest }: CheckboxProps) {
+export function Checkbox({
+  label,
+  className,
+  id,
+  indeterminate = false,
+  hideLabel = false,
+  disabled,
+  ...rest
+}: CheckboxProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <label htmlFor={fieldId} className={cx('inline-flex cursor-pointer select-none items-center gap-2', className)}>
+    <label
+      htmlFor={fieldId}
+      className={cx(
+        'inline-flex select-none items-center gap-2',
+        disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+        className,
+      )}
+    >
       <input
         {...rest}
         id={fieldId}
+        disabled={disabled}
         type='checkbox'
         ref={(element) => {
           if (element) element.indeterminate = indeterminate;
         }}
-        className='h-4 w-4 shrink-0 cursor-pointer rounded-xs border-border accent-(--color-brand) focus-visible:outline-none focus-visible:shadow-(--ring)'
+        className='h-4 w-4 shrink-0 cursor-pointer rounded-xs border-border accent-(--color-brand) focus-visible:outline-none focus-visible:shadow-(--ring) disabled:cursor-not-allowed'
       />
-      <span className={hideLabel ? 'sr-only' : 'type-label-lg text-ink'}>{label}</span>
+      <span className={hideLabel ? 'sr-only' : cx('type-label-lg', disabled ? 'text-disabled-fg' : 'text-ink')}>
+        {label}
+      </span>
     </label>
   );
 }

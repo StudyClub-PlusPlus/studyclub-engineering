@@ -2,6 +2,31 @@
   "shots": [
     {
       "story": "captain-application-form",
+      "name": "form-study",
+      "title": "신청 폼 탭(스터디) — 기본 문항 「참여 가능한 요일」 · 질문마다 위 · 아래 화살표 · 「질문 추가」는 목록 아래",
+      "path": "/proto/console/studies/1?tab=form",
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-invalid",
+      "title": "신청 폼 탭 — 빈 질문으로 저장하면 그 카드를 열고 「질문 제목을 입력해 주세요.」",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "질문 추가",
+        "저장"
+      ],
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-club",
+      "title": "신청 폼 탭(클럽 기수) — 클럽도 「참여 가능한 요일」을 묻는다",
+      "path": "/proto/console/studies/11?tab=form",
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-form",
       "name": "form-edit-after-recruit",
       "title": "신청 폼 탭: 모집 중에도 질문을 고치고, 바꾼 질문은 이후 신청부터 적용된다고 알린다",
       "path": "/proto/console/studies/1?tab=form",
@@ -41,6 +66,17 @@
         "sc_discord_nickname": "crew_example"
       },
       "scrollTo": "[data-anno=\"apply:5-1\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "apply-club-days",
+      "title": "신청 창(클럽 기수) — 참여 가능한 요일을 묻고, 일정 참여 확인은 묻지 않는다",
+      "path": "/proto/core/ko/studies/5?apply=1",
+      "storage": {
+        "sc_discord": "crew_example",
+        "sc_discord_nickname": "crew_example"
+      },
+      "scrollTo": "[data-anno=\"apply:4\"]"
     }
   ]
 }

@@ -158,3 +158,31 @@ it('클럽이 아니면 출석부 표시 체크박스를 두지 않는다', asyn
   await userEvent.click(screen.getByRole('button', { name: '질문 2 수정' }));
   expect(screen.queryByRole('checkbox', { name: '출석부 표시' })).toBeNull();
 });
+
+it('질문 추가는 질문 목록 아래에 있어 새 질문이 버튼 바로 위에 생긴다', async () => {
+  render(
+    <ApplicationFormEditor
+      initialValues={{
+        title: '제목',
+        description: '',
+        questions: [{ id: 'a', label: '첫 질문', type: 'text', required: false }],
+      }}
+      title='제목'
+      summary=''
+      readOnly={false}
+      saving={false}
+      saved={false}
+      club
+      onSave={vi.fn()}
+    />,
+  );
+  const add = screen.getByRole('button', { name: '질문 추가' });
+  const last = screen.getByRole('region', { name: '질문 1' });
+  expect(last.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // 클럽 기수도 참여 가능한 요일을 묻는다
+  expect(screen.getByText('참여 가능한 요일')).toBeInTheDocument();
+
+  await userEvent.click(add);
+  const added = screen.getByRole('region', { name: '질문 2' });
+  expect(added.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

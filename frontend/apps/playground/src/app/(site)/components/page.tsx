@@ -44,6 +44,7 @@ import {
   MonthStepper,
   DayAttendanceBoard,
   TableCard,
+  SearchCombobox,
 } from '@studyclub/ui';
 import type { DayAttendanceBook, DayBoardMember, HeatGridCell } from '@studyclub/ui';
 import type { BadgeTone, ButtonSize, ButtonVariant } from '@studyclub/ui';
@@ -729,7 +730,7 @@ export default function ComponentsCatalog() {
 
         <Case
           title='StudyCard · StudyThumb'
-          note='스터디 목록 카드. 이미지가 없으면 StudyThumb 가 카테고리 그라디언트를 그린다.'
+          note='스터디 목록 카드. 제목 모바일 1줄 · PC 2줄, 썸네일은 64px 정사각형(사진은 가운데를 잘라 채움). StudyThumb 는 이미지가 없으면 카테고리 그라디언트를 그린다.'
         >
           <div className='grid gap-4 sm:grid-cols-2'>
             <StudyCard
@@ -747,6 +748,21 @@ export default function ComponentsCatalog() {
             <div className='overflow-hidden rounded-card border border-[var(--color-border)]'>
               <StudyThumb category='AI · ML' />
             </div>
+            <StudyCard
+              href='#'
+              category='AI · ML'
+              badge={{ label: '모집중 D-3', dotClassName: 'bg-recruiting-dot' }}
+              title='타입스크립트로 배우는 Next.js 완전 정복 기초부터 최신'
+              summary='제목은 30자까지, 카드에서는 PC 2줄(모바일 1줄)까지 보이고 넘치면 말줄임이며, 마우스를 올리면 전체가 보입니다.'
+            />
+            <StudyCard
+              href='#'
+              category='커리어'
+              badge={{ label: '진행중', dotClassName: 'bg-inprogress-dot' }}
+              title='가로 사진도 정사각형으로'
+              summary='올린 사진은 가운데를 64px 정사각형으로 잘라 채웁니다.'
+              image="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><rect width='640' height='360' fill='%23fcd34d'/><circle cx='320' cy='180' r='110' fill='%23f97316'/></svg>"
+            />
           </div>
         </Case>
 
@@ -964,6 +980,13 @@ export default function ComponentsCatalog() {
           </div>
         </Case>
 
+        <Case
+          title='SearchCombobox'
+          note='서버에서 찾아 고르는 칸(복제할 스터디). 치다 멈추면 찾아 목록 창을 띄우고, ↑↓ · Enter · 클릭으로 고른다. 「리액트」를 쳐 본다.'
+        >
+          <SearchComboboxDemo />
+        </Case>
+
         {/* new-component: pnpm --filter @studyclub/ui new-component 이 새 부품 칸을 이 줄 위에 넣는다 */}
       </div>
     </div>
@@ -976,6 +999,34 @@ const HEAT_NAMES = ['지우', '민준', '서연', '하준', '도윤', '수아', 
 function heatSample(row: number, col: number): number {
   const evening = col >= 19 && col <= 22 ? 4 : col >= 9 && col <= 18 ? 2 : col >= 7 ? 1 : 0;
   return Math.max(0, evening + (row >= 5 ? 3 : 0) - (col < 7 ? 2 : 0));
+}
+
+const SEARCH_DEMO = ['리액트', '리액트 기초', '실전 리액트 프로젝트', '알고리즘 특강', '독일어'].map((title, i) => ({
+  value: String(40 - i),
+  label: `${title} · #${40 - i}`,
+}));
+
+function SearchComboboxDemo() {
+  const [keyword, setKeyword] = useState('');
+  const [picked, setPicked] = useState('');
+  const options = keyword ? SEARCH_DEMO.filter((o) => o.label.includes(keyword)) : [];
+  return (
+    <div className='grid max-w-3xl gap-4 sm:grid-cols-2'>
+      <div className='flex flex-col gap-2'>
+        <SearchCombobox
+          label='복제할 스터디'
+          placeholder='제목 · 한 줄 소개 검색'
+          size='sm'
+          options={options}
+          status={keyword && options.length === 0 ? '검색 결과가 없습니다.' : undefined}
+          onSearch={setKeyword}
+          onPick={setPicked}
+        />
+        {picked && <p className='type-label-sm text-fg-muted'>고른 값: {picked}</p>}
+      </div>
+      <SearchCombobox label='비활성' size='sm' disabled options={[]} onSearch={() => {}} onPick={() => {}} />
+    </div>
+  );
 }
 
 function HeatGridDemo() {

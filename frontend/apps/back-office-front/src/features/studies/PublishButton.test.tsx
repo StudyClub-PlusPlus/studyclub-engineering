@@ -85,6 +85,8 @@ describe('상세 머리 「사이트 공개」 단추', () => {
     renderWithClient(<PublishButton detail={detail({ status: 'OPEN' })} />);
 
     const toggle = screen.getByRole('button', { name: '비공개 전환' });
+    // 머리의 다른 동작(모집 즉시 마감 등)과 같은 모양으로 한 줄에 놓인다
+    expect(toggle).toHaveAttribute('data-variant', 'secondary');
     fireEvent.click(toggle);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '비공개로 전환' }));
 

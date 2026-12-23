@@ -85,7 +85,7 @@ export function resolveDateField(
     return {
       iso: null,
       choices,
-      error: '올바른 날짜와 시각을 입력해 주세요. 시계 전환으로 사라지는 시각은 선택할 수 없어요.',
+      error: '올바른 날짜와 시각을 입력하세요. 시계 전환으로 사라지는 시각은 선택할 수 없습니다.',
     };
   }
   for (const candidate of [options.pickedIso, options.savedIso]) {
@@ -94,7 +94,7 @@ export function resolveDateField(
     if (wall.date === date && wall.time === time) return { iso: candidate, choices };
   }
   if (choices.length > 1) {
-    return { iso: null, choices, error: '같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.' };
+    return { iso: null, choices, error: '같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택하세요.' };
   }
   return { iso: choices[0].iso, choices };
 }

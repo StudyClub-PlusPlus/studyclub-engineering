@@ -16,7 +16,7 @@ import { RULES_MAX } from '@/features/schedule/meetings';
  *
  * - 스터디 시간은 옆 「수정」으로 여기서 고친다. 네비게이터는 신청자 탭에서 정한다
  * - 캡틴은 참여 여부와 상관없이 두 바로가기가 늘 보인다. 주소가 비어 있으면 그 버튼을 두지 않는다
- * - 규칙은 반마다 하나. 늘 열린 글 상자로 바로 고치고, 저장한 글과 달라지면 「취소 · 저장」이 나온다
+ * - 규칙은 반마다 하나. 늘 열린 글 상자로 바로 고치고, 저장한 글과 달라지면 「변경 취소 · 저장」이 나온다
  */
 export function GroupInfoCard({
   time,
@@ -121,7 +121,8 @@ export function GroupInfoCard({
           <Textarea
             aria-label='스터디 규칙'
             value={draft}
-            placeholder='아직 규칙이 없습니다'
+            // 규칙은 비어서 시작한다. 흔한 규칙은 자리표시로만 보인다 — 실제 규칙처럼 읽히지 않게 (사용자 사이트 규칙 칸과 같다)
+            placeholder='예: 각 회차 발표자는 두 명입니다. 발표 1시간, Q&A 20분입니다.'
             maxLength={RULES_MAX}
             rows={4}
             showCount
@@ -130,8 +131,8 @@ export function GroupInfoCard({
           />
           {dirty && (
             <div className='flex justify-end gap-2'>
-              <Button variant='secondary' size='sm' onClick={() => reset({ rules })}>
-                취소
+              <Button variant='tertiary' size='sm' onClick={() => reset({ rules })}>
+                변경 취소
               </Button>
               <Button size='sm' onClick={save}>
                 저장

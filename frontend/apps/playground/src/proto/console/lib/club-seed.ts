@@ -1,5 +1,5 @@
 import { isoDay, monthOf, type ClubBook, type ClubConfig, type ClubMember } from '@console/lib/clubs';
-import type { AttendanceStatus } from '@studyclub/types';
+import type { AttendanceStatus, Crew } from '@studyclub/types';
 
 /**
  * 클럽 기수 프로토의 가짜 데이터 — 화면 규칙과 섞지 않는다.
@@ -65,6 +65,27 @@ export function seedMembers(club: ClubConfig, month = CLUB_TODAY.slice(0, 7)): C
           : `lc_${['dawn', 'bear', 'step', 'turtle', 'walker', 'owl', 'data', 'book', 'cup'][i] ?? i}`,
     leftOn: current && i === 7 ? '2026-12-08' : undefined,
   }));
+}
+
+/**
+ * 클럽 기수 신청자 탭의 명단 — 이번 기수 시트에서 참여 중인 멤버. 위 요약 카드 「참석자」와 같은 사람이다.
+ * 시트에는 닉네임만 있어, 시간대 · 디스코드 값은 데모 신청자에게서 차례로 빌린다.
+ */
+export function clubRoster(members: ClubMember[], crew: Crew[]): Crew[] {
+  return members
+    .filter((m) => !m.leftOn)
+    .map((m, i) => {
+      const base = crew.length > 0 ? crew[i % crew.length] : undefined;
+      return {
+        id: m.id,
+        name: m.name,
+        email: base?.email ?? '',
+        region: base?.region ?? 'KR',
+        appliedAt: base?.appliedAt ?? '',
+        pastStudies: 0,
+        discordNickname: base ? [m.name, ...base.discordNickname.split('/').slice(1)].join('/') : m.name,
+      };
+    });
 }
 
 /**

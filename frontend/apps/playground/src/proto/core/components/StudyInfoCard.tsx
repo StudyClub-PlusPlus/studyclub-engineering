@@ -25,6 +25,7 @@ export function StudyInfoCard({
   discordHref,
   driveHref,
   rulesKey,
+  rulesPlaceholder,
   canEdit,
   onDirtyChange,
   anno,
@@ -45,6 +46,8 @@ export function StudyInfoCard({
   driveHref?: string;
   /** 분반 규칙의 저장 키. */
   rulesKey: string;
+  /** 빈 규칙 칸의 예시. 없으면 스터디의 발표 규칙 예시 */
+  rulesPlaceholder?: string;
   canEdit: boolean;
   onDirtyChange: (dirty: boolean) => void;
   anno: string;
@@ -128,7 +131,12 @@ export function StudyInfoCard({
 
       {/* 접어도 본문을 지우지 않고 숨긴다 — aria-controls 가 가리킬 곳이 늘 있고, 저장하지 않은 글도 남는다 */}
       <div id={bodyId} hidden={!expanded} data-anno={`${anno}-1`} className='mt-3 border-t border-border pt-3'>
-        <RulesEditor storeKey={rulesKey} canEdit={canEdit} onDirtyChange={onDirtyChange} />
+        <RulesEditor
+          storeKey={rulesKey}
+          canEdit={canEdit}
+          onDirtyChange={onDirtyChange}
+          placeholder={rulesPlaceholder}
+        />
       </div>
     </section>
   );

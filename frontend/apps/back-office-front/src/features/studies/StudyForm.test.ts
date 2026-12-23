@@ -337,7 +337,11 @@ describe('킥오프 일시', () => {
     });
   });
 
-  it('스터디 등록에는 시각도 필수다', () => {
+  it('킥오프는 비워 둘 수 있고, 일자만 채우면 시각을 묻는다', () => {
+    const empty = { ...base, kickoffAt: '', kickoffTime: '' };
+    expect(validateStudyForm(empty).kickoffAt).toBeUndefined();
+    expect(validateStudyForm(empty).kickoffTime).toBeUndefined();
+    expect(formToCreatePayload(empty, 'Asia/Seoul').kickoffAt).toBeUndefined();
     expect(validateStudyForm({ ...base, kickoffTime: '' }).kickoffTime).toBe('킥오프 시각을 입력하세요.');
   });
 

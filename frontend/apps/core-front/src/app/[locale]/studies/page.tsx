@@ -29,6 +29,7 @@ export default async function StudiesPage({
 
   return (
     <div className='mx-auto max-w-6xl px-6 pb-14 pt-6'>
+      <h1 className='mb-6 type-headline-md text-fg'>{m('studies.title', locale)}</h1>
       <StudyBrowser locale={locale} />
     </div>
   );
