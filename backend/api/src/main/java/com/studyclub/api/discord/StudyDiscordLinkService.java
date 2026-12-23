@@ -73,7 +73,7 @@ public class StudyDiscordLinkService {
             return;
         }
         try {
-            create(accountId, studyId, findStudy(studyId), null);
+            link(accountId, studyId, null);
         } catch (BusinessException e) {
             log.warn(
                     "스터디 {} 디스코드 연결 실패, POST /api/admin/studies/{}/discord-link 로 다시 붙인다: {}",
@@ -91,7 +91,7 @@ public class StudyDiscordLinkService {
     }
 
     /**
-     * 운영자가 다시 만들 때. 등록 직후의 자동 연결({@link #linkAfterCreate})과 달리 채널 주소가 있으면 거절한다.
+     * 운영자가 다시 만들 때와 등록 직후의 자동 연결({@link #linkAfterCreate})이 같이 쓴다. 채널 주소가 있으면 거절한다.
      *
      * @param studyName 디스코드에 만들 이름. null 이면 스터디 제목
      */

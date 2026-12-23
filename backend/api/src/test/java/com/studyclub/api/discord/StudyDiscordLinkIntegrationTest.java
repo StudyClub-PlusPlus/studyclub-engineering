@@ -107,6 +107,21 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공_채널_주소를_넣고_등록하면_201_이고_봇을_부르지_않는다")
+    void 성공_채널_주소를_넣고_등록하면_201_이고_봇을_부르지_않는다() {
+        bot.respond(201, created());
+
+        Long studyId =
+                createStudy(
+                        "알고리즘 스터디",
+                        Map.of("discordChannelUrl", "https://discord.com/channels/123/456"));
+
+        assertThat(studyRepository.existsById(studyId)).isTrue();
+        assertThat(bot.requests).isEmpty();
+        assertThat(studyDiscordLinkRepository.existsForStudy(studyId)).isFalse();
+    }
+
+    @Test
     @DisplayName("실패_봇이_409_를_줘도_스터디_등록은_201_이고_연결만_비어_있다")
     void 실패_봇이_409_를_줘도_스터디_등록은_201_이고_연결만_비어_있다() {
         bot.respond(409, "{\"detail\":\"a study with this name exists or is being created\"}");
@@ -300,25 +315,28 @@ class StudyDiscordLinkIntegrationTest {
     }
 
     private Long createStudy(String title) {
+        return createStudy(title, Map.of());
+    }
+
+    private Long createStudy(String title, Map<String, Object> extra) {
+        Map<String, Object> body =
+                new java.util.HashMap<>(
+                        Map.of(
+                                "title",
+                                title,
+                                "recruitDeadline",
+                                java.time.Instant.now().plusSeconds(86_400).toString(),
+                                "oneLineSummary",
+                                "한 줄 소개",
+                                "category",
+                                "ALGORITHM",
+                                "studyKind",
+                                "CLUB",
+                                "startAt",
+                                "2099-01-01"));
+        body.putAll(extra);
         var response =
-                rest.postForEntity(
-                        "/api/admin/studies",
-                        authenticated(
-                                ADMIN_ID,
-                                Map.of(
-                                        "title",
-                                        title,
-                                        "recruitDeadline",
-                                        java.time.Instant.now().plusSeconds(86_400).toString(),
-                                        "oneLineSummary",
-                                        "한 줄 소개",
-                                        "category",
-                                        "ALGORITHM",
-                                        "studyKind",
-                                        "CLUB",
-                                        "startAt",
-                                        "2099-01-01")),
-                        Void.class);
+                rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String path = response.getHeaders().getLocation().getPath();
         return Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
