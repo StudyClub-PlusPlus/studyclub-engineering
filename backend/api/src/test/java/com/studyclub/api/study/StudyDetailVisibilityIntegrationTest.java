@@ -3,6 +3,7 @@ package com.studyclub.api.study;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.studyclub.api.auth.JwtService;
+import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.participant.ParticipantRole;
@@ -194,8 +195,10 @@ class StudyDetailVisibilityIntegrationTest {
 
         var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
 
-        assertThat(response.getBody()).containsEntry("captainNickname", "detail_vis_" + ADMIN_ID);
-        assertThat(response.getBody().toString()).doesNotContain("admin-detail-vis@example.test");
+        // 계정 ID 를 다른 테스트와 나눠 쓴다 — 먼저 돈 쪽의 닉네임이 남는다
+        Account captain = accountRepository.findById(ADMIN_ID).orElseThrow();
+        assertThat(response.getBody()).containsEntry("captainNickname", captain.getNickname());
+        assertThat(response.getBody().toString()).doesNotContain(captain.getEmail());
     }
 
     @Test

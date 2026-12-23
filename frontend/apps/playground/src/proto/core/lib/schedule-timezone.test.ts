@@ -469,7 +469,7 @@ assert.deepEqual(recruitmentZoneOptions([selectedRecruit, londonRecruit, allRecr
 assert.deepEqual(recruitmentZoneOptions([allRecruit, unsetRecruit], 'ko'), []);
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'PST' }), { mode: 'selected', zones: [west] });
 assert.deepEqual(recruitmentTimeZones({ ...studies[0]!, timezone: 'both' }), { mode: 'selected', zones: [seoul, west] });
-assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '동시');
+assert.equal(recruitmentZoneLabel(allRecruit, 'ko'), '한국 미국 동시');
 assert.equal(recruitmentZoneLabel(unsetRecruit, 'ko'), '미정');
 assert.deepEqual(meetingsOf(selectedRecruit), meetingsOf({ ...selectedRecruit, recruitmentTimeZones: allRecruit.recruitmentTimeZones }));
 console.log('모집 시간대: 복수 지역 OR·전체 및 미정 포함·기존 동시 진행·반 일정 독립 검사 통과');
