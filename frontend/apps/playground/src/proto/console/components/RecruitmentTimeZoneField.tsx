@@ -38,7 +38,7 @@ export function RecruitmentTimeZoneField({ value, onChange, error }: {
     <div className='flex flex-col gap-1.5'>
       <span className='type-label-lg text-neutral-800'>모집 시간대</span>
       <div role='radiogroup' aria-label='모집 시간대' className='flex flex-wrap gap-1.5'>
-        {([['unset', '미정'], ['all', '한국 미국 동시'], ['selected', '특정 시간대']] as const).map(([mode, label]) => (
+        {([['unset', '미정'], ['all', '전체'], ['selected', '특정 시간대']] as const).map(([mode, label]) => (
           <FilterChip key={mode} role='radio' selected={value.mode === mode} selectMode='single'
             onClick={() => { onChange({ mode, zones: mode === 'selected' ? value.zones : [] }); setOpen(false); }}>
             {label}
