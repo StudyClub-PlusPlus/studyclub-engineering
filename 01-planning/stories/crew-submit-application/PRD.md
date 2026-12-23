@@ -4,7 +4,7 @@
 
 기준 프로토타입: 스터디 신청 (playground 사용자 사이트 · 상세의 신청하기)
 
-관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 신청하면 기본반 명부에 들어간다](../../../docs/share/2026-10-18-roster-on-apply.md) · [11-26 스터디 신청을 담당 캡틴에게 메일로 알린다](../../../docs/share/2026-11-26-study-application-captain-email.md) · [12-01 스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다](../../../docs/share/2026-12-01-study-form-edit-after-recruit.md)
+관련 결정: [10-14 백오피스 신청자 탭 정리](../../../docs/share/2026-10-14-class-title-and-captain-applies.md) · [10-18 신청하면 기본반 명부에 들어간다](../../../docs/share/2026-10-18-roster-on-apply.md) · [11-26 스터디 신청을 담당 캡틴에게 메일로 알린다](../../../docs/share/2026-11-26-study-application-captain-email.md) · [12-01 스터디 신청 폼은 모집이 시작된 뒤에도 고칠 수 있다](../../../docs/share/2026-12-01-study-form-edit-after-recruit.md) · [12-23 조회 수 기준과 클럽 요일](../../../docs/share/2026-12-23-study-view-and-club-days.md)
 
 > 갱신: 2026-09-22 — 신청하기·찜은 목록에서 뺐다. 목록은 둘러보기 전용, 신청은 상세에서만 한다. [crew-browse-studies](../crew-browse-studies/PRD.md) 참고
 
@@ -104,8 +104,8 @@ flowchart LR
 - **내용**: 라벨 `참여 가능한 요일`. 월요일부터 일요일
 - **동작**: 여러 요일을 고르거나 해제한다
 - **정책**
-  - 스터디 · 클럽 신청 폼 모두에 둔다. 진행 일정 유무와 무관하다
-  - 클럽 기수는 일정 참여 확인(§2)만 묻지 않는다 — 모임 시각이 없다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
+  - 스터디 신청 폼에만 둔다. 진행 일정 유무와 무관하다
+  - 클럽 기수는 요일도 일정 참여 확인(§2)도 묻지 않는다 — 모임 시각이 없다 ([share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md))
   - Empty 불가. MIN 1개. MAX 7개
   - ENUM `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키로 저장한다
   - 기본값 없음(미선택)

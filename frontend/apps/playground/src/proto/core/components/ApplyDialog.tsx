@@ -58,9 +58,7 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
         {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
         <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
           <div className='flex items-start gap-2'>
-            <dt className='shrink-0 font-semibold text-fg'>
-              {locale === 'ko' ? '진행 시간대' : 'Time zone'}
-            </dt>
+            <dt className='shrink-0 font-semibold text-fg'>{locale === 'ko' ? '진행 시간대' : 'Time zone'}</dt>
             <dd className='text-fg-secondary'>{progressZoneLabel(study, locale)}</dd>
           </div>
           <div className='flex items-start gap-2'>
@@ -116,7 +114,7 @@ export function ApplyDialog({
   const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
-  const asksDays = study.applicationFormAskDays !== false;
+  const asksDays = meetings && study.applicationFormAskDays !== false;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
   useEffect(() => setMyRegion(getRegion()), [open]);

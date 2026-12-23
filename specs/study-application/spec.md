@@ -143,7 +143,7 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | discordNickname | String | Y | 제출 시점 서버 별명. 계정 `DISCORD_NICKNAME` 이 있으면 서버는 이 값 대신 계정 값을 저장한다(2026-11-25, 칸이 읽기 전용). 계정 값이 없는 계정만 요청 값을 받아 계정에도 저장 |
-| availableDays | String[] | N | `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키. 선택 답. 스터디 · 클럽 기수 모두 받는다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-12-21) |
+| availableDays | String[] | N | `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키. 선택 답. 클럽 기수는 받지 않고 빈 값으로 저장한다 ([share 12-23](../../docs/share/2026-12-23-study-view-and-club-days.md)) |
 | scheduleAgreed | Boolean | 스터디 기수에 `STUDY.SCHEDULE` 이 있을 때만 Y (클럽 기수는 받지 않는다) | 일정이 있으면 `true`만 허용. 일정이 없으면 생략·null·false는 무시하고 저장하지 않으며 true는 거절 |
 | answers | Object | Y | `questions[].id` → 문자열 또는 문자열 배열. 추가 질문이 없으면 `{}` |
 
@@ -212,7 +212,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | 문항 | 저장 위치 | 화면 |
 |------|-----------|------|
 | 디스코드 서버 별명 | `FORM_ANSWER.discordNickname` + `ACCOUNT.DISCORD_NICKNAME` | 모든 신청 폼. 계정 값으로 채운다. 지원자는 직접 고치지 못하고 「새로고침」(디스코드 연동 다시)으로만 바꾼다 (2026-11-25) |
-| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. 스터디 · 클럽(`StudyKind.CLUB`) 모두 받는다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-12-21) |
+| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. 클럽(`StudyKind.CLUB`)은 받지 않고 보내도 무시한다 ([share 12-23](../../docs/share/2026-12-23-study-view-and-club-days.md), 구현 전) |
 | 일정 참여 확인 | `FORM_ANSWER.scheduleAgreed` | 스터디에 `STUDY.SCHEDULE` 이 있을 때만. 없으면 화면에 `일정 미정`이고 이 문항은 없음. 클럽은 진행 방식 글이 있어도 묻지 않는다 |
 
 이름·이메일은 신청 폼에 두지 않는다. 계정에서 읽기만 한다.

@@ -47,7 +47,7 @@ const DISCORD_QUESTION: ApplicationQuestion = {
   description: `예: ${DISCORD_NICKNAME_EXAMPLE}`,
 };
 
-/** 내용은 못 고치고 빼기만 하는 기본 문항 — 스터디 · 클럽 모두 */
+/** 내용은 못 고치고 묻기만 끄는 기본 문항 — 스터디만. 클럽 기수는 요일을 받지 않는다 */
 const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
   label: '참여 가능한 요일',
@@ -319,24 +319,26 @@ export function ApplicationFormTab({
       <section data-anno='form:2' className={formCardClass()}>
         <QuestionFillView q={DISCORD_QUESTION} disabled />
       </section>
-      <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
-        <div className={`min-w-0 flex-1 ${askDays ? '' : 'opacity-50'}`}>
-          <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
-        </div>
-        <HelpPopover label='참여 가능한 요일 설명'>
-          신청자 탭의 참여 가능 시간 · 반 편성안이 이 답을 써요. 끄면 신청 창에서 묻지 않아요.
-        </HelpPopover>
-        <Switch
-          data-anno='form:2-3'
-          label='묻기'
-          aria-label='참여 가능한 요일 묻기'
-          checked={askDays}
-          onCheckedChange={(next) => {
-            setAskDays(next);
-            setSaved(false);
-          }}
-        />
-      </section>
+      {kindRules(study).meetings && (
+        <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
+          <div className={`min-w-0 flex-1 ${askDays ? '' : 'opacity-50'}`}>
+            <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+          </div>
+          <HelpPopover label='참여 가능한 요일 설명'>
+            신청자 탭의 참여 가능 시간 · 반 편성안이 이 답을 써요. 끄면 신청 창에서 묻지 않아요.
+          </HelpPopover>
+          <Switch
+            data-anno='form:2-3'
+            label='묻기'
+            aria-label='참여 가능한 요일 묻기'
+            checked={askDays}
+            onCheckedChange={(next) => {
+              setAskDays(next);
+              setSaved(false);
+            }}
+          />
+        </section>
+      )}
       {fixedSchedule && (
         <section data-anno='form:2-2' className={`${formCardClass()} flex items-start gap-2`}>
           <div className='min-w-0 flex-1'>

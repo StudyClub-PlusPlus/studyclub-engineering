@@ -447,7 +447,7 @@ private StudyDetailResponse toDetail(Study study) {
 |------|------|------|------|------|
 | ownerCaptain | Object | Y | 담당 캡틴. 없으면 null | STUDY.OWNER_CAPTAIN_ID |
 | ownerCaptain.nickname | String | N | 닉네임만 싣는다. 사진 · 계정 ID · 실명 · 이메일은 싣지 않는다 (2026-12-23 결정) | ACCOUNT.NICKNAME |
-| viewCount | Long | N | 통틀어 본 사람 수(중복 없음). 캡틴 제외. 누구에게나 준다 | 계산: 조회 기록의 서로 다른 사람 수. 사람별 기록이 필요해 `STUDY` 카운터 컬럼 하나로는 안 된다. 테이블 설계는 미확정 |
+| viewCount | Long | N | 통틀어 본 사람 수(중복 없음). 캡틴 제외. 누구에게나 준다 | 처음 본 사람일 때 늘리는 누적 합계. 중복 판정에 사람별 원본 기록이 필요하다 (보관 기간은 아래). 테이블 설계는 미확정 |
 
 `recruitmentTimeZoneLabel` 은 `한국 미국 동시 진행` · `한국 단독 진행` · `미국 단독 진행` · `미정` 으로 바꾼다. 한국·미국 밖의 지역은 지금처럼 이름을 잇는다. 이 값을 쓰는 백오피스 화면도 함께 확인한다.
 
@@ -460,7 +460,11 @@ private StudyDetailResponse toDetail(Study study) {
 - **오류**: 404 NOT_FOUND (없거나 공개 전인 스터디)
 - **기록**: 같은 사람은 하루(Asia/Seoul 날짜) 1회만 남긴다. 그날 다시 불러도 204 이고 행은 늘지 않는다 (2026-12-23 결정)
 - **캡틴**: 로그인한 캡틴(ADMIN)의 호출은 204 를 주고 기록하지 않는다
-- [NEEDS CLARIFICATION] 비로그인 방문자를 가르는 키, 로그인 전후를 한 사람으로 합칠지, 보관 기간
+- **비로그인 구분**: 조회 구분 쿠키. 유지 1년, 재방문으로 연장하지 않는다 (2026-12-23 결정)
+- **보관**: 조회 원본 기록은 14개월 뒤 삭제한다. `viewCount` 합계는 남긴다. 합계를 원본과 따로 저장해야 하고, 쿠키 만료·원본 삭제 뒤 다시 본 사람은 한 번 더 셀 수 있다
+- **처리방침**: 쿠키와 조회 기록을 개인정보 처리방침에 반영하고 j00hyun 님에게 알린다
+- **근거** (2026-12-23 조사): [CNIL 방문 측정 지침](https://www.cnil.fr/en/sheet-ndeg16-use-analytics-your-websites-and-applications) 쿠키 13개월 이하·기록 25개월 이하, [GA4](https://support.google.com/analytics/answer/7667196) 사용자 단위 데이터 2개월 또는 14개월
+- [NEEDS CLARIFICATION] 로그인 전후를 한 사람으로 합칠지
 - [NEEDS CLARIFICATION] 캡틴이 아닌 네비게이터·등록자를 뺄지. 지금은 캡틴만 뺀다
 - [NEEDS CLARIFICATION] 캡틴이 되기 전에 남긴 기록을 셀지
 
