@@ -11,16 +11,8 @@ export type StudyKind = 'STUDY' | 'CLUB';
 
 export const KIND_LABEL: Record<StudyKind, string> = { STUDY: '스터디', CLUB: '클럽' };
 
-/**
- * 카드 제목 권장 길이 = **말줄임이 나지 않는 최대 글자수**.
- *
- * 근거: 카드 제목 영역 315px · 24px extrabold · 2줄 clamp 조건에서
- * 무작위 한글 제목 5,000건을 렌더해 측정 → 25자부터 3줄로 넘어가 말줄임 발생,
- * 24자까지는 초과 0건. 어절이 길수록(띄어쓰기가 적을수록) 먼저 넘친다.
- */
-export const TITLE_RECOMMENDED = 24;
-/** Backend request limits; recommendation lengths above are visual guidance. */
-export const TITLE_MAX_LENGTH = 60;
+/** 서버 요청 한도. 제목은 카드 제목(PC 2줄)에 맞춰 30자까지다. */
+export const TITLE_MAX_LENGTH = 30;
 export const SUMMARY_MAX_LENGTH = 255;
 export const URL_MAX_LENGTH = 2048;
 

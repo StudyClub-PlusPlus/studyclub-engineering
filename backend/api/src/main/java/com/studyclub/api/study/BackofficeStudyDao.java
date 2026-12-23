@@ -11,7 +11,7 @@ interface BackofficeStudyDao {
 
     long count(BackofficeStudyListFilter filter, Instant asOf);
 
-    /** {@link #getStudies} 와 같은 조건으로 ID·제목만 읽는다. 정렬은 ID 내림차순. */
+    /** {@link #getStudies} 와 같은 조건으로 ID·제목만 읽는다. 제목이 검색어와 같은 것 먼저, 나머지는 ID 내림차순. */
     List<IdAndTitle> getIdAndTitles(
             BackofficeStudyListFilter filter, Instant asOf, int offset, int limit);
 

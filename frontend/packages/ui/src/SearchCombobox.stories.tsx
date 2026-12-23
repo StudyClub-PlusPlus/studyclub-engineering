@@ -40,7 +40,7 @@ function Searching({ help, disabled }: Pick<SearchComboboxProps, 'help' | 'disab
   return (
     <div style={{ width: 360, minHeight: 360 }}>
       <SearchCombobox
-        label='종료 스터디 재활용'
+        label='복제할 스터디'
         placeholder='제목 · 한 줄 소개 검색'
         size='sm'
         options={options}
@@ -66,7 +66,7 @@ const meta = {
   title: 'UI/SearchCombobox',
   component: SearchCombobox,
   tags: ['autodocs'],
-  args: { label: '종료 스터디 재활용', options: [], onSearch: () => {}, onPick: () => {} },
+  args: { label: '복제할 스터디', options: [], onSearch: () => {}, onPick: () => {} },
   render: (args) => <Searching help={args.help} disabled={args.disabled} />,
 } satisfies Meta<typeof SearchCombobox>;
 

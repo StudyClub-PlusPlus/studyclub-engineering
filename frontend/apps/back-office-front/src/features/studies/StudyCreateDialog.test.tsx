@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -210,7 +210,7 @@ it.each(['원본 해제', '종류 전환'])('%s를 확정하면 이전 복제 �
 });
 
 function copySearchCalls(fetch: { mock: { calls: unknown[][] } }) {
-  return fetch.mock.calls.map(([input]) => String(input)).filter((url) => url.includes('/copy-sources'));
+  return fetch.mock.calls.map(([input]) => String(input)).filter((url) => url.includes('/api/admin/studies/search'));
 }
 
 function renderEmptyDialog() {
@@ -219,12 +219,12 @@ function renderEmptyDialog() {
       <StudyCreateDialog open onClose={vi.fn()} />
     </QueryClientProvider>,
   );
-  return screen.getByRole('combobox', { name: '종료 스터디 재활용' });
+  return screen.getByRole('combobox', { name: '복제할 스터디' });
 }
 
 const sourcesReply = (items: { studyId: number; title: string }[], total = items.length) => (input: RequestInfo | URL) =>
   Promise.resolve(
-    String(input).includes('/copy-sources') ? Response.json({ items, total }) : Response.json(legacyDetail),
+    String(input).includes('/api/admin/studies/search') ? Response.json({ items, total }) : Response.json(legacyDetail),
   );
 
 it('검색어가 비어 있으면 원본을 찾지 않고, 더 보기 단추도 없다', async () => {
@@ -237,17 +237,17 @@ it('검색어가 비어 있으면 원본을 찾지 않고, 더 보기 단추도 
   expect(screen.queryByRole('button', { name: '원본 더 보기' })).not.toBeInTheDocument();
 });
 
-it('치다 멈추면 가벼운 검색 API 로 한 번 찾고, 제목이 똑같은 스터디를 맨 위에 둔다', async () => {
+it('치다 멈추면 가벼운 검색 API 로 한 번 찾고, 서버가 준 순서대로 보여 준다', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(
     sourcesReply([
-      { studyId: 52, title: '리액트 기초' },
       { studyId: 38, title: '리액트' },
+      { studyId: 52, title: '리액트 기초' },
     ]),
   );
   const search = renderEmptyDialog();
   await userEvent.type(search, ' 리액트 ');
 
-  const list = await screen.findByRole('listbox', { name: '종료 스터디 재활용' });
+  const list = await screen.findByRole('listbox', { name: '복제할 스터디' });
   expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual([
     '리액트 · #38',
     '리액트 기초 · #52',
@@ -256,6 +256,9 @@ it('치다 멈추면 가벼운 검색 API 로 한 번 찾고, 제목이 똑같�
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0], 'http://x').searchParams.get('keyword')).toBe('리액트');
   expect(calls[0]).toContain('limit=20');
+  const params = new URL(calls[0], 'http://x').searchParams;
+  expect(params.get('studyKind')).toBe('STUDY');
+  expect(params.get('statuses')).toBe('ENDED,CLOSED');
 });
 
 it('결과가 20건을 넘거나 없으면 그 사실을 알린다', async () => {
@@ -393,5 +396,35 @@ it('선택 해제를 확정하면 사라진 단추 대신 검색 칸으로 포�
   await userEvent.click(screen.getByRole('button', { name: '바꾸기' }));
 
   expect(screen.queryByRole('button', { name: '선택 해제' })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('combobox', { name: '종료 스터디 재활용' })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('combobox', { name: '복제할 스터디' })).toHaveFocus());
+});
+
+it('검색어를 지워 목록 창이 안 보이면 Esc 는 등록 창을 한 번에 닫는다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(sourcesReply([{ studyId: 7, title: '스터디' }]));
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StudyCreateDialog open onClose={onClose} />
+    </QueryClientProvider>,
+  );
+  const search = screen.getByRole('combobox', { name: '복제할 스터디' });
+  await userEvent.type(search, '스터디');
+  await screen.findByRole('listbox');
+  await userEvent.clear(search);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+  await userEvent.keyboard('{Escape}');
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('한글 조합을 끝내는 Enter(keyCode 229) 로는 원본을 고르지 않는다', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(sourcesReply([{ studyId: 7, title: '스터디' }]));
+  const search = renderEmptyDialog();
+  await userEvent.type(search, '스터디');
+  await screen.findByRole('option', { name: '스터디 · #7' });
+  fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 });
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetch.mock.calls.some(([input]) => String(input).includes('/api/admin/studies/7'))).toBe(false);
+  expect(screen.getByRole('listbox')).toBeInTheDocument();
 });

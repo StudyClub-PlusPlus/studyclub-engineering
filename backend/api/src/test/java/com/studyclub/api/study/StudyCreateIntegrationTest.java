@@ -499,6 +499,24 @@ class StudyCreateIntegrationTest {
     }
 
     @Test
+    @DisplayName("실패 - 제목이 30자를 넘으면 400 — 30자까지는 통과한다")
+    void rejectsTitleOver30Chars() {
+        long before = studyRepository.count();
+        Map<String, Object> tooLong = new HashMap<>(body("가".repeat(31)));
+        tooLong.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+
+        var response = createForError(tooLong);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().toString()).contains("title");
+        assertThat(studyRepository.count()).isEqualTo(before);
+
+        Map<String, Object> ok = new HashMap<>(body("가".repeat(30)));
+        ok.put("kickoffAt", Instant.now().plusSeconds(86400).toString());
+        assertThat(createdStudyId(ok)).isNotNull();
+    }
+
+    @Test
     @DisplayName("성공 - studyKind 를 주면 그 종류로 새 프로그램이 만들어진다 (기본은 STUDY)")
     void adminCreatesNewProgramWithKind() {
         Long clubStudyId = createdStudyId(bodyWith("studyKind", "CLUB", "클럽으로 등록"));

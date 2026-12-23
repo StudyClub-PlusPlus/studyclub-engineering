@@ -195,8 +195,9 @@ describe('schedule timezone interaction', () => {
 describe('google calendar link', () => {
   it('다음 회차를 구글 캘린더 일정 만들기 화면으로 새 탭에 연다', () => {
     setup(false);
-    const link = screen.getByRole('link', { name: '다음 회차 구글 캘린더에 추가' });
+    const link = screen.getByRole('link', { name: '구글 캘린더에 추가' });
     expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('title', '다음 회차: 1회차');
     const url = new URL(link.getAttribute('href')!);
     expect(url.searchParams.get('text')).toBe('DDIA 1회차');
     expect(url.searchParams.get('dates')).toBe('20261104T113000Z/20261104T123000Z');
@@ -204,7 +205,7 @@ describe('google calendar link', () => {
 
   it('누르면 스터디 번호와 함께 계측한다', () => {
     setup(false);
-    fireEvent.click(screen.getByRole('link', { name: '다음 회차 구글 캘린더에 추가' }));
+    fireEvent.click(screen.getByRole('link', { name: '구글 캘린더에 추가' }));
     expect(track).toHaveBeenCalledWith({
       name: 'Calendar Event Add Clicked',
       props: { surface: 'study_next_meeting', study_id: '20' },
@@ -214,7 +215,7 @@ describe('google calendar link', () => {
   it('남은 회차가 없으면 링크를 두지 않는다', () => {
     vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
     setup(false);
-    expect(screen.queryByRole('link', { name: '다음 회차 구글 캘린더에 추가' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '구글 캘린더에 추가' })).not.toBeInTheDocument();
   });
 });
 
@@ -248,7 +249,7 @@ describe('서버만 아는 회차 거절', () => {
     setup();
     fireEvent.change(screen.getByLabelText('1회차 제목'), { target: { value: '보충' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    expect(await screen.findByRole('status')).toHaveTextContent('일정을 저장하지 못했습니다. 다시 저장해 주세요.');
   });
 });
 
@@ -310,6 +311,149 @@ describe('발표 취소 실패', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('1회차 발표자1 신청을 취소하지 못했습니다.');
     expect(status).not.toHaveTextContent('다른 크루가');
+  });
+});
+
+describe('발표 신청 처리', () => {
+  it('요청하는 동안 누른 칩을 잠근다', async () => {
+    let finish!: () => void;
+    vi.mocked(registerPresenter).mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(null))));
+    setup(false);
+    const chip = screen.getByRole('button', { name: '1회차 발표자1 신청' });
+    fireEvent.click(chip);
+    expect(chip).toBeDisabled();
+    expect(screen.getByRole('button', { name: '2회차 발표자1 신청' })).toBeEnabled();
+    finish();
+    await waitFor(() => expect(screen.getByRole('button', { name: '1회차 발표자1 신청' })).toBeEnabled());
+  });
+
+  it('누른 칸을 다른 크루가 먼저 가져갔으면 밀렸다고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이미 다른 사람이 신청했습니다.', { errorCode: 'PRESENTER_SLOT_TAKEN' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('방금 다른 크루가 1회차 발표자1로 신청했습니다.');
+  });
+
+  it('그사이 회차가 시작했으면 시작해서 바꿀 수 없다고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이미 시작한 회차입니다.', { errorCode: 'MEETING_ALREADY_STARTED' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('이미 시작한 회차라 바꿀 수 없습니다.');
+    expect(status).not.toHaveTextContent('다른 크루가');
+  });
+
+  it('같은 회차 다른 칸에 이미 들어가 있으면 서버 문구를 보인다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(
+      new ApiError(409, '이 회차에는 이미 발표자로 들어가 있습니다.', { errorCode: 'PRESENTER_ALREADY_ASSIGNED' }),
+    );
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('이 회차에는 이미 발표자로 들어가 있습니다.');
+    expect(status).not.toHaveTextContent('다시 시도');
+  });
+
+  it('그 밖의 실패는 다른 크루 탓으로 돌리지 않고 다시 시도하라고 알린다', async () => {
+    vi.mocked(registerPresenter).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: '1회차 발표자1 신청' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('신청하지 못했습니다. 다시 시도해 주세요.');
+    expect(status).not.toHaveTextContent('다른 크루가');
+  });
+
+  it('신청 취소 단추는 24px 이상 누를 자리를 둔다', () => {
+    const mine = {
+      ...data,
+      meetings: data.meetings.map((m, i) =>
+        i === 0 ? { ...m, presenter1: { participantId: 1, name: '테스트', active: true } } : m,
+      ),
+    };
+    setup(false, mine);
+    expect(screen.getByRole('button', { name: '1회차 발표자1 신청 취소' })).toHaveAttribute('data-size', 'xs');
+  });
+});
+
+describe('일정 표 모양', () => {
+  const kickoff = {
+    ...data.meetings[0]!,
+    id: 9,
+    type: 'KICKOFF',
+    number: 0,
+    scheduledAt: '2026-11-01T11:30:00Z',
+    title: '킥오프',
+  };
+  const withKickoff = { ...data, meetings: [kickoff, ...data.meetings] };
+
+  it('킥오프 줄은 회차 칸에 「킥오프」를 쓰고, 제목 칸에는 따로 적은 제목만 둔다', () => {
+    setup(false, withKickoff);
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('킥오프'))!;
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('킥오프');
+    expect(within(row).getAllByText('킥오프')).toHaveLength(1);
+  });
+
+  it('제목 열이 있어도 킥오프의 기본 제목은 「-」로 둔다', () => {
+    setup(true, withKickoff);
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('킥오프'))!;
+    const cells = within(row).getAllByRole('cell');
+    // 체크박스 · 회차 · 일자 · 시각 · 제목
+    expect(cells[4]).toHaveTextContent(/^-$/);
+    expect(within(row).getAllByText('킥오프')).toHaveLength(1);
+  });
+
+  it('정규 회차의 제목이 「킥오프」여도 킥오프로 보지 않는다', () => {
+    setup(false, {
+      ...withKickoff,
+      meetings: withKickoff.meetings.map((m) => (m.id === 2 ? { ...m, title: '킥오프' } : m)),
+    });
+    const second = screen.getAllByRole('row').find((r) => within(r).queryByText('2'))!;
+    expect(within(second).getByText('킥오프')).toBeInTheDocument();
+    expect(screen.getAllByText('킥오프')).toHaveLength(2);
+  });
+
+  it('보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 두지 않는다', () => {
+    setup(false, withKickoff);
+    expect(screen.queryByRole('columnheader', { name: '제목' })).not.toBeInTheDocument();
+  });
+
+  it('제목이 하나라도 있으면 제목 열을 둔다', () => {
+    setup(false, {
+      ...withKickoff,
+      meetings: withKickoff.meetings.map((m) => (m.id === 2 ? { ...m, title: '2장 데이터 모델' } : m)),
+    });
+    expect(screen.getByRole('columnheader', { name: '제목' })).toBeInTheDocument();
+    expect(screen.getByText('2장 데이터 모델')).toBeInTheDocument();
+  });
+
+  it('고칠 수 있는 사람에게는 제목이 비어도 제목 열을 둔다', () => {
+    setup(true, withKickoff);
+    expect(screen.getByRole('columnheader', { name: '제목' })).toBeInTheDocument();
+  });
+
+  it('발표자 이름에는 마이크 표시를 붙이지 않는다', () => {
+    const { container } = setup(false, {
+      ...data,
+      meetings: data.meetings.map((m, i) =>
+        i === 0 ? { ...m, started: true, presenter1: { participantId: 2, name: '건우', active: true } } : m,
+      ),
+    });
+    expect(screen.getByText('건우')).toBeInTheDocument();
+    expect(container.querySelector('.lucide-mic')).toBeNull();
+  });
+
+  it('삭제 확인 창은 버튼과 같은 말 「삭제할까요?」로 묻는다', () => {
+    setup();
+    fireEvent.click(screen.getByRole('checkbox', { name: '1회차 선택' }));
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/1회차\(.+\)를 삭제할까요\?/)).toBeInTheDocument();
+    expect(dialog.queryByText(/지울까요/)).not.toBeInTheDocument();
   });
 });
 

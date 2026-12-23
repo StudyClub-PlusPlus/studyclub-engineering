@@ -12,7 +12,8 @@ import { categoryArtUrl, categoryMeta, categoryTint } from './StudyThumb';
  * 섞으면 목록에서 실수로 신청 버튼을 누르는 일이 생긴다.
  *
  * 구조:
- * - 컬러 헤더(고정 높이 160px, 모바일 두 칸일 땐 128px): 카테고리 그라디언트 + 워터마크 아이콘, 글래스 상태 배지, 카테고리 라벨, 제목(2줄)
+ * - 컬러 헤더(고정 높이 160px, 모바일 두 칸일 땐 128px): 카테고리 그라디언트, 글래스 상태 배지, 카테고리 라벨, 제목(모바일 1줄 · sm 이상 2줄),
+ *   오른쪽 위 둥근 정사각형 썸네일(sm 이상 64px, 모바일 두 칸 40px로 배지 아래. 올린 사진은 가운데를 잘라 채우고, 없으면 카테고리 그림)
  * - 본문: 한 줄 소개(2줄) + 정보 줄(일정·시간대·시작 예정일 …)
  * - 카드 전체가 링크다(stretched link). 앱은 `linkAs` 로 Next.js `Link` 를 넘긴다.
  *
@@ -30,7 +31,7 @@ export interface StudyCardProps extends HTMLAttributes<HTMLDivElement> {
   href: string;
   /** 링크 컴포넌트 (기본 `a`, Next.js 앱은 `Link`) */
   linkAs?: ElementType;
-  /** 스터디 제목 (최대 2줄 말줄임) */
+  /** 스터디 제목 (모바일 1줄 · sm 이상 2줄 말줄임, 마우스를 올리면 전체) */
   title: string;
   /** 카테고리 — 공식 표기나 API enum 값. 헤더 색·아이콘·라벨이 여기서 정해진다 */
   category?: string;
@@ -40,7 +41,7 @@ export interface StudyCardProps extends HTMLAttributes<HTMLDivElement> {
   summary?: ReactNode;
   /** 본문 정보 줄 — 위에서부터 차례로 */
   details?: StudyCardDetail[];
-  /** 스터디 썸네일 URL. 있으면 카테고리 아트 대신 헤더 오른쪽에 표시한다. */
+  /** 스터디 썸네일 URL. 있으면 카테고리 그림 대신 정사각형(sm 이상 64px · 모바일 40px)으로 잘라 표시한다. */
   image?: string;
 }
 
@@ -72,10 +73,19 @@ export function StudyCard({
       >
         {artUrl ? (
           <span
-            className='pointer-events-none absolute right-2 top-2 h-14 w-14 bg-contain sm:right-3 sm:top-3 sm:h-24 sm:w-24 bg-center bg-no-repeat'
-            style={{ backgroundImage: `url(${artUrl})` }}
+            className='pointer-events-none absolute right-3 top-11 h-10 w-10 overflow-hidden rounded-xl bg-white/60 sm:right-4 sm:top-4 sm:h-16 sm:w-16'
             aria-hidden='true'
-          />
+          >
+            {/* 올린 사진은 가운데를 정사각형으로 자르고, 카테고리 그림은 틀 안에 맞춘다 */}
+            {image ? (
+              <img src={image} alt='' className='h-full w-full object-cover' />
+            ) : (
+              <span
+                className='block h-full w-full bg-contain bg-center bg-no-repeat'
+                style={{ backgroundImage: `url(${artUrl})` }}
+              />
+            )}
+          </span>
         ) : (
           <CategoryIcon
             className='pointer-events-none absolute -bottom-5 -right-4 opacity-15'
@@ -100,8 +110,10 @@ export function StudyCard({
             <CategoryIcon size={12} strokeWidth={1.75} className='shrink-0' />
             {categoryLabel}
           </span>
-          {/* 모바일 2열에서는 1줄, sm 이상에서는 2줄 — 넘치면 말줄임. 카드 높이를 균일하게 유지한다. */}
-          <h3 className='mt-1 line-clamp-1 break-keep type-title-lg sm:line-clamp-2'>{title}</h3>
+          {/* 모바일 두 칸은 폭이 좁아 1줄, sm 이상은 2줄 — 넘치면 말줄임, 전체 제목은 마우스를 올리면 보인다. 썸네일(64px)은 제목 줄 위에 있어 겹치지 않는다. */}
+          <h3 title={title} className='mt-1 line-clamp-1 break-keep type-title-lg sm:line-clamp-2'>
+            {title}
+          </h3>
         </div>
       </div>
 

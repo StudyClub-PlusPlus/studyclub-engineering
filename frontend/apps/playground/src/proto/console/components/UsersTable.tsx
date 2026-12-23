@@ -23,7 +23,7 @@ import {
 } from '@console/lib/roles';
 import { DORMANCY_DESCRIPTION } from '@console/lib/user-dormancy';
 import { consoleUsers, ownedOngoingStudies, studyTitleById, type ConsoleUser } from '@console/lib/users';
-import { rememberUsersListSearch } from '@console/lib/users-list-return';
+import { beginUsersListNavigation, rememberUsersListSearch } from '@console/lib/users-list-return';
 import { IconButton, Input, Modal, Pagination, toast, Button, Segmented, TableCard } from '@studyclub/ui';
 import { Check, Eye, EyeOff, Info, Minus, Search } from 'lucide-react';
 
@@ -171,16 +171,15 @@ export function UsersTable() {
       if (nextQ.trim()) params.set('q', nextQ.trim());
       if (nextPage > 1) params.set('page', String(nextPage));
       const qs = params.toString();
-      rememberUsersListSearch(qs ? `?${qs}` : '');
       router.replace(`/proto/console/users${qs ? `?${qs}` : ''}`, { scroll: false });
     },
     [page, query, roleFilter, router],
   );
 
   useEffect(() => {
-    const search = searchParams.toString();
-    rememberUsersListSearch(search ? `?${search}` : '');
+    return () => rememberUsersListSearch(searchParams.toString());
   }, [searchParams]);
+
   // 저장을 기다리는 줄. 그 줄의 배지는 잠기고 옆에서 하나가 돈다
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   // 바꾸는 함수가 **지금 값**을 읽어야 한다. 의존성에 넣으면 줄이 바뀔 때마다 함수가 새로 만들어진다
@@ -317,6 +316,7 @@ export function UsersTable() {
                 <td className='whitespace-nowrap font-semibold'>
                   <Link
                     href={`/proto/console/users/${encodeURIComponent(m.id)}`}
+                    onNavigate={() => beginUsersListNavigation(m.id)}
                     className='underline-offset-4 hover:text-brand hover:underline'
                   >
                     {m.name}

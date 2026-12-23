@@ -29,10 +29,13 @@ export function studyDetail(studyId: number) {
   return http(`/api/admin/studies/${studyId}${qs({ displayTimeZone: getDisplayTimeZone() })}`, apiStudyDetailSchema);
 }
 
-/** 「종료 스터디 재활용」 검색 — 종료·마감 일반 스터디의 ID·제목만 받는다. 고른 뒤 내용은 studyDetail 로 받는다. */
-export function searchCopySources(keyword: string) {
+/** 가벼운 스터디 검색 — ID·제목만 받는다. 고른 뒤 내용은 studyDetail 로 받는다. */
+export function searchStudies(
+  keyword: string,
+  { studyKind, statuses }: { studyKind?: 'STUDY' | 'CLUB'; statuses?: readonly string[] } = {},
+) {
   return http(
-    '/api/admin/studies/copy-sources' + qs({ keyword, limit: 20 }),
+    '/api/admin/studies/search' + qs({ keyword, studyKind, statuses: statuses?.join(','), limit: 20 }),
     z.object({ items: z.array(z.object({ studyId: z.number(), title: z.string() })), total: z.number() }),
   );
 }

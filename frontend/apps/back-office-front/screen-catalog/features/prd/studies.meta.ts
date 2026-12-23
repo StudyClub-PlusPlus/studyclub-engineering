@@ -19,7 +19,7 @@ const resultsUrl = '/studies/20?tab=results';
 export const prdStudyStates: ScreenStateDef[] = [
   state('study-list--create', 'BO-ST-001-V01', '스터디 등록 기본', '/studies?new=1', '스터디 등록'),
   state('study-list--create-invalid', 'BO-ST-001-V02', '스터디 등록 필수값 오류', '/studies?new=1', '제목을 입력하세요.', [], [click(`${dialog} button:has-text("등록"):not(:has-text("프로그램"))`)]),
-  state('study-detail--delete-confirm', 'BO-ST-004-V05', '스터디 삭제 확인', '/studies/20', '크루 명단과 출석 기록도 함께 사라지며 되돌릴 수 없습니다.', [], [click('button:has-text("스터디 삭제")')]),
+  state('study-detail--delete-confirm', 'BO-ST-004-V05', '스터디 삭제 확인', '/studies/20', '크루 명단 · 신청서 · 반 · 일정 · 출석 기록 · 보낸 공지도 함께 사라지며 되돌릴 수 없습니다.', [], [click('button:has-text("스터디 삭제")')]),
   state('study-detail--edit-invalid', 'BO-ST-004-V02', '스터디 수정 필수값 오류', '/studies/20', '제목을 입력하세요.', [], [
     { action: 'fill', selector: 'role=textbox[name="제목" s]', value: '' }, click('button:has-text("저장")'),
   ]),

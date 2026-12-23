@@ -96,14 +96,19 @@ public class BackofficeStudyListService {
                 toSummaries(studies, asOf, displayTimeZone), total, offset, limit, displayTimeZone);
     }
 
-    public AdminStudyCopySourceResponse searchCopySources(String keyword, int offset, int limit) {
-        if (keyword == null || keyword.isBlank()) {
+    public AdminStudySearchResponse searchStudies(
+            String keyword,
+            StudyKind studyKind,
+            List<StudyStatus> statuses,
+            int offset,
+            int limit) {
+        if (keyword == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "keyword 값이 비어 있습니다.");
         }
         BackofficeStudyListFilter filter =
                 new BackofficeStudyListFilter(
                         null,
-                        StudyKind.STUDY,
+                        studyKind,
                         null,
                         null,
                         null,
@@ -112,21 +117,18 @@ public class BackofficeStudyListService {
                         keyword,
                         null,
                         null,
-                        List.of(StudyStatus.ENDED, StudyStatus.CLOSED));
-        validatePage(offset, limit);
+                        statuses);
+        validate(filter, offset, limit);
         Instant asOf = Instant.now();
         long total = backofficeStudyDao.count(filter, asOf);
         if (total == 0) {
-            return new AdminStudyCopySourceResponse(List.of(), 0, offset, limit);
+            return new AdminStudySearchResponse(List.of(), 0, offset, limit);
         }
-        List<AdminStudyCopySourceResponse.CopySource> items =
+        List<AdminStudySearchResponse.Item> items =
                 backofficeStudyDao.getIdAndTitles(filter, asOf, offset, limit).stream()
-                        .map(
-                                row ->
-                                        new AdminStudyCopySourceResponse.CopySource(
-                                                row.id(), row.title()))
+                        .map(row -> new AdminStudySearchResponse.Item(row.id(), row.title()))
                         .toList();
-        return new AdminStudyCopySourceResponse(items, total, offset, limit);
+        return new AdminStudySearchResponse(items, total, offset, limit);
     }
 
     private void validate(BackofficeStudyListFilter filter, int offset, int limit) {

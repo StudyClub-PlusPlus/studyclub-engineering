@@ -48,7 +48,7 @@ export function PublishButton({
   const button = (
     <Button
       size='sm'
-      variant={draft ? 'primary' : 'tertiary'}
+      variant={draft ? 'primary' : 'secondary'}
       aria-disabled={blocked || undefined}
       aria-describedby={reason ? reasonId : undefined}
       onClick={() => {

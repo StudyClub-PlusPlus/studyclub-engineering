@@ -132,14 +132,17 @@ const ADDED_KEY = 'sc_added_meetings';
 const DELETED_KEY = 'sc_deleted_meetings';
 const EDITED_KEY = 'sc_edited_meetings';
 
-/** 원래 있던 회차에 얹는 수정값. 예전 저장분은 `date`·`time`(분반 벽시계)만 있다. */
+/**
+ * 원래 있던 회차에 얹는 수정값. 예전 저장분은 `date`·`time`(분반 벽시계)만 있다.
+ * 비운 발표자는 `null` 로 남긴다 — 원래 회차에 깔린 발표자(프로토 예시)를 덮어야 한다.
+ */
 type Edit = {
   scheduledAt?: string;
   date?: string;
   time?: string;
   title?: string;
-  presenter1?: string;
-  presenter2?: string;
+  presenter1?: string | null;
+  presenter2?: string | null;
 };
 
 /** 추가한 회차. 예전 저장분은 `scheduledAt` 대신 `date`·`time` 을 갖는다. */
@@ -215,8 +218,8 @@ export function patchMeeting(studyId: string, id: string, patch: MeetingPatch, t
   if (patch.scheduledAt) next.scheduledAt = patch.scheduledAt;
   else if (patch.date && patch.time) next.scheduledAt = zonedInstant(patch.date, patch.time, timeZone).toISOString();
   if (patch.title !== undefined) next.title = patch.title.trim() || undefined;
-  if (patch.presenter1 !== undefined) next.presenter1 = patch.presenter1 ?? undefined;
-  if (patch.presenter2 !== undefined) next.presenter2 = patch.presenter2 ?? undefined;
+  if (patch.presenter1 !== undefined) next.presenter1 = patch.presenter1;
+  if (patch.presenter2 !== undefined) next.presenter2 = patch.presenter2;
   // 저장값을 UTC 로 바꿨으면 예전 벽시계 값은 버린다 — 둘이 남으면 어느 쪽이 맞는지 모른다.
   const merge = <T extends Edit>(row: T): T => {
     const out = { ...row, ...next };
@@ -250,6 +253,11 @@ function readEdits(): Record<string, Record<string, Edit>> {
   }
 }
 
+/** 비운 발표자(`null`)는 화면에 「없음」으로 넘긴다. */
+function withoutCleared<T extends { presenter1?: string | null; presenter2?: string | null }>(row: T) {
+  return { ...row, presenter1: row.presenter1 ?? undefined, presenter2: row.presenter2 ?? undefined };
+}
+
 /** 저장값(UTC)에 분반 시간대로 계산한 일자·시각을 붙인다. 예전 저장분은 벽시계 값을 UTC 로 올린다. */
 function withWall<T extends { scheduledAt?: string; date?: string; time?: string }>(row: T, timeZone: string): T {
   const scheduledAt =
@@ -270,7 +278,7 @@ export function meetingLabel(m: StudyMeeting): string {
 }
 
 /**
- * 분반마다 하나 있는 킥오프(0회차). 규칙·일정·발표자를 정하는 첫 모임이다. 캡틴이 백오피스 일정 탭에서 정한다.
+ * 분반마다 하나 있는 킥오프(0회차). 규칙·일정·발표자를 정하는 첫 모임이다. 캡틴이 백오피스 정보 탭의 킥오프 칸에서 정한다.
  * mock 에는 킥오프가 없어 처음부터 회차가 있던 반은 첫 회차 한 주 전에 하나 둔다. 캡틴이 이미 정해 둔 것으로 본다.
  * 「회차 추가」는 킥오프를 만들지 않는다. 지우지 않고, 네비게이터는 고치지 않는다.
  */
@@ -282,15 +290,22 @@ function kickoffOf(base: StudyMeeting[], studyId: string): ProtoMeeting | undefi
 
 const kickoffId = (studyId: string) => `${studyId}-kickoff`;
 
-/**
- * 캡틴이 반의 킥오프를 정하거나 옮긴다. 일자·시각은 반 벽시계로 받는다. 지난 날도 받는다: 운영 중인 반의 킥오프를 나중에 적는다.
- * TODO(api): PUT /api/admin/studies/{studyId}/groups/{groupId}/kickoff, body: { scheduledAt } (UTC). 없으면 만들고 있으면 옮긴다.
- */
-export function setKickoff(studyId: string, date: string, time: string, timeZone: string): void {
-  patchMeeting(studyId, kickoffId(studyId), { date, time }, timeZone);
-}
-
 const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''}`;
+
+/**
+ * 프로토 예시 발표자 — 앞의 세 회차. 발표자가 하나도 없으면 출석부의 마이크 · 발표 횟수 · 일정 탭 발표자 열을 볼 수 없다.
+ * 명부 5번째 · 9번째(프로토에서 참여 중단한 사람)는 넣지 않는다. 일정 탭에서 바꾸거나 비우면 그 값이 덮는다.
+ * 사용자 사이트(`meetingsOf`)와 백오피스 첫 반(`seedClasses`)이 같은 회차를 보도록 둘 다 이 함수로 깐다.
+ * TODO(api): 회차 응답의 presenter1 · presenter2
+ */
+export function withDemoPresenters(meetings: StudyMeeting[], crew: { id: string }[]): ProtoMeeting[] {
+  const pairs = [
+    [crew[1], crew[2]],
+    [crew[3], undefined],
+    [crew[0], crew[1]],
+  ];
+  return meetings.map((m, i) => (pairs[i] ? { ...m, presenter1: pairs[i][0]?.id, presenter2: pairs[i][1]?.id } : m));
+}
 
 /**
  * 킥오프를 맨 앞에 두고, 기존 회차에서 지운 것을 빼고, 고친 값을 얹고, 추가한 것을 붙인다.
@@ -300,11 +315,11 @@ const wallKey = (m: StudyMeeting) => `${m.date} ${(m as ProtoMeeting).time ?? ''
  */
 export function withAdded(base: StudyMeeting[], studyId: string, zone = zoneOfStudy(studyId)): ProtoMeeting[] {
   const added = (readJSON<Stored>(ADDED_KEY)[studyId] ?? []).map(
-    (m) => ({ ...withWall(m, zone), no: 0 }) as ProtoMeeting,
+    (m) => withoutCleared({ ...withWall(m, zone), no: 0 }) as ProtoMeeting,
   );
   const deleted = new Set(readJSON<string>(DELETED_KEY)[studyId] ?? []);
   const edits = readEdits()[studyId] ?? {};
-  // 처음부터 회차가 있던 반은 그 첫 회차로 킥오프를 둔다. 회차 없이 만든 반은 캡틴이 「킥오프 정하기」로 정했을 때만 있다
+  // 처음부터 회차가 있던 반은 그 첫 회차로 킥오프를 둔다. 회차 없이 만든 반은 예전 「킥오프 정하기」로 저장해 둔 값이 있을 때만 있다
   const kickoff =
     kickoffOf(base, studyId) ??
     (edits[kickoffId(studyId)]
@@ -312,7 +327,7 @@ export function withAdded(base: StudyMeeting[], studyId: string, zone = zoneOfSt
       : undefined);
   const kept: ProtoMeeting[] = [...(kickoff ? [kickoff] : []), ...base]
     .filter((m) => !deleted.has(m.id))
-    .map((m) => (edits[m.id] ? ({ ...m, ...withWall(edits[m.id], zone) } as ProtoMeeting) : m));
+    .map((m) => (edits[m.id] ? (withoutCleared({ ...m, ...withWall(edits[m.id], zone) }) as ProtoMeeting) : m));
   const all = [...kept, ...added];
   const regular = all
     .filter((m) => !isKickoff(m))
@@ -433,7 +448,7 @@ export function resolveWallInput(
   if (choices.length === 0)
     return {
       choices,
-      errors: { time: '올바른 날짜와 시각을 입력해 주세요. 시계 전환으로 사라지는 시각은 선택할 수 없어요.' },
+      errors: { time: '올바른 날짜와 시각을 입력해 주세요. 시계 전환으로 사라지는 시각은 선택할 수 없습니다.' },
     };
   for (const value of preferred) {
     if (!value) continue;
@@ -443,7 +458,7 @@ export function resolveWallInput(
     if (wall.date === date && wall.time === time) return { choices, errors: {}, instant: at };
   }
   if (choices.length > 1)
-    return { choices, errors: { time: '같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.' } };
+    return { choices, errors: { time: '같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택해 주세요.' } };
   return { choices, errors: {}, instant: new Date(choices[0].scheduledAt) };
 }
 
@@ -631,7 +646,7 @@ export function planDraft(
   const lastAllowed = maxUntil(calendarDates[0]);
   if (calendarDates[calendarDates.length - 1] > lastAllowed) {
     const inputUntil = keep.filter((date) => calendarDate(date) <= lastAllowed).at(-1)!;
-    errors.until = `${zoneTitle(calendarZone)} 기준으로 ${REPEAT_SPAN_LABEL} 범위를 넘어요. 입력 종료일을 ${inputUntil}까지로 줄여 주세요.`;
+    errors.until = `${zoneTitle(calendarZone)} 기준으로 ${REPEAT_SPAN_LABEL} 범위를 넘습니다. 입력 종료일을 ${inputUntil}까지로 줄여 주세요.`;
     return { errors, ambiguousTimes };
   }
   if (Object.keys(errors).length) return { errors, ambiguousTimes };
@@ -673,13 +688,10 @@ export function previewOf(plan: Pick<MeetingPlan, 'dates'>, all_: StudyMeeting[]
   const all = [...existing.map((m) => m.date), ...plan.dates].sort();
   const nos = plan.dates.map((d) => all.indexOf(d) + 1);
   const first = plan.dates[0];
-  const lastNew = plan.dates[plan.dates.length - 1];
-  const lastOld = existing[existing.length - 1]?.date;
   return {
     from: Math.min(...nos),
     to: Math.max(...nos),
     shifted: existing.filter((m) => m.date > first).length,
-    extendsTo: lastOld && lastNew > lastOld ? lastNew : undefined,
   };
 }
 

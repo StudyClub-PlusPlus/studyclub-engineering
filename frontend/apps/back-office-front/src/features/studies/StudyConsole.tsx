@@ -55,7 +55,7 @@ const LEAVE_COPY: Partial<Record<TabKey, string>> = {
   info: '저장하지 않은 스터디 정보 변경이 사라집니다.',
   form: '저장하지 않은 신청 폼 변경이 사라집니다.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다.',
-  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
+  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장하세요.',
 };
 
 const categoryLabel = (code: string) => CATEGORY_OPTIONS.find((c) => c.value === code)?.label ?? code;
@@ -87,7 +87,7 @@ export function StudyConsole({
   // 고른 반 — 일정 · 출석 · 회고 탭이 같이 쓴다. 비면 첫 반
   const [groupId, setGroupId] = useState('');
   const displayTz = useDisplayTimeZone();
-  /** 출석 탭의 「회차 추가하러 가기」로 넘어왔으면 일정 탭에서 회차 추가 창을 바로 연다. */
+  /** 출석 탭의 「회차 추가」로 넘어왔으면 일정 탭에서 회차 추가 창을 바로 연다. */
   const [addOnOpen, setAddOnOpen] = useState(false);
   const startedAdding = useCallback(() => setAddOnOpen(false), []);
   const [leaving, setLeaving] = useState(false);
@@ -340,7 +340,7 @@ export function StudyConsole({
           sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
         />
         <Stat
-          label='참석자'
+          label='참여 크루'
           value={participantCount == null ? '-' : String(participantCount)}
           sub={detail.capacity == null ? '정원 제한 없음' : `정원 ${detail.capacity}명`}
         />
@@ -368,7 +368,6 @@ export function StudyConsole({
         {tab === 'results' && (
           <ApplicationResultsTab
             studyId={detail.id}
-            club={club}
             onEditForm={() => setTab('form')}
             onOpenCrew={() => setTab('crew')}
           />
@@ -391,7 +390,7 @@ export function StudyConsole({
           />
         )}
         {tab === 'retro' && <RetroTab detail={detail} groupId={groupId} onGroup={setGroupId} />}
-        {tab === 'crew' && <ParticipantsTab studyId={detail.id} onDirtyChange={setDirtyParticipants} />}
+        {tab === 'crew' && <ParticipantsTab studyId={detail.id} club={club} onDirtyChange={setDirtyParticipants} />}
         {tab === 'schedule' && (
           <ScheduleTab
             detail={detail}

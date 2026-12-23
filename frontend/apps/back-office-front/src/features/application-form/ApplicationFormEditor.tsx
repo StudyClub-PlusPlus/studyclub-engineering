@@ -174,24 +174,7 @@ export function ApplicationFormEditor({
         <section className={formCardClass()}>
           <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
         </section>
-        {!readOnly && (
-          <div className='flex items-center justify-between gap-3'>
-            <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>
-            <Button
-              type='button'
-              size='sm'
-              variant='secondary'
-              leadingIcon={<Plus size={15} />}
-              onClick={() => {
-                const id = crypto.randomUUID();
-                append({ id, label: '', type: 'text', required: true });
-                setSelectedId(id);
-              }}
-            >
-              질문 추가
-            </Button>
-          </div>
-        )}
+        {!readOnly && <p className='type-body-sm text-fg-muted'>변경한 질문은 이후 신청부터 적용됩니다.</p>}
         {fields.map((field, index) => {
           const question = values.questions[index];
           const selected = !disabled && selectedId === question.id;
@@ -386,6 +369,23 @@ export function ApplicationFormEditor({
             </section>
           );
         })}
+        {!readOnly && (
+          <div>
+            <Button
+              type='button'
+              size='sm'
+              variant='secondary'
+              leadingIcon={<Plus size={15} />}
+              onClick={() => {
+                const id = crypto.randomUUID();
+                append({ id, label: '', type: 'text', required: true });
+                setSelectedId(id);
+              }}
+            >
+              질문 추가
+            </Button>
+          </div>
+        )}
       </fieldset>
       <div className='flex items-center gap-3 pt-1'>
         {message && (

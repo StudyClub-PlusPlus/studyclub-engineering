@@ -50,29 +50,22 @@ export const KIND_LABEL: Record<StudyKind, string> = { study: '스터디', club:
 
 export type FormMode = 'create' | 'edit';
 
-/**
- * 제목 한도 = **카드에서 잘리지 않는 길이**. 글자 수가 아니라 **폭**으로 센다.
- *
- * 한글 한 자는 영문 두 자만큼 넓다. 글자 수로 재면 「한글이면 20자, 영어면 40자」라는 두 규칙이
- * 생기는데, 「최신 LLM Advanced 스터디」처럼 섞인 제목은 어느 쪽으로 셀지 정할 수 없다.
- * 폭 하나로 재면 규칙도 하나고 섞인 제목도 저절로 맞는다 — **한글 20자 = 영문 40자 = 폭 40**.
- *
- * 근거: 카드 제목 영역 315px · 24px extrabold · 2줄 clamp 조건에서 무작위 한글 제목 5,000건을
- * 렌더해 측정 → 25자(폭 50)부터 3줄로 넘어가 말줄임 발생. 폭 40 은 그보다 안쪽이다.
- */
-export const TITLE_MAX_WIDTH = 40;
-
-/** 한글·전각은 2, 그 밖은 1. 세는 법은 화면과 서버가 같아야 한다. */
-export function titleWidth(s: string): number {
-  let w = 0;
-  for (const ch of s)
-    w += /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(ch)
-      ? 2
-      : 1;
-  return w;
-}
+/** 제목 한도: 글자 수 30자(한글·영문·공백 모두 1자). 카드 제목은 PC 2줄(모바일 1줄)까지 보이고 넘치면 말줄임이다. 서버 `@Size(max = 30)`과 같다. */
+export const TITLE_MAX_LENGTH = 30;
 /** 카드 한 줄 소개가 줄바꿈 없이 한 줄로 유지되는 최대 글자수. */
 export const SUMMARY_RECOMMENDED = 25;
+
+/**
+ * 검증에 걸린 첫 칸으로 옮긴다. 「등록」은 긴 폼의 맨 아래에 있어, 칸 옆 오류만 띄우면 위쪽 칸의 오류가 화면 밖에 남는다.
+ * 카테고리처럼 칩 묶음이면 그 안의 첫 칩에 포커스를 준다.
+ */
+export function focusFirstInvalid(container: HTMLElement | null) {
+  const invalid = container?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  if (!invalid) return;
+  invalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const target = invalid.getAttribute('role') === 'radiogroup' ? invalid.querySelector<HTMLElement>('[role="radio"]') : invalid;
+  target?.focus({ preventScroll: true });
+}
 
 /**
  * 상세 설명 기본 템플릿 — **등록할 때 미리 채워 둔다.** 마크다운을 쓸 수 있다.
@@ -200,7 +193,7 @@ export type StudyFormErrors = Partial<Record<keyof StudyFormValues, string>>;
 export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   const e: StudyFormErrors = {};
   if (!f.title.trim()) e.title = '제목을 입력하세요.';
-  else if (titleWidth(f.title.trim()) > TITLE_MAX_WIDTH) e.title = '한글 20자(영문 40자) 이내로 입력하세요.';
+  else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
   // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
@@ -235,13 +228,13 @@ function CharCount({ len, max, anno }: { len: number; max: number; anno?: string
   );
 }
 
-const COPY_SOURCE_LIMIT = 20;
+const COPYABLE_STUDY_LIMIT = 20;
 
-/** 「종료 스터디 재활용」 — 치다 멈추면 찾아 목록 창에 띄우고, 고른 원본은 칸 아래 한 줄로 남긴다. */
-function CopySourceSearch({ sourceId, onSelect }: { sourceId?: string; onSelect: (id: string) => void }) {
+/** 「복제할 스터디」 — 치다 멈추면 찾아 목록 창에 띄우고, 고른 원본은 칸 아래 한 줄로 남긴다. */
+function CopyableStudySearch({ sourceId, onSelect }: { sourceId?: string; onSelect: (id: string) => void }) {
   const [keyword, setKeyword] = useState('');
 
-  // TODO(api): GET /api/admin/studies/copy-sources?keyword=&limit=20
+  // TODO(api): GET /api/admin/studies/search?keyword=&studyKind=STUDY&statuses=ENDED,CLOSED&limit=20
   const matches = keyword
     ? studies
         .filter(canCopyStudy)
@@ -250,7 +243,7 @@ function CopySourceSearch({ sourceId, onSelect }: { sourceId?: string; onSelect:
         )
         .sort((a, b) => b.study_id - a.study_id)
     : [];
-  const shown = matches.slice(0, COPY_SOURCE_LIMIT);
+  const shown = matches.slice(0, COPYABLE_STUDY_LIMIT);
   const exact = shown.filter((study) => tx(study.title).trim().toLocaleLowerCase() === keyword.toLocaleLowerCase());
   const results = [...exact, ...shown.filter((study) => !exact.includes(study))];
   const selected = studies.find((study) => study.id === sourceId);
@@ -265,7 +258,7 @@ function CopySourceSearch({ sourceId, onSelect }: { sourceId?: string; onSelect:
   return (
     <div className='flex flex-col gap-2'>
       <SearchCombobox
-        label='종료 스터디 재활용'
+        label='복제할 스터디'
         help='종료 스터디의 제목, 한 줄 소개, 상세 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.'
         placeholder='제목 · 한 줄 소개 검색'
         size='sm'
@@ -351,7 +344,7 @@ export function StudyForm({
       </div>
       {mode === 'create' && value.programMode === 'new' && value.kind === 'study' && (
         <div data-anno='reuse:2'>
-          <CopySourceSearch
+          <CopyableStudySearch
             sourceId={value.sourceId}
             onSelect={(id) => {
               const source = studies.find((study) => study.id === id);
@@ -372,7 +365,7 @@ export function StudyForm({
           value={value.title}
           onChange={(ev) => set('title', ev.target.value)}
           error={errors.title}
-          labelHint={<CharCount anno='2-1' len={titleWidth(value.title.trim())} max={TITLE_MAX_WIDTH} />}
+          labelHint={<CharCount anno='2-1' len={value.title.trim().length} max={TITLE_MAX_LENGTH} />}
         />
       </div>
 
@@ -605,7 +598,7 @@ function CategoryField({
         <span className='ml-0.5 text-error-600'>*</span>
       </span>
 
-      <div role='radiogroup' aria-label='카테고리' className='flex flex-wrap gap-1.5'>
+      <div role='radiogroup' aria-label='카테고리' aria-invalid={error ? true : undefined} className='flex flex-wrap gap-1.5'>
         {STUDY_CATEGORIES.map((c) => {
           const on = value === c;
           return (

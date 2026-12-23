@@ -23,10 +23,10 @@ import {
   FormMode,
   KIND_LABEL,
   SUMMARY_RECOMMENDED,
+  TITLE_MAX_LENGTH,
   StudyFormErrors,
   StudyFormValues,
   StudyKind,
-  TITLE_RECOMMENDED,
   endAtMin,
   studyFormSchemaFor,
 } from '@/features/studies/form-schema';
@@ -301,7 +301,7 @@ export function StudyForm({
   mode?: FormMode;
   /** 끝난 스터디 — 서버 판정 `canChangeEndAt` 이 false 면 종료일 칸을 잠근다. */
   endAtLocked?: boolean;
-  /** 종류 바로 아래에 둘 칸 — 등록 창의 「종료 스터디 재활용」처럼 종류에 따라 생기는 칸. */
+  /** 종류 바로 아래에 둘 칸 — 등록 창의 「복제할 스터디」처럼 종류에 따라 생기는 칸. */
   afterKind?: ReactNode;
 }) {
   const set = <K extends keyof StudyFormValues>(key: K, v: StudyFormValues[K]) => onChange({ ...value, [key]: v });
@@ -320,7 +320,7 @@ export function StudyForm({
         value={value.title}
         onChange={(ev) => set('title', ev.target.value)}
         error={errors.title}
-        labelHint={<CharCount len={value.title.trim().length} max={TITLE_RECOMMENDED} />}
+        labelHint={<CharCount len={value.title.trim().length} max={TITLE_MAX_LENGTH} />}
       />
 
       <RecruitmentTimeZoneField

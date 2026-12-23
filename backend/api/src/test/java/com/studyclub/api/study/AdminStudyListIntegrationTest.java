@@ -253,8 +253,8 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("복제 원본 검색은 ENDED·CLOSED 일반 스터디의 ID·제목만 ID 내림차순으로 돌려준다")
-    void searchesCopySourcesWithIdAndTitleOnly() {
+    @DisplayName("스터디 검색에 일반 스터디 · ENDED·CLOSED 를 주면 그 조건의 ID·제목만 ID 내림차순으로 돌려준다")
+    void searchesWithIdAndTitleOnly() {
         jdbcTemplate.update("UPDATE STUDY SET STATUS = 'ENDED' WHERE ID = ?", STUDY_ID);
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'CLOSED' WHERE ID IN (?, ?)",
@@ -273,7 +273,7 @@ class AdminStudyListIntegrationTest {
 
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources?keyword=  COPY-search ",
+                        "/api/admin/studies/search?keyword=  COPY-search &studyKind=STUDY&statuses=ENDED,CLOSED",
                         HttpMethod.GET,
                         authenticatedRequest(ADMIN_ID),
                         Map.class);
@@ -290,8 +290,8 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("복제 원본 검색은 검색어의 %·_ 를 글자로 찾는다")
-    void copySourceSearchTreatsWildcardsAsText() {
+    @DisplayName("스터디 검색은 검색어의 %·_ 를 글자로 찾는다")
+    void searchTreatsWildcardsAsText() {
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'ENDED', TITLE = 'copy-wild 100%_완료' WHERE ID = ?",
                 STUDY_ID);
@@ -301,7 +301,7 @@ class AdminStudyListIntegrationTest {
 
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources?keyword={keyword}",
+                        "/api/admin/studies/search?keyword={keyword}&studyKind=STUDY&statuses=ENDED,CLOSED",
                         HttpMethod.GET,
                         authenticatedRequest(ADMIN_ID),
                         Map.class,
@@ -312,8 +312,8 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("복제 원본 검색은 저장값이 OPEN 이어도 종료 시각이 지났으면 넣고, DRAFT 는 종료 시각이 지나도 뺀다")
-    void copySourceSearchUsesStatusAsOfNow() {
+    @DisplayName("스터디 검색의 statuses 는 지금 상태로 거른다 — 저장값이 OPEN 이어도 종료 시각이 지났으면 ENDED, DRAFT 는 DRAFT")
+    void searchStatusesUseStatusAsOfNow() {
         Timestamp past = Timestamp.from(Instant.now().minusSeconds(3600));
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'OPEN', END_AT = ?, ONE_LINE_SUMMARY = 'copy-asof' WHERE ID = ?",
@@ -326,7 +326,7 @@ class AdminStudyListIntegrationTest {
 
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources?keyword=copy-asof",
+                        "/api/admin/studies/search?keyword=copy-asof&studyKind=STUDY&statuses=ENDED,CLOSED",
                         HttpMethod.GET,
                         authenticatedRequest(ADMIN_ID),
                         Map.class);
@@ -336,8 +336,47 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("복제 원본 검색은 limit·offset 으로 나누고 total 은 전체 일치 수다")
-    void pagesCopySources() {
+    @DisplayName("스터디 검색에 종류·상태를 보내지 않으면 그 조건으로 거르지 않는다")
+    void searchWithoutKindOrStatusesFindsEveryKindAndStatus() {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET ONE_LINE_SUMMARY = 'search-any' WHERE ID IN (?, ?, ?)",
+                STUDY_ID,
+                DRAFT_STUDY_ID,
+                CLUB_STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/search?keyword=search-any",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyIds(response.getBody()))
+                .containsExactly(CLUB_STUDY_ID, DRAFT_STUDY_ID, STUDY_ID);
+    }
+
+    @Test
+    @DisplayName("스터디 검색은 제목이 검색어와 똑같은 스터디를 오래된 것이어도 맨 앞에 둔다")
+    void searchPutsExactTitleFirst() {
+        jdbcTemplate.update("UPDATE STUDY SET TITLE = 'Exact-Hit' WHERE ID = ?", STUDY_ID);
+        jdbcTemplate.update("UPDATE STUDY SET TITLE = 'exact-hit 2기' WHERE ID = ?", DRAFT_STUDY_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/search?keyword= exact-hit &limit=1",
+                        HttpMethod.GET,
+                        authenticatedRequest(ADMIN_ID),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(studyIds(response.getBody())).containsExactly(STUDY_ID);
+        assertThat(response.getBody()).containsEntry("total", 2);
+    }
+
+    @Test
+    @DisplayName("스터디 검색은 limit·offset 으로 나누고 total 은 전체 일치 수다")
+    void pagesSearch() {
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'ENDED', ONE_LINE_SUMMARY = 'copy-page' WHERE ID IN (?, ?)",
                 STUDY_ID,
@@ -345,7 +384,7 @@ class AdminStudyListIntegrationTest {
 
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources?keyword=copy-page&limit=1&offset=1",
+                        "/api/admin/studies/search?keyword=copy-page&studyKind=STUDY&statuses=ENDED,CLOSED&limit=1&offset=1",
                         HttpMethod.GET,
                         authenticatedRequest(ADMIN_ID),
                         Map.class);
@@ -363,13 +402,16 @@ class AdminStudyListIntegrationTest {
                 "?keyword=   ",
                 "?keyword=a&limit=0",
                 "?keyword=a&limit=101",
-                "?keyword=a&offset=-1"
+                "?keyword=a&offset=-1",
+                "?keyword=a&statuses=",
+                "?keyword=a&studyKind=",
+                "?keyword=a&studyKind=NOPE"
             })
-    @DisplayName("실패 - 복제 원본 검색은 검색어가 없거나 비었거나 offset·limit 이 범위를 벗어나면 400")
-    void rejectsInvalidCopySourceQueries(String query) {
+    @DisplayName("실패 - 스터디 검색은 검색어가 없거나 비었거나, 보낸 조건이 비었거나 틀렸거나, offset·limit 이 범위를 벗어나면 400")
+    void rejectsInvalidSearchQueries(String query) {
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources" + query,
+                        "/api/admin/studies/search" + query,
                         HttpMethod.GET,
                         authenticatedRequest(ADMIN_ID),
                         Map.class);
@@ -379,11 +421,11 @@ class AdminStudyListIntegrationTest {
     }
 
     @Test
-    @DisplayName("실패 - ADMIN 이 아닌 계정은 복제 원본 검색에서 403")
-    void rejectsNonAdminCopySourceSearch() {
+    @DisplayName("실패 - ADMIN 이 아닌 계정은 스터디 검색에서 403")
+    void rejectsNonAdminSearch() {
         var response =
                 rest.exchange(
-                        "/api/admin/studies/copy-sources?keyword=a",
+                        "/api/admin/studies/search?keyword=a",
                         HttpMethod.GET,
                         authenticatedRequest(MEMBER_ID),
                         Map.class);

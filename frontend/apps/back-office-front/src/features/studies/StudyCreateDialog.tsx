@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button, Modal, toast } from '@studyclub/ui';
 
-import { COPY_SOURCE_SEARCH_ID, CopySourcePicker } from './CopySourcePicker';
+import { COPYABLE_STUDY_SEARCH_ID, CopyableStudyPicker } from './CopyableStudyPicker';
 import { studyDetail } from './repository';
 import {
   EMPTY_FORM,
@@ -133,7 +133,7 @@ export function StudyCreateDialog({
     if (pending || busy || !confirmationTrigger.current) return;
     const target = confirmationTrigger.current;
     confirmationTrigger.current = null;
-    (target.isConnected ? target : document.getElementById(COPY_SOURCE_SEARCH_ID))?.focus();
+    (target.isConnected ? target : document.getElementById(COPYABLE_STUDY_SEARCH_ID))?.focus();
   }, [pending, busy]);
 
   useEffect(() => {
@@ -243,14 +243,18 @@ export function StudyCreateDialog({
               onUploadingChange={setUploading}
               afterKind={
                 canChooseSource && (
-                  <CopySourcePicker
+                  <CopyableStudyPicker
                     selected={
                       form.sourceStudyId === undefined
                         ? undefined
                         : { studyId: form.sourceStudyId, title: form.sourceTitle ?? initial.title }
                     }
                     disabled={busy}
-                    onPick={(studyId) => confirmReplace(() => void selectSource(String(studyId)))}
+                    onPick={(studyId) => {
+                      // 빈 폼이면 확인 창 없이 바로 받는다 — 그동안 칸이 잠겨 빠진 포커스를 다 받은 뒤 돌려준다
+                      confirmationTrigger.current = document.activeElement as HTMLElement | null;
+                      confirmReplace(() => void selectSource(String(studyId)));
+                    }}
                     onClear={() => confirmReplace(() => void selectSource(''))}
                   />
                 )

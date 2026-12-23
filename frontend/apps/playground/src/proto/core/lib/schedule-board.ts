@@ -140,11 +140,23 @@ export function navigatorNameOf(study: Study, role: ScheduleRole): string {
 /** 프로토는 분반이 하나라 스터디 단위로 저장한다. 서버는 분반 단위(STUDY_GROUP.RULES)다. */
 const RULES_KEY = 'sc_study_rules';
 
-/** 처음 보이는 규칙 — 운영 중인 시트에서 가장 흔한 모양. 킥오프에서 고친다. */
-export const DEFAULT_RULES = `1. 각 주차에 최대 2명(발표자1, 발표자2)이 발표를 진행합니다.
+/**
+ * 규칙은 비어서 시작한다(서버 기본값 없음). 흔한 규칙은 고치는 사람의 빈 칸에 자리표시로만 보인다 —
+ * 실제 규칙처럼 읽히지 않게. 클럽은 발표가 없어 하루를 세는 기준을 예로 든다 (POL-0012).
+ */
+export const RULES_PLACEHOLDER = '예: 각 회차 발표자는 두 명입니다. 발표 1시간, Q&A 20분입니다.';
+export const CLUB_RULES_PLACEHOLDER = '예: 하루는 새벽 4시부터 셉니다.';
+
+/** 목 데이터 — 네비게이터가 킥오프 뒤 저장해 둔 규칙. 운영 중인 시트에서 가장 흔한 모양이다. 나머지 스터디는 비어 있다. */
+const SAVED_RULES: Record<string, string> = Object.fromEntries(
+  ['claude-code-source-study', 'ddia-2nd'].map((id) => [
+    id,
+    `1. 각 주차에 최대 2명(발표자1, 발표자2)이 발표를 진행합니다.
 2. 발표자1이 메인으로 발표하고, 발표자2는 부족한 점을 보충하거나 덧붙입니다.
 3. 발표 자료는 언어 무관, 단 1장이라도 같이 볼 수 있는 자료를 준비합니다.
-4. 발표 1시간(2명), Q&A 20분. 질문은 각자 1개씩 준비하면 좋습니다(강제 아님).`;
+4. 발표 1시간(2명), Q&A 20분. 질문은 각자 1개씩 준비하면 좋습니다(강제 아님).`,
+  ]),
+);
 
 /** 운영 중인 시트의 규칙은 150~350자다. 한 화면 카드로 읽히는 길이에서 끊는다. */
 export const RULES_MAX = 500;
@@ -160,7 +172,7 @@ function readRules(): Record<string, string> {
 }
 
 export function getRules(studyId: string): string {
-  return readRules()[studyId] ?? DEFAULT_RULES;
+  return readRules()[studyId] ?? SAVED_RULES[studyId] ?? '';
 }
 
 export function saveRules(studyId: string, text: string): void {

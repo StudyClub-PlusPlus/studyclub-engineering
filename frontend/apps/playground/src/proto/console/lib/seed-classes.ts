@@ -1,5 +1,6 @@
 import type { StudyClass } from '@console/lib/classes';
 import { ruleFromMeetings, type StudyTz } from '@console/lib/schedule';
+import { withDemoPresenters } from '@core/lib/meetings';
 import { previewStudyGroupName } from '@studyclub/mock';
 import type { AttendanceStatus, Study, StudyCrewData, StudyMeeting } from '@studyclub/types';
 
@@ -67,7 +68,8 @@ export function seedClasses(
   const extras = EXTRA_CLASSES[study.id] ?? [];
   const out: SeededClasses = {
     classes: [first],
-    meetings: { [firstId]: initial.meetings },
+    // 처음 반은 사용자 사이트 그 분반과 같은 회차다 — 예시 발표자도 같은 함수로 깐다
+    meetings: { [firstId]: withDemoPresenters(initial.meetings, initial.crew) },
     assign: Object.fromEntries(initial.crew.map((c) => [c.id, firstId])),
     attendance: initial.attendance,
     navigators: [],

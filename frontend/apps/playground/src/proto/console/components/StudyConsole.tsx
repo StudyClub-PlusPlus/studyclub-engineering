@@ -17,7 +17,7 @@ import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
 import { classView, FIRST_CLASS, type ClassView } from '@console/lib/class-view';
 import { classTime, hasSchedule, type StudyClass } from '@console/lib/classes';
-import { CLUB_MONTHS } from '@console/lib/club-seed';
+import { CLUB_MONTHS, clubRoster } from '@console/lib/club-seed';
 import { clubAverageRate, clubOfStudy } from '@console/lib/clubs';
 import { tx } from '@console/lib/l10n';
 import { useStudiesListHref } from '@console/lib/list-return';
@@ -29,7 +29,7 @@ import { NotificationReadReceipt } from '@core/components/NotificationsProvider'
 import { ScheduleManager } from '@core/components/ScheduleManager';
 import { StudyInfoCard } from '@core/components/StudyInfoCard';
 import { discordUrl, driveUrl } from '@core/lib/joined';
-import { wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
+import { isKickoff, wallParts, zonedInstant, type ProtoMeeting } from '@core/lib/meetings';
 import { dropPresenters } from '@core/lib/schedule-source';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { getStudyCrew } from '@studyclub/mock';
@@ -87,9 +87,9 @@ type LeaveIntent = { kind: 'tab'; tab: TabKey } | { kind: 'href'; href: string }
 
 const LEAVE_COPY: Record<DirtyTab, string> = {
   form: '신청 폼을 등록하지 않으면 스터디 모집을 시작할 수 없습니다.',
-  crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장해 주세요.',
+  crew: '저장을 누르지 않으면 고친 반 · 역할이 사라집니다. 나가기 전에 저장하세요.',
   schedule: '저장을 누르지 않으면 고친 일정·규칙이 사라집니다. 나가기 전에 저장해 주세요.',
-  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장해 주세요.',
+  attendance: '저장을 누르지 않으면 고친 출석이 사라집니다. 나가기 전에 저장하세요.',
 };
 
 type AttendanceBook = Record<string, Record<string, AttendanceStatus>>;
@@ -209,6 +209,8 @@ export function StudyConsole({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만
 
   const active = crew;
+  // 신청자 탭 명단 — 클럽 기수는 이번 기수 시트에서 참여 중인 멤버라, 위 카드 「참석자」와 같은 수가 된다
+  const roster = useMemo(() => (club ? clubRoster(clubSheet.members, crew) : crew), [club, clubSheet.members, crew]);
   // 위 카드의 출석률 — 모든 반의 분자 · 분모를 합친다(반별 평균을 다시 평균하지 않는다).
   // 출석 탭과 같은 규칙: 휴가 · 킥오프 · 중단 뒤 회차는 뺀다. 프로토는 목 데이터로 셈하고, 실제는 서버 값을 그린다.
   const studyRate = useMemo(() => {
@@ -298,7 +300,7 @@ export function StudyConsole({
   }
 
   /** 반의 스터디 시간(요일 · 시각 · 시간대)을 정하거나 고친다. 회차는 건드리지 않는다 — 회차는 일정 표에서만 만든다. */
-  function saveRule(id: string, rule: ScheduleRule) {
+  function saveRule(id: string, rule: ScheduleRule, moveUpcoming = false) {
     const previous = classView({
       study,
       cls: classes.find((c) => c.id === id),
@@ -311,6 +313,17 @@ export function StudyConsole({
       for (const meeting of previous.meetings) {
         if (!meeting.scheduledAt)
           previous.source.patch(meeting.id, { scheduledAt: previous.source.startOf(meeting).toISOString() });
+      }
+    }
+    // 「옮기기」면 시작 전 정규 회차를 같은 날짜(옛 시간대 기준)의 새 시각 · 시간대로 옮긴다 — 서버의 moveUpcomingMeetings 와 같다.
+    // 킥오프는 스터디 하나의 회차라 반 시각을 따라가지 않는다
+    if (previous && moveUpcoming) {
+      const now = Date.now();
+      for (const meeting of previous.meetings) {
+        const start = previous.source.startOf(meeting);
+        if (isKickoff(meeting) || start.getTime() <= now) continue;
+        const { date } = wallParts(start, previous.cls.rule.tz);
+        previous.source.patch(meeting.id, { scheduledAt: zonedInstant(date, rule.time, rule.tz).toISOString() });
       }
     }
     setClasses((list) => list.map((c) => (c.id === id ? { ...c, rule } : c)));
@@ -344,6 +357,8 @@ export function StudyConsole({
     navigators,
     left,
   });
+  // 끝난 스터디 — 실제 앱은 스터디 상세의 phase(CLOSED)로 같은 판정을 받는다 (사용자 사이트 일정 탭과 같다)
+  const ended = study.status === 'closed';
   // 회고 탭 — 고른 반의 크루만 쓸 사람으로 본다. 반이 하나면 나누지 않는다(스터디 전체)
   const classCrewKey =
     classes.length > 1
@@ -494,7 +509,7 @@ export function StudyConsole({
             <span data-anno='attendee:1-3' className='inline-flex'>
               <Button
                 size='sm'
-                variant={draft ? 'primary' : 'tertiary'}
+                variant={draft ? 'primary' : 'secondary'}
                 aria-disabled={publishBlocked ? true : undefined}
                 aria-describedby={publishBlocked ? reasonId : undefined}
                 onClick={() => {
@@ -693,7 +708,7 @@ export function StudyConsole({
       <div data-anno='attendee:1-4' className='mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3'>
         <SummaryStat label='진행 일정' value={study.schedule ? tx(study.schedule) : '미정 · 신청자 조율'} small />
         <SummaryStat
-          label='참석자'
+          label='참여 크루'
           value={String(clubStats?.attendees ?? active.length)}
           sub={study.recruitment?.capacity ? `정원 ${study.recruitment.capacity}명` : '정원 제한 없음'}
         />
@@ -710,7 +725,7 @@ export function StudyConsole({
       <div className='mt-5'>
         {tab === 'crew' && (
           <CrewTab
-            crew={crew}
+            crew={roster}
             classes={classes}
             assign={assign}
             onSaveClass={saveClass}
@@ -735,14 +750,11 @@ export function StudyConsole({
             <div>
               <ClassPicker classes={classes} classId={classId} onClass={requestClass} anno='schedule:0' />
               {/* 반을 바꾸면 카드와 표를 함께 새로 연다 — 고치던 규칙·줄은 그 반의 것이다. 키는 감싼 쪽 하나에만 둔다 */}
-              {!hasSchedule(view.cls) && view.meetings.length === 0 ? (
+              {/* 킥오프는 스터디 하나의 회차라 반을 막 만들어도 있을 수 있다 — 정규 회차로만 가른다 */}
+              {!hasSchedule(view.cls) && view.meetings.every(isKickoff) ? (
                 // 신청자 탭에서 제목만으로 만든 반 — 언제 모일지 정해야 회차와 출석부가 생긴다
                 <div data-anno='schedule:14' className='card px-6 py-10 text-center'>
                   <p className='type-label-lg text-fg'>아직 이 반의 스터디 시간이 없습니다.</p>
-                  <p className='mt-1.5 type-body-sm text-fg-muted'>
-                    요일 · 시각을 정한 뒤 일정 표의 「회차 추가」로 회차를 만듭니다. 그 요일 · 시각이 매주 반복으로
-                    채워집니다.
-                  </p>
                   <Button
                     size='sm'
                     className='mt-4'
@@ -772,7 +784,8 @@ export function StudyConsole({
                   <ScheduleManager
                     study={study}
                     group={view.group}
-                    canEdit
+                    // 끝난 스터디는 회차를 보기만 한다 — 서버가 회차 쓰기를 409 STUDY_ENDED 로 막는다. 규칙은 위 카드에서 고친다
+                    canEdit={!ended}
                     source={view.source}
                     onDirtyChange={setTableDirty}
                     startAdding={addOnOpen}
@@ -784,9 +797,15 @@ export function StudyConsole({
               <ClassScheduleDialog
                 open={ruleOpen}
                 cls={view.cls}
+                // 끝난 스터디는 옮기기를 서버가 409 로 막으므로 묻지 않는다
+                upcomingCount={
+                  ended
+                    ? 0
+                    : view.meetings.filter((m) => !isKickoff(m) && view.source.startOf(m).getTime() > Date.now()).length
+                }
                 onClose={() => setRuleOpen(false)}
-                onSave={(rule) => {
-                  saveRule(view.cls.id, rule);
+                onSave={(rule, moveUpcoming) => {
+                  saveRule(view.cls.id, rule, moveUpcoming);
                   setRuleOpen(false);
                 }}
               />
@@ -794,9 +813,6 @@ export function StudyConsole({
           ) : (
             <div data-anno='schedule:11' className='card px-6 py-10 text-center'>
               <p className='type-label-lg text-fg'>아직 반이 없습니다.</p>
-              <p className='mt-1.5 type-body-sm text-fg-muted'>
-                신청자 탭에서 반을 만들면 여기서 그 반이 언제 모일지 정할 수 있습니다.
-              </p>
               <Button
                 size='sm'
                 className='mt-4'

@@ -57,6 +57,9 @@ public class AdminStudyController {
                     "offset",
                     "limit");
 
+    private static final Set<String> SEARCH_QUERY_PARAMETERS =
+            Set.of("keyword", "studyKind", "statuses", "offset", "limit");
+
     private final BackofficeStudyListService backofficeStudyListService;
     private final StudyService studyService;
     private final StudyDiscordLinkService studyDiscordLinkService;
@@ -105,7 +108,7 @@ public class AdminStudyController {
             @RequestParam(defaultValue = "20") int limit,
             HttpServletRequest request,
             Authentication authentication) {
-        rejectEmptyListQuery(request);
+        rejectEmptyQuery(request, LIST_QUERY_PARAMETERS);
         return backofficeStudyListService.getStudies(
                 new BackofficeStudyListFilter(
                         category,
@@ -125,16 +128,21 @@ public class AdminStudyController {
     }
 
     @Operation(
-            summary = "복제 원본 검색",
+            summary = "백오피스 스터디 검색",
             description =
-                    "ADMIN만 호출 가능. 일반 STUDY 중 지금 상태가 ENDED·CLOSED 인 스터디를 제목·한 줄 소개로 찾아"
-                            + " ID·제목만 돌려준다. keyword 는 필수(specs/study/spec.md 복제 원본 검색).")
-    @GetMapping("/copy-sources")
-    public AdminStudyCopySourceResponse copySources(
+                    "ADMIN만 호출 가능. 제목·한 줄 소개로 찾아 ID·제목만 돌려준다. keyword 는 필수,"
+                            + " studyKind·statuses 는 선택(specs/study/spec.md 스터디 검색).")
+    @GetMapping("/search")
+    public AdminStudySearchResponse search(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) StudyKind studyKind,
+            @RequestParam(required = false) java.util.List<StudyStatus> statuses,
             @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "20") int limit) {
-        return backofficeStudyListService.searchCopySources(keyword, offset, limit);
+            @RequestParam(defaultValue = "20") int limit,
+            HttpServletRequest request) {
+        rejectEmptyQuery(request, SEARCH_QUERY_PARAMETERS);
+        return backofficeStudyListService.searchStudies(
+                keyword, studyKind, statuses, offset, limit);
     }
 
     private String displayTimeZone(String query, Authentication authentication) {
@@ -143,8 +151,8 @@ public class AdminStudyController {
     }
 
     /** 선택 Query는 생략할 수 있지만, 키를 보냈다면 빈 값은 유효한 필터가 아니다 (specs/dashboard/spec.md 4.4). */
-    private static void rejectEmptyListQuery(HttpServletRequest request) {
-        for (String name : LIST_QUERY_PARAMETERS) {
+    private static void rejectEmptyQuery(HttpServletRequest request, Set<String> names) {
+        for (String name : names) {
             String[] values = request.getParameterValues(name);
             if (values == null) {
                 continue;

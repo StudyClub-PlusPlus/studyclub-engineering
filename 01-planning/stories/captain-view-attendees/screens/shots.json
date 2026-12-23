@@ -1,0 +1,50 @@
+{
+  "shots": [
+    {
+      "story": "captain-view-attendees",
+      "name": "applicants-default",
+      "title": "신청자 탭: 담당 캡틴 칸 · 반 목록 · 참여 가능 시간 (모집 중 스터디)",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ]
+    },
+    {
+      "story": "captain-view-attendees",
+      "name": "applicants-club",
+      "title": "클럽 기수: 반 · 역할 · 참여 가능 시간 없이 명단만. 참여 크루 수는 요약 카드 참석자와 같은 기준",
+      "path": "/proto/console/studies/11",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ],
+      "fullPage": true
+    },
+    {
+      "story": "captain-view-attendees",
+      "viewport": "desktop",
+      "name": "list-category",
+      "title": "스터디 관리 목록 — 필터 · 열 이름이 「카테고리」",
+      "path": "/proto/console/studies"
+    },
+    {
+      "story": "captain-view-attendees",
+      "viewport": "desktop",
+      "name": "summary-crew",
+      "title": "상세 요약 카드 — 「참석자」가 「참여 크루」",
+      "path": "/proto/console/studies/1"
+    },
+    {
+      "story": "captain-view-attendees",
+      "viewport": "desktop",
+      "name": "roster-no-discord",
+      "title": "신청자 명단 — 「디스코드」(연동 · 보기) 열 없음",
+      "path": "/proto/console/studies/1",
+      "click": [
+        "신청자"
+      ],
+      "fullPage": true
+    }
+  ]
+}

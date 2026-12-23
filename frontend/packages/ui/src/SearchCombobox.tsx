@@ -83,6 +83,10 @@ export function SearchCombobox({
   useEffect(() => setActive(0), [optionKey]);
 
   useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  useEffect(() => {
     const list = listRef.current;
     const item = document.getElementById(`${id}-option-${active}`);
     if (!open || !list || !item) return;
@@ -97,21 +101,23 @@ export function SearchCombobox({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Escape' && open) {
+    // Safari 는 한글 조합을 끝내는 Enter 를 isComposing 없이 keyCode 229 로 보낸다
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // 창이 안 보일 때의 Esc 는 넘긴다 — 막으면 등록 창이 한 번에 닫히지 않는다
+    if (event.key === 'Escape' && showPanel) {
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (!open) setOpen(Boolean(query.trim()));
+      if (!showPanel) setOpen(Boolean(query.trim()));
       else setActive((v) => Math.min(v + 1, Math.max(0, options.length - 1)));
-    } else if (event.key === 'ArrowUp' && open) {
+    } else if (event.key === 'ArrowUp' && showPanel) {
       event.preventDefault();
       setActive((v) => Math.max(v - 1, 0));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (open && options[active]) pick(options[active].value);
+      if (showPanel && options[active]) pick(options[active].value);
     }
   }
 
@@ -139,7 +145,6 @@ export function SearchCombobox({
           setQuery(event.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
         onBlur={(event) => {
           // 창이 아직 없을 때 칸을 떠나면 늦게 온 결과가 엉뚱한 때 뜨지 않게 닫아 둔다
           if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
@@ -184,7 +189,12 @@ export function SearchCombobox({
               {status}
             </p>
           )}
-          {footer && <div className='px-1.5 pb-1'>{footer}</div>}
+          {footer && (
+            // 칸 포커스를 지켜 blur 로 창이 먼저 닫히지 않게 한다 (단추에 포커스를 주지 않는 Safari · macOS Firefox)
+            <div className='px-1.5 pb-1' onMouseDown={(event) => event.preventDefault()}>
+              {footer}
+            </div>
+          )}
         </div>
       )}
     </div>

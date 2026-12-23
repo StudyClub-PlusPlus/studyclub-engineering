@@ -8,6 +8,7 @@ import StudyManageSchedulePage from '@/app/[locale]/my/joined/[id]/schedule/page
 import StudyManageRetroPage from '@/app/[locale]/my/joined/[id]/schedule/retro/page';
 import { useClubRoster } from '@/features/attendance/queries';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
+import { ApiError } from '@/lib/http';
 
 const nav = vi.hoisted(() => ({
   pathname: '/ko/my/joined/20/schedule',
@@ -26,9 +27,12 @@ vi.mock('@/features/auth/auth', () => ({
   getUser: () => ({ id: 1, onboardingCompletedAt: '2026-01-01T00:00:00Z', profileCompleted: true }),
   USER_CHANGED_EVENT: 'sc:user-changed',
 }));
-const detail = vi.hoisted(() => ({ kind: 'study' as 'study' | 'club' }));
+const detail = vi.hoisted(() => ({ kind: 'study' as 'study' | 'club', error: null as Error | null, refetch: vi.fn() }));
 vi.mock('@/features/studies/queries', () => ({
-  useStudyDetail: () => ({ data: { ...studies[0], id: '20', kind: detail.kind }, isPending: false, isError: false }),
+  useStudyDetail: () =>
+    detail.error
+      ? { data: undefined, isPending: false, isError: true, error: detail.error, refetch: detail.refetch }
+      : { data: { ...studies[0], id: '20', kind: detail.kind }, isPending: false, isError: false, refetch: detail.refetch },
 }));
 const destination = vi.hoisted(() => ({
   read: vi.fn(),
@@ -115,7 +119,7 @@ function Probe() {
   return (
     <div>
       <p data-testid='probe'>
-        {m.groupId} · {m.role} · {m.canEdit ? '편집' : '보기'}
+        {m.groupId} · {m.role} · {m.canEdit ? '편집' : '보기'} · {m.ownGroup ? '내 반' : '다른 반'}
       </p>
       <button type='button' onClick={() => m.setDirty(true)}>
         고침
@@ -135,6 +139,7 @@ function setup() {
 beforeEach(() => {
   vi.clearAllMocks();
   detail.kind = 'study';
+  detail.error = null;
   nav.pathname = '/ko/my/joined/20/schedule';
   nav.search = '';
   mockGroups();
@@ -149,7 +154,7 @@ describe('StudyManageShell 반 고르기', () => {
     expect(mine).toHaveAttribute('aria-pressed', 'true');
     expect(other).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('info')).toHaveTextContent('홍길동 · 편집');
-    expect(screen.getByTestId('probe')).toHaveTextContent('10 · navigator · 편집');
+    expect(screen.getByTestId('probe')).toHaveTextContent('10 · navigator · 편집 · 내 반');
   });
 
   it('다른 반 칩을 누르면 같은 탭에 ?group= 을 붙여 옮긴다', () => {
@@ -164,7 +169,7 @@ describe('StudyManageShell 반 고르기', () => {
     expect(useStudyMeetings).toHaveBeenCalledWith(20, 11);
     expect(screen.getByRole('button', { name: '토요일반' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('info')).toHaveTextContent('하람 · 보기');
-    expect(screen.getByTestId('probe')).toHaveTextContent('11 · crew · 보기');
+    expect(screen.getByTestId('probe')).toHaveTextContent('11 · crew · 보기 · 다른 반');
   });
 
   it('다른 반을 보는 동안 일정 · 출석 탭은 그 반을 이어 가고, 회고 · 공지 탭은 내 반으로 간다', () => {
@@ -440,5 +445,70 @@ describe('알림에서 스터디 탭 열기', () => {
     rerender(view());
     expect(screen.getByRole('radio', { name: '3회차' })).toBeInTheDocument();
     expect(destination.read).not.toHaveBeenCalled();
+  });
+});
+
+describe('StudyManageShell 열지 못할 때', () => {
+  function groupInfoFails(error: Error, refetch = vi.fn()) {
+    vi.mocked(useStudyGroupInfo).mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error,
+      refetch,
+    } as unknown as ReturnType<typeof useStudyGroupInfo>);
+    return refetch;
+  }
+
+  it('참여하지 않은 스터디(403)는 볼 수 없다고 알리고 내 스터디로 보낸다', () => {
+    groupInfoFails(new ApiError(403, '권한이 없습니다.', { errorCode: 'FORBIDDEN' }));
+    setup();
+    expect(screen.getByText('이 스터디의 일정을 볼 수 없습니다.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '내 스터디로' })).toHaveAttribute('href', '/ko/my/joined');
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
+  it('없는 스터디(404)도 볼 수 없다고 알린다', () => {
+    detail.error = new ApiError(404, '스터디를 찾을 수 없습니다.', { errorCode: 'NOT_FOUND' });
+    setup();
+    expect(screen.getByText('이 스터디의 일정을 볼 수 없습니다.')).toBeInTheDocument();
+  });
+
+  it('네트워크 · 서버 오류는 볼 수 없다고 하지 않고 다시 시도하게 한다', () => {
+    const refetch = groupInfoFails(new TypeError('Failed to fetch'));
+    setup();
+    expect(screen.getByText('일정을 불러오지 못했습니다.')).toBeInTheDocument();
+    expect(screen.queryByText('이 스터디의 일정을 볼 수 없습니다.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('스터디 정보를 서버 오류로 못 받아도 다시 시도하게 한다', () => {
+    detail.error = new ApiError(500, '서버 오류가 발생했습니다.', { errorCode: 'INTERNAL_ERROR' });
+    setup();
+    expect(screen.getByText('일정을 불러오지 못했습니다.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(detail.refetch).toHaveBeenCalled();
+  });
+
+  // React Query 는 다시 받기에 실패해도 받아 둔 data 를 두고 isError 를 켠다. 화면을 갈아엎으면 고치던 칸이 사라진다
+  it('다시 받기만 실패하고 받아 둔 정보가 있으면 화면을 그대로 둔다', () => {
+    nav.search = '?group=11';
+    vi.mocked(useStudyGroupInfo).mockReturnValue({
+      data: info(10, '수요일반', '홍길동', true),
+      isPending: false,
+      isError: true,
+      error: new TypeError('Failed to fetch'),
+    } as unknown as ReturnType<typeof useStudyGroupInfo>);
+    vi.mocked(useStudyMeetings).mockReturnValue({
+      data: info(11, '토요일반', '하람', false),
+      isPending: false,
+      isError: true,
+      error: new TypeError('Failed to fetch'),
+    } as unknown as ReturnType<typeof useStudyMeetings>);
+    setup();
+    expect(screen.getByTestId('probe')).toHaveTextContent('11 · crew · 보기 · 다른 반');
+    expect(screen.queryByText('일정을 불러오지 못했습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('이 스터디의 일정을 볼 수 없습니다.')).not.toBeInTheDocument();
   });
 });

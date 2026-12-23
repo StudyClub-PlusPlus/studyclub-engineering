@@ -26,6 +26,11 @@ import { RegularTime } from '@/features/schedule/RegularTime';
 import { saveStudyRules } from '@/features/schedule/repository';
 import { track } from '@/lib/analytics';
 
+// 규칙은 비어서 시작한다(서버 기본값 없음). 예시는 고치는 사람의 빈 칸에만 보여 실제 규칙처럼 읽히지 않게 한다
+const RULES_PLACEHOLDER = '예: 각 회차 발표자는 두 명입니다. 발표 1시간, Q&A 20분입니다.';
+// 클럽은 발표가 없다. 하루를 언제부터 세는지를 규칙에 적는다 (POL-0012)
+const CLUB_RULES_PLACEHOLDER = '예: 하루는 새벽 4시부터 셉니다.';
+
 export function StudyInfoCard({
   study,
   group,
@@ -54,7 +59,11 @@ export function StudyInfoCard({
   captainName?: string | null;
 }) {
   const club = captainName !== undefined;
+  // 휴대폰에서는 접은 채 시작한다 — 펼친 카드가 표를 첫 화면 밖으로 민다. 서버 렌더와 맞추려고 처음엔 펼쳐 두고, 붙은 뒤에 접는다
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia?.('(max-width: 639px)').matches) setOpen(false);
+  }, []);
   const [rulesExpanded, setRulesExpanded] = useState(false);
   const { watch, setValue, getValues, reset, handleSubmit, formState } = useForm<RulesValues>({
     defaultValues: { rules: initialRules ?? '' },
@@ -151,7 +160,7 @@ export function StudyInfoCard({
               </ButtonLink>
             )}
             {pendingLinks && (
-              <span className='type-label-sm text-fg-muted'>{pendingLinks} 링크는 아직 준비 중이에요</span>
+              <span className='type-label-sm text-fg-muted'>{pendingLinks} 링크는 아직 준비 중입니다</span>
             )}
           </div>
           <IconButton
@@ -175,6 +184,7 @@ export function StudyInfoCard({
           <Textarea
             aria-label='스터디 규칙'
             value={rules}
+            placeholder={club ? CLUB_RULES_PLACEHOLDER : RULES_PLACEHOLDER}
             error={formState.errors.rules?.message}
             maxLength={500}
             showCount
@@ -214,7 +224,7 @@ export function StudyInfoCard({
             )}
             <Button
               size='sm'
-              variant='secondary'
+              variant='tertiary'
               disabled={savingRules}
               onClick={() => {
                 setRulesError(null);
@@ -222,7 +232,7 @@ export function StudyInfoCard({
                 onDirty(false);
               }}
             >
-              취소
+              변경 취소
             </Button>
             <Button
               size='sm'
@@ -236,7 +246,7 @@ export function StudyInfoCard({
                   reset({ rules: values.rules }, { keepValues: true });
                   onDirty(getValues('rules') !== values.rules);
                 } catch {
-                  setRulesError('규칙을 저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+                  setRulesError('규칙을 저장하지 못했습니다. 다시 저장해 주세요.');
                 } finally {
                   setSavingRules(false);
                 }

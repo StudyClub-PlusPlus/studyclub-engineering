@@ -13,6 +13,7 @@ import {
   WEEKDAY_LABELS_KO,
   availabilityOverlap,
   bestSlots,
+  hourRangeText,
   type AvailabilityPerson,
 } from '@studyclub/utils';
 import { ArrowDown, ChevronDown } from 'lucide-react';
@@ -26,9 +27,9 @@ const DAY_HOURS = ALL_HOURS.filter((h) => h >= NIGHT_END_HOUR);
 const COLS = WEEKDAY_KEYS.map((k) => ({ key: k, label: WEEKDAY_LABELS_KO[k] }));
 const BEST_LIMIT = 3;
 
-/** 『월 21시 KST』 · 『일 7~23시 KST』 */
+/** 『월 21시 KST』 · 『일 7~24시 KST』 */
 export function pickLabel(p: { day: number; hour: number; endHour?: number; baseZone: string }): string {
-  const hours = p.endHour !== undefined && p.endHour !== p.hour ? `${p.hour}~${p.endHour}` : String(p.hour);
+  const hours = hourRangeText(p.hour, p.endHour);
   return `${WEEKDAY_LABELS_KO[WEEKDAY_KEYS[p.day]!]} ${hours}시 ${zoneSymbol(p.baseZone)}`;
 }
 
@@ -73,9 +74,13 @@ export function AvailabilityBoard({
   function describe(hour: number, day: number): string {
     const cell = cellAt(hour, day);
     const head = `${WEEKDAY_LABELS_KO[WEEKDAY_KEYS[day]!]} ${hour}시 ${zoneSymbol(baseZone)} · ${cell.ids.length}명`;
-    const parts = Object.entries(cell.byZone)
-      .sort((a, b) => b[1] - a[1])
-      .map(([z, n]) => `${zoneSymbol(z)} ${n}`);
+    // 뉴욕 · 토론토처럼 표기가 같은 시간대는 한 번에 센다 — 「ET 3 · ET 2」로 나뉘어 보이지 않게
+    const bySymbol = new Map<string, number>();
+    for (const [z, n] of Object.entries(cell.byZone)) {
+      const symbol = zoneSymbol(z);
+      bySymbol.set(symbol, (bySymbol.get(symbol) ?? 0) + n);
+    }
+    const parts = [...bySymbol].sort((a, b) => b[1] - a[1]).map(([symbol, n]) => `${symbol} ${n}`);
     return parts.length > 1 ? `${head} (${parts.join(' · ')})` : head;
   }
 

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { calendarEvent, googleEventUrl } from '@core/lib/calendar';
 import {
-  addDaysYmd,
   DOW_LABEL,
   REPEAT_SPAN_LABEL,
   TITLE_MAX,
@@ -21,7 +20,6 @@ import {
   validateEdit,
   zoneLabel,
   zoneTitle,
-  zonedInstant,
   wallLabel,
   wallParts,
   wallInputErrors,
@@ -64,7 +62,7 @@ import { CalendarPlus, Plus, X } from 'lucide-react';
  * - 크루: 본다. 빈 발표자 칸에만 자기 이름을 넣고 뺄 수 있다(선착순) — 바로 저장된다.
  *
  * 킥오프는 0회차로 맨 위에 둔다. 지우지 않고, 발표자가 없고, 출석률에 넣지 않는다.
- * 킥오프 일자는 캡틴이 백오피스에서 「킥오프 정하기」로 정한다(`source.setKickoff`). 표에서는 고치지 않는다.
+ * 킥오프 일시는 스터디 정보(등록 · 수정)의 킥오프 칸에서만 정한다. 일정 표에서는 고치지 않는다.
  * 시작한 회차(흐린 줄)는 고치거나 지우지 않는다 — 출석이 찍혀 있다.
  *
  * 백오피스는 같은 표를 반마다 쓴다 — `source` 로 고른 반의 회차를 넘긴다. 없으면 사용자 사이트의 내 분반.
@@ -97,7 +95,6 @@ export function ScheduleManager({
 }) {
   const src = source ?? studySource(study, group.timeZone);
   const [adding, setAdding] = useState(canEdit && startAdding);
-  const [settingKickoff, setSettingKickoff] = useState(false);
   // 일괄 삭제 — 고른 예정 정규 회차. 확인 모달은 한 회차 삭제와 같은 창을 쓴다
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [bulkConfirm, setBulkConfirm] = useState(false);
@@ -122,9 +119,6 @@ export function ScheduleManager({
   const now = Date.now();
   const meetings = src.meetings();
   const regular = meetings.filter((m) => !isKickoff(m));
-  const kickoffRow = meetings.find(isKickoff);
-  // 킥오프는 캡틴만 정한다. 백오피스가 넘긴 반에만 있다
-  const canSetKickoff = canEdit && Boolean(src.setKickoff);
   const people = src.people;
   // 발표 신청은 그 반 명부에 있을 때만 — 반 칩으로 다른 반을 보면 칸이 닫힌다
   const onRoster = people.some((p) => p.id === ME_ID);
@@ -141,11 +135,15 @@ export function ScheduleManager({
     presenter2: m.presenter2 ?? '',
   });
   const valueOf = (m: ProtoMeeting) => drafts[m.id] ?? saved(m);
+  /** 적은 제목만 — 킥오프의 기본 제목 「킥오프」는 회차 칸이 이미 말한다 */
+  const writtenTitle = (m: ProtoMeeting) => (isKickoff(m) && m.title === '킥오프' ? '' : (m.title ?? ''));
+  // 보기만 하는 표에 적은 제목이 하나도 없으면 제목 열을 뺀다
+  const showTitle = canEdit || meetings.some((m) => writtenTitle(m));
   const changedIds = meetings
     .filter((m) => incompleteWalls[m.id] || (drafts[m.id] && !sameRow(drafts[m.id], saved(m))))
     .map((m) => m.id);
   const dirty = changedIds.length > 0;
-  useTimeZoneChangeLock(dirty || adding || settingKickoff);
+  useTimeZoneChangeLock(dirty || adding);
 
   // 고친 줄을 반영한 회차들로 같은 날 겹침을 본다 — 두 줄을 같은 날로 옮기는 것도 막아야 한다.
   const projected = meetings.map((m) => (drafts[m.id] ? { ...m, date: drafts[m.id].date } : m));
@@ -314,12 +312,13 @@ export function ScheduleManager({
               variant='secondary'
               size='sm'
               leadingIcon={<CalendarPlus size={15} />}
+              title={calendarLocale === 'en' ? undefined : `다음 회차: ${meetingLabel(nextMeeting)}`}
               href={googleEventUrl(
                 calendarEvent(study, nextMeeting, src.startOf(nextMeeting), calendarLocale),
                 study.discord_url,
               )}
             >
-              {calendarLocale === 'en' ? 'Add next session to Google Calendar' : '다음 회차 Google 캘린더에 추가'}
+              {calendarLocale === 'en' ? 'Add to Google Calendar' : '구글 캘린더에 추가'}
             </ButtonLink>
           )}
           {canEdit && !consoleTimeZone ? (
@@ -343,17 +342,11 @@ export function ScheduleManager({
               내 시간대: {scheduleZoneTitle(zone)}
             </p>
           ) : null}
-          {canSetKickoff && (
-            <span data-anno='schedule:10-1'>
-              <Button size='sm' variant='secondary' onClick={() => setSettingKickoff(true)}>
-                {kickoffRow ? '킥오프 수정' : '킥오프 정하기'}
-              </Button>
-            </span>
-          )}
-          {canEdit && (
-            // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 — 신청자 탭 「반 추가」와 같은 자리
+          {canEdit && meetings.length > 0 && (
+            // 고른 것과 상관없는 일이라 작업 바가 아니라 제목 줄에 둔다 — 신청자 탭 「반 추가」와 같은 자리.
+            // 강조는 작업 바 「저장」 하나 — 회차 추가는 보조 버튼이다. 회차가 없으면 빈 카드 안에 하나만 둔다
             <span data-anno='schedule:2'>
-              <Button size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+              <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
                 회차 추가
               </Button>
             </span>
@@ -363,7 +356,7 @@ export function ScheduleManager({
 
       {canEdit && Object.keys(incompleteWalls).length > 0 && (
         <p id='schedule-zone-help' className='type-label-sm text-fg-secondary'>
-          날짜와 시각을 올바르게 입력한 뒤 시간대를 바꿀 수 있어요.
+          날짜와 시각을 올바르게 입력한 뒤 시간대를 바꿀 수 있습니다.
         </p>
       )}
 
@@ -392,23 +385,17 @@ export function ScheduleManager({
         />
       )}
 
-      {settingKickoff && (
-        <KickoffForm
-          source={src}
-          group={group}
-          onCancel={() => setSettingKickoff(false)}
-          onSaved={(label) => {
-            setSettingKickoff(false);
-            setAnnounce(`킥오프를 정했습니다. ${label}`);
-            refresh();
-          }}
-        />
-      )}
-
       {meetings.length === 0 ? (
-        <p className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
-          {canEdit ? '아직 회차가 없습니다. 아래 「회차 추가」로 만드세요.' : '아직 회차가 없습니다.'}
-        </p>
+        <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
+          <p>아직 회차가 없습니다.</p>
+          {canEdit && (
+            <span data-anno='schedule:2'>
+              <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+                회차 추가
+              </Button>
+            </span>
+          )}
+        </div>
       ) : (
         // overflow-clip — 카드 모서리는 자르되 스크롤 상자는 만들지 않는다. 그래야 작업 바가 화면 위에 붙는다
         <div data-anno='schedule:3' className='card overflow-clip'>
@@ -425,7 +412,14 @@ export function ScheduleManager({
                     size='sm'
                     variant='danger'
                     disabled={picked.length === 0}
-                    title={picked.length === 0 ? '지울 회차를 왼쪽 체크박스로 고르세요' : undefined}
+                    title={
+                      picked.length === 0
+                        ? // 콘솔은 「~하세요」, 사용자 사이트는 「~해 주세요」 (POL-0011)
+                          consoleTimeZone
+                          ? '지울 회차를 왼쪽 체크박스로 고르세요'
+                          : '지울 회차를 왼쪽 체크박스로 골라 주세요'
+                        : undefined
+                    }
                     onClick={() => setBulkConfirm(true)}
                   >
                     삭제
@@ -456,7 +450,7 @@ export function ScheduleManager({
             <table
               className={cx(
                 'w-full border-separate border-spacing-0 type-body-sm',
-                compact ? 'min-w-[56rem]' : 'min-w-[66rem]',
+                !showTitle ? 'min-w-[40rem]' : compact ? 'min-w-[56rem]' : 'min-w-[66rem]',
               )}
             >
               <thead>
@@ -476,7 +470,9 @@ export function ScheduleManager({
                   <th className='w-24 px-4 py-3 text-center'>회차</th>
                   <th className='w-36 px-2 py-3'>일자</th>
                   <th className={cx('px-2 py-3', canEdit ? 'w-32' : 'w-28')}>시각 ({zoneLabel(zone)})</th>
-                  <th className={cx('px-2 py-3', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
+                  {showTitle && (
+                    <th className={cx('px-2 py-3 text-center', compact ? 'w-60' : 'min-w-[16rem]')}>제목</th>
+                  )}
                   <th data-anno='schedule:9' className={cx('px-2 py-3 text-center', compact ? 'w-32' : 'w-36')}>
                     발표자1
                   </th>
@@ -492,7 +488,7 @@ export function ScheduleManager({
                   const v = valueOf(m);
                   const errors = errorsOf(m);
                   const changed = changedIds.includes(m.id);
-                  // 킥오프는 표에서 고치지 않는다. 캡틴이 「킥오프 정하기」로만 (사용자 사이트에서는 아무도)
+                  // 킥오프는 표에서 고치지 않는다. 캡틴이 백오피스 정보 탭의 킥오프 칸으로만 (사용자 사이트에서는 아무도)
                   const editable = canEdit && !past && !kickoff;
                   const wall = incompleteWalls[m.id] ?? shownWall(v);
                   const rowInstant = new Date(v.scheduledAt);
@@ -523,7 +519,7 @@ export function ScheduleManager({
                     const id = m[slot];
                     const other = slot === 'presenter1' ? m.presenter2 : m.presenter1;
                     const which = slot === 'presenter1' ? '발표자1' : '발표자2';
-                    // 크루의 선착순 신청 — 빈 칸은 포인트 색 실선 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
+                    // 크루의 선착순 신청 — 빈 칸은 보조 버튼 모양의 칩 「신청」, 내 이름은 강조 칩 + × 로 취소.
                     if (allowPresenterSignup && !canEdit && !past && onRoster && !id && other !== ME_ID) {
                       return (
                         <Button
@@ -533,7 +529,8 @@ export function ScheduleManager({
                           data-anno='schedule:9-1'
                           aria-label={`${meetingLabel(m)} ${which} 신청`}
                           onClick={() => sign(m, slot, true)}
-                          className='w-full rounded-pill'
+                          // 칸 너비를 따르되 제목 열이 없어 칸이 넓어져도 길게 늘어나지 않게 한다
+                          className='w-full max-w-32 rounded-pill'
                         >
                           신청
                         </Button>
@@ -542,7 +539,7 @@ export function ScheduleManager({
                     if (allowPresenterSignup && !canEdit && !past && id === ME_ID) {
                       return (
                         // 「신청」 칩과 같은 너비(칸 너비) — 신청 전후로 칸 모양이 바뀌지 않는다. 이름은 가운데, ×는 오른쪽 끝
-                        <span className='inline-flex h-8 w-full min-w-16 items-center gap-1 rounded-pill bg-brand-subtle pl-6 pr-0.5 type-label-sm text-brand'>
+                        <span className='inline-flex h-8 w-full min-w-16 max-w-32 items-center gap-1 rounded-pill bg-brand-subtle pl-6 pr-0.5 type-label-sm text-brand'>
                           <span className='min-w-0 flex-1 truncate text-center'>{nameOf(id)}</span>
                           <button
                             // ui-native: 내 이름 칩 안의 빼기 표시 — 칩의 일부
@@ -567,7 +564,13 @@ export function ScheduleManager({
                   const row = (
                     <tr
                       key={m.id}
-                      title={canEdit && kickoff && !canSetKickoff ? '킥오프 일정은 캡틴이 정합니다.' : undefined}
+                      title={
+                        canEdit && kickoff
+                          ? consoleTimeZone
+                            ? '킥오프 일시는 정보 탭에서 바꾸세요.'
+                            : '킥오프 일정은 캡틴이 정합니다.'
+                          : undefined
+                      }
                       className={cx(
                         // 시작한 회차는 흐린 글자 — 상태 열 없이도 고칠 수 없는 줄임을 알린다.
                         past && 'text-fg-muted',
@@ -592,7 +595,7 @@ export function ScheduleManager({
                         data-anno={kickoff ? 'schedule:10' : undefined}
                         className='tnum border-t border-border px-4 py-2.5 text-center align-middle font-semibold'
                       >
-                        {m.no}
+                        {kickoff ? '킥오프' : m.no}
                         {past && <span className='sr-only'> (지난 회차 · 고칠 수 없음)</span>}
                       </td>
                       <td className={cn(cell, 'tnum')}>
@@ -649,23 +652,25 @@ export function ScheduleManager({
                           </span>
                         )}
                       </td>
-                      <td className={cell}>
-                        {editable ? (
-                          <TitleInput
-                            label={`${meetingLabel(m)} 제목`}
-                            value={v.title}
-                            error={errors.title}
-                            onChange={(title) => change(m, { title })}
-                          />
-                        ) : // 제목이 없으면 「—」를 칸 가운데에 — 빈 칸 표시는 표 어디서나 가운데다
-                        m.title ? (
-                          <span className='inline-block whitespace-pre-wrap break-words py-1.5 align-middle text-center'>
-                            {m.title}
-                          </span>
-                        ) : (
-                          <span className='block py-1.5 text-center text-fg-muted'>-</span>
-                        )}
-                      </td>
+                      {showTitle && (
+                        <td className={cn(cell, 'text-center')}>
+                          {editable ? (
+                            <TitleInput
+                              label={`${meetingLabel(m)} 제목`}
+                              value={v.title}
+                              error={errors.title}
+                              onChange={(title) => change(m, { title })}
+                            />
+                          ) : // 제목 열은 머리 · 글자 · 「-」 모두 가운데 — 회차 · 발표자 열과 같다
+                          writtenTitle(m) ? (
+                            <span className='inline-block whitespace-pre-wrap break-words py-1.5 align-middle text-center'>
+                              {writtenTitle(m)}
+                            </span>
+                          ) : (
+                            <span className='block py-1.5 text-center text-fg-muted'>-</span>
+                          )}
+                        </td>
+                      )}
                       <td className={cn(cell, 'text-center')}>{presenterCell('presenter1')}</td>
                       <td className={cn(cell, 'text-center')}>
                         {presenterCell('presenter2')}
@@ -699,8 +704,8 @@ export function ScheduleManager({
       >
         <p data-anno='schedule:3-5' className='type-body-sm text-fg-secondary'>
           {toDelete.length === 1
-            ? `${meetingLabel(toDelete[0]!)}(${dayLabel(toDelete[0]!.date)})를 지울까요?`
-            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 지울까요?`}{' '}
+            ? `${meetingLabel(toDelete[0]!)}(${dayLabel(toDelete[0]!.date)})를 삭제할까요?`
+            : `회차 ${toDelete.length}개(${toDelete.map((m) => meetingLabel(m)).join(', ')})를 삭제할까요?`}{' '}
           뒤 회차 번호는 당겨집니다. 되돌릴 수 없습니다.
         </p>
       </Modal>
@@ -833,81 +838,6 @@ function PresenterSelect({
 
 /* ── 회차 추가 (반복 포함) ──────────────────────────────────────────────────── */
 
-/**
- * 캡틴이 반의 킥오프(0회차)를 정하거나 옮긴다. 1회차보다 앞이어야 한다. 지난 날도 받는다: 운영 중인 반의 킥오프를 나중에 적는다.
- * 처음 값은 지금 킥오프, 없으면 1회차 한 주 전 · 반의 스터디 시각.
- */
-function KickoffForm({
-  source,
-  group,
-  onCancel,
-  onSaved,
-}: {
-  source: ScheduleSource;
-  group: NavigatorGroup;
-  onCancel: () => void;
-  onSaved: (label: string) => void;
-}) {
-  const meetings = source.meetings();
-  const current = meetings.find(isKickoff);
-  const firstRegular = meetings.find((m) => !isKickoff(m));
-  const [date, setDate] = useState(
-    () => current?.date || (firstRegular ? addDaysYmd(firstRegular.date, -7) : new Date().toISOString().slice(0, 10)),
-  );
-  const [time, setTime] = useState(() => current?.time ?? group.startAt);
-  const [touched, setTouched] = useState(false);
-
-  const errors: { date?: string; time?: string } = {
-    date: !date
-      ? '일자를 정해 주세요.'
-      : firstRegular && date >= firstRegular.date
-        ? `킥오프는 1회차(${dayLabel(firstRegular.date)})보다 앞이어야 합니다.`
-        : undefined,
-    time: !time ? '시각을 정해 주세요.' : undefined,
-  };
-  const shown: typeof errors = touched ? errors : {};
-
-  function submit() {
-    setTouched(true);
-    if (errors.date || errors.time) return;
-    source.setKickoff?.(date, time);
-    onSaved(wallLabel(zonedInstant(date, time, group.timeZone), group.timeZone));
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onCancel}
-      title={current ? '킥오프 수정' : '킥오프 정하기'}
-      description={`${group.name} · ${zoneTitle(group.timeZone)} 기준`}
-      footer={
-        <>
-          <Button variant='secondary' onClick={onCancel}>
-            취소
-          </Button>
-          <Button onClick={submit}>저장</Button>
-        </>
-      }
-    >
-      <div data-anno='schedule:10-1' className='flex flex-col gap-4 py-2'>
-        <p className='type-body-sm text-fg-secondary'>
-          규칙·일정·발표자를 정하는 첫 모임입니다. 네비게이터는 이 날을 고칠 수 없습니다.
-        </p>
-        <div className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker label='일자' required value={date} error={shown.date} onChange={(value) => setDate(value)} />
-          <TimePicker
-            label={`시작 시각 (${zoneLabel(group.timeZone)})`}
-            required
-            value={time}
-            error={shown.time}
-            onChange={(value) => setTime(value)}
-          />
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 function AddForm({
   source,
   group,
@@ -931,8 +861,7 @@ function AddForm({
 
   function groupPreview(plan: NonNullable<ReturnType<typeof planDraft>['plan']>) {
     const dates = plan.scheduledAts.map((at) => wallParts(new Date(at), group.timeZone).date);
-    const preview = previewOf({ ...plan, dates }, existing);
-    return { ...preview, extendsTo: preview.extendsTo ? plan.dates.at(-1) : undefined };
+    return previewOf({ ...plan, dates }, existing);
   }
 
   function change(patch: Partial<MeetingDraft>) {
@@ -1044,7 +973,7 @@ function AddForm({
           <Select
             key={date}
             label={`${date} 시각 구분`}
-            helper='이날은 같은 시각이 두 번 있어요. 시계 전환 전후 중 하나를 선택해 주세요.'
+            helper='이날은 같은 시각이 두 번 있습니다. 시계 전환 전후 중 하나를 선택해 주세요.'
             value={choices.some((c) => c.scheduledAt === draft.occurrences?.[date]) ? draft.occurrences![date] : ''}
             onChange={(e) => change({ occurrences: { ...draft.occurrences, [date]: e.target.value } })}
           >
@@ -1176,7 +1105,6 @@ function AddForm({
                     기존 회차 <b className='tnum'>{preview.shifted}</b>개의 번호가 뒤로 밀립니다.
                   </li>
                 )}
-                {preview.extendsTo && <li>마지막 회차 뒤라 스터디 기간이 {preview.extendsTo}까지 늘어납니다.</li>}
               </ul>
             </>
           ) : touched && errors.form ? (

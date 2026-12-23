@@ -3,9 +3,28 @@
     {
       "story": "study-create",
       "name": "register-top",
-      "title": "등록 창: 스터디 종류, 종료 스터디 재활용",
+      "title": "등록 창: 스터디 종류, 복제할 스터디",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop"
+    },
+    {
+      "story": "study-create",
+      "name": "register-invalid",
+      "title": "모집 마감일만 비우고 「등록」 — 화면 밖의 오류 칸으로 옮기고 포커스",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "알고리즘"
+      ],
+      "fill": {
+        "제목*": "알고리즘 함께 풀기",
+        "한 줄 소개*": "매주 두 문제를 풀고 풀이를 나눕니다.",
+        "킥오프 일자*": "2027-01-05",
+        "킥오프 시각*": "20:00"
+      },
+      "clickAfter": [
+        "등록"
+      ]
     },
     {
       "story": "study-create",

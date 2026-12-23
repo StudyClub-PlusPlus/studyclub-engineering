@@ -241,6 +241,25 @@ IDs, so `DISCORD_CONFIG_CAPTAIN_ROLE_ID` and `DISCORD_CONFIG_NAVIGATOR_ROLE_ID` 
 (`409` otherwise). The fixed `navigator` path is
 registered before this one, or it would be taken for a role ID.
 
+Set a member's server nickname to the website's value (contract:
+`docs/discord-development-guide/api/set-member-nickname.md`):
+
+```bash
+curl -X PUT http://localhost:4800/api/v1/members/427394882193883136/nickname \
+  -H 'Content-Type: application/json' \
+  -H "X-API-Key: $DISCORD_API_KEY" \
+  -H 'X-Discord-User-ID: 327394882193883136' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"nickname": "홍길동/SWE/서울/백엔드"}'
+```
+
+Answers `204`. The website owns the nickname: the bot only writes it, and a
+rename made in Discord is left alone, never copied back. The nickname is
+trimmed and must be 1-32 characters (`400` otherwise, before Discord is
+called). The bot needs `Manage Nicknames` and a role **above** the member's
+highest role, and it can never rename the server owner -- both come back as
+`409 MISSING_PERMISSION`.
+
 ## Bot commands
 
 Every command is read from **one channel only**, the one in

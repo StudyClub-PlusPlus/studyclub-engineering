@@ -98,10 +98,17 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
     public List<IdAndTitle> getIdAndTitles(
             BackofficeStudyListFilter filter, Instant asOf, int offset, int limit) {
         Sql sql = assemble(filter, asOf, false);
-        Query query =
-                em.createNativeQuery(
-                        "SELECT s.ID, s.TITLE" + sql.fromWhere() + " ORDER BY s.ID DESC");
+        // 제목이 검색어와 똑같은 스터디는 오래돼도 첫 페이지에 온다 — 더 좁힐 검색어가 없는 짧은 제목을 찾을 수 있게
+        String order =
+                filter.keyword() == null
+                        ? " ORDER BY s.ID DESC"
+                        : " ORDER BY CASE WHEN LOWER(TRIM(s.TITLE)) = :exactTitle THEN 0 ELSE 1 END,"
+                                + " s.ID DESC";
+        Query query = em.createNativeQuery("SELECT s.ID, s.TITLE" + sql.fromWhere() + order);
         sql.params().forEach(query::setParameter);
+        if (filter.keyword() != null) {
+            query.setParameter("exactTitle", filter.keyword().strip().toLowerCase(Locale.ROOT));
+        }
         List<Object[]> rows = query.setFirstResult(offset).setMaxResults(limit).getResultList();
         return rows.stream()
                 .map(row -> new IdAndTitle(((Number) row[0]).longValue(), (String) row[1]))
