@@ -43,6 +43,16 @@ describe('가입 초안 복원 — 동의 문안 버전', () => {
     expect(draft.nickname).toBe('crew_7');
   });
 
+  it('이용약관 1.1 전에 개인정보 2.0 만 반영한 초안도 필수 동의 체크를 푼다 (리뷰 13)', () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ ...base, consentVersion: '2026-12-privacy-2.0' }));
+
+    const draft = initialDraft(7, null);
+
+    expect(draft.termsOfServiceAgreed).toBe(false);
+    expect(draft.privacyPolicyAgreed).toBe(false);
+    expect(draft.realName).toBe('홍길동');
+  });
+
   it('현재 버전으로 저장한 초안은 동의 체크를 그대로 복원한다', () => {
     saveDraft(7, base);
 

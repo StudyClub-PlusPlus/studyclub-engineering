@@ -215,7 +215,7 @@ export function ProfileCard({
       setOpening(true);
       try {
         latest = await fetchLatestAccount();
-        current = toSessionUser(latest, user);
+        current = toSessionUser(latest);
         setUser(current);
         onUserChange(current);
       } catch (err) {
@@ -308,7 +308,7 @@ export function ProfileCard({
       if (values.timeZone !== user.timeZone) changedFields.push('timeZone');
       track({ name: 'My Profile Updated', props: { changed_fields: changedFields, new_region: values.timeZone } });
       getQueryClient().setQueryData(profileKeys.account(user.id), result);
-      applySaved(toSessionUser(result, user));
+      applySaved(toSessionUser(result));
     } catch (err) {
       handleSaveError(err);
     }
@@ -334,7 +334,7 @@ export function ProfileCard({
   }
 
   function applyPhoto(account: Account) {
-    const next = toSessionUser(account, user);
+    const next = toSessionUser(account);
     getQueryClient().setQueryData(profileKeys.account(user.id), account);
     setUser(next);
     onUserChange(next);

@@ -29,8 +29,6 @@ export type SessionUser = {
   role: string;
   timeZone?: string | null;
   onboardingCompletedAt?: string | null;
-  /** 신청 폼 디스코드 서버 별명 사전 입력용. 미입력이면 null (share D6). */
-  discordNickname?: string | null;
   /** 프로필(이름·직군·거주 지역) 완성 여부. 화면 분기는 `onboardingCompletedAt` 을 먼저 본 뒤 이 값을 본다 */
   profileCompleted?: boolean | null;
 };

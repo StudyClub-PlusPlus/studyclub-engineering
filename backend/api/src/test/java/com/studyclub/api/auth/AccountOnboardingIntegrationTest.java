@@ -194,6 +194,15 @@ class AccountOnboardingIntegrationTest {
                         c ->
                                 assertThat(c.getConsentVersion())
                                         .isEqualTo(c.getConsentType().currentVersion()));
+        // 게시한 약관 버전을 코드가 아니라 값으로 못 박는다 — 문안을 개정하고 버전을 안 올리거나 반대로 올리는 실수를 잡는다
+        assertThat(savedConsents)
+                .filteredOn(c -> c.getConsentType() == ConsentType.TERMS_OF_SERVICE)
+                .singleElement()
+                .satisfies(c -> assertThat(c.getConsentVersion()).isEqualTo("1.1"));
+        assertThat(savedConsents)
+                .filteredOn(c -> c.getConsentType() == ConsentType.PRIVACY_POLICY)
+                .singleElement()
+                .satisfies(c -> assertThat(c.getConsentVersion()).isEqualTo("2.0"));
 
         assertThat(
                         eventRecorder.received().stream()

@@ -24,7 +24,7 @@ export type OnboardingDraft = z.infer<typeof onboardingDraftSchema>;
  * 가입 화면의 이용약관·개인정보 처리방침 문안이 바뀔 때 올린다(`legal/content.ts` 개정과 함께).
  * 서버는 동의 시각과 현재 버전을 기록하므로, 옛 문안에 한 체크가 새 문안 동의로 남지 않게 초안에 함께 적는다.
  */
-export const ONBOARDING_CONSENT_VERSION = '2026-12-privacy-2.0';
+export const ONBOARDING_CONSENT_VERSION = '2026-12-terms-1.1-privacy-2.0';
 
 const DRAFT_PREFIX = 'sc_onboarding_draft_';
 

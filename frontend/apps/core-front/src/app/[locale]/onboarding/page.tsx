@@ -344,7 +344,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
         timeZone: draft.timeZone,
         gaClientId: readGaClientId(),
       });
-      setUser(toSessionUser(account, getUser()));
+      setUser(toSessionUser(account));
       setSuggestedNickname(null);
       clearDraft(accountId);
       // 온보딩 최초 완료 = 가입 확정 (서버 user.registered 와 같은 지점)

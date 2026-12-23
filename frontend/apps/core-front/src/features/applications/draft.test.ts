@@ -35,4 +35,12 @@ describe('스터디 신청서 초안', () => {
     expect(takeApplyDraft(2, 11)).toBeNull();
     expect(window.sessionStorage.getItem('sc_profile_completion_draft_1')).toBe('keep');
   });
+
+  it('디스코드 별명은 초안에 저장하지 않는다 — 이름·직군·도시가 들어 있다 (리뷰 5)', () => {
+    saveApplyDraft(1, 10, draft);
+
+    const stored = window.sessionStorage.getItem('sc_apply_draft_1_10') ?? '';
+    expect(stored).not.toContain('크루');
+    expect(takeApplyDraft(1, 10)?.discordNickname).toBe('');
+  });
 });

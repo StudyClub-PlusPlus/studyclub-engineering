@@ -37,7 +37,7 @@
 - **`DISCORD_NICKNAME`(VARCHAR 100)** 을 두 경로가 덮어쓴다.
   - 디스코드 연동(`AccountDiscordLinkService`): 디스코드 서버에서 보이는 이름으로 덮어쓴다.
   - 스터디 신청 제출(`StudyApplicationService`): 신청서 별명 칸에 적은 값으로 덮어쓴다.
-- **동의 종류**: `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 버전은 모두 `1.0` 이다.
+- **동의 종류**: 개편 전 `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 버전은 모두 `1.0` 이었다. 이번 개편이 올리는 버전은 「동의」에 있다.
 - **온보딩 가드**: `@RequireOnboarding` 가드(`OnboardingGuardInterceptor`)는 `ONBOARDING_COMPLETED_AT` 만 본다.
   - 스터디 신청 제출 · 일정(회차) 쓰기 · 반 공지 · 반 규칙 API 에는 가드가 없다. 인증만 본다.
 - **행사 신청 판정**: `ApplyBlockedReason` 이 `ONBOARDING_REQUIRED` 를 상세 화면 판정과 신청 거절에 같이 쓴다.
@@ -186,6 +186,7 @@ DISCORD_NICKNAME = realName + "/" + jobTitle + "/" + nicknameCity(countryCode, c
 - 연결 해제 · 회원 탈퇴 때 동의 행을 지우지 않는다. 탈퇴는 계정과 함께 지워진다(user-leave).
   - 해제 뒤 다시 연결하면 위 규칙대로 다시 받는다.
 - **버전 확정**(2026-12-19 리뷰): 수집 정보와 공개 범위가 크게 바뀌므로 `PRIVACY_POLICY` 는 `2.0` 으로 올린다. 새로 생기는 `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` 는 `1.0` 으로 시작한다.
+- **이용약관 버전**(PR #657 리뷰): 이용약관 제6조(회원정보의 변경)가 이름 · 직군 변경을 담도록 바뀌었으므로 `TERMS_OF_SERVICE` 도 `1.0` → `1.1` 로 올린다. 개인정보와 같이 **신규 가입자만** `1.1` 을 받는다. 기존 회원은 이용약관을 다시 받지 않는다(보충 입력은 `PRIVACY_ADDITIONAL` 만 받는다). 가입 화면의 초안 동의 버전(`ONBOARDING_CONSENT_VERSION`)에도 이용약관 `1.1` 을 함께 적어, 옛 문안에 해 둔 체크가 새 문안 동의로 남지 않게 한다.
   - **문안**: 개인정보 처리방침 개정안과 새 동의서 2종의 상세 문안은 #621 Playground 에 있다(`playground/src/proto/core/lib/legal.ts` · `components/ProfileConsent.tsx`). 구현은 이 문안을 옮긴다.
   - 배포 전 문안 최종 검토와 개정 공지 · 적용일 확인은 기획(#621 작성자)이 맡는다(아래 「구현 순서 제안」).
 
@@ -575,6 +576,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 9. **옛 세션** — 이 기능이 나가기 전부터 로그인한 세션에는 `profileCompleted` 가 없다. 회원 화면(`MemberAccessGuard`)은 완성 여부를 모르는 세션이 보충 전에 막히는 화면을 열 때 화면을 그리기 전에 `GET /api/me` 로 한 번 확인해 세션을 채운다. 보충 전에도 열려 있는 화면(기존 일정 · 내 행사 · 문의 목록 · 탈퇴)은 묻지 않고 연다. 확인이 401 이면 로그인으로, 그 밖의 실패는 화면을 막지 않고 서버의 403 에 맡긴다(같은 화면에서 되풀이해 묻지 않는다).
 
 10. **내 문의 「문의하기」** — 목록은 보충 전에도 열리지만 새 문의는 막혀 있다. 버튼을 누르는 시점에 보충 여부를 확인해, 필요하면 작성 창을 열지 않고 보충 입력으로 보낸다(`next` = `/my/feedbacks?write=1`). 보충을 마치면 같은 주소로 돌아와 작성 창이 바로 열린다. 푸터의 `?write=1` 경로와 같다.
+11. **디스코드 별명은 브라우저에 두지 않는다** — 서버 별명(`discordNickname`)은 이름 · 직군 · 도시를 합친 값이라, 이름 · 직군 · 지역을 세션에 두지 않는 규칙과 같이 세션(`sc_user`) · 신청서 초안(`sc_apply_draft_*`)에 저장하지 않는다. 신청 폼은 열 때마다 `GET /api/me` 의 서버 값으로 별명 칸을 채운다. 읽지 못하면 칸은 비어 있고 새로고침으로 다시 읽는다. 옛 버전이 저장해 둔 세션의 별명은 읽을 때 걸러진다.
 
 ## 테스트
 
@@ -661,6 +663,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
 | 2026-12-18 | 디스코드 서버 반영 방식은 디스코드 스쿼드가 정한다. 이번 작업은 DB 저장까지 | 리뷰 |
 | 2026-12-18 | 별명 지역은 화면 언어와 상관없이 한국어 도시명(SF · LA · DC · 코테 예외 유지) | 별명 표기 통일 · 32자 제한 (#621, 리뷰) |
 | 2026-12-19 | 동의 버전 확정: `PRIVACY_POLICY` 2.0, `PRIVACY_ADDITIONAL` · `THIRD_PARTY_TRANSFER` 1.0. 문안은 #621 Playground 를 옮기고, 배포 전 최종 검토 · 공지는 기획이 맡는다 | 2차 리뷰 |
+| 2026-12-24 | 이용약관 제6조 개정에 따라 `TERMS_OF_SERVICE` 1.0 → 1.1. 신규 가입자만 받고 기존 회원 재동의는 없다 | PR #657 리뷰 |
 | 2026-12-19 | 디스코드 · 보충 입력 동의는 같은 버전에 다시 동의하면 `AGREED_AT` 을 갱신한다(마케팅 동의와 다름) | 연결 · 보충 때마다 새로 받은 동의다 (2차 리뷰) |
 | 2026-12-19 | 행사 신청 `POST` 는 가드에서 프로필을 보지 않고 `ApplyBlockedReason` 에서만 판정 | 가드가 먼저 막으면 판정 순서(맨 뒤)가 깨진다 (2차 리뷰) |
 | 2026-12-19 | 프로필 사진 `PUT` · `DELETE` 응답도 `AccountSelfView` | 프론트가 응답으로 세션 user 를 덮는다 (2차 리뷰) |

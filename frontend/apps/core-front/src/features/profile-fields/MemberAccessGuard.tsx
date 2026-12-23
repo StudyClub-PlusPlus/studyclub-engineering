@@ -37,7 +37,7 @@ export function MemberAccessGuard({ children }: { children: ReactNode }) {
         fetchAccount()
           .then((account) => {
             if (cancelled) return;
-            if (getUser()?.id === account.id) setUser(toSessionUser(account, getUser()));
+            if (getUser()?.id === account.id) setUser(toSessionUser(account));
             else check();
           })
           .catch((error: unknown) => {

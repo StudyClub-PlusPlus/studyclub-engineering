@@ -49,7 +49,7 @@ export function ProfileBackfill({ locale, next }: { locale: Locale; next: string
           router.replace(`/${locale}/onboarding?next=${encodeURIComponent(next)}`);
         } else if (value.profileCompleted) {
           const user = getUser();
-          if (user) setUser(toSessionUser(value, user));
+          if (user) setUser(toSessionUser(value));
           router.replace(next);
         } else setAccount(value);
       })
@@ -180,7 +180,7 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
         additionalPrivacyAgreed: true,
         ...(linked ? { thirdPartyTransferAgreed: true } : {}),
       });
-      setUser(toSessionUser(saved, getUser()));
+      setUser(toSessionUser(saved));
       clearProfileDraft(account.id);
       // setUser 가 분석 전송을 잠시 멈춘다 — 바로 track 하면 사라진다. 같은 회원이고 허용 확인이 끝난 뒤 한 번 보낸다
       afterAnalyticsReady(
