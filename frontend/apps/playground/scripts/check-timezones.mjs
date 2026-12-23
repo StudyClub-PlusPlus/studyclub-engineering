@@ -19,7 +19,6 @@ try {
     format: 'cjs',
     jsx: 'automatic',
     platform: 'node',
-    jsx: 'automatic',
     logLevel: 'silent',
   });
   execFileSync(process.execPath, [output], { stdio: 'inherit' });
