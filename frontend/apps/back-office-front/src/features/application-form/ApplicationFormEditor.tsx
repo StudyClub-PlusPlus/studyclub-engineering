@@ -187,16 +187,18 @@ export function ApplicationFormEditor({
         <section className={formCardClass()}>
           <QuestionFillView q={DISCORD_QUESTION} disabled />
         </section>
-        <section className={formCardClass()}>
-          <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
-          <div className='mt-3 flex justify-end border-t border-border pt-3'>
-            <Switch
-              label='요일 묻기'
-              checked={values.askAvailableDays !== false}
-              onCheckedChange={(next) => setValue('askAvailableDays', next, { shouldDirty: true })}
-            />
-          </div>
-        </section>
+        {!club && (
+          <section className={formCardClass()}>
+            <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+            <div className='mt-3 flex justify-end border-t border-border pt-3'>
+              <Switch
+                label='요일 묻기'
+                checked={values.askAvailableDays !== false}
+                onCheckedChange={(next) => setValue('askAvailableDays', next, { shouldDirty: true })}
+              />
+            </div>
+          </section>
+        )}
         {!club && schedule?.trim() && (
           <section className={formCardClass()} aria-label='진행 일정 참여 확인'>
             <Checkbox label={`${schedule} 참여 가능합니다`} disabled />

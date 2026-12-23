@@ -179,8 +179,6 @@ it('질문 추가는 질문 목록 아래에 있어 새 질문이 버튼 바로 
   const add = screen.getByRole('button', { name: '질문 추가' });
   const last = screen.getByRole('region', { name: '질문 1' });
   expect(last.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // 클럽 기수도 참여 가능한 요일을 묻는다
-  expect(screen.getByText('참여 가능한 요일')).toBeInTheDocument();
 
   await userEvent.click(add);
   const added = screen.getByRole('region', { name: '질문 2' });
@@ -297,4 +295,10 @@ it('예시 지원자 이름과 이메일을 보여 주지 않는다', () => {
   renderEditor();
   expect(screen.queryByText('홍길동')).toBeNull();
   expect(screen.queryByText(/applicant@example\.com/)).toBeNull();
+});
+
+it('클럽 기수는 참여 가능한 요일 문항과 「요일 묻기」를 두지 않는다 (POL-0012)', () => {
+  renderEditor({ club: true });
+  expect(screen.queryByText('참여 가능한 요일')).toBeNull();
+  expect(screen.queryByRole('switch', { name: '요일 묻기' })).toBeNull();
 });

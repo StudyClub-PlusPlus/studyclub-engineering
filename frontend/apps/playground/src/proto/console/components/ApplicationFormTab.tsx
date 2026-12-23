@@ -42,7 +42,7 @@ const DISCORD_QUESTION: ApplicationQuestion = {
   placeholder: DISCORD_NICKNAME_EXAMPLE,
 };
 
-/** 고칠 수 없는 기본 문항 — 스터디 · 클럽 모두 신청 창에서 묻는다 */
+/** 고칠 수 없는 기본 문항 — 스터디 신청 창에서만 묻는다 (클럽은 받지 않는다, POL-0012) */
 const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
   label: '참여 가능한 요일',
@@ -282,19 +282,21 @@ export function ApplicationFormTab({
       <section data-anno='form:2' className={formCardClass()}>
         <QuestionFillView q={DISCORD_QUESTION} disabled />
       </section>
-      <section data-anno='form:2-1' className={formCardClass()}>
-        <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
-        <div className='mt-3 flex justify-end border-t border-border pt-3'>
-          <Switch
-            label='요일 묻기'
-            checked={askDays}
-            onCheckedChange={(next) => {
-              setAskDays(next);
-              setSaved(false);
-            }}
-          />
-        </div>
-      </section>
+      {!club && (
+        <section data-anno='form:2-1' className={formCardClass()}>
+          <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+          <div className='mt-3 flex justify-end border-t border-border pt-3'>
+            <Switch
+              label='요일 묻기'
+              checked={askDays}
+              onCheckedChange={(next) => {
+                setAskDays(next);
+                setSaved(false);
+              }}
+            />
+          </div>
+        </section>
+      )}
 
       <p data-anno='form:3' className='type-body-sm text-fg-muted'>
         변경한 질문은 이후 신청부터 적용됩니다.

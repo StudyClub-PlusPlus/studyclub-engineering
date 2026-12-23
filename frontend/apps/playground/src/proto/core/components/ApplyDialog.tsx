@@ -418,7 +418,7 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          {study.applicationFormAskDays !== false && (
+          {study.kind !== 'club' && study.applicationFormAskDays !== false && (
             <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
               <p className='type-label-lg text-neutral-800'>
                 {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}

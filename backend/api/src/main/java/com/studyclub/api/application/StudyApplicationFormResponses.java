@@ -23,7 +23,7 @@ public final class StudyApplicationFormResponses {
                     List<ApplicationFormQuestionResponse> questions,
             @Schema(description = "지금 질문의 지문. 신청 제출에 그대로 보냅니다.", example = "9f2c…")
                     String questionVersion,
-            @Schema(description = "「참여 가능한 요일」 문항을 묻는지") boolean askAvailableDays) {}
+            @Schema(description = "「참여 가능한 요일」 문항을 묻는지. 클럽은 false") boolean askAvailableDays) {}
 
     @Schema(description = "신청 폼 추가 질문")
     public record ApplicationFormQuestionResponse(

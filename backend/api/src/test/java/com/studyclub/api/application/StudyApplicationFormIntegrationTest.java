@@ -536,6 +536,57 @@ class StudyApplicationFormIntegrationTest {
         assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
     }
 
+    @Test
+    @DisplayName("성공 - 클럽 신청 폼은 저장 요청이 true 여도 요일을 묻지 않는다 (POL-0012)")
+    void clubFormNeverAsksAvailableDays() {
+        makeClub(EDITABLE_STUDY_ID);
+
+        var saved =
+                saveForm(
+                        EDITABLE_STUDY_ID,
+                        Map.of("questions", List.of(), "askAvailableDays", true));
+
+        assertThat(saved.getBody()).containsEntry("askAvailableDays", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 신청에 실려 온 요일은 저장하지 않는다 (POL-0012)")
+    void ignoresAvailableDaysForClub() {
+        makeClub(PUBLIC_STUDY_ID);
+        jdbcTemplate.update("UPDATE ACCOUNT SET DISCORD_ID = ? WHERE ID = ?", "960202", MEMBER_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/studies/" + PUBLIC_STUDY_ID + "/applications",
+                        HttpMethod.POST,
+                        authenticatedJsonRequest(
+                                MEMBER_ID,
+                                Map.of(
+                                        "discordNickname",
+                                        "크루",
+                                        "availableDays",
+                                        List.of("mon"),
+                                        "scheduleAgreed",
+                                        true,
+                                        "answers",
+                                        Map.of("reason", "참여"))),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String stored =
+                jdbcTemplate.queryForObject(
+                        "SELECT FORM_ANSWER FROM STUDY_APPLICATION"
+                                + " WHERE RECRUITMENT_ID = ? AND ACCOUNT_ID = ?",
+                        String.class,
+                        PUBLIC_RECRUITMENT_ID,
+                        MEMBER_ID);
+        assertThat(stored).doesNotContain("mon").contains("availableDays");
+    }
+
+    private void makeClub(Long studyId) {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", studyId);
+    }
+
     private ResponseEntity<Map> saveForm(Long studyId, Map<String, Object> body) {
         return rest.exchange(
                 "/api/admin/studies/" + studyId + "/application-form",

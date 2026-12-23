@@ -283,7 +283,9 @@ public class StudyApplicationFormService {
                 ApplicationQuestionVersion.of(
                         ApplicationQuestionSnapshot.snapshotOf(
                                 formQuestionReader.questionsOf(study))),
-                formQuestionReader.asksAvailableDays(study));
+                // 클럽은 요일을 받지 않는다 (POL-0012) — 저장된 값과 무관하다
+                !studyRepository.isClub(study.getId())
+                        && formQuestionReader.asksAvailableDays(study));
     }
 
     private Instant recruitDeadlineOf(Long studyId) {

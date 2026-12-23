@@ -26,10 +26,13 @@ const VIEW_OPTIONS = [
 
 export function ApplicationResultsTab({
   studyId,
+  club = false,
   onEditForm,
   onOpenCrew,
 }: {
   studyId: number;
+  /** 클럽 기수는 참여 가능한 요일을 받지 않는다 (POL-0012) — 요일 칸 · 요일 열을 두지 않는다 */
+  club?: boolean;
   onEditForm: () => void;
   onOpenCrew: () => void;
 }) {
@@ -89,7 +92,7 @@ export function ApplicationResultsTab({
     </div>
   );
   const columns = resultColumns(data);
-  const days = data.applications.length > 0 && (
+  const days = !club && data.applications.length > 0 && (
     <AvailableDaysSummary applications={data.applications} onOpenCrew={onOpenCrew} />
   );
   if (columns.length === 0)
@@ -134,7 +137,7 @@ export function ApplicationResultsTab({
           ))}
         </div>
       ) : (
-        <RespondentsTable data={data} />
+        <RespondentsTable data={data} club={club} />
       )}
     </div>
   );

@@ -293,6 +293,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     ),
     // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
     questionVersion: `mock-${s.study_id}`,
+    askAvailableDays: s.kind !== 'club',
   };
 }
 

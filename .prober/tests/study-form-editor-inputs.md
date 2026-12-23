@@ -26,5 +26,7 @@
 | FM-INPUT-18 | 클럽 기수에서 `출석부 표시`를 켠 단답 질문을 `장문형`으로 바꿔 저장한다 | 장문형에는 `출석부 표시` 칸이 없고, 저장 뒤 `출석부에 표시`가 사라진다 |
 | FM-INPUT-19 | API 로 `TEXTAREA` 질문에 `showInRoster: true` 를 담아 폼을 저장한다 | 400 `INVALID_INPUT` |
 | FM-INPUT-20 | 신청 폼 탭의 설문 제목 카드를 본다 | 예시 지원자 이름·이메일이 없다 |
+| FM-INPUT-21 | 클럽 기수의 신청 폼 탭과 크루 신청 창을 연다 | 두 화면 모두 `참여 가능한 요일`이 없고 `요일 묻기` 스위치도 없다 |
+| FM-INPUT-22 | 클럽 기수에 `availableDays` 를 담아 API 로 신청하고 신청 결과 · 신청자 탭을 연다 | 201. 요일 칸 · 요일 열이 없다 |
 
 로컬 회귀 테스트: 백오피스 `src/features/application-form/*.test.tsx`, core-front `src/features/applications/schema.test.ts`, 백엔드 `StudyApplicationAnswerTest` · `StudyApplicationFormIntegrationTest`.

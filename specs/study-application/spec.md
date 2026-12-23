@@ -217,7 +217,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | 문항 | 저장 위치 | 화면 |
 |------|-----------|------|
 | 디스코드 서버 별명 | `FORM_ANSWER.discordNickname` + `ACCOUNT.DISCORD_NICKNAME` | 모든 신청 폼. 계정 값으로 채운다. 지원자는 직접 고치지 못하고 「새로고침」(디스코드 연동 다시)으로만 바꾼다 (2026-11-25) |
-| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. **클럽(`StudyKind.CLUB`)은 받지 않는다** — 모임 시각이 없다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-11-25 확정). 캡틴이 폼에서 끌 수 있다(`askAvailableDays`, 지우는 것이 아니다). 껐으면 화면에 없고, 제출에 실려 온 값은 검사 없이 버려 `[]` 로 저장한다 |
+| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. **클럽(`StudyKind.CLUB`)은 받지 않는다**(조회는 `askAvailableDays=false`) — 모임 시각이 없다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-11-25 확정). 캡틴이 폼에서 끌 수 있다(`askAvailableDays`, 지우는 것이 아니다). 껐으면 화면에 없고, 제출에 실려 온 값은 검사 없이 버려 `[]` 로 저장한다 |
 | 일정 참여 확인 | `FORM_ANSWER.scheduleAgreed` | 스터디에 `STUDY.SCHEDULE` 이 있을 때만. 없으면 화면에 `일정 미정`이고 이 문항은 없음. 클럽은 진행 방식 글이 있어도 묻지 않는다 |
 
 이름·이메일은 신청 폼에 두지 않는다. 계정에서 읽기만 한다.
@@ -284,7 +284,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | detail | String | Y | 상세 소개 | STUDY.DESCRIPTION |
 | questions | Array | N | 캡틴 추가 질문. 없으면 `[]` | APPLICATION_FORM.questions |
 | questionVersion | String | N | 지금 질문의 지문. 신청 제출에 그대로 보낸다 | 계산: [신청 질문의 보존](#신청-질문의-보존) 「질문 버전」 |
-| askAvailableDays | Boolean | N | `참여 가능한 요일` 문항을 묻는가. 질문 지문에는 들어가지 않는다 | APPLICATION_FORM.askAvailableDays ?? true |
+| askAvailableDays | Boolean | N | `참여 가능한 요일` 문항을 묻는가. 질문 지문에는 들어가지 않는다 | 클럽이면 false, 아니면 APPLICATION_FORM.askAvailableDays ?? true |
 
 `TIME` 답은 고른 사람이 적은 시각 그대로 저장하고 보여 준다. 시간대를 옮기지 않는다.
 

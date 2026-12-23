@@ -21,7 +21,7 @@
     {
       "story": "captain-application-form",
       "name": "form-club",
-      "title": "신청 폼 탭(클럽 기수) — 클럽도 「참여 가능한 요일」을 묻는다",
+      "title": "신청 폼 탭(클럽 기수) — 「참여 가능한 요일」 문항이 없다",
       "path": "/proto/console/studies/11?tab=form",
       "fullPage": true
     },
@@ -70,13 +70,13 @@
     {
       "story": "captain-application-form",
       "name": "apply-club-days",
-      "title": "신청 창(클럽 기수) — 참여 가능한 요일을 묻고, 일정 참여 확인은 묻지 않는다",
+      "title": "신청 창(클럽 기수) — 참여 가능한 요일과 일정 참여 확인을 묻지 않는다",
       "path": "/proto/core/ko/studies/5?apply=1",
       "storage": {
         "sc_discord": "crew_example",
         "sc_discord_nickname": "crew_example"
       },
-      "scrollTo": "[data-anno=\"apply:4\"]"
+      "scrollTo": "[data-anno=\"apply:2\"]"
     }
   ]
 }

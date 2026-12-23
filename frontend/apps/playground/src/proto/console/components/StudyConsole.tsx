@@ -932,7 +932,7 @@ export function StudyConsole({
             }}
           />
         )}
-        {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
+        {tab === 'results' && <ResultsTab study={study} crew={crew} club={Boolean(club)} onGoCrew={() => requestTab('crew')} />}
         {tab === 'info' && <StudyInfoTab study={study} onSave={onSave} />}
       </div>
 
