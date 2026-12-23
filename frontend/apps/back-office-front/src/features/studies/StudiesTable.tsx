@@ -527,7 +527,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                         <span className='truncate'>{tx(s.title)}</span>
                         {cohortTagOf(s, displayTz) && (
                           <span className='shrink-0 type-label-sm font-normal text-fg-muted'>
-                            <ZoneValue>{cohortTagOf(s, displayTz)}</ZoneValue>
+                            {cohortTagOf(s, displayTz)}
                           </span>
                         )}
                       </Link>
