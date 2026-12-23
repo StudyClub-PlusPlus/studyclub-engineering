@@ -318,6 +318,19 @@ class AdminNextCohortIntegrationTest {
     }
 
     @Test
+    @DisplayName("백오피스 목록 - 기수의 달이 빈 옛 클럽은 시작일의 달을 준다")
+    void list_oldClubCohortMonthFallsBackToStart() {
+        YearMonth month = futureMonth();
+        Long studyId = clubStartingAt("달 없는 옛 기수", month.atDay(10));
+        jdbcTemplate.update("UPDATE STUDY SET COHORT_MONTH = NULL WHERE ID = ?", studyId);
+
+        var response = get("/api/admin/studies?studyId=" + studyId);
+
+        List<?> items = (List<?>) response.getBody().get("items");
+        assertThat(((Map<?, ?>) items.get(0)).get("cohortMonth")).isEqualTo(month.toString());
+    }
+
+    @Test
     @DisplayName("클럽 시작일 수정 - 시작 전 기수를 다른 달로 옮기면 COHORT_MONTH 도 그 달로 바뀐다")
     void moveStart_updatesCohortMonth() {
         YearMonth from = futureMonth();
