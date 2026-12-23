@@ -23,6 +23,7 @@ import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import { closeBlockedReason, CloseStudyButton } from '@/features/studies/CloseStudyButton';
+import { endAtToLastDay } from '@/features/studies/form-schema';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
 import { publishBlockedReason, PublishButton } from '@/features/studies/PublishButton';
@@ -72,6 +73,8 @@ export function StudyConsole({
   const club = detail.studyKind === 'CLUB';
   const tabs = club ? TABS.filter((tb) => tb.key !== 'schedule') : TABS;
   const tab = club && urlTab === 'schedule' ? 'attendance' : urlTab;
+  // 클럽의 마지막 진행일은 서울 날짜다 — 서버의 endDate 는 헤더 시간대로 온다
+  const endDate = club ? endAtToLastDay(detail.endAt, 'Asia/Seoul') : detail.endDate;
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
   const [dirtyEditor, setDirtyEditor] = useState(false);
@@ -334,7 +337,7 @@ export function StudyConsole({
           label='진행 일정'
           value={detail.schedule || '미정 · 신청자 조율'}
           small
-          sub={detail.endDate ? <ZoneValue>{`${detail.endDate}까지`}</ZoneValue> : '종료일 없음'}
+          sub={endDate ? <ZoneValue when={!club}>{`${endDate}까지`}</ZoneValue> : '종료일 없음'}
         />
         <Stat
           label='참여 크루'

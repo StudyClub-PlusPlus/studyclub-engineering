@@ -334,6 +334,11 @@ function StatusTooltip({
   );
 }
 
+/** 클럽 기수의 진행 날짜는 누가 보든 서울 날짜라, 표시 시간대를 따르지 않고 빛나지도 않는다. */
+function isClub(study: Study) {
+  return study.kind === 'club' || study.program?.kind === 'club';
+}
+
 function displayDate(value: string | undefined, tz: string) {
   return zonedDate(value, tz) ?? toISODate(value) ?? '—';
 }
@@ -586,8 +591,8 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       <span className='text-fg-muted'>{capacity === undefined ? ' · 제한 없음' : `/${capacity}`}</span>
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      <ZoneValue when={Boolean(s.startAt)}>
-                        {zonedDate(s.startAt, displayTz) ?? toISODate(s.date) ?? '미정'}
+                      <ZoneValue when={!isClub(s) && Boolean(s.startAt)}>
+                        {zonedDate(s.startAt, isClub(s) ? 'Asia/Seoul' : displayTz) ?? toISODate(s.date) ?? '미정'}
                       </ZoneValue>
                     </td>
                     <td
