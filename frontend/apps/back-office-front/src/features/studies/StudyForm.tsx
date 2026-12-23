@@ -18,8 +18,8 @@ import {
 import { useForm } from 'react-hook-form';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
-import { MarkdownLite } from '@/features/application-form/ApplicationFormUi';
 import { ZoneValue } from '@/components/ZoneValue';
+import { MarkdownLite } from '@/features/application-form/ApplicationFormUi';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   FormMode,

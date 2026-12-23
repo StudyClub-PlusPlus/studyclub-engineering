@@ -128,7 +128,12 @@ class CleanupSchedulerTest {
                                                     .await(3, TimeUnit.SECONDS))
                                     .isTrue();
                             verifyNoInteractions(
-                                    feedback, storage, audit, analytics, webNotification, studyViews);
+                                    feedback,
+                                    storage,
+                                    audit,
+                                    analytics,
+                                    webNotification,
+                                    studyViews);
                             assertThat(
                                             registry.get("cleanup.enabled")
                                                     .tag("task", "audit")
