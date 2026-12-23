@@ -547,11 +547,10 @@ private StudyDetailResponse toDetail(Study study) {
 | 필드 | 타입 | 필수 | 검증 |
 |---|---|---|---|
 | programTitle | String | Y (`CLUB`) | 1~30자 (trim 후). `STUDY_PROGRAM.TITLE` 이 된다. `STUDY` 는 받지 않고 `title` 을 쓴다 |
-| periodRule | String | Y (`CLUB`) | `WEEKLY` / `MONTHLY`. 프로그램에 저장한다(컬럼 추가). 상세 응답에도 싣는다 |
+| startAt | String | Y (`CLUB`) / N (`STUDY`) | 지금과 같다. 일반 스터디는 선택 |
 | endAt | String | Y (`CLUB`) | 등록 · 수정 모두 비울 수 없다 |
 
-- `WEEKLY`: 첫 월요일 ~ 다음 달 첫 월요일 전날. `MONTHLY`: 1일 ~ 말일. 날짜는 화면이 채워 보내고 서버는 고친 값도 받는다
-- 날마다 회차는 1일~말일이 아니라 `startAt` ~ `endAt` 의 날짜로 만든다 ([club-cohort](../club-cohort/spec.md))
+- 화면이 주 단위(첫 월요일 ~ 다음 달 첫 월요일 전날)로 채워 보내고 서버는 고친 값도 받는다. 월 단위 규칙은 미정이다
 - 원본 검색 응답 `items[]` 에 `category` · `startAt` · `thumbnailUrl` 을 더한다
 
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**

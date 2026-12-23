@@ -132,11 +132,11 @@
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop",
       "name": "register-club-period",
-      "title": "클럽: 기간 규칙과 자동으로 채운 시작일 · 종료일",
+      "title": "클럽: 자동으로 채운 시작일 · 종료일",
       "click": [
         "클럽"
       ],
-      "scrollTo": "[data-anno=\"21\"]"
+      "scrollTo": "[data-anno=\"13\"]"
     },
     {
       "story": "study-create",

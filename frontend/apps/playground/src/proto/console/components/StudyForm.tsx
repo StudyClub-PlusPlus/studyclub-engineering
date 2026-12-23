@@ -27,7 +27,7 @@ import {
 import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
-import { nextCohortPeriod, type PeriodRule } from '../lib/club-period';
+import { firstCohortPeriod } from '../lib/club-period';
 import { canCopyStudy } from '../lib/reused-drafts';
 import { recruitmentDeadlineDate } from '@/proto/lib/recruitment-deadline';
 
@@ -99,8 +99,6 @@ export type StudyFormValues = {
   kind: StudyKind;
   /** 클럽 등록에서만 받는다. 스터디는 제목이 곧 프로그램 제목이다. */
   programTitle: string;
-  /** 클럽 등록에서만 고른다 — 진행 시작 · 종료일을 채우는 규칙. */
-  periodRule: PeriodRule;
   title: string;
   summary: string;
   description: string;
@@ -148,7 +146,6 @@ export const EMPTY_FORM: StudyFormValues = {
   programId: '',
   kind: 'study',
   programTitle: '',
-  periodRule: 'weekly',
   title: '',
   summary: '',
   description: DESCRIPTION_TEMPLATE,
@@ -175,7 +172,6 @@ export function studyToForm(study: Study, zone = 'Asia/Seoul'): StudyFormValues 
     programId: study.program?.id ?? '',
     kind: study.program?.kind ?? 'study',
     programTitle: tx(study.program?.title),
-    periodRule: 'weekly',
     kickoffAt: study.kickoffAt?.slice(0, 10) ?? '',
     kickoffTime: study.kickoffAt?.slice(11, 16) ?? '',
     endAt: toISODate(study.endAt) ?? '',
@@ -499,36 +495,16 @@ export function StudyForm({
         </div>
       </div>
 
-      {mode === 'create' && value.kind === 'club' && (
-        <div data-anno='21' className='flex flex-col gap-1.5'>
-          <span className='flex items-center gap-1'>
-            <span className='type-label-lg text-fg'>기간 규칙</span>
-            <HelpPopover label='기간 규칙 설명' className='-my-0.5'>
-              <span className='block'>주 단위: 다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날</span>
-              <span className='mt-1 block'>월 단위: 다음 달 1일 ~ 말일</span>
-              <span className='mt-1 block'>채워진 날짜는 고칠 수 있습니다.</span>
-            </HelpPopover>
-          </span>
-          <Segmented
-            aria-label='기간 규칙'
-            selectionRole='radio'
-            size='sm'
-            className='w-fit'
-            options={[
-              { value: 'weekly', label: '주 단위' },
-              { value: 'monthly', label: '월 단위' },
-            ]}
-            value={value.periodRule}
-            onChange={(rule) => onChange({ ...value, periodRule: rule, ...nextCohortPeriod(rule) })}
-          />
-        </div>
-      )}
-
       <div className='grid gap-3 sm:grid-cols-2'>
         <div data-anno='13'>
           <DatePicker
             label='진행 시작일'
             required={value.kind === 'club'}
+            help={
+              mode === 'create' && value.kind === 'club'
+                ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 고칠 수 있습니다.'
+                : undefined
+            }
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
             error={errors.startAt}
@@ -766,7 +742,7 @@ function ProgramField({
             if (k === value.kind) return;
             const base = value.sourceId ? EMPTY_FORM : value;
             // 클럽은 다음 달 기간을 채우고, 스터디로 돌아오면 채운 날짜를 비운다
-            const period = k === 'club' ? nextCohortPeriod(base.periodRule) : { startAt: '', endAt: '' };
+            const period = k === 'club' ? firstCohortPeriod() : { startAt: '', endAt: '' };
             onChange({ ...base, ...period, kind: k });
           }}
         />

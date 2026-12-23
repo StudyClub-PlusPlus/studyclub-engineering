@@ -73,15 +73,15 @@
 
 ---
 
-## 기간 규칙 — 스펙작성중 (2026-12-22, 미구현)
+## 기간 규칙 — 스펙작성중 (2026-12-23, 미구현)
 
-아래 절들의 「1일~말일」은 월 단위(`MONTHLY`) 기준이다. [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md) 「기수는 달 하나다」가 프로그램별 규칙으로 바뀌었다.
+아래 「날마다 회차」 · 「기수 상태」의 「1일~말일」 · 「다음 달 1일 0시」는 지금 구현이다. 바뀌는 계약은 다음과 같다 — [POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md).
 
-- 프로그램이 `periodRule` 을 갖는다: `WEEKLY`(첫 월요일 ~ 다음 달 첫 월요일 전날) · `MONTHLY`(1일~말일). 기존 클럽의 값은 옮길 때 정한다
-- 날마다 회차 · 출석 판의 열은 기수의 시작일~종료일이다. 주 단위는 다음 달 날짜가 들어간다
-- 「다음 달 기수 만들기」의 기간은 규칙대로 계산한다
+- 클럽 기수의 `START_AT` · `END_AT` 은 필수다
+- 날마다 회차 · 출석 판의 열은 시작일 ~ 종료일의 날짜다. 다음 달 날짜가 들어갈 수 있다
+- 종료일이 끝나면 완료다. `END_AT` 은 종료일 다음 날 0시(KST)
+- 주 단위: 첫 월요일 ~ 다음 달 첫 월요일 전날. 월 단위 규칙은 Daily LeetCode 를 옮길 때 정한다
 - 「이번 달의 기수」로 고르는 곳(디스코드 출석 등)은 기간에 오늘이 드는 기수를 고른다
-- 미확정: 주 단위 기수의 모집 마감일(지금은 이번 달 말일 23:59)
 
 ## 다음 달 기수 만들기
 
@@ -106,7 +106,7 @@
 ### 처리 — 한 트랜잭션
 
 1. 같은 프로그램에 `COHORT_MONTH = 다음 달` 기수가 있으면 409
-2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `COHORT_MONTH` 다음 달 1일, `START_AT` 다음 달 1일, `END_AT` 그다음 달 1일 0시(KST) — 기수의 말일이 끝나는 순간, 위 「기수 상태」) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 이번 달 말일 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 날마다 회차
+2. `STUDY`(`STATUS = DRAFT`, 제목은 프로그램 제목 그대로, `START_AT` 이전 기수 종료일 다음 날, `END_AT` 시작한 달의 다음 달 첫 월요일 0시(KST) — 마지막 날이 끝나는 순간, `COHORT_MONTH` 시작일의 달 1일) · `STUDY_RECRUITMENT`(`RECRUIT_DEADLINE_AT` 새 시작일 전날 23:59, `START_AT` NULL, `CAPACITY`) · 기본 반 · 시작일~종료일의 날마다 회차
 3. 이번 기수의 소개 · 상세 설명 · 카테고리 · 디스코드 채널 · 드라이브 · 신청 폼(`showInRoster` 포함)을 복사한다
 4. 이번 기수의 `ACTIVE` · `COMPLETED` 참여자마다 다음 기수 `STUDY_PARTICIPANT`(`ACTIVE`, 기본 반, `CARRIED_FROM_ID`) — 신청 답 스냅샷 복사
 
