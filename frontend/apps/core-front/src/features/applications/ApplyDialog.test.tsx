@@ -146,6 +146,7 @@ describe('스터디 신청 — 디스코드 서버 별명', () => {
     const nickname = screen.getByRole('textbox', { name: /디스코드 서버 별명/ });
     expect(nickname).toHaveValue('홍길동/SWE/서울/백엔드');
     expect(screen.queryByRole('button', { name: '새로고침' })).not.toBeInTheDocument();
+    expect(nickname).toHaveAccessibleDescription('예) 홍길동/SWE/산호세/시스템디자인');
     await userEvent.clear(nickname);
     await userEvent.type(nickname, '예시/BE/서울');
     await userEvent.click(screen.getByRole('button', { name: '신청' }));

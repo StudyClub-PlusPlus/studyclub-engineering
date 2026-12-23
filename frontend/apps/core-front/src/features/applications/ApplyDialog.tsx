@@ -549,6 +549,7 @@ export function ApplyDialog({
 
                 <section ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
                   <DiscordNicknameField
+                    locale={locale}
                     value={draftNick}
                     invalid={invalidKey === 'discord'}
                     onChange={(v) => {
