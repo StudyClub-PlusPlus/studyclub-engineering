@@ -357,7 +357,7 @@ class StudyListIntegrationTest {
                 .containsEntry("studyKind", "STUDY")
                 .containsEntry("phase", "CLOSED")
                 .containsEntry("recruitmentTimeZones", Map.of("mode", "all", "zones", List.of()))
-                .containsEntry("recruitmentTimeZoneLabel", "동시")
+                .containsEntry("recruitmentTimeZoneLabel", "한국 미국 동시 진행")
                 .containsEntry("canApply", false)
                 .containsKeys(
                         "thumbnailUrl",
@@ -376,7 +376,7 @@ class StudyListIntegrationTest {
                                 "selected",
                                 "zones",
                                 List.of("Asia/Seoul", "America/Los_Angeles")))
-                .containsEntry("recruitmentTimeZoneLabel", "한국 / 미국 · LA")
+                .containsEntry("recruitmentTimeZoneLabel", "한국 미국 동시 진행")
                 .containsEntry("canApply", true);
         assertThat(items(get("?keyword=추가 모집")).getFirst())
                 .containsEntry("phase", "ONGOING")
