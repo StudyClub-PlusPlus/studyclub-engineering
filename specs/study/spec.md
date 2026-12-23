@@ -45,7 +45,7 @@
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
-| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`statuses`·`studyId`·`offset`·`limit` 등) | O (ADMIN) | 구현완료 — 콘솔 목록은 아직 `/api/studies` 를 부른다 (교체 여부 팀 확인 중) |
+| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`statuses`·`studyId`·`offset`·`limit` 등) | O (ADMIN) | 구현완료 — 콘솔 목록이 부른다 |
 | GET | /api/admin/studies/search | 가벼운 스터디 검색 — ID·제목만 (`keyword` 필수, `studyKind`·`statuses` 선택) | O (ADMIN) | 구현완료 — 등록 창 「복제할 스터디」 검색이 부른다 |
 | GET | /api/admin/studies/{studyId} | 스터디 상세 (DRAFT 포함) | O (ADMIN) | 구현완료 — 콘솔 상세가 부른다 |
 | POST | /api/admin/studies | 스터디 등록 (새 프로그램) | O (ADMIN) | 구현완료 — 옛 `POST /api/studies` 는 없앴다 · `studyProgramId` 를 보내면 400 (AC-7) |

@@ -189,6 +189,19 @@ export function studyAuthor(study: Study): { id: string; name: string; email: st
 }
 
 /**
+ * 담당 캡틴 — 처음 값은 만든 캡틴이다 (STUDY.OWNER_CAPTAIN_ID). 넘겨받은 스터디도 보이게 한 건은 다른 캡틴으로 둔다.
+ *
+ * TODO(api): GET /api/admin/studies 의 `ownerCaptain`
+ */
+export function studyOwnerCaptain(study: Study): { id: string; name: string } {
+  const offset = study.study_id === HANDED_OVER_STUDY_ID ? 1 : 0;
+  const { id, name } = CAPTAINS[(hash(study.id) + offset) % CAPTAINS.length];
+  return { id, name };
+}
+
+const HANDED_OVER_STUDY_ID = 4;
+
+/**
  * 담당 캡틴으로 고를 수 있는 사람 — 캡틴 계정 전체. 명부에 있는지와 상관없다.
  *
  * TODO(api): GET /api/admin/users?role=CAPTAIN&limit=100
@@ -199,8 +212,8 @@ export function captainOptions(): { id: string; name: string }[] {
 
 /**
  * 이 캡틴이 담당 캡틴인 **진행 중** 스터디 — 끝난 스터디는 빼고 센다. 하나라도 있으면 캡틴 권한을 내릴 수 없다.
- * 프로토는 담당 캡틴을 바꾸지 않은 처음 값(만든 캡틴)으로 센다.
+ * 프로토는 신청자 탭에서 바꾸기 전의 값으로 센다.
  */
 export function ownedOngoingStudies(captainId: string): Study[] {
-  return studies.filter((s) => s.status !== 'closed' && studyAuthor(s).id === captainId);
+  return studies.filter((s) => s.status !== 'closed' && studyOwnerCaptain(s).id === captainId);
 }
