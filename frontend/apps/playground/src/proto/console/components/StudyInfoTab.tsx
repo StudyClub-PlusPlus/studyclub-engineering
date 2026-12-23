@@ -48,7 +48,7 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
   const createdDate = study.publish_at ?? (isReusedDraft(study) ? new Date().toISOString().slice(0, 10) : undefined);
   const created = createdDate ? wallParts(new Date(`${createdDate}T01:00:00Z`), zone) : undefined;
   const discordBlocked = savedDiscordUrl
-    ? '채널 주소가 있어 만들 수 없습니다.'
+    ? '주소를 지우고 저장하면 만들 수 있습니다.'
     : dirty.current
       ? '저장한 뒤 만들 수 있습니다.'
       : undefined;
@@ -126,7 +126,7 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
             <span className='type-label-lg'>디스코드 채널</span>
             <HelpPopover label='디스코드 채널 설명'>
               디스코드에 이 스터디의 카테고리 · 채널 · 역할을 만듭니다. 연결해야 참여자 역할 부여와 디스코드 출석이
-              됩니다. 연결 전이고 채널 주소가 비어 있을 때 만들 수 있습니다.
+              됩니다. 채널 주소가 있으면 만들 수 없고, 주소를 지우고 저장하면 만들 수 있습니다.
             </HelpPopover>
           </span>
           <span role='status' className='type-body-sm text-fg-muted'>

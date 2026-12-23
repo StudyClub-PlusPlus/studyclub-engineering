@@ -59,7 +59,8 @@
       },
       "clickAfter": [
         "저장"
-      ]
+      ],
+      "scrollTo": "[data-anno=\"edit:6\"]"
     }
   ]
 }
