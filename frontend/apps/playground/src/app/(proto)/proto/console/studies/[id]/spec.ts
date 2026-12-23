@@ -246,7 +246,7 @@ export const ATTENDEE_SPEC: ScreenSpec = {
       ],
       data: [
         'PATCH /api/admin/studies/{studyId}/owner-captain { accountId }',
-        '후보: GET /api/admin/users?role=CAPTAIN&limit=100',
+        '후보: GET /api/admin/studies/{studyId}/participants 의 captainCandidates',
       ],
     },
     {

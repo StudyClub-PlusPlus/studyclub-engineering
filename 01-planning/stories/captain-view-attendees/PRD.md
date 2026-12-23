@@ -341,7 +341,7 @@ erDiagram
   - 저장되기 전에는 지금 값 그대로 둔다 — 실패해도 바뀐 것처럼 남지 않게
 - **데이터**
   - PATCH /api/admin/studies/{studyId}/owner-captain { accountId }
-  - 후보: GET /api/admin/users?role=CAPTAIN&limit=100
+  - 후보: GET /api/admin/studies/{studyId}/participants 의 captainCandidates
 
 #### 4-2 — 담당 캡틴 설명
 
@@ -405,7 +405,7 @@ erDiagram
 | PATCH | `/api/admin/studies/{studyId}/participants` — 반 · 역할 한 번에 | 캡틴 |
 | GET | `/api/admin/studies/{studyId}/attendances/summary` — 요약 카드 출석률 | 캡틴 |
 | PATCH | `/api/admin/studies/{studyId}/owner-captain` — 담당 캡틴 바꾸기 | 캡틴 |
-| GET | `/api/admin/users?role=CAPTAIN` — 담당 캡틴 후보 | 캡틴 |
+| GET | `/api/admin/studies/{studyId}/participants` 의 `captainCandidates` — 담당 캡틴 후보 | 캡틴 |
 
 계약은 [study-group/spec.md](../../../specs/study-group/spec.md) · 출석률 요약은 [attendance/spec.md](../../../specs/attendance/spec.md).
 

@@ -95,6 +95,9 @@
       "captain": false,
       "joinedAt": "2026-09-01T00:00:00Z"
     }
+  ],
+  "captainCandidates": [
+    { "accountId": 1, "nickname": "jamie", "onboarded": true }
   ]
 }
 ```

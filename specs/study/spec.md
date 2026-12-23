@@ -371,7 +371,17 @@ private StudyDetailResponse toDetail(Study study) {
   "canCreateNextCohort": false,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
-  "driveUrl": "https://drive.google.com/drive/folders/abc"
+  "driveUrl": "https://drive.google.com/drive/folders/abc",
+  "closesOnPublish": false,
+  "canLinkDiscord": false,
+  "creatorNickname": "jamie",
+  "createdAtFormatted": {
+    "displayTimeZone": "Asia/Seoul",
+    "localDate": "2026-07-01",
+    "localTime": "10:00",
+    "abbreviation": "KST",
+    "offsetLabel": "UTC+9"
+  }
 }
 ```
 
