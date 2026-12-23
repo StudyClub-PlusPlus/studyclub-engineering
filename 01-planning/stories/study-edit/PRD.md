@@ -234,7 +234,7 @@
 | FE | back-office-front 클럽 「다음 기수 만들기」 (1-2) | 있음 — 클럽 운영 화면 머리 버튼(`NextCohortButton`). 이 클럽 · 최신 기수 값으로 채운 등록 팝업, 프로그램은 고를 수 없다 | 클럽 운영 › 기수로 가는 링크로 바꾼다 ([ST-021](../captain-reregister-cohort/PRD.md)) |
 | BE | `PATCH` · `DELETE /api/admin/studies/{studyId}` | 구현완료 | 없음 |
 | FE | back-office-front 작성자 · 작성일시 (5) | 없음 | 상세 응답의 `authorNickname` · `createdAt` 표시 (2026-12-22) |
-| BE | `GET /api/admin/studies/{studyId}` 의 `authorNickname` · `createdAt` | 스펙작성중. 지금 응답에 없다 | 백오피스 상세에만 싣는다. 공개 상세(`GET /api/studies/{id}`)에는 싣지 않는다 |
+| BE | `GET /api/admin/studies/{studyId}` 의 `authorNickname` · `createdAt` | 구현완료. 지금 응답에 두 값은 없다 | 스펙작성중: 백오피스 상세에만 싣는다. 공개 상세(`GET /api/studies/{id}`)에는 싣지 않는다 |
 | FE | back-office-front 디스코드 채널 (6) | 있음: 미연결일 때만 「다시 연결」 | 버튼을 늘 보이고 잠금 조건 · 「?」 · 「채널 만들기」 문구로 바꾼다. 창의 안내 문장은 「?」로 옮긴다 (2026-12-22) |
 | BE | `POST /api/admin/studies/{studyId}/discord-link` | 구현완료. 주소가 있어도 만든다 | 스펙작성중: 저장된 `discordChannelUrl` 이 있으면 봇을 부르지 않고 409 (2026-12-23) |
 
