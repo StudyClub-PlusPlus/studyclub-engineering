@@ -24,6 +24,7 @@
 | NC-PERIOD-01 | 종료일이 다음 달로 넘어간 진행 중 기수(예: 3/1~4/4)에서 다음 기수를 만들고 공개한 뒤 크루로 신청 | 4/5 시작, 마감 4/4 23:59. 마감 전에는 신청된다 |
 | NC-PERIOD-02 | 종료일을 4/11 로 늦춘 기수에서 다음 기수 만들기 | 4/12 시작. 겹치는 날이 없다 |
 | NC-PERIOD-03 | 종료일이 없는 옛 클럽 기수에서 `POST …/next-cohort` | 400 `endAt: …`. 새 기수가 생기지 않는다 |
+| NC-PERIOD-04 | 진행 중 기수의 종료일을 당겨 다음 시작일이 같은 달이 되게 한 뒤(예: 3/1~3/20) 다음 기수 만들기. 백오피스 출석 탭과 내 스터디 출석에서 달을 넘긴다 | 3/21 시작 · 5/2 종료, 기수 달은 4월(`cohortMonth` `2027-04`). 달 넘기기에 3월과 4월이 각각 한 번씩 나온다 |
 | NC-REGISTER-01 | 캡틴으로 `POST /api/admin/studies` 에 정상 등록 값과 A 의 `studyProgramId` 를 함께 보낸다 | 400. `errorMessage` 가 `studyProgramId:` 로 시작하고 새 기수가 생기지 않는다 |
 
 로컬 회귀 테스트: `backend/api/src/test/java/com/studyclub/api/study/AdminNextCohortIntegrationTest`, `backend/domain/src/test/java/com/studyclub/domain/study/` (`StudyNextClubCohortTest` · `StudyRecruitmentNextClubCohortTest`), `backend/domain/src/test/java/com/studyclub/domain/participant/StudyParticipantCarryOverTest`.

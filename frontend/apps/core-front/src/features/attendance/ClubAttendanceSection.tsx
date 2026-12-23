@@ -18,7 +18,7 @@ import { useManage } from '@/features/schedule/StudyManageShell';
 export function ClubAttendanceSection() {
   const { study, captain, setDirty } = useManage();
   const today = seoulDay(new Date());
-  const ownMonth = (study.startAt ? seoulDay(study.startAt) : today).slice(0, 7);
+  const ownMonth = study.cohortMonth ?? (study.startAt ? seoulDay(study.startAt) : today).slice(0, 7);
   const [month, setMonth] = useState(ownMonth);
   const cohorts = useClubMonths(
     { id: Number(study.program?.id), title: study.program?.title.ko ?? study.title.ko },

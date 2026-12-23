@@ -251,6 +251,7 @@ public class BackofficeStudyListService {
                                     study.getStartAt(),
                                     TimeZoneFormatService.format(
                                             study.getStartAt(), displayTimeZone),
+                                    Objects.toString(study.storedCohortMonth(), null),
                                     RecruitmentTimeZonesView.from(timeZones),
                                     timeZones.label(),
                                     hasQuestions(study.getApplicationForm()),

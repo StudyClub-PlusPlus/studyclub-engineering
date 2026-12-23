@@ -403,6 +403,11 @@ public class Study extends BaseEntity {
         return current == StudyStatus.ENDED || current == StudyStatus.CLOSED;
     }
 
+    /** 저장된 {@code COHORT_MONTH}. 비어 있으면 null. */
+    public YearMonth storedCohortMonth() {
+        return cohortMonth == null ? null : YearMonth.from(cohortMonth);
+    }
+
     public YearMonth clubCohortMonth() {
         return cohortMonth != null
                 ? YearMonth.from(cohortMonth)
@@ -417,9 +422,15 @@ public class Study extends BaseEntity {
                         .plusDays(1);
     }
 
+    /** 다음 기수의 달 — 시작일의 달. 종료일을 당겨 이번 기수와 같은 달에 시작하면 그다음 달이다. */
     public YearMonth nextCohortMonth() {
         LocalDate day = nextCohortStartDay();
-        return day == null ? null : YearMonth.from(day);
+        if (day == null) {
+            return null;
+        }
+        YearMonth startMonth = YearMonth.from(day);
+        YearMonth current = clubCohortMonth();
+        return current == null || startMonth.isAfter(current) ? startMonth : current.plusMonths(1);
     }
 
     public void syncCohortMonthToStart() {
@@ -440,7 +451,8 @@ public class Study extends BaseEntity {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT, "endAt: 종료일이 없어 다음 기수 기간을 정할 수 없습니다. 종료일을 먼저 입력하세요.");
         }
-        ClubPeriod period = ClubPeriod.startingOn(startDay);
+        YearMonth month = nextCohortMonth();
+        ClubPeriod period = ClubPeriod.startingOn(startDay, month);
         return Study.builder()
                 .programId(programId)
                 .title(programTitle)
@@ -452,7 +464,7 @@ public class Study extends BaseEntity {
                 .driveUrl(driveUrl)
                 .createdBy(accountId)
                 .ownerCaptainId(accountId)
-                .cohortMonth(startDay.withDayOfMonth(1))
+                .cohortMonth(month.atDay(1))
                 .startAt(period.startAt())
                 .endAt(period.endAt())
                 .build();

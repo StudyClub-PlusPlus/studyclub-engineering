@@ -29,6 +29,8 @@ public record BackofficeStudyListResponse(
             FormattedInstant recruitDeadlineFormatted,
             Instant startAt,
             FormattedInstant startAtFormatted,
+            /** 클럽 기수의 달 {@code YYYY-MM} — 시작일의 달과 다를 수 있다. 일반 스터디 · 달이 빈 옛 기수는 null. */
+            String cohortMonth,
             /** 최신 모집 회차의 값 그대로. 모집 회차가 없으면 {@code unset}. */
             RecruitmentTimeZonesView recruitmentTimeZones,
             String recruitmentTimeZoneLabel,

@@ -48,7 +48,9 @@ export function useClubCohorts(programId: number, programTitle: string, enabled 
     queryFn: () => clubCohorts(programId, programTitle),
     select: (items) =>
       items
-        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .flatMap((s) =>
+          s.startAt ? [{ studyId: s.studyId, month: s.cohortMonth ?? seoulDay(s.startAt).slice(0, 7) }] : [],
+        )
         .sort((a, b) => a.month.localeCompare(b.month)),
     enabled,
   });

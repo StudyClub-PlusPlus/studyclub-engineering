@@ -4,10 +4,10 @@ import type { JoinedStudy } from '@/features/my-studies/types';
 
 /**
  * 내 스터디 클럽 카드 — 클럽에는 회차 번호가 없어 회차 대신 **날짜**로 센다 (ST-044 완료 기준 9).
- * 기수의 달은 시작일(KST)의 달이고, 날짜는 시작일부터 종료 전날까지다 — 다음 달로 넘어갈 수 있다 (POL-0012).
+ * 날짜는 시작일부터 종료 전날까지다 — 다음 달로 넘어갈 수 있다 (POL-0012).
  */
 
-/** 기수의 달 「YYYY-MM」. 시작일이 없으면 undefined. */
+/** 시작일(KST)의 달 「YYYY-MM」. 기수의 달(cohortMonth)과 다를 수 있다. 시작일이 없으면 undefined. */
 export function cohortMonthOf(study: Pick<JoinedStudy, 'startAt'>): string | undefined {
   return study.startAt ? seoulDay(study.startAt).slice(0, 7) : undefined;
 }

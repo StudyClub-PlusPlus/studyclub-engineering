@@ -38,6 +38,19 @@ class StudyNextClubCohortTest {
     }
 
     @Test
+    @DisplayName("종료일을 당겨 다음 시작일이 같은 달이면 다음 달 기수다 — 종료일도 그 기수 달의 규칙")
+    void shortenedCohortIsFollowedByTheNextMonth() {
+        Study current = cohort(LocalDate.of(2027, 3, 1), LocalDate.of(2027, 3, 20));
+
+        Study next = current.nextClubCohort(StudyKind.CLUB, "새벽 클럽", 7L);
+
+        assertThat(next.getStartAt()).isEqualTo(midnight(LocalDate.of(2027, 3, 21)));
+        assertThat(next.getEndAt()).isEqualTo(midnight(LocalDate.of(2027, 5, 3)));
+        assertThat(next.getCohortMonth()).isEqualTo(LocalDate.of(2027, 4, 1));
+        assertThat(current.nextCohortMonth()).isEqualTo(YearMonth.of(2027, 4));
+    }
+
+    @Test
     @DisplayName("종료일이 없는 기수는 다음 기수 기간을 정할 수 없다")
     void rejectsCohortWithoutEnd() {
         Study current = cohort(LocalDate.of(2027, 3, 1), null);

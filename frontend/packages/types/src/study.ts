@@ -85,6 +85,8 @@ export type Study = {
   discord_url?: string;
   driveUrl?: string;
   startAt?: string;
+  /** 클럽 기수의 달 「YYYY-MM」 — 시작일의 달과 다를 수 있다 */
+  cohortMonth?: string;
   endAt?: string;
   /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분. 예시 데이터는 UTC ISO(`…Z`)라서 읽을 때 둘 다 받는다. */
   kickoffAt?: string;

@@ -355,6 +355,44 @@ class AdminNextCohortIntegrationTest {
         assertThat(meetingCountOf(second)).isEqualTo((long) own.lengthOfMonth() - 9); // 10일~말일
     }
 
+    @Test
+    @DisplayName("성공 - 종료일을 당겨 다음 시작일이 같은 달이면 다음 달 기수로 만든다")
+    void create_afterShortenedCohort() {
+        Long studyId = ongoingClubCohort("당긴 종료일");
+        YearMonth month = futureMonth();
+        moveCohort(studyId, month, month.atDay(1), month.atDay(21));
+
+        var response = post(studyId, Map.of());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long nextId = ((Number) response.getBody().get("studyId")).longValue();
+        assertThat(cohortMonthOf(nextId)).isEqualTo(month.plusMonths(1).atDay(1));
+        assertThat(get("/api/admin/studies/" + nextId).getBody())
+                .containsEntry("cohortMonth", month.plusMonths(1).toString());
+    }
+
+    @Test
+    @DisplayName("클럽 시작일 수정 - 시작한 기수도 시작일을 기수 달 안으로 옮기는 것은 달이 그대로다")
+    void moveStart_intoOwnCohortMonth() {
+        Long studyId = ongoingClubCohort("당겨 시작한 기수");
+        YearMonth month = YearMonth.now(KST);
+        moveCohort(studyId, month, month.minusMonths(1).atDay(25), month.plusMonths(1).atDay(1));
+
+        var response = patchStudy(studyId, Map.of("startAt", month.atDay(1).toString()));
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(cohortMonthOf(studyId)).isEqualTo(month.atDay(1));
+    }
+
+    private void moveCohort(Long studyId, YearMonth month, LocalDate start, LocalDate end) {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ?, END_AT = ?, COHORT_MONTH = ? WHERE ID = ?",
+                Timestamp.from(start.atStartOfDay(KST).toInstant()),
+                Timestamp.from(end.atStartOfDay(KST).toInstant()),
+                java.sql.Date.valueOf(month.atDay(1)),
+                studyId);
+    }
+
     private Long ongoingClubCohort(String title) {
         Long studyId =
                 createClub(

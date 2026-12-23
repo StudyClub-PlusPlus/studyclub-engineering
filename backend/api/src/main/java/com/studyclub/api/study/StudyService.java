@@ -493,8 +493,12 @@ public class StudyService {
             return false;
         }
         Instant oldStartAt = study.getStartAt();
-        if (Objects.equals(
-                StudyMeeting.clubMonthOf(oldStartAt), StudyMeeting.clubMonthOf(newStartAt))) {
+        YearMonth newMonth = StudyMeeting.clubMonthOf(newStartAt);
+        if (Objects.equals(StudyMeeting.clubMonthOf(oldStartAt), newMonth)) {
+            return false;
+        }
+        // 기수 달이 시작일의 달보다 뒤인 기수는 시작일을 기수 달로 옮겨도 달이 그대로다
+        if (newMonth != null && newMonth.equals(study.storedCohortMonth())) {
             return false;
         }
         if (oldStartAt != null && !now.isBefore(oldStartAt)) {
