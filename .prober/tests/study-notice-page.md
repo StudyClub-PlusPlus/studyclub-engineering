@@ -19,3 +19,5 @@
 | NOTICE-11 | 같은 브라우저에서 크루로 로그인해 A 상세를 연다 | 숫자가 늘지 않는다 |
 | NOTICE-12 | 캡틴으로 로그인해 A 상세를 연다 | 숫자가 늘지 않는다 |
 | NOTICE-13 | NOTICE-11 의 크루가 탈퇴한 뒤 A 상세를 연다 | 탈퇴 전 숫자가 줄지 않는다. `STUDY_VIEW` 의 그 행은 `ACCOUNT_ID` 가 NULL 이다 |
+| NOTICE-14 | 캡틴으로 로그인하고 15분이 지난 뒤(액세스 쿠키 만료) A 상세를 연다 | 숫자가 늘지 않는다 |
+| NOTICE-15 | 소개에 `https://ko.wikipedia.org/wiki/GPT모델` 과 `https://example.com/a에서` 를 넣고 본다 | 앞은 `GPT모델` 까지, 뒤는 `a` 까지만 링크다 |

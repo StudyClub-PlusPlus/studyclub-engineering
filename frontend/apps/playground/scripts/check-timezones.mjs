@@ -13,6 +13,7 @@ try {
     outfile: output,
     bundle: true,
     format: 'cjs',
+    jsx: 'automatic',
     platform: 'node',
     logLevel: 'silent',
   });

@@ -11,11 +11,26 @@ export function formCardClass() {
   return 'rounded-xl border border-border bg-surface px-6 py-5';
 }
 
-/** 맨 URL 뒤에 붙은 문장 부호 · 짝 없는 닫는 괄호 · 조사를 떼어 낸다. `/`·`=` 뒤의 한글은 경로라 남긴다 */
+// 경로 뒤에서는 낱말(`GPT모델` · `AI평가`)과 조사를 가려야 한다. 낱말 끝에 잘 오지 않는 것은 뒤에서 떼고,
+// 한 글자 조사는 붙은 한글이 그것뿐일 때만 뗀다.
+const PARTICLE_SUFFIX = /(에서는|에서도|에서|에는|에도|로는|로도|에게|으로|부터|까지|처럼|입니다|이에요|예요|를|을)$/;
+const PARTICLE_ONLY = /^(?:에|로|은|는|이|가|의|와|과|도|만|나|랑|이나|이랑|보다|이고|이며)+$/;
+
+function trimParticle(url: string): string {
+  // `/`·`=` 등 바로 뒤에서 시작하는 한글은 경로라 남긴다
+  const run = /(?<=[^가-힣/=\-_#?&])[가-힣]+$/.exec(url)?.[0];
+  if (!run) return url;
+  // 도메인만 있는 주소에는 한글 경로가 올 수 없다
+  const hostOnly = /^https?:\/\/[^/?#]+$/i.test(url);
+  if (hostOnly || PARTICLE_ONLY.test(run)) return url.slice(0, -run.length);
+  return url.replace(PARTICLE_SUFFIX, '');
+}
+
+/** 맨 URL 뒤에 붙은 문장 부호 · 짝 없는 닫는 괄호 · 조사를 떼어 낸다 */
 function trimUrl(raw: string): string {
   let url = raw;
   for (;;) {
-    let next = url.replace(/[.,;:!?\]}]+$/, '').replace(/(?<=[^가-힣/=\-_#?&])[가-힣]+$/, '');
+    let next = trimParticle(url.replace(/[.,;:!?\]}]+$/, ''));
     if (next.endsWith(')') && next.split(')').length > next.split('(').length) next = next.slice(0, -1);
     if (next === url) return url;
     url = next;

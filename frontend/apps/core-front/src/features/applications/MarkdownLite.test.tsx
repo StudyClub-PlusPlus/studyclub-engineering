@@ -60,4 +60,32 @@ describe('MarkdownLite 링크', () => {
       hrefs('`https://example.com` javascript:alert(1) data:text/html,x [x](javascript:alert(1)) ftp://example.com'),
     ).toEqual([]);
   });
+
+  it('영문 뒤에 한글 낱말이 이어지는 경로는 그대로 링크다', () => {
+    expect(
+      hrefs('https://ko.wikipedia.org/wiki/GPT모델 https://ko.wikipedia.org/wiki/AI평가 https://example.com/v2안내'),
+    ).toEqual([
+      'https://ko.wikipedia.org/wiki/GPT모델',
+      'https://ko.wikipedia.org/wiki/AI평가',
+      'https://example.com/v2안내',
+    ]);
+  });
+
+  it('경로 뒤에 붙은 조사는 뺀다', () => {
+    expect(
+      hrefs(
+        'https://example.com/a에서 https://example.com/b를 https://example.com/c으로 https://example.com/d에서는 ' +
+          'https://example.com/e입니다 https://example.com/GPT모델에서 https://example.com/f에 https://example.com/g에도',
+      ),
+    ).toEqual([
+      'https://example.com/a',
+      'https://example.com/b',
+      'https://example.com/c',
+      'https://example.com/d',
+      'https://example.com/e',
+      'https://example.com/GPT모델',
+      'https://example.com/f',
+      'https://example.com/g',
+    ]);
+  });
 });
