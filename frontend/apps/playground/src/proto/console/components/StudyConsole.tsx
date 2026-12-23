@@ -707,7 +707,7 @@ export function StudyConsole({
           </p>
           {afterFormSave && fullOnPublish && (
             <p data-anno='form:4-1' role='alert' className='mt-1.5 type-body-sm font-semibold text-warning-fg'>
-              정원이 차서 공개하면 바로 모집이 마감돼요.
+              정원이 이미 찼습니다. 공개하면 바로 모집 마감됩니다.
             </p>
           )}
           <p className='mt-1.5 type-body-sm text-fg-muted'>

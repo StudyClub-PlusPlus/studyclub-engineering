@@ -1701,7 +1701,7 @@ export const FORM_SPEC: ScreenSpec = {
     {
       n: '4-1',
       title: '공개 확인의 정원 경고',
-      display: ['「정원이 차서 공개하면 바로 모집이 마감돼요.」'],
+      display: ['「정원이 이미 찼습니다. 공개하면 바로 모집 마감됩니다.」'],
       policy: ['경고 조건과 문구는 스터디 공개(captain-publish-study) 4-1 을 따른다'],
       when: '저장 뒤 공개 확인 창이고 정원이 이미 찼을 때',
     },
