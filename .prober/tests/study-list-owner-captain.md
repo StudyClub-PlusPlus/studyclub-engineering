@@ -12,3 +12,4 @@
 | OWNER-04 | 「담당 캡틴」 머리를 두 번 누른다 | 주소가 `sort=ownerCaptain:asc` → `ownerCaptain:desc` 로 바뀌고 닉네임 순서가 뒤집힌다. 담당 캡틴이 없는 행은 두 방향 모두 맨 뒤다 |
 | OWNER-05 | `GET /api/admin/studies?sort=OWNER_CAPTAIN_ASC` 를 캡틴 토큰으로 부른다 | 200. 각 항목에 `ownerCaptain`(`accountId` · `nickname`) 과 `cohortMonth` 가 있고 이메일은 없다 |
 | OWNER-06 | 1월 클럽 기수(제목에 월이 없음)를 두고 헤더 시간대를 미국 LA 로 바꾼다 | 제목 옆 배지가 「2027년 1월」 그대로다 |
+| OWNER-07 | 제목에 「11월」이 들어간 1월 클럽 기수와 일반 스터디를 목록에서 본다 | 클럽 행에는 「2027년 1월」 배지가 있고 스터디 행에는 배지가 없다 |

@@ -338,10 +338,10 @@ function displayDate(value: string | undefined, tz: string) {
   return zonedDate(value, tz) ?? toISODate(value) ?? '—';
 }
 
-function cohortTagOf(study: Study): string | null {
+/** 클럽 기수의 달. 달력 값이라 표시 시간대로 바꾸지 않는다 */
+function cohortMonthLabel(study: Study): string | null {
   const [year, month] = study.cohortMonth?.split('-').map(Number) ?? [];
-  if (!year || !month || tx(study.title).includes(`${month}월`)) return null;
-  return `${year}년 ${month}월`;
+  return year && month ? `${year}년 ${month}월` : null;
 }
 
 export function StudiesTable({ list }: { list: StudyListData }) {
@@ -521,10 +521,10 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                         className='flex items-center gap-1.5 font-semibold underline-offset-4 hover:text-brand hover:underline'
                       >
                         <span className='truncate'>{tx(s.title)}</span>
-                        {cohortTagOf(s) && (
-                          <span className='shrink-0 type-label-sm font-normal text-fg-muted'>
-                            {cohortTagOf(s)}
-                          </span>
+                        {cohortMonthLabel(s) && (
+                          <Badge tone='neutral' className='shrink-0'>
+                            {cohortMonthLabel(s)}
+                          </Badge>
                         )}
                       </Link>
                     </td>

@@ -241,10 +241,14 @@ describe('클럽 기수의 달 배지', () => {
     expect(screen.getByText('2027년 1월')).toBeInTheDocument();
   });
 
-  // 알려진 버그: 제목에 「1월」이 들어 있기만 하면(「11월」 포함) 배지를 숨긴다. 늘 보일지는 결정 대기
-  it.fails('제목에 다른 월이 있어도 기수의 달을 보인다', () => {
+  it('제목에 월이 적혀 있어도 기수의 달을 늘 보인다', () => {
     render(<StudiesTable list={page([january('11월 회고 클럽')])} />);
     expect(screen.getByText('2027년 1월')).toBeInTheDocument();
+  });
+
+  it('스터디 행에는 배지가 없다', () => {
+    render(<StudiesTable list={page([study(41, '스터디', { startAt: '2026-12-31T15:00:00Z' })])} />);
+    expect(screen.queryByText(/\d{4}년 \d{1,2}월/)).not.toBeInTheDocument();
   });
 });
 
