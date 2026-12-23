@@ -21,3 +21,4 @@
 | NOTICE-13 | NOTICE-11 의 크루가 탈퇴한 뒤 A 상세를 연다 | 탈퇴 전 숫자가 줄지 않는다. `STUDY_VIEW` 의 그 행은 `ACCOUNT_ID` 가 NULL 이다 |
 | NOTICE-14 | 캡틴으로 로그인하고 15분이 지난 뒤(액세스 쿠키 만료) A 상세를 연다 | 숫자가 늘지 않는다 |
 | NOTICE-15 | 소개에 `https://ko.wikipedia.org/wiki/GPT모델` 과 `https://example.com/a에서` 를 넣고 본다 | 앞은 `GPT모델` 까지, 뒤는 `a` 까지만 링크다 |
+| NOTICE-16 | 15개월 전 날짜의 `STUDY_VIEW` 행을 넣고 A 의 조회 수를 본 뒤 서버를 다시 띄워 정리를 돌린다 | 행은 지워지고 조회 수는 같다 |

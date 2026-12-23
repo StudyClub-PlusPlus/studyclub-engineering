@@ -1,6 +1,7 @@
 package com.studyclub.domain.view;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -9,8 +10,33 @@ import org.springframework.data.repository.query.Param;
 
 public interface StudyViewRepository extends JpaRepository<StudyView, Long> {
 
+    /** 본 사람 수 — 남은 기록의 사람 수와 지운 기록의 사람 수를 더한다. */
+    default long countViewers(Long studyId) {
+        return countRecordedViewers(studyId) + countArchivedViewers(studyId);
+    }
+
     @Query("SELECT COUNT(DISTINCT v.viewerKey) FROM StudyView v WHERE v.studyId = :studyId")
-    long countViewers(@Param("studyId") Long studyId);
+    long countRecordedViewers(@Param("studyId") Long studyId);
+
+    @Query(
+            "SELECT COALESCE(SUM(a.viewerCount), 0) FROM StudyViewArchive a"
+                    + " WHERE a.studyId = :studyId")
+    long countArchivedViewers(@Param("studyId") Long studyId);
+
+    @Query("SELECT DISTINCT v.studyId FROM StudyView v WHERE v.viewDate < :cutoff")
+    List<Long> findStudyIdsViewedBefore(@Param("cutoff") LocalDate cutoff);
+
+    /** {@code cutoff} 이전 기록을 지우면 기록이 하나도 남지 않는 사람 수. */
+    @Query(
+            "SELECT COUNT(DISTINCT v.viewerKey) FROM StudyView v"
+                    + " WHERE v.studyId = :studyId AND v.viewDate < :cutoff"
+                    + " AND v.viewerKey NOT IN (SELECT r.viewerKey FROM StudyView r"
+                    + " WHERE r.studyId = :studyId AND r.viewDate >= :cutoff)")
+    long countViewersGoneBefore(@Param("studyId") Long studyId, @Param("cutoff") LocalDate cutoff);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM StudyView v WHERE v.studyId = :studyId AND v.viewDate < :cutoff")
+    int deleteViewedBefore(@Param("studyId") Long studyId, @Param("cutoff") LocalDate cutoff);
 
     Optional<StudyView> findFirstByStudyIdAndAccountId(Long studyId, Long accountId);
 

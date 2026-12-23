@@ -18,4 +18,14 @@
 - 인덱스 `(STUDY_ID, VIEWER_KEY)` — 사람 수 집계, `(ACCOUNT_ID)` — 탈퇴 비식별
 
 ## 조회 수
-`COUNT(DISTINCT VIEWER_KEY) WHERE STUDY_ID = ?`
+`STUDY_VIEW_ARCHIVE.VIEWER_COUNT + COUNT(DISTINCT VIEWER_KEY) WHERE STUDY_ID = ?`
+
+## 보관
+열람일부터 14개월 뒤 매일 지운다 ([보관 기한](../../specs/data-retention/spec.md)). 지우기 전에 기록이 모두 사라지는 사람 수를 아래 표에 더한다.
+
+## STUDY_VIEW_ARCHIVE
+
+| 컬럼 | 타입 | NULL | 설명 |
+|---|---|---|---|
+| STUDY_ID | BIGINT PK | N | → STUDY. 스터디를 삭제하면 함께 지운다 |
+| VIEWER_COUNT | BIGINT | N | 지운 기록의 사람 수. 누구인지는 남지 않는다 |

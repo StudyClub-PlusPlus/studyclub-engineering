@@ -471,7 +471,7 @@ private StudyDetailResponse toDetail(Study study) {
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| visitorId | UUID | O | 프론트가 만든 1st-party 쿠키 `sc_visitor` 값. API 는 다른 오리진이라 본문에 싣는다 |
+| visitorId | UUID | O | 프론트가 만든 1st-party 쿠키 `sc_visitor` 값(만든 날부터 1년, 다시 방문해도 늘리지 않는다). API 는 다른 오리진이라 본문에 싣는다 |
 
 ### Response — 200
 
@@ -482,6 +482,7 @@ private StudyDetailResponse toDetail(Study study) {
 ### 세는 규칙 (서버가 정한다)
 
 - 하루의 기준은 **UTC** 날짜다. 같은 사람은 하루에 한 줄만 남는다
+- 열람 기록은 14개월 뒤 지운다([보관 기한](../data-retention/spec.md)). 지운 기록의 사람 수는 `STUDY_VIEW_ARCHIVE` 에 남는다. 회원이 기록이 모두 지워진 뒤 다시 보면 한 번 더 센다
 - `viewCount` = 전체 기간의 서로 다른 사람 수. 상세 응답(`GET /api/studies/{studyId}`)의 `viewCount` 와 같다
 - 비로그인은 방문자 ID 가 한 사람이다. 같은 방문자 ID 로 로그인하면 그 전 비로그인 기록을 회원의 것으로 합친다. 로그아웃 뒤 열람도 같은 사람이다
 - 회원은 기기가 달라도 한 사람이다

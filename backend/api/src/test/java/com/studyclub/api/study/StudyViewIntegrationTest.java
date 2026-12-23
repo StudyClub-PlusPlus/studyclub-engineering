@@ -38,6 +38,7 @@ class StudyViewIntegrationTest {
     @Autowired JwtService jwtService;
     @Autowired AccountRepository accountRepository;
     @Autowired StudyViewRepository studyViewRepository;
+    @Autowired StudyViewRetentionService retention;
     @Autowired TransactionTemplate transaction;
     @Autowired JdbcTemplate jdbcTemplate;
 
@@ -48,6 +49,7 @@ class StudyViewIntegrationTest {
         insertAccountIfAbsent(MEMBER_ID, "MEMBER");
         insertAccountIfAbsent(OTHER_ID, "MEMBER");
         jdbcTemplate.update("DELETE FROM STUDY_VIEW WHERE STUDY_ID = ?", STUDY_ID);
+        jdbcTemplate.update("DELETE FROM STUDY_VIEW_ARCHIVE WHERE STUDY_ID = ?", STUDY_ID);
         jdbcTemplate.update("DELETE FROM STUDY WHERE ID = ?", STUDY_ID);
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
@@ -57,6 +59,32 @@ class StudyViewIntegrationTest {
                 STUDY_ID,
                 now,
                 now);
+    }
+
+    @Test
+    @DisplayName("성공 - 14개월 지난 기록은 지우고 본 사람 수는 그대로다")
+    void expiredRecordsArePurgedKeepingCount() {
+        UUID gone = UUID.randomUUID();
+        UUID returning = UUID.randomUUID();
+        view(null, gone);
+        view(null, returning);
+        jdbcTemplate.update(
+                "UPDATE STUDY_VIEW SET VIEW_DATE = DATE '2000-01-01' WHERE STUDY_ID = ?", STUDY_ID);
+        view(null, returning);
+
+        retention.cleanUp(Instant.now());
+
+        assertThat(rows()).isEqualTo(1);
+        assertThat(studyViewRepository.countViewers(STUDY_ID)).isEqualTo(2);
+
+        // 다시 돌려도 두 번 더하지 않는다. 남아 있던 사람의 기록까지 지워지면 그때 더한다
+        retention.cleanUp(Instant.now());
+        assertThat(studyViewRepository.countViewers(STUDY_ID)).isEqualTo(2);
+        jdbcTemplate.update(
+                "UPDATE STUDY_VIEW SET VIEW_DATE = DATE '2000-01-01' WHERE STUDY_ID = ?", STUDY_ID);
+        retention.cleanUp(Instant.now());
+        assertThat(rows()).isZero();
+        assertThat(studyViewRepository.countViewers(STUDY_ID)).isEqualTo(2);
     }
 
     @Test

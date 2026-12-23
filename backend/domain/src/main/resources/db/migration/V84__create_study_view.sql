@@ -13,3 +13,12 @@ CREATE TABLE STUDY_VIEW (
     INDEX idx_study_view_viewer (STUDY_ID, VIEWER_KEY),
     INDEX idx_study_view_account (ACCOUNT_ID)
 );
+
+-- 보관 기간이 지나 지운 기록의 사람 수. 조회 수는 이 값과 남은 기록의 사람 수를 더한다.
+CREATE TABLE STUDY_VIEW_ARCHIVE (
+    STUDY_ID     BIGINT      NOT NULL,
+    VIEWER_COUNT BIGINT      NOT NULL,
+    CREATED_AT   DATETIME(6) NOT NULL,
+    UPDATED_AT   DATETIME(6) NOT NULL,
+    PRIMARY KEY (STUDY_ID)
+);

@@ -30,6 +30,7 @@ import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
+import com.studyclub.domain.view.StudyViewArchiveRepository;
 import com.studyclub.domain.view.StudyViewRepository;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -67,6 +68,7 @@ public class StudyService {
     private final StudyParticipantGroupMoveRepository studyParticipantGroupMoveRepository;
     private final StudyBookmarkRepository studyBookmarkRepository;
     private final StudyViewRepository studyViewRepository;
+    private final StudyViewArchiveRepository studyViewArchiveRepository;
     private final StudyCaptainGuard studyCaptainGuard;
     private final StudyDiscordLinkRepository studyDiscordLinkRepository;
     private final StudyNoticeRepository studyNoticeRepository;
@@ -87,6 +89,7 @@ public class StudyService {
             StudyParticipantGroupMoveRepository studyParticipantGroupMoveRepository,
             StudyBookmarkRepository studyBookmarkRepository,
             StudyViewRepository studyViewRepository,
+            StudyViewArchiveRepository studyViewArchiveRepository,
             StudyCaptainGuard studyCaptainGuard,
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyNoticeRepository studyNoticeRepository,
@@ -105,6 +108,7 @@ public class StudyService {
         this.studyParticipantGroupMoveRepository = studyParticipantGroupMoveRepository;
         this.studyBookmarkRepository = studyBookmarkRepository;
         this.studyViewRepository = studyViewRepository;
+        this.studyViewArchiveRepository = studyViewArchiveRepository;
         this.studyCaptainGuard = studyCaptainGuard;
         this.studyDiscordLinkRepository = studyDiscordLinkRepository;
         this.studyNoticeRepository = studyNoticeRepository;
@@ -666,6 +670,7 @@ public class StudyService {
             studyDiscordLinkRepository.deleteByProgramId(study.getProgramId());
         }
         studyViewRepository.deleteByStudyId(studyId);
+        studyViewArchiveRepository.deleteById(studyId);
         studyRepository.deleteById(studyId);
     }
 
