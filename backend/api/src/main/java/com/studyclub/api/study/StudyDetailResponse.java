@@ -20,6 +20,10 @@ public record StudyDetailResponse(
         String category,
         String studyKind,
         String thumbnailUrl,
+        /** 담당 캡틴의 닉네임. 공개하는 캡틴 정보는 이것뿐이다 (POL-0007). 담당 캡틴이 없으면 null */
+        String captainNickname,
+        /** 공고를 본 사람 수 (캡틴 제외) */
+        long viewCount,
         String status,
         RecruitStatus recruitStatus,
         /** 사이트 목록과 같은 단계 — 모집 중 · 시작 예정 · 진행 중 · 종료. 작성 중이면 null. 진행 중의 추가 모집은 canApply 가 말한다 */
@@ -75,7 +79,9 @@ public record StudyDetailResponse(
             Boolean nextCohortExists,
             String displayTimeZone,
             Instant now,
-            Instant kickoffAt) {
+            Instant kickoffAt,
+            String captainNickname,
+            long viewCount) {
         StudyCloseBlockedReason closeBlocked =
                 latestStudyIdInProgram == null
                         ? null
@@ -94,6 +100,8 @@ public record StudyDetailResponse(
                 study.getCategory().name(),
                 program.getStudyKind().name(),
                 study.getThumbnailUrl(),
+                captainNickname,
+                viewCount,
                 study.getStatus().name(),
                 study.recruitStatus(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.phase(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
@@ -137,6 +145,8 @@ public record StudyDetailResponse(
                 category,
                 studyKind,
                 thumbnailUrl,
+                captainNickname,
+                viewCount,
                 status,
                 recruitStatus,
                 phase,

@@ -47,6 +47,8 @@ export type ApiStudyDetail = {
   category: string;
   studyKind: 'STUDY' | 'CLUB';
   thumbnailUrl: string | null;
+  captainNickname: string | null;
+  viewCount: number;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
   phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
@@ -204,6 +206,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       category: categoryEnum(s.category ?? ''),
       studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
       thumbnailUrl: s.image ?? null,
+      captainNickname: '모카',
+      viewCount: 12,
       status,
       recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
       phase: toPhase(s.status),

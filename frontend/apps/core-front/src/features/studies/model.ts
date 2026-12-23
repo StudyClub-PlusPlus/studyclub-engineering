@@ -105,6 +105,8 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     kickoffLabel: api.kickoffAtFormatted ? formattedTimeLabel(api.kickoffAtFormatted) : undefined,
     discord_url: api.discordChannelUrl ?? undefined,
     driveUrl: api.driveUrl ?? undefined,
+    captainNickname: api.captainNickname ?? undefined,
+    viewCount: api.viewCount,
     recruitment: {
       status: api.recruitStatus !== 'RECRUITING' ? 'closed' : api.recruitDeadlineAt ? 'open' : 'always',
       deadline: api.recruitDeadlineFormatted?.localDate,

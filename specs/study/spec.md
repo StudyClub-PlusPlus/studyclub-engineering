@@ -29,6 +29,7 @@
 > 갱신: 2026-09-30 — 스터디 상세 FE 구현 완료(`StudyDetailView` + `useStudyDetail` 훅이 `GET /api/studies/{studyId}` 를 직접 호출). `sort` 파라미터 없음 확정 — 목록은 항상 최신순 고정.
 > 갱신: 2026-10-05 — 스키마 정리 반영(V26~V30): 정원은 최신 모집 회차(`RECRUITMENT_CAPACITY`), `SLUG`·`IS_HIDDEN`·`STUDY_DELIVERY_FORMAT` 삭제, `CREATED_BY` 추가. 목록 단계 필터도 최신 회차 신청 수 기준
 > 갱신: 2026-10-24 — `timezone` 구현(V40 `STUDY.TIMEZONE`). 등록·수정(사이트·백오피스)이 받고 상세가 준다. 목록·시간대 필터는 고른 값이 있으면 그 값, 없으면 `schedule` 문구로 판정한다
+> 갱신: 2026-12-23 — 상세 응답에 `captainNickname`(담당 캡틴의 닉네임만) · `viewCount` 와 `POST /api/studies/{studyId}/views` 추가. 퍼널·계측: 이벤트 추가 없음
 > 갱신: 2026-10-30 — `STUDY_RECRUITMENT.START_AT` NULL 허용(V49). 등록은 비워 두고 공개할 때 채우며, 공개 취소하면 비운다 — 등록 직후 신청 폼이 「모집이 시작되어」로 잠기던 버그를 고친다. 기존 DRAFT 스터디의 값도 V49 가 비운다
 
 ## 엔드포인트 목록
@@ -39,6 +40,7 @@
 |--------|------|------|------|------|
 | GET | /api/studies | 스터디 목록 (DRAFT 제외) | X | 구현완료 |
 | GET | /api/studies/{studyId} | 스터디 상세 조회 — DRAFT 는 캡틴·그 스터디 네비게이터에게만, 그 밖엔 404 | 선택 | 구현완료 |
+| POST | /api/studies/{studyId}/views | 공고 열람 기록 — 조회 수를 돌려준다 | X | 구현완료 |
 | PATCH | /api/studies/{studyId} | 스터디 수정 (네비게이터가 맡은 스터디를). 종료일(`endAt`)은 받지 않는다 | O (캡틴·네비게이터) | 구현완료. 부르는 사이트 화면은 아직 없다 |
 
 **백오피스 — `/api/admin/studies` (`AdminStudyController`, 캡틴만)**
@@ -350,6 +352,8 @@ private StudyDetailResponse toDetail(Study study) {
   "category": "ALGORITHM",
   "studyKind": "STUDY",
   "thumbnailUrl": "https://example.com/thumb.jpg",
+  "captainNickname": "모카",
+  "viewCount": 12,
   "status": "OPEN",
   "recruitStatus": "RECRUITING",
   "curriculum": "[{\"week\":1,\"topic\":\"배열\"}]",
@@ -386,6 +390,8 @@ private StudyDetailResponse toDetail(Study study) {
 | category | String | N | 분야 (enum). 유효값은 아래 표 참조 | STUDY.CATEGORY |
 | studyKind | String | N | STUDY / CLUB. 프로그램의 종류 | STUDY_PROGRAM.STUDY_KIND (PROGRAM_ID 로 조인) |
 | thumbnailUrl | String | Y | 썸네일 | STUDY.THUMBNAIL_URL |
+| captainNickname | String | Y | 담당 캡틴의 닉네임. 비로그인에게도 준다. 담당 캡틴이 없으면 null. 사진·이메일 등 다른 계정 정보는 싣지 않는다 ([POL-0007](../../01-planning/_registry/policies/POL-0007-account-data.md)) | STUDY.OWNER_CAPTAIN_ID → ACCOUNT.NICKNAME |
+| viewCount | Long | N | 이 공고를 본 사람 수 ([공고 열람 기록](#공고-열람-기록-조회-수)) | STUDY_VIEW — 서로 다른 `VIEWER_KEY` 수 |
 | status | String | N | 라이프사이클 (enum). DRAFT / OPEN / ONGOING / ENDED / CLOSED — [전이 규칙](../../docs/erd/STUDY.md#상태--status-운영진행-라이프사이클). `ENDED` 는 종료일이 지나면 스케줄러가 1분 안에 저장한다 (2026-12-05) | STUDY.STATUS |
 | recruitStatus | String | Y | 모집 상태 (enum). `status != OPEN` 이면 null | 계산: 스터디 종료(`END_AT` 경과), STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT 경과 또는 RECRUITMENT_CAPACITY 도달 (id 최대인 회차 기준) → [상세](../study-recruit-status/spec.md#판정-규칙) |
 | curriculum | String | Y | 커리큘럼 JSON | STUDY.CURRICULUM |
@@ -451,6 +457,48 @@ private StudyDetailResponse toDetail(Study study) {
 - [NEEDS CLARIFICATION] CLUB 에서 같은 STUDY_PROGRAM 아래 여러 STUDY 가 있을 때 어떤 기수를 기본으로 보여줄지 (현재는 studyId 직접 지정)
 - [NEEDS CLARIFICATION] `startAt` 이 비어 있는 기존 데이터의 처리 — 등록·수정 요청에는 필드가 생겼지만(위 참고), 이 필드가 생기기 전 데이터는 여전히 비어 있을 수 있다. playground mock 은 대표 날짜·킥오프 문구·모집 마감일로 값을 추정해 채운다(FE 전용 임시 처리) — 실제 데이터 백필 여부와 방법 미정. [crew-browse-studies PRD](../../01-planning/stories/crew-browse-studies/PRD.md) 참고
 - 공개 여부는 `STATUS != DRAFT` 로 정한다 — `DRAFT` 면 404, 아니면 조회 가능. 별도 숨김 플래그(`IS_HIDDEN`)는 없다. 모집 시작 일자(`START_AT`)는 판정에 쓰지 않는다 — [ERD](../../docs/erd/STUDY.md#공개-여부) 참고.
+
+---
+
+## 공고 열람 기록 (조회 수)
+
+- **Method**: POST
+- **Path**: `/api/studies/{studyId}/views`
+- **인증**: 선택 — 인증 쿠키가 있으면 회원으로 센다
+- **설명**: 사용자 사이트 상세가 열릴 때 한 번 부른다. 열람을 기록하고 지금까지 본 사람 수를 돌려준다 ([POL-0007](../../01-planning/_registry/policies/POL-0007-account-data.md))
+
+### Request Body
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| visitorId | UUID | O | 프론트가 만든 1st-party 쿠키 `sc_visitor` 값. API 는 다른 오리진이라 본문에 싣는다 |
+
+### Response — 200
+
+```json
+{ "viewCount": 12 }
+```
+
+### 세는 규칙 (서버가 정한다)
+
+- 하루의 기준은 **UTC** 날짜다. 같은 사람은 하루에 한 줄만 남는다
+- `viewCount` = 전체 기간의 서로 다른 사람 수. 상세 응답(`GET /api/studies/{studyId}`)의 `viewCount` 와 같다
+- 비로그인은 방문자 ID 가 한 사람이다. 같은 방문자 ID 로 로그인하면 그 전 비로그인 기록을 회원의 것으로 합친다. 로그아웃 뒤 열람도 같은 사람이다
+- 회원은 기기가 달라도 한 사람이다
+- 캡틴(`ADMIN`)의 로그인 열람은 기록하지 않고 지금 숫자만 돌려준다
+- 탈퇴하면 `ACCOUNT_ID` 만 지운다. 숫자는 줄지 않는다
+- 알려진 한계: 로그인하지 않은 캡틴은 센다. 방문자 ID 를 새로 만들어 보내면 숫자를 늘릴 수 있다. 같은 브라우저에서 같은 날 두 번째 회원은 그날은 세지 않는다
+
+### Error Responses
+
+| 상태 | 코드 | 조건 |
+|------|-----------|------|
+| 400 | — | `visitorId` 가 없거나 UUID 가 아님 |
+| 404 | NOT_FOUND | 스터디가 없거나 `DRAFT` |
+
+### 퍼널·계측
+
+- 유입 → 가입 사이(공고 관심)를 보여 주는 화면 숫자다. Amplitude · GA4 이벤트는 추가하지 않는다
 
 ---
 

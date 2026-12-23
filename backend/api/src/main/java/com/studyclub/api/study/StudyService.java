@@ -4,6 +4,7 @@ import com.studyclub.api.application.StudyApplicationFormService;
 import com.studyclub.api.upload.UploadService;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.application.StudyApplicationRepository;
 import com.studyclub.domain.attendance.StudyAttendanceRepository;
@@ -29,6 +30,7 @@ import com.studyclub.domain.study.StudyRecruitment;
 import com.studyclub.domain.study.StudyRecruitmentRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
+import com.studyclub.domain.view.StudyViewRepository;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -64,6 +66,7 @@ public class StudyService {
     private final StudyParticipantRepository studyParticipantRepository;
     private final StudyParticipantGroupMoveRepository studyParticipantGroupMoveRepository;
     private final StudyBookmarkRepository studyBookmarkRepository;
+    private final StudyViewRepository studyViewRepository;
     private final StudyCaptainGuard studyCaptainGuard;
     private final StudyDiscordLinkRepository studyDiscordLinkRepository;
     private final StudyNoticeRepository studyNoticeRepository;
@@ -83,6 +86,7 @@ public class StudyService {
             StudyParticipantRepository studyParticipantRepository,
             StudyParticipantGroupMoveRepository studyParticipantGroupMoveRepository,
             StudyBookmarkRepository studyBookmarkRepository,
+            StudyViewRepository studyViewRepository,
             StudyCaptainGuard studyCaptainGuard,
             StudyDiscordLinkRepository studyDiscordLinkRepository,
             StudyNoticeRepository studyNoticeRepository,
@@ -100,6 +104,7 @@ public class StudyService {
         this.studyParticipantRepository = studyParticipantRepository;
         this.studyParticipantGroupMoveRepository = studyParticipantGroupMoveRepository;
         this.studyBookmarkRepository = studyBookmarkRepository;
+        this.studyViewRepository = studyViewRepository;
         this.studyCaptainGuard = studyCaptainGuard;
         this.studyDiscordLinkRepository = studyDiscordLinkRepository;
         this.studyNoticeRepository = studyNoticeRepository;
@@ -660,6 +665,7 @@ public class StudyService {
         if (!studyRepository.existsByProgramIdAndIdNot(study.getProgramId(), studyId)) {
             studyDiscordLinkRepository.deleteByProgramId(study.getProgramId());
         }
+        studyViewRepository.deleteByStudyId(studyId);
         studyRepository.deleteById(studyId);
     }
 
@@ -726,7 +732,18 @@ public class StudyService {
                 withCloseJudgement ? nextClubCohortExists(study, program) : null,
                 displayTimeZone,
                 Instant.now(),
-                kickoffAt);
+                kickoffAt,
+                captainNicknameOf(study),
+                studyViewRepository.countViewers(study.getId()));
+    }
+
+    private String captainNicknameOf(Study study) {
+        return study.getOwnerCaptainId() == null
+                ? null
+                : accountRepository
+                        .findById(study.getOwnerCaptainId())
+                        .map(Account::getNickname)
+                        .orElse(null);
     }
 
     private boolean nextClubCohortExists(Study study, StudyProgram program) {

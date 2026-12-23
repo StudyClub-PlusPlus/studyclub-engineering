@@ -307,6 +307,7 @@ API 를 불렀을 때 403 을 받는 모순처럼 보인다.
 | `ACCOUNT_CONSENT` (약관 동의) | 물리 삭제 (서비스가 명시적으로 삭제) | 프로필에 준하는 계정 데이터 |
 | `STUDY_PARTICIPANT` (참여) | `STATUS=DELETED`·`LEFT_AT` 로 익명화 (물리 삭제 아님) | "참여 즉시 파기" — 행은 남기되 네비게이터 자리는 즉시 비운다. 출석률 집계 보존을 위해 2026-10-01 물리 삭제에서 변경 |
 | `STUDY_BOOKMARK` / `STUDY_PROPOSAL_INTEREST` (관심) | 물리 삭제 | "관심 즉시 파기" |
+| `STUDY_VIEW` (공고 열람) | `ACCOUNT_ID` 만 NULL 로 (행 보존) | 조회 수를 유지하되 누구인지 남기지 않는다 ([POL-0007](../../01-planning/_registry/policies/POL-0007-account-data.md)) |
 | 디스코드 연동 (`ACCOUNT.DISCORD_*`) | `ACCOUNT` 삭제에 포함 | "디스코드 연동 정보 즉시 파기" |
 | 프로필 사진 파일 (S3 `gigs/profiles/…`, `STORAGE_OBJECT` 행) | 트랜잭션 안에서 `DELETING`, 커밋 뒤 S3 파일·행 삭제. 실패 시 정리 배치가 재시도 | "프로필 즉시 파기" — 주소만 지우면 파일이 공개 주소에 남는다 |
 | `STUDY_ATTENDANCE` (출석) | 보존, 손대지 않음 | "출석 기록 보존, 비식별 처리" — FK 없어 자동으로 식별 불가 |

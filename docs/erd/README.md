@@ -598,6 +598,7 @@ erDiagram
 | 운영  | [STUDY_DISCORD_LINK](./STUDY_DISCORD_LINK.md)           | 프로그램 ↔ 디스코드 카테고리·역할 ID | —                                    |
 | 반응  | [STUDY_REVIEW](./STUDY_REVIEW.md)                       | 후기                     | —                                    |
 | 반응  | [STUDY_BOOKMARK](./STUDY_BOOKMARK.md)                   | 북마크                    | —                                    |
+| 반응  | [STUDY_VIEW](./STUDY_VIEW.md)                           | 공고 열람 — 「조회 N명」      | —                                    |
 | 제안  | [STUDY_PROPOSAL](./STUDY_PROPOSAL.md)                   | "이런 스터디 열어주세요"         | `STATUS`                             |
 | 제안  | [STUDY_PROPOSAL_INTEREST](./STUDY_PROPOSAL_INTEREST.md) | 제안에 "나도"               | —                                    |
 

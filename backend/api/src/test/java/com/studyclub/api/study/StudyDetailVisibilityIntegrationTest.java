@@ -187,6 +187,29 @@ class StudyDetailVisibilityIntegrationTest {
                 .containsEntry("driveUrl", null);
     }
 
+    @Test
+    @DisplayName("성공 - 비로그인에게도 담당 캡틴의 닉네임만 보여 주고 다른 계정 정보는 싣지 않는다")
+    void anonymousSeesCaptainNicknameOnly() {
+        Long studyId = createOpenStudyWithLinks("담당 캡틴이 보이는 공고");
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        assertThat(response.getBody()).containsEntry("captainNickname", "detail_vis_" + ADMIN_ID);
+        assertThat(response.getBody().toString()).doesNotContain("admin-detail-vis@example.test");
+    }
+
+    @Test
+    @DisplayName("성공 - 담당 캡틴이 없으면 captainNickname 은 null 이다")
+    void noOwnerCaptain() {
+        Long studyId = createOpenStudyWithLinks("담당 캡틴이 없는 공고");
+        jdbcTemplate.update("UPDATE STUDY SET OWNER_CAPTAIN_ID = NULL WHERE ID = ?", studyId);
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("captainNickname", null);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     @SuppressWarnings("rawtypes")

@@ -32,6 +32,8 @@ flowchart LR
 6. 시작 예정일 없으면 「미정」
 7. 스터디 목록으로 돌아가기
 8. 모집중이면 신청 흐름 시작 — 마감·기신청은 차단
+9. 담당 캡틴이 있으면 닉네임만 노출
+10. 공고를 본 사람 수 표시 — 같은 사람은 하루(UTC) 한 번, 캡틴 제외
 
 ## 2. 화면명세
 
@@ -107,6 +109,25 @@ flowchart LR
   - 정원: 최신 모집 회차에 정원(`capacity`)이 있을 때
 - **데이터**: `kickoffAtFormatted`, `capacity`
 
+### 8-2. 담당 캡틴
+
+- **내용**: `캡틴 {닉네임}`. 정보 칸의 첫 줄
+- **정책**: 닉네임만 보인다. 사진·실명·직군·지역·디스코드는 보이지 않는다 ([POL-0007](../../_registry/policies/POL-0007-account-data.md))
+- **데이터**: `captainNickname`
+- **조건**: 담당 캡틴이 있을 때
+
+### 8-3. 조회 수
+
+- **내용**: `조회 {N}명`. 정보 칸의 마지막 줄
+- **정책**
+  - 전체 기간에 이 공고를 본 사람 수다. 같은 사람은 하루(UTC)에 한 번 기록한다
+  - 비로그인은 1st-party 무작위 ID 쿠키 `sc_visitor` 로 알아본다. 같은 쿠키는 로그인 뒤에도 한 사람이다
+  - 캡틴(백오피스 권한)의 열람은 세지 않는다
+  - 탈퇴하면 열람 기록의 회원 ID 만 지운다
+  - 공고 상세에만 보인다. 목록·콘솔에는 없다 ([POL-0007](../../_registry/policies/POL-0007-account-data.md))
+- **데이터**: `viewCount`. 상세를 열면 `POST /api/studies/{studyId}/views` 로 기록하고 받은 값으로 바꾼다
+- **조건**: 기록에 실패해도 상세는 그대로 보이고, 상세 응답의 값을 보여 준다
+
 ### 9. 신청
 
 - **내용**
@@ -177,7 +198,7 @@ erDiagram
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
-| FE | core-front `/studies/[id]` (`StudyDetailView`) | 있음 — `GET /api/studies/{id}` 연결 | 없음 |
+| FE | core-front `/studies/[id]` (`StudyDetailView`) | 있음 — `GET /api/studies/{id}` 연결, 담당 캡틴 닉네임 · 조회 수 | 없음 |
 | BE | `GET /api/studies/{studyId}` | 구현완료 | 없음 |
 | 기획 | 마감일 없는 옛 데이터 | 이 PRD 는 「신청하기」를 보여 준다 · 신청 API 는 막는다 | 어느 쪽인지 정한다 ([share 09-30](../../../docs/share/2026-09-30-null-recruit-deadline.md)) |
 
@@ -189,6 +210,7 @@ erDiagram
 | 스터디 | SLUG | 저장용 식별자. 상세 경로·조회 키로 쓰지 않는다 |
 | 스터디 | TITLE, ONE_LINE_SUMMARY, DESCRIPTION, CATEGORY, SCHEDULE, STATUS, START_AT | 화면에 읽는 값 |
 | 스터디 | IS_HIDDEN, PUBLISH_AT, STATUS | 공개가 아니면 상세를 열지 않는다 |
+| 공고 열람 | STUDY_VIEW | 방문자 ID · 회원 ID · UTC 날짜 ([ERD](../../../docs/erd/STUDY_VIEW.md)) |
 | 모집 | RECRUIT_DEADLINE_AT | 필수 — 상시 모집은 없다. 지나면 마감. null 은 옛 데이터뿐이며 모집 중으로 본다 |
 
 ### 처리
@@ -211,6 +233,7 @@ erDiagram
 | 메서드 | 경로 | 권한 |
 | --- | --- | --- |
 | GET | `/api/studies/{studyId}` | 불필요 (공개) |
+| POST | `/api/studies/{studyId}/views` | 불필요 (공개) |
 
 `studyId`는 `STUDY.ID`다. 응답의 `slug`로 다시 조회하지 않는다. 계약은 [study/spec.md](../../../specs/study/spec.md) 상세 조회.
 
@@ -222,6 +245,10 @@ erDiagram
 ### 외부 연동
 
 - 없음
+
+## 퍼널·계측
+
+- 유입 → 가입 사이(공고 관심)를 보여 주는 화면 숫자다. Amplitude · GA4 이벤트 추가 없음, A/B 없음
 
 ## 4. 미확정
 

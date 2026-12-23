@@ -4,12 +4,12 @@ import Link from 'next/link';
 
 import type { Locale, Study } from '@studyclub/types';
 import { categoryArtUrl, categoryMeta, categoryTint, ButtonLink } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Flag, Globe, Rocket, Users } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Eye, Flag, Globe, Rocket, UserRound, Users } from 'lucide-react';
 
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
 import { ApplyButton } from '@/features/applications/ApplyButton';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
-import { useStudyDetail } from '@/features/studies/queries';
+import { useStudyDetail, useStudyViewCount } from '@/features/studies/queries';
 import { recruitBadge, studyStartValue, studyTimezoneLabel, toISODate } from '@/features/studies/recruit';
 import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { ApiError } from '@/lib/http';
@@ -23,6 +23,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
   const { data: study, error, isPending } = useStudyDetail(id, initial);
 
   const now = useDeadlineClock(study?.recruitDeadlineAt);
+  const recorded = useStudyViewCount(id, Boolean(study));
   if (isPending) {
     return (
       <div className={`${PAGE} py-20 text-center type-body-sm text-fg-muted`}>
@@ -62,8 +63,13 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
   const { background, ink } = categoryTint(study.category);
   const artUrl = study.image ?? categoryArtUrl(study.category);
   const badge = recruitBadge(study, locale, now);
+  // 방금 기록한 값이 상세 응답의 값보다 새것이다
+  const viewCount = recorded.data?.viewCount ?? study.viewCount;
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양(ui 스킬 §3 일관성)
   const facts = [
+    ...(study.captainNickname
+      ? [{ icon: UserRound, label: t({ ko: '캡틴', en: 'Captain' }, locale), value: study.captainNickname }]
+      : []),
     ...(study.schedule
       ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }]
       : []),
@@ -87,6 +93,15 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
       : []),
     ...(deadline
       ? [{ icon: CalendarClock, label: t({ ko: '모집 마감', en: 'Apply by' }, locale), value: deadline }]
+      : []),
+    ...(viewCount !== undefined
+      ? [
+          {
+            icon: Eye,
+            label: t({ ko: '조회', en: 'Views' }, locale),
+            value: `${viewCount}${t({ ko: '명', en: '' }, locale)}`,
+          },
+        ]
       : []),
   ];
   const url = `${SITE_URL}/${locale}/studies/${id}`;
