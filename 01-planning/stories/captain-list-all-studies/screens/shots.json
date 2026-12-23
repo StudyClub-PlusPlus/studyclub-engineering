@@ -1,0 +1,18 @@
+{
+  "shots": [
+    {
+      "story": "captain-list-all-studies",
+      "name": "list-owner-captain",
+      "title": "스터디 목록: 담당 캡틴 열",
+      "path": "/proto/console/studies",
+      "viewport": "desktop"
+    },
+    {
+      "story": "captain-list-all-studies",
+      "name": "list-club-month",
+      "title": "클럽 기수 행: 제목 옆 기수의 달",
+      "path": "/proto/console/studies?q=%EC%96%BC%EB%A6%AC%EB%B2%84%EB%93%9C",
+      "viewport": "desktop"
+    }
+  ]
+}
