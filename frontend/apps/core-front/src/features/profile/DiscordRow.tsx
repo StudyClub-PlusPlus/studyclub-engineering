@@ -80,6 +80,8 @@ export function DiscordRow({
     setNotice(null);
     try {
       await linkDiscord(accountId, code, 'my_page', true);
+      // 동의 시각은 연동마다 새로 남는다 — 해제 뒤 다시 연결할 때는 다시 체크해야 한다
+      setTransferAgreed(false);
       // 연결 응답은 204 라 계정 이름이 없다 — 다시 받아 @이름을 보여 준다
       await getQueryClient().invalidateQueries({ queryKey: profileKeys.account(accountId) });
       toast.success('디스코드를 연결했어요');
@@ -96,6 +98,7 @@ export function DiscordRow({
     setNotice(null);
     try {
       await unlinkDiscord(accountId);
+      setTransferAgreed(false);
       toast.success('디스코드 연결을 해제했어요');
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onExpired();

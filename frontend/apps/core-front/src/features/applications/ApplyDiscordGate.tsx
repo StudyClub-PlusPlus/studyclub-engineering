@@ -95,6 +95,7 @@ export function ApplyDiscordGate({
     clearSession();
     setError(null);
     setNotInGuild(false);
+    setTransferAgreed(false);
     onClose();
     router.push(`/${locale}/login?next=${encodeURIComponent(pathname)}`);
   }
@@ -112,6 +113,8 @@ export function ApplyDiscordGate({
     setJoinedAs(null);
     try {
       const { joinedGuild } = await linkDiscord(user.id, code, 'apply_gate', true);
+      // 동의 시각은 연동마다 새로 남는다 — 다음 연동은 다시 체크해야 한다
+      setTransferAgreed(false);
       if (joinedGuild) {
         setJoinedAs((await fetchDiscordHandle(user.id)) ?? '');
         setLinking(false);
@@ -131,6 +134,7 @@ export function ApplyDiscordGate({
 
   function handleClose() {
     setError(null);
+    setTransferAgreed(false);
     setNotInGuild(false);
     setReturnedFromDiscord(false);
     setJoinedAs(null);

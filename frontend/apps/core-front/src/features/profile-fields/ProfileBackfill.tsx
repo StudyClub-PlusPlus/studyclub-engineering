@@ -24,7 +24,7 @@ import { JobField, RealNameField, RegionField } from './ProfileFields';
 import { completeProfile } from './repository';
 import { toSessionUser } from '@/features/account/session';
 import type { Account } from '@/features/account/types';
-import { clearSession, getUser, setUser } from '@/features/auth/auth';
+import { clearSession, getUser, setUser, USER_CHANGED_EVENT } from '@/features/auth/auth';
 import { unlinkDiscord } from '@/features/profile/discord';
 import { fetchAccount } from '@/features/profile/repository';
 import { track } from '@/lib/analytics';
@@ -110,7 +110,7 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
   const [touched, setTouched] = useState(false);
   const [nameTouched, setNameTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState<'server' | 'expired' | 'input' | null>(null);
+  const [problem, setProblem] = useState<'server' | 'expired' | 'input' | 'account' | null>(null);
   const [unlinkBlocked, setUnlinkBlocked] = useState(false);
   const [unlinkedNotice, setUnlinkedNotice] = useState(false);
   const submitting = useRef(false);
@@ -124,9 +124,31 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
   const regionErr = regionError(countryCode, city, locale);
   const consentsValid = privacyAgreed && (!linked || discordAgreed);
   const valid = !nameErr && !roleErr && !regionErr && consentsValid;
-  const disabled = pending || problem === 'expired';
+  const disabled = pending || problem === 'expired' || problem === 'account';
+
+  /** 화면을 연 뒤 다른 탭에서 로그인 계정이 바뀌었는가 — 그렇다면 이 화면의 입력과 동의는 현재 회원의 것이 아니다 */
+  function loginChanged(): boolean {
+    const current = getUser();
+    if (!current || current.id === account.id) return false;
+    setProblem('account');
+    return true;
+  }
+
+  useEffect(() => {
+    const check = () => {
+      const current = getUser();
+      if (current && current.id !== account.id) setProblem('account');
+    };
+    window.addEventListener(USER_CHANGED_EVENT, check);
+    window.addEventListener('storage', check);
+    return () => {
+      window.removeEventListener(USER_CHANGED_EVENT, check);
+      window.removeEventListener('storage', check);
+    };
+  }, [account.id]);
 
   async function disconnectDiscord() {
+    if (loginChanged()) return;
     setUnlinkBlocked(false);
     try {
       await unlinkDiscord(account.id);
@@ -144,6 +166,7 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
     event.preventDefault();
     setTouched(true);
     if (!valid || disabled || submitting.current) return;
+    if (loginChanged()) return;
     submitting.current = true;
     setPending(true);
     setProblem(null);
@@ -172,7 +195,11 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
 
   const nickname = account.nickname ?? '';
   const alertText =
-    problem === 'expired'
+    problem === 'account'
+      ? ko
+        ? '다른 탭에서 로그인한 계정이 바뀌었어요. 저장하지 않았어요. 화면을 새로 불러와 현재 계정으로 다시 입력해 주세요.'
+        : 'The account signed in on another tab has changed. Nothing was saved. Reload to continue with the current account.'
+      : problem === 'expired'
       ? ko
         ? '로그인 시간이 만료됐어요. 다시 로그인하면 입력하던 내용을 이어서 작성할 수 있어요.'
         : 'Your session has expired. Log in again to continue where you left off.'
@@ -222,6 +249,11 @@ function ProfileBackfillForm({ locale, next, account }: { locale: Locale; next: 
               <AlertCircle size={17} className='mt-0.5 shrink-0' />
               <p>{alertText}</p>
             </div>
+            {problem === 'account' && (
+              <Button type='button' variant='secondary' size='sm' className='mt-3' onClick={() => window.location.reload()}>
+                {ko ? '화면 새로 불러오기' : 'Reload'}
+              </Button>
+            )}
             {problem === 'expired' && (
               <Link
                 onClick={() => saveProfileDraft(account.id, { realName, jobSelection, jobCustom, countryCode, city })}

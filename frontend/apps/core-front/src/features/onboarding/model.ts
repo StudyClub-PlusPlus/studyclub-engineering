@@ -15,8 +15,16 @@ export const onboardingDraftSchema = z.object({
   termsOfServiceAgreed: z.boolean(),
   privacyPolicyAgreed: z.boolean(),
   marketingAgreed: z.boolean(),
+  /** 초안에 체크할 때 보인 동의 문안 버전 — 없거나 지금과 다르면 복원할 때 약관·처리방침 체크를 푼다 */
+  consentVersion: z.string().optional(),
 });
 export type OnboardingDraft = z.infer<typeof onboardingDraftSchema>;
+
+/**
+ * 가입 화면의 이용약관·개인정보 처리방침 문안이 바뀔 때 올린다(`legal/content.ts` 개정과 함께).
+ * 서버는 동의 시각과 현재 버전을 기록하므로, 옛 문안에 한 체크가 새 문안 동의로 남지 않게 초안에 함께 적는다.
+ */
+export const ONBOARDING_CONSENT_VERSION = '2026-12-privacy-2.0';
 
 const DRAFT_PREFIX = 'sc_onboarding_draft_';
 
@@ -38,7 +46,7 @@ export function readDraft(accountId: number): OnboardingDraft | null {
 export function saveDraft(accountId: number, draft: OnboardingDraft) {
   if (typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(draftKey(accountId), JSON.stringify(draft));
+    sessionStorage.setItem(draftKey(accountId), JSON.stringify({ ...draft, consentVersion: ONBOARDING_CONSENT_VERSION }));
   } catch {
     // Storage may be disabled.
   }
@@ -55,7 +63,17 @@ export function clearDraft(accountId: number) {
 
 export function initialDraft(accountId: number, suggestedNickname: string | null): OnboardingDraft {
   const saved = readDraft(accountId);
-  if (saved) return { ...saved, timeZone: isNamedTimeZone(saved.timeZone) ? saved.timeZone : '' };
+  if (saved) {
+    const current = saved.consentVersion === ONBOARDING_CONSENT_VERSION;
+    return {
+      ...saved,
+      timeZone: isNamedTimeZone(saved.timeZone) ? saved.timeZone : '',
+      // 입력값은 살리고, 옛 문안에 한 필수 동의 체크만 푼다
+      termsOfServiceAgreed: current && saved.termsOfServiceAgreed,
+      privacyPolicyAgreed: current && saved.privacyPolicyAgreed,
+      consentVersion: ONBOARDING_CONSENT_VERSION,
+    };
+  }
   let detected = '';
   try {
     detected = Intl.DateTimeFormat().resolvedOptions().timeZone;

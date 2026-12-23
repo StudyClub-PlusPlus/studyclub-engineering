@@ -161,7 +161,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
     saveDraft(accountId, draft);
   }, [accountId, draft]);
 
-  function update(field: keyof OnboardingDraft, value: OnboardingDraft[keyof OnboardingDraft]) {
+  function update(field: Exclude<keyof OnboardingDraft, 'consentVersion'>, value: OnboardingDraft[Exclude<keyof OnboardingDraft, 'consentVersion'>]) {
     setValue(field, value, { shouldDirty: true });
     if (field === 'realName') {
       setFieldErrors((previous) => ({ ...previous, realName: undefined }));

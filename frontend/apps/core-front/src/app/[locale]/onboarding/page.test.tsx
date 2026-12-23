@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OnboardingPage from './page';
+import { ONBOARDING_CONSENT_VERSION } from '@/features/onboarding/model';
 import { ApiError } from '@/lib/http';
 
 const mocks = vi.hoisted(() => ({ complete: vi.fn(), availability: vi.fn(), replace: vi.fn(), setUser: vi.fn() }));
@@ -52,7 +53,8 @@ const draftKey = 'sc_onboarding_draft_1';
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
-  sessionStorage.setItem(draftKey, JSON.stringify(draft));
+  // 현재 동의 문안 버전으로 저장된 초안 — 버전이 다르거나 없으면 동의 체크는 복원되지 않는다
+  sessionStorage.setItem(draftKey, JSON.stringify({ ...draft, consentVersion: ONBOARDING_CONSENT_VERSION }));
   mocks.availability.mockResolvedValue({ available: true });
 });
 afterEach(cleanup);
@@ -207,7 +209,7 @@ describe('onboarding form', () => {
     reject(new ApiError(500, 'failure'));
     await screen.findByText('저장하지 못했어요. 입력한 내용은 유지됐으니 다시 시도해 주세요.');
     expect(screen.getByRole('textbox', { name: /닉네임/ })).toHaveValue('테스터');
-    expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toEqual(draft);
+    expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toEqual({ ...draft, consentVersion: ONBOARDING_CONSENT_VERSION });
     expect(screen.getByRole('checkbox', { name: '만 14세 이상입니다' })).toBeChecked();
   });
 });
