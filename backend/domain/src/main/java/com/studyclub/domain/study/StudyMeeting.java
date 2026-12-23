@@ -86,22 +86,24 @@ public class StudyMeeting extends BaseEntity {
     }
 
     /**
-     * 클럽 기수의 날마다 회차 — 기수 시작({@code cohortStartAt})을 KST 로 본 달의 1일~말일, 하루 하나. 예정 시각은 그 날 0시(KST).
-     * 시작이 달 중간이어도 1일부터 만든다 — 시작 전 날은 {@link #isBeforeCohortStart} 로 판정해 출석률에서 빼고 저장을 막는다
-     * (specs/club-cohort/spec.md 「날마다 회차」). 종료일은 보지 않는다. 시작이 없으면 달을 알 수 없어 빈 목록. 출석 행은 만들지 않는다 —
-     * 입력하지 않은 날은 「기록 없음」이다 (POL-0012).
+     * 클럽 기수의 날마다 회차 — KST 로 본 기수 시작일부터 마지막 진행일까지, 하루 하나. 예정 시각은 그 날 0시(KST). 종료가 없거나 시작보다 앞서면 시작한
+     * 달의 말일까지다. 시작이 없으면 빈 목록. 출석 행은 만들지 않는다 — 입력하지 않은 날은 「기록 없음」이다 (POL-0012).
      *
      * <p>예정 시각 오름차순으로 돌려준다 — 저장도 이 순서로 한다(회차 추가와 같은 이유, 디스코드 출석 잠금과 교착하지 않게).
      */
-    public static List<StudyMeeting> clubDaily(Long studyGroupId, Instant cohortStartAt) {
+    public static List<StudyMeeting> clubDaily(
+            Long studyGroupId, Instant cohortStartAt, Instant cohortEndAt) {
         if (cohortStartAt == null) {
             return List.of();
         }
-        YearMonth month = clubMonthOf(cohortStartAt);
-        List<StudyMeeting> meetings = new ArrayList<>(month.lengthOfMonth());
-        for (LocalDate day = month.atDay(1);
-                !day.isAfter(month.atEndOfMonth());
-                day = day.plusDays(1)) {
+        LocalDate first = LocalDate.ofInstant(cohortStartAt, MeetingSchedule.DEFAULT_ZONE);
+        LocalDate last =
+                cohortEndAt == null || !cohortEndAt.isAfter(cohortStartAt)
+                        ? YearMonth.from(first).atEndOfMonth()
+                        : LocalDate.ofInstant(
+                                cohortEndAt.minusMillis(1), MeetingSchedule.DEFAULT_ZONE);
+        List<StudyMeeting> meetings = new ArrayList<>();
+        for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
             meetings.add(
                     schedule(
                             studyGroupId,

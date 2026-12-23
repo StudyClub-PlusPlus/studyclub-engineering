@@ -403,15 +403,34 @@ public class Study extends BaseEntity {
         return current == StudyStatus.ENDED || current == StudyStatus.CLOSED;
     }
 
+    /** 저장된 {@code COHORT_MONTH}. 비어 있으면 null. */
+    public YearMonth storedCohortMonth() {
+        return cohortMonth == null ? null : YearMonth.from(cohortMonth);
+    }
+
     public YearMonth clubCohortMonth() {
         return cohortMonth != null
                 ? YearMonth.from(cohortMonth)
                 : StudyMeeting.clubMonthOf(startAt);
     }
 
+    /** 다음 기수의 시작일 — 이 기수 마지막 진행일의 다음 날(KST). 종료일이 없으면 null. */
+    private LocalDate nextCohortStartDay() {
+        return endAt == null
+                ? null
+                : LocalDate.ofInstant(endAt.minusMillis(1), MeetingSchedule.DEFAULT_ZONE)
+                        .plusDays(1);
+    }
+
+    /** 다음 기수의 달 — 시작일의 달. 종료일을 당겨 이번 기수와 같은 달에 시작하면 그다음 달이다. */
     public YearMonth nextCohortMonth() {
-        YearMonth month = clubCohortMonth();
-        return month == null ? null : month.plusMonths(1);
+        LocalDate day = nextCohortStartDay();
+        if (day == null) {
+            return null;
+        }
+        YearMonth startMonth = YearMonth.from(day);
+        YearMonth current = clubCohortMonth();
+        return current == null || startMonth.isAfter(current) ? startMonth : current.plusMonths(1);
     }
 
     public void syncCohortMonthToStart() {
@@ -427,11 +446,13 @@ public class Study extends BaseEntity {
         if (kind != StudyKind.CLUB) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "studyId: 클럽 기수가 아닙니다.");
         }
-        YearMonth next = nextCohortMonth();
-        if (next == null) {
+        LocalDate startDay = nextCohortStartDay();
+        if (startDay == null) {
             throw new BusinessException(
-                    ErrorCode.INVALID_INPUT, "studyId: 시작일이 없어 이 기수의 달을 알 수 없습니다.");
+                    ErrorCode.INVALID_INPUT, "endAt: 종료일이 없어 다음 기수 기간을 정할 수 없습니다. 종료일을 먼저 입력하세요.");
         }
+        YearMonth month = nextCohortMonth();
+        ClubPeriod period = ClubPeriod.startingOn(startDay, month);
         return Study.builder()
                 .programId(programId)
                 .title(programTitle)
@@ -443,22 +464,24 @@ public class Study extends BaseEntity {
                 .driveUrl(driveUrl)
                 .createdBy(accountId)
                 .ownerCaptainId(accountId)
-                .cohortMonth(next.atDay(1))
-                .startAt(firstMomentOf(next))
-                .endAt(firstMomentOf(next.plusMonths(1)))
+                .cohortMonth(month.atDay(1))
+                .startAt(period.startAt())
+                .endAt(period.endAt())
                 .build();
     }
 
+    /** 다음 기수의 모집 마감 — 다음 기수 시작 전날 23:59:59(KST). 종료일이 없으면 null. */
     public Instant nextCohortRecruitDeadline() {
-        YearMonth month = clubCohortMonth();
-        return month == null
+        LocalDate day = nextCohortStartDay();
+        return day == null
                 ? null
                 : TimeZoneFormatService.endOfDay(
-                        month.atEndOfMonth(), MeetingSchedule.DEFAULT_ZONE.getId());
+                        day.minusDays(1), MeetingSchedule.DEFAULT_ZONE.getId());
     }
 
-    private static Instant firstMomentOf(YearMonth month) {
-        return month.atDay(1).atStartOfDay(MeetingSchedule.DEFAULT_ZONE).toInstant();
+    /** 신청할 때 「일정 참여 확인」을 받는가. 클럽은 모임 시각이 없어 묻지 않는다 (POL-0012). */
+    public boolean requiresScheduleAgreement(boolean club) {
+        return !club && schedule != null && !schedule.isBlank();
     }
 
     public boolean canCopy(StudyKind kind, Instant asOf) {

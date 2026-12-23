@@ -71,6 +71,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('스터디 신청 — 일정 확인 문항', () => {
+  it('서버가 요구하지 않으면(클럽) 진행 일정이 있어도 묻지 않는다', async () => {
+    mount([{ ...form(['a'], 'v1'), schedule: '매일 인증', scheduleConfirmRequired: false }], []);
+
+    await screen.findByText('지원 사유');
+    expect(screen.queryByText('매일 인증 참여 가능합니다')).not.toBeInTheDocument();
+  });
+
+  it('서버가 요구하면 묻는다', async () => {
+    mount([{ ...form(['a'], 'v1'), schedule: '매주 수', scheduleConfirmRequired: true }], []);
+
+    expect(await screen.findByText('매주 수 참여 가능합니다')).toBeInTheDocument();
+  });
+});
+
 describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () => {
   it('조회한 질문 버전을 보내고, 409 를 받으면 폼을 다시 읽어 바뀐 질문의 답만 지운다', async () => {
     const fetch = mount(

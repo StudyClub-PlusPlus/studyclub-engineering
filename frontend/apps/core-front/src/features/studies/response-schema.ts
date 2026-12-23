@@ -52,6 +52,7 @@ export const apiStudyDetailSchema = z.object({
   ...studyTimeFields,
   canApply: z.boolean(),
   startAt: z.union([z.string(), z.null()]),
+  cohortMonth: z.string().nullish(),
   endAt: z.union([z.string(), z.null()]),
   discordChannelUrl: z.union([z.string(), z.null()]),
   driveUrl: z.union([z.string(), z.null()]),

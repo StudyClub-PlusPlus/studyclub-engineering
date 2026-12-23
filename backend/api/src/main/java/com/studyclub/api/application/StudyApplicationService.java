@@ -258,13 +258,14 @@ public class StudyApplicationService {
             Study study,
             SubmitStudyApplicationRequest request,
             List<ApplicationFormQuestion> questions) {
-        boolean hasSchedule = study.getSchedule() != null && !study.getSchedule().isBlank();
+        boolean club = studyRepository.isClub(study.getId());
         return StudyApplicationAnswer.create(
                 request.discordNickname(),
                 request.availableDays(),
-                request.scheduleAgreed(),
+                // 클럽은 받지 않는다 — 문항을 보여 주던 예전 화면이 보낸 값은 버린다
+                club ? null : request.scheduleAgreed(),
                 request.answers(),
-                hasSchedule,
+                study.requiresScheduleAgreement(club),
                 questions);
     }
 

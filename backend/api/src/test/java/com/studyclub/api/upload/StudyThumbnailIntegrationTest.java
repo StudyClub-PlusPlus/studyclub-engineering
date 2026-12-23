@@ -140,6 +140,7 @@ class StudyThumbnailIntegrationTest {
                         Instant.now().plus(10, ChronoUnit.DAYS),
                         sourceId,
                         true,
+                        null,
                         null);
 
         org.mockito.Mockito.doAnswer(
@@ -332,6 +333,7 @@ class StudyThumbnailIntegrationTest {
                 Instant.now().plus(10, ChronoUnit.DAYS),
                 sourceId,
                 true,
+                null,
                 null);
     }
 
@@ -390,6 +392,7 @@ class StudyThumbnailIntegrationTest {
                         Instant.now().plus(10, ChronoUnit.DAYS),
                         sourceId,
                         true,
+                        null,
                         null);
         assertThatThrownBy(() -> studyService.create(captain, request, SEOUL))
                 .isInstanceOfSatisfying(

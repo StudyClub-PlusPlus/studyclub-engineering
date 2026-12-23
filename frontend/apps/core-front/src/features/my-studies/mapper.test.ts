@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { cohortSpan } from '@/features/my-studies/club-card';
 import { toJoinedStudy } from '@/features/my-studies/mapper';
 
 const base = {
@@ -52,5 +53,12 @@ describe('toJoinedStudy', () => {
   it('담당 캡틴이면 LEADER 여부와 상관없이 캡틴이다', () => {
     expect(toJoinedStudy({ ...base, participantRole: 'MEMBER', captain: true }).role).toBe('captain');
     expect(toJoinedStudy({ ...base, participantRole: 'MEMBER', captain: false }).role).toBe('crew');
+  });
+});
+
+describe('toJoinedStudy — 클럽 카드', () => {
+  it('종료일을 옮겨 카드가 저장된 기간을 센다', () => {
+    const card = toJoinedStudy({ ...base, studyKind: 'CLUB', startAt: '2027-02-28T15:00:00Z', endAt: '2027-04-04T15:00:00Z' });
+    expect(cohortSpan(card)).toBe('2027-03-01 ~ 2027-04-04');
   });
 });

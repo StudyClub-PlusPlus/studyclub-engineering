@@ -126,12 +126,12 @@ function stubFetch() {
   );
 }
 
-function mount() {
+function mount(study: ApiStudyDetail = detail) {
   const onDirtyChange = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ClubAttendanceTab detail={detail} onDirtyChange={onDirtyChange} />
+      <ClubAttendanceTab detail={study} onDirtyChange={onDirtyChange} />
     </QueryClientProvider>,
   );
   return { onDirtyChange };
@@ -185,6 +185,11 @@ describe('응답 ↔ 날짜 판', () => {
 });
 
 describe('출석 탭(클럽 기수)', () => {
+  it('기수의 달은 시작일이 아니라 cohortMonth 다 — 3월 21일에 시작한 4월 기수', async () => {
+    mount({ ...detail, startAt: '2027-03-20T15:00:00Z', cohortMonth: '2027-04' });
+    expect(await screen.findByText('2027년 4월')).toBeInTheDocument();
+  });
+
   it('멤버 × 그 달 날짜 판 — 신청 답 · 출석률 · 날마다 출석 수, 참여 중단한 사람은 맨 아래', async () => {
     mount();
     const row = await rowOf('새벽세시');

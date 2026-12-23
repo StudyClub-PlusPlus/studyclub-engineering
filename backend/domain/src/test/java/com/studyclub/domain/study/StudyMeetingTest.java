@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -199,11 +200,11 @@ class StudyMeetingTest {
     }
 
     @Test
-    @DisplayName("클럽 날마다 회차 — 시작하는 달(KST)의 1일~말일, 예정 시각은 그 날 0시 KST")
-    void clubDailyCoversMonth() {
+    @DisplayName("클럽 날마다 회차 — 종료가 없으면 시작일부터 그 달 말일까지, 예정 시각은 그 날 0시 KST")
+    void clubDailyWithoutEndCoversRestOfMonth() {
         // 2월 1일 0시 KST
         List<StudyMeeting> meetings =
-                StudyMeeting.clubDaily(7L, Instant.parse("2027-01-31T15:00:00Z"));
+                StudyMeeting.clubDaily(7L, Instant.parse("2027-01-31T15:00:00Z"), null);
 
         assertThat(meetings).hasSize(28);
         assertThat(meetings.get(0).getScheduledAt())
@@ -214,23 +215,34 @@ class StudyMeetingTest {
     }
 
     @Test
-    @DisplayName("클럽 날마다 회차 — 시작이 달 중간이어도 1일부터 말일까지")
-    void clubDailyStartsFromFirstDayEvenMidMonth() {
-        // 12월 15일 10:00 KST
+    @DisplayName("클럽 날마다 회차 — 3월 기수가 4/4 에 끝나면 4월 4일까지 만든다")
+    void clubDailyFollowsEndAcrossMonths() {
         List<StudyMeeting> meetings =
-                StudyMeeting.clubDaily(1L, Instant.parse("2026-12-15T01:00:00Z"));
+                StudyMeeting.clubDaily(
+                        1L,
+                        ClubPeriod.of(YearMonth.of(2027, 3)).startAt(),
+                        ClubPeriod.of(YearMonth.of(2027, 3)).endAt());
 
-        assertThat(meetings).hasSize(31);
-        assertThat(meetings.get(0).getScheduledAt())
-                .isEqualTo(Instant.parse("2026-11-30T15:00:00Z"));
-        assertThat(meetings.get(30).getScheduledAt())
-                .isEqualTo(Instant.parse("2026-12-30T15:00:00Z"));
+        assertThat(meetings).hasSize(35);
+        assertThat(meetings.getLast().getScheduledAt())
+                .isEqualTo(Instant.parse("2027-04-03T15:00:00Z"));
     }
 
     @Test
-    @DisplayName("클럽 날마다 회차 — 달은 KST 로 본다 (UTC 로는 전달 말일 15시여도 KST 1일이면 그 달)")
+    @DisplayName("클럽 날마다 회차 — 1일~말일로 저장된 기수는 그대로 한 달이다")
+    void clubDailyKeepsCalendarMonthCohort() {
+        assertThat(
+                        StudyMeeting.clubDaily(
+                                1L,
+                                Instant.parse("2026-11-30T15:00:00Z"),
+                                Instant.parse("2026-12-31T15:00:00Z")))
+                .hasSize(31);
+    }
+
+    @Test
+    @DisplayName("클럽 날마다 회차 — 날짜는 KST 로 본다 (UTC 로는 전달 말일 15시여도 KST 1일이면 그 달)")
     void clubDailyUsesKstMonth() {
-        assertThat(StudyMeeting.clubDaily(1L, Instant.parse("2027-03-31T15:00:00Z")))
+        assertThat(StudyMeeting.clubDaily(1L, Instant.parse("2027-03-31T15:00:00Z"), null))
                 .hasSize(30)
                 .first()
                 .extracting(StudyMeeting::getScheduledAt)
@@ -240,7 +252,7 @@ class StudyMeetingTest {
     @Test
     @DisplayName("클럽 날마다 회차 — 시작이 없으면 달을 알 수 없어 만들지 않는다")
     void clubDailyEmptyWithoutStart() {
-        assertThat(StudyMeeting.clubDaily(1L, null)).isEmpty();
+        assertThat(StudyMeeting.clubDaily(1L, null, null)).isEmpty();
     }
 
     @Test

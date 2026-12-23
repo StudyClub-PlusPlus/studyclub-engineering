@@ -294,7 +294,7 @@ class AdminStudyCrudIntegrationTest {
                                 "selected",
                                 "zones",
                                 List.of("Asia/Seoul", "America/Los_Angeles")))
-                .containsEntry("recruitmentTimeZoneLabel", "한국 / 미국 · LA")
+                .containsEntry("recruitmentTimeZoneLabel", "한국 미국 동시 진행")
                 .doesNotContainKey("timezone");
         assertThat(zonesInDb(studyId))
                 .containsExactlyInAnyOrder("Asia/Seoul", "America/Los_Angeles");
@@ -393,6 +393,8 @@ class AdminStudyCrudIntegrationTest {
         Map<String, Object> body = new HashMap<>(createBody("날짜 입력"));
         body.put("recruitDeadline", deadlineDate);
         body.put("startAt", startDate);
+        body.put("studyKind", "STUDY"); // 클럽의 날짜는 표시 시간대와 무관하게 KST 다
+        body.remove("endAt");
 
         Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
 
@@ -507,6 +509,7 @@ class AdminStudyCrudIntegrationTest {
         Map<String, Object> body = new HashMap<>(createBody("종료일 등록"));
         body.put("startAt", startDate);
         body.put("endAt", endDate);
+        body.put("studyKind", "STUDY"); // 클럽의 날짜는 표시 시간대와 무관하게 KST 다
 
         Long studyId = createStudy(body, "?displayTimeZone=America/Toronto");
 
@@ -657,7 +660,11 @@ class AdminStudyCrudIntegrationTest {
     @Test
     @DisplayName("성공(종료일) - 진행 중인 스터디는 종료일을 넣고 · 늦추고 · null 로 비운다")
     void updateChangesEndAtWhileOngoing() {
-        Long studyId = createStudy("진행 중 종료일");
+        // 종료일을 비울 수 있는 것은 일반 스터디다
+        Map<String, Object> study = new HashMap<>(createBody("진행 중 종료일"));
+        study.put("studyKind", "STUDY");
+        study.remove("endAt");
+        Long studyId = createStudy(study);
         jdbcTemplate.update(
                 "UPDATE STUDY SET STATUS = 'OPEN', START_AT = ? WHERE ID = ?",
                 Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)),
@@ -879,10 +886,14 @@ class AdminStudyCrudIntegrationTest {
                 "소개",
                 "category",
                 "DATA",
+                "programTitle",
+                title,
                 "studyKind",
                 "CLUB",
                 "startAt",
-                "2026-01-01");
+                "2026-01-01",
+                "endAt",
+                java.time.LocalDate.now().plusDays(60).toString());
     }
 
     @SuppressWarnings("rawtypes")
