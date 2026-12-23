@@ -44,7 +44,7 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
   /** 「채널 만들기」 창에 적는 이름. null 이면 창이 닫혀 있다. */
   const [discordName, setDiscordName] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
-  // TODO(api): 작성자 · 작성일시는 상세 응답에 없다 (PRD 개발 범위). 목 데이터에는 작성 시각이 없어 모집 시작일로 만든다
+  // TODO(api): 생성자 · 생성일시는 상세 응답에 없다 (PRD 개발 범위). 목 데이터에는 생성 시각이 없어 모집 시작일로 만든다
   const createdDate = study.publish_at ?? (isReusedDraft(study) ? new Date().toISOString().slice(0, 10) : undefined);
   const created = createdDate ? wallParts(new Date(`${createdDate}T01:00:00Z`), zone) : undefined;
   const discordBlocked = savedDiscordUrl
@@ -113,11 +113,11 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
       <div className='mb-6 flex flex-col gap-3 border-b border-border pb-4'>
         <dl data-anno='edit:5' className='flex flex-wrap gap-x-6 gap-y-1 type-body-sm'>
           <div className='flex gap-2'>
-            <dt className='text-fg-muted'>작성자</dt>
+            <dt className='text-fg-muted'>생성자</dt>
             <dd>{studyAuthor(study).name}</dd>
           </div>
           <div className='flex gap-2'>
-            <dt className='text-fg-muted'>작성일시</dt>
+            <dt className='text-fg-muted'>생성일시</dt>
             <dd className='tnum'>{created ? `${created.date} ${created.time}` : '—'}</dd>
           </div>
         </dl>

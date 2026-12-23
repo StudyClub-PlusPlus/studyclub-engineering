@@ -268,7 +268,7 @@ private StudyDetailResponse toDetail(Study study) {
 > playground 화면 명세다:
 > [studies/spec.ts](../../frontend/apps/playground/src/app/(proto)/proto/console/studies/spec.ts).
 >
-> **운영 콘솔 목록 갱신(2026-09-29)**: **작성자** 열을 추가하고 **출석률** 열을 뺐다. 작성자는 등록한
+> **운영 콘솔 목록 갱신(2026-09-29)**: **생성자** 열을 추가하고 **출석률** 열을 뺐다. 생성자는 등록한
 > 캡틴의 닉네임(`ACCOUNT.NICKNAME`)이고 `STUDY.CREATED_BY` 로 찾는다 — 컬럼이 없던 시절
 > 등록된 스터디는 비어 있어 「—」로 보인다. 출석률은 기수 운영 화면(위 요약 카드 · 출석 탭)에서 본다 — 목록 응답에
 > 넣지 않는다. 정본: [captain-list-all-studies PRD](../../01-planning/stories/captain-list-all-studies/PRD.md)
@@ -292,7 +292,7 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **Method / Path**: `GET /api/admin/studies/search` — `AdminStudyController` · 구현완료
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`AdminStudyController` 의 `@RequireAdmin` → `AdminGuardInterceptor` → `StudyCaptainGuard.assertCaptain`). 아니면 403 `FORBIDDEN`
-- **설명**: 고르는 칸에 쓰는 가벼운 검색. 제목 또는 한 줄 소개로 찾아 `STUDY` 의 ID·제목과 건수만 읽는다 — 모집·명부·작성자를 조회하지 않는다. 거르기 조건은 [스터디 목록 조회 (백오피스)](#스터디-목록-조회-백오피스)와 같다
+- **설명**: 고르는 칸에 쓰는 가벼운 검색. 제목 또는 한 줄 소개로 찾아 `STUDY` 의 ID·제목과 건수만 읽는다 — 모집·명부·생성자를 조회하지 않는다. 거르기 조건은 [스터디 목록 조회 (백오피스)](#스터디-목록-조회-백오피스)와 같다
 - **Query**:
 
 | 이름 | 타입 | 필수 | 설명 |
@@ -471,13 +471,13 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **프론트엔드 사용처**: `back-office-front` `features/studies/queries.ts` 의 `useStudyDetail`
 
-### 작성자 · 작성일시 (스펙작성중, 2026-12-22)
+### 생성자 · 생성일시 (스펙작성중, 2026-12-22)
 
 Story PRD: [study-edit](../../01-planning/stories/study-edit/PRD.md) 5. 백오피스 상세 응답에만 더한다. 공개 상세(`GET /api/studies/{studyId}`)에는 싣지 않는다.
 
 | 필드 | 타입 | Nullable | 설명 | 출처 |
 |---|---|---|---|---|
-| authorNickname | String | Y | 작성자 닉네임. `CREATED_BY` 가 null(옛 데이터 · 탈퇴)이면 null. 목록의 `authorNickname` 과 같은 값 | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
+| authorNickname | String | Y | 생성자 닉네임. `CREATED_BY` 가 null(옛 데이터 · 탈퇴)이면 null. 목록의 `authorNickname` 과 같은 값 | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
 | createdAt | String (UTC ISO 8601) | N | 이 기수를 등록한 일시 | STUDY.CREATED_AT |
 
 ---
@@ -557,7 +557,7 @@ Story PRD: [study-edit](../../01-planning/stories/study-edit/PRD.md) 5. 백오�
 | STUDY.STATUS               | `DRAFT`                    | 등록 후 ADMIN이 [공개(모집 시작)](#스터디-공개--공개-취소)로 OPEN 으로 전환                                                                   |
 | STUDY_RECRUITMENT.START_AT | `null`                     | 등록 시 비워 둔다(V49 부터 NULL 허용). 공개(`STATUS: DRAFT → OPEN`) 시 최신 회차 `START_AT` 을 `now()` 로 채우고, 공개 취소 시 `null` 로 되돌린다. 공개 판정 자체는 `STATUS` 로 한다 — `START_AT` 은 "모집이 언제 시작됐는가"를 기록하는 사실 데이터다 |
 | STUDY_PROGRAM.TITLE        | 요청의 `title`             | 새 프로그램일 때만. 프로그램 제목은 첫 기수 제목을 따른다                                                                                     |
-| STUDY.CREATED_BY           | 요청한 계정의 `ACCOUNT.ID` | 작성자. 인증 토큰의 계정으로 채우고 요청 바디로 받지 않는다. 등록 뒤 바뀌지 않는다 — PATCH 가 건드리지 않는다. 구현됨(V29). 「등록한 사람」 기록이다 — 권한 판정에 쓰지 않는다 (2026-11-16) |
+| STUDY.CREATED_BY           | 요청한 계정의 `ACCOUNT.ID` | 생성자. 인증 토큰의 계정으로 채우고 요청 바디로 받지 않는다. 등록 뒤 바뀌지 않는다 — PATCH 가 건드리지 않는다. 구현됨(V29). 「등록한 사람」 기록이다 — 권한 판정에 쓰지 않는다 (2026-11-16) |
 | STUDY.OWNER_CAPTAIN_ID     | 요청한 계정의 `ACCOUNT.ID` | **담당 캡틴**. 등록할 때 만든 캡틴으로 채운다. PATCH 가 건드리지 않는다 — 바꾸는 곳은 [신청자 탭 담당 캡틴 바꾸기](../study-group/spec.md#담당-캡틴-바꾸기). 명부에 넣지 않는다 — 참여하려면 신청한다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) |
 
 ### Response — 201 No Content

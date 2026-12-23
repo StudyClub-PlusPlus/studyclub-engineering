@@ -345,12 +345,12 @@ export const EDIT_SPEC: ScreenSpec = {
     },
     {
       n: '5',
-      title: '작성자 · 작성일시',
+      title: '생성자 · 생성일시',
       when: '정보 탭을 보고 있을 때',
-      display: ['카드 맨 위 「작성자」 닉네임 · 「작성일시」 yyyy-mm-dd HH:mm (헤더에서 고른 표시 시간대). 읽기 전용'],
+      display: ['카드 맨 위 「생성자」 닉네임 · 「생성일시」 yyyy-mm-dd HH:mm (헤더에서 고른 표시 시간대). 읽기 전용'],
       policy: [
-        '작성자는 이 기수를 등록한 캡틴이다. 담당 캡틴을 바꿔도 그대로다',
-        '기록이 없거나 작성자가 탈퇴했으면 「—」',
+        '생성자는 이 기수를 등록한 캡틴이다. 담당 캡틴을 바꿔도 그대로다',
+        '기록이 없거나 생성자가 탈퇴했으면 「—」',
       ],
       data: ['STUDY.CREATED_BY → ACCOUNT.NICKNAME', 'STUDY.CREATED_AT'],
     },

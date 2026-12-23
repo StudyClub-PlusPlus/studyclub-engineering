@@ -24,7 +24,7 @@
     {
       "story": "study-edit",
       "name": "info-author-discord",
-      "title": "정보 탭: 작성자 · 작성일시 · 디스코드 채널(미연결)",
+      "title": "정보 탭: 생성자 · 생성일시 · 디스코드 채널(미연결)",
       "path": "/proto/console/studies/1",
       "viewport": "desktop"
     },

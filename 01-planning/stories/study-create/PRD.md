@@ -336,7 +336,7 @@ erDiagram
 
 ### 외부 연동
 
-- 디스코드: 등록이 커밋된 뒤 봇에 스터디 생성을 요청한다. 실패하면 재시도 엔드포인트로 다시 연결한다 — [discord-study-link/spec.md](../../../specs/discord-study-link/spec.md)
+- 디스코드: 등록이 커밋된 뒤 봇에 스터디 생성을 요청한다. 실패하면 재시도 엔드포인트로 다시 연결한다. 디스코드 채널 주소를 적고 등록하면 요청하지 않는다(스펙작성중, 2026-12-23) — [discord-study-link/spec.md](../../../specs/discord-study-link/spec.md)
 - 스토리지: 썸네일 업로드 — 미정
 
 ## 4. 미확정
