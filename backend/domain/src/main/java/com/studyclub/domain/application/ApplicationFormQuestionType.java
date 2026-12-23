@@ -17,6 +17,11 @@ public enum ApplicationFormQuestionType {
         return this == TEXT || this == TEXTAREA;
     }
 
+    /** 「출석부에 표시」를 켤 수 있는가. 긴 글은 출석부 열에 담지 않는다 */
+    public boolean supportsRoster() {
+        return this != TEXTAREA;
+    }
+
     public boolean supportsOther() {
         return this == RADIO || this == CHECKBOX;
     }

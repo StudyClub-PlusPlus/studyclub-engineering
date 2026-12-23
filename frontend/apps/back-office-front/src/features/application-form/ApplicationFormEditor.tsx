@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
@@ -178,7 +178,6 @@ export function ApplicationFormEditor({
           summary={selectedId === HEADER_ID ? values.description : values.description || summary}
           onTitleChange={(value) => setValue('title', value, { shouldDirty: true })}
           onSummaryChange={(value) => setValue('description', value, { shouldDirty: true })}
-          account={{ name: '홍길동', email: 'applicant@example.com' }}
         />
         {(errors.title || errors.description) && (
           <p role='alert' className='type-body-sm text-error-700'>
@@ -190,6 +189,13 @@ export function ApplicationFormEditor({
         </section>
         <section className={formCardClass()}>
           <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+          <div className='mt-3 flex justify-end border-t border-border pt-3'>
+            <Switch
+              label='요일 묻기'
+              checked={values.askAvailableDays !== false}
+              onCheckedChange={(next) => setValue('askAvailableDays', next, { shouldDirty: true })}
+            />
+          </div>
         </section>
         {!club && schedule?.trim() && (
           <section className={formCardClass()} aria-label='진행 일정 참여 확인'>
@@ -252,6 +258,7 @@ export function ApplicationFormEditor({
                             : undefined,
                           allowOther: allowsOther(type) ? question.allowOther : undefined,
                           placeholder: needsOptions(type) ? undefined : question.placeholder,
+                          showInRoster: type === 'textarea' ? undefined : question.showInRoster,
                         });
                       }}
                     >
@@ -318,7 +325,7 @@ export function ApplicationFormEditor({
                         checked={question.required}
                         onChange={(event) => update(index, { required: event.target.checked })}
                       />
-                      {club && (
+                      {club && question.type !== 'textarea' && (
                         <Checkbox
                           label='출석부 표시'
                           checked={Boolean(question.showInRoster)}

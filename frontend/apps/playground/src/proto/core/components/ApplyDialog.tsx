@@ -418,22 +418,24 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-            <p className='type-label-lg text-neutral-800'>
-              {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-            </p>
-            <div className='mt-2 flex flex-col gap-2'>
-              {AVAILABLE_DAYS.map((d) => (
-                <Checkbox
-                  key={d.key}
-                  label={locale === 'ko' ? d.ko : d.en}
-                  checked={days.includes(d.key)}
-                  onChange={() => toggleDay(d.key)}
-                />
-              ))}
-            </div>
-            <FieldHint field='days' />
-          </section>
+          {study.applicationFormAskDays !== false && (
+            <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+              <p className='type-label-lg text-neutral-800'>
+                {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+              </p>
+              <div className='mt-2 flex flex-col gap-2'>
+                {AVAILABLE_DAYS.map((d) => (
+                  <Checkbox
+                    key={d.key}
+                    label={locale === 'ko' ? d.ko : d.en}
+                    checked={days.includes(d.key)}
+                    onChange={() => toggleDay(d.key)}
+                  />
+                ))}
+              </div>
+              <FieldHint field='days' />
+            </section>
+          )}
 
           {fixedSchedule && (
             <section

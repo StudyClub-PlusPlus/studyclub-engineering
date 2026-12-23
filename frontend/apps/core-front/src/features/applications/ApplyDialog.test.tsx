@@ -123,3 +123,17 @@ describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () 
     expect(body).not.toHaveProperty('questionVersion');
   });
 });
+
+describe('스터디 신청 — 요일 문항을 끈 폼', () => {
+  it('참여 가능한 요일을 보이지 않고 요일을 비워 보낸다', async () => {
+    const fetch = mount([{ ...form(['처음'], 'v1'), askAvailableDays: false }], [new Response(null, { status: 201 })]);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    expect(screen.queryByRole('checkbox', { name: '월요일' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
+    expect(body.availableDays).toEqual([]);
+  });
+});

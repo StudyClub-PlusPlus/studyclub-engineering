@@ -1,4 +1,4 @@
-# 신청 폼 탭 편집: 기본 문구 · 시각 질문 · 선택지 순서 · 질문 추가 (ST-023)
+# 신청 폼 탭 편집: 기본 문구 · 시각 질문 · 선택지 순서 · 질문 추가 · 요일 끄기 · 공개 권유 (ST-023)
 
 대상: stage (`back-office-front-develop` · `core-front-develop` · 백엔드). PRD [신청 폼](../../01-planning/stories/captain-application-form/PRD.md), 계약 [study-application](../../specs/study-application/spec.md). 스테이지의 테스트 계정만 쓴다. 결과 · 캡처에 실제 회원 정보와 토큰을 남기지 않는다.
 
@@ -19,5 +19,12 @@
 | FM-INPUT-10 | 09 의 칸에서 05:30 을 골라 신청하고 백오피스 신청 결과 탭을 연다 | 질문별 · 응답자별 모두 `05:30` |
 | FM-INPUT-11 | 클럽 기수에서 시각 질문에 `출석부 표시`를 켜고 크루가 신청한 뒤 출석 탭을 연다 | 닉네임 옆 열(열 이름은 질문 제목)에 `05:30` |
 | FM-INPUT-12 | API 로 시각 질문에 `25:00` 을 담아 신청 | 400, `errorMessage` 가 `answers.{질문ID}: format` |
+| FM-INPUT-14 | 신청 폼 탭의 요일 카드에서 `요일 묻기`를 끄고 저장, 새로고침한 뒤 크루 신청 창을 연다 | 스위치가 꺼진 채 남고 신청 창에 `참여 가능한 요일`이 없다. 그대로 신청된다. 다시 켜고 저장하면 신청 창에 돌아온다 |
+| FM-INPUT-15 | 14 처럼 끈 상태에서 `availableDays` 에 `["mon"]` 을 담아 API 로 신청하고 신청자 탭을 연다 | 201. 그 크루의 참여 가능 요일이 비어 있다 |
+| FM-INPUT-16 | 요일을 낸 크루와 14 뒤에 신청한 크루가 섞인 스터디에서 `반 편성안 만들기` | 요일이 있는 크루만 반에 배정되고, 나머지는 `참여 가능 요일 없음`으로 남는다 |
+| FM-INPUT-17 | 작성 중 스터디의 신청 폼(질문 1개 이상)을 저장하고 「닫기」, 다시 저장한다. 공개한 뒤에도 저장한다 | 작성 중에는 저장할 때마다 `지금 공개할까요?`를 묻고, 공개한 뒤에는 묻지 않는다 |
+| FM-INPUT-18 | 클럽 기수에서 `출석부 표시`를 켠 단답 질문을 `장문형`으로 바꿔 저장한다 | 장문형에는 `출석부 표시` 칸이 없고, 저장 뒤 `출석부에 표시`가 사라진다 |
+| FM-INPUT-19 | API 로 `TEXTAREA` 질문에 `showInRoster: true` 를 담아 폼을 저장한다 | 400 `INVALID_INPUT` |
+| FM-INPUT-20 | 신청 폼 탭의 설문 제목 카드를 본다 | 예시 지원자 이름·이메일이 없다 |
 
 로컬 회귀 테스트: 백오피스 `src/features/application-form/*.test.tsx`, core-front `src/features/applications/schema.test.ts`, 백엔드 `StudyApplicationAnswerTest` · `StudyApplicationFormIntegrationTest`.

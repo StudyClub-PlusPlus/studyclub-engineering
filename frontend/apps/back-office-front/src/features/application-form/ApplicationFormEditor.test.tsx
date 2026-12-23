@@ -270,3 +270,31 @@ it('클럽 기수는 진행 일정 글이 있어도 참여 확인 문항이 없�
   renderEditor({ club: true, schedule: '매일 아침' });
   expect(screen.queryByRole('checkbox', { name: /참여 가능합니다/ })).toBeNull();
 });
+
+it('참여 가능한 요일 문항은 지우지 않고 「요일 묻기」를 끄고 켠다', async () => {
+  const onSave = renderEditor({}, []);
+  const toggle = screen.getByRole('switch', { name: '요일 묻기' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  await userEvent.click(toggle);
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askAvailableDays: false })));
+  expect(screen.getByText('참여 가능한 요일')).toBeTruthy();
+});
+
+it('장문형 질문은 출석부 표시를 고를 수 없고, 장문형으로 바꾸면 선택이 풀린다', async () => {
+  const onSave = renderEditor({ club: true }, [
+    { id: 'a', label: '목표', type: 'text', required: true, showInRoster: true },
+  ]);
+  await userEvent.click(screen.getByRole('button', { name: '질문 1 수정' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: '질문 타입' }), 'textarea');
+  expect(screen.queryByRole('checkbox', { name: '출석부 표시' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0].questions[0].showInRoster).toBeFalsy();
+});
+
+it('예시 지원자 이름과 이메일을 보여 주지 않는다', () => {
+  renderEditor();
+  expect(screen.queryByText('홍길동')).toBeNull();
+  expect(screen.queryByText(/applicant@example\.com/)).toBeNull();
+});

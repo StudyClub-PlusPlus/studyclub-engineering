@@ -13,6 +13,8 @@ export const MAX_ROSTER_QUESTIONS = 2;
 export const applicationFormSchema = z.object({
   title: shortText,
   description: z.string().max(5000, '5,000자 이내로 입력해 주세요.'),
+  /** 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다 */
+  askAvailableDays: z.boolean().optional(),
   questions: z
     .array(
       z
@@ -64,6 +66,7 @@ export function toFormValues(
   return {
     title: response.title || fallback.title,
     description: response.description ?? fallback.description,
+    askAvailableDays: response.askAvailableDays ?? true,
     questions: response.questions.map((question) => ({
       ...question,
       type: question.type.toLowerCase() as ApplicationQuestionType,
@@ -71,7 +74,8 @@ export function toFormValues(
       placeholder: question.placeholder ?? undefined,
       options: question.options ?? undefined,
       allowOther: question.allowOther ?? undefined,
-      showInRoster: question.showInRoster ?? undefined,
+      // 장문형 선택을 막기 전에 저장된 값 — 다음 저장에서 빠진다
+      showInRoster: question.type === 'TEXTAREA' ? undefined : (question.showInRoster ?? undefined),
     })),
   };
 }
@@ -102,7 +106,7 @@ export function toPayload(values: ApplicationFormValues) {
       placeholder: needsOptions(question.type) ? undefined : question.placeholder,
       options: needsOptions(question.type) ? question.options : undefined,
       allowOther: allowsOther(question.type) ? question.allowOther : undefined,
-      showInRoster: question.showInRoster ? true : undefined,
+      showInRoster: question.showInRoster && question.type !== 'textarea' ? true : undefined,
     })),
   };
 }

@@ -175,7 +175,6 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
 export function FormHeaderCard({
   title,
   summary,
-  account,
   editable,
   selected,
   onSelect,
@@ -186,7 +185,6 @@ export function FormHeaderCard({
   title: string;
   summary?: string;
   /** 없으면 이름·이메일을 헤더에 그리지 않는다. 지원자 신청 폼은 계정에서 읽기만 하고 화면에 두지 않는다. */
-  account?: { name: string; email: string };
   /** true 면 캡틴이 제목·설명을 직접 고칠 수 있다 (콘솔 전용). 지원자 화면에서는 생략한다 */
   editable?: boolean;
   selected?: boolean;
@@ -240,13 +238,6 @@ export function FormHeaderCard({
           <h2 className='type-title-lg text-fg'>{title}</h2>
           {summary && <MarkdownLite text={summary} className='mt-2 type-body-sm text-fg-secondary' />}
         </>
-      )}
-
-      {account && (
-        <p className='mt-4 type-body-sm text-fg'>
-          <span className='font-semibold'>{account.name}</span>
-          <span className='text-fg-muted'> · {account.email}</span>
-        </p>
       )}
     </section>
   );

@@ -17,11 +17,9 @@ import {
   TYPE_LABEL,
 } from '@core/components/ApplicationFormUi';
 import { DISCORD_NICKNAME_LABEL } from '@core/components/DiscordNicknameField';
-import { getUser } from '@core/lib/auth';
-import { DISCORD_NICKNAME_EXAMPLE, getDisplayName } from '@core/lib/me';
-import { PREVIEW_USER } from '@core/lib/preview';
+import { DISCORD_NICKNAME_EXAMPLE } from '@core/lib/me';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 /**
@@ -49,7 +47,7 @@ const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
   label: '참여 가능한 요일',
   type: 'checkbox',
-  required: true,
+  required: false,
   options: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'],
 };
 
@@ -90,32 +88,25 @@ function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
     );
 }
 
-function readApplicantAccount() {
-  const user = getUser() ?? PREVIEW_USER;
-  return {
-    name: getDisplayName() ?? user.nickname ?? user.email,
-    email: user.email,
-  };
-}
-
 export function ApplicationFormTab({
   study,
   club,
   onSave,
-  onRegistered,
+  onSaved,
 }: {
   study: Study;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스. 값은 클럽 설정의 명단 질문 제목 */
   club?: { rosterLabel?: string };
   onSave?: (patch: Partial<Study>) => void;
-  /** 질문이 없던 폼에 처음으로 질문이 저장됐다. */
-  onRegistered?: () => void;
+  /** 질문이 1개 이상인 폼이 저장됐다 — 저장할 때마다 부른다. */
+  onSaved?: () => void;
 }) {
   const [questions, setQuestions] = useState<ApplicationQuestion[]>(() => extrasOf(study, club?.rosterLabel));
   const [formTitle, setFormTitle] = useState(() => study.applicationFormTitle ?? tx(study.title));
   const [formDescription, setFormDescription] = useState(
     () => study.applicationFormDescription ?? tx(study.summary) ?? '',
   );
+  const [askDays, setAskDays] = useState(() => study.applicationFormAskDays ?? true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -123,20 +114,8 @@ export function ApplicationFormTab({
   const [focusOption, setFocusOption] = useState<{ id: string; index: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [account, setAccount] = useState(() => ({
-    name: PREVIEW_USER.nickname ?? '홍길동',
-    email: PREVIEW_USER.email,
-  }));
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(extrasOf(study, club?.rosterLabel));
-
-  useEffect(() => {
-    const live = readApplicantAccount();
-    setAccount({
-      name: PREVIEW_USER.nickname ?? live.name,
-      email: PREVIEW_USER.email,
-    });
-  }, []);
 
   // 편집 중인 카드 밖 배경을 누르면 편집 상태를 빠져나온다.
   useEffect(() => {
@@ -264,17 +243,17 @@ export function ApplicationFormTab({
     // TODO(api): PUT /api/admin/studies/{studyId}/application-form
     await new Promise((r) => setTimeout(r, 400));
     const next = reassignIdsOnAnswerShapeChange(savedQuestions.current, questions);
-    const firstSave = savedQuestions.current.length === 0;
     savedQuestions.current = next;
     setQuestions(next);
     onSave?.({
       applicationForm: [DISCORD_QUESTION, ...next],
       applicationFormTitle: formTitle,
       applicationFormDescription: formDescription,
+      applicationFormAskDays: askDays,
     });
     setSaving(false);
     setSaved(true);
-    if (firstSave && next.length > 0) onRegistered?.();
+    if (next.length > 0) onSaved?.();
   }
 
   return (
@@ -297,7 +276,6 @@ export function ApplicationFormTab({
             setFormDescription(v);
             setSaved(false);
           }}
-          account={account}
         />
       </div>
 
@@ -306,6 +284,16 @@ export function ApplicationFormTab({
       </section>
       <section data-anno='form:2-1' className={formCardClass()}>
         <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+        <div className='mt-3 flex justify-end border-t border-border pt-3'>
+          <Switch
+            label='요일 묻기'
+            checked={askDays}
+            onCheckedChange={(next) => {
+              setAskDays(next);
+              setSaved(false);
+            }}
+          />
+        </div>
       </section>
 
       <p data-anno='form:3' className='type-body-sm text-fg-muted'>
@@ -350,6 +338,7 @@ export function ApplicationFormTab({
                         type,
                         options: needsOptions(type) ? seedOptions(q.options) : undefined,
                         allowOther: allowsOther(type) ? q.allowOther : undefined,
+                        showInRoster: type === 'textarea' ? undefined : q.showInRoster,
                       });
                     }}
                   >
@@ -397,7 +386,7 @@ export function ApplicationFormTab({
                       checked={q.required}
                       onChange={(ev) => update(q.id, { required: ev.target.checked })}
                     />
-                    {club && (
+                    {club && q.type !== 'textarea' && (
                       <Checkbox
                         data-anno='form:3-3'
                         label='출석부 표시'

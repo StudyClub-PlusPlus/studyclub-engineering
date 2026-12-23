@@ -20,6 +20,8 @@ export const apiStudyApplicationFormSchema = z.object({
   recruitDeadline: z.union([z.string(), z.null()]),
   category: z.string(),
   summary: z.string(),
+  // 캡틴이 「참여 가능한 요일」 문항을 끄면 false. 이 값을 내려주기 전의 서버면 없다 — 그때는 묻는다
+  askAvailableDays: z.boolean().optional(),
   detail: z.union([z.string(), z.null()]),
   questions: z.array(
     z.object({

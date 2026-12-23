@@ -271,7 +271,8 @@ public class StudyApplicationService {
                         : request.discordNickname();
         return StudyApplicationAnswer.create(
                 nickname,
-                request.availableDays(),
+                // 캡틴이 문항을 끈 폼이면 실려 온 값(예전 화면)은 검사 없이 버린다
+                formQuestionReader.asksAvailableDays(study) ? request.availableDays() : null,
                 request.scheduleAgreed(),
                 request.answers(),
                 hasSchedule,

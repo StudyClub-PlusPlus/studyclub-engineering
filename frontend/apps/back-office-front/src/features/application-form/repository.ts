@@ -11,6 +11,7 @@ export function saveApplicationForm(
   values: {
     title: string;
     description: string;
+    askAvailableDays?: boolean | undefined;
     questions: {
       id: string;
       label: string;

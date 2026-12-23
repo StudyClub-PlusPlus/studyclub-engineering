@@ -252,6 +252,8 @@ export type ApiStudyApplicationForm = {
   questions: ApiApplicationFormQuestion[];
   /** 지금 질문의 지문. 신청 제출에 그대로 보낸다 (옛 서버 응답에는 없다). */
   questionVersion?: string;
+  /** 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다. */
+  askAvailableDays?: boolean;
 };
 
 const ROSTER_LABEL = '목표 시간';

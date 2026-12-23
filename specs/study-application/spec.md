@@ -106,7 +106,8 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
       "placeholder": "내 답변",
       "description": "선택 입력입니다.\n\n**자유롭게** 적어도 됩니다."
     }
-  ]
+  ],
+  "askAvailableDays": false
 }
 ```
 
@@ -123,6 +124,8 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 | questions[].allowOther | Boolean | N | RADIO·CHECKBOX 만. 그 외 타입에 있으면 400 | `true` 면 라벨 `기타` + 자유 입력 |
 | questions[].placeholder | String | N | TEXT·TEXTAREA 만 | 안내 예시 |
 | questions[].description | String | N | TEXT. 마크다운 원문. 여러 줄 허용 | 지원자에게 보일 부가 설명 |
+| questions[].showInRoster | Boolean | N | 2개까지. **`TEXTAREA` 는 `true` 면 400** — 긴 글은 출석부 열에 담지 않는다 | 클럽 출석부에 답 표시 ([club-cohort](../club-cohort/spec.md)) |
+| askAvailableDays | Boolean | N | 없으면 `true` | `false` 면 `참여 가능한 요일` 문항을 묻지 않는다. 저장 요청에서 생략·null 이면 저장돼 있던 값을 그대로 둔다 |
 
 `questions[]` 에 `min` / `max` 필드를 두지 않는다. 길이·개수 상한은 아래 유효값 표.
 
@@ -214,10 +217,12 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | 문항 | 저장 위치 | 화면 |
 |------|-----------|------|
 | 디스코드 서버 별명 | `FORM_ANSWER.discordNickname` + `ACCOUNT.DISCORD_NICKNAME` | 모든 신청 폼. 계정 값으로 채운다. 지원자는 직접 고치지 못하고 「새로고침」(디스코드 연동 다시)으로만 바꾼다 (2026-11-25) |
-| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. **클럽(`StudyKind.CLUB`)은 받지 않는다** — 모임 시각이 없다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-11-25 확정) |
+| 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. **클럽(`StudyKind.CLUB`)은 받지 않는다** — 모임 시각이 없다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-11-25 확정). 캡틴이 폼에서 끌 수 있다(`askAvailableDays`, 지우는 것이 아니다). 껐으면 화면에 없고, 제출에 실려 온 값은 검사 없이 버려 `[]` 로 저장한다 |
 | 일정 참여 확인 | `FORM_ANSWER.scheduleAgreed` | 스터디에 `STUDY.SCHEDULE` 이 있을 때만. 없으면 화면에 `일정 미정`이고 이 문항은 없음. 클럽은 진행 방식 글이 있어도 묻지 않는다 |
 
 이름·이메일은 신청 폼에 두지 않는다. 계정에서 읽기만 한다.
+
+**요일을 껐을 때의 반 편성**: 반 편성안은 `availableDays` 로 반을 고른다. 끈 뒤에 신청한 크루는 요일이 없어 편성안에 배정되지 않고 「참여 가능 요일 없음」으로 남는다. 요일이 있는 크루가 한 명도 없고 후보 반도 없으면 편성안을 만들지 않는다. 끄기 전에 낸 신청의 답은 그대로 쓴다.
 
 별명 기본값은 로그인 본인의 `GET /api/me` 응답에 있는 `discordNickname`에서 읽는다(폼을 열 때마다 다시 읽는다). null이면 빈 칸이고 「새로고침」 으로 불러온다. 공개 신청 폼 조회 응답에 계정별 별명을 포함하지 않는다.
 
@@ -262,7 +267,8 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
       "description": null
     }
   ],
-  "questionVersion": "9f2c…(64자)"
+  "questionVersion": "9f2c…(64자)",
+  "askAvailableDays": true
 }
 ```
 
@@ -278,6 +284,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | detail | String | Y | 상세 소개 | STUDY.DESCRIPTION |
 | questions | Array | N | 캡틴 추가 질문. 없으면 `[]` | APPLICATION_FORM.questions |
 | questionVersion | String | N | 지금 질문의 지문. 신청 제출에 그대로 보낸다 | 계산: [신청 질문의 보존](#신청-질문의-보존) 「질문 버전」 |
+| askAvailableDays | Boolean | N | `참여 가능한 요일` 문항을 묻는가. 질문 지문에는 들어가지 않는다 | APPLICATION_FORM.askAvailableDays ?? true |
 
 `TIME` 답은 고른 사람이 적은 시각 그대로 저장하고 보여 준다. 시간대를 옮기지 않는다.
 
@@ -357,7 +364,7 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
-| 400 | INVALID_INPUT | 스키마 위반 (타입, 옵션 누락, 허용되지 않은 `allowOther`, 중복 id, 플랫폼 기본 문항 id 혼입). `errorMessage`에 위치와 사유 |
+| 400 | INVALID_INPUT | 스키마 위반 (타입, 옵션 누락, 허용되지 않은 `allowOther`, 중복 id, 플랫폼 기본 문항 id 혼입, 장문형의 `showInRoster=true`). `errorMessage`에 위치와 사유 |
 | 401 | UNAUTHORIZED | 로그인 필요 |
 | 403 | FORBIDDEN | 이 기수 담당 캡틴이 아님 |
 | 404 | NOT_FOUND | studyId 없음 |

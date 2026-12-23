@@ -171,7 +171,6 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
 export function FormHeaderCard({
   title,
   summary,
-  account,
   editable,
   selected,
   onSelect,
@@ -181,7 +180,6 @@ export function FormHeaderCard({
 }: {
   title: string;
   summary?: string;
-  account?: { name: string; email: string };
   editable?: boolean;
   selected?: boolean;
   onSelect?: () => void;
@@ -237,13 +235,6 @@ export function FormHeaderCard({
           <h2 className='whitespace-pre-wrap break-words pr-6 type-title-lg text-fg'>{title}</h2>
           {summary && <MarkdownLite text={summary} className='mt-2 type-body-sm text-fg-secondary' />}
         </>
-      )}
-
-      {account && (
-        <p className='mt-4 type-body-sm text-fg'>
-          <span className='font-semibold'>{account.name}</span>
-          <span className='text-fg-muted'> · {account.email}</span>
-        </p>
       )}
     </section>
   );

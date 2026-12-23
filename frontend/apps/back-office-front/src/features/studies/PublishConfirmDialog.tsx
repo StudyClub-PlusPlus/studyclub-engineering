@@ -10,7 +10,7 @@ export type PublishTarget = { studyId: number; title: string; next: boolean; aft
 
 /**
  * 공개 · 비공개 전환 확인 팝업 (captain-publish-study 4). 목록 「스터디 공개」 칸과 상세 머리 단추가 같이 쓴다.
- * 신청 폼을 처음 저장한 직후에는 같은 팝업이 공개를 권한다(`afterFormSave`).
+ * 작성 중 스터디의 신청 폼을 저장한 직후에는 같은 팝업이 공개를 권한다(`afterFormSave`).
  * 누르면 바로 바뀌지 않는다 — 공개는 모집 시작이라 실수로 눌러도 사이트에 나간다.
  * 성공하면 목록(서버 컴포넌트)을 다시 받고, 상세 캐시는 `usePublishStudy` 가 무효화한다.
  */

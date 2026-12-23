@@ -257,7 +257,7 @@ export function StudyConsole({
   // 사이트 공개 — 화면 상태로만 바꾼다(새로고침하면 되돌아간다). 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업
   const [published, setPublished] = useState(() => publishState(study) !== 'draft');
   const [publishConfirm, setPublishConfirm] = useState<boolean | null>(null);
-  /** 신청 폼을 처음 저장해 공개를 권하는 중인가. */
+  /** 신청 폼을 저장해 공개를 권하는 중인가. */
   const [afterFormSave, setAfterFormSave] = useState(false);
   // 아직 켜지 않은 스터디는 사이트에 없다 — 헤더에서 그 사실을 알린다.
   const draft = !published;
@@ -925,7 +925,7 @@ export function StudyConsole({
             study={study}
             club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined}
             onSave={onSave}
-            onRegistered={() => {
+            onSaved={() => {
               if (!draft) return;
               setAfterFormSave(true);
               setPublishConfirm(true);

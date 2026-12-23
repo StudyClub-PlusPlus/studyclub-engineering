@@ -223,3 +223,30 @@ it('직접 고친 설문 제목은 그대로 복원한다', () => {
     ),
   ).toMatchObject({ title: '내 제목', description: '함께 공부합니다.' });
 });
+
+it('질문이 있는 폼을 저장할 때마다 저장을 알린다 — 첫 저장만이 아니다', async () => {
+  const saved = { ...response, questions: [{ id: 'a', label: '목표', type: 'TEXT', required: true }] };
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(reply(saved))));
+  const onSaved = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ApplicationFormTab study={study} onSavingChange={onSavingChange} onSaved={onSaved} />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+});
+
+it('장문형에 켜져 있던 옛 출석부 표시는 읽을 때 푼다', () => {
+  const values = toFormValues(
+    {
+      ...response,
+      questions: [{ id: 'a', label: '소감', type: 'TEXTAREA', required: true, showInRoster: true }],
+    } as Parameters<typeof toFormValues>[0],
+    { title: '', description: '' },
+  );
+  expect(toPayload(values).questions[0].showInRoster).toBeUndefined();
+});
