@@ -30,6 +30,7 @@
 > 갱신: 2026-10-05 — 스키마 정리 반영(V26~V30): 정원은 최신 모집 회차(`RECRUITMENT_CAPACITY`), `SLUG`·`IS_HIDDEN`·`STUDY_DELIVERY_FORMAT` 삭제, `CREATED_BY` 추가. 목록 단계 필터도 최신 회차 신청 수 기준
 > 갱신: 2026-10-24 — `timezone` 구현(V40 `STUDY.TIMEZONE`). 등록·수정(사이트·백오피스)이 받고 상세가 준다. 목록·시간대 필터는 고른 값이 있으면 그 값, 없으면 `schedule` 문구로 판정한다
 > 갱신: 2026-10-30 — `STUDY_RECRUITMENT.START_AT` NULL 허용(V49). 등록은 비워 두고 공개할 때 채우며, 공개 취소하면 비운다 — 등록 직후 신청 폼이 「모집이 시작되어」로 잠기던 버그를 고친다. 기존 DRAFT 스터디의 값도 V49 가 비운다
+> 갱신: 2026-12-23 — 백오피스 스터디 상세 `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` (스펙작성중, 구현은 개발 PR #682)
 
 ## 엔드포인트 목록
 
@@ -371,7 +372,17 @@ private StudyDetailResponse toDetail(Study study) {
   "canCreateNextCohort": false,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
-  "driveUrl": "https://drive.google.com/drive/folders/abc"
+  "driveUrl": "https://drive.google.com/drive/folders/abc",
+  "closesOnPublish": false,
+  "canLinkDiscord": false,
+  "creatorNickname": "jamie",
+  "createdAtFormatted": {
+    "displayTimeZone": "Asia/Seoul",
+    "localDate": "2026-07-01",
+    "localTime": "10:00",
+    "abbreviation": "KST",
+    "offsetLabel": "UTC+9"
+  }
 }
 ```
 
@@ -406,7 +417,11 @@ private StudyDetailResponse toDetail(Study study) {
 | closeBlockedReason | String | Y | 운영 종료할 수 없는 이유 (enum). `ALREADY_CLOSED` 이미 운영 종료 · `NOT_LATEST_COHORT` 같은 프로그램에 `ID` 가 더 큰 기수가 있다(상태와 관계없이, 종료돼도 풀리지 않는다) · `NOT_ENDED` 아직 `ENDED` 로 저장되지 않았다. 이 순서로 하나만 준다. null = 운영 종료할 수 있다 | `Study.closeBlockedReason` (최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`) |
 | canCreateNextCohort | Boolean | N | 「다음 달 기수 만들기」를 열 수 있는가. 진행 중인 클럽 기수이고 같은 프로그램에 다음 달 기수(`COHORT_MONTH` = 이 기수의 다음 달)가 없을 때만 true. 백오피스 상세 머리의 버튼을 열지, 「다음 달 기수 만듦」으로 닫을지 정한다 ([ST-021 PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md) 명세 0). **사이트 상세는 판정하지 않고 늘 `false` 다** — 백오피스 버튼이고, 공개하지 않은 다음 기수가 있다는 것을 알리지 않는다(`canClose` 와 같다). API 는 이 값을 보지 않는다 — 끝난 기수에서도 만든다 ([다음 달 기수 만들기](../club-cohort/spec.md#다음-달-기수-만들기)) | `Study.canCreateNextCohort` · `StudyService.toDetail` |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
-| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다(변경 예정, 스펙작성중: 채널 URL 이 있으면 거절, [discord-study-link](../discord-study-link/spec.md)). 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 만들 수 있는지는 `canLinkDiscord` 가 말한다. 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| closesOnPublish | Boolean | N | 공개하면 정원 때문에 바로 모집 마감되는가. 작성 중이고 정원을 차지하는 인원(다음 달 기수는 이어받은 인원 포함)이 정원 이상일 때만 true, 정원 제한이 없으면 false. 공개는 막지 않고 백오피스 공개 확인 창이 경고한다 (2026-12-22). **사이트 상세는 늘 false** | `Study.closesOnPublish` |
+| canLinkDiscord | Boolean | N | 디스코드 카테고리 · 역할을 새로 만들 수 있는가. 미연결이고 `discordChannelUrl` 이 비어 있을 때만 true (2026-12-22). **사이트 상세는 늘 false** | `Study.canLinkDiscord` |
+| creatorNickname | String | Y | 등록한 사람의 닉네임. 백오피스 상세에만, 기록이 없으면(탈퇴 포함) null | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
+| createdAtFormatted | Object | Y | 등록 시각의 `FormattedInstant`. 백오피스 상세에만 | STUDY.CREATED_AT |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
 | kickoffAt | String | Y | 킥오프 일시 (ISO 8601 UTC). 킥오프 반·회차가 없으면 null(클럽은 늘 null). 사이트 상세 · 백오피스 상세 모두 싣는다 — 사이트 상세 화면이 「킥오프」 칸으로 보인다 (2026-12-10) | 계산: `StudyService.kickoffAtOf` — 킥오프 반(`GROUP_TYPE=KICKOFF`)의 첫 회차 `SCHEDULED_AT` |
 | kickoffAtFormatted | Object | Y | `kickoffAt` 을 `displayTimeZone` 으로 포맷한 `FormattedInstant`. `kickoffAt` 이 null 이면 null | timezone §3.3 |
@@ -460,7 +475,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **설명**: 사이트 상세와 같은 응답이되 **DRAFT 도 보여 준다.** 서비스 `getDetailForBackOffice` → 공유 본문 `toDetail`.
   등록 응답의 `Location` 이 가리키는 곳
-- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` 는 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
+- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` · `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` 는 백오피스 상세만 싣는다 — [운영 종료](#스터디-운영-종료))
 - **Error Responses**
 
 | 상태 | errorCode | 조건 |
@@ -471,17 +486,7 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **프론트엔드 사용처**: `back-office-front` `features/studies/queries.ts` 의 `useStudyDetail`
 
-### 생성자 · 생성일시 (스펙작성중, 2026-12-22)
-
-Story PRD: [study-edit](../../01-planning/stories/study-edit/PRD.md) 5. 백오피스 상세 응답에만 더한다. 공개 상세(`GET /api/studies/{studyId}`)에는 싣지 않는다.
-
-| 필드 | 타입 | Nullable | 설명 | 출처 |
-|---|---|---|---|---|
-| authorNickname | String | Y | 생성자 닉네임. `CREATED_BY` 가 null(옛 데이터 · 탈퇴)이면 null. 목록의 `authorNickname` 과 같은 값 | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
-| createdAt | String (UTC ISO 8601) | N | 이 기수를 등록한 일시 | STUDY.CREATED_AT |
-
 ---
-
 
 ## 스터디 등록
 
@@ -630,6 +635,7 @@ Location: /api/admin/studies/{id}
 - `CLOSED` 에서 unpublish 도 불가 (409 `CONFLICT`).
 - 종료일이 지난 `DRAFT` 는 publish 불가 (409 `CONFLICT`). 작성 중은 종료일이 지나도 끝나지 않지만, 공개하는 순간 끝나 1분 안에 `ENDED` 로 저장되고 명부가 완료로 바뀐다. 종료일을 먼저 늦추고 공개한다 (2026-12-06, ZAPP #195).
 - 프로토타입은 공개·공개 취소 모두 확인 팝업을 거친다. 서버에 확인 단계는 없다.
+- 정원이 이미 찬 작성 중 기수도 공개할 수 있다. 백오피스 확인 창은 상세의 `closesOnPublish` 로 「공개하면 바로 모집 마감됩니다」를 경고만 한다 (2026-12-22).
 
 ### Error Responses
 
@@ -652,14 +658,6 @@ Location: /api/admin/studies/{id}
 | 404 | NOT_FOUND | studyId 없음 |
 | 409 | STUDY_ALREADY_STARTED | 시작일 경과(진행 중) 또는 종료일 경과·`ENDED` (저장된 `STATUS` 가 `OPEN` 이어도) |
 | 409 | CONFLICT | `DRAFT`·`CLOSED` 상태에서 unpublish |
-
-### 공개 전 정원 경고 (스펙작성중, 2026-12-22)
-
-Story PRD: [captain-publish-study](../../01-planning/stories/captain-publish-study/PRD.md) 4-1. `publish` 의 선행 조건과 결과는 바뀌지 않는다. 백오피스 상세와 목록 응답에 판정 필드를 더한다.
-
-| 필드 | 타입 | Nullable | 설명 | 출처 |
-|---|---|---|---|---|
-| willCloseOnPublish | Boolean | N | 지금 공개하면 정원이 차 있어 바로 모집 마감되는가. `STATUS=DRAFT` 이고 정원이 있고 인원이 정원 이상일 때 true. 인원은 `recruitStatus` 판정과 같은 재료(이어받은 인원 포함) | 최신 회차 `RECRUITMENT_CAPACITY` · 참여 인원 |
 
 ### 신규 ErrorCode
 

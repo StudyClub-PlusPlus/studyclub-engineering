@@ -41,16 +41,16 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
   // TODO(api): GET /api/admin/studies/{studyId} 의 discordLinked · discordChannelUrl — 저장된 값으로만 버튼을 가른다
   const [savedDiscordUrl, setSavedDiscordUrl] = useState(study.discord_url ?? '');
   const [discordLinked, setDiscordLinked] = useState(Boolean(study.discord_url));
-  /** 「채널 만들기」 창에 적는 이름. null 이면 창이 닫혀 있다. */
+  /** 「디스코드 채널 만들기」 창에 적는 이름. null 이면 창이 닫혀 있다. */
   const [discordName, setDiscordName] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   // TODO(api): 생성자 · 생성일시는 상세 응답에 없다 (PRD 개발 범위). 목 데이터에는 생성 시각이 없어 모집 시작일로 만든다
   const createdDate = study.publish_at ?? (isReusedDraft(study) ? new Date().toISOString().slice(0, 10) : undefined);
   const created = createdDate ? wallParts(new Date(`${createdDate}T01:00:00Z`), zone) : undefined;
   const discordBlocked = savedDiscordUrl
-    ? '주소를 지우고 저장하면 만들 수 있습니다.'
+    ? '채널 주소를 지우고 저장하면 만들 수 있습니다.'
     : dirty.current
-      ? '저장한 뒤 만들 수 있습니다.'
+      ? '저장 후 만들 수 있습니다.'
       : undefined;
 
   useEffect(() => {
@@ -118,29 +118,31 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
           </div>
           <div className='flex gap-2'>
             <dt className='text-fg-muted'>생성일시</dt>
-            <dd className='tnum'>{created ? `${created.date} ${created.time}` : '—'}</dd>
+            <dd className='tnum'>{created ? `${created.date} ${created.time}` : '-'}</dd>
           </div>
         </dl>
-        <section data-anno='edit:6' aria-label='디스코드 채널' className='flex flex-wrap items-center gap-3'>
+        <section data-anno='edit:6' aria-label='디스코드 연결' className='flex flex-wrap items-center gap-3'>
           <span className='flex items-center gap-1.5'>
-            <span className='type-label-lg'>디스코드 채널</span>
-            <HelpPopover label='디스코드 채널 설명'>
-              디스코드에 이 스터디의 카테고리 · 채널 · 역할을 만듭니다. 연결해야 참여자 역할 부여와 디스코드 출석이
-              됩니다. 채널 주소가 있으면 만들 수 없고, 주소를 지우고 저장하면 만들 수 있습니다.
+            <span className='type-label-lg'>디스코드 연결</span>
+            <HelpPopover label='디스코드 연결 설명'>
+              디스코드에 이 스터디의 카테고리 · 채널 · 역할을 만들고 참여 중인 크루에게 역할을 줍니다. 디스코드 채널
+              주소가 있으면 지우고 저장한 뒤 만듭니다.
             </HelpPopover>
           </span>
           <span role='status' className='type-body-sm text-fg-muted'>
             {discordLinked ? '연결됨' : '미연결'}
           </span>
-          <span data-anno='edit:6-1'>
-            <Button
-              variant='secondary'
-              disabled={discordLinked || Boolean(discordBlocked) || saving}
-              onClick={() => setDiscordName(tx(study.title))}
-            >
-              채널 만들기
-            </Button>
-          </span>
+          {!discordLinked && (
+            <span data-anno='edit:6-1'>
+              <Button
+                variant='secondary'
+                disabled={Boolean(discordBlocked) || saving}
+                onClick={() => setDiscordName(tx(study.title))}
+              >
+                디스코드 채널 만들기
+              </Button>
+            </span>
+          )}
           {!discordLinked && discordBlocked && <span className='type-body-sm text-fg-muted'>{discordBlocked}</span>}
         </section>
       </div>

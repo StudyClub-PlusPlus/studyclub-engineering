@@ -35,17 +35,17 @@
       "path": "/proto/console/studies/1",
       "viewport": "desktop",
       "click": [
-        "디스코드 채널 설명"
+        "디스코드 연결 설명"
       ]
     },
     {
       "story": "study-edit",
       "name": "discord-create",
-      "title": "채널 만들기 창",
+      "title": "디스코드 채널 만들기 창",
       "path": "/proto/console/studies/1",
       "viewport": "desktop",
       "click": [
-        "채널 만들기"
+        "디스코드 채널 만들기"
       ]
     },
     {
