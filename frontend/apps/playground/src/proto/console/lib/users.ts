@@ -178,10 +178,10 @@ export const consoleUsers: ConsoleUser[] = buildRoster();
 export const studyTitleById: Record<string, string> = Object.fromEntries(studies.map((s) => [s.id, s.title.ko]));
 
 /**
- * 스터디 작성자 — 그 스터디를 등록한 캡틴. 등록 요청을 보낸 계정이 곧 작성자다.
- * mock 스터디에는 작성자가 없어 스터디 id 로 캡틴 중 한 명을 결정적으로 고른다.
+ * 스터디 생성자 — 그 스터디를 등록한 캡틴. 등록 요청을 보낸 계정이 곧 생성자다.
+ * mock 스터디에는 생성자가 없어 스터디 id 로 캡틴 중 한 명을 결정적으로 고른다.
  *
- * TODO(api): 목록 응답의 작성자(STUDY.CREATED_BY)로 교체. 컬럼이 생기기 전 스터디는 작성자가 없다.
+ * TODO(api): 목록 응답의 생성자(STUDY.CREATED_BY)로 교체. 컬럼이 생기기 전 스터디는 생성자가 없다.
  */
 export function studyAuthor(study: Study): { id: string; name: string; email: string } {
   const { id, name, email } = CAPTAINS[hash(study.id) % CAPTAINS.length];
@@ -194,7 +194,11 @@ export function studyAuthor(study: Study): { id: string; name: string; email: st
  * TODO(api): GET /api/admin/users?role=CAPTAIN&limit=100
  */
 export function captainOptions(): { id: string; name: string }[] {
-  return CAPTAINS.map(({ id, name }) => ({ id, name }));
+  // 온보딩 전 캡틴(임시 닉네임)의 상태를 보이는 예시 한 명
+  return [
+    ...CAPTAINS.map(({ id, name }) => ({ id, name })),
+    { id: 'not-onboarded', name: 'account_3f9a1c · 온보딩 전' },
+  ];
 }
 
 /**

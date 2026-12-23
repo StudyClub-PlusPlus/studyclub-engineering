@@ -12,6 +12,7 @@ import { ClubStudyAttendance, useClubCohort } from '@console/components/ClubBook
 import { CrewTab } from '@console/components/CrewTab';
 import { LIFECYCLE_LABEL, LIFECYCLE_TONE } from '@console/components/lifecycle';
 import { NextCohortDialog } from '@console/components/NextCohortDialog';
+import { PublishFullWarning } from '@console/components/PublishFullWarning';
 import { ResultsTab } from '@console/components/ResultsTab';
 import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
@@ -257,6 +258,14 @@ export function StudyConsole({
   // 사이트 공개 — 화면 상태로만 바꾼다(새로고침하면 되돌아간다). 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업
   const [published, setPublished] = useState(() => publishState(study) !== 'draft');
   const [publishConfirm, setPublishConfirm] = useState<boolean | null>(null);
+  // 검토용 `?seats=full` — 목 명단은 늘 정원보다 적어, 정원이 찬 채 공개하는 상태를 이 값으로 본다
+  const [forceFull, setForceFull] = useState(false);
+  useEffect(() => {
+    setForceFull(new URLSearchParams(window.location.search).get('seats') === 'full');
+  }, []);
+  const attendees = clubStats?.attendees ?? crew.length;
+  // 정원 제한이 없는 스터디는 `?seats=full` 에서 지금 인원을 정원으로 본다
+  const capacity = forceFull ? (study.recruitment?.capacity ?? attendees) : study.recruitment?.capacity;
   /** 신청 폼을 처음 저장해 공개를 권하는 중인가. */
   const [afterFormSave, setAfterFormSave] = useState(false);
   // 아직 켜지 않은 스터디는 사이트에 없다 — 헤더에서 그 사실을 알린다.
@@ -697,6 +706,9 @@ export function StudyConsole({
               ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
               : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
           </p>
+          {publishConfirm && (
+            <PublishFullWarning count={forceFull ? (capacity ?? 0) : attendees} capacity={capacity} />
+          )}
         </div>
       </Modal>
 
@@ -709,8 +721,8 @@ export function StudyConsole({
         <SummaryStat label='진행 일정' value={study.schedule ? tx(study.schedule) : '미정 · 신청자 조율'} small />
         <SummaryStat
           label='참여 크루'
-          value={String(clubStats?.attendees ?? active.length)}
-          sub={study.recruitment?.capacity ? `정원 ${study.recruitment.capacity}명` : '정원 제한 없음'}
+          value={String(attendees)}
+          sub={capacity ? `정원 ${capacity}명` : '정원 제한 없음'}
         />
         <SummaryStat label='출석률' value={studyRate === undefined ? '-' : `${studyRate}%`} sub={rules.rateScope} />
       </div>

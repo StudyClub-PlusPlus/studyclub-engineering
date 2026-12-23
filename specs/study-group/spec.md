@@ -22,6 +22,7 @@
 > - [캡틴은 개별 스터디의 참석자를 볼 수 있다.](../../01-planning/stories/captain-view-attendees/PRD.md)
 > - [캡틴은 스터디 신청자를 보고 반을 결정할 수 있다.](../../01-planning/stories/captain-assign-classes/PRD.md)
 > - [캡틴은 신청자의 참여 가능 요일로 자동 제안된 반 편성안을 확인하고 적용할 수 있다.](../../01-planning/stories/captain-suggest-classes/PRD.md)
+> 갱신: 2026-12-23 — 백오피스 스터디 상세 담당 캡틴 후보 `captainCandidates` (구현 PR #682)
 
 ## 엔드포인트 목록
 
