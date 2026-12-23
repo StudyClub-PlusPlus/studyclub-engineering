@@ -23,7 +23,8 @@ public final class StudyApplicationFormResponses {
             @Schema(description = "캡틴 추가 질문 목록. 플랫폼 기본 문항은 포함하지 않습니다.")
                     List<ApplicationFormQuestionResponse> questions,
             @Schema(description = "지금 질문의 지문. 신청 제출에 그대로 보냅니다.", example = "9f2c…")
-                    String questionVersion) {}
+                    String questionVersion,
+            @Schema(description = "「참여 가능한 요일」 문항을 묻는지. 클럽은 false") boolean askAvailableDays) {}
 
     @Schema(description = "신청 폼 추가 질문")
     public record ApplicationFormQuestionResponse(
@@ -32,7 +33,14 @@ public final class StudyApplicationFormResponses {
             @Schema(
                             description = "질문 타입",
                             example = "TEXT",
-                            allowableValues = {"TEXT", "TEXTAREA", "RADIO", "CHECKBOX", "SELECT"})
+                            allowableValues = {
+                                "TEXT",
+                                "TEXTAREA",
+                                "RADIO",
+                                "CHECKBOX",
+                                "SELECT",
+                                "TIME"
+                            })
                     String type,
             @Schema(description = "필수 응답 여부", example = "true") Boolean required,
             @Schema(description = "TEXT/TEXTAREA 전용 자리 표시 문구") String placeholder,

@@ -127,6 +127,7 @@ export function ApplyDialog({
       })),
     [form?.questions],
   );
+  const askDays = form?.askAvailableDays !== false;
 
   const applySchema = useMemo(
     () =>
@@ -379,7 +380,7 @@ export function ApplyDialog({
         questionVersion?: string;
       } = {
         discordNickname: normalizedNick,
-        availableDays: days,
+        availableDays: askDays ? days : [],
         answers: finalAnswers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -564,6 +565,7 @@ export function ApplyDialog({
 
                 <section ref={discordRef} tabIndex={-1} className={`${cardClass('discord')} outline-none`}>
                   <DiscordNicknameField
+                    locale={locale}
                     value={draftNick}
                     invalid={invalidKey === 'discord'}
                     onChange={(v) => {
@@ -574,23 +576,25 @@ export function ApplyDialog({
                   <FieldHint field='discord' />
                 </section>
 
-                <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-                  <p className='type-label-lg text-neutral-800'>
-                    {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-                  </p>
-                  <div className='mt-2 flex flex-col gap-2'>
-                    {AVAILABLE_DAYS.map((d) => (
-                      <Checkbox
-                        key={d.key}
-                        aria-invalid={invalidKey === 'days' ? 'true' : undefined}
-                        label={locale === 'ko' ? d.ko : d.en}
-                        checked={days.includes(d.key)}
-                        onChange={() => toggleDay(d.key)}
-                      />
-                    ))}
-                  </div>
-                  <FieldHint field='days' />
-                </section>
+                {askDays && (
+                  <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+                    <p className='type-label-lg text-neutral-800'>
+                      {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+                    </p>
+                    <div className='mt-2 flex flex-col gap-2'>
+                      {AVAILABLE_DAYS.map((d) => (
+                        <Checkbox
+                          key={d.key}
+                          aria-invalid={invalidKey === 'days' ? 'true' : undefined}
+                          label={locale === 'ko' ? d.ko : d.en}
+                          checked={days.includes(d.key)}
+                          onChange={() => toggleDay(d.key)}
+                        />
+                      ))}
+                    </div>
+                    <FieldHint field='days' />
+                  </section>
+                )}
 
                 {fixedSchedule && (
                   <section ref={scheduleRef} tabIndex={-1} className={`${cardClass('schedule')} outline-none`}>

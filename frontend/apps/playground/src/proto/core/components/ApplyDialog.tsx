@@ -8,7 +8,7 @@ import { DiscordNicknameField } from '@core/components/DiscordNicknameField';
 import { AVAILABLE_DAYS, daysIssue, extraAnswerIssue, nicknameIssue } from '@core/lib/apply-validation';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
-import { addApplication, getApplication, getDiscordNickname, getRegion, setDiscordNickname } from '@core/lib/me';
+import { addApplication, getApplication, getDiscordNickname, getRegion } from '@core/lib/me';
 import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type MemberRegion } from '@studyclub/types';
@@ -24,7 +24,7 @@ import { kindRules } from '@/proto/lib/study-kind';
  *
  * 이름·이메일은 폼에 두지 않는다 — 계정에서 읽기만 한다.
  * 디스코드 **계정 연동**은 이 화면 앞에서 확인한다. 서버 별명이 있으면 기본값으로 채우고
- * 지원자가 고칠 수 있다. 고친 값은 계정에 다시 저장한다.
+ * 지원자가 고칠 수 있다. 고친 값은 신청서에만 남는다.
  *
  * 참여 가능한 요일은 스터디 신청 폼에서 받는다. 확정된 진행 일정이 있으면 그 시간에
  * 참여 가능한지 확인도 받는다. 클럽은 모임 시각이 없어 둘 다 묻지 않는다 (POL-0012).
@@ -134,11 +134,12 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
 }) {
-  const { meetings } = kindRules(study);
+  const { meetings, asksDays: kindAsksDays } = kindRules(study);
   // 클럽은 일정 참여 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
   const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
+  const asksDays = kindAsksDays && study.applicationFormAskDays !== false;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
   useEffect(() => setMyRegion(getRegion()), [open]);
@@ -315,11 +316,10 @@ export function ApplyDialog({
     setInvalidKey(null);
     setSubmitError(null);
     setSaving(true);
-    setDiscordNickname(draftNick);
     try {
       const reqBody: Record<string, unknown> = {
         discordNickname: draftNick.trim(),
-        availableDays: days,
+        ...(asksDays && { availableDays: days }),
         answers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -418,22 +418,24 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-            <p className='type-label-lg text-neutral-800'>
-              {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-            </p>
-            <div className='mt-2 flex flex-col gap-2'>
-              {AVAILABLE_DAYS.map((d) => (
-                <Checkbox
-                  key={d.key}
-                  label={locale === 'ko' ? d.ko : d.en}
-                  checked={days.includes(d.key)}
-                  onChange={() => toggleDay(d.key)}
-                />
-              ))}
-            </div>
-            <FieldHint field='days' />
-          </section>
+          {asksDays && (
+            <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+              <p className='type-label-lg text-neutral-800'>
+                {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+              </p>
+              <div className='mt-2 flex flex-col gap-2'>
+                {AVAILABLE_DAYS.map((d) => (
+                  <Checkbox
+                    key={d.key}
+                    label={locale === 'ko' ? d.ko : d.en}
+                    checked={days.includes(d.key)}
+                    onChange={() => toggleDay(d.key)}
+                  />
+                ))}
+              </div>
+              <FieldHint field='days' />
+            </section>
+          )}
 
           {fixedSchedule && (
             <section
@@ -484,7 +486,7 @@ export function ApplyDialog({
                   });
                 }}
               />
-              {(q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
+              {q.type !== 'textarea' && (q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {

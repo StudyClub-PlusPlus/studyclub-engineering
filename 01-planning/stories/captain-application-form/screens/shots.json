@@ -21,7 +21,7 @@
     {
       "story": "captain-application-form",
       "name": "form-club",
-      "title": "신청 폼 탭(클럽 기수) — 클럽도 「참여 가능한 요일」을 묻는다",
+      "title": "신청 폼 탭(클럽 기수) — 「참여 가능한 요일」 카드가 없다",
       "path": "/proto/console/studies/11?tab=form",
       "fullPage": true
     },
@@ -46,13 +46,12 @@
     {
       "story": "captain-application-form",
       "name": "form-roster-limit",
-      "title": "신청 폼 탭(클럽 기수) — 2개를 고르면 나머지 질문의 체크박스는 막힌다",
+      "title": "신청 폼 탭(클럽 기수) — 2개를 고르면 새 질문의 체크박스는 막힌다",
       "path": "/proto/console/studies/4?tab=form",
       "click": [
-        "질문 2 수정",
+        "질문 3 수정",
         "출석부 표시",
-        "신청 폼",
-        "질문 3 수정"
+        "질문 추가"
       ],
       "scrollTo": "[data-anno=\"form:3-3\"]"
     },
@@ -70,13 +69,59 @@
     {
       "story": "captain-application-form",
       "name": "apply-club-days",
-      "title": "신청 창(클럽 기수) — 참여 가능한 요일을 묻고, 일정 참여 확인은 묻지 않는다",
+      "title": "신청 창(클럽 기수) — 참여 가능한 요일과 일정 참여 확인을 묻지 않는다",
       "path": "/proto/core/ko/studies/5?apply=1",
       "storage": {
         "sc_discord": "crew_example",
         "sc_discord_nickname": "crew_example"
       },
-      "scrollTo": "[data-anno=\"apply:4\"]"
+      "scrollTo": "[data-anno=\"apply:2\"]"
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-header-edit",
+      "title": "제목·설명 편집: 기본값이 칸에 들어 있고 마크다운 안내는 「?」",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "설문지 제목·설명 수정"
+      ]
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-days-off",
+      "title": "요일 묻기를 끈 상태: 카드는 흐리게 남는다",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "요일 묻기"
+      ],
+      "fullPage": true
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-options",
+      "title": "객관식 선택지: 손잡이 끌기와 위·아래 화살표",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "질문 추가"
+      ],
+      "select": {
+        "질문 타입": "radio"
+      },
+      "clickAfter": [
+        "옵션 추가"
+      ]
+    },
+    {
+      "story": "captain-application-form",
+      "name": "form-time",
+      "title": "질문 추가 뒤 「시각」 유형",
+      "path": "/proto/console/studies/1?tab=form",
+      "click": [
+        "질문 추가"
+      ],
+      "select": {
+        "질문 타입": "time"
+      }
     }
   ]
 }

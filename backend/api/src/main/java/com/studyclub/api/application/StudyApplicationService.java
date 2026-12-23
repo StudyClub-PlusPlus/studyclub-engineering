@@ -253,7 +253,7 @@ public class StudyApplicationService {
                 .getId();
     }
 
-    /** 별명은 요청 값을 쓴다. 신청 폼은 계정 별명(연동할 때 디스코드에서 받은 값)으로 미리 채우고 지원자가 고칠 수 있다 (2026-12-18). */
+    /** 별명은 요청 값을 신청서에만 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. 계정 별명은 바꾸지 않는다 (2026-12-23). */
     private StudyApplicationAnswer normalizeAnswer(
             Study study,
             SubmitStudyApplicationRequest request,
@@ -261,7 +261,8 @@ public class StudyApplicationService {
         boolean club = studyRepository.isClub(study.getId());
         return StudyApplicationAnswer.create(
                 request.discordNickname(),
-                request.availableDays(),
+                // 클럽(POL-0012)이거나 캡틴이 문항을 끈 폼이면 실려 온 값(예전 화면)은 검사 없이 버린다
+                !club && formQuestionReader.asksAvailableDays(study) ? request.availableDays() : null,
                 // 클럽은 받지 않는다 — 문항을 보여 주던 예전 화면이 보낸 값은 버린다
                 club ? null : request.scheduleAgreed(),
                 request.answers(),

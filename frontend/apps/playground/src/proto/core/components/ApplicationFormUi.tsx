@@ -5,12 +5,13 @@ import type { ReactNode } from 'react';
 
 import { OTHER_ANSWER_MAX, TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@core/lib/apply-validation';
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Checkbox, Input, Select, Textarea, Button, IconButton } from '@studyclub/ui';
-import { Pencil, X } from 'lucide-react';
+import { Checkbox, Input, Select, Textarea, TimePicker, Button, IconButton } from '@studyclub/ui';
+import { ArrowDown, ArrowUp, GripVertical, Pencil, X } from 'lucide-react';
 
-export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select'];
+export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select', 'time'];
 
 export const TYPE_LABEL: Record<ApplicationQuestionType, string> = {
+  time: '시각',
   text: '단답형',
   textarea: '장문형',
   radio: '객관식',
@@ -174,7 +175,6 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
 export function FormHeaderCard({
   title,
   summary,
-  account,
   editable,
   selected,
   onSelect,
@@ -184,8 +184,6 @@ export function FormHeaderCard({
 }: {
   title: string;
   summary?: string;
-  /** 없으면 이름·이메일을 헤더에 그리지 않는다. 지원자 신청 폼은 계정에서 읽기만 하고 화면에 두지 않는다. */
-  account?: { name: string; email: string };
   /** true 면 캡틴이 제목·설명을 직접 고칠 수 있다 (콘솔 전용). 지원자 화면에서는 생략한다 */
   editable?: boolean;
   selected?: boolean;
@@ -229,8 +227,9 @@ export function FormHeaderCard({
             value={summary ?? ''}
             onChange={(ev) => onSummaryChange?.(ev.target.value)}
             onClick={(ev) => ev.stopPropagation()}
+            label='설문지 설명'
+            help={MARKDOWN_HINT}
             placeholder='설문지 설명 (선택)'
-            helper={MARKDOWN_HINT}
             rows={3}
           />
         </div>
@@ -240,20 +239,15 @@ export function FormHeaderCard({
           {summary && <MarkdownLite text={summary} className='mt-2 type-body-sm text-fg-secondary' />}
         </>
       )}
-
-      {account && (
-        <p className='mt-4 type-body-sm text-fg'>
-          <span className='font-semibold'>{account.name}</span>
-          <span className='text-fg-muted'> · {account.email}</span>
-        </p>
-      )}
     </section>
   );
 }
 
 export function OptionMarker({ type, index }: { type: ApplicationQuestionType; index?: number }) {
   if (type === 'select') {
-    return <span className='w-5 shrink-0 text-center type-label-sm tabular-nums text-fg-muted'>{(index ?? 0) + 1}.</span>;
+    return (
+      <span className='w-5 shrink-0 text-center type-label-sm tabular-nums text-fg-muted'>{(index ?? 0) + 1}.</span>
+    );
   }
   if (type === 'checkbox') {
     return <span className='h-4 w-4 shrink-0 rounded-xs border border-border-strong' aria-hidden />;
@@ -270,6 +264,7 @@ export function OptionEditor({
   onAdd,
   onAddAfter,
   onRemove,
+  onMove,
   onToggleOther,
 }: {
   type: ApplicationQuestionType;
@@ -280,10 +275,12 @@ export function OptionEditor({
   onAdd: () => void;
   onAddAfter: (index: number) => void;
   onRemove: (index: number) => void;
+  onMove: (from: number, to: number) => void;
   onToggleOther: (on: boolean) => void;
 }) {
   const showOther = allowsOther(type);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const dragFrom = useRef<number | null>(null);
 
   useEffect(() => {
     if (focusIndex == null) return;
@@ -293,7 +290,29 @@ export function OptionEditor({
   return (
     <div className='flex flex-col gap-1.5'>
       {options.map((opt, i) => (
-        <div key={i} className='flex items-center gap-2'>
+        <div
+          key={i}
+          className='flex items-center gap-2'
+          onDragOver={(ev) => ev.preventDefault()}
+          onDrop={(ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (dragFrom.current !== null) onMove(dragFrom.current, i);
+            dragFrom.current = null;
+          }}
+        >
+          {/* 끌기는 손잡이에서만 — 줄 전체를 끌 수 있게 하면 칸의 글자를 고를 수 없다 */}
+          <span
+            className='shrink-0 cursor-grab text-fg-muted'
+            aria-hidden
+            draggable
+            onDragStart={(ev) => {
+              ev.stopPropagation();
+              dragFrom.current = i;
+            }}
+          >
+            <GripVertical size={15} />
+          </span>
           <OptionMarker type={type} index={i} />
           <input
             // ui-native: 신청 폼 편집 — 선택지 이름을 그 자리에서 고치는 밑줄 칸(구글 폼 모양)
@@ -314,6 +333,22 @@ export function OptionEditor({
           <IconButton
             variant='tertiary'
             size='xs'
+            aria-label={`${opt || `옵션 ${i + 1}`} 위로`}
+            onClick={() => onMove(i, i - 1)}
+            disabled={i === 0}
+            icon={<ArrowUp />}
+          />
+          <IconButton
+            variant='tertiary'
+            size='xs'
+            aria-label={`${opt || `옵션 ${i + 1}`} 아래로`}
+            onClick={() => onMove(i, i + 1)}
+            disabled={i === options.length - 1}
+            icon={<ArrowDown />}
+          />
+          <IconButton
+            variant='tertiary'
+            size='xs'
             aria-label={`${opt || `옵션 ${i + 1}`} 삭제`}
             onClick={() => onRemove(i)}
             disabled={options.length <= 1}
@@ -326,7 +361,13 @@ export function OptionEditor({
         <div className='flex items-center gap-2'>
           <OptionMarker type={type} />
           <span className='h-9 flex-1 px-1 type-body-sm text-fg-muted'>기타…</span>
-          <IconButton variant='tertiary' size='xs' aria-label='기타 삭제' onClick={() => onToggleOther(false)} icon={<X />} />
+          <IconButton
+            variant='tertiary'
+            size='xs'
+            aria-label='기타 삭제'
+            onClick={() => onToggleOther(false)}
+            icon={<X />}
+          />
         </div>
       )}
 
@@ -408,6 +449,22 @@ export function QuestionFillView({
   const selectPlaceholder = locale === 'ko' ? '선택해 주세요' : 'Please select';
   const otherLabel = locale === 'ko' ? '기타:' : 'Other:';
 
+  if (q.type === 'time') {
+    return (
+      <div className='flex flex-col gap-1.5'>
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        <div className='w-40'>
+          <TimePicker
+            aria-label={label}
+            disabled={locked}
+            value={ghost ? '' : (value ?? '')}
+            onChange={(next) => onChange?.(next)}
+            placeholder='HH:mm'
+          />
+        </div>
+      </div>
+    );
+  }
   if (q.type === 'textarea') {
     return (
       <div className='flex flex-col gap-1.5'>
@@ -452,7 +509,10 @@ export function QuestionFillView({
         {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} locale={locale} />}
         <div className='flex flex-col gap-2'>
           {fallback.map((o, i) => (
-            <label key={`${o}-${i}`} className={`inline-flex items-center gap-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+            <label
+              key={`${o}-${i}`}
+              className={`inline-flex items-center gap-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+            >
               <input
                 // ui-native: 신청 폼 객관식 — 구글 폼 모양을 그대로 따른 설문 라디오
                 type='radio'
@@ -467,7 +527,12 @@ export function QuestionFillView({
           ))}
           {q.allowOther && (
             <label className={`inline-flex items-center gap-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-              <input /* ui-native: 신청 폼 「기타」 라디오 — 구글 폼 모양을 그대로 따른 설문 라디오 */ type='radio' name={q.id} disabled={locked} className='h-4 w-4 shrink-0 border-border-strong accent-(--color-brand)' />
+              <input
+                /* ui-native: 신청 폼 「기타」 라디오 — 구글 폼 모양을 그대로 따른 설문 라디오 */ type='radio'
+                name={q.id}
+                disabled={locked}
+                className='h-4 w-4 shrink-0 border-border-strong accent-(--color-brand)'
+              />
               <span className='type-body-sm text-neutral-800'>{otherLabel}</span>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸

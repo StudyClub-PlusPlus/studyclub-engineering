@@ -154,6 +154,7 @@ async function capture(browser, shot) {
       .or(scope.getByRole('radio', { name: text, exact: true }))
       .or(scope.getByRole('tab', { name: text, exact: true }))
       .or(scope.getByRole('checkbox', { name: text, exact: true }))
+      .or(scope.getByRole('switch', { name: text, exact: true }))
       // 서랍(<details>)의 머리 — 역할이 없어 글자로 찾는다 (예: 「작성 현황 2/4」)
       .or(scope.locator('summary').filter({ hasText: text }));
   const clickAll = async (texts) => {

@@ -63,7 +63,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청 제출은 신청서에 별명을 남기고 계정 별명은 덮어쓰지 않고 기본 반 명부에 넣는다")
+    @DisplayName("성공 - 신청 제출은 신청서를 저장하고 기본 반 명부에 넣으며 계정 별명은 바꾸지 않는다")
     void submitsApplicationAndJoinsDefaultGroup() {
         var response =
                 rest.postForEntity(
@@ -228,8 +228,8 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 연동 때 받아 둔 서버 별명이 있어도 지원자가 고친 요청 별명을 신청서 답에 남기고 계정 별명은 바꾸지 않는다")
-    void usesRequestNicknameOverStoredDiscordNickname() {
+    @DisplayName("성공 - 지원자가 고친 별명은 신청서에만 저장하고 계정 별명은 그대로 둔다")
+    void savesRequestNicknameWithoutChangingAccount() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
                 "서버별명/SWE",
