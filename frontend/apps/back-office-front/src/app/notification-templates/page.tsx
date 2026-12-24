@@ -7,6 +7,7 @@ import { Button, TableCard } from '@studyclub/ui';
 import { Plus } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui';
+import { ZoneValue } from '@/components/ZoneValue';
 import { TemplateDialog } from '@/features/notification-templates/components/TemplateDialog';
 import { useNotificationTemplates } from '@/features/notification-templates/queries';
 import type { NotificationTemplate } from '@/features/notification-templates/types';
@@ -90,7 +91,7 @@ export default function NotificationTemplatesPage() {
                 <td className='whitespace-nowrap text-fg-secondary'>{channelLabel(t.channel)}</td>
                 <td className='max-w-0 truncate text-fg-secondary'>{t.subject}</td>
                 <td className='tnum whitespace-nowrap text-fg-secondary'>
-                  {t.updatedAt ? formatStamp(t.updatedAt, tz) : '-'}
+                  {t.updatedAt ? <ZoneValue>{formatStamp(t.updatedAt, tz)}</ZoneValue> : '-'}
                 </td>
               </tr>
             ))}

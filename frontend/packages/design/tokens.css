@@ -194,6 +194,9 @@
   --shadow-xl: 0 8px 16px rgba(23,25,35,.08), 0 24px 56px rgba(23,25,35,.16);
   --shadow-card: 0 16px 40px var(--color-shadow-tint);
   --shadow-focus-ring: 0 0 0 3px var(--color-focus-ring);
+  --color-flash-bg: color-mix(in srgb, var(--color-highlight) 32%, transparent);
+  --color-flash-glow: color-mix(in srgb, var(--color-highlight) 60%, transparent);
+  --shadow-flash: 0 0 0 3px var(--color-flash-bg), 0 0 12px 3px var(--color-flash-glow);
   --color-danger-shadow-tint: rgba(169, 71, 64, 0.18);
   --shadow-danger-hover: 0 7px 16px var(--color-danger-shadow-tint);
 
@@ -206,6 +209,7 @@
   --duration-base: 250ms;
   --duration-slow: 400ms;
   --duration-slower: 600ms;
+  --duration-flash: 1200ms;
 }
 
 /* ============================================================================

@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { getUser, setUserTimeZone } from '@/features/auth/auth';
 import { http } from '@/lib/http';
+import { markZoneChange } from '@/lib/zone-flash';
 
 export const FALLBACK_TIME_ZONE = 'Asia/Seoul';
 const path = '/api/admin/me/display-time-zone';
@@ -50,7 +51,9 @@ export async function saveDisplayTimeZone(zone: string) {
     body: JSON.stringify({ timeZone: zone }),
   });
   if (getUser()?.id !== user.id) return;
+  const before = getDisplayTimeZone();
   localStorage.setItem(key(user.id), result.timeZone ?? zone);
+  if (getDisplayTimeZone() !== before) markZoneChange();
   window.dispatchEvent(new Event(change));
 }
 export async function syncProfileTimeZone(): Promise<void> {

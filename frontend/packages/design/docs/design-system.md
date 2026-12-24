@@ -63,6 +63,8 @@
 | `--color-primary-light` | `#E9ECFF` | 선택 영역과 보조 배경 |
 | `--color-highlight` | `#FF805C` | 알림, 제한적인 강조, 아이콘 버튼 |
 | `--color-highlight-hover` | `#EF704F` | Highlight hover |
+| `--color-flash-bg` | highlight 32% | Flash 배경 (§9-8) |
+| `--color-flash-glow` | highlight 60% | Flash 가장자리 빛 (§9-8) |
 
 흰색 텍스트 대비는 Primary `4.89:1`, hover `5.78:1`, active `6.55:1`로 모두 AA를 통과합니다. Highlight 위에는 흰색 대신 `--color-on-highlight`(`#282A43`, `5.65:1`)를 사용합니다. 모집 중 chip은 highlight가 아니라 success를 사용합니다.
 
@@ -280,6 +282,7 @@
 | shadow-lg | `0 4px 8px rgba(23,25,35,.06), 0 12px 28px rgba(23,25,35,.12)` | 팝오버, 중앙 모달 |
 | shadow-xl | `0 8px 16px rgba(23,25,35,.08), 0 24px 56px rgba(23,25,35,.16)` | 다이얼로그, 커맨드 팔레트 |
 | shadow-card | `0 16px 40px rgba(52,65,131,.14)` | floating card, raised surface |
+| shadow-flash | `0 0 0 3px flash-bg, 0 0 12px 3px flash-glow` | Flash 전용. 엘리베이션이 아니다 |
 
 **넘침 그늘**: `--color-scroll-shade` `rgba(23,25,35,.12)`. 가로로 넘친 표의 가려진 쪽 가장자리에 24px 폭으로 이 색에서 투명으로 번진다. 칸이 더 있다는 표시이며 엘리베이션이 아니다 — 끝까지 밀면 그 쪽 그늘은 사라진다(§9-7-2).
 
@@ -296,6 +299,7 @@
 | base | 250 | 대부분의 전환, 드롭다운/툴팁 |
 | slow | 400 | 모달·바텀시트·페이지 전환 |
 | slower | 600 | 온보딩·완주 축하 등 큰 연출 |
+| flash | 1200 | 다시 적힌 값을 한 번 알리는 반짝임(Flash, 9-8) |
 
 | Easing | cubic-bezier | 용도 |
 |---|---|---|
@@ -560,6 +564,7 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 | Heat Grid | 행 × 열 칸(예: 요일 × 시각)의 많고 적음을 §2-7 히트 단계로 칠한다. 칸 사이 2px 간격 · 칸 radius-xs(2px) · 행 머리 type-label-sm text-secondary · 열 머리는 몇 칸마다만 type-label-sm text-muted. 칸은 누르는 단추 — 고른 칸은 2px `fg` 테두리 + `aria-pressed`, 다시 누르면 풀린다. 마우스 · 포커스가 올라간 칸의 설명을 격자 아래 한 줄(aria-live)에 보이고, `tooltip` 을 주면 칸 옆에 말풍선(surface-raised · border · radius-card · shadow-md, 자리가 모자라면 왼쪽)으로 설명과 내용(예: 사람 이름)을 띄우며, 칸이 넓으면(열 12칸 이하) `showValues` 로 값을 칸 안에 type-label-sm 굵게 적고(0 은 비움, 색은 §2-7), 화살표 키로 칸을 옮긴다(로빙 tabindex). 아래에 「적음 → 많음」 범례와 최대값. 열이 12칸을 넘으면 좁은 화면에서 격자만 가로 스크롤 |
 | Capacity Bar | 높이 6px(h-1.5) · radius pill · 트랙 surface-3. `capacity`(기본)는 정원 대비 — primary, 80% 이상 warning-fg. `goal` 은 목표 대비 진행 — primary, 100% 이상 success-fg, 100% 를 넘어도 가득 찬 데서 멈춘다. `role="progressbar"` · aria-valuenow(%) · 라벨은 아래 type-label-sm text-placeholder |
 | Pagination / Segmented | segmented control은 track cloud, active surface-raised + shadow-xs. 화면 전환은 `tablist`, 선택지가 둘셋인 폼 값(프로그램 종류)은 `selectionRole="radio"` (`radiogroup` + aria-checked) |
+| Flash | 기준(표시 시간대 등)이 바뀌어 다시 적힌 값을 한 번 반짝인다. 배경 `--color-flash-bg` + 빛 `--shadow-flash`, radius-xs, `--duration-flash` 동안 밝았다가 ease-out 으로 사라진다. 자리를 밀지 않는다(여백 · 크기 변화 없음). 글자 안의 값은 `span`, 칸 · 카드 전체는 `as="div"`. 모션 줄이기에서는 번지는 움직임 없이 같은 색을 그 시간 동안 고정해 보였다가 끈다 |
 | Markdown Editor | 라벨(+「?」) 아래 서식 줄(IconButton tertiary sm: 제목 · 굵게 · 기울임 · 목록 · 번호 목록 · 링크)과 오른쪽 「작성 · 미리보기」 Segmented sm. 작성은 Textarea, 미리보기는 radius-control · border 상자에 읽는 화면과 같은 렌더러로 그린다(min-h-24, 비면 「내용이 없습니다.」). 미리보기 중에는 서식 단추를 닫는다 |
 | Month Stepper | 「‹ 2026년 12월 ›」. IconButton tertiary sm 두 개 사이에 type-label-lg tnum(min-w-24 가운데). 고를 수 있는 달만 오가고(빠진 달은 건너뜀) 처음 · 끝 달에서는 그쪽 화살표를 닫는다. 저장 안 한 고침이 있으면 `locked` 로 둘 다 닫는다. 달 글자는 aria-live |
 

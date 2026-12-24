@@ -18,6 +18,7 @@ import {
 import { useForm } from 'react-hook-form';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
+import { ZoneValue } from '@/components/ZoneValue';
 import { MarkdownLite } from '@/features/application-form/ApplicationFormUi';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
@@ -322,6 +323,8 @@ export function StudyForm({
   afterKind?: ReactNode;
 }) {
   const set = <K extends keyof StudyFormValues>(key: K, v: StudyFormValues[K]) => onChange({ ...value, [key]: v });
+  // 클럽의 진행 시작일 · 종료일은 서울 날짜라 표시 시간대를 바꿔도 달라지지 않는다
+  const flashDates = mode === 'edit' && value.kind !== 'CLUB';
 
   return (
     <div className='flex flex-col gap-3'>
@@ -370,21 +373,25 @@ export function StudyForm({
       />
       {value.kind === 'STUDY' && (
         <div className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker
-            id='kickoffAt'
-            label='킥오프 일자'
-            max={value.startAt || undefined}
-            value={value.kickoffAt}
-            onChange={(v) => set('kickoffAt', v)}
-            error={errors.kickoffAt}
-          />
-          <TimePicker
-            id='kickoffTime'
-            label='킥오프 시각'
-            value={value.kickoffTime}
-            onChange={(v) => set('kickoffTime', v)}
-            error={errors.kickoffTime}
-          />
+          <ZoneValue as='div' when={mode === 'edit' && Boolean(value.kickoffAt)}>
+            <DatePicker
+              id='kickoffAt'
+              label='킥오프 일자'
+              max={value.startAt || undefined}
+              value={value.kickoffAt}
+              onChange={(v) => set('kickoffAt', v)}
+              error={errors.kickoffAt}
+            />
+          </ZoneValue>
+          <ZoneValue as='div' when={mode === 'edit' && Boolean(value.kickoffTime)}>
+            <TimePicker
+              id='kickoffTime'
+              label='킥오프 시각'
+              value={value.kickoffTime}
+              onChange={(v) => set('kickoffTime', v)}
+              error={errors.kickoffTime}
+            />
+          </ZoneValue>
         </div>
       )}
 
@@ -409,44 +416,50 @@ export function StudyForm({
           }
         />
 
-        <DatePicker
-          id='deadline'
-          label='모집 마감일'
-          required
-          value={value.deadline}
-          onChange={(value) => set('deadline', value)}
-          error={errors.deadline}
-          help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
-        />
+        <ZoneValue as='div' when={mode === 'edit' && Boolean(value.deadline)}>
+          <DatePicker
+            id='deadline'
+            label='모집 마감일'
+            required
+            value={value.deadline}
+            onChange={(value) => set('deadline', value)}
+            error={errors.deadline}
+            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
+          />
+        </ZoneValue>
       </div>
 
       <div className='grid gap-3 sm:grid-cols-2'>
-        <DatePicker
-          id='startAt'
-          label='진행 시작일'
-          required={value.kind === 'CLUB'}
-          value={value.startAt}
-          onChange={(value) => set('startAt', value)}
-          error={errors.startAt}
-          help={value.kind === 'CLUB' ? '기본값은 다음 달 첫 월요일입니다. 클럽 날짜는 한국 시간입니다.' : undefined}
-        />
+        <ZoneValue as='div' when={flashDates && Boolean(value.startAt)}>
+          <DatePicker
+            id='startAt'
+            label='진행 시작일'
+            required={value.kind === 'CLUB'}
+            value={value.startAt}
+            onChange={(value) => set('startAt', value)}
+            error={errors.startAt}
+            help={value.kind === 'CLUB' ? '기본값은 다음 달 첫 월요일입니다. 클럽 날짜는 한국 시간입니다.' : undefined}
+          />
+        </ZoneValue>
 
-        <DatePicker
-          id='endAt'
-          label='진행 종료일'
-          min={endAtMin(value)}
-          value={value.endAt}
-          onChange={(value) => set('endAt', value)}
-          required={value.kind === 'CLUB'}
-          disabled={endAtLocked}
-          error={errors.endAt}
-          helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}
-          help={
-            value.kind === 'CLUB'
-              ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.'
-              : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
-          }
-        />
+        <ZoneValue as='div' when={flashDates && Boolean(value.endAt)}>
+          <DatePicker
+            id='endAt'
+            label='진행 종료일'
+            min={endAtMin(value)}
+            value={value.endAt}
+            onChange={(value) => set('endAt', value)}
+            required={value.kind === 'CLUB'}
+            disabled={endAtLocked}
+            error={errors.endAt}
+            helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}
+            help={
+              value.kind === 'CLUB'
+                ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.'
+                : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+            }
+          />
+        </ZoneValue>
       </div>
 
       <MarkdownEditor

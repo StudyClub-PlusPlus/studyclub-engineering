@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { Modal, Pagination } from '@studyclub/ui';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { formatInstant } from '@/features/events/format';
 import { useEventMail, useEventMails } from '@/features/events/queries';
 import { MAIL_AUDIENCE_LABEL } from '@/features/events/types';
@@ -32,7 +33,8 @@ export function MailHistoryTab({
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   useEffect(() => {
-    if (data && !list.isPlaceholderData && data.items.length === 0 && data.offset >= data.total && page > 1) onPage(pageCount);
+    if (data && !list.isPlaceholderData && data.items.length === 0 && data.offset >= data.total && page > 1)
+      onPage(pageCount);
   }, [data, list.isPlaceholderData, page, pageCount, onPage]);
 
   return (
@@ -61,7 +63,7 @@ export function MailHistoryTab({
               <span>
                 {MAIL_AUDIENCE_LABEL[mail.audience]} · {mail.recipientCount}명
               </span>
-              <span>{formatInstant(mail.createdAt, zone)}</span>
+              <ZoneValue when={!timeZone}>{formatInstant(mail.createdAt, zone)}</ZoneValue>
             </span>
           </span>
           <span className='shrink-0 type-label-sm text-brand'>내용 보기</span>

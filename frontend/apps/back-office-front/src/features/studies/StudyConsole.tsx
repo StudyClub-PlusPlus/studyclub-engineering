@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge, Button, Modal, Tabs } from '@studyclub/ui';
 import { formattedTimeLabel } from '@studyclub/utils';
@@ -10,6 +10,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 
 import { CopyStudyButton } from './CopyStudyButton';
+import { ZoneValue } from '@/components/ZoneValue';
 import { ApplicationFormTab } from '@/features/application-form/ApplicationFormTab';
 import { useApplicationForm } from '@/features/application-form/queries';
 import { ApplicationResultsTab } from '@/features/application-results/ApplicationResultsTab';
@@ -22,6 +23,7 @@ import { ParticipantsTab } from '@/features/participants/ParticipantsTab';
 import { participantKeys, useParticipants } from '@/features/participants/queries';
 import { ScheduleTab } from '@/features/schedule/ScheduleTab';
 import { closeBlockedReason, CloseStudyButton } from '@/features/studies/CloseStudyButton';
+import { endAtToLastDay } from '@/features/studies/form-schema';
 import { useStudiesListHref } from '@/features/studies/list-return';
 import { NextCohortButton } from '@/features/studies/NextCohortButton';
 import { publishBlockedReason, PublishButton } from '@/features/studies/PublishButton';
@@ -71,6 +73,8 @@ export function StudyConsole({
   const club = detail.studyKind === 'CLUB';
   const tabs = club ? TABS.filter((tb) => tb.key !== 'schedule') : TABS;
   const tab = club && urlTab === 'schedule' ? 'attendance' : urlTab;
+  // 클럽의 마지막 진행일은 서울 날짜다 — 서버의 endDate 는 헤더 시간대로 온다
+  const endDate = club ? endAtToLastDay(detail.endAt, 'Asia/Seoul') : detail.endDate;
   const setTab = useCallback((key: TabKey) => setUrl({ tab: key }, { reset: true }), [setUrl]);
   const [pendingParticipantAction, setPendingParticipantAction] = useState<(() => void) | null>(null);
   const [dirtyEditor, setDirtyEditor] = useState(false);
@@ -245,7 +249,11 @@ export function StudyConsole({
                 <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
                   {open ? '모집중' : '모집 마감'}
                 </Badge>
-                {deadline && <span className='tnum type-label-sm text-fg-muted'>~{deadline}</span>}
+                {deadline && (
+                  <span className='tnum type-label-sm text-fg-muted'>
+                    <ZoneValue>~{deadline}</ZoneValue>
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -329,7 +337,7 @@ export function StudyConsole({
           label='진행 일정'
           value={detail.schedule || '미정 · 신청자 조율'}
           small
-          sub={detail.endDate ? `${detail.endDate}까지` : '종료일 없음'}
+          sub={endDate ? <ZoneValue when={!club}>{`${endDate}까지`}</ZoneValue> : '종료일 없음'}
         />
         <Stat
           label='참여 크루'
@@ -455,7 +463,7 @@ function Stat({
   value: string;
   tone?: 'warn';
   small?: boolean;
-  sub?: string;
+  sub?: ReactNode;
 }) {
   return (
     <div className='card px-4 py-3'>
