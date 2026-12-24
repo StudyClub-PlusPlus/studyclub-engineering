@@ -3,28 +3,16 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Button, HelpPopover, Input, Modal, seoulDay, toast } from '@studyclub/ui';
+import { Button, HelpPopover, Input, Modal, toast } from '@studyclub/ui';
 
 import { useParticipants } from '@/features/participants/queries';
-import { useCreateNextCohort } from '@/features/studies/queries';
+import { useCreateNextCohort, useNextCohortPreview } from '@/features/studies/queries';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
-/** 달력 날짜를 「2027/1/1(금)」로 — 기수 기간은 해를 넘길 수 있어 연도까지 적는다. UTC 로 만들어 UTC 로 읽어 시간대에 밀리지 않는다. */
-function fullDate(date: Date): string {
+/** 「2027-01-04」를 「2027/1/4(월)」로 — 기수 기간은 해를 넘길 수 있어 연도까지 적는다. */
+function fullDate(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
   return `${date.getUTCFullYear()}/${date.getUTCMonth() + 1}/${date.getUTCDate()}(${'일월화수목금토'[date.getUTCDay()]})`;
-}
-
-/**
- * 이번 기수의 시작 시각에서 다음 기수 기간과 모집 마감을 읽는다 — 서버가 정하는 값과 같다 (specs/club-cohort).
- * 「이번 기수의 달」은 시작 시각을 한국 시간으로 본 달이다. 다음 달 1일~말일에 진행하고, 이번 달 말일에 모집을 마감한다.
- */
-export function nextCohortDates(startAt: string) {
-  const [year, month] = seoulDay(startAt).split('-').map(Number);
-  return {
-    start: fullDate(new Date(Date.UTC(year, month, 1))),
-    end: fullDate(new Date(Date.UTC(year, month + 1, 0))),
-    deadline: fullDate(new Date(Date.UTC(year, month, 0))),
-  };
 }
 
 /**
@@ -46,7 +34,7 @@ export function NextCohortDialog({
   const create = useCreateNextCohort(detail.id);
   const [capacity, setCapacity] = useState(detail.capacity == null ? '' : String(detail.capacity));
   const [failure, setFailure] = useState<string | null>(null);
-  const dates = detail.startAt ? nextCohortDates(detail.startAt) : null;
+  const dates = useNextCohortPreview(detail.id).data;
   // 서버가 넘기는 사람과 같다 — 참여 중(ACTIVE) · 완료(COMPLETED). 참여 중단은 넘어가지 않는다
   const carried = (roster.data?.participants ?? []).filter((p) => p.status === 'ACTIVE' || p.status === 'COMPLETED');
   const ready = roster.data !== undefined;
@@ -99,10 +87,10 @@ export function NextCohortDialog({
             <>
               <dt className='text-fg-muted'>진행</dt>
               <dd className='tnum text-fg'>
-                {dates.start} ~ {dates.end}
+                {fullDate(dates.startDate)} ~ {fullDate(dates.endDate)}
               </dd>
               <dt className='text-fg-muted'>모집 마감</dt>
-              <dd className='tnum text-fg'>{dates.deadline} 23:59 (한국 시간)</dd>
+              <dd className='tnum text-fg'>{fullDate(dates.recruitDeadlineDate)} 23:59 (한국 시간)</dd>
             </>
           )}
           <dt className='text-fg-muted'>복사 항목</dt>

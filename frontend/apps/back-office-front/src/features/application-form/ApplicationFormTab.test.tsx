@@ -192,11 +192,61 @@ it('한 줄 문구를 정규화하고 빈 선택지·중복 ID를 거절한다',
   ).toBe(false);
 });
 
-it('API가 돌려준 스터디 기본 문구는 빈 폼 값으로 복원한다', () => {
+it('설문 제목 · 설명은 기본 문구가 채워진 채 열리고, 그대로 저장하면 비워 보낸다', async () => {
+  const fetch = vi.fn().mockImplementation(() => Promise.resolve(reply(response)));
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await userEvent.click(await screen.findByRole('button', { name: '설문지 제목·설명 수정' }));
+  expect(screen.getByRole('textbox', { name: '설문 제목' })).toHaveValue(study.title);
+  expect(screen.getByRole('textbox', { name: '설문 설명' })).toHaveValue(study.oneLineSummary);
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+  const payload = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1].body);
+  expect(payload).toMatchObject({ title: '', description: '' });
+});
+
+it('제목을 비운 뒤 다시 열면 기본 문구가 다시 채워진다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(reply(response))));
+  mount();
+  await userEvent.click(await screen.findByRole('button', { name: '설문지 제목·설명 수정' }));
+  await userEvent.clear(screen.getByRole('textbox', { name: '설문 제목' }));
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: '설문지 제목·설명 수정' }));
+  expect(screen.getByRole('textbox', { name: '설문 제목' })).toHaveValue(study.title);
+});
+
+it('직접 고친 설문 제목은 그대로 복원한다', () => {
   expect(
     toFormValues(
-      { studyId: 106, title: '테스트 스터디', description: '함께 공부합니다.', questions: [] },
+      { studyId: 106, title: '내 제목', description: null, questions: [] },
       { title: '테스트 스터디', description: '함께 공부합니다.' },
     ),
-  ).toMatchObject({ title: '', description: '' });
+  ).toMatchObject({ title: '내 제목', description: '함께 공부합니다.' });
+});
+
+it('질문이 있는 폼을 저장할 때마다 저장을 알린다 — 첫 저장만이 아니다', async () => {
+  const saved = { ...response, questions: [{ id: 'a', label: '목표', type: 'TEXT', required: true }] };
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(reply(saved))));
+  const onSaved = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ApplicationFormTab study={study} onSavingChange={onSavingChange} onSaved={onSaved} />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+});
+
+it('장문형에 켜져 있던 옛 출석부 표시는 읽을 때 푼다', () => {
+  const values = toFormValues(
+    {
+      ...response,
+      questions: [{ id: 'a', label: '소감', type: 'TEXTAREA', required: true, showInRoster: true }],
+    } as Parameters<typeof toFormValues>[0],
+    { title: '', description: '' },
+  );
+  expect(toPayload(values).questions[0].showInRoster).toBeUndefined();
 });

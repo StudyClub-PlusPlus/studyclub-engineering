@@ -74,7 +74,7 @@ const edited: ApplicationResultsResponse = {
     },
   ],
 };
-function mount(response = data, status = 200) {
+function mount(response = data, status = 200, club = false) {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(response), { status }));
   vi.stubGlobal('fetch', fetch);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -82,7 +82,7 @@ function mount(response = data, status = 200) {
   const onOpenCrew = vi.fn();
   const view = render(
     <QueryClientProvider client={client}>
-      <ApplicationResultsTab studyId={20} onEditForm={onEditForm} onOpenCrew={onOpenCrew} />
+      <ApplicationResultsTab studyId={20} club={club} onEditForm={onEditForm} onOpenCrew={onOpenCrew} />
     </QueryClientProvider>,
   );
   return { fetch, client, onEditForm, onOpenCrew, ...view };
@@ -224,13 +224,13 @@ describe('신청 결과', () => {
     expect(within(first).getByText('월 · 수')).toBeVisible();
     expect(within(second).getByText('미설정')).toBeVisible();
   });
-  it('요일 칸 · 요일 열은 스터디 종류와 상관없이 보인다 (클럽 기수도 요일을 묻는다)', async () => {
+  it('클럽 기수는 요일 칸 · 요일 열을 두지 않는다 — 요일을 받지 않는다 (POL-0012)', async () => {
     url.search = 'resultsView=individual';
-    mount(data, 200);
+    mount(data, 200, true);
     await screen.findByText('별명1');
-    expect(screen.getByRole('columnheader', { name: '참여 가능한 요일' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: '참여 가능한 요일' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: '질문별' }));
-    expect(screen.getByRole('region', { name: '참여 가능한 요일' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: '참여 가능한 요일' })).not.toBeInTheDocument();
   });
   it('조회 실패 시 서버 원문을 표시하지 않고 다시 조회한다', async () => {
     const { fetch } = mount({ errorMessage: 'private@example.com' } as unknown as ApplicationResultsResponse, 500);

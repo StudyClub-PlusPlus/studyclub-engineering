@@ -35,6 +35,7 @@ export type ApiStudyDetail = {
   startAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   recruitDeadlineAt: string | null;
   startAt: string | null;
+  cohortMonth?: string | null;
   /** 종료 순간. 날짜로 넣으면 그다음 날 0시다. null 이면 끝나지 않는다. */
   endAt: string | null;
   /** 마지막 진행일(`yyyy-mm-dd`, 헤더 시간대) — 종료일 칸과 같은 날. 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
@@ -54,6 +55,12 @@ export type ApiStudyDetail = {
   canCreateNextCohort?: boolean;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
+  /** 디스코드 카테고리 · 역할을 새로 만들 수 있는가 — 연결이 없고 채널 주소도 비었을 때만. */
+  canLinkDiscord: boolean;
+  /** 공개하면 정원 때문에 바로 모집 마감되는가. */
+  closesOnPublish: boolean;
+  creatorNickname: string | null;
+  createdAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   discordChannelUrl: string | null;
   driveUrl: string | null;
   /** STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. UTC ISO 8601. */
@@ -66,6 +73,8 @@ export type StudyCreatePayload = {
   keepSourceThumbnail?: boolean;
   expectedSourceThumbnailUrl?: string;
   studyKind?: 'STUDY' | 'CLUB';
+  /** 클럽에서만 보낸다 — 클럽 이름. 스터디는 프로그램 제목이 `title` 이다. */
+  programTitle?: string;
   title: string;
   oneLineSummary: string;
   description?: string;

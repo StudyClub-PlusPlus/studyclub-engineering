@@ -70,7 +70,7 @@ public record StudyListResponse(
                     study.getThumbnailUrl(),
                     study.getSchedule(),
                     RecruitmentTimeZonesView.from(recruitmentTimeZones),
-                    recruitmentTimeZones.label(),
+                    recruitmentTimeZones.siteLabel(),
                     study.getStatus(),
                     study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                     study.recruitStatus(

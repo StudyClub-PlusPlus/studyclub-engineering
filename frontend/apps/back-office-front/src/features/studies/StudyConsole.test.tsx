@@ -44,6 +44,10 @@ const detail: ApiStudyDetail = {
   canClose: false,
   closeBlockedReason: 'NOT_ENDED',
   discordLinked: false,
+  canLinkDiscord: true,
+  closesOnPublish: false,
+  creatorNickname: null,
+  createdAtFormatted: null,
   discordChannelUrl: null,
   driveUrl: null,
   kickoffAt: null,
@@ -144,6 +148,7 @@ it('클럽 기수의 신청자 탭은 스터디 종류(studyKind)를 보고 반 
     participantCount: 0,
     recruitmentCapacity: null,
     ownerCaptain: null,
+    captainCandidates: [],
     groups: [
       {
         groupId: 1,

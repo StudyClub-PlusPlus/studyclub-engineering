@@ -12,6 +12,7 @@ import { ClubStudyAttendance, useClubCohort } from '@console/components/ClubBook
 import { CrewTab } from '@console/components/CrewTab';
 import { LIFECYCLE_LABEL, LIFECYCLE_TONE } from '@console/components/lifecycle';
 import { NextCohortDialog } from '@console/components/NextCohortDialog';
+import { PublishFullWarning } from '@console/components/PublishFullWarning';
 import { ResultsTab } from '@console/components/ResultsTab';
 import { StudyCreateDialog } from '@console/components/StudyCreateDialog';
 import { StudyInfoTab } from '@console/components/StudyInfoTab';
@@ -42,6 +43,7 @@ import {
   lifecycleState,
   publishState,
   recruitmentTimeZones,
+  toISODate,
 } from '@studyclub/utils';
 import { ArrowLeft, ArrowRight, CalendarPlus, Lock, Plus } from 'lucide-react';
 
@@ -159,6 +161,8 @@ export function StudyConsole({
   // 클럽 기수면 출석은 날짜별 출석부(구글 시트를 대신한다) — 위 숫자 칸 · 출석 탭 · 다음 달 기수 창이 같은 시트를 본다
   const club = clubOfStudy(study);
   const [clubSheet] = useClubCohort(club);
+  // 정보 탭에서 종료일을 당기면 「다음 달 기수 만들기」가 그 날짜로 계산한다
+  const [endAt, setEndAt] = useState(() => toISODate(study.endAt) ?? undefined);
   const clubStats = useMemo(
     () =>
       club && {
@@ -257,10 +261,25 @@ export function StudyConsole({
   // 사이트 공개 — 화면 상태로만 바꾼다(새로고침하면 되돌아간다). 목록 「스터디 공개」 칸과 같은 규칙 · 같은 확인 팝업
   const [published, setPublished] = useState(() => publishState(study) !== 'draft');
   const [publishConfirm, setPublishConfirm] = useState<boolean | null>(null);
-  /** 신청 폼을 처음 저장해 공개를 권하는 중인가. */
+  // 검토용 `?seats=full` — 목 명단은 늘 정원보다 적어, 정원이 찬 채 공개하는 상태를 이 값으로 본다
+  const [forceFull, setForceFull] = useState(false);
+  useEffect(() => {
+    setForceFull(new URLSearchParams(window.location.search).get('seats') === 'full');
+  }, []);
+  const attendees = clubStats?.attendees ?? crew.length;
+  // 정원 제한이 없는 스터디는 `?seats=full` 에서 지금 인원을 정원으로 본다
+  const capacity = forceFull ? (study.recruitment?.capacity ?? attendees) : study.recruitment?.capacity;
+  /** 신청 폼을 저장해 공개를 권하는 중인가. */
   const [afterFormSave, setAfterFormSave] = useState(false);
   // 아직 켜지 않은 스터디는 사이트에 없다 — 헤더에서 그 사실을 알린다.
   const draft = !published;
+  // 이어받은 인원이 정원을 채우면 공개하자마자 모집이 마감된다. 막지 않고 알리기만 한다
+  const carried = club
+    ? (clubStats?.attendees ?? 0)
+    : isReusedDraft(study)
+      ? (study.stats?.participants ?? 0)
+      : crew.filter((c) => !left[c.id]).length;
+  const fullOnPublish = Boolean(study.recruitment?.capacity) && carried >= (study.recruitment?.capacity ?? 0);
   // 비공개 스터디가 질문 없는 신청 폼 탭에서 나가면 알린다 — 질문이 없으면 모집을 시작할 수 없다
   const formMissing = tab === 'form' && draft && !study.applicationForm?.some((q) => q.id !== 'discord');
   // 저장 전 고침은 보고 있는 탭에만 있다 — 탭을 옮기거나 반을 바꾸면 사라진다.
@@ -573,7 +592,8 @@ export function StudyConsole({
             }
           >
             <p className='py-6 text-center type-body-sm text-fg-muted break-keep'>
-              사용자 사이트의 신청이 바로 닫히고 모집 마감일이 지금으로 바뀝니다. 다시 받으려면 「추가 모집 열기」를 누르세요.
+              사용자 사이트의 신청이 바로 닫히고 모집 마감일이 지금으로 바뀝니다. 다시 받으려면 「추가 모집 열기」를
+              누르세요.
             </p>
           </Modal>
           <Modal
@@ -600,7 +620,8 @@ export function StudyConsole({
           >
             <div className='flex flex-col gap-4 py-4'>
               <p className='type-body-sm text-fg-muted break-keep'>
-                새 모집 회차(2차 모집)를 엽니다. 진행 중이어도 신청을 받고, 신청서와 질문은 지금 것을 그대로 씁니다. 정원은 이미 참여 중인 크루를 포함한 기수 전체 정원입니다.
+                새 모집 회차(2차 모집)를 엽니다. 진행 중이어도 신청을 받고, 신청서와 질문은 지금 것을 그대로 씁니다.
+                정원은 이미 참여 중인 크루를 포함한 기수 전체 정원입니다.
               </p>
               <DatePicker
                 id='reopen-deadline'
@@ -665,10 +686,14 @@ export function StudyConsole({
         footer={
           <>
             {/* 결정을 묻는 모달 — 안전한 쪽이 기본 포커스를 받는다. Enter 로 실행되면 안 된다 (POL-0008) */}
-            <Button variant='secondary' data-autofocus onClick={() => {
-              setPublishConfirm(null);
-              setAfterFormSave(false);
-            }}>
+            <Button
+              variant='secondary'
+              data-autofocus
+              onClick={() => {
+                setPublishConfirm(null);
+                setAfterFormSave(false);
+              }}
+            >
               {afterFormSave ? '닫기' : '취소'}
             </Button>
             <Button
@@ -692,11 +717,19 @@ export function StudyConsole({
               ? '신청 폼이 저장되었습니다. 지금 공개할까요?'
               : `‘${tx(study.title)}’ ${publishConfirm ? '스터디를 공개하시겠습니까?' : '스터디를 비공개로 전환하시겠습니까?'}`}
           </p>
+          {afterFormSave && fullOnPublish && (
+            <p data-anno='form:4-1' role='alert' className='mt-1.5 type-body-sm font-semibold text-warning-fg'>
+              정원이 이미 찼습니다. 공개하면 바로 모집 마감됩니다.
+            </p>
+          )}
           <p className='mt-1.5 type-body-sm text-fg-muted'>
             {publishConfirm
               ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
               : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
           </p>
+          {publishConfirm && (
+            <PublishFullWarning count={forceFull ? (capacity ?? 0) : attendees} capacity={capacity} />
+          )}
         </div>
       </Modal>
 
@@ -709,8 +742,8 @@ export function StudyConsole({
         <SummaryStat label='진행 일정' value={study.schedule ? tx(study.schedule) : '미정 · 신청자 조율'} small />
         <SummaryStat
           label='참여 크루'
-          value={String(clubStats?.attendees ?? active.length)}
-          sub={study.recruitment?.capacity ? `정원 ${study.recruitment.capacity}명` : '정원 제한 없음'}
+          value={String(attendees)}
+          sub={capacity ? `정원 ${capacity}명` : '정원 제한 없음'}
         />
         <SummaryStat label='출석률' value={studyRate === undefined ? '-' : `${studyRate}%`} sub={rules.rateScope} />
       </div>
@@ -925,15 +958,21 @@ export function StudyConsole({
             study={study}
             club={club ? { rosterLabel: club.rosterQuestion?.label } : undefined}
             onSave={onSave}
-            onRegistered={() => {
+            onSaved={() => {
               if (!draft) return;
               setAfterFormSave(true);
               setPublishConfirm(true);
             }}
           />
         )}
-        {tab === 'results' && <ResultsTab study={study} crew={crew} onGoCrew={() => requestTab('crew')} />}
-        {tab === 'info' && <StudyInfoTab study={study} onSave={onSave} />}
+        {tab === 'results' && <ResultsTab study={study} crew={crew} club={Boolean(club)} onGoCrew={() => requestTab('crew')} />}
+        {tab === 'info' && <StudyInfoTab
+            study={study}
+            onSave={(patch) => {
+              setEndAt(toISODate(patch.endAt) ?? undefined);
+              onSave?.(patch);
+            }}
+          />}
       </div>
 
       {reusable && <StudyCreateDialog open={reuseOpen} onClose={() => setReuseOpen(false)} reuseOf={study} />}
@@ -942,6 +981,7 @@ export function StudyConsole({
           open={nextOpen}
           onClose={() => setNextOpen(false)}
           sheet={clubSheet}
+          endAt={endAt}
           onCreated={() => setNextMade(true)}
           onGoAttendance={() => requestTab('attendance')}
         />
@@ -956,7 +996,9 @@ export function StudyConsole({
             <Button variant='secondary' onClick={confirmLeave}>
               {dirtyTab === 'form' ? '나가기' : '저장하지 않고 나가기'}
             </Button>
-            <Button onClick={() => setLeave(null)}>{dirtyTab === 'form' ? '신청 폼 작성하기' : '이 화면에 머물기'}</Button>
+            <Button onClick={() => setLeave(null)}>
+              {dirtyTab === 'form' ? '신청 폼 작성하기' : '이 화면에 머물기'}
+            </Button>
           </>
         }
       >

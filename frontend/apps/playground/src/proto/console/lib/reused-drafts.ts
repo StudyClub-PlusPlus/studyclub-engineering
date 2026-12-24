@@ -86,7 +86,11 @@ export async function saveReusedDraft(form: StudyFormValues, source: Study | und
     study_id: number,
     kind: form.kind,
     format: 'online',
-    program: { id: form.programId || String(number), title: fields.title, kind: form.kind },
+    program: {
+      id: form.programId || String(number),
+      title: form.kind === 'club' ? { ko: form.programTitle, en: form.programTitle } : fields.title,
+      kind: form.kind,
+    },
     published: false,
     status: 'recruiting',
     applicationForm: structuredClone(source?.applicationForm ?? []),

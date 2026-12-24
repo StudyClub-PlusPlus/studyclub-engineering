@@ -107,6 +107,7 @@ function stubFetch() {
           participantCount: 3,
           recruitmentCapacity: null,
           ownerCaptain: null,
+          captainCandidates: [],
           groups: [{ groupId: 5, name: '기본반', isDefault: true, canDelete: false }],
           participants: [],
         });
@@ -126,12 +127,12 @@ function stubFetch() {
   );
 }
 
-function mount() {
+function mount(study: ApiStudyDetail = detail) {
   const onDirtyChange = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ClubAttendanceTab detail={detail} onDirtyChange={onDirtyChange} />
+      <ClubAttendanceTab detail={study} onDirtyChange={onDirtyChange} />
     </QueryClientProvider>,
   );
   return { onDirtyChange };
@@ -185,6 +186,11 @@ describe('응답 ↔ 날짜 판', () => {
 });
 
 describe('출석 탭(클럽 기수)', () => {
+  it('기수의 달은 시작일이 아니라 cohortMonth 다 — 3월 21일에 시작한 4월 기수', async () => {
+    mount({ ...detail, startAt: '2027-03-20T15:00:00Z', cohortMonth: '2027-04' });
+    expect(await screen.findByText('2027년 4월')).toBeInTheDocument();
+  });
+
   it('멤버 × 그 달 날짜 판 — 신청 답 · 출석률 · 날마다 출석 수, 참여 중단한 사람은 맨 아래', async () => {
     mount();
     const row = await rowOf('새벽세시');
@@ -196,7 +202,9 @@ describe('출석 탭(클럽 기수)', () => {
     expect(screen.getByText('2026년 12월')).toBeInTheDocument();
     // 전체 수는 제목 옆 「전체 N」 하나 — 작업 바는 고른 수만 (회차 출석부와 같다, POL-0008)
     expect(screen.getByRole('region', { name: '표 작업' })).toHaveTextContent(/^0명 선택/);
-    const names = [...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('[title]')?.getAttribute('title'));
+    const names = [...document.querySelectorAll('tbody tr')].map((r) =>
+      r.querySelector('[title]')?.getAttribute('title'),
+    );
     expect(names.filter(Boolean)).toEqual(['새벽세시', '모닝커피', '꾸준함']);
     // 참여 중단 뒤 칸은 누를 수 없다(오늘 뒤 칸은 휴가만 — 아래)
     expect(within(await rowOf('꾸준함')).queryByRole('button', { name: /12\/2\(수\)/ })).toBeNull();

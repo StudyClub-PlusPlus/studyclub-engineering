@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { LIFECYCLE_LABEL, LIFECYCLE_ORDER } from '@console/components/lifecycle';
 import { LifecycleBadge } from '@console/components/LifecycleBadge';
+import { PublishFullWarning } from '@console/components/PublishFullWarning';
 import { tx } from '@console/lib/l10n';
 import { rememberStudiesListSearch } from '@console/lib/list-return';
 import { useTopScroll } from '@console/lib/use-top-scroll';
@@ -453,6 +454,9 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
     setPage(1);
   }
 
+  const confirmStudy = confirm?.next ? studies.find((candidate) => candidate.id === confirm.id) : undefined;
+  const confirmSeats = confirmStudy && summarize(confirmStudy);
+
   function applyPublish() {
     if (!confirm) return;
     // 공개를 켜는 날이 모집 시작 일자다. 내리면 시작 일자가 사라진다(= 미공개).
@@ -664,6 +668,7 @@ export function StudiesTable({ studies }: { studies: Study[] }) {
               ? '공개하면 오늘이 모집 시작일이 되고, 스터디 상태가 「시작 전」이 되어 사용자 사이트에 노출됩니다.'
               : '사용자 사이트에서 내려가고 스터디 상태가 「작성 중」으로 돌아갑니다.'}
           </p>
+          {confirmSeats && <PublishFullWarning count={confirmSeats.active} capacity={confirmSeats.capacity} />}
         </div>
       </Modal>
     </div>

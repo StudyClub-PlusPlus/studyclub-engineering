@@ -1,0 +1,18 @@
+{
+  "shots": [
+    {
+      "story": "captain-publish-study",
+      "name": "publish-full-warning",
+      "title": "정원이 찬 스터디를 공개할 때 경고",
+      "path": "/proto/console/studies/1?seats=full",
+      "viewport": "desktop",
+      "click": [
+        "비공개 전환"
+      ],
+      "clickAfter": [
+        "비공개로 전환",
+        "사이트 공개"
+      ]
+    }
+  ]
+}
