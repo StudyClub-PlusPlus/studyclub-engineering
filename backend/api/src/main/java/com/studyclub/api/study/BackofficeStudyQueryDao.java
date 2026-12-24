@@ -208,7 +208,7 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
         if (recruitFilter || recruitSort || statusSort) {
             params.put("asOf", Timestamp.from(asOf));
         }
-        // 일반 필터·건수 조회에는 필요 없는 모집/작성자 JOIN을 붙이지 않는다.
+        // 일반 필터·건수 조회에는 필요 없는 모집/생성자/담당 캡틴 JOIN을 붙이지 않는다.
         String from = " FROM STUDY s";
         if (recruitFilter || recruitSort || recruitmentDataSort) {
             from +=
@@ -219,6 +219,11 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
                 && (sort == BackofficeStudySort.AUTHOR_ASC
                         || sort == BackofficeStudySort.AUTHOR_DESC)) {
             from += " LEFT JOIN ACCOUNT author ON author.ID = s.CREATED_BY";
+        }
+        if (sorted
+                && (sort == BackofficeStudySort.OWNER_CAPTAIN_ASC
+                        || sort == BackofficeStudySort.OWNER_CAPTAIN_DESC)) {
+            from += " LEFT JOIN ACCOUNT captain ON captain.ID = s.OWNER_CAPTAIN_ID";
         }
         return new Sql(
                 from + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions)),
@@ -267,6 +272,7 @@ class BackofficeStudyQueryDao implements BackofficeStudyDao {
                     case "FORM" -> HAS_FORM;
                     case "VISIBILITY" -> "CASE WHEN s.STATUS = 'DRAFT' THEN 0 ELSE 1 END";
                     case "AUTHOR" -> "NULLIF(author.NICKNAME, '')";
+                    case "OWNER_CAPTAIN" -> "NULLIF(captain.NICKNAME, '')";
                     default -> throw new IllegalArgumentException("지원하지 않는 정렬: " + sort);
                 };
         String direction = name.endsWith("_DESC") ? " DESC" : " ASC";

@@ -28,6 +28,9 @@ const apiStudySchema = z.object({
   ...studyTimeFields,
   hasApplicationForm: z.boolean(),
   authorNickname: z.string().nullable(),
+  /** 아래 두 값은 모르는 옛 서버를 위해 비어 있어도 받는다 */
+  ownerCaptain: z.object({ accountId: z.number(), nickname: z.string().nullable() }).nullish(),
+  cohortMonth: z.string().nullish(),
 });
 const apiPageSchema = z.object({
   items: z.array(apiStudySchema),

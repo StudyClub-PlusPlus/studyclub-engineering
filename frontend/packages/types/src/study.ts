@@ -122,6 +122,8 @@ export type Study = {
   hasApplicationForm?: boolean;
   /** 백오피스 목록 — 등록한 캡틴의 닉네임(`STUDY.CREATED_BY`). 기록이 없으면 비어 있다. */
   authorNickname?: string;
+  /** 백오피스 목록 — 지금의 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID`). 없으면 비어 있다. */
+  ownerCaptain?: { accountId: number; nickname: string | null };
   reviews?: StudyReview[];
   stats?: StudyStats;
   past_participants?: L10n[];
