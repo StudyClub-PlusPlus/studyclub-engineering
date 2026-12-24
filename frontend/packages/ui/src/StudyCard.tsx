@@ -12,8 +12,8 @@ import { categoryArtUrl, categoryMeta, categoryTint } from './StudyThumb';
  * 섞으면 목록에서 실수로 신청 버튼을 누르는 일이 생긴다.
  *
  * 구조:
- * - 컬러 헤더(고정 높이 160px, 모바일 두 칸일 땐 128px): 카테고리 그라디언트, 글래스 상태 배지, 카테고리 라벨, 제목(모바일 1줄 · sm 이상 2줄),
- *   오른쪽 위 둥근 정사각형 썸네일(sm 이상 64px, 모바일 두 칸 40px로 배지 아래. 올린 사진은 가운데를 잘라 채우고, 없으면 카테고리 그림)
+ * - 컬러 헤더(고정 높이 160px, 모바일 두 칸일 땐 128px): 카테고리 그라디언트, 글래스 상태 배지, 썸네일과 같은 높이의 카테고리 라벨,
+ *   썸네일 아래 제목(모바일 1줄 · sm 이상 2줄), 오른쪽 위 둥근 정사각형 썸네일(sm 이상 64px, 모바일 두 칸 40px로 배지 아래. 올린 사진은 가운데를 잘라 채우고, 없으면 카테고리 그림)
  * - 본문: 한 줄 소개(2줄) + 정보 줄(일정·시간대·시작 예정일 …)
  * - 카드 전체가 링크다(stretched link). 앱은 `linkAs` 로 Next.js `Link` 를 넘긴다.
  *
@@ -68,7 +68,7 @@ export function StudyCard({
 
       {/* 컬러 헤더 — 고정 높이. 색은 카테고리를 따라간다(같은 분야 = 같은 색) */}
       <div
-        className='relative flex h-32 shrink-0 flex-col justify-between overflow-hidden p-3 sm:h-40 sm:p-4'
+        className='relative flex h-32 shrink-0 flex-col overflow-hidden p-3 sm:h-40 sm:p-4'
         style={{ background }}
       >
         {artUrl ? (
@@ -102,19 +102,22 @@ export function StudyCard({
             )}
             {badge.label}
           </span>
-        ) : (
-          <span />
-        )}
-        <div className='relative text-fg'>
-          <span className='flex items-center gap-1.5 type-label-sm' style={{ color: ink }}>
-            <CategoryIcon size={12} strokeWidth={1.75} className='shrink-0' />
-            {categoryLabel}
-          </span>
-          {/* 모바일 두 칸은 폭이 좁아 1줄, sm 이상은 2줄 — 넘치면 말줄임, 전체 제목은 마우스를 올리면 보인다. 썸네일(64px)은 제목 줄 위에 있어 겹치지 않는다. */}
-          <h3 title={title} className='mt-1 line-clamp-1 break-keep type-title-lg sm:line-clamp-2'>
-            {title}
-          </h3>
-        </div>
+        ) : null}
+        {/* 카테고리는 썸네일과 같은 높이에, 제목은 썸네일 아래에 둔다 — 자리를 고정해 제목 줄 수와 상관없이 같은 곳에 온다 */}
+        <span
+          className='absolute left-3 right-16 top-15 flex items-center gap-1.5 type-label-sm sm:left-4 sm:right-24'
+          style={{ color: ink }}
+        >
+          <CategoryIcon size={12} strokeWidth={1.75} className='shrink-0' />
+          <span className='truncate'>{categoryLabel}</span>
+        </span>
+        {/* 모바일 두 칸은 폭이 좁아 1줄, sm 이상은 2줄 — 넘치면 말줄임, 전체 제목은 마우스를 올리면 보인다 */}
+        <h3
+          title={title}
+          className='absolute inset-x-3 top-23 line-clamp-1 break-keep type-title-lg text-fg sm:inset-x-4 sm:top-22 sm:line-clamp-2'
+        >
+          {title}
+        </h3>
       </div>
 
       {/* 본문 — 한 줄 소개와 정보 줄을 한 영역에 모은다. 별도 하단 바로 나누지 않는다. */}

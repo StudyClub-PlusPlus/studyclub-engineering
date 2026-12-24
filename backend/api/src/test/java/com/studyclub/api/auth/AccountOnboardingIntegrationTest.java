@@ -180,6 +180,10 @@ class AccountOnboardingIntegrationTest {
                         c ->
                                 assertThat(c.getConsentVersion())
                                         .isEqualTo(c.getConsentType().currentVersion()));
+        assertThat(savedConsents)
+                .filteredOn(c -> c.getConsentType() == ConsentType.PRIVACY_POLICY)
+                .singleElement()
+                .satisfies(c -> assertThat(c.getConsentVersion()).isEqualTo("2.0"));
 
         assertThat(
                         eventRecorder.received().stream()

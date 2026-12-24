@@ -47,6 +47,8 @@ export const apiStudyDetailSchema = z.object({
     .nullish(),
   curriculum: z.union([z.string(), z.null()]),
   capacity: z.union([z.number(), z.null()]),
+  /** 정원에 세는 현재 인원. 옛 서버를 위해 비어 있어도 받는다 */
+  currentApplicants: z.number().optional(),
   recruitDeadlineAt: z.union([z.string(), z.null()]),
   schedule: z.union([z.string(), z.null()]),
   ...studyTimeFields,

@@ -12,7 +12,7 @@ import { addApplication, getApplication, getDiscordNickname, getRegion, setDisco
 import { progressZoneLabel } from '@core/lib/progress-zone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type MemberRegion } from '@studyclub/types';
-import { Button, Checkbox, MarkdownLite, Modal } from '@studyclub/ui';
+import { Button, Checkbox, IconButton, MarkdownLite, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
 import { CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -53,12 +53,12 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
       <FormHeaderCard
         title={study.applicationFormTitle ?? t(study.title, locale)}
         summary={study.applicationFormDescription ?? t(study.summary, locale)}
+        aside={cats.join(' · ')}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
-        <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+        <dl className='flex flex-col gap-2 type-body-sm'>
           <div className='flex items-start gap-2'>
-            <dt className='shrink-0 font-semibold text-fg'>{locale === 'ko' ? '진행 시간대' : 'Time zone'}</dt>
+            <dt className='shrink-0 font-semibold text-fg'>{locale === 'ko' ? '모집 시간대' : 'Recruiting time zone'}</dt>
             <dd className='text-fg-secondary'>{progressZoneLabel(study, locale)}</dd>
           </div>
           <div className='flex items-start gap-2'>
@@ -74,18 +74,20 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
           </div>
         </dl>
         {description && (
-          <div className='mt-4 border-t border-border pt-3'>
-            <Button
-              variant='tertiary'
-              size='sm'
-              aria-expanded={openDescription}
-              onClick={() => setOpenDescription((o) => !o)}
-              trailingIcon={openDescription ? <ChevronUp /> : <ChevronDown />}
-            >
-              {m('common.about_study', locale)}
-            </Button>
+          <div className='mt-2 type-body-sm'>
+            <div className='flex items-center justify-between gap-2'>
+              <span className='font-semibold text-fg'>{m('common.about_study', locale)}</span>
+              <IconButton
+                variant='tertiary'
+                size='xs'
+                aria-label={m('common.about_study', locale)}
+                aria-expanded={openDescription}
+                onClick={() => setOpenDescription((o) => !o)}
+                icon={openDescription ? <ChevronUp /> : <ChevronDown />}
+              />
+            </div>
             {openDescription && (
-              <MarkdownLite text={description} className='mt-2 whitespace-pre-line type-body-sm text-fg' />
+              <MarkdownLite text={description} className='mt-2 type-body-sm text-fg' />
             )}
           </div>
         )}

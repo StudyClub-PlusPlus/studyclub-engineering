@@ -8,7 +8,7 @@ package com.studyclub.domain.account;
  */
 public enum ConsentType {
     TERMS_OF_SERVICE("1.0"),
-    PRIVACY_POLICY("1.0"),
+    PRIVACY_POLICY("2.0"),
     MARKETING("1.0");
 
     private final String currentVersion;

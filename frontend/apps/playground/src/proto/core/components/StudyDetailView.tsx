@@ -10,19 +10,27 @@ import { StudyFeedbackButton } from '@core/components/StudyFeedbackButton';
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { DETAIL_ASIDE, DETAIL_GRID, PAGE } from '@core/lib/layout';
+import { wallParts } from '@core/lib/meetings';
 import { progressZoneLabel } from '@core/lib/progress-zone';
 import { recruitBadge, studyStartValue } from '@core/lib/recruit';
+import { zoneAbbreviation } from '@core/lib/schedule-timezone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { mockViewCount } from '@core/lib/view-count';
 import { getStudyCrew, recruitCapacity, studies as mockStudies } from '@studyclub/mock';
 import { ButtonLink, categoryArtUrl, categoryMeta, categoryTint, MarkdownLite } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Eye, Globe, Rocket, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Eye, Flag, Globe, Rocket, UserRound } from 'lucide-react';
 
 import { SPECS } from '@/app/(proto)/proto/core/[locale]/studies/[id]/spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 import { recruitmentDeadlineLabel } from '@/proto/lib/recruitment-deadline';
 import { useRecruitmentStudies } from '@/proto/lib/recruitment-zone-store';
 import { useRecruitmentClock } from '@/proto/lib/use-recruitment-clock';
+
+function kickoffLabel(at: string, zone: string): string {
+  const date = new Date(at);
+  const wall = wallParts(date, zone);
+  return `${wall.date} ${wall.time} ${zoneAbbreviation(zone, date)}`;
+}
 
 /** TODO(api): GET /api/studies/{id} — 스터디 상세 조회 연동 */
 export function StudyDetailView({
@@ -113,9 +121,9 @@ export function StudyDetailView({
       ? [
           {
             icon: UserRound,
-            label: t({ ko: '담당 캡틴', en: 'Captain' }, locale),
+            label: t({ ko: '캡틴', en: 'Captain' }, locale),
             value: t(study.host.name, locale),
-            anno: 'view:5',
+            anno: 'view:4',
           },
         ]
       : []),
@@ -126,14 +134,17 @@ export function StudyDetailView({
       icon: Globe,
       label: t({ ko: '진행 시간대', en: 'Time zone' }, locale),
       value: progressZoneLabel(study, locale),
-      anno: 'view:8',
+      anno: 'view:7',
     },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
+    ...(study.program?.kind !== 'club' && study.kickoffAt
+      ? [{ icon: Flag, label: m('detail.kickoff', locale), value: kickoffLabel(study.kickoffAt, zone) }]
+      : []),
     {
       icon: Eye,
       label: t({ ko: '조회', en: 'Views' }, locale),
       value: `${mockViewCount(study.study_id)}${t({ ko: '명', en: '' }, locale)}`,
-      anno: 'view:6',
+      anno: 'view:5',
     },
   ];
 
@@ -181,7 +192,7 @@ export function StudyDetailView({
           {study.description && (
             <div className='px-6 py-7 sm:px-8'>
               <h2 className='type-title-lg text-fg'>{m('common.about_study', locale)}</h2>
-              <div data-anno='view:7'>
+              <div data-anno='view:6'>
                 <MarkdownLite
                   text={t(study.description, locale)}
                   className='mt-3 whitespace-pre-line type-body-md text-fg type-prose'
@@ -203,27 +214,22 @@ export function StudyDetailView({
               </div>
             ))}
           </dl>
-          <div className='flex flex-col gap-1 border-t border-border px-6 py-5'>
-            <span className='tnum type-label-lg text-fg-secondary'>
-              <span data-anno='view:3'>
-                {cap
-                  ? t({ ko: `참여 ${joined}/${cap}명`, en: `${joined}/${cap} joined` }, locale)
-                  : t({ ko: `참여 ${joined}명 · 정원 제한 없음`, en: `${joined} joined · no limit` }, locale)}
-              </span>
-              {deadline ? ` · ${t({ ko: `${deadline}까지 모집`, en: `Apply by ${deadline}` }, locale)}` : ''}
-            </span>
-            <span data-anno='view:4' className='type-label-sm text-fg-muted'>
-              {study.program?.kind === 'club'
-                ? t(
-                    {
-                      ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
-                      en: 'Club: members carry over to new cohorts without re-applying.',
-                    },
-                    locale,
-                  )
-                : t({ ko: '스터디: 참여하려면 신청이 필요합니다.', en: 'Study: you need to apply to join.' }, locale)}
-            </span>
-          </div>
+          <dl data-anno='view:3' className='flex flex-col gap-2 border-t border-border px-6 py-4'>
+            {cap !== undefined && (
+              <div className='flex items-center justify-between gap-3'>
+                <dt className='type-label-sm text-fg-muted'>{t({ ko: '정원', en: 'Capacity' }, locale)}</dt>
+                <dd className='tnum type-label-lg text-fg'>
+                  {t({ ko: `${joined}명 / ${cap}명`, en: `${joined} / ${cap}` }, locale)}
+                </dd>
+              </div>
+            )}
+            <div className='flex items-center justify-between gap-3'>
+              <dt className='type-label-sm text-fg-muted'>{t({ ko: '모집 마감', en: 'Apply by' }, locale)}</dt>
+              <dd className='tnum type-label-lg text-fg'>
+                {deadline ? t({ ko: `${deadline}까지`, en: deadline }, locale) : t({ ko: '미정', en: 'TBD' }, locale)}
+              </dd>
+            </div>
+          </dl>
 
           <div className='flex flex-col gap-3 border-t border-border bg-surface-1 px-6 py-5'>
             <ApplyButton study={study} locale={locale} />

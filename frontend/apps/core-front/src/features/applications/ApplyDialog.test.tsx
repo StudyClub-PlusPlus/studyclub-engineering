@@ -36,6 +36,7 @@ const study = {
   title: { ko: '알고리즘 스터디', en: 'Algorithms' },
   summary: { ko: '함께 풉니다', en: 'Solve together' },
   status: 'recruiting',
+  category: 'SOFTWARE',
 } as unknown as Study;
 
 const reason = { id: 'reason', label: '지원 사유', type: 'TEXT', required: true, options: null, allowOther: null };
@@ -178,10 +179,17 @@ describe('스터디 신청 — 스터디 소개는 접어 둔다', () => {
 });
 
 describe('스터디 신청 — 스터디 정보', () => {
-  it('진행 시간대를 보여 준다', async () => {
+  it('모집 시간대를 보여 준다', async () => {
     mount([form(['처음'], 'v1')], []);
 
-    expect((await screen.findByText('진행 시간대')).nextElementSibling?.textContent).toBe('미정');
+    expect((await screen.findByText('모집 시간대')).nextElementSibling?.textContent).toBe('미정');
+  });
+
+  it('카테고리는 설문 제목 옆에 둔다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    const title = await screen.findByRole('heading', { name: '알고리즘 스터디 신청' });
+    expect(title.nextElementSibling?.textContent).toBe('SOFTWARE');
   });
 });
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import type { Locale, Study } from '@studyclub/types';
 import { categoryArtUrl, categoryMeta, categoryTint, ButtonLink } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Eye, Flag, Globe, Rocket, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Eye, Flag, Globe, Rocket, UserRound } from 'lucide-react';
 
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
 import { ApplyButton } from '@/features/applications/ApplyButton';
@@ -68,7 +68,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양(ui 스킬 §3 일관성)
   const facts = [
     ...(study.captainNickname
-      ? [{ icon: UserRound, label: t({ ko: '담당 캡틴', en: 'Captain' }, locale), value: study.captainNickname }]
+      ? [{ icon: UserRound, label: t({ ko: '캡틴', en: 'Captain' }, locale), value: study.captainNickname }]
       : []),
     ...(study.schedule
       ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }]
@@ -81,18 +81,6 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
     ...(study.kickoffLabel
       ? [{ icon: Flag, label: m('detail.kickoff', locale), value: study.kickoffLabel }]
-      : []),
-    ...(rec?.capacity
-      ? [
-          {
-            icon: Users,
-            label: t({ ko: '정원', en: 'Capacity' }, locale),
-            value: `${rec.capacity}${t({ ko: '명', en: '' }, locale)}`,
-          },
-        ]
-      : []),
-    ...(deadline
-      ? [{ icon: CalendarClock, label: t({ ko: '모집 마감', en: 'Apply by' }, locale), value: deadline }]
       : []),
     ...(viewCount !== undefined
       ? [
@@ -177,17 +165,28 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
               </div>
             ))}
           </dl>
-          <p className='border-t border-border px-6 py-4 type-label-sm text-fg-muted'>
-            {study.kind === 'club'
-              ? t(
-                  {
-                    ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
-                    en: 'Club: members carry over to new cohorts without re-applying.',
-                  },
-                  locale,
-                )
-              : t({ ko: '스터디: 참여하려면 신청이 필요합니다.', en: 'Study: you need to apply to join.' }, locale)}
-          </p>
+          <dl className='flex flex-col gap-2 border-t border-border px-6 py-4'>
+            {study.seats && (
+              <div className='flex items-center justify-between gap-3'>
+                <dt className='type-label-sm text-fg-muted'>{t({ ko: '정원', en: 'Capacity' }, locale)}</dt>
+                <dd className='tnum type-label-lg text-fg'>
+                  {t(
+                    {
+                      ko: `${study.seats.taken}명 / ${study.seats.total}명`,
+                      en: `${study.seats.taken} / ${study.seats.total}`,
+                    },
+                    locale,
+                  )}
+                </dd>
+              </div>
+            )}
+            <div className='flex items-center justify-between gap-3'>
+              <dt className='type-label-sm text-fg-muted'>{t({ ko: '모집 마감', en: 'Apply by' }, locale)}</dt>
+              <dd className='tnum type-label-lg text-fg'>
+                {deadline ? t({ ko: `${deadline}까지`, en: deadline }, locale) : t({ ko: '미정', en: 'TBD' }, locale)}
+              </dd>
+            </div>
+          </dl>
           <div className='border-t border-border bg-surface-1 px-6 py-5'>
             <ApplyButton study={study} locale={locale} />
           </div>

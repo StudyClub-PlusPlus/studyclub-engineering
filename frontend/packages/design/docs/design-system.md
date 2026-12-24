@@ -473,8 +473,8 @@ IconButton 만 xs 24px/radius8/아이콘14 가 있다 — 표 칸 · 글줄 안�
 │ ● 모집중 D-5                   │  ← 글래스 상태 배지 (bg-black/40 + blur)
 │                        ┌────┐ │  ← 썸네일 64px 정사각형 · radius-xl · 가운데 잘라 채움
 │                        └────┘ │     (사진이 없으면 같은 틀에 카테고리 그림)
-│ </> DEV                        │  ← 카테고리 type-label-sm uppercase white/70
-│ React 딥다이브 스터디            │  ← type-title-lg white (모바일 1줄 · sm 이상 2줄 clamp)
+│ </> DEV                        │  ← 카테고리 type-label-sm — 썸네일과 같은 높이
+│ React 딥다이브 스터디            │  ← type-title-lg — 썸네일 아래 (모바일 1줄 · sm 이상 2줄 clamp)
 │   ↑ 컬러 헤더 160px — 카테고리 그라디언트 │
 ├───────────────────────────────┤
 │ 한 줄 소개 (2줄 clamp)           │  ← type-body-sm text-fg-secondary

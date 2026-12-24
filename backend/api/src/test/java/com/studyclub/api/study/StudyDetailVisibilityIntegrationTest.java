@@ -213,6 +213,19 @@ class StudyDetailVisibilityIntegrationTest {
         assertThat(response.getBody()).containsEntry("captainNickname", null);
     }
 
+    @Test
+    @DisplayName("성공 - 사이트 상세는 정원에 세는 현재 인원을 준다")
+    void anonymousSeesCurrentApplicants() {
+        Long studyId = createOpenStudyWithLinks("현재 인원이 보이는 공고");
+        insertParticipantIfAbsent(studyId, MEMBER_ID, ParticipantRole.MEMBER);
+        insertParticipantIfAbsent(
+                studyId, NAVIGATOR_ID, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN);
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        assertThat(response.getBody()).containsEntry("currentApplicants", 1);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     @SuppressWarnings("rawtypes")

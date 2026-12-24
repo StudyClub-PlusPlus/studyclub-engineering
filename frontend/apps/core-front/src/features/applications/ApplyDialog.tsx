@@ -57,12 +57,12 @@ function StudyFormHeader({
       <FormHeaderCard
         title={form?.title ?? t(study.title, locale)}
         summary={form?.description ?? t(study.summary, locale)}
+        aside={cats.join(' · ')}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
-        <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+        <dl className='flex flex-col gap-2 type-body-sm'>
           <div className='flex items-start gap-2'>
-            <dt className='shrink-0 font-semibold text-fg'>{t({ ko: '진행 시간대', en: 'Time zone' }, locale)}</dt>
+            <dt className='shrink-0 font-semibold text-fg'>{t({ ko: '모집 시간대', en: 'Recruiting time zone' }, locale)}</dt>
             <dd className='text-fg-secondary'>{studyTimezoneLabel(study, locale)}</dd>
           </div>
           <div className='flex items-start gap-2'>

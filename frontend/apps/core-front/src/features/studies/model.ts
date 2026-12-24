@@ -108,6 +108,10 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     driveUrl: api.driveUrl ?? undefined,
     captainNickname: api.captainNickname ?? undefined,
     viewCount: api.viewCount,
+    seats:
+      api.capacity && api.currentApplicants !== undefined
+        ? { total: api.capacity, taken: api.currentApplicants }
+        : undefined,
     recruitment: {
       status: api.recruitStatus !== 'RECRUITING' ? 'closed' : api.recruitDeadlineAt ? 'open' : 'always',
       deadline: api.recruitDeadlineFormatted?.localDate,

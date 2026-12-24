@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
-import { Button } from '@studyclub/ui';
+import { IconButton } from '@studyclub/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
@@ -14,16 +14,18 @@ export function StudyIntro({ detail, locale }: { detail: string; locale: Locale 
   const [open, setOpen] = useState(false);
 
   return (
-    <div className='mt-4 border-t border-border pt-3'>
-      <Button
-        variant='tertiary'
-        size='sm'
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        trailingIcon={open ? <ChevronUp /> : <ChevronDown />}
-      >
-        {m('common.about_study', locale)}
-      </Button>
+    <div className='mt-2 type-body-sm'>
+      <div className='flex items-center justify-between gap-2'>
+        <span className='font-semibold text-fg'>{m('common.about_study', locale)}</span>
+        <IconButton
+          variant='tertiary'
+          size='xs'
+          aria-label={m('common.about_study', locale)}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          icon={open ? <ChevronUp /> : <ChevronDown />}
+        />
+      </div>
       {open && <MarkdownLite text={detail.trim()} className='mt-2 type-body-sm text-fg' />}
     </div>
   );
