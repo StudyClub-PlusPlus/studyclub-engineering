@@ -28,13 +28,20 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class AdminNextCohortService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminNextCohortService.class);
 
     private final StudyRepository studyRepository;
     private final StudyProgramRepository studyProgramRepository;
@@ -47,6 +54,7 @@ public class AdminNextCohortService {
     private final ApplicationFormQuestionReader formQuestionReader;
     private final StudyCaptainGuard studyCaptainGuard;
     private final ApplicationEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
 
     public AdminNextCohortService(
             StudyRepository studyRepository,
@@ -59,7 +67,8 @@ public class AdminNextCohortService {
             StudyApplicationFormService studyApplicationFormService,
             ApplicationFormQuestionReader formQuestionReader,
             StudyCaptainGuard studyCaptainGuard,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            ObjectMapper objectMapper) {
         this.studyRepository = studyRepository;
         this.studyProgramRepository = studyProgramRepository;
         this.studyRecruitmentRepository = studyRecruitmentRepository;
@@ -71,6 +80,7 @@ public class AdminNextCohortService {
         this.formQuestionReader = formQuestionReader;
         this.studyCaptainGuard = studyCaptainGuard;
         this.eventPublisher = eventPublisher;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -181,9 +191,27 @@ public class AdminNextCohortService {
                 ApplicationQuestionSnapshot.snapshotOf(formQuestionReader.questionsOf(current));
         List<StudyApplication> carried =
                 latestByAccount.values().stream()
-                        .map(a -> StudyApplication.carryOver(a, recruitment.getId()))
+                        .map(
+                                a ->
+                                        StudyApplication.carryOver(
+                                                a,
+                                                recruitment.getId(),
+                                                clubAnswerOf(a, current.getId())))
                         .toList();
         carried.forEach(a -> a.fillMissingQuestionsSnapshot(currentQuestions));
         studyApplicationRepository.saveAll(carried);
+    }
+
+    /** 클럽은 참여 가능 요일 · 일정 확인을 저장하지 않는다 (POL-0012) — 예전 화면으로 낸 답에 남은 두 값은 이월하지 않는다. */
+    private String clubAnswerOf(StudyApplication previous, Long studyId) {
+        try {
+            ObjectNode answer = (ObjectNode) objectMapper.readTree(previous.getFormAnswer());
+            answer.putArray("availableDays");
+            answer.remove("scheduleAgreed");
+            return objectMapper.writeValueAsString(answer);
+        } catch (JacksonException e) {
+            log.error("이월할 신청 답변을 읽지 못했다 — studyId={}", studyId);
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
     }
 }

@@ -55,11 +55,13 @@ public class StudyApplication extends BaseEntity {
     @Column(name = "QUESTIONS_SNAPSHOT")
     private List<ApplicationQuestionSnapshot> questionsSnapshot;
 
-    public static StudyApplication carryOver(StudyApplication previous, Long recruitmentId) {
+    /** {@code formAnswer} 는 이월할 답이다 — 무엇을 빼고 넘길지는 호출자가 정한다. */
+    public static StudyApplication carryOver(
+            StudyApplication previous, Long recruitmentId, String formAnswer) {
         return StudyApplication.builder()
                 .accountId(previous.accountId)
                 .recruitmentId(recruitmentId)
-                .formAnswer(previous.formAnswer)
+                .formAnswer(formAnswer)
                 .questionsSnapshot(
                         previous.questionsSnapshot == null
                                 ? null

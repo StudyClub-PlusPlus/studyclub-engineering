@@ -406,6 +406,36 @@ class AdminNextCohortIntegrationTest {
                 studyId);
     }
 
+    @Test
+    @DisplayName("성공 - 클럽의 이월한 신청 답에는 참여 가능 요일 · 일정 확인이 없고 다른 답은 그대로, 이전 기수 행은 바꾸지 않는다")
+    void create_dropsClubDaysFromCarriedAnswer() {
+        Long studyId = ongoingClubCohort("다음 달 요일 이월");
+        Long accountId = ACCOUNT_SEQ.getAndIncrement();
+        participant(studyId, accountId, ParticipantStatus.ACTIVE);
+        application(
+                studyId,
+                accountId,
+                "{\"discordNickname\":\"n\",\"availableDays\":[\"mon\",\"wed\"],"
+                        + "\"scheduleAgreed\":true,\"answers\":{\"q1\":\"a\"}}");
+
+        Long nextId = ((Number) post(studyId, Map.of()).getBody().get("studyId")).longValue();
+
+        assertThat(formAnswerOf(nextId))
+                .contains("\"availableDays\":[]", "\"discordNickname\":\"n\"", "\"q1\":\"a\"")
+                .doesNotContain("mon", "scheduleAgreed");
+        assertThat(formAnswerOf(studyId)).contains("mon", "scheduleAgreed");
+    }
+
+    private String formAnswerOf(Long studyId) {
+        return jdbcTemplate
+                .queryForObject(
+                        "SELECT CAST(a.FORM_ANSWER AS VARCHAR) FROM STUDY_APPLICATION a JOIN"
+                                + " STUDY_RECRUITMENT r ON r.ID = a.RECRUITMENT_ID WHERE r.STUDY_ID = ?",
+                        String.class,
+                        studyId)
+                .replace("\\", "");
+    }
+
     private Long ongoingClubCohort(String title) {
         Long studyId =
                 createClub(
