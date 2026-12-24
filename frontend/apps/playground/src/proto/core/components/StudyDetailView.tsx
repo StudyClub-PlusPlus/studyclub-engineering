@@ -16,7 +16,7 @@ import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { mockViewCount } from '@core/lib/view-count';
 import { getStudyCrew, recruitCapacity, studies as mockStudies } from '@studyclub/mock';
 import { ButtonLink, categoryArtUrl, categoryMeta, categoryTint, MarkdownLite } from '@studyclub/ui';
-import { ArrowLeft, CalendarClock, Eye, Globe, Rocket } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Eye, Globe, Rocket, UserRound } from 'lucide-react';
 
 import { SPECS } from '@/app/(proto)/proto/core/[locale]/studies/[id]/spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
@@ -109,6 +109,16 @@ export function StudyDetailView({
 
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양
   const facts = [
+    ...(study.host
+      ? [
+          {
+            icon: UserRound,
+            label: t({ ko: '담당 캡틴', en: 'Captain' }, locale),
+            value: t(study.host.name, locale),
+            anno: 'view:5',
+          },
+        ]
+      : []),
     ...(study.schedule
       ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }]
       : []),
@@ -116,8 +126,15 @@ export function StudyDetailView({
       icon: Globe,
       label: t({ ko: '진행 시간대', en: 'Time zone' }, locale),
       value: progressZoneLabel(study, locale),
+      anno: 'view:8',
     },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
+    {
+      icon: Eye,
+      label: t({ ko: '조회', en: 'Views' }, locale),
+      value: `${mockViewCount(study.study_id)}${t({ ko: '명', en: '' }, locale)}`,
+      anno: 'view:6',
+    },
   ];
 
   return (
@@ -175,30 +192,9 @@ export function StudyDetailView({
         </article>
 
         <aside className={`card flex flex-col overflow-hidden ${DETAIL_ASIDE}`}>
-          <div className='flex items-center justify-between gap-3 border-b border-border px-6 py-4'>
-            {study.host ? (
-              <div data-anno='view:5' className='min-w-0'>
-                <p className='type-label-sm text-fg-muted'>{t({ ko: '담당 캡틴', en: 'Captain' }, locale)}</p>
-                <p className='truncate type-label-lg text-fg'>{t(study.host.name, locale)}</p>
-              </div>
-            ) : (
-              <span />
-            )}
-            <span data-anno='view:6' className='tnum flex shrink-0 items-center gap-1 type-label-sm text-fg-muted'>
-              <Eye size={14} aria-hidden='true' />
-              {t(
-                { ko: `조회 ${mockViewCount(study.study_id)}명`, en: `${mockViewCount(study.study_id)} viewers` },
-                locale,
-              )}
-            </span>
-          </div>
           <dl className='flex flex-col divide-y divide-border'>
             {facts.map((f) => (
-              <div
-                key={f.label}
-                data-anno={f.icon === Globe ? 'view:8' : undefined}
-                className='flex items-center gap-3 px-6 py-4'
-              >
+              <div key={f.label} data-anno={f.anno} className='flex items-center gap-3 px-6 py-4'>
                 <f.icon size={18} className='shrink-0' style={{ color: ink }} />
                 <div className='min-w-0'>
                   <dt className='type-label-sm text-fg-muted'>{f.label}</dt>

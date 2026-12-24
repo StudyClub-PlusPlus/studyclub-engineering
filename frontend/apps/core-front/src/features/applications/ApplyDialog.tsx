@@ -236,9 +236,9 @@ export function ApplyDialog({
     el.style.animation = '';
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const id = window.setTimeout(() => {
-      const control = el.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
-      );
+      const control =
+        el.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ??
+        el.querySelector<HTMLElement>('button:not([disabled])');
       (control ?? el).focus({ preventScroll: true });
     }, 280);
     return () => window.clearTimeout(id);

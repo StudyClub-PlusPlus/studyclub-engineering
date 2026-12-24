@@ -56,3 +56,17 @@ describe('스터디 상세 — 조회 수', () => {
     expect(screen.getByText('조회').nextElementSibling?.textContent).toBe('11명');
   });
 });
+
+describe('스터디 상세 — 정보 칸', () => {
+  it('캡틴이 첫 줄, 조회 수가 마지막 줄이고 시간대 라벨은 「진행 시간대」다', () => {
+    study.current = { ...base, captainNickname: '모카', viewCount: 3 };
+    study.recorded = undefined;
+    const { container } = render(<StudyDetailView id={1} locale='ko' />);
+
+    const labels = [...container.querySelectorAll('dt')].map((dt) => dt.textContent);
+    expect(labels[0]).toBe('캡틴');
+    expect(labels.at(-1)).toBe('조회');
+    expect(labels).toContain('진행 시간대');
+    expect(labels).not.toContain('모집 시간대');
+  });
+});

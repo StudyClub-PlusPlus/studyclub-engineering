@@ -75,7 +75,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
       : []),
     {
       icon: Globe,
-      label: t({ ko: '모집 시간대', en: 'Recruitment time zones' }, locale),
+      label: t({ ko: '진행 시간대', en: 'Time zone' }, locale),
       value: studyTimezoneLabel(study, locale),
     },
     { icon: Rocket, label: t({ ko: '시작 예정일', en: 'Starts' }, locale), value: studyStartValue(study, locale) },
