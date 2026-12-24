@@ -146,7 +146,7 @@ ERD 문서 일부(`STUDY_APPLICATION.md`, `STUDY_RECRUITMENT.md`)는 아직 `STU
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| discordNickname | String | Y | 제출 시점 서버 별명. 지원자가 고칠 수 있고, 서버는 요청 값을 `FORM_ANSWER` 에 저장한다(2026-12-23). 계정 `DISCORD_NICKNAME` 은 바꾸지 않는다 ([profile-fields](../profile-fields/spec.md)) |
+| discordNickname | String | Y | 제출 시점 서버 별명. 지원자가 고칠 수 있고, 서버는 요청 값을 `FORM_ANSWER` 에 저장한다(2026-12-23). 계정 `DISCORD_NICKNAME` 이 없으면(NULL·빈 값) 계정에도 저장하고, 이미 있으면 덮어쓰지 않는다(2026-12-24) ([profile-fields](../profile-fields/spec.md)) |
 | availableDays | String[] | N | `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키. **클럽 기수(`STUDY_KIND = CLUB`)는 받지 않는다** — 보내도 무시하고 저장하지 않는다 |
 | scheduleAgreed | Boolean | 스터디 기수에 `STUDY.SCHEDULE` 이 있을 때만 Y (클럽 기수는 받지 않는다) | 일정이 있으면 `true`만 허용. 일정이 없으면 생략·null·false는 무시하고 저장하지 않으며 true는 거절 |
 | answers | Object | Y | `questions[].id` → 문자열 또는 문자열 배열. 추가 질문이 없으면 `{}` |
@@ -216,7 +216,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 
 | 문항 | 저장 위치 | 화면 |
 |------|-----------|------|
-| 디스코드 서버 별명 | `FORM_ANSWER.discordNickname` | 모든 신청 폼. 계정 값으로 미리 채우고 지원자가 고칠 수 있다. 계정 별명은 바꾸지 않는다 (2026-12-23) |
+| 디스코드 서버 별명 | `FORM_ANSWER.discordNickname` | 모든 신청 폼. 계정 값으로 미리 채우고 지원자가 고칠 수 있다. 계정 별명이 없을 때만 낸 값을 계정에도 저장하고, 있으면 덮어쓰지 않는다 (2026-12-24) |
 | 참여 가능한 요일 | `FORM_ANSWER.availableDays` | 스터디 신청 폼. 진행 일정 유무와 무관. **클럽(`StudyKind.CLUB`)은 받지 않는다**(조회는 `askAvailableDays=false`) — 모임 시각이 없다 ([POL-0012](../../01-planning/_registry/policies/POL-0012-club-cohort.md), 2026-11-25 확정). 캡틴이 폼에서 끌 수 있다(`askAvailableDays`, 지우는 것이 아니다). 껐으면 화면에 없고, 제출에 실려 온 값은 검사 없이 버려 `[]` 로 저장한다 |
 | 일정 참여 확인 | `FORM_ANSWER.scheduleAgreed` | 스터디에 `STUDY.SCHEDULE` 이 있을 때만. 없으면 화면에 `일정 미정`이고 이 문항은 없음. 클럽은 진행 방식 글이 있어도 묻지 않는다 |
 
@@ -428,8 +428,9 @@ GET 신청 폼 조회와 같은 shape (저장 뒤 값과 새 `questionVersion`).
 5. `STUDY_PARTICIPANT` insert — `STATUS = ACTIVE` · `PARTICIPANT_ROLE = MEMBER` · `STUDY_GROUP_ID = 기본 반`(그 스터디의 일반 반(`GROUP_TYPE = REGULAR`) 중 id 가 가장 작은 반 — 킥오프 반에는 넣지 않는다, 2026-12-11) · `JOINED_AT = 지금`
 
    기본 반(일반 반)이 없는 스터디는 이때 「기본반」을 만든다 — 킥오프 반만 있어도 만든다 (모집 회차 행을 잠근 뒤라 둘이 생기지 않는다). 이 스터디 명부에 `COMPLETED`·`DELETED` 로 남은 행이 있으면(1단계를 지났으니 이 기수 신청서는 없다. 모집 회차를 지우면 신청서도 같이 지워진다) 새 행 대신 그 행을 되살린다 — `ACTIVE`·`MEMBER`, 반은 그대로, `JOINED_AT = 지금`, `LEFT_AT = NULL` (같은 반에 새 행을 만들면 `UNIQUE(ACCOUNT_ID, STUDY_GROUP_ID)` 에 걸린다)
-6. 도메인 이벤트 `study_application.submitted` 와 `study_participant.joined` 를 발행한다 — 5단계에서 들어온 명부 행(새 행·되살린 행 모두)으로 낸다. 신청 메일 예약 구독자는 커밋 전에 받고, 외부 알림 구독자는 커밋 뒤에 받는다 ([domain-events](../domain-events/spec.md)). 디스코드 스터디 role 부여(DSC-07)가 `joined` 를 듣는다
-7. 커밋. 이후 같은 기수 POST 는 `409`
+6. `ACCOUNT.DISCORD_NICKNAME` 이 없으면(NULL·빈 값) 제출 별명을 저장한다. 이미 있으면 바꾸지 않는다
+7. 도메인 이벤트 `study_application.submitted` 와 `study_participant.joined` 를 발행한다 — 5단계에서 들어온 명부 행(새 행·되살린 행 모두)으로 낸다. 신청 메일 예약 구독자는 커밋 전에 받고, 외부 알림 구독자는 커밋 뒤에 받는다 ([domain-events](../domain-events/spec.md)). 디스코드 스터디 role 부여(DSC-07)가 `joined` 를 듣는다
+8. 커밋. 이후 같은 기수 POST 는 `409`
 
 덮어쓰기 없음. 승인·거절 상태값 없음. 신청자는 분반을 선택하지 않는다. **신청 제출 = 기본 반 명부 편입**이다. 캡틴이 신청 결과를 보고 반을 더 나누면 참가자를 새 반으로 옮긴다.
 
