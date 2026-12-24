@@ -68,7 +68,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
   // 목록 카드와 같은 정보를 칸으로 — 같은 개념은 같은 모양(ui 스킬 §3 일관성)
   const facts = [
     ...(study.captainNickname
-      ? [{ icon: UserRound, label: t({ ko: '캡틴', en: 'Captain' }, locale), value: study.captainNickname }]
+      ? [{ icon: UserRound, label: t({ ko: '담당 캡틴', en: 'Captain' }, locale), value: study.captainNickname }]
       : []),
     ...(study.schedule
       ? [{ icon: CalendarClock, label: t({ ko: '일정', en: 'Schedule' }, locale), value: t(study.schedule, locale) }]
@@ -177,6 +177,17 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
               </div>
             ))}
           </dl>
+          <p className='border-t border-border px-6 py-4 type-label-sm text-fg-muted'>
+            {study.kind === 'club'
+              ? t(
+                  {
+                    ko: '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.',
+                    en: 'Club: members carry over to new cohorts without re-applying.',
+                  },
+                  locale,
+                )
+              : t({ ko: '스터디: 참여하려면 신청이 필요합니다.', en: 'Study: you need to apply to join.' }, locale)}
+          </p>
           <div className='border-t border-border bg-surface-1 px-6 py-5'>
             <ApplyButton study={study} locale={locale} />
           </div>

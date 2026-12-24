@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { isValidElement, useEffect, useRef } from 'react';
 
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
 import { Checkbox, Input, Select, Textarea, TimePicker, Button, IconButton } from '@studyclub/ui';
@@ -78,9 +78,30 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
+/** 문단과 목록 사이의 빈 줄은 그리지 않는다 — 목록은 앞뒤 문단에 붙여 읽는다 */
+function dropListGaps(blocks: ReactNode[]): ReactNode[] {
+  const tagOf = (i: number) => {
+    const node = blocks[i];
+    return isValidElement(node) ? node.type : undefined;
+  };
+  const neighbor = (from: number, step: 1 | -1) => {
+    let i = from + step;
+    while (tagOf(i) === 'br') i += step;
+    return tagOf(i);
+  };
+  const isList = (tag: unknown) => tag === 'ul' || tag === 'ol';
+
+  return blocks.filter((_, i) => {
+    if (tagOf(i) !== 'br') return true;
+    const before = neighbor(i, -1);
+    const after = neighbor(i, 1);
+    return !((before === 'p' && isList(after)) || (isList(before) && after === 'p'));
+  });
+}
+
 /**
  * 신청 폼 설명 · 질문 설명의 마크다운 — 사이트(core-front)와 같은 규칙으로 그린다.
- * 빈 줄은 빈 줄 그대로 남긴다(`<br>` 한 줄) — 빈 줄로 문단을 나눈 글이 붙어 보이지 않게.
+ * 빈 줄은 `<br>` 한 줄로 남긴다(문단과 목록 사이는 빼고) — 빈 줄로 문단을 나눈 글이 붙어 보이지 않게.
  */
 export function MarkdownLite({ text, className }: { text: string; className?: string }) {
   const blocks: ReactNode[] = [];
@@ -165,7 +186,7 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
     );
   }
   flushList('list-end');
-  return <div className={className}>{blocks}</div>;
+  return <div className={className}>{dropListGaps(blocks)}</div>;
 }
 
 export function FormHeaderCard({
@@ -480,7 +501,7 @@ export function QuestionFillView({
                 disabled={locked}
                 className='h-4 w-4 shrink-0 border-border accent-(--color-brand)'
               />
-              <span className='type-body-sm text-neutral-800'>기타:</span>
+              <span className='type-body-sm text-neutral-800'>기타</span>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
                 disabled={locked}

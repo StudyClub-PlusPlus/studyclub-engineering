@@ -177,6 +177,24 @@ describe('스터디 신청 — 스터디 소개는 접어 둔다', () => {
   });
 });
 
+describe('스터디 신청 — 스터디 정보', () => {
+  it('진행 시간대를 보여 준다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    expect((await screen.findByText('진행 시간대')).nextElementSibling?.textContent).toBe('미정');
+  });
+});
+
+describe('스터디 신청 — 기타 선택지', () => {
+  it.each(['RADIO', 'CHECKBOX'])('%s 문항의 라벨은 콜론 없는 「기타」다', async (type) => {
+    const other = { id: 'other', label: '참여 경로', type, required: false, options: ['지인'], allowOther: true };
+    mount([{ ...form(['처음'], 'v1'), questions: [other] }], []);
+
+    expect(await screen.findByText('기타')).toBeInTheDocument();
+    expect(screen.queryByText('기타:')).not.toBeInTheDocument();
+  });
+});
+
 describe('스터디 신청 — 요일 문항을 끈 폼', () => {
   it('참여 가능한 요일을 보이지 않고 요일을 비워 보낸다', async () => {
     const fetch = mount([{ ...form(['처음'], 'v1'), askAvailableDays: false }], [new Response(null, { status: 201 })]);

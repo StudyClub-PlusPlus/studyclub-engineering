@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 
 import type { ApplicationQuestion, Locale } from '@studyclub/types';
 import { Checkbox, Input, Select, Textarea, TimePicker } from '@studyclub/ui';
@@ -97,9 +97,30 @@ function formatInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
+/** 문단과 목록 사이의 빈 줄은 그리지 않는다 — 목록은 앞뒤 문단에 붙여 읽는다 */
+function dropListGaps(blocks: ReactNode[]): ReactNode[] {
+  const tagOf = (i: number) => {
+    const node = blocks[i];
+    return isValidElement(node) ? node.type : undefined;
+  };
+  const neighbor = (from: number, step: 1 | -1) => {
+    let i = from + step;
+    while (tagOf(i) === 'br') i += step;
+    return tagOf(i);
+  };
+  const isList = (tag: unknown) => tag === 'ul' || tag === 'ol';
+
+  return blocks.filter((_, i) => {
+    if (tagOf(i) !== 'br') return true;
+    const before = neighbor(i, -1);
+    const after = neighbor(i, 1);
+    return !((before === 'p' && isList(after)) || (isList(before) && after === 'p'));
+  });
+}
+
 /**
  * 운영자가 쓴 마크다운 — 스터디 소개 · 신청 폼 설명 · 질문 설명. 줄마다 한 덩이로 그린다.
- * 빈 줄은 빈 줄 그대로 남긴다(`<br>` 한 줄) — 빈 줄로 문단을 나눈 글이 붙어 보이지 않게.
+ * 빈 줄은 `<br>` 한 줄로 남긴다(문단과 목록 사이는 빼고) — 빈 줄로 문단을 나눈 글이 붙어 보이지 않게.
  */
 export function MarkdownLite({ text, className }: { text: string; className?: string }) {
   const HEADER_CLASS: Record<number, string> = {
@@ -182,7 +203,7 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
     blocks.push(<p key={`p-${idx}`}>{formatInline(line, `p-${idx}`)}</p>);
   });
   flushList('list-end');
-  return <div className={className}>{blocks}</div>;
+  return <div className={className}>{dropListGaps(blocks)}</div>;
 }
 
 export function FormHeaderCard({ title, summary }: { title: string; summary?: string }) {
@@ -330,7 +351,7 @@ export function QuestionFillView({
                   }}
                   className='h-4 w-4 shrink-0 border-border-strong accent-(--color-brand)'
                 />
-                <span className='type-body-sm text-neutral-800'>기타:</span>
+                <span className='type-body-sm text-neutral-800'>기타</span>
               </label>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
@@ -362,7 +383,7 @@ export function QuestionFillView({
           {q.allowOther && (
             <div className='flex items-center gap-2'>
               <Checkbox
-                label='기타:'
+                label='기타'
                 checked={Boolean(otherChecked)}
                 onChange={(e) => onOtherToggle?.(e.target.checked)}
               />

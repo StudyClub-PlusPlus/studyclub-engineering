@@ -13,6 +13,23 @@ describe('MarkdownLite', () => {
   });
 });
 
+describe('MarkdownLite 문단과 목록', () => {
+  const tags = (text: string) => {
+    const { container } = render(<MarkdownLite text={text} />);
+    return [...container.firstElementChild!.children].map((el) => el.tagName);
+  };
+
+  it('문단과 목록 사이의 빈 줄은 남기지 않는다', () => {
+    expect(tags('소개\n\n- 목표\n- 대상\n\n\n마무리')).toEqual(['P', 'UL', 'P']);
+    expect(tags('소개\n\n1. 첫째\n\n마무리')).toEqual(['P', 'OL', 'P']);
+  });
+
+  it('문단끼리 · 제목 앞의 빈 줄은 남긴다', () => {
+    expect(tags('첫 문단\n\n둘째 문단')).toEqual(['P', 'BR', 'P']);
+    expect(tags('- 목표\n\n## 소제목')).toEqual(['UL', 'BR', 'H2']);
+  });
+});
+
 describe('MarkdownLite 링크', () => {
   const hrefs = (text: string) => {
     const { container } = render(<MarkdownLite text={text} />);

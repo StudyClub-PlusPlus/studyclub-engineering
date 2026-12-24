@@ -28,14 +28,14 @@ describe('스터디 상세 — 담당 캡틴', () => {
     study.current = { ...base, captainNickname: '모카' };
     render(<StudyDetailView id={1} locale='ko' />);
 
-    expect(screen.getByText('캡틴').nextElementSibling?.textContent).toBe('모카');
+    expect(screen.getByText('담당 캡틴').nextElementSibling?.textContent).toBe('모카');
   });
 
   it('담당 캡틴이 없으면 칸을 두지 않는다', () => {
     study.current = base;
     render(<StudyDetailView id={1} locale='ko' />);
 
-    expect(screen.queryByText('캡틴')).not.toBeInTheDocument();
+    expect(screen.queryByText('담당 캡틴')).not.toBeInTheDocument();
   });
 });
 
@@ -64,9 +64,30 @@ describe('스터디 상세 — 정보 칸', () => {
     const { container } = render(<StudyDetailView id={1} locale='ko' />);
 
     const labels = [...container.querySelectorAll('dt')].map((dt) => dt.textContent);
-    expect(labels[0]).toBe('캡틴');
+    expect(labels[0]).toBe('담당 캡틴');
     expect(labels.at(-1)).toBe('조회');
     expect(labels).toContain('진행 시간대');
     expect(labels).not.toContain('모집 시간대');
+  });
+});
+
+describe('스터디 상세 — 종류 안내', () => {
+  const STUDY_NOTE = '스터디: 참여하려면 신청이 필요합니다.';
+  const CLUB_NOTE = '클럽: 이전 기수 참여자는 새 기수에 신청 없이 자동으로 이어집니다.';
+
+  it('스터디는 신청이 필요하다고 알린다', () => {
+    study.current = { ...base, kind: 'study' };
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(screen.getByText(STUDY_NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(CLUB_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('클럽은 이전 기수가 이어진다고 알린다', () => {
+    study.current = { ...base, kind: 'club' };
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(screen.getByText(CLUB_NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(STUDY_NOTE)).not.toBeInTheDocument();
   });
 });

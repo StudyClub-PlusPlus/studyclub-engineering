@@ -24,6 +24,7 @@ import { formatEventInstant } from '@/features/events/format';
 import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
+import { studyTimezoneLabel } from '@/features/studies/recruit';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
@@ -60,6 +61,10 @@ function StudyFormHeader({
       <section className={`${formCardClass()} mt-3`}>
         {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
         <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+          <div className='flex items-start gap-2'>
+            <dt className='shrink-0 font-semibold text-fg'>{t({ ko: '진행 시간대', en: 'Time zone' }, locale)}</dt>
+            <dd className='text-fg-secondary'>{studyTimezoneLabel(study, locale)}</dd>
+          </div>
           <div className='flex items-start gap-2'>
             <dt className='shrink-0 font-semibold text-fg'>{m('common.schedule', locale)}</dt>
             <dd className='flex items-center gap-1.5 text-fg-secondary'>
