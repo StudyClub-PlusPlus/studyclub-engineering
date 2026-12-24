@@ -12,6 +12,8 @@ import { POPOVER_PANEL, useAnchoredPopover } from './popover';
 export interface SearchComboboxOption {
   value: string;
   label: string;
+  /** 같은 제목을 가르는 둘째 줄 */
+  description?: string;
 }
 
 /**
@@ -175,11 +177,14 @@ export function SearchCombobox({
                   onMouseEnter={() => setActive(index)}
                   onClick={() => pick(option.value)}
                   className={cx(
-                    'cursor-pointer truncate rounded-control px-3 py-2 type-label-lg text-ink',
+                    'cursor-pointer rounded-control px-3 py-2 type-label-lg text-ink',
                     active === index && 'bg-primary-light',
                   )}
                 >
-                  {option.label}
+                  <div className='truncate'>{option.label}</div>
+                  {option.description && (
+                    <div className='truncate type-label-sm text-fg-muted'>{option.description}</div>
+                  )}
                 </div>
               ))}
             </div>

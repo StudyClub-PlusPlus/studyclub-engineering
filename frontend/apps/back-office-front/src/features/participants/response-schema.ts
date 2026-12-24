@@ -7,6 +7,7 @@ export const participantsResponseSchema = z.union([
     participantCount: z.number(),
     recruitmentCapacity: z.union([z.null(), z.number()]),
     ownerCaptain: z.union([z.null(), z.object({ accountId: z.number(), nickname: z.string() })]),
+    captainCandidates: z.array(z.object({ accountId: z.number(), nickname: z.string(), onboarded: z.boolean() })),
     groups: z.array(
       z.object({
         groupId: z.number(),

@@ -33,6 +33,7 @@ export function DiscordNicknameField({
       labelHint={`${current.length}/${DISCORD_NICKNAME_MAX}`}
       onChange={disabled ? undefined : (ev) => onChange?.(ev.target.value)}
       placeholder={DISCORD_NICKNAME_EXAMPLE}
+      helper={`예) ${DISCORD_NICKNAME_EXAMPLE}`}
     />
   );
 }

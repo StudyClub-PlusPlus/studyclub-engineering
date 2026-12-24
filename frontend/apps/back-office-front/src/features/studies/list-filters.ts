@@ -63,6 +63,7 @@ export const SORT_COLUMNS = [
   'program',
   'title',
   'status',
+  'ownerCaptain',
   'category',
   'timezone',
   'recruitStart',
@@ -191,6 +192,7 @@ const COLUMN_SERVER_SORT: Record<SortColumn, string> = {
   startAt: 'START_AT',
   form: 'FORM',
   publish: 'VISIBILITY',
+  ownerCaptain: 'OWNER_CAPTAIN',
   author: 'AUTHOR',
 };
 

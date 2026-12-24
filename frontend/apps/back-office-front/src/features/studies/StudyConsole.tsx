@@ -80,7 +80,7 @@ export function StudyConsole({
   const [dirtyEditor, setDirtyEditor] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [savingForm, setSavingForm] = useState(false);
-  /** 신청 폼을 처음 저장하면 공개를 권한다. */
+  /** 작성 중 스터디는 신청 폼을 저장할 때마다 공개를 권한다. */
   const [publishPrompt, setPublishPrompt] = useState<PublishTarget | null>(null);
   const [dirtyParticipants, setDirtyParticipants] = useState(false);
   const savingParticipants = useIsMutating({ mutationKey: participantKeys.assignments(detail.id) }) > 0;
@@ -368,6 +368,7 @@ export function StudyConsole({
         {tab === 'results' && (
           <ApplicationResultsTab
             studyId={detail.id}
+            club={club}
             onEditForm={() => setTab('form')}
             onOpenCrew={() => setTab('crew')}
           />
@@ -408,7 +409,7 @@ export function StudyConsole({
             study={detail}
             onSavingChange={setSavingForm}
             onDirtyChange={setDirtyEditor}
-            onRegistered={() => {
+            onSaved={() => {
               if (detail.status === 'DRAFT')
                 setPublishPrompt({ studyId: detail.id, title: detail.title, next: true, afterFormSave: true });
             }}

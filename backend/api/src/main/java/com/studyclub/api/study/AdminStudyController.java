@@ -5,6 +5,7 @@ import com.studyclub.api.discord.StudyDiscordLinkService;
 import com.studyclub.api.timezone.DisplayTimeZoneResolver;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
+import com.studyclub.domain.study.ClubPeriod;
 import com.studyclub.domain.study.RecruitStatus;
 import com.studyclub.domain.study.StudyCategory;
 import com.studyclub.domain.study.StudyKind;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.Instant;
 import java.util.Set;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -67,6 +69,7 @@ public class AdminStudyController {
     private final AdminStudyCloseService adminStudyCloseService;
     private final AdminStudyRecruitmentService adminStudyRecruitmentService;
     private final AdminNextCohortService adminNextCohortService;
+    private final StudyCaptainGuard studyCaptainGuard;
 
     public AdminStudyController(
             BackofficeStudyListService backofficeStudyListService,
@@ -75,7 +78,8 @@ public class AdminStudyController {
             DisplayTimeZoneResolver displayTimeZoneResolver,
             AdminStudyCloseService adminStudyCloseService,
             AdminStudyRecruitmentService adminStudyRecruitmentService,
-            AdminNextCohortService adminNextCohortService) {
+            AdminNextCohortService adminNextCohortService,
+            StudyCaptainGuard studyCaptainGuard) {
         this.backofficeStudyListService = backofficeStudyListService;
         this.studyService = studyService;
         this.studyDiscordLinkService = studyDiscordLinkService;
@@ -83,6 +87,7 @@ public class AdminStudyController {
         this.adminStudyCloseService = adminStudyCloseService;
         this.adminStudyRecruitmentService = adminStudyRecruitmentService;
         this.adminNextCohortService = adminNextCohortService;
+        this.studyCaptainGuard = studyCaptainGuard;
     }
 
     @Operation(
@@ -169,6 +174,22 @@ public class AdminStudyController {
                 }
             }
         }
+    }
+
+    @Operation(
+            summary = "새 클럽 첫 기수의 기본 진행 기간",
+            description = "ADMIN만 호출 가능. 작성 시각(KST) 다음 달의 클럽 기간 (POL-0012 「기수 기간」).")
+    @GetMapping("/club-period")
+    public ClubPeriodResponse clubPeriod(Authentication authentication) {
+        studyCaptainGuard.assertCaptain((Long) authentication.getPrincipal(), "스터디 등록 권한이 없습니다.");
+        return ClubPeriodResponse.of(ClubPeriod.following(Instant.now()));
+    }
+
+    @Operation(summary = "다음 달 기수 날짜 미리보기", description = "ADMIN만 호출 가능. 클럽 기수가 아니면 400.")
+    @GetMapping("/{studyId}/next-cohort")
+    public NextCohortPreviewResponse nextCohortPreview(
+            @PathVariable Long studyId, Authentication authentication) {
+        return adminNextCohortService.preview((Long) authentication.getPrincipal(), studyId);
     }
 
     @Operation(

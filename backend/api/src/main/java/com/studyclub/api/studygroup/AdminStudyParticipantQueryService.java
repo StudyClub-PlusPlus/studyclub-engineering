@@ -4,6 +4,7 @@ import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
+import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.application.ApplicationDay;
 import com.studyclub.domain.application.StudyApplication;
 import com.studyclub.domain.application.StudyApplicationRepository;
@@ -172,8 +173,21 @@ public class AdminStudyParticipantQueryService {
                 participantCount,
                 recruitmentCapacity,
                 ownerCaptain,
+                captainCandidates(),
                 groupResponses,
                 participants);
+    }
+
+    private List<StudyParticipantsResponse.CaptainCandidate> captainCandidates() {
+        return accountRepository.findBySystemRole(SystemRole.ADMIN).stream()
+                .map(
+                        a ->
+                                new StudyParticipantsResponse.CaptainCandidate(
+                                        a.getId(),
+                                        a.getNickname(),
+                                        a.getOnboardingCompletedAt() != null))
+                .sorted(Comparator.comparing(StudyParticipantsResponse.CaptainCandidate::nickname))
+                .toList();
     }
 
     /** 계정별 이 스터디 신청서의 참여 가능 요일 — 여러 모집 회차에 냈으면 나중 신청서. */

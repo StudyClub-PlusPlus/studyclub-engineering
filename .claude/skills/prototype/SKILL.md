@@ -58,6 +58,8 @@ description: "유저스토리 하나의 playground 프로토타입을 생성·�
 `proto/` 에 ui 와 같은 이름의 부품을 새로 만들지 않고, 색은 Tailwind 기본 팔레트(`text-red-600` …)나 색 코드(`text-[#FCD34D]`) 대신 토큰(`text-danger-fg` …)을,
 글자 크기는 `text-[13px]` 대신 타입 스케일(`text-xs` · `text-sm` …)을 쓴다. 맞는 토큰이 없으면 `tokens.css` 에 먼저 추가한다.
 
+**화면 파일을 고치기 전에 수정 전 화면을 캡처한다** — [`screen-evidence.md`](../../../docs/frontend-development-guide/screen-evidence.md). 신규 화면은 건너뛴다.
+
 1. 기존 화면이 이 Story 를 담을 수 있으면 그 화면을 고친다. 새 지면은 기존 지면에 자리가 없을 때만 만든다
 2. 데이터는 `@studyclub/mock` 을 쓴다. 실 API 교체 지점에 `// TODO(api): {METHOD} {path}` 를 단다
    - **스터디를 가리키는 주소 값은 `study_id`(STUDY.ID) 다** — 경로의 `[id]` 도 `study_id` 다.
@@ -118,18 +120,19 @@ description: "유저스토리 하나의 playground 프로토타입을 생성·�
 1. 찍을 화면 목록을 `01-planning/stories/{story-name}/screens/shots.json` 에 쓴다 (형식은 [`capture-screens.mjs`](../../../frontend/apps/playground/scripts/capture-screens.mjs) 머리 주석)
    - PRD §2 「상태별 화면」 중 **그림으로 봐야 아는 상태**를 고른다: 기본 · 조건부 요소가 보이는 상태 · 검증 실패 · 역할별 차이. 카피 한 줄이 전부인 상태(빈 결과 · 로딩)는 찍지 않는다 (prd-guide §1.4)
    - 넓은 표·화면이 있으면 모바일(`"viewport": "mobile"`)도 한 장
-2. `frontend/` 에서 `pnpm --filter playground capture-screens 01-planning/stories/{story-name}/screens/shots.json --md`
+2. `frontend/` 에서 `pnpm --filter playground capture-screens 01-planning/stories/{story-name}/screens/shots.json`
    - 서버가 없으면 스크립트가 `next dev` 를 띄운다. 로그인은 예시 계정(example.com)으로 들어간다
    - 한 장이라도 실패하면 멈춘다. 목록을 고쳐 다시 찍는다 — 빠진 채로 올리지 않는다
 3. 찍힌 PNG 를 **열어서 본다.** 빈 화면 · 로딩 중 · 개발 도구 오류 표시 · 실제 개인정보(이름 · 메일)가 찍혔으면 다시 찍는다 (PUBLIC 레포)
 4. `screens/` 폴더(PNG + `shots.json`)를 같은 커밋에 넣는다
+5. 바뀐 화면의 PNG 를 `.workspace/screens/after/` 로 복사해 1 절 전에 찍은 `before/` 와 짝을 맞춘다
 
 ## 4. PR
 
 - 대상 브랜치는 `beta`
 - 한 PR = 한 Story. 프로토타입과 문서를 같은 PR 에 담는다
 - 본문에 Story 정규문장 · 프로토 지면 · PRD 링크 · 스펙 변경 여부 · 남은 미확정을 적는다
-- 본문에 **`## 화면` 절** — 3 의 `--md` 가 출력한 마크다운을 그대로 붙인다 (push 뒤에 붙여야 이미지가 열린다. 이미 올린 PR 이면 `gh pr edit {번호} --body-file`)
+- 본문에 **`## 화면 변경 근거` 절** — 수정 전·후 표를 [`screen-evidence.md` §PR 에 첨부](../../../docs/frontend-development-guide/screen-evidence.md#pr-에-첨부)의 `gh --attach` 로 올린다. 3 의 `--md` 가 만드는 브랜치 기준 주소는 머지 뒤 브랜치를 지우면 깨지므로 PR 본문에 쓰지 않는다
 - `pr-dev-rules` 가 프로토 화면이 바뀌었는데 `screens/*.png` 가 없으면 경고를 단다
 
 ## 5. ZAPP 반영 (PR 을 올린 뒤 — 매번)

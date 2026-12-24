@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { studyDetailFixture } from '../../../e2e/fixtures/study-detail';
 import { PublishButton } from '@/features/studies/PublishButton';
 import type { ApiStudyDetail } from '@/features/studies/types';
 
@@ -19,7 +20,7 @@ const detail = (patch: Partial<ApiStudyDetail>) =>
   ({ id: 7, title: '데일리 리트코드', status: 'DRAFT', ...patch }) as ApiStudyDetail;
 
 /** 신청 폼 조회 · 공개 호출을 나눠 응답한다. */
-function mockApi(questions: number, publishStatus = 204) {
+function mockApi(questions: number, publishStatus = 204, closesOnPublish = false) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith('/application-form')) {
@@ -39,6 +40,9 @@ function mockApi(questions: number, publishStatus = 204) {
           status: 200,
         },
       );
+    }
+    if (url.includes('/api/admin/studies/7?')) {
+      return Response.json({ ...studyDetailFixture(), id: 7, closesOnPublish });
     }
     return new Response(null, { status: publishStatus });
   });
@@ -60,11 +64,36 @@ describe('상세 머리 「사이트 공개」 단추', () => {
     fireEvent.click(toggle);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('‘데일리 리트코드’ 스터디를 공개하시겠습니까?')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: '공개' }));
+    const confirmButton = within(dialog).getByRole('button', { name: '공개' });
+    await waitFor(() => expect(confirmButton).toBeEnabled());
+    fireEvent.click(confirmButton);
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalledOnce());
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/api\/admin\/studies\/7\/publish$/),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('공개하면 바로 마감되는지(%s)에 따라 경고를 보이고, 공개는 막지 않는다', async (closes, warnings) => {
+    const fetchMock = mockApi(1, 204, closes);
+    renderWithClient(<PublishButton detail={detail({ status: 'DRAFT' })} />);
+    const toggle = screen.getByRole('button', { name: '사이트 공개' });
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(toggle);
+
+    const dialog = screen.getByRole('dialog');
+    const confirmButton = within(dialog).getByRole('button', { name: '공개' });
+    await waitFor(() => expect(confirmButton).toBeEnabled());
+    expect(within(dialog).queryAllByText(/공개하면 바로 모집 마감됩니다/)).toHaveLength(warnings);
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledOnce());
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/publish$/),
       expect.objectContaining({ method: 'POST' }),
     );
   });

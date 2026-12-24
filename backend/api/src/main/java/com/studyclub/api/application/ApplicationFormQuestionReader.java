@@ -28,6 +28,25 @@ public class ApplicationFormQuestionReader {
         this.objectMapper = objectMapper;
     }
 
+    /** 「참여 가능한 요일」 문항을 묻는가. 저장된 값이 없으면 묻는다 — 끄기를 모르던 폼이다 */
+    public boolean asksAvailableDays(Study study) {
+        String raw = study.getApplicationForm();
+        if (raw == null || raw.isBlank()) {
+            return true;
+        }
+        try {
+            JsonNode form = objectMapper.readTree(raw);
+            if (form.isTextual()) {
+                form = objectMapper.readTree(form.asText());
+            }
+            JsonNode value = form.get("askAvailableDays");
+            return value == null || !value.isBoolean() || value.asBoolean();
+        } catch (JacksonException e) {
+            log.error("저장된 신청 폼을 읽지 못했다 — studyId={}", study.getId());
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+    }
+
     public List<ApplicationFormQuestion> questionsOf(Study study) {
         String raw = study.getApplicationForm();
         // 폼을 저장한 적 없는 스터디(옛 데이터 · 상시 모집 클럽)는 추가 질문이 없는 것이다 — 신청 폼 조회도 빈 질문으로 보여 준다 (ZAPP 스터디클럽

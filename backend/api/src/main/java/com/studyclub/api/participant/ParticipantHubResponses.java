@@ -29,6 +29,8 @@ public final class ParticipantHubResponses {
             StudyKind studyKind,
             Instant startAt,
             Instant endAt,
+            /** 클럽 기수의 달 {@code YYYY-MM}. 일반 스터디 · 달이 빈 옛 기수는 null. */
+            String cohortMonth,
             MyStudyRelation relation,
             ParticipantStatus participantStatus,
             ParticipantRole participantRole,

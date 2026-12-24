@@ -10,6 +10,7 @@
 >
 > ERD: [STUDY](../../docs/erd/STUDY.md) · [STUDY_RECRUITMENT](../../docs/erd/STUDY_RECRUITMENT.md)
 > Story PRD: [등록](../../01-planning/stories/study-create/PRD.md) · [수정·삭제](../../01-planning/stories/study-edit/PRD.md) · [공개](../../01-planning/stories/captain-publish-study/PRD.md) · [다음 기수](../../01-planning/stories/captain-reregister-cohort/PRD.md) · [운영 콘솔 목록](../../01-planning/stories/captain-list-all-studies/PRD.md) · [사용자 상세](../../01-planning/stories/crew-view-study-detail/PRD.md) · [운영 현황](../../01-planning/stories/study-detail/PRD.md) · [목록](../../01-planning/stories/crew-browse-studies/PRD.md)
+> 갱신: 2026-12-23 — 스터디를 등록한 캡틴의 표기를 「작성자」에서 「생성자」로 통일. 칼럼(`CREATED_BY`) · 정렬 값(`AUTHOR`)은 그대로
 > 갱신: 2026-12-14 — 상세에 `canCreateNextCohort` 추가 (백오피스 상세만 판정, 사이트 상세는 늘 false). 「다음 달 기수 만들기」 버튼을 닫을지 정한다 (ZAPP #172, [club-cohort](../club-cohort/spec.md#다음-달-기수-만들기))
 > 갱신: 2026-12-06 — [운영 종료](#스터디-운영-종료) `POST /api/admin/studies/{studyId}/close` 추가 (`ENDED → CLOSED`, 그 프로그램의 최신 기수만, 되돌릴 수 없음). 상세에 `canClose` · `closeBlockedReason` 추가. 오류 코드 `STUDY_NOT_ENDED` · `STUDY_NOT_LATEST_COHORT` · `STUDY_ALREADY_CLOSED` (ZAPP #196, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
 > 갱신: 2026-12-06 — 백오피스 등록 · 수정이 종료일(`endAt`)을 받는다. 날짜만 보내면 그다음 날 0시에 끝난다. 지금보다 이르거나 진행 시작일보다 이른 종료일, 모집 마감일과 같은 날이거나 그 전인 종료일은 400, 끝난 스터디의 종료일 변경은 409 `STUDY_ENDED`. 사이트 수정은 `endAt` 을 받지 않는다. 상세에 `endDate` · `canChangeEndAt` 추가. 등록은 어긴 필드를 저장 전에 모두 모아 답한다 (ZAPP #195 · #199, [POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙))
@@ -25,11 +26,12 @@
 > 갱신: 2026-09-28 — category 유효값 표를 11종(`StudyCategory` enum)으로 정정
 > 갱신: 2026-09-29 — 팀 결정: 스터디 상세도 백오피스용 `GET /api/admin/studies/{studyId}` 를 따로 둔다. 운영 콘솔은 이 경로를, 사용자 사이트 상세는 캡틴·네비게이터에게만 DRAFT 를 보여 준다
 > 갱신: 2026-09-29 — **관객별 엔드포인트로 나눈다**: 백오피스가 부르는 것은 `/api/admin/studies`(`AdminStudyController`, 캡틴만), 사용자 사이트는 `/api/studies`. 두 관객이 다 하는 일(목록·상세·수정)만 경로가 둘이고 로직은 `StudyService` 를 공유한다. 등록·삭제·공개는 `/api/admin` 으로 옮긴다. 근거·순서: 아래 「관객별 엔드포인트」
-> 갱신: 2026-09-29 — **작성자(`CREATED_BY`) 추가 (제안 단계, 백엔드 미반영)**: 스터디를 등록한 계정을 서버가 기록한다. 운영 콘솔 목록에 「작성자」 열을 넣고 「출석률」 열을 뺐다 — [captain-list-all-studies PRD](../../01-planning/stories/captain-list-all-studies/PRD.md)
+> 갱신: 2026-09-29 — **생성자(`CREATED_BY`) 추가 (제안 단계, 백엔드 미반영)**: 스터디를 등록한 계정을 서버가 기록한다. 운영 콘솔 목록에 「생성자」 열을 넣고 「출석률」 열을 뺐다 — [captain-list-all-studies PRD](../../01-planning/stories/captain-list-all-studies/PRD.md)
 > 갱신: 2026-09-30 — 스터디 상세 FE 구현 완료(`StudyDetailView` + `useStudyDetail` 훅이 `GET /api/studies/{studyId}` 를 직접 호출). `sort` 파라미터 없음 확정 — 목록은 항상 최신순 고정.
 > 갱신: 2026-10-05 — 스키마 정리 반영(V26~V30): 정원은 최신 모집 회차(`RECRUITMENT_CAPACITY`), `SLUG`·`IS_HIDDEN`·`STUDY_DELIVERY_FORMAT` 삭제, `CREATED_BY` 추가. 목록 단계 필터도 최신 회차 신청 수 기준
 > 갱신: 2026-10-24 — `timezone` 구현(V40 `STUDY.TIMEZONE`). 등록·수정(사이트·백오피스)이 받고 상세가 준다. 목록·시간대 필터는 고른 값이 있으면 그 값, 없으면 `schedule` 문구로 판정한다
 > 갱신: 2026-10-30 — `STUDY_RECRUITMENT.START_AT` NULL 허용(V49). 등록은 비워 두고 공개할 때 채우며, 공개 취소하면 비운다 — 등록 직후 신청 폼이 「모집이 시작되어」로 잠기던 버그를 고친다. 기존 DRAFT 스터디의 값도 V49 가 비운다
+> 갱신: 2026-12-23 — 백오피스 스터디 상세 `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` (구현 PR #682)
 
 ## 엔드포인트 목록
 
@@ -45,7 +47,7 @@
 
 | Method | Path | 설명 | 인증 | 상태 |
 |--------|------|------|------|------|
-| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`statuses`·`studyId`·`offset`·`limit` 등) | O (ADMIN) | 구현완료 — 콘솔 목록은 아직 `/api/studies` 를 부른다 (교체 여부 팀 확인 중) |
+| GET | /api/admin/studies | 스터디 목록 (DRAFT 포함, `category`·`studyKind`·`status`·`statuses`·`studyId`·`offset`·`limit` 등) | O (ADMIN) | 구현완료 — 콘솔 목록이 부른다 |
 | GET | /api/admin/studies/search | 가벼운 스터디 검색 — ID·제목만 (`keyword` 필수, `studyKind`·`statuses` 선택) | O (ADMIN) | 구현완료 — 등록 창 「복제할 스터디」 검색이 부른다 |
 | GET | /api/admin/studies/{studyId} | 스터디 상세 (DRAFT 포함) | O (ADMIN) | 구현완료 — 콘솔 상세가 부른다 |
 | POST | /api/admin/studies | 스터디 등록 (새 프로그램) | O (ADMIN) | 구현완료 — 옛 `POST /api/studies` 는 없앴다 · `studyProgramId` 를 보내면 400 (AC-7) |
@@ -268,7 +270,7 @@ private StudyDetailResponse toDetail(Study study) {
 > playground 화면 명세다:
 > [studies/spec.ts](../../frontend/apps/playground/src/app/(proto)/proto/console/studies/spec.ts).
 >
-> **운영 콘솔 목록 갱신(2026-09-29)**: **작성자** 열을 추가하고 **출석률** 열을 뺐다. 작성자는 등록한
+> **운영 콘솔 목록 갱신(2026-09-29)**: **생성자** 열을 추가하고 **출석률** 열을 뺐다. 생성자는 등록한
 > 캡틴의 닉네임(`ACCOUNT.NICKNAME`)이고 `STUDY.CREATED_BY` 로 찾는다 — 컬럼이 없던 시절
 > 등록된 스터디는 비어 있어 「—」로 보인다. 출석률은 기수 운영 화면(위 요약 카드 · 출석 탭)에서 본다 — 목록 응답에
 > 넣지 않는다. 정본: [captain-list-all-studies PRD](../../01-planning/stories/captain-list-all-studies/PRD.md)
@@ -281,9 +283,12 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **Query**: `category`(StudyCategory) · `studyKind`(STUDY/CLUB) · `status`(StudyStatus) · `statuses`(쉼표로 구분한 StudyStatus 목록 — `status` 와 함께 쓰거나 비우면 400) · `studyId`(Long) — 모두 선택. 검색·필터·정렬(`visibility` · `recruitStatus` · `recruitFilter` · `keyword` · `hasApplicationForm` · `sort`)은 [dashboard §4.4](../dashboard/spec.md). `offset`(기본 0) · `limit`(기본 20, 1~100) 페이지네이션 지원
 - **설명**: DRAFT 포함 전 상태. 등록 직후 스터디가 여기 나온다
-- **Response — 200**: `{ items: [{ studyId, programId, title, status, category, studyKind, recruitmentCapacity, currentApplicants, recruitStatus, recruitmentStartAt, recruitDeadlineAt, recruitDeadlineFormatted, startAt, startAtFormatted, recruitmentTimeZones, recruitmentTimeZoneLabel, hasApplicationForm, authorNickname }], total, displayTimeZone, offset, limit }` (`BackofficeStudyListResponse`)
+- **Response — 200**: `{ items: [{ studyId, programId, title, status, category, studyKind, recruitmentCapacity, currentApplicants, recruitStatus, recruitmentStartAt, recruitDeadlineAt, recruitDeadlineFormatted, startAt, startAtFormatted, recruitmentTimeZones, recruitmentTimeZoneLabel, hasApplicationForm, authorNickname, ownerCaptain, cohortMonth }], total, displayTimeZone, offset, limit }` (`BackofficeStudyListResponse`)
   - `recruitmentTimeZones` · `recruitmentTimeZoneLabel` — 최신 모집 회차의 값 그대로. 모집 회차가 없으면 `unset`. 일정 문구로 추정하지 않는다 ([captain-list-all-studies](../../01-planning/stories/captain-list-all-studies/PRD.md) 2-3). `recruitDeadlineFormatted` · `startAtFormatted` · 최상위 `displayTimeZone` 은 Query `displayTimeZone`(헤더) → 저장된 헤더 → 프로필 → 서울 (timezone §3.4)
+  - `cohortMonth`: `"2027-01" | null`. 클럽 기수의 달(`Study.clubCohortMonth()`). 스터디는 `null`. 표시 시간대로 바꾸지 않는다
   - `authorNickname` — 등록한 캡틴의 닉네임(`STUDY.CREATED_BY` → `ACCOUNT.NICKNAME`). 기록이 없으면 `null` (2026-10-31)
+  - `ownerCaptain`: `{ accountId, nickname } | null`. `STUDY.OWNER_CAPTAIN_ID` → `ACCOUNT`, [참여 명단의 `ownerCaptain`](../study-group/spec.md)과 같은 모양이다. 담당 캡틴이 없으면 `null`
+  - `sort` 의 `OWNER_CAPTAIN_ASC` · `OWNER_CAPTAIN_DESC`: 닉네임순, 값이 없는 행은 맨 뒤, 같으면 `studyId` 오름차순
 - **프론트엔드 사용처**: back-office-front 스터디 관리 목록 — `lib/api.ts` `fetchStudies`(전부) · `fetchStudyListPage`(서버 페이지), 화면 `features/studies/StudiesTable.tsx`
 
 ---
@@ -292,7 +297,7 @@ private StudyDetailResponse toDetail(Study study) {
 
 - **Method / Path**: `GET /api/admin/studies/search` — `AdminStudyController` · 구현완료
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`AdminStudyController` 의 `@RequireAdmin` → `AdminGuardInterceptor` → `StudyCaptainGuard.assertCaptain`). 아니면 403 `FORBIDDEN`
-- **설명**: 고르는 칸에 쓰는 가벼운 검색. 제목 또는 한 줄 소개로 찾아 `STUDY` 의 ID·제목과 건수만 읽는다 — 모집·명부·작성자를 조회하지 않는다. 거르기 조건은 [스터디 목록 조회 (백오피스)](#스터디-목록-조회-백오피스)와 같다
+- **설명**: 고르는 칸에 쓰는 가벼운 검색. 제목 또는 한 줄 소개로 찾아 `STUDY` 의 ID·제목과 건수만 읽는다 — 모집·명부·생성자를 조회하지 않는다. 거르기 조건은 [스터디 목록 조회 (백오피스)](#스터디-목록-조회-백오피스)와 같다
 - **Query**:
 
 | 이름 | 타입 | 필수 | 설명 |
@@ -371,7 +376,17 @@ private StudyDetailResponse toDetail(Study study) {
   "canCreateNextCohort": false,
   "discordChannelUrl": "https://discord.com/channels/123/456",
   "discordLinked": false,
-  "driveUrl": "https://drive.google.com/drive/folders/abc"
+  "driveUrl": "https://drive.google.com/drive/folders/abc",
+  "closesOnPublish": false,
+  "canLinkDiscord": false,
+  "creatorNickname": "jamie",
+  "createdAtFormatted": {
+    "displayTimeZone": "Asia/Seoul",
+    "localDate": "2026-07-01",
+    "localTime": "10:00",
+    "abbreviation": "KST",
+    "offsetLabel": "UTC+9"
+  }
 }
 ```
 
@@ -382,7 +397,7 @@ private StudyDetailResponse toDetail(Study study) {
 | programTitle | String | N | 프로그램 제목. 콘솔 정보 탭이 읽기 전용으로 표시 | STUDY_PROGRAM.TITLE (PROGRAM_ID 로 조인) |
 | title | String | N | 스터디 제목 | STUDY.TITLE |
 | oneLineSummary | String | N | 한 줄 소개 | STUDY.ONE_LINE_SUMMARY |
-| description | String | Y | 상세 소개 (마크다운 허용. 등록 시 「목표 / 진행 방식 / 참가 대상 / 특이사항」 기본 템플릿) | STUDY.DESCRIPTION |
+| description | String | Y | 상세 소개 (마크다운 허용. 등록 시 「목표 / 진행 방식 / 참가 대상 / 특이사항」 기본 템플릿 — 미구현 · 다음 작업) | STUDY.DESCRIPTION |
 | category | String | N | 분야 (enum). 유효값은 아래 표 참조 | STUDY.CATEGORY |
 | studyKind | String | N | STUDY / CLUB. 프로그램의 종류 | STUDY_PROGRAM.STUDY_KIND (PROGRAM_ID 로 조인) |
 | thumbnailUrl | String | Y | 썸네일 | STUDY.THUMBNAIL_URL |
@@ -393,7 +408,7 @@ private StudyDetailResponse toDetail(Study study) {
 | recruitDeadline | String | N | 모집 마감 (ISO 8601 UTC). 상시 모집은 없다 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT — id 최대인 회차 1건 |
 | schedule | String | Y | 진행 일정 (자유 텍스트) | STUDY.SCHEDULE |
 | recruitmentTimeZones | Object | N | `{ mode, zones }` — 최신 모집 회차 값 그대로, 없으면 `unset`. 추정하지 않는다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| recruitmentTimeZoneLabel | String | N | `미정` · `동시` · 짧은 이름을 ` / ` 로 (timezone §3.2) | 계산 |
+| recruitmentTimeZoneLabel | String | N | `미정` · `한국 미국 동시 진행` · `한국 단독 진행` · `미국 단독 진행` · 그 밖의 지역은 짧은 이름을 ` / ` 로. 백오피스 목록은 별도 표기 (timezone §3.2) | 계산 |
 | canApply | Boolean | N | 지금 신청할 수 있는가 = `recruitStatus == RECRUITING`. 끝난 스터디(`Study.isEnded`)는 `recruitStatus` 가 `RECRUIT_CLOSED`(종료일이 지나 `ENDED` 로 저장된 뒤에는 `null`)라 모집 회차가 열려 있어도 false (2026-12-05) ([study-recruit-status](../study-recruit-status/spec.md)). 조회 시간대와 무관 | `Study.canApply` |
 | displayTimeZone | String | N | `*Formatted` 를 만든 시간대 | timezone §3.4 |
 | recruitDeadlineFormatted · startAtFormatted | Object | Y | `FormattedInstant` (마감은 `dDay` 포함). 원본 UTC 가 null 이면 null | timezone §3.3 |
@@ -402,11 +417,16 @@ private StudyDetailResponse toDetail(Study study) {
 | endDate | String | Y | 마지막 진행일 `YYYY-MM-DD` — `endAt` 의 1ms 앞을 `displayTimeZone` 달력으로 본 날짜. 날짜로 넣은 종료일이 그대로 돌아오고, 클럽 기수의 다음 달 1일 0시는 그달 말일이다. 백오피스 상세 헤더가 「… 까지」로, 정보 탭 종료일 칸이 같은 날로 보인다. null = 끝나지 않음 | `StudyDateInput.lastDayOf` |
 | canChangeEndAt | Boolean | N | 종료일을 바꿀 수 있는가. 끝난 스터디(`ENDED` · `CLOSED` · 종료일이 지난 공개 스터디)는 false — 백오피스 정보 탭이 종료일 칸을 잠근다 ([POL-0002](../../01-planning/_registry/policies/POL-0002-study-status.md#판정-규칙)). 백오피스 PATCH 기준이다: 사이트 상세에도 같은 값이 실리지만 사이트 PATCH 는 종료일을 받지 않는다 | `Study.canChangeEndAt` |
 | canCopy | Boolean | N | 복제 원본으로 쓸 수 있는 스터디인지 나타낸다. 일반 스터디 중 조회 시점에 끝난 경우만 true다. 사이트와 백오피스 상세가 같은 값을 준다. 요청자 권한은 포함하지 않으며 등록 시 캡틴 권한을 따로 확인한다. 백오피스는 이 값으로 「스터디 복제」 버튼을 표시한다. 종료 시각이 지났지만 스케줄러가 아직 상태를 저장하지 않았다면 `status=OPEN`, `canCopy=true`, `canClose=false`일 수 있다 | `studyKind == STUDY` 및 `Study.isEnded(now)` |
+| cohortMonth | String | Y | 클럽 기수의 달 `YYYY-MM`. 시작일의 달보다 뒤일 수 있다([club-cohort](../club-cohort/spec.md#데이터)). 일반 스터디 · 달이 빈 옛 기수는 null | STUDY.COHORT_MONTH |
 | canClose | Boolean | N | 운영 종료할 수 있는가 = `closeBlockedReason == null`. 종료(`ENDED`)로 저장된 그 프로그램의 최신 기수만 true. 백오피스 상세 머리의 「운영 종료」 버튼을 잠글지 정한다. **사이트 상세(`GET /api/studies/{id}`)는 판정하지 않고 늘 `false` · `closeBlockedReason` null 이다** — `NOT_LATEST_COHORT` 가 공개하지 않은 다음 기수(`DRAFT`)가 있다는 것을 알리지 않게 하고, 공개 상세에 쿼리를 더하지 않는다 ([운영 종료](#스터디-운영-종료)) | `Study.closeBlockedReason` · `StudyService.toDetail` |
 | closeBlockedReason | String | Y | 운영 종료할 수 없는 이유 (enum). `ALREADY_CLOSED` 이미 운영 종료 · `NOT_LATEST_COHORT` 같은 프로그램에 `ID` 가 더 큰 기수가 있다(상태와 관계없이, 종료돼도 풀리지 않는다) · `NOT_ENDED` 아직 `ENDED` 로 저장되지 않았다. 이 순서로 하나만 준다. null = 운영 종료할 수 있다 | `Study.closeBlockedReason` (최신 기수 ID 는 `StudyRepository.findLatestIdByProgramId`) |
-| canCreateNextCohort | Boolean | N | 「다음 달 기수 만들기」를 열 수 있는가. 진행 중인 클럽 기수이고 같은 프로그램에 다음 달 기수(`COHORT_MONTH` = 이 기수의 다음 달)가 없을 때만 true. 백오피스 상세 머리의 버튼을 열지, 「다음 달 기수 만듦」으로 닫을지 정한다 ([ST-021 PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md) 명세 0). **사이트 상세는 판정하지 않고 늘 `false` 다** — 백오피스 버튼이고, 공개하지 않은 다음 기수가 있다는 것을 알리지 않는다(`canClose` 와 같다). API 는 이 값을 보지 않는다 — 끝난 기수에서도 만든다 ([다음 달 기수 만들기](../club-cohort/spec.md#다음-달-기수-만들기)) | `Study.canCreateNextCohort` · `StudyService.toDetail` |
+| canCreateNextCohort | Boolean | N | 「다음 달 기수 만들기」를 열 수 있는가. 진행 중인 클럽 기수이고 같은 프로그램에 다음 기수의 달(`COHORT_MONTH` = 이 기수 종료일 다음 날의 달, 그 달이 이번 기수의 달이면 그다음 달) 기수가 없을 때만 true. 종료일 없는 옛 기수는 false. 백오피스 상세 머리의 버튼을 열지, 「다음 달 기수 만듦」으로 닫을지 정한다 ([ST-021 PRD](../../01-planning/stories/captain-reregister-cohort/PRD.md) 명세 0). **사이트 상세는 판정하지 않고 늘 `false` 다** — 백오피스 버튼이고, 공개하지 않은 다음 기수가 있다는 것을 알리지 않는다(`canClose` 와 같다). API 는 이 값을 보지 않는다 — 끝난 기수에서도 만든다 ([다음 달 기수 만들기](../club-cohort/spec.md#다음-달-기수-만들기)) | `Study.canCreateNextCohort` · `StudyService.toDetail` |
 | discordChannelUrl | String | Y | 참고용 채널 링크 하나(주로 로비). 없으면 사이트 기본 초대 링크로 안내. **사이트 상세는 캡틴과 참여 중단이 아닌 참여자(네비게이터 포함)에게만 채우고 그 밖엔 null** ([share](../../docs/share/2026-09-30-study-detail-private-urls.md)). 자동화(채널 조회·삭제 감지)의 근거로 쓰지 않는다 — [상세](../../docs/erd/STUDY.md#채널-삭제와-closed) | STUDY.DISCORD_CHANNEL_URL |
-| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 다시 연결할 수 있다. 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| discordLinked | Boolean | N | 저장된 디스코드 연결 여부. 채널 URL 유무와 무관하며, 미연결이면 백오피스에서 만들 수 있는지는 `canLinkDiscord` 가 말한다. 연결은 프로그램 단위라 클럽의 다음 기수는 만들자마자 true 다 | 이 기수의 `PROGRAM_ID` 로 STUDY_DISCORD_LINK 행 존재 여부 |
+| closesOnPublish | Boolean | N | 공개하면 정원 때문에 바로 모집 마감되는가. 작성 중이고 정원을 차지하는 인원(다음 달 기수는 이어받은 인원 포함)이 정원 이상일 때만 true, 정원 제한이 없으면 false. 공개는 막지 않고 백오피스 공개 확인 창이 경고한다 (2026-12-22). **사이트 상세는 늘 false** | `Study.closesOnPublish` |
+| canLinkDiscord | Boolean | N | 디스코드 카테고리 · 역할을 새로 만들 수 있는가. 미연결이고 `discordChannelUrl` 이 비어 있을 때만 true (2026-12-22). **사이트 상세는 늘 false** | `Study.canLinkDiscord` |
+| creatorNickname | String | Y | 등록한 사람의 닉네임. 백오피스 상세에만, 기록이 없으면(탈퇴 포함) null | STUDY.CREATED_BY → ACCOUNT.NICKNAME |
+| createdAtFormatted | Object | Y | 등록 시각의 `FormattedInstant`. 백오피스 상세에만 | STUDY.CREATED_AT |
 | driveUrl | String | Y | 참고용 자료 드라이브 링크. 사이트 상세의 채움 조건은 `discordChannelUrl` 과 같다 | STUDY.DRIVE_URL |
 | kickoffAt | String | Y | 킥오프 일시 (ISO 8601 UTC). 킥오프 반·회차가 없으면 null(클럽은 늘 null). 사이트 상세 · 백오피스 상세 모두 싣는다 — 사이트 상세 화면이 「킥오프」 칸으로 보인다 (2026-12-10) | 계산: `StudyService.kickoffAtOf` — 킥오프 반(`GROUP_TYPE=KICKOFF`)의 첫 회차 `SCHEDULED_AT` |
 | kickoffAtFormatted | Object | Y | `kickoffAt` 을 `displayTimeZone` 으로 포맷한 `FormattedInstant`. `kickoffAt` 이 null 이면 null | timezone §3.3 |
@@ -460,7 +480,7 @@ private StudyDetailResponse toDetail(Study study) {
 - **인증**: `ACCOUNT.SYSTEM_ROLE=ADMIN` (`assertCaptain`)
 - **설명**: 사이트 상세와 같은 응답이되 **DRAFT 도 보여 준다.** 서비스 `getDetailForBackOffice` → 공유 본문 `toDetail`.
   등록 응답의 `Location` 이 가리키는 곳
-- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` 는 백오피스 상세만 판정해 싣는다 — [운영 종료](#스터디-운영-종료))
+- **Response — 200**: `StudyDetailResponse` (사이트 상세와 같은 필드다. 다만 `canClose` · `closeBlockedReason` · `canCreateNextCohort` · `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` 는 백오피스 상세만 싣는다 — [운영 종료](#스터디-운영-종료))
 - **Error Responses**
 
 | 상태 | errorCode | 조건 |
@@ -525,6 +545,7 @@ private StudyDetailResponse toDetail(Study study) {
 | sourceStudyId     | Long | N | 생략·null이면 기존 등록. 지정하면 일반 STUDY의 ENDED·CLOSED 원본에서 신청 질문과 기본 썸네일을 가져온다. `studyKind=CLUB`이면 400. 상세 조건은 ST-042 절 참조 | 복제 원본 STUDY.ID |
 | studyProgramId    | Long    | N    | **받지 않는다** — 값을 보내면 400 (AC-7). 프로그램은 늘 title 로 새로 만든다 | 없음 |
 | studyKind         | String  | N    | `STUDY` / `CLUB`. 기본 `STUDY` | STUDY_PROGRAM.STUDY_KIND |
+| programTitle      | String  | Y (`CLUB`) / N (`STUDY`) | 클럽 이름, 30자 이하. 클럽에서 비면 400 `programTitle: …`. 다음 기수의 제목이 된다. `STUDY` 는 보지 않는다. 클럽의 `startAt`·`endAt` 날짜는 `displayTimeZone` 이 아니라 KST 로 읽는다 | STUDY_PROGRAM.TITLE |
 | title             | String  | Y    | 1~30자 (trim 후)                                                                                                                                                     | STUDY.TITLE                                                                               |
 | oneLineSummary    | String  | Y    | 비어 있으면 등록 불가                                                                                                                                                | STUDY.ONE_LINE_SUMMARY                                                                    |
 | description       | String  | N    | —                                                                                                                                                                    | STUDY.DESCRIPTION                                                                         |
@@ -534,11 +555,15 @@ private StudyDetailResponse toDetail(Study study) {
 | capacity          | Integer | N    | 1 이상의 정수. 비우면(null) 제한 없음                                                                                                                                | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY                                                    |
 | schedule          | String  | N    | 자유 텍스트                                                                                                                                                          | STUDY.SCHEDULE                                                                            |
 | recruitmentTimeZones | Object | N | `{ mode, zones }`. 생략하면 `unset`. 규칙은 timezone §3.2 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
-| startAt           | String  | Y (`CLUB`) / N (`STUDY`) | 클럽은 없으면 400 `startAt: …`. ISO 8601 UTC 시각 또는 `YYYY-MM-DD`. 날짜만 보내면 표시 시간대의 00:00:00으로 해석한다. 진행이 실제로 시작하는 일시 — `recruitDeadline`·`schedule` 과는 다른 값. 등록 시점엔 보통 비어 있고, 등록 후 PATCH로 지정하거나 변경할 수 있다 | STUDY.START_AT                                                                            |
-| endAt             | String  | N    | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다 | STUDY.END_AT |
+| startAt           | String  | Y (`CLUB`) / N (`STUDY`) | 클럽은 없으면 400 `startAt: …`. ISO 8601 UTC 시각 또는 `YYYY-MM-DD`. 날짜만 보내면 표시 시간대의 00:00:00으로 해석한다(클럽은 KST). 진행이 실제로 시작하는 일시 — `recruitDeadline`·`schedule` 과는 다른 값. 등록 시점엔 보통 비어 있고, 등록 후 PATCH로 지정하거나 변경할 수 있다 | STUDY.START_AT                                                                            |
+| endAt             | String  | Y (`CLUB`) / N (`STUDY`) | ISO 8601 UTC 순간, 또는 날짜(`YYYY-MM-DD`) — 날짜면 `displayTimeZone` 의 그다음 날 00:00 (그날까지 진행). 지금보다 늦어야 하고, `startAt` 이 있으면 그보다 늦어야 한다. `recruitDeadline` 이 있으면 마지막 진행일이 마감일보다 뒤여야 한다 — 같은 날짜는 거절한다(아래 「종료일」). 비우면 끝나지 않는다. 순간은 그대로 저장한다. 클럽 기수의 말일을 날짜로 넣으면(`displayTimeZone` 서울) [club-cohort](../club-cohort/spec.md) 의 「다음 달 1일 0시(KST)」와 같다. 클럽은 없으면 400 `endAt: …`, 수정에서 `null` 로 비우면 400 | STUDY.END_AT |
 | discordChannelUrl | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DISCORD_CHANNEL_URL                                                                 |
 | driveUrl          | String  | N    | http(s) URL. 클럽 새 기수는 보통 직전 기수와 같은 값                                                                                                                 | STUDY.DRIVE_URL                                                                           |
 | kickoffAt         | String  | N | ISO 8601 UTC. 킥오프 일시. 선택이다. `startAt` 이 있으면 `displayTimeZone` 기준 시작일 당일까지만 받는다(늦으면 400 `kickoffAt: …`). `CLUB` 에는 없다. `STUDY` 는 킥오프 반(`GROUP_TYPE = KICKOFF`)을 늘 만들고 회차는 일시를 보냈을 때만 만든다. **백오피스 POST 에서만** 받는다. 지난 시각도 받는다 | STUDY_GROUP(GROUP_TYPE=KICKOFF) · STUDY_MEETING 생성                                     |
+
+#### 원본 검색 응답 추가분 — 스펙작성중 (2026-12-22, 미구현 · 다음 작업)
+
+[ST-001 PRD](../../01-planning/stories/study-create/PRD.md) 의 「복제할 스터디」 둘째 줄·가져온 원본 카드에 필요한 계약 초안이다. 원본 검색 응답 `items[]` 에 `category` · `startAt` · `thumbnailUrl` 을 더한다. 지금 응답은 `studyId` · `title` 뿐이다.
 
 **서버가 자동으로 채우는 필드 (요청에 포함하지 않음):**
 
@@ -546,8 +571,8 @@ private StudyDetailResponse toDetail(Study study) {
 | -------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | STUDY.STATUS               | `DRAFT`                    | 등록 후 ADMIN이 [공개(모집 시작)](#스터디-공개--공개-취소)로 OPEN 으로 전환                                                                   |
 | STUDY_RECRUITMENT.START_AT | `null`                     | 등록 시 비워 둔다(V49 부터 NULL 허용). 공개(`STATUS: DRAFT → OPEN`) 시 최신 회차 `START_AT` 을 `now()` 로 채우고, 공개 취소 시 `null` 로 되돌린다. 공개 판정 자체는 `STATUS` 로 한다 — `START_AT` 은 "모집이 언제 시작됐는가"를 기록하는 사실 데이터다 |
-| STUDY_PROGRAM.TITLE        | 요청의 `title`             | 새 프로그램일 때만. 프로그램 제목은 첫 기수 제목을 따른다                                                                                     |
-| STUDY.CREATED_BY           | 요청한 계정의 `ACCOUNT.ID` | 작성자. 인증 토큰의 계정으로 채우고 요청 바디로 받지 않는다. 등록 뒤 바뀌지 않는다 — PATCH 가 건드리지 않는다. 구현됨(V29). 「등록한 사람」 기록이다 — 권한 판정에 쓰지 않는다 (2026-11-16) |
+| STUDY_PROGRAM.TITLE        | `CLUB` 은 요청의 `programTitle`, `STUDY` 는 `title` | 새 프로그램일 때만 |
+| STUDY.CREATED_BY           | 요청한 계정의 `ACCOUNT.ID` | 생성자. 인증 토큰의 계정으로 채우고 요청 바디로 받지 않는다. 등록 뒤 바뀌지 않는다 — PATCH 가 건드리지 않는다. 구현됨(V29). 「등록한 사람」 기록이다 — 권한 판정에 쓰지 않는다 (2026-11-16) |
 | STUDY.OWNER_CAPTAIN_ID     | 요청한 계정의 `ACCOUNT.ID` | **담당 캡틴**. 등록할 때 만든 캡틴으로 채운다. PATCH 가 건드리지 않는다 — 바꾸는 곳은 [신청자 탭 담당 캡틴 바꾸기](../study-group/spec.md#담당-캡틴-바꾸기). 명부에 넣지 않는다 — 참여하려면 신청한다 ([POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)) |
 
 ### Response — 201 No Content
@@ -620,6 +645,7 @@ Location: /api/admin/studies/{id}
 - `CLOSED` 에서 unpublish 도 불가 (409 `CONFLICT`).
 - 종료일이 지난 `DRAFT` 는 publish 불가 (409 `CONFLICT`). 작성 중은 종료일이 지나도 끝나지 않지만, 공개하는 순간 끝나 1분 안에 `ENDED` 로 저장되고 명부가 완료로 바뀐다. 종료일을 먼저 늦추고 공개한다 (2026-12-06, ZAPP #195).
 - 프로토타입은 공개·공개 취소 모두 확인 팝업을 거친다. 서버에 확인 단계는 없다.
+- 정원이 이미 찬 작성 중 기수도 공개할 수 있다. 백오피스 확인 창은 상세의 `closesOnPublish` 로 「공개하면 바로 모집 마감됩니다」를 경고만 한다 (2026-12-22).
 
 ### Error Responses
 
@@ -844,7 +870,7 @@ STUDY_ALREADY_CLOSED(409, "이미 운영 종료한 스터디입니다.")
 - `recruitmentTimeZones` 는 최신 모집 회차에 저장한다(V71). 남은 지역 행은 두고 빠진 지역만 지운다. `STUDY.TIMEZONE` 에는 더 쓰지 않는다
 - 마감을 보내지 않은 수정은 `displayTimeZone` 이 달라도 저장된 마감 UTC 를 바꾸지 않는다 (PRD §6)
 - 운영 콘솔(정보 탭)은 **바뀐 칸만** 보낸다. 마감이 지난 스터디의 다른 칸을 고칠 때 지난 `recruitDeadline` 을 다시 보내면 400 이다
-- **클럽 기수의 시작일** (2026-12-13, ZAPP #232) — 백오피스 · 사이트 PATCH 가 같은 `applyUpdate` 를 탄다. `startAt` 의 KST 달이 그대로면 회차는 그대로다. 달이 바뀌거나 처음 넣으면 기수 시작 전(지금 < 기존 `START_AT`, 또는 기존 값 없음)에는 기본 반의 회차를 지우고 새 달로 다시 만든다. 값이 있는 시작일을 `null` 로 비우면 400. 이미 시작했으면 400 — [club-cohort](../club-cohort/spec.md) 「날마다 회차」
+- **클럽 기수의 시작일** (2026-12-13, ZAPP #232) — 백오피스 · 사이트 PATCH 가 같은 `applyUpdate` 를 탄다. `startAt` 의 KST 달이 그대로면 기본 반의 회차를 새 기간(시작일~마지막 진행일)에 맞춘다 — 빠진 날은 더하고, 기간 밖 날은 출석 기록이 없을 때만 지운다. 달이 바뀌거나 처음 넣으면 기수 시작 전(지금 < 기존 `START_AT`, 또는 기존 값 없음)에는 기본 반의 회차를 지우고 새 달로 다시 만든다. 값이 있는 시작일을 `null` 로 비우면 400. 이미 시작했으면 400 — [club-cohort](../club-cohort/spec.md) 「날마다 회차」
 - 프론트엔드 사용처: `frontend/apps/back-office-front/src/features/studies/StudyInfoTab.tsx` (DELETE 도 같은 파일) — 호출은 `features/studies/queries.ts` `useUpdateStudy`. `/api/admin/studies/{studyId}` 로 옮긴다
 
 ### Response — 204 No Content

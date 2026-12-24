@@ -33,11 +33,19 @@ export interface OwnerCaptain {
   nickname: string;
 }
 
+export interface CaptainCandidate {
+  accountId: number;
+  nickname: string;
+  /** false 면 nickname 은 가입 때 붙은 임시값이다 */
+  onboarded: boolean;
+}
+
 export interface ParticipantsResponse {
   studyId: number;
   participantCount: number;
   recruitmentCapacity: number | null;
   ownerCaptain: OwnerCaptain | null;
+  captainCandidates: CaptainCandidate[];
   groups: StudyGroup[];
   participants: Participant[];
 }

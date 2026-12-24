@@ -1,0 +1,137 @@
+{
+  "shots": [
+    {
+      "story": "study-create",
+      "name": "cmp-before-top",
+      "title": "등록 창 첫 화면",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-kind-help",
+      "title": "스터디 종류 도움말",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "스터디 종류 설명"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-reuse-search",
+      "title": "복제 원본 검색 목록",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "fill": {
+        "복제할 스터디": "스터디"
+      }
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-reuse-selected",
+      "title": "가져온 원본",
+      "path": "/proto/console/studies/22",
+      "viewport": "desktop",
+      "click": [
+        "스터디 복제"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-schedule",
+      "title": "진행 일정을 적은 상태",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "fill": {
+        "진행 일정": "매주 목 20:00 KST · 8주 과정"
+      },
+      "scrollTo": "[data-anno=\"6\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-description",
+      "title": "상세 설명과 썸네일",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"5\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-thumbnail-help",
+      "title": "썸네일 규격 (수정 전에는 「?」 없음)",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"17\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-preview",
+      "title": "상세 설명 미리보기 (수정 전에는 미리보기 없음)",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "scrollTo": "[data-anno=\"5\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-club-top",
+      "title": "클럽 등록",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "클럽"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-club-dates",
+      "title": "클럽 진행 시작일 · 종료일",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "클럽"
+      ],
+      "scrollTo": "[data-anno=\"13\"]"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-club-mobile",
+      "title": "클럽 등록 (모바일)",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "mobile",
+      "click": [
+        "클럽"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-info-tab",
+      "title": "클럽 정보 탭",
+      "path": "/proto/console/studies/11",
+      "viewport": "desktop"
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-next-cohort",
+      "title": "다음 달 기수 만들기",
+      "path": "/proto/console/studies/11",
+      "viewport": "desktop",
+      "click": [
+        "다음 달 기수 만들기"
+      ]
+    },
+    {
+      "story": "study-create",
+      "name": "cmp-before-club-invalid",
+      "title": "클럽: 빈 채로 등록",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "click": [
+        "클럽"
+      ],
+      "clickAfter": [
+        "등록"
+      ]
+    }
+  ]
+}

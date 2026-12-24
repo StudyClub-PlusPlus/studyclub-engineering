@@ -10,6 +10,7 @@ export type ApiMyStudy = {
   studyKind: 'STUDY' | 'CLUB';
   startAt: string | null;
   endAt: string | null;
+  cohortMonth?: string | null;
   relation: JoinedRelation;
   participantStatus?: 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN' | 'DELETED';
   participantRole: JoinedParticipantRole | null;

@@ -40,6 +40,10 @@ const original: ApiStudyDetail = {
   canClose: false,
   closeBlockedReason: 'NOT_ENDED',
   discordLinked: false,
+  canLinkDiscord: true,
+  closesOnPublish: false,
+  creatorNickname: null,
+  createdAtFormatted: null,
   discordChannelUrl: null,
   driveUrl: null,
   kickoffAt: null,
@@ -92,6 +96,40 @@ async function open() {
 }
 
 const mutations = () => fetchMock.mock.calls.filter(([, init]) => ['PATCH', 'DELETE'].includes(init?.method));
+
+describe('디스코드 채널 만들기 · 생성 기록', () => {
+  it('서버가 만들 수 없다고 하면 단추를 잠그고 이유를 보인다', async () => {
+    detail = { ...original, discordChannelUrl: 'https://discord.com/channels/1/2', canLinkDiscord: false };
+    await open();
+    expect(screen.getByRole('button', { name: '디스코드 채널 만들기' })).toBeDisabled();
+    expect(screen.getByText('채널 주소를 지우고 저장하면 만들 수 있습니다.')).toBeVisible();
+  });
+
+  it('하는 일은 「?」 안에 둔다', async () => {
+    const user = await open();
+    expect(screen.queryByText(/카테고리 · 채널 · 역할을 만들고/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '디스코드 연결 설명' }));
+    expect(screen.getByText(/카테고리 · 채널 · 역할을 만들고/)).toBeVisible();
+  });
+
+  it('생성자와 생성일시를 보인다', async () => {
+    detail = {
+      ...original,
+      creatorNickname: '만든캡틴',
+      createdAtFormatted: {
+        displayTimeZone: 'Asia/Seoul',
+        localDate: '2026-03-05',
+        localTime: '10:30',
+        abbreviation: 'KST',
+        offsetLabel: 'UTC+09:00',
+        dDay: null,
+      },
+    };
+    await open();
+    expect(screen.getByText('만든캡틴')).toBeVisible();
+    expect(screen.getByText(/10:30/)).toBeVisible();
+  });
+});
 
 describe('스터디 수정·삭제 API 연결', () => {
   it('썸네일 업로드가 끝나야 저장할 수 있고 업로드 번호를 PATCH에 포함한다', async () => {
@@ -254,7 +292,7 @@ describe('스터디 수정·삭제 API 연결', () => {
     };
     const user = await open();
     expect(screen.getByRole('radio', { name: '특정 시간대' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('radio', { name: '동시' }));
+    await user.click(screen.getByRole('radio', { name: '한국 미국 동시' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
     await screen.findByText('저장되었습니다.');
     expect(JSON.parse(mutations()[0][1].body)).toEqual({ recruitmentTimeZones: { mode: 'all', zones: [] } });
@@ -317,7 +355,7 @@ describe('디스코드 연결 재시도', () => {
     detail = { ...original, discordLinked: true };
     await open();
     expect(screen.getByText('연결됨')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '다시 연결' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '디스코드 채널 만들기' })).not.toBeInTheDocument();
   });
 
   it('미연결 스터디는 한 번 POST하고 상세를 다시 읽어 버튼을 숨긴다', async () => {
@@ -331,10 +369,10 @@ describe('디스코드 연결 재시도', () => {
       return baseFetch(url, init);
     });
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
     expect(screen.getByLabelText('디스코드 이름')).toHaveValue('기존 제목');
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
-    expect(screen.getByRole('button', { name: '연결하기' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '만들기' }));
+    expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled();
     expect(screen.getByLabelText('디스코드 이름')).toBeDisabled();
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts).toHaveLength(1);
@@ -346,7 +384,7 @@ describe('디스코드 연결 재시도', () => {
       Response.json({ discordStudyId: '1327394882193883136', discordRoleId: '1327394882193883140' }, { status: 201 }),
     );
     await screen.findByText('연결됨');
-    expect(screen.queryByRole('button', { name: '다시 연결' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '디스코드 채널 만들기' })).not.toBeInTheDocument();
   });
 
   it('처리 중 연속 클릭과 Esc·닫기를 막고 96자 이름은 허용한다', async () => {
@@ -360,10 +398,10 @@ describe('디스코드 연결 재시도', () => {
         : baseFetch(url, init),
     );
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
     await user.clear(screen.getByLabelText('디스코드 이름'));
     await user.type(screen.getByLabelText('디스코드 이름'), '가'.repeat(96));
-    await user.dblClick(screen.getByRole('button', { name: '연결하기' }));
+    await user.dblClick(screen.getByRole('button', { name: '만들기' }));
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: '닫기' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -393,13 +431,13 @@ describe('디스코드 연결 재시도', () => {
       );
     });
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByRole('alert');
     expect(screen.getByLabelText('디스코드 이름')).toHaveValue('기존 제목');
     await user.clear(screen.getByLabelText('디스코드 이름'));
     await user.type(screen.getByLabelText('디스코드 이름'), '  디스코드 2기  ');
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByText('연결됨');
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts).toHaveLength(2);
@@ -417,31 +455,31 @@ describe('디스코드 연결 재시도', () => {
       return Promise.resolve(Response.json({ errorMessage: '이미 디스코드에 연결된 스터디입니다.' }, { status: 409 }));
     });
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByText('연결됨');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '다시 연결' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '디스코드 채널 만들기' })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
     // 연결 상태 변경으로 숨긴 뒤에도 열림 상태가 남아 창이 다시 나타나면 안 된다.
     await act(async () => {
       client.setQueryData(['studies', 'detail', 7, 'Asia/Seoul'], { ...detail, discordLinked: false });
     });
-    await screen.findByRole('button', { name: '다시 연결' });
+    await screen.findByRole('button', { name: '디스코드 채널 만들기' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('공백과 96자 초과를 막고 취소하면 요청하지 않는다', async () => {
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
     const input = screen.getByLabelText('디스코드 이름');
     await user.clear(input);
     await user.type(input, '   ');
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByText('디스코드 이름을 입력해 주세요.');
     await user.clear(input);
     await user.type(input, 'a'.repeat(97));
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByText('디스코드 이름은 96자 이하로 입력해 주세요.');
     await user.click(screen.getByRole('button', { name: '취소' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -456,11 +494,11 @@ describe('디스코드 연결 재시도', () => {
         : baseFetch(url, init),
     );
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '다시 연결' }));
-    await user.click(screen.getByRole('button', { name: '연결하기' }));
+    await user.click(screen.getByRole('button', { name: '디스코드 채널 만들기' }));
+    await user.click(screen.getByRole('button', { name: '만들기' }));
     await screen.findByRole('alert');
     expect(screen.getByRole('alert')).toHaveTextContent('디스코드 연결에 실패했습니다.');
-    expect(screen.getByRole('button', { name: '연결하기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   });
 });

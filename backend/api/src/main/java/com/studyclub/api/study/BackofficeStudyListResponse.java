@@ -1,5 +1,6 @@
 package com.studyclub.api.study;
 
+import com.studyclub.api.studygroup.OwnerCaptainResponse;
 import com.studyclub.common.time.FormattedInstant;
 import com.studyclub.domain.study.RecruitStatus;
 import com.studyclub.domain.study.StudyCategory;
@@ -29,6 +30,8 @@ public record BackofficeStudyListResponse(
             FormattedInstant recruitDeadlineFormatted,
             Instant startAt,
             FormattedInstant startAtFormatted,
+            /** 클럽 기수의 달({@code yyyy-MM}). 표시 시간대와 무관하다. 스터디는 {@code null}. */
+            String cohortMonth,
             /** 최신 모집 회차의 값 그대로. 모집 회차가 없으면 {@code unset}. */
             RecruitmentTimeZonesView recruitmentTimeZones,
             String recruitmentTimeZoneLabel,
@@ -37,5 +40,7 @@ public record BackofficeStudyListResponse(
              * 등록한 캡틴의 닉네임({@code STUDY.CREATED_BY}). 기록이 없으면 {@code null} — 화면은 「—」
              * (captain-list-all-studies 10).
              */
-            String authorNickname) {}
+            String authorNickname,
+            /** 지금의 담당 캡틴({@code STUDY.OWNER_CAPTAIN_ID}). 없으면 {@code null}. */
+            OwnerCaptainResponse.OwnerCaptain ownerCaptain) {}
 }

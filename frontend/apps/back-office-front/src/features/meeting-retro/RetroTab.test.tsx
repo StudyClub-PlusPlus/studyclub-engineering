@@ -17,6 +17,7 @@ const participants = (groups: { groupId: number; name: string }[]): Participants
   participantCount: 0,
   recruitmentCapacity: null,
   ownerCaptain: null,
+  captainCandidates: [],
   groups: groups.map((g, i) => ({
     ...g,
     isDefault: i === 0,

@@ -112,5 +112,5 @@ docker run -p 8080:8080 studyclub-api
 
 ## 기여
 
-- PR 은 CODEOWNERS(**@titaniper**) 승인 후에만 `main` 에 머지됩니다 (외부 기여자 포함).
+- PR 은 CODEOWNERS(**@titaniper**) 승인 후에만 `main` 에 머지됩니다 (외부 기여자 포함). `beta` · `develop` 은 소유자 머지를 허용합니다.
 - 외부 라이브러리 추가는 합의 필수.

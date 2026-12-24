@@ -10,8 +10,8 @@ import {
   FilterChip,
   HelpPopover,
   Input,
+  MarkdownEditor,
   Segmented,
-  Textarea,
   TimePicker,
   useImageUpload,
 } from '@studyclub/ui';
@@ -19,6 +19,7 @@ import { useForm } from 'react-hook-form';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { ZoneValue } from '@/components/ZoneValue';
+import { MarkdownLite } from '@/features/application-form/ApplicationFormUi';
 import { TimezoneNote } from '@/features/notifications/components/TimezoneNote';
 import {
   FormMode,
@@ -101,10 +102,12 @@ function CharCount({ len, max }: { len: number; max: number }) {
 function ProgramField({
   mode,
   value,
+  error,
   onChange,
 }: {
   mode: FormMode;
   value: StudyFormValues;
+  error?: string;
   onChange: (next: StudyFormValues) => void;
 }) {
   if (mode === 'edit') {
@@ -132,6 +135,7 @@ function ProgramField({
           <span className='mt-1 block'>
             클럽: 크루가 매일 참여를 인증하며 한 달씩 이어 갑니다. 네비게이터 없이 캡틴이 운영합니다.
           </span>
+          <span className='mt-1 block'>매달 한 기수씩 반복한다면 클럽으로 선택해 주세요.</span>
           <span className='mt-1 block'>종류는 바꿀 수 없습니다.</span>
         </HelpPopover>
       </span>
@@ -143,6 +147,17 @@ function ProgramField({
         value={value.kind}
         onChange={(kind) => onChange({ ...value, kind })}
       />
+      {value.kind === 'CLUB' && (
+        <Input
+          label='프로그램 제목'
+          required
+          value={value.programTitle}
+          onChange={(ev) => onChange({ ...value, programTitle: ev.target.value })}
+          error={error}
+          help='클럽 이름입니다. 다음 달 기수의 제목이 되므로 연월을 빼고 적어 주세요.'
+          labelHint={<CharCount len={value.programTitle.trim().length} max={TITLE_MAX_LENGTH} />}
+        />
+      )}
     </div>
   );
 }
@@ -185,7 +200,9 @@ function ThumbnailField({
       <span className='flex items-center gap-1'>
         <span className='type-label-lg text-fg'>썸네일</span>
         <HelpPopover label='썸네일 설명' className='-my-0.5'>
-          비우면 카테고리에 맞는 기본 이미지가 쓰입니다
+          <span className='block'>비우면 카테고리에 맞는 기본 이미지가 쓰입니다.</span>
+          <span className='mt-1 block'>JPG · PNG · WEBP, 5MB 이하.</span>
+          <span className='mt-1 block'>카드에서는 가운데를 잘라 보여 주므로 정사각형을 권장합니다.</span>
         </HelpPopover>
       </span>
       <div className='flex items-center gap-3'>
@@ -312,7 +329,7 @@ export function StudyForm({
   return (
     <div className='flex flex-col gap-3'>
       {/* 종류부터 정한다 — 스터디면 아래에 킥오프 칸이 생긴다 */}
-      <ProgramField mode={mode} value={value} onChange={onChange} />
+      <ProgramField mode={mode} value={value} error={errors.programTitle} onChange={onChange} />
       {afterKind}
 
       <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
@@ -347,9 +364,13 @@ export function StudyForm({
         value={value.schedule}
         onChange={(ev) => set('schedule', ev.target.value)}
         placeholder='매주 목 20:00 KST · 8주 과정'
+        help={value.kind === 'STUDY' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
       />
 
-      <TimezoneNote subject='킥오프 일자, 모집 마감일, 진행 시작일 · 종료일은' />
+      {/* 클럽의 진행 시작일 · 종료일은 헤더와 무관하게 한국 날짜다 */}
+      <TimezoneNote
+        subject={value.kind === 'CLUB' ? '모집 마감일은' : '킥오프 일자, 모집 마감일, 진행 시작일 · 종료일은'}
+      />
       {value.kind === 'STUDY' && (
         <div className='grid gap-3 sm:grid-cols-2'>
           <ZoneValue as='div' when={mode === 'edit' && Boolean(value.kickoffAt)}>
@@ -417,6 +438,7 @@ export function StudyForm({
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
             error={errors.startAt}
+            help={value.kind === 'CLUB' ? '기본값은 다음 달 첫 월요일입니다. 클럽 날짜는 한국 시간입니다.' : undefined}
           />
         </ZoneValue>
 
@@ -427,20 +449,26 @@ export function StudyForm({
             min={endAtMin(value)}
             value={value.endAt}
             onChange={(value) => set('endAt', value)}
+            required={value.kind === 'CLUB'}
             disabled={endAtLocked}
             error={errors.endAt}
             helper={endAtLocked ? '끝난 스터디는 종료일을 바꿀 수 없습니다' : undefined}
-            help='이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+            help={
+              value.kind === 'CLUB'
+                ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.'
+                : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+            }
           />
         </ZoneValue>
       </div>
 
-      <Textarea
+      <MarkdownEditor
         label='상세 설명'
         rows={8}
         value={value.description}
-        onChange={(ev) => set('description', ev.target.value)}
+        onChange={(next) => set('description', next)}
         help={MARKDOWN_HINT}
+        renderPreview={(text) => <MarkdownLite text={text} className='whitespace-pre-line type-body-md type-prose' />}
       />
 
       <ThumbnailField

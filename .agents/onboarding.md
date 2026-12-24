@@ -15,7 +15,7 @@
 ## 하지 말 것
 
 - 기본 브랜치에 직접 push
-- prod DB 쓰기 · prod 백오피스 화면 캡처 (화면은 stage, 개인정보는 가린다)
+- prod DB 쓰기 · prod 백오피스 화면 캡처 (PR 에 첨부하는 캡처는 mock · 시드 데이터만: [`screen-evidence.md`](../docs/frontend-development-guide/screen-evidence.md))
 - 문서·코드에 시크릿 값 (자리만 두고 "담당자에게 요청")
 - (채우기 — 이 레포 고유 금지)
 

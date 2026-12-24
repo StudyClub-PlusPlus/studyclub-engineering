@@ -9,6 +9,7 @@ export const apiMyStudiesSchema = z.object({
       studyKind: z.union([z.literal('STUDY'), z.literal('CLUB')]),
       startAt: z.union([z.string(), z.null()]),
       endAt: z.union([z.string(), z.null()]),
+      cohortMonth: z.string().nullish(),
       relation: z.union([z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('COMPLETED'), z.literal('WITHDRAWN')]),
       participantStatus: z
         .union([
