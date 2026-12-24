@@ -102,6 +102,7 @@ export function toStudyFromDetail(api: ApiStudyDetail): Study {
     displayTimeZone: api.recruitDeadlineFormatted?.displayTimeZone ?? api.startAtFormatted?.displayTimeZone,
     startLocalDate: api.startAtFormatted?.localDate,
     startAt: api.startAt ?? undefined,
+    cohortMonth: api.cohortMonth ?? undefined,
     kickoffLabel: api.kickoffAtFormatted ? formattedTimeLabel(api.kickoffAtFormatted) : undefined,
     discord_url: api.discordChannelUrl ?? undefined,
     driveUrl: api.driveUrl ?? undefined,

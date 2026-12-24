@@ -33,7 +33,7 @@ export type Recruitment = {
   note?: L10n;
 };
 
-export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select';
+export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select' | 'time';
 
 export type ApplicationQuestion = {
   id: string;
@@ -89,6 +89,8 @@ export type Study = {
   discord_url?: string;
   driveUrl?: string;
   startAt?: string;
+  /** 클럽 기수의 달 「YYYY-MM」 — 시작일의 달과 다를 수 있다. 스터디는 비어 있다 */
+  cohortMonth?: string;
   endAt?: string;
   /** 시간대 없는 벽시계 `yyyy-mm-ddTHH:mm` — playground 저장분. 예시 데이터는 UTC ISO(`…Z`)라서 읽을 때 둘 다 받는다. */
   kickoffAt?: string;
@@ -114,6 +116,8 @@ export type Study = {
   applicationForm?: ApplicationQuestion[];
   applicationFormTitle?: string;
   applicationFormDescription?: string;
+  /** 신청 폼의 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다. */
+  applicationFormAskDays?: boolean;
   /** 백오피스 목록 API 가 준 스터디 라이프사이클 상태. */
   lifecycleStatus?: StudyLifecycleStatus;
   /** 백오피스 목록 API 가 준 현재 지원 인원. */
@@ -122,6 +126,8 @@ export type Study = {
   hasApplicationForm?: boolean;
   /** 백오피스 목록 — 등록한 캡틴의 닉네임(`STUDY.CREATED_BY`). 기록이 없으면 비어 있다. */
   authorNickname?: string;
+  /** 백오피스 목록 — 지금의 담당 캡틴(`STUDY.OWNER_CAPTAIN_ID`). 없으면 비어 있다. */
+  ownerCaptain?: { accountId: number; nickname: string | null };
   reviews?: StudyReview[];
   stats?: StudyStats;
   past_participants?: L10n[];

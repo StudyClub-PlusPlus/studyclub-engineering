@@ -37,5 +37,7 @@ public enum BackofficeStudySort {
     VISIBILITY_ASC,
     VISIBILITY_DESC,
     AUTHOR_ASC,
-    AUTHOR_DESC
+    AUTHOR_DESC,
+    OWNER_CAPTAIN_ASC,
+    OWNER_CAPTAIN_DESC
 }

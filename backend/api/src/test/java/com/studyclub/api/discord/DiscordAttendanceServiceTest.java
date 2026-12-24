@@ -609,6 +609,49 @@ class DiscordAttendanceServiceTest {
         verify(studyAttendanceRepository, never()).markPresent(any(), any(), any(), any(), any());
     }
 
+    @Test
+    @DisplayName("종료일이 다음 달로 넘어간 기수는 다음 기수가 시작하기 전까지 그 기수에 찍는다")
+    void 기수_기간이_다음_달로_넘어가면_그_기수에_찍는다() {
+        Instant now = ZonedDateTime.of(2027, 4, 2, 9, 0, 0, 0, KST).toInstant();
+        givenClubOn(now);
+        givenClubCohort(NEXT_COHORT_ID, NEXT_COHORT_GROUP, LocalDate.of(2027, 3, 1), now);
+        Study march =
+                withId(
+                        Study.builder()
+                                .programId(PROGRAM_ID)
+                                .title("기수")
+                                .startAt(ZonedDateTime.of(2027, 3, 1, 0, 0, 0, 0, KST).toInstant())
+                                .endAt(ZonedDateTime.of(2027, 4, 5, 0, 0, 0, 0, KST).toInstant())
+                                .build(),
+                        NEXT_COHORT_ID);
+        when(studyRepository
+                        .findFirstByProgramIdAndCohortMonthNotNullAndStartAtLessThanEqualAndEndAtAfterOrderByStartAtDesc(
+                                PROGRAM_ID, now, now))
+                .thenReturn(Optional.of(march));
+        when(studyRepository.findById(NEXT_COHORT_ID)).thenReturn(Optional.of(march));
+        org.mockito.Mockito.lenient()
+                .when(
+                        studyRepository.findByProgramIdAndCohortMonth(
+                                PROGRAM_ID, LocalDate.of(2027, 4, 1)))
+                .thenReturn(
+                        Optional.of(
+                                withId(
+                                        cohort(
+                                                ZonedDateTime.of(2027, 4, 5, 0, 0, 0, 0, KST)
+                                                        .toInstant()),
+                                        STUDY_ID)));
+
+        service.mark(DISCORD_STUDY_ID, request());
+
+        verify(studyAttendanceRepository)
+                .markPresent(
+                        eq(LEADER_ACCOUNT_ID),
+                        eq(NEXT_COHORT_ID),
+                        eq(NEXT_COHORT_GROUP),
+                        eq(1L),
+                        any());
+    }
+
     private void givenClubOn(Instant now) {
         when(clock.instant()).thenReturn(now);
         when(studyDiscordLinkRepository.findByDiscordStudyId(DISCORD_STUDY_ID))
@@ -620,7 +663,9 @@ class DiscordAttendanceServiceTest {
     /** 그 달 기수 — 1일에 시작했고, 반장 · 크루가 한 반에 있으며, 그날 회차가 지금 열려 있다. */
     private void givenClubCohort(Long studyId, Long groupId, LocalDate month, Instant now) {
         Study cohort = withId(cohort(month.atStartOfDay(KST).toInstant()), studyId);
-        when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, month))
+        // 진행 중 조회가 먼저 잡는 테스트는 이 달 조회를 타지 않는다
+        org.mockito.Mockito.lenient()
+                .when(studyRepository.findByProgramIdAndCohortMonth(PROGRAM_ID, month))
                 .thenReturn(Optional.of(cohort));
         when(studyRepository.isClub(studyId)).thenReturn(true);
         when(studyRepository.findById(studyId)).thenReturn(Optional.of(cohort));

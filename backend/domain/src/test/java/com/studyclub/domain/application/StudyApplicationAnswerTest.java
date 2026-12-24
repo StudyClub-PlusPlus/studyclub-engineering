@@ -259,6 +259,43 @@ class StudyApplicationAnswerTest {
     }
 
     @Test
+    @DisplayName("시각 답은 24시간 HH:mm 만 받는다")
+    void validatesTimeFormat() {
+        ApplicationFormQuestion question = question("TIME", true, List.of(), false);
+
+        for (String value : List.of("00:00", "05:30", "23:59")) {
+            StudyApplicationAnswer accepted =
+                    StudyApplicationAnswer.create(
+                            "별명", null, null, Map.of("question", value), false, List.of(question));
+            assertThat(accepted.answers()).containsEntry("question", value);
+        }
+        for (String value : List.of("24:00", "5:30", "05:60", "오전 5시")) {
+            assertThatThrownBy(
+                            () ->
+                                    StudyApplicationAnswer.create(
+                                            "별명",
+                                            null,
+                                            null,
+                                            Map.of("question", value),
+                                            false,
+                                            List.of(question)))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("answers.question: format");
+        }
+        assertThatThrownBy(
+                        () ->
+                                StudyApplicationAnswer.create(
+                                        "별명",
+                                        null,
+                                        null,
+                                        Map.of("question", ""),
+                                        false,
+                                        List.of(question)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("answers.question: empty");
+    }
+
+    @Test
     @DisplayName("성공 - 참여 가능 요일은 비워도 된다")
     void acceptsNoAvailableDays() {
         for (List<String> days : java.util.Arrays.asList(null, List.<String>of())) {

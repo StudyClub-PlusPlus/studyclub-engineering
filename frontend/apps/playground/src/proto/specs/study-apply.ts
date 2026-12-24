@@ -53,11 +53,11 @@ export const APPLY_SPEC: ScreenSpec = {
       display: ['"[스터디클럽] 디스코드 서버 별명" 단답형. 예시 placeholder "홍길동/SWE/산호세/시스템디자인"'],
       policy: [
         '계정(ACCOUNT.DISCORD_NICKNAME)에 값이 있으면 그 값으로 채운다. 지원자가 고칠 수 있다',
-        '고친 값은 계정에 다시 저장한다',
+        '낸 값은 신청서에 저장한다. 계정 별명이 없으면 계정에도 저장하고, 이미 있으면 덮어쓰지 않는다',
         'Empty 불가 · MIN 1자 · MAX 100자 · ENUM 없음 · 기본값 계정 별명(없으면 빈 칸)',
         '빈 값 제출 시 "디스코드 서버 별명을 입력해 주세요." · 상한 초과 시 "100자 이내로 입력해 주세요." — 이 카드로 화면을 옮긴다',
       ],
-      data: ['getDiscordNickname() / setDiscordNickname()'],
+      data: ['getDiscordNickname() — 기본값 · 없으면 제출 때 setDiscordNickname()'],
       when: '신청 폼 다이얼로그가 열려 있을 때',
     },
     {

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { entryFilters } from '@/features/studies/list-filters';
+import { entryFilters, resolveListFilters, serverListQuery } from '@/features/studies/list-filters';
 import { StudiesTable } from '@/features/studies/StudiesTable';
 
 // 목록은 필터·정렬을 URL 로 든다(useUrlState). 테스트에는 Next 라우터가 없어 메모리 URL 로 대신한다.
@@ -26,6 +26,19 @@ const memoryUrl = vi.hoisted(() => {
 });
 
 const routerRefresh = vi.hoisted(() => vi.fn());
+
+/** 값을 넣은 테스트에서만 표시 시간대를 덮는다. 비어 있으면 실제 hook(저장된 로그인 설정)을 따른다 */
+const displayZone = vi.hoisted(() => ({ current: undefined as string | undefined }));
+vi.mock('@/lib/use-display-timezone', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/use-display-timezone')>();
+  return {
+    ...actual,
+    useDisplayTimeZone: () => {
+      const zone = actual.useDisplayTimeZone();
+      return displayZone.current ?? zone;
+    },
+  };
+});
 
 vi.mock('next/navigation', async () => {
   const { useMemo, useSyncExternalStore } = await import('react');
@@ -111,6 +124,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   routerRefresh.mockReset();
+  displayZone.current = undefined;
 });
 
 describe('대시보드 진입 주소 → 목록 필터·정렬 (specs/dashboard 4.4)', () => {
@@ -190,6 +204,61 @@ describe('대시보드 진입 주소 → 목록 필터·정렬 (specs/dashboard 
   });
 });
 
+describe('담당 캡틴 열', () => {
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const cell = (title: string, header: string) => {
+    const index = headers().indexOf(header);
+    return screen.getByRole('link', { name: title }).closest('tr')!.querySelectorAll('td')[index]!;
+  };
+
+  it('「스터디 상태」 오른쪽에 생성자와 따로 담당 캡틴 닉네임을 그리고, 없으면 「없음」', () => {
+    render(
+      <StudiesTable
+        list={page([
+          study(30, '담당 있음', { authorNickname: '만든이', ownerCaptain: { accountId: 5, nickname: '맡은이' } }),
+          study(31, '담당 없음', { authorNickname: '만든이' }),
+          study(32, '닉네임 없음', { ownerCaptain: { accountId: 6, nickname: null } }),
+        ])}
+      />,
+    );
+
+    expect(headers().indexOf('담당 캡틴')).toBe(headers().indexOf('스터디 상태') + 1);
+    expect(cell('담당 있음', '담당 캡틴')).toHaveTextContent('맡은이');
+    expect(cell('담당 있음', '생성자')).toHaveTextContent('만든이');
+    expect(cell('담당 없음', '담당 캡틴')).toHaveTextContent('없음');
+    expect(cell('닉네임 없음', '담당 캡틴')).toHaveTextContent('—');
+  });
+
+  it('열 머리를 누르면 담당 캡틴 정렬을 주소에 싣고 서버 정렬로 보낸다', () => {
+    render(<StudiesTable list={page(STUDIES)} />);
+    fireEvent.click(screen.getByRole('button', { name: '담당 캡틴 오름차순으로 정렬' }));
+    expect(urlParams()).toEqual({ sort: 'ownerCaptain:asc' });
+    expect(serverListQuery(resolveListFilters({ sort: 'ownerCaptain:asc' }))).toContain('sort=OWNER_CAPTAIN_ASC');
+  });
+});
+
+describe('클럽 기수의 달 배지', () => {
+  // 1월 기수는 KST 1월 1일 0시에 시작한다
+  const january = (title: string) =>
+    study(40, title, { kind: 'club', cohortMonth: '2027-01', startAt: '2026-12-31T15:00:00Z' });
+
+  it('헤더 시간대가 미국이어도 기수의 달을 그대로 보인다', () => {
+    displayZone.current = 'America/Los_Angeles';
+    render(<StudiesTable list={page([january('얼리버드')])} />);
+    expect(screen.getByText('2027년 1월')).toBeInTheDocument();
+  });
+
+  it('제목에 월이 적혀 있어도 기수의 달을 늘 보인다', () => {
+    render(<StudiesTable list={page([january('11월 회고 클럽')])} />);
+    expect(screen.getByText('2027년 1월')).toBeInTheDocument();
+  });
+
+  it('스터디 행에는 배지가 없다', () => {
+    render(<StudiesTable list={page([study(41, '스터디', { startAt: '2026-12-31T15:00:00Z' })])} />);
+    expect(screen.queryByText(/\d{4}년 \d{1,2}월/)).not.toBeInTheDocument();
+  });
+});
+
 describe('서버가 자른 한 페이지 (list.mode = server)', () => {
   const page2 = [ongoing(21, '하 서버 순서'), ongoing(22, '가 서버 순서')];
 
@@ -257,15 +326,22 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
   const toggleOf = (title: string) =>
     [...rowOf(title).querySelectorAll('button')].find((b) => b.textContent === '공개' || b.textContent === '미공개')!;
 
+  /** 확인 창은 정원 판정(상세)을 읽는 동안 「공개」를 잠근다. */
+  async function confirmPublish() {
+    const button = within(screen.getByRole('dialog')).getByRole('button', { name: '공개' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+  }
+
   it('미공개를 누르면 확인 팝업이 뜨고, 「공개」를 눌러야 publish 를 부르고 목록을 다시 받는다', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     render(<StudiesTable list={list} />);
 
     fireEvent.click(toggleOf('작성 중 폼 있음'));
     expect(screen.getByText('‘작성 중 폼 있음’ 스터디를 공개하시겠습니까?')).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/publish$/), expect.anything());
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '공개' }));
+    await confirmPublish();
     await waitFor(() => expect(routerRefresh).toHaveBeenCalledOnce());
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/api\/admin\/studies\/20\/publish$/),
@@ -317,18 +393,16 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
   });
 
   it('서버가 거절하면 팝업에 이유를 보이고 목록을 다시 받지 않는다', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({ errorCode: 'APPLICATION_FORM_REQUIRED', errorMessage: '신청 폼을 먼저 연결하세요.' }),
-        {
-          status: 409,
-        },
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json(
+        { errorCode: 'APPLICATION_FORM_REQUIRED', errorMessage: '신청 폼을 먼저 연결하세요.' },
+        { status: 409 },
       ),
     );
     render(<StudiesTable list={list} />);
 
     fireEvent.click(toggleOf('작성 중 폼 있음'));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '공개' }));
+    await confirmPublish();
     expect(await screen.findByRole('alert')).toHaveTextContent('신청 폼을 먼저 연결하세요.');
     expect(routerRefresh).not.toHaveBeenCalled();
   });

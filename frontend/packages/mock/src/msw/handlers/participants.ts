@@ -144,6 +144,9 @@ function listOf(studyId: number, all: Row[], includeLeft: boolean) {
     participantCount: all.filter((p) => p.status === "ACTIVE").length,
     recruitmentCapacity: 20,
     ownerCaptain: owner,
+    captainCandidates: mockAdminAccounts
+      .filter((a) => a.systemRole === "ADMIN")
+      .map((a) => ({ accountId: a.id, nickname: a.nickname ?? `account_${a.id}`, onboarded: a.nickname !== null })),
     groups: GROUPS,
     participants,
   };

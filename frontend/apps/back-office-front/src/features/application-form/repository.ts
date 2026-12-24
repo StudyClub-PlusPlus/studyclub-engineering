@@ -11,10 +11,11 @@ export function saveApplicationForm(
   values: {
     title: string;
     description: string;
+    askAvailableDays?: boolean | undefined;
     questions: {
       id: string;
       label: string;
-      type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'select';
+      type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'select' | 'time';
       required: boolean;
       description?: string | undefined;
       placeholder?: string | undefined;

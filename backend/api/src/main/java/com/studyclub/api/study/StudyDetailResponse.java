@@ -9,6 +9,7 @@ import com.studyclub.domain.study.StudyCloseBlockedReason;
 import com.studyclub.domain.study.StudyPhase;
 import com.studyclub.domain.study.StudyProgram;
 import java.time.Instant;
+import java.util.Objects;
 
 public record StudyDetailResponse(
         Long id,
@@ -39,6 +40,8 @@ public record StudyDetailResponse(
         FormattedInstant recruitDeadlineFormatted,
         Instant startAt,
         FormattedInstant startAtFormatted,
+        /** 클럽 기수의 달 {@code YYYY-MM}. 일반 스터디 · 달이 빈 옛 기수는 null. */
+        String cohortMonth,
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
@@ -49,6 +52,14 @@ public record StudyDetailResponse(
         String discordChannelUrl,
         String driveUrl,
         boolean discordLinked,
+        /** {@link Study#closesOnPublish}. 사이트 상세는 늘 false. */
+        boolean closesOnPublish,
+        /** {@link Study#canLinkDiscord}. 사이트 상세는 늘 false. */
+        boolean canLinkDiscord,
+        /** 등록한 사람의 닉네임 — 백오피스 상세에만. 기록이 없으면 null. */
+        String creatorNickname,
+        /** 등록 시각 — 백오피스 상세에만. */
+        FormattedInstant createdAtFormatted,
         /** 킥오프 일시 — STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. */
         Instant kickoffAt,
         /**
@@ -75,6 +86,8 @@ public record StudyDetailResponse(
             Integer recruitmentCapacity,
             RecruitmentTimeZones recruitmentTimeZones,
             boolean discordLinked,
+            boolean forBackOffice,
+            String creatorNickname,
             Long latestStudyIdInProgram,
             Boolean nextCohortExists,
             String displayTimeZone,
@@ -116,6 +129,7 @@ public record StudyDetailResponse(
                 TimeZoneFormatService.formatDeadline(recruitDeadlineAt, displayTimeZone, now),
                 study.getStartAt(),
                 TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
+                Objects.toString(study.storedCohortMonth(), null),
                 study.getEndAt(),
                 // 종료일 칸과 같은 마지막 진행일 — 헤더가 종료 순간(다음 날 0시)을 보이면 하루 늦게 저장된 줄 안다
                 study.getEndAt() == null
@@ -129,6 +143,12 @@ public record StudyDetailResponse(
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked,
+                forBackOffice && study.closesOnPublish(applicantCount, recruitmentCapacity),
+                forBackOffice && study.canLinkDiscord(discordLinked),
+                creatorNickname,
+                forBackOffice
+                        ? TimeZoneFormatService.format(study.getCreatedAt(), displayTimeZone)
+                        : null,
                 kickoffAt,
                 TimeZoneFormatService.format(kickoffAt, displayTimeZone));
     }
@@ -161,6 +181,7 @@ public record StudyDetailResponse(
                 recruitDeadlineFormatted,
                 startAt,
                 startAtFormatted,
+                cohortMonth,
                 endAt,
                 endDate,
                 canChangeEndAt,
@@ -171,6 +192,10 @@ public record StudyDetailResponse(
                 null,
                 null,
                 discordLinked,
+                false,
+                false,
+                null,
+                null,
                 kickoffAt,
                 kickoffAtFormatted);
     }

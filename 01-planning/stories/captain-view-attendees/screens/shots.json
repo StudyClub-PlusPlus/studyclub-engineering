@@ -45,6 +45,19 @@
         "신청자"
       ],
       "fullPage": true
+    },
+    {
+      "story": "captain-view-attendees",
+      "name": "owner-captain-no-nickname",
+      "title": "담당 캡틴: 온보딩 전 캡틴을 고른 상태",
+      "path": "/proto/console/studies/1",
+      "viewport": "desktop",
+      "click": [
+        "신청자"
+      ],
+      "select": {
+        "담당 캡틴": "not-onboarded"
+      }
     }
   ]
 }

@@ -27,7 +27,14 @@ public final class AdminApplicationResponses {
             @Schema(
                             description = "질문 타입",
                             example = "TEXT",
-                            allowableValues = {"TEXT", "TEXTAREA", "RADIO", "CHECKBOX", "SELECT"})
+                            allowableValues = {
+                                "TEXT",
+                                "TEXTAREA",
+                                "RADIO",
+                                "CHECKBOX",
+                                "SELECT",
+                                "TIME"
+                            })
                     String type,
             @Schema(description = "선택형 질문의 선택지. TEXT/TEXTAREA이면 null일 수 있습니다.")
                     List<String> options,
@@ -74,7 +81,14 @@ public final class AdminApplicationResponses {
             @Schema(
                             description = "질문 타입",
                             example = "TEXT",
-                            allowableValues = {"TEXT", "TEXTAREA", "RADIO", "CHECKBOX", "SELECT"})
+                            allowableValues = {
+                                "TEXT",
+                                "TEXTAREA",
+                                "RADIO",
+                                "CHECKBOX",
+                                "SELECT",
+                                "TIME"
+                            })
                     String type,
             @Schema(description = "신청 당시 필수 여부") boolean required,
             @Schema(description = "신청 당시 선택지. TEXT/TEXTAREA면 빈 배열입니다.") List<String> options,

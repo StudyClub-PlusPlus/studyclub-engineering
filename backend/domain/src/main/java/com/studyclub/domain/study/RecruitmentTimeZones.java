@@ -60,7 +60,7 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
         return mode != RecruitmentTimeZoneMode.SELECTED || zones.contains(zone);
     }
 
-    /** 카드 · 상세의 모집 시간대 한 줄. Playground {@code recruitmentZoneLabel} 과 같은 문구 · 순서. */
+    /** 콘솔 목록의 모집 시간대 한 줄. */
     public String label() {
         return switch (mode) {
             case ALL -> "한국 미국 동시";

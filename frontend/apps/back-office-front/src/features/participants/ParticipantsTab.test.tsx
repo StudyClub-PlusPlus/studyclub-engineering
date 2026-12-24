@@ -58,6 +58,7 @@ const data: ParticipantsResponse = {
   participantCount: 2,
   recruitmentCapacity: 10,
   ownerCaptain: null,
+  captainCandidates: [],
   groups: [
     { groupId: 1, name: '기본반', isDefault: true, canDelete: false, ...NO_SCHEDULE },
     { groupId: 2, name: '목요일반', isDefault: false, canDelete: false, ...NO_SCHEDULE },
@@ -809,18 +810,11 @@ describe('참여 가능 시간', () => {
 });
 
 describe('담당 캡틴', () => {
-  const captain = (id: number, name: string) => ({
-    id,
-    name,
-    maskedEmail: 'c***@example.com',
-    systemRole: 'ADMIN',
-    navigatorOf: [],
-    dormant: false,
-    joinedAt: '2026-01-01T00:00:00Z',
-    roleChangeBlockedReason: null,
-    discordLinked: true,
-  });
-  const captains = { items: [captain(5, '소라'), captain(6, '민준')], total: 2, offset: 0, limit: 100 };
+  const captainCandidates = [
+    { accountId: 5, nickname: '소라', onboarded: true },
+    { accountId: 6, nickname: '민준', onboarded: true },
+    { accountId: 7, nickname: 'account_0123456789ab', onboarded: false },
+  ];
 
   const nicknames: Record<number, string> = { 5: '소라', 6: '민준' };
   /** 서버처럼 PATCH 가 성공하면 다음 GET 의 ownerCaptain 이 바뀐다. */
@@ -832,8 +826,7 @@ describe('담당 캡틴', () => {
         if (response.ok) owner = (JSON.parse(String(init.body)) as { accountId: number }).accountId;
         return response;
       }
-      if (url.includes('/api/admin/users')) return reply(captains);
-      return reply({ ...data, ownerCaptain: { accountId: owner, nickname: nicknames[owner] } });
+      return reply({ ...data, captainCandidates, ownerCaptain: { accountId: owner, nickname: nicknames[owner] } });
     });
     vi.stubGlobal('fetch', fetch);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -883,6 +876,16 @@ describe('담당 캡틴', () => {
     await waitFor(() => expect(select).toBeEnabled());
     expect(select).toHaveValue('5');
     expect(toastSuccessMock).not.toHaveBeenCalled();
+  });
+
+  it('후보는 닉네임 전체를 보이고, 온보딩 전 캡틴에는 「온보딩 전」을 붙인다', async () => {
+    mountWithCaptains(async () => reply({}));
+    const select = await ownerSelect();
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['소라', '민준', 'account_0123456789ab · 온보딩 전']);
   });
 
   it('같은 사람을 고르면 요청하지 않는다', async () => {

@@ -34,6 +34,8 @@ function apiStudy(id: number) {
     startAtFormatted: null,
     hasApplicationForm: true,
     authorNickname: null,
+    ownerCaptain: null,
+    cohortMonth: null,
   };
 }
 

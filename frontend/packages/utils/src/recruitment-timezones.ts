@@ -38,10 +38,17 @@ export function recruitmentLocationLabel(zone: string, locale: Locale): string {
   return zoneLabel(zone, locale);
 }
 
+/** 사용자 사이트의 진행 시간대 문구. 서버 `RecruitmentTimeZones#siteLabel` 과 같다. 콘솔 목록은 서버의 `label()` 을 쓴다. */
 export function recruitmentZoneLabel(study: Study, locale: Locale): string {
   const value = recruitmentTimeZones(study);
-  if (value.mode === 'all') return locale === 'ko' ? '한국 미국 동시' : 'Open to all time zones';
+  if (value.mode === 'all') return locale === 'ko' ? '한국 미국 동시 진행' : 'Open to all time zones';
   if (value.mode === 'unset' || !value.zones.length) return locale === 'ko' ? '미정' : 'TBD';
+  if (locale === 'ko') {
+    const countries = new Set(value.zones.map((zone) => zoneLabel(zone, 'ko').split(' · ')[0]!));
+    if ([...countries].every((country) => RECRUITMENT_COUNTRIES.includes(country))) {
+      return countries.size > 1 ? '한국 미국 동시 진행' : `${[...countries][0]} 단독 진행`;
+    }
+  }
   return memberTimeZones('', locale, value.zones)
     .map((zone) => recruitmentLocationLabel(zone, locale))
     .join(' / ');
