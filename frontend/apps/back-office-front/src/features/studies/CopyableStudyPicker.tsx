@@ -47,7 +47,7 @@ export function CopyableStudyPicker({
       setItems(page.items);
       setStatus(
         page.items.length === 0
-          ? '검색 결과가 없습니다.'
+          ? '종료된 스터디 중에는 검색 결과가 없습니다.'
           : page.total > page.items.length
             ? `${page.total}건 중 ${page.items.length}건 · 검색어를 더 구체적으로 입력하세요.`
             : undefined,
@@ -66,7 +66,7 @@ export function CopyableStudyPicker({
         id={COPYABLE_STUDY_SEARCH_ID}
         label='복제할 스터디'
         help='종료 스터디의 제목, 한 줄 소개, 상세 설명, 카테고리, 썸네일, 신청 질문을 가져옵니다.'
-        placeholder='제목 · 한 줄 소개 검색'
+        placeholder='종료된 스터디의 제목 · 한 줄 소개'
         size='sm'
         disabled={disabled}
         options={items.map((item) => ({ value: String(item.studyId), label: `${item.title} · #${item.studyId}` }))}
@@ -85,7 +85,7 @@ export function CopyableStudyPicker({
         }}
       />
       {selected && (
-        <div className='flex items-center gap-2 type-label-sm text-fg-muted'>
+        <div className='flex items-center gap-2 rounded-control bg-surface-2 px-3 py-1.5 type-label-sm text-fg'>
           <span className='min-w-0 truncate'>
             가져온 원본: {selected.title} · #{selected.studyId}
           </span>

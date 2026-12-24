@@ -14,7 +14,7 @@ import {
   serverErrorToField,
   type StudyFormValues,
 } from '@/features/studies/form-schema';
-import { useCreateStudy } from '@/features/studies/queries';
+import { useClubPeriod, useCreateStudy } from '@/features/studies/queries';
 import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import { ApiError } from '@/lib/http';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
@@ -58,6 +58,13 @@ export function StudyCreateDialog({
   useEffect(() => {
     if (pending) cancelConfirmation.current?.focus();
   }, [pending]);
+  const clubPeriod = useClubPeriod(open && form.kind === 'CLUB').data;
+  // 비어 있을 때만 채운다 — 캡틴이 고치거나 지운 값은 다시 덮지 않는다
+  useEffect(() => {
+    if (!clubPeriod || form.kind !== 'CLUB' || form.startAt || form.endAt) return;
+    setForm({ ...form, startAt: clubPeriod.startDate, endAt: clubPeriod.endDate });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clubPeriod, form.kind]);
   const canChooseSource = open && form.kind === 'STUDY';
   function confirmReplace(action: () => void) {
     const empty = JSON.stringify({ ...EMPTY_FORM, kind: form.kind });
@@ -120,7 +127,12 @@ export function StudyCreateDialog({
         next.keepSourceThumbnail !== form.keepSourceThumbnail
       )
         setFailure(null);
-      setForm(next);
+      const autoFilled =
+        switchMode &&
+        next.kind === 'STUDY' &&
+        next.startAt === clubPeriod?.startDate &&
+        next.endAt === clubPeriod?.endDate;
+      setForm(autoFilled ? { ...next, startAt: '', endAt: '' } : next);
     }
   }
   const [uploading, setUploading] = useState(false);

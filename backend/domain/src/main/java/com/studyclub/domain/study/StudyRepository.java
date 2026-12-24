@@ -1,6 +1,7 @@
 package com.studyclub.domain.study;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -26,6 +27,11 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
 
     /** 클럽의 그 달 기수 — 디스코드 출석이 그날이 속한 달의 기수를 고른다. */
     Optional<Study> findByProgramIdAndCohortMonth(Long programId, LocalDate cohortMonth);
+
+    /** 지금이 진행 기간에 든 클럽 기수. 겹치면 늦게 시작한 것. */
+    Optional<Study>
+            findFirstByProgramIdAndCohortMonthNotNullAndStartAtLessThanEqualAndEndAtAfterOrderByStartAtDesc(
+                    Long programId, Instant startedBy, Instant endsAfter);
 
     /** 같은 프로그램에 다른 기수가 남아 있는가 — 기수를 지울 때 프로그램의 디스코드 연결을 지울지 정한다. */
     boolean existsByProgramIdAndIdNot(Long programId, Long id);

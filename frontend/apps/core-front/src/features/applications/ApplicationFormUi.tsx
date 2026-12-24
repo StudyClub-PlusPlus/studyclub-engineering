@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 
-import type { ApplicationQuestion } from '@studyclub/types';
-import { Checkbox, Input, Select, Textarea } from '@studyclub/ui';
+import type { ApplicationQuestion, Locale } from '@studyclub/types';
+import { Checkbox, Input, Select, Textarea, TimePicker } from '@studyclub/ui';
 
 import { OTHER_ANSWER_MAX, TEXT_ANSWER_MAX, TEXTAREA_ANSWER_MAX } from '@/features/applications/schema';
 
@@ -175,6 +175,7 @@ export function QuestionFillView({
   otherChecked,
   otherValue,
   invalid,
+  locale,
   onChange,
   onToggle,
   onOtherToggle,
@@ -186,6 +187,7 @@ export function QuestionFillView({
   otherChecked?: boolean;
   otherValue?: string;
   invalid?: boolean;
+  locale?: Locale;
   onChange?: (value: string) => void;
   onToggle?: (option: string) => void;
   onOtherToggle?: (checked: boolean) => void;
@@ -207,6 +209,22 @@ export function QuestionFillView({
           value={value}
           onChange={(ev) => onChange?.(ev.target.value)}
           placeholder={q.placeholder ?? '내 답변'}
+        />
+      </div>
+    );
+  }
+
+  if (q.type === 'time') {
+    return (
+      <div className='flex flex-col gap-1.5'>
+        <QuestionLabel label={label} required={q.required} description={q.description} />
+        <TimePicker
+          required={q.required}
+          aria-label={label}
+          aria-invalid={invalid ? 'true' : undefined}
+          locale={locale}
+          value={value ?? ''}
+          onChange={(next) => onChange?.(next)}
         />
       </div>
     );

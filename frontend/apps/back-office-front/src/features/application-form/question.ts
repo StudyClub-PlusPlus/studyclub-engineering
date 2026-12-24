@@ -1,6 +1,6 @@
 import type { ApplicationQuestionType } from '@studyclub/types';
 
-export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select'];
+export const QUESTION_TYPES: ApplicationQuestionType[] = ['text', 'textarea', 'radio', 'checkbox', 'select', 'time'];
 
 export const TYPE_LABEL: Record<ApplicationQuestionType, string> = {
   text: '단답형',
@@ -8,6 +8,7 @@ export const TYPE_LABEL: Record<ApplicationQuestionType, string> = {
   radio: '객관식',
   checkbox: '체크박스',
   select: '드롭다운',
+  time: '시각',
 };
 
 export function needsOptions(type: ApplicationQuestionType) {

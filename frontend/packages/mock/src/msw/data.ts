@@ -230,7 +230,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
 export type ApiApplicationFormQuestion = {
   id: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT';
+  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT' | 'TIME';
   required: boolean;
   placeholder?: string;
   description?: string;
@@ -245,6 +245,8 @@ export type ApiStudyApplicationForm = {
   title: string;
   description: string | null;
   schedule: string | null;
+  /** 신청할 때 일정 참여 확인을 받는가. 클럽은 false. */
+  scheduleConfirmRequired?: boolean;
   recruitDeadline: string | null;
   category: string;
   summary: string;
@@ -252,6 +254,8 @@ export type ApiStudyApplicationForm = {
   questions: ApiApplicationFormQuestion[];
   /** 지금 질문의 지문. 신청 제출에 그대로 보낸다 (옛 서버 응답에는 없다). */
   questionVersion?: string;
+  /** 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다. */
+  askAvailableDays?: boolean;
 };
 
 const ROSTER_LABEL = '목표 시간';
@@ -278,6 +282,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     title: s.applicationFormTitle ?? s.title.ko,
     description: s.applicationFormDescription ?? s.summary.ko ?? null,
     schedule: s.schedule?.ko ?? null,
+    scheduleConfirmRequired: s.kind !== 'club' && Boolean(s.schedule?.ko),
     recruitDeadline: isoDeadline(s.recruitment?.deadline),
     category: categoryEnum(s.category ?? ''),
     summary: s.summary.ko,
@@ -291,6 +296,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     ),
     // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
     questionVersion: `mock-${s.study_id}`,
+    askAvailableDays: s.kind !== 'club',
   };
 }
 

@@ -1045,3 +1045,23 @@ describe('반별 스터디 시간이 없는 기존 반 — 「반 추가」로 �
     expect(select).toHaveDisplayValue('토론토반');
   });
 });
+
+describe('신청 폼에서 요일 문항을 끈 스터디', () => {
+  it('요일을 가진 크루가 없으면 편성안을 만들지 않고 이유를 보인다', async () => {
+    const { dialog, writes } = await open({
+      ...roster,
+      participants: roster.participants.map((p) => ({ ...p, availableDays: [] })),
+    });
+    expect(within(dialog).getByText('참여 가능 요일을 고른 크루가 없어 편성안을 만들 수 없습니다.')).toBeInTheDocument();
+    expect(writes).toEqual([]);
+  });
+
+  it('끄기 전에 요일을 낸 크루는 나누고, 끈 뒤 신청한 크루는 「참여 가능 요일 없음」으로 남긴다', async () => {
+    const { dialog } = await open({
+      ...roster,
+      participants: roster.participants.map((p) => (p.participantId === 110 ? { ...p, availableDays: [] } : p)),
+    });
+    expect(within(dialog).getByLabelText('기본반 요일')).toBeInTheDocument();
+    expect(within(dialog).getByText(/참여 가능 요일 없음/)).toBeInTheDocument();
+  });
+});

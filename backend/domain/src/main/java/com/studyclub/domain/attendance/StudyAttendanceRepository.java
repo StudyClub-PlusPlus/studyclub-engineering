@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface StudyAttendanceRepository extends JpaRepository<StudyAttendance, Long> {
 
+    boolean existsByStudyMeetingId(Long studyMeetingId);
+
     /** 미팅 목록에 속하는 모든 출석 레코드. uk_study_attendance_meeting_account 인덱스 활용. */
     List<StudyAttendance> findByStudyMeetingIdIn(Collection<Long> studyMeetingIds);
 
