@@ -86,6 +86,7 @@ flowchart LR
   - 한국 지역만 있으면 `한국 단독 진행`, 미국 지역만 있으면 `미국 단독 진행`
   - 미정은 `미정`. 그 밖의 나라가 저장된 옛 데이터는 지역 이름을 그대로 보인다
   - 목록 카드·신청 폼도 같은 문구. 목록 카드는 미정이면 적지 않는다
+  - 신청 창의 줄 라벨은 `모집 시간대`다 (2026-12-25 결정, [신청 PRD](../crew-submit-application/PRD.md))
 - 반 기준 시간대와 별개.
 - 마감은 회원 시간대의 날짜·시각·해당 날짜 약칭으로 표시. 실제 신청 가능 여부는 동일한 UTC 순간으로 판정.
 
@@ -112,11 +113,14 @@ flowchart LR
 
 ### 8-1. 킥오프 · 정원
 
-- **내용**: `킥오프 {일시}`, `정원 {N}명`. 시작 예정일 다음, 모집 마감 앞 정보 칸에 둔다
+- **내용**
+  - `킥오프 {일시}`. 시작 예정일 다음 정보 칸에 둔다
+  - `정원` `{현재 인원}명 / {정원}명`. `신청하기` 위에 둔다
+  - `모집 마감` `{yyyy-MM-dd hh:mm} KST까지`. `신청하기` 위에 늘 둔다
 - **조건**
   - 킥오프: 응답에 `kickoffAtFormatted` 가 있을 때. STUDY 종류의 킥오프 반 첫 회차 시각이고 클럽은 늘 없다 ([study/spec.md](../../../specs/study/spec.md))
-  - 정원: 최신 모집 회차에 정원(`capacity`)이 있을 때
-- **데이터**: `kickoffAtFormatted`, `capacity`
+  - 정원: 최신 모집 회차에 정원(`capacity`)이 있을 때만. 제한이 없으면 줄을 두지 않는다
+- **데이터**: `kickoffAtFormatted`, `capacity`, `recruitDeadline`
 
 ### 8-2. 담당 캡틴
 
@@ -124,7 +128,6 @@ flowchart LR
 - **정책**: 닉네임만 보인다. 사진·실명·직군·지역·디스코드는 보이지 않는다 ([POL-0007](../../_registry/policies/POL-0007-account-data.md))
 - **데이터**: `captainNickname`
 - **조건**: 담당 캡틴이 있을 때. 없으면(탈퇴 등) 자리를 비운다
-- 프로토는 신청 카드 맨 위에 `담당 캡틴` 라벨로 둔다
 
 ### 8-3. 조회 수
 
@@ -140,7 +143,6 @@ flowchart LR
   - 쿠키가 만료되거나 기록이 지워진 사람이 다시 보면 한 번 더 셀 수 있다
   - 공고 상세에만 보인다. 목록·콘솔에는 없다 ([POL-0007](../../_registry/policies/POL-0007-account-data.md))
 - **근거** (타 서비스 조사, 2026-12-23): [CNIL 방문 측정 지침](https://www.cnil.fr/en/sheet-ndeg16-use-analytics-your-websites-and-applications) 쿠키 13개월 이하·기록 25개월 이하, [GA4 데이터 보관](https://support.google.com/analytics/answer/7667196) 사용자 단위 2개월 또는 14개월
-- 프로토는 신청 카드 오른쪽 위에 둔다
 - **데이터**: `viewCount`. 상세를 열면 `POST /api/studies/{studyId}/views` 로 기록하고 받은 값으로 바꾼다
 - **조건**: 기록에 실패해도 상세는 그대로 보이고, 상세 응답의 값을 보여 준다
 
@@ -179,7 +181,8 @@ flowchart LR
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | core-front `/studies/[id]` (`StudyDetailView`) | 있음 — `GET /api/studies/{id}` 연결, 담당 캡틴 닉네임 · 조회 수 · 주소 링크 | 없음 |
-| FE | core-front 상세·목록·신청 폼 시간대 | 라벨 「모집 시간대」. 값은 서버 문구를 보인다 | 라벨 `진행 시간대` |
+| FE | core-front 상세·목록·신청 폼 시간대 | 상세·신청 창 라벨 `진행 시간대`, 목록 필터 「시간대 전체」. 값은 서버 문구를 보인다 | 신청 창 라벨 `모집 시간대` |
+| FE | core-front 상세의 `신청하기` 위 | 정원·모집 마감이 정보 칸에 있다 | 정원(제한이 있을 때만)·모집 마감을 버튼 위에 둔다 (§8-1) |
 | BE | `GET /api/studies/{studyId}` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/views` | 구현완료 | 없음 |
 | 운영 | 개인정보 처리방침 (core-front `features/legal/content.ts`) | 문안 반영(개정 2.0) · 시행일 미정 · 법률 검토 전 | 배포 전에 시행일·공지 방법·법률 검토 항목·운영 DB 위치를 확정한다 ([검토 기록](../../../docs/legal/legal-placeholders.md), [share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md)). j00hyun 님께 알린다 |

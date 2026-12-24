@@ -220,6 +220,7 @@ erDiagram
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | core-front `/studies` (`StudyBrowser`) | 있음 — `GET /api/studies` 연결, 킥오프·날짜 줄·바로 검색 반영 | `features/studies/queries.ts` · `FeaturedStudies.tsx` · `lib/api.ts` 의 낡은 `TODO(api)` 지우기 |
+| FE | core-front 목록 카드 배치·시간대 필터 | 카테고리가 제목 위, 필터 첫 값 「시간대 전체」 | 스터디 제목만 썸네일 아래에 두고 카테고리는 썸네일과 높이가 겹치게. 첫 값 「모집 시간대 전체」 (2026-12-25 결정) |
 | FE | core-front 목록 카드의 시간대 문구 | `동시` · 지역 이름 | `한국 미국 동시 진행` · `한국 단독 진행` · `미국 단독 진행` ([상세 PRD §6](../crew-view-study-detail/PRD.md)) |
 | BE | `GET /api/studies` | 구현완료 (`kickoffAt` · `kickoffAtFormatted` 포함) | 사이트 목록의 정원 인원을 신청 API 와 같은 기준으로 ([POL-0004](../../_registry/policies/POL-0004-application.md) 「백엔드와 어긋난 것」) |
 

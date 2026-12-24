@@ -37,7 +37,7 @@
 - **`DISCORD_NICKNAME`(VARCHAR 100)** 을 두 경로가 덮어쓴다.
   - 디스코드 연동(`AccountDiscordLinkService`): 디스코드 서버에서 보이는 이름으로 덮어쓴다.
   - 스터디 신청 제출(`StudyApplicationService`): 신청서 별명 칸에 적은 값으로 덮어쓴다.
-- **동의 종류**: `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 버전은 모두 `1.0` 이다.
+- **동의 종류**: `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 코드의 버전은 모두 `1.0` 이다. `PRIVACY_POLICY` 는 `2.0` 으로 올린다 (2026-12-25 결정, 코드 반영 전).
 - **온보딩 가드**: `@RequireOnboarding` 가드(`OnboardingGuardInterceptor`)는 `ONBOARDING_COMPLETED_AT` 만 본다.
   - 스터디 신청 제출 · 일정(회차) 쓰기 · 반 공지 · 반 규칙 API 에는 가드가 없다. 인증만 본다.
 - **행사 신청 판정**: `ApplyBlockedReason` 이 `ONBOARDING_REQUIRED` 를 상세 화면 판정과 신청 거절에 같이 쓴다.
