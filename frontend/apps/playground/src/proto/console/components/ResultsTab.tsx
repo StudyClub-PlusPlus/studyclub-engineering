@@ -69,7 +69,7 @@ function notAskedLabel(column: ResultColumn, index: number, respondents: Crew[],
 }
 
 /* ── 참여 가능한 요일 (기본 문항) — 프로토 더미 ─────────────────────────────
- * 신청 폼은 모든 신청서에 「참여 가능한 요일」을 받는다(`FORM_ANSWER.availableDays`). 그런데 콘솔 어디에도
+ * 스터디 신청 폼은 「참여 가능한 요일」을 받는다(`FORM_ANSWER.availableDays`). 그런데 콘솔 어디에도
  * 그 답을 보여 주는 자리가 없어서, 캡틴이 시간을 정할 근거를 볼 수 없다.
  * mock 크루에는 이 값이 없어 신청자 탭과 같은 더미(`dummyDays`)를 쓴다.
  * TODO(api): 신청 목록 응답의 availableDays
@@ -149,7 +149,18 @@ function AvailableDaysSummary({ crew, onGoCrew }: { crew: Crew[]; onGoCrew: () =
   );
 }
 
-export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew[]; onGoCrew: () => void }) {
+export function ResultsTab({
+  study,
+  crew,
+  club,
+  onGoCrew,
+}: {
+  study: Study;
+  crew: Crew[];
+  /** 클럽 기수는 참여 가능한 요일을 받지 않는다 (POL-0012) */
+  club: boolean;
+  onGoCrew: () => void;
+}) {
   const [view, setView] = useState<ViewMode>('summary');
   const questions = study.applicationForm ?? [];
   const respondents = crew.filter((c) => c.answers);
@@ -158,7 +169,7 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
   if (columns.length === 0) {
     return (
       <div className='flex flex-col gap-4'>
-        {crew.length > 0 && <AvailableDaysSummary crew={crew} onGoCrew={onGoCrew} />}
+        {!club && crew.length > 0 && <AvailableDaysSummary crew={crew} onGoCrew={onGoCrew} />}
         <p
           data-anno='results:2'
           className='rounded-card border border-dashed border-border px-4 py-6 text-center type-body-sm text-fg-muted'
@@ -186,7 +197,7 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
         </p>
       ) : view === 'summary' ? (
         <div data-anno='results:3' className='flex flex-col gap-4'>
-          <AvailableDaysSummary crew={respondents} onGoCrew={onGoCrew} />
+          {!club && <AvailableDaysSummary crew={respondents} onGoCrew={onGoCrew} />}
           {columns.map((q, qi) => (
             <QuestionSummary key={q.id} q={q} index={qi} respondents={respondents} form={questions} />
           ))}
@@ -199,7 +210,7 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
                 <th className='whitespace-nowrap'>디스코드 별명</th>
                 <th>이메일</th>
                 <th className='whitespace-nowrap'>시간대</th>
-                <th className='whitespace-nowrap'>참여 가능한 요일</th>
+                {!club && <th className='whitespace-nowrap'>참여 가능한 요일</th>}
                 {columns.map((q) => (
                   <th key={q.id} className='min-w-[10rem]'>
                     {q.label || '(제목 없음)'}
@@ -216,7 +227,7 @@ export function ResultsTab({ study, crew, onGoCrew }: { study: Study; crew: Crew
                   <td className='whitespace-nowrap text-fg-secondary'>
                     {crewZoneLabel(crewTimeZone(c) ?? UNKNOWN_ZONE)}
                   </td>
-                  <td className='whitespace-nowrap text-fg-secondary'>{daysText(dummyDays(c))}</td>
+                  {!club && <td className='whitespace-nowrap text-fg-secondary'>{daysText(dummyDays(c))}</td>}
                   {columns.map((q) => {
                     const notAsked = notAskedLabel(q, ci, respondents, questions);
                     return (

@@ -33,7 +33,7 @@ export type Recruitment = {
   note?: L10n;
 };
 
-export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select';
+export type ApplicationQuestionType = 'text' | 'textarea' | 'radio' | 'checkbox' | 'select' | 'time';
 
 export type ApplicationQuestion = {
   id: string;
@@ -112,6 +112,8 @@ export type Study = {
   applicationForm?: ApplicationQuestion[];
   applicationFormTitle?: string;
   applicationFormDescription?: string;
+  /** 신청 폼의 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다. */
+  applicationFormAskDays?: boolean;
   /** 백오피스 목록 API 가 준 스터디 라이프사이클 상태. */
   lifecycleStatus?: StudyLifecycleStatus;
   /** 백오피스 목록 API 가 준 현재 지원 인원. */
