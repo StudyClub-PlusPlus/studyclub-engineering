@@ -278,6 +278,7 @@ CHECKBOX의 미선택은 키 생략 또는 빈 배열로 표현한다. 배열 �
 | title | String | N | 설문 제목. 폼 title 없으면 기수 제목 | APPLICATION_FORM.title ?? STUDY.TITLE |
 | description | String | Y | 설문 설명 마크다운. 폼 description 없으면 한 줄 소개 | APPLICATION_FORM.description ?? STUDY.ONE_LINE_SUMMARY |
 | schedule | String | Y | 진행 일정. null 이면 신청 화면은 `일정 미정` 이고 참여 확인을 받지 않는다 | STUDY.SCHEDULE |
+| scheduleConfirmRequired | Boolean | N | 일정 참여 확인을 받는가. 클럽은 진행 일정이 있어도 false (POL-0012) | 계산: `Study.requiresScheduleAgreement` |
 | recruitDeadline | String | Y | 열려 있는 모집 회차 마감. 열려 있는 회차가 없으면 null | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT |
 | category | String | N | 주제 | STUDY.CATEGORY |
 | summary | String | N | 한 줄 소개 (등록 폼 항목 표시용) | STUDY.ONE_LINE_SUMMARY |

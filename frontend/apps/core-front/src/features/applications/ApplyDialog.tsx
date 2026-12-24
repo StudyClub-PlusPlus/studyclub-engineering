@@ -115,7 +115,8 @@ export function ApplyDialog({
   const saving = submitMutation.isPending;
   const submitting = useRef(false);
 
-  const fixedSchedule = form?.schedule ?? null;
+  // 묻는지는 서버가 정한다 (클럽은 묻지 않는다)
+  const fixedSchedule = form && (form.scheduleConfirmRequired ?? Boolean(form.schedule)) ? form.schedule : null;
   const extraQuestions = useMemo(
     () =>
       (form?.questions ?? []).map((q) => ({
@@ -169,7 +170,7 @@ export function ApplyDialog({
       dialogOpenTracked.current = true;
       track({
         name: 'Study Apply Dialog Opened',
-        props: { study_id: String(study.study_id), has_fixed_schedule: !!form.schedule, my_region: myRegion },
+        props: { study_id: String(study.study_id), has_fixed_schedule: form.scheduleConfirmRequired ?? !!form.schedule, my_region: myRegion },
       });
     }
     if (!open) dialogOpenTracked.current = false;

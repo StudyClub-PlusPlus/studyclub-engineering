@@ -15,6 +15,7 @@ public final class StudyApplicationFormResponses {
                     String title,
             @Schema(description = "설문 설명 마크다운. 저장된 값이 없으면 스터디 한 줄 소개입니다.") String description,
             @Schema(description = "진행 일정. null이면 화면에서 일정 미정으로 표시합니다.") String schedule,
+            @Schema(description = "일정 참여 확인을 받는가. 클럽은 false입니다.") boolean scheduleConfirmRequired,
             @Schema(description = "열려 있는 모집 회차의 마감 시각. 없으면 null입니다.") Instant recruitDeadline,
             @Schema(description = "스터디 카테고리", example = "AI_ML") String category,
             @Schema(description = "스터디 한 줄 소개") String summary,

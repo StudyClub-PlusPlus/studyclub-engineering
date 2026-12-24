@@ -86,7 +86,7 @@ const FORMAT_LABEL: Record<Study['format'], { ko: string; en: string }> = {
 const MEET_LABEL: Record<MeetRegion, { ko: string; en: string }> = {
   kr: { ko: '한국', en: 'Korea' },
   us: { ko: '미국', en: 'US' },
-  both: { ko: '동시', en: 'Both' },
+  both: { ko: '한국 미국 동시', en: 'Both' },
 };
 
 /** 스터디가 모이는 권역. mock 에 필드가 없어 프로토에서 고정한다. */

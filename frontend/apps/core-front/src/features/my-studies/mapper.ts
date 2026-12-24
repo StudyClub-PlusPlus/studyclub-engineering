@@ -40,6 +40,8 @@ export function toJoinedStudy(api: ApiMyStudy): JoinedStudy {
     kind: api.studyKind === 'CLUB' ? 'club' : 'study',
     category: CATEGORY_DISPLAY[api.category] ?? api.category,
     startAt: api.startAt ?? undefined,
+    endAt: api.endAt ?? undefined,
+    cohortMonth: api.cohortMonth ?? undefined,
     discord_url: api.discordChannelUrl ?? undefined,
     driveUrl: api.driveUrl ?? undefined,
     relation: api.relation,

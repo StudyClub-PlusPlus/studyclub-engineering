@@ -275,6 +275,7 @@ public class StudyApplicationFormService {
                 form.title() != null ? form.title() : study.getTitle(),
                 form.description() != null ? form.description() : study.getOneLineSummary(),
                 study.getSchedule(),
+                study.requiresScheduleAgreement(studyRepository.isClub(study.getId())),
                 recruitDeadlineOf(study.getId()),
                 study.getCategory().name(),
                 study.getOneLineSummary(),

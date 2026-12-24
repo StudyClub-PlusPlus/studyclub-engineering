@@ -267,17 +267,17 @@ public class StudyApplicationService {
             Study study,
             SubmitStudyApplicationRequest request,
             List<ApplicationFormQuestion> questions) {
-        boolean hasSchedule = study.getSchedule() != null && !study.getSchedule().isBlank();
+        boolean club = studyRepository.isClub(study.getId());
         return StudyApplicationAnswer.create(
                 request.discordNickname(),
                 // 클럽(POL-0012)이거나 캡틴이 문항을 끈 폼이면 실려 온 값(예전 화면)은 검사 없이 버린다
-                !studyRepository.isClub(study.getId())
-                                && formQuestionReader.asksAvailableDays(study)
+                !club && formQuestionReader.asksAvailableDays(study)
                         ? request.availableDays()
                         : null,
-                request.scheduleAgreed(),
+                // 클럽은 받지 않는다 — 문항을 보여 주던 예전 화면이 보낸 값은 버린다
+                club ? null : request.scheduleAgreed(),
                 request.answers(),
-                hasSchedule,
+                study.requiresScheduleAgreement(club),
                 questions);
     }
 

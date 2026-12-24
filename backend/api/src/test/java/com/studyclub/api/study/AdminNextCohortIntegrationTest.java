@@ -12,7 +12,9 @@ import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipant;
 import com.studyclub.domain.participant.StudyParticipantJoined;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.ClubPeriod;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -120,8 +122,8 @@ class AdminNextCohortIntegrationTest {
         assertThat(study.get("DRIVE_URL")).isEqualTo("https://drive.example.test/club");
         assertThat(((Number) study.get("OWNER_CAPTAIN_ID")).longValue()).isEqualTo(ADMIN_ID);
         assertThat(cohortMonthOf(nextId)).isEqualTo(next.atDay(1));
-        assertThat(instant(study.get("START_AT"))).isEqualTo(firstMoment(next));
-        assertThat(instant(study.get("END_AT"))).isEqualTo(firstMoment(next.plusMonths(1)));
+        assertThat(instant(study.get("START_AT"))).isEqualTo(firstMoment(next)); // 이전 기수 종료 다음 날
+        assertThat(instant(study.get("END_AT"))).isEqualTo(ClubPeriod.of(next).endAt());
 
         Map<String, Object> recruitment =
                 jdbcTemplate.queryForMap(
@@ -144,7 +146,8 @@ class AdminNextCohortIntegrationTest {
                                 "SELECT COUNT(*) FROM STUDY_MEETING WHERE STUDY_GROUP_ID = ?",
                                 Long.class,
                                 groupId))
-                .isEqualTo((long) next.lengthOfMonth());
+                .isEqualTo(
+                        Duration.between(firstMoment(next), ClubPeriod.of(next).endAt()).toDays());
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT COUNT(*) FROM STUDY_ATTENDANCE a JOIN STUDY_MEETING m"
@@ -315,17 +318,37 @@ class AdminNextCohortIntegrationTest {
     }
 
     @Test
+    @DisplayName("백오피스 목록 - 기수의 달이 빈 옛 클럽은 시작일의 달을 준다")
+    void list_oldClubCohortMonthFallsBackToStart() {
+        YearMonth month = futureMonth();
+        Long studyId = clubStartingAt("달 없는 옛 기수", month.atDay(10));
+        jdbcTemplate.update("UPDATE STUDY SET COHORT_MONTH = NULL WHERE ID = ?", studyId);
+
+        var response = get("/api/admin/studies?studyId=" + studyId);
+
+        List<?> items = (List<?>) response.getBody().get("items");
+        assertThat(((Map<?, ?>) items.get(0)).get("cohortMonth")).isEqualTo(month.toString());
+    }
+
+    @Test
     @DisplayName("클럽 시작일 수정 - 시작 전 기수를 다른 달로 옮기면 COHORT_MONTH 도 그 달로 바뀐다")
     void moveStart_updatesCohortMonth() {
         YearMonth from = futureMonth();
         YearMonth to = from.plusMonths(1);
         Long studyId = clubStartingAt("옮길 달", from.atDay(10));
 
-        var response = patchStudy(studyId, Map.of("startAt", to.atDay(5).toString()));
+        var response =
+                patchStudy(
+                        studyId,
+                        Map.of(
+                                "startAt",
+                                to.atDay(5).toString(),
+                                "endAt",
+                                to.atEndOfMonth().toString()));
 
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(cohortMonthOf(studyId)).isEqualTo(to.atDay(1));
-        assertThat(meetingCountOf(studyId)).isEqualTo((long) to.lengthOfMonth());
+        assertThat(meetingCountOf(studyId)).isEqualTo((long) to.lengthOfMonth() - 4); // 5일~말일
     }
 
     @Test
@@ -342,19 +365,67 @@ class AdminNextCohortIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(cohortMonthOf(second)).isEqualTo(own.atDay(1));
-        assertThat(meetingCountOf(second)).isEqualTo((long) own.lengthOfMonth());
+        assertThat(meetingCountOf(second)).isEqualTo((long) own.lengthOfMonth() - 9); // 10일~말일
+    }
+
+    @Test
+    @DisplayName("성공 - 종료일을 당겨 다음 시작일이 같은 달이면 다음 달 기수로 만든다")
+    void create_afterShortenedCohort() {
+        Long studyId = ongoingClubCohort("당긴 종료일");
+        YearMonth month = futureMonth();
+        moveCohort(studyId, month, month.atDay(1), month.atDay(21));
+
+        var response = post(studyId, Map.of());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long nextId = ((Number) response.getBody().get("studyId")).longValue();
+        assertThat(cohortMonthOf(nextId)).isEqualTo(month.plusMonths(1).atDay(1));
+        assertThat(get("/api/admin/studies/" + nextId).getBody())
+                .containsEntry("cohortMonth", month.plusMonths(1).toString());
+    }
+
+    @Test
+    @DisplayName("클럽 시작일 수정 - 시작한 기수도 시작일을 기수 달 안으로 옮기는 것은 달이 그대로다")
+    void moveStart_intoOwnCohortMonth() {
+        Long studyId = ongoingClubCohort("당겨 시작한 기수");
+        YearMonth month = YearMonth.now(KST);
+        moveCohort(studyId, month, month.minusMonths(1).atDay(25), month.plusMonths(1).atDay(1));
+
+        var response = patchStudy(studyId, Map.of("startAt", month.atDay(1).toString()));
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(cohortMonthOf(studyId)).isEqualTo(month.atDay(1));
+    }
+
+    private void moveCohort(Long studyId, YearMonth month, LocalDate start, LocalDate end) {
+        jdbcTemplate.update(
+                "UPDATE STUDY SET START_AT = ?, END_AT = ?, COHORT_MONTH = ? WHERE ID = ?",
+                Timestamp.from(start.atStartOfDay(KST).toInstant()),
+                Timestamp.from(end.atStartOfDay(KST).toInstant()),
+                java.sql.Date.valueOf(month.atDay(1)),
+                studyId);
     }
 
     private Long ongoingClubCohort(String title) {
         Long studyId =
                 createClub(
                         Map.of(
-                                "title", title,
-                                "oneLineSummary", "소개",
-                                "category", "DATA",
-                                "studyKind", "CLUB",
-                                "startAt", YearMonth.now(KST).atDay(1).toString(),
-                                "driveUrl", "https://drive.example.test/club"));
+                                "title",
+                                title,
+                                "oneLineSummary",
+                                "소개",
+                                "category",
+                                "DATA",
+                                "programTitle",
+                                title,
+                                "studyKind",
+                                "CLUB",
+                                "startAt",
+                                YearMonth.now(KST).atDay(1).toString(),
+                                "endAt",
+                                LocalDate.now(KST).plusMonths(1).toString(),
+                                "driveUrl",
+                                "https://drive.example.test/club"));
         jdbcTemplate.update(
                 "UPDATE STUDY SET APPLICATION_FORM = CAST(? AS JSON) WHERE ID = ?", FORM, studyId);
         var publish =
@@ -381,11 +452,20 @@ class AdminNextCohortIntegrationTest {
     private Long clubStartingAt(String title, LocalDate startDate) {
         return createClub(
                 Map.of(
-                        "title", title,
-                        "oneLineSummary", "소개",
-                        "category", "DATA",
-                        "studyKind", "CLUB",
-                        "startAt", startDate.toString()));
+                        "title",
+                        title,
+                        "oneLineSummary",
+                        "소개",
+                        "category",
+                        "DATA",
+                        "programTitle",
+                        title,
+                        "studyKind",
+                        "CLUB",
+                        "startAt",
+                        startDate.toString(),
+                        "endAt",
+                        YearMonth.from(startDate).atEndOfMonth().toString()));
     }
 
     @SuppressWarnings("rawtypes")
