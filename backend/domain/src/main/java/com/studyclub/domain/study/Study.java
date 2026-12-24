@@ -118,6 +118,11 @@ public class Study extends BaseEntity {
     private static final DateTimeFormatter END_LABEL =
             DateTimeFormatter.ofPattern("M/d(E) HH:mm z", Locale.KOREAN);
 
+    /** 디스코드 카테고리 · 역할을 새로 만들 수 있는가 — 연결이 없고 채널 주소도 비어 있을 때만. */
+    public boolean canLinkDiscord(boolean linked) {
+        return !linked && (discordChannelUrl == null || discordChannelUrl.isBlank());
+    }
+
     public void update(
             String title,
             String oneLineSummary,
@@ -311,10 +316,19 @@ public class Study extends BaseEntity {
             return RecruitStatus.RECRUIT_CLOSED;
         }
         boolean deadlinePassed = recruitDeadlineAt != null && !asOf.isBefore(recruitDeadlineAt);
-        boolean capacityReached = recruitmentCapacity != null && crewCount >= recruitmentCapacity;
+        boolean capacityReached = isCapacityReached(crewCount, recruitmentCapacity);
         return (deadlinePassed || capacityReached)
                 ? RecruitStatus.RECRUIT_CLOSED
                 : RecruitStatus.RECRUITING;
+    }
+
+    /** 공개하자마자 정원 때문에 모집 마감이 되는가 — 다음 달 기수는 이어받은 인원이 정원에 든다. 공개를 막지는 않는다. */
+    public boolean closesOnPublish(long crewCount, Integer recruitmentCapacity) {
+        return status == StudyStatus.DRAFT && isCapacityReached(crewCount, recruitmentCapacity);
+    }
+
+    private static boolean isCapacityReached(long crewCount, Integer recruitmentCapacity) {
+        return recruitmentCapacity != null && crewCount >= recruitmentCapacity;
     }
 
     /**

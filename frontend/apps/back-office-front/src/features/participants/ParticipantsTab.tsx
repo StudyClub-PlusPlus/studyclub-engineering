@@ -146,7 +146,7 @@ function ParticipantAssignment({
         onClose={cancelNavigation}
         onConfirm={confirmNavigation}
       />
-      <OwnerCaptainSection studyId={studyId} owner={data.ownerCaptain} />
+      <OwnerCaptainSection studyId={studyId} owner={data.ownerCaptain} candidates={data.captainCandidates} />
       {!club && <GroupsSection studyId={studyId} data={data} disabled={busy || dirty} dirty={dirty} />}
       {!club && data.participants.length > 0 && (
         <AvailabilitySection people={people} pick={timePick} onPick={setTimePick} rosterId='crew-roster' />

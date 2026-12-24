@@ -331,6 +331,7 @@ class StudyDiscordLinkServiceTest {
         Study study = mock(Study.class);
         lenient().when(study.getTitle()).thenReturn(title);
         lenient().when(study.getProgramId()).thenReturn(PROGRAM_ID);
+        lenient().when(study.canLinkDiscord(false)).thenReturn(true);
         when(studyRepository.findById(STUDY_ID)).thenReturn(Optional.of(study));
     }
 

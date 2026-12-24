@@ -60,12 +60,13 @@ export function useClubCohorts(programId: number, programTitle: string, enabled 
  * 상세·수정·삭제는 백오피스 경로(`/api/admin/studies/{id}`)를 쓴다 — 캡틴만 통과하고, 상세는 DRAFT 도 보인다.
  * 사용자 사이트(`/api/studies/{id}`)는 네비게이터용 상세·수정을 따로 받는다. 서버 로직은 같다.
  */
-export function useStudyDetail(studyId: number) {
+export function useStudyDetail(studyId: number, options: { enabled?: boolean; staleTime?: number } = {}) {
   const zone = useDisplayTimeZone();
   return useQuery({
     queryKey: [...studyKeys.detail(studyId), zone],
     queryFn: () => studyDetail(studyId),
     retry: false,
+    ...options,
   });
 }
 
@@ -148,7 +149,7 @@ export function useLinkStudyDiscord(studyId: number) {
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueriesData<ApiStudyDetail>(
         { queryKey, exact: false, predicate: (q) => q.queryKey.length === 4 && q.queryKey[3] !== 'attendance-summary' },
-        (detail) => (detail ? { ...detail, discordLinked: true } : detail),
+        (detail) => (detail ? { ...detail, discordLinked: true, canLinkDiscord: false } : detail),
       );
       return queryClient.invalidateQueries({ queryKey });
     },

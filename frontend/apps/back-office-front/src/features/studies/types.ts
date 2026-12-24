@@ -55,6 +55,12 @@ export type ApiStudyDetail = {
   canCreateNextCohort?: boolean;
   /** STUDY_DISCORD_LINK 행 존재 여부. 채널 URL 입력 여부와 별개다. */
   discordLinked: boolean;
+  /** 디스코드 카테고리 · 역할을 새로 만들 수 있는가 — 연결이 없고 채널 주소도 비었을 때만. */
+  canLinkDiscord: boolean;
+  /** 공개하면 정원 때문에 바로 모집 마감되는가. */
+  closesOnPublish: boolean;
+  creatorNickname: string | null;
+  createdAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   discordChannelUrl: string | null;
   driveUrl: string | null;
   /** STUDY 종류이고 킥오프 반·회차가 있을 때만 채운다. CLUB 이면 null. UTC ISO 8601. */

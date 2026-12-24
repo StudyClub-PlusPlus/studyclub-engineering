@@ -1,4 +1,4 @@
-import { studyTimeFields } from '@studyclub/utils';
+import { formattedInstantSchema, studyTimeFields } from '@studyclub/utils';
 import { z } from 'zod';
 
 export const apiStudyDetailSchema = z.object({
@@ -20,9 +20,7 @@ export const apiStudyDetailSchema = z.object({
   ]),
   recruitStatus: z.union([z.null(), z.literal('RECRUITING'), z.literal('RECRUIT_CLOSED')]),
   /** 사이트 목록과 같은 단계. 작성 중이면 null. 이 값을 모르는 옛 서버를 위해 비어 있어도 받는다 */
-  phase: z
-    .union([z.literal('RECRUITING'), z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('CLOSED')])
-    .nullish(),
+  phase: z.union([z.literal('RECRUITING'), z.literal('UPCOMING'), z.literal('ONGOING'), z.literal('CLOSED')]).nullish(),
   curriculum: z.union([z.null(), z.string()]),
   capacity: z.union([z.null(), z.number()]),
   schedule: z.union([z.null(), z.string()]),
@@ -44,6 +42,10 @@ export const apiStudyDetailSchema = z.object({
   /** 이 값을 모르는 옛 서버를 위해 비어 있어도 받는다 */
   canCreateNextCohort: z.boolean().optional(),
   discordLinked: z.boolean(),
+  canLinkDiscord: z.boolean(),
+  closesOnPublish: z.boolean(),
+  creatorNickname: z.string().nullable(),
+  createdAtFormatted: formattedInstantSchema.nullable(),
   discordChannelUrl: z.union([z.null(), z.string()]),
   driveUrl: z.union([z.null(), z.string()]),
   kickoffAt: z.union([z.null(), z.string()]),

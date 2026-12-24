@@ -37,6 +37,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     /** 계정 권한별 수. 백오피스 회원 목록이 「마지막 캡틴」 잠금 사유를 계산할 때 쓴다 — 잠그지 않는 읽기다. */
     long countBySystemRole(SystemRole systemRole);
 
+    List<Account> findBySystemRole(SystemRole systemRole);
+
     /** 온보딩 완료 회원 수 — 대시보드 커뮤니티 멤버 (specs/dashboard/spec.md 2-4). */
     long countByOnboardingCompletedAtIsNotNull();
 

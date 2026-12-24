@@ -5,6 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.studyclub.api.auth.JwtService;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
+import com.studyclub.domain.participant.ParticipantRole;
+import com.studyclub.domain.participant.ParticipantStatus;
+import com.studyclub.domain.participant.StudyParticipant;
+import com.studyclub.domain.participant.StudyParticipantRepository;
+import com.studyclub.domain.study.StudyGroup;
+import com.studyclub.domain.study.StudyGroupRepository;
 import com.studyclub.domain.study.StudyRepository;
 import com.studyclub.domain.study.StudyStatus;
 import java.sql.Timestamp;
@@ -14,6 +20,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -40,6 +48,8 @@ class AdminStudyPublishIntegrationTest {
     @Autowired AccountRepository accountRepository;
     @Autowired StudyRepository studyRepository;
     @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired StudyGroupRepository studyGroupRepository;
+    @Autowired StudyParticipantRepository studyParticipantRepository;
 
     @BeforeEach
     void setUp() {
@@ -70,6 +80,48 @@ class AdminStudyPublishIntegrationTest {
                         Instant.class,
                         studyId);
         assertThat(startAt).isNotNull();
+    }
+
+    // ── 공개하면 바로 마감되는가 ──────────────────────────────────────────────
+
+    @ParameterizedTest(name = "정원 {0} · 이어받은 2명 → {1}")
+    @CsvSource(
+            nullValues = "null",
+            value = {"2, true", "1, true", "3, false", "null, false"})
+    @DisplayName("성공(상세) - 이어받은 인원이 정원 이상이면 closesOnPublish, 미만 · 제한 없음이면 아니다. 공개는 막지 않는다")
+    void detailWarnsWhenPublishCloses(Integer capacity, boolean expected) {
+        Long studyId = createStudy("정원 경고 " + capacity);
+        setApplicationFormJson(
+                studyId, "{\"questions\":[{\"id\":\"q1\",\"label\":\"intro\",\"type\":\"TEXT\"}]}");
+        jdbcTemplate.update(
+                "UPDATE STUDY_RECRUITMENT SET RECRUITMENT_CAPACITY = ? WHERE STUDY_ID = ?",
+                capacity,
+                studyId);
+        Long groupId = studyGroupRepository.save(StudyGroup.create(studyId, "이어받은 반")).getId();
+        for (long accountId : new long[] {ADMIN_ID + 100_000, ADMIN_ID + 100_001}) {
+            studyParticipantRepository.save(
+                    StudyParticipant.builder()
+                            .accountId(accountId)
+                            .studyGroupId(groupId)
+                            .studyId(studyId)
+                            .status(ParticipantStatus.ACTIVE)
+                            .participantRole(ParticipantRole.MEMBER)
+                            .joinedAt(Instant.now())
+                            .build());
+        }
+
+        var detail =
+                rest.exchange(
+                        "/api/admin/studies/" + studyId,
+                        HttpMethod.GET,
+                        authenticated(ADMIN_ID, null),
+                        Map.class);
+
+        assertThat(detail.getBody()).containsEntry("closesOnPublish", expected);
+        assertThat(
+                        postNoBody("/api/admin/studies/" + studyId + "/publish", ADMIN_ID)
+                                .getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
     }
 
     // ── publish 실패 ──────────────────────────────────────────────────────────

@@ -16,6 +16,10 @@ import type { ApiStudyDetail } from '@/features/studies/types';
 
 const detail: ApiStudyDetail = {
   discordLinked: false,
+  canLinkDiscord: true,
+  closesOnPublish: false,
+  creatorNickname: null,
+  createdAtFormatted: null,
   id: 7,
   programId: 3,
   programTitle: 'AI 논문 스터디',
