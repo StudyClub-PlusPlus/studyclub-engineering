@@ -11,6 +11,7 @@
 | [컴포넌트](component-guide.md) | 공통 UI·기능 컴포넌트·폼 |
 | [레이아웃](layout.md) | core-front 레이아웃과 백오피스 차이 |
 | [UI 카피](ui-copy.md) | 문구 규칙과 구현 확인 |
+| [화면 변경 근거](screen-evidence.md) | 수정 전·후 캡처 조건과 PR 첨부 |
 | [Storybook](storybook-guide.md) | 공통 컴포넌트 확인 |
 | [E2E 실행](e2e-guide.md) | 실행 명령·스크린샷 규약·데이터 조건 |
 | [core-front PRD 대응표](core-e2e-prd-map.md) | 크루·네비게이터 PRD 16개와 카탈로그·스크린샷 |

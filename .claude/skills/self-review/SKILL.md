@@ -50,6 +50,16 @@ git fetch origin beta
 git diff "$(git merge-base origin/beta HEAD)" --name-only && git ls-files --others --exclude-standard
 ```
 
+### 화면 변경 근거 점검 (모든 레벨)
+
+변경으로 보이는 것이 달라지는지 먼저 판단한다. 기준과 방법은 [`screen-evidence.md`](../../../docs/frontend-development-guide/screen-evidence.md).
+
+- 달라지면: PR 본문(PR 전이면 `.workspace/screens/`)에 대상 화면마다 수정 전·후가 같은 조건으로 있는가. 신규 화면은 수정 전이 「없음 (신규 화면)」인가
+- 이미지를 열어 실사용자 개인정보 · 토큰 · stage/prod 화면이 없는지 본다
+- 달라지지 않으면: 「화면 변경 없음: 이유」가 있는가
+
+빠졌으면 PR 을 올리기 전에 채운다 (수정 전을 놓쳤으면 같은 문서의 「수정 전 캡처를 놓쳤을 때」). 채울 수 없으면 🟡 경고로 남기고 사용자에게 알린다. 개인정보 · 토큰이 보이는 이미지는 🔴 치명적이다.
+
 ### 3단계: 병렬 에이전트 리뷰
 
 변경된 파일을 **도메인/모듈 기준으로 그룹핑**하고, 그룹당 Agent 를 띄워 **병렬** 리뷰한다.
@@ -200,6 +210,7 @@ Codex 가 있으면:
 
 ## 요약
 
+- 화면 변경 근거: {전·후 첨부|화면 변경 없음|누락}
 - 치명적: {N}건 (모두 수정됨)
 - 경고: {N}건
 - 참고: {N}건

@@ -141,6 +141,15 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 - **개발 중 스펙이 틀린 것을 발견하면 직접 고치지 않고 기획에 요청한다**
 - **같은 파일을 쓰는 작업은 동시에 하지 않는다**
 
+### 화면 캡처: 수정 전·후
+
+화면이 바뀌는 작업은 담당(기획 · 개발)에 상관없이 따른다. 조건 · 명령은 [`screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md).
+
+- **파일을 고치기 전에** 작업 대상 화면을 캡처한다
+- PR 올리기 전에 같은 화면을 같은 뷰포트 · 데이터 · 역할로 다시 캡처한다
+- PR 본문 「화면 변경 근거」에 수정 전·후를 `gh --attach` 로 첨부한다. 화면이 없으면 「화면 변경 없음: 이유」, 신규 화면은 수정 전 칸에 「없음 (신규 화면)」
+- **PUBLIC 레포** — mock · 시드 데이터와 예시 계정만 찍는다. 실사용자 정보 · 토큰이 보이는 이미지는 올리지 않는다
+
 ## 작업 룰
 
 - **푸시 전에 빌드한다** — 백엔드는 `cd backend && ./gradlew check` (테스트 + 포맷 검사),
@@ -267,6 +276,7 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 | 관심사 분리 | [`docs/frontend-development-guide/separation-of-concerns.md`](docs/frontend-development-guide/separation-of-concerns.md) |
 | API 연동·에러/로딩 처리 | [`docs/frontend-development-guide/api-integration.md`](docs/frontend-development-guide/api-integration.md) |
 | **화면 문구·표기 (줄표 금지 등)** | [`docs/frontend-development-guide/ui-copy.md`](docs/frontend-development-guide/ui-copy.md) |
+| **화면 변경 근거 — 수정 전·후 캡처와 PR 첨부** | [`docs/frontend-development-guide/screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md) |
 | **화면 콘텐츠 폭 (PAGE·READ·FORM·DETAIL)** | [`docs/frontend-development-guide/layout.md`](docs/frontend-development-guide/layout.md) |
 | **테스트 — 재현 먼저 · 화면 규칙은 화면으로 · 명령** | [`docs/frontend-development-guide/testing-guide.md`](docs/frontend-development-guide/testing-guide.md) |
 
