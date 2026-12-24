@@ -76,9 +76,25 @@ public class AttendanceService {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 서버 별명(이름/직군/지역)은 동의 문구상 참여 중이거나 완주한 스터디 화면에만 보인다. 사용자 사이트 명단에서는 참여를 중단한 사람의 값을 비운다(중단 기록 행은
+     * 그대로). 운영진용 명단({@code adminView})은 기존 정책대로 내려준다.
+     */
+    private static String discordNicknameFor(
+            StudyParticipant participant, Map<Long, String> discordNicknames, boolean adminView) {
+        if (!adminView && !DEFAULT_ROSTER_STATUSES.contains(participant.getStatus())) {
+            return null;
+        }
+        return discordNicknames.get(participant.getAccountId());
+    }
+
     @Transactional(readOnly = true)
     public AttendanceResponse getAttendances(
-            Long studyId, Long studyGroupId, Long meetingId, boolean includeWithdrawn) {
+            Long studyId,
+            Long studyGroupId,
+            Long meetingId,
+            boolean includeWithdrawn,
+            boolean adminView) {
         var study =
                 studyRepository
                         .findById(studyId)
@@ -206,7 +222,7 @@ public class AttendanceService {
                     new AttendanceResponse.ParticipantAttendance(
                             p.getId(),
                             nicknames.getOrDefault(p.getAccountId(), DELETED_ACCOUNT_NICKNAME),
-                            discordNicknames.get(p.getAccountId()),
+                            discordNicknameFor(p, discordNicknames, adminView),
                             p.getParticipantRole().name(),
                             captain,
                             p.getStatus().name(),

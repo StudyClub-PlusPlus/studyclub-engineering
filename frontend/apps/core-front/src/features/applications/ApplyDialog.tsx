@@ -20,10 +20,10 @@ import { useStudyApplicationForm, useSubmitApplication } from '@/features/applic
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { StudyIntro } from '@/features/applications/StudyIntro';
-import { getUser, setUser } from '@/features/auth/auth';
+import { getUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { syncDiscordNickname } from '@/features/profile/discord';
-import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
+import { getRegion } from '@/features/profile/local-state';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
@@ -168,7 +168,11 @@ export function ApplyDialog({
       dialogOpenTracked.current = true;
       track({
         name: 'Study Apply Dialog Opened',
-        props: { study_id: String(study.study_id), has_fixed_schedule: form.scheduleConfirmRequired ?? !!form.schedule, my_region: myRegion },
+        props: {
+          study_id: String(study.study_id),
+          has_fixed_schedule: form.scheduleConfirmRequired ?? !!form.schedule,
+          my_region: myRegion,
+        },
       });
     }
     if (!open) dialogOpenTracked.current = false;
@@ -255,15 +259,15 @@ export function ApplyDialog({
       restored ?? {
         agreed: false,
         days: [],
-        discordNickname: getDiscordNickname() ?? '',
+        discordNickname: '',
         answers: {},
         otherSelected: {},
         otherTexts: {},
       },
     );
-    // 세션의 별명은 로그인 때 값이다 — 서버에 저장된 최신 별명으로 바꿔 둔다
+    // 별명에는 이름·직군·도시가 들어 있어 브라우저에 두지 않는다(세션 · 신청서 초안) — 열 때마다 서버에 저장된 값을 받아 채운다
     const user = getUser();
-    if (user && !restored) {
+    if (user) {
       void syncDiscordNickname(user.id).then((nick) => {
         // 그새 지원자가 고쳤으면 덮어쓰지 않는다
         if (nick && !getFieldState('discordNickname').isDirty) setValue('discordNickname', nick);
@@ -384,9 +388,6 @@ export function ApplyDialog({
 
       await submitMutation.mutateAsync(reqBody);
 
-      const user = getUser();
-      if (user) setUser({ ...user, discordNickname: normalizedNick });
-
       addApplication({
         studyId: study.id,
         appliedAt: new Date().toISOString().slice(0, 10),
@@ -411,7 +412,8 @@ export function ApplyDialog({
           // 403 은 셋이다: 온보딩 미완료 · 프로필 미완성 · 디스코드 미연동. 상태 코드가 아니라 errorCode 로 가른다
           const code = (err.body as { errorCode?: string } | undefined)?.errorCode;
           const draftOwner = getUser();
-          if (draftOwner) saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
+          if (draftOwner)
+            saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
           close(true);
           if (code === 'ONBOARDING_REQUIRED' || code === 'PROFILE_REQUIRED') {
             onRequireStep?.(code === 'ONBOARDING_REQUIRED' ? 'onboarding' : 'profile');

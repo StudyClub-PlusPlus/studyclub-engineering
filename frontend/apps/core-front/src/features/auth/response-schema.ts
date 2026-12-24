@@ -8,7 +8,6 @@ export const sessionUserSchema = z.object({
   role: z.string(),
   timeZone: z.union([z.string(), z.null()]).optional(),
   onboardingCompletedAt: z.union([z.string(), z.null()]).optional(),
-  discordNickname: z.union([z.string(), z.null()]).optional(),
   /** 예전에 저장된 세션에는 없다 — 없으면 게이트로 판정하지 않는다 */
   profileCompleted: z.union([z.boolean(), z.null()]).optional(),
 });

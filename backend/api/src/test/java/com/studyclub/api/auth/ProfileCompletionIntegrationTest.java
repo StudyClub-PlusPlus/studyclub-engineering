@@ -227,6 +227,23 @@ class ProfileCompletionIntegrationTest {
     }
 
     @Test
+    @DisplayName("400 - 이름 끝의 줄바꿈 · 직군 앞의 탭은 trim 전 원문에서 거절하고 아무것도 저장하지 않는다")
+    void rejectsControlCharsAtEdgesOfRawValue() {
+        Account account = legacyAccount(false);
+        Map<String, Object> bad = body(true, null);
+        bad.put("realName", "홍길동\n");
+        bad.put("jobTitle", "\t백엔드");
+
+        var res = post(account, bad);
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) res.getBody().get("errorMessage")).contains("realName:", "jobTitle:");
+        Account saved = accountRepository.findById(account.getId()).orElseThrow();
+        assertThat(saved.isProfileCompleted()).isFalse();
+        assertThat(saved.getRealName()).isNull();
+    }
+
+    @Test
     @DisplayName("400 - NBSP · BOM 만 있는 이름은 빈 값으로 거절한다 (화면의 trim() 과 같은 기준)")
     void rejectsNameOfOnlyNonBreakingSpaces() {
         Account account = legacyAccount(false);

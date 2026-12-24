@@ -29,6 +29,7 @@ import {
   parseOnboardingFieldErrors,
   returnPath,
   saveDraft,
+  skipsDiscordStep,
   type OnboardingDraft,
   type OnboardingFieldErrors,
 } from '@/features/onboarding/model';
@@ -161,7 +162,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
     saveDraft(accountId, draft);
   }, [accountId, draft]);
 
-  function update(field: keyof OnboardingDraft, value: OnboardingDraft[keyof OnboardingDraft]) {
+  function update(field: Exclude<keyof OnboardingDraft, 'consentVersion'>, value: OnboardingDraft[Exclude<keyof OnboardingDraft, 'consentVersion'>]) {
     setValue(field, value, { shouldDirty: true });
     if (field === 'realName') {
       setFieldErrors((previous) => ({ ...previous, realName: undefined }));
@@ -343,7 +344,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
         timeZone: draft.timeZone,
         gaClientId: readGaClientId(),
       });
-      setUser(toSessionUser(account, getUser()));
+      setUser(toSessionUser(account));
       setSuggestedNickname(null);
       clearDraft(accountId);
       // 온보딩 최초 완료 = 가입 확정 (서버 user.registered 와 같은 지점)
@@ -360,8 +361,11 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
           });
         },
       );
-      // 가입 완료와 디스코드 연결은 독립 — 연결 선택 단계로 보낸다 (DSC-03)
-      router.replace(`/${locale}/onboarding?step=discord&next=${encodeURIComponent(next)}`);
+      // 가입 완료와 디스코드 연결은 독립 — 일반 가입 · 스터디 신청은 연결 단계로 보내고,
+      // 행사 신청 · 문의 작성 · 개선 의견은 디스코드 단계 없이 바로 원래 작성 창으로 돌아간다 (DSC-03, #621)
+      router.replace(
+        skipsDiscordStep(next) ? next : `/${locale}/onboarding?step=discord&next=${encodeURIComponent(next)}`,
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {

@@ -7,14 +7,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplyDialog } from '@/features/applications/ApplyDialog';
 
 vi.mock('@/features/auth/auth', () => ({
-  getUser: () => null,
+  getUser: () => ({ id: 7 }),
   setUser: vi.fn(),
   USER_CHANGED_EVENT: 'user-changed',
 }));
 vi.mock('@/features/profile/local-state', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/profile/local-state')>()),
-  getDiscordNickname: () => '홍길동/SWE/서울/백엔드',
   getRegion: () => 'KR',
+}));
+// 별명은 세션이 아니라 서버에서 받아 채운다
+vi.mock('@/features/profile/discord', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/profile/discord')>()),
+  syncDiscordNickname: vi.fn(async () => '홍길동/SWE/서울/백엔드'),
 }));
 vi.mock('@/features/applications/storage', () => ({
   getApplication: () => undefined,

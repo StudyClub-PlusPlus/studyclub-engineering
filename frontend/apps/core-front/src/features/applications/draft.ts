@@ -18,7 +18,8 @@ const key = (accountId: number, studyId: number) => `${KEY_PREFIX}${accountId}_$
 
 export function saveApplyDraft(accountId: number, studyId: number, draft: ApplyDraft) {
   try {
-    window.sessionStorage.setItem(key(accountId, studyId), JSON.stringify(draft));
+    // 디스코드 별명에는 이름·직군·도시가 들어 있다 — 초안에 두지 않고 폼을 다시 열 때 서버 값을 받는다
+    window.sessionStorage.setItem(key(accountId, studyId), JSON.stringify({ ...draft, discordNickname: '' }));
   } catch {
     // 저장소를 못 쓰면 이어 쓰지 못할 뿐 신청 흐름은 그대로 간다
   }
@@ -35,7 +36,7 @@ export function takeApplyDraft(accountId: number, studyId: number): ApplyDraft |
     return {
       agreed: Boolean(value.agreed),
       days: value.days.filter((day): day is string => typeof day === 'string'),
-      discordNickname: typeof value.discordNickname === 'string' ? value.discordNickname : '',
+      discordNickname: '',
       answers: value.answers && typeof value.answers === 'object' ? value.answers : {},
       otherSelected: value.otherSelected && typeof value.otherSelected === 'object' ? value.otherSelected : {},
       otherTexts: value.otherTexts && typeof value.otherTexts === 'object' ? value.otherTexts : {},

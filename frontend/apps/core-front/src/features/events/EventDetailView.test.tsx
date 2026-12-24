@@ -7,10 +7,14 @@ import { viewerSchedule, eventSchedule } from './schedule.fixture';
 import { track } from '@/lib/analytics';
 
 const routerReplace = vi.fn();
-const detailQuery: { data?: ApiEventDetail; isPlaceholderData: boolean } = { isPlaceholderData: false };
+const routerPush = vi.fn();
+const detailQuery: { data?: ApiEventDetail; isPlaceholderData: boolean; isFetching: boolean } = {
+  isPlaceholderData: false,
+  isFetching: false,
+};
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: routerReplace }),
+  useRouter: () => ({ push: routerPush, replace: routerReplace }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
@@ -18,7 +22,7 @@ vi.mock('./queries', () => ({
   useEventDetail: (_id: number, initial: ApiEventDetail) => ({
     data: detailQuery.data ?? initial,
     refetch: vi.fn(),
-    isFetching: false,
+    isFetching: detailQuery.isFetching,
     isPlaceholderData: detailQuery.isPlaceholderData,
   }),
   useSubmitEventRegistration: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -28,8 +32,10 @@ vi.mock('./queries', () => ({
 
 beforeEach(() => {
   routerReplace.mockClear();
+  routerPush.mockClear();
   detailQuery.data = undefined;
   detailQuery.isPlaceholderData = false;
+  detailQuery.isFetching = false;
 });
 afterEach(() => {
   cleanup();
@@ -169,7 +175,22 @@ describe('구글 캘린더에 추가', () => {
   it('누르면 행사 번호와 함께 계측한다', () => {
     render(<EventDetailView eventId={1} locale='ko' initial={addable} />);
     fireEvent.click(screen.getByRole('link', { name: '구글 캘린더에 추가' }));
-    expect(track).toHaveBeenCalledWith({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: '1' } });
+    expect(track).toHaveBeenCalledWith({
+      name: 'Calendar Event Add Clicked',
+      props: { surface: 'event', event_id: '1' },
+    });
+  });
+});
+
+describe('비로그인 행사 신청 — 로그인 주소에 신청 의도를 남긴다 (리뷰 8)', () => {
+  it('신청하기를 누르면 로그인으로 보내며 돌아올 주소에 apply=1 이 붙는다', () => {
+    window.history.replaceState({}, '', '/ko/events/1');
+    const applicable: ApiEventDetail = { ...event, canApply: true, applyBlockedReason: null, myRegistration: null };
+    render(<EventDetailView eventId={1} locale='ko' initial={applicable} />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: '행사 신청하기' })[0]!);
+
+    expect(routerPush).toHaveBeenCalledWith(`/ko/login?next=${encodeURIComponent('/ko/events/1?apply=1')}`);
   });
 });
 
@@ -205,6 +226,37 @@ describe('프로필 보충 입력을 마치고 돌아오면 신청 창을 연다
     view.rerender(<EventDetailView eventId={1} locale='ko' initial={{ ...applicable, canApply: false }} />);
     expect(routerReplace).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('보충 입력 전의 옛 조회가 캐시에 남아 있어도, 돌아온 뒤 최신 조회가 끝나야 신청 창을 연다', () => {
+    signIn();
+    const stale: ApiEventDetail = { ...applicable, canApply: false, applyBlockedReason: 'PROFILE_REQUIRED' };
+    // 캐시된 옛 결과(placeholder 가 아니다)를 보여 주는 동안 최신 조회가 진행 중이다
+    detailQuery.data = stale;
+    detailQuery.isFetching = true;
+    const view = render(<EventDetailView eventId={1} locale='ko' initial={stale} />);
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    detailQuery.data = applicable;
+    detailQuery.isFetching = false;
+    view.rerender(<EventDetailView eventId={1} locale='ko' initial={stale} />);
+    expect(routerReplace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('최신 조회가 끝났는데도 신청할 수 없으면 창 없이 apply 만 지운다 — 기존 신청·마감 상태가 우선이다', () => {
+    signIn();
+    const closed: ApiEventDetail = { ...applicable, canApply: false, applyBlockedReason: 'RECRUITMENT_CLOSED' };
+    detailQuery.data = closed;
+    detailQuery.isFetching = true;
+    const view = render(<EventDetailView eventId={1} locale='ko' initial={closed} />);
+    expect(routerReplace).not.toHaveBeenCalled();
+
+    detailQuery.isFetching = false;
+    view.rerender(<EventDetailView eventId={1} locale='ko' initial={closed} />);
+    expect(routerReplace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('회원 기준 응답이 신청할 수 없다고 하면 창을 열지 않고 주소의 apply 만 지운다', () => {

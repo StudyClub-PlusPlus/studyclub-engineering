@@ -13,6 +13,10 @@ import { FeedbackStatusBadge, FeedbackTypeBadge } from './FeedbackBadges';
 import { FeedbackDialog } from './FeedbackDialog';
 import { useMyFeedbacks } from './queries';
 import { useOnboardedAccount } from './useOnboardedAccount';
+import { getUser } from '@/features/auth/auth';
+import { IS_DEV, syncPreview } from '@/features/auth/preview';
+import { memberEntryPath } from '@/features/profile-fields/access';
+import { track } from '@/lib/analytics';
 import { PAGE } from '@/lib/layout';
 import { pageOf, useUrlState } from '@/lib/use-url-state';
 
@@ -62,13 +66,20 @@ export function MyFeedbackList() {
     if (data && data.items.length === 0 && data.total > 0 && page > pages) setQuery({ page: String(pages) });
   }, [data, page, pages, setQuery]);
 
+  // 보충 전에도 목록은 열려 있지만 새 문의는 막혀 있다 — 작성 창을 먼저 열면 다 쓰고 제출할 때 보충 화면으로 가며 내용을 잃는다.
+  // 푸터의 `?write=1` 경로처럼 작성 전에 확인하고, 보충을 마치면 같은 주소로 돌아와 작성 창이 바로 열린다
+  function startWriting() {
+    const entry = memberEntryPath(IS_DEV ? syncPreview() : getUser(), locale, `${base}?write=1`);
+    if (entry) {
+      if (entry.includes('step=profile')) track({ name: 'Profile Backfill Redirected', props: { source: 'action' } });
+      router.push(entry);
+      return;
+    }
+    setWriting(true);
+  }
+
   const writeButton = (
-    <Button
-      size='sm'
-      leadingIcon={<Plus size={15} />}
-      disabled={accountId === undefined}
-      onClick={() => setWriting(true)}
-    >
+    <Button size='sm' leadingIcon={<Plus size={15} />} disabled={accountId === undefined} onClick={startWriting}>
       문의하기
     </Button>
   );

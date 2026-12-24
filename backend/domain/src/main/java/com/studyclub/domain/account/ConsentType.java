@@ -9,7 +9,8 @@ package com.studyclub.domain.account;
  * (specs/profile-fields/spec.md 「동의」).
  */
 public enum ConsentType {
-    TERMS_OF_SERVICE("1.0"),
+    /** 1.1 — 제6조(회원정보의 변경)가 이름·직군 변경을 담도록 개정됐다. 신규 가입자만 1.1 을 받고 기존 회원은 다시 받지 않는다. */
+    TERMS_OF_SERVICE("1.1"),
     PRIVACY_POLICY("2.0"),
     /** 기존 회원 보충 입력에서만 받는 개인정보 추가 수집·이용 동의. 신규 가입자는 {@code PRIVACY_POLICY} 2.0 이 같은 항목을 담는다. */
     PRIVACY_ADDITIONAL("1.0"),

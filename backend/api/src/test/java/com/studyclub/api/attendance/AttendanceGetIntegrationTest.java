@@ -206,6 +206,44 @@ class AttendanceGetIntegrationTest {
         assertThat(nicknamesOf().get(participantB.getId().intValue())).isEqualTo("지원/PM/부산");
     }
 
+    @Test
+    @DisplayName("별명 노출 - 사용자 사이트 명단은 참여를 중단한 연동 회원의 서버 별명을 비우고, 행과 중단 상태는 남긴다")
+    void hidesServerNicknameOfWithdrawnMember() {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET DISCORD_NICKNAME = '홍길동/BE/서울', DISCORD_ID = ? WHERE ID = ?",
+                "55512345",
+                ACCOUNT_A_ID);
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET DISCORD_NICKNAME = '지원/PM/부산', DISCORD_ID = ? WHERE ID = ?",
+                "55567890",
+                ACCOUNT_B_ID);
+        jdbcTemplate.update(
+                "UPDATE STUDY_PARTICIPANT SET STATUS = 'WITHDRAWN', LEFT_AT = CURRENT_TIMESTAMP WHERE ID = ?",
+                participantB.getId());
+
+        var response =
+                rest.exchange(
+                        "/api/me/studies/{studyId}/attendances?studyGroupId={groupId}&includeWithdrawn=true",
+                        HttpMethod.GET,
+                        authenticatedRequest(ACCOUNT_A_ID),
+                        Map.class,
+                        study.getId(),
+                        group.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<Integer, Map<?, ?>> byId = new java.util.HashMap<>();
+        for (Object p : (List<?>) response.getBody().get("participants")) {
+            Map<?, ?> participant = (Map<?, ?>) p;
+            byId.put((Integer) participant.get("participantId"), participant);
+        }
+        assertThat(byId.get(participantA.getId().intValue()).get("discordNickname"))
+                .isEqualTo("홍길동/BE/서울");
+        Map<?, ?> withdrawnRow = byId.get(participantB.getId().intValue());
+        assertThat(withdrawnRow.get("participantStatus")).isEqualTo("WITHDRAWN");
+        assertThat(withdrawnRow.get("discordNickname")).isNull();
+        assertThat(withdrawnRow.get("displayName")).isNotNull();
+    }
+
     private Map<Integer, Object> nicknamesOf() {
         var response =
                 rest.exchange(

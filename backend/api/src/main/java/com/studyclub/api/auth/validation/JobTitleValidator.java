@@ -11,7 +11,11 @@ public class JobTitleValidator implements ConstraintValidator<ValidJobTitle, Str
         if (value == null || value.isBlank()) {
             return true;
         }
-        return ProfileValidation.report(
-                context, ProfilePolicy.jobTitleViolation(ProfilePolicy.normalize(value)));
+        // 제어 문자는 trim 전 원문에서 먼저 본다 — 정리한 값만 보면 앞뒤 줄바꿈 · 탭이 통과한다
+        String violation = ProfilePolicy.controlCharViolation(value);
+        if (violation == null) {
+            violation = ProfilePolicy.jobTitleViolation(ProfilePolicy.normalize(value));
+        }
+        return ProfileValidation.report(context, violation);
     }
 }

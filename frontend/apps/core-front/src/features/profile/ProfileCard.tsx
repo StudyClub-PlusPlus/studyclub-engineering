@@ -128,6 +128,7 @@ export function ProfileCard({
     watch,
     setValue,
     setError,
+    trigger,
   } = useForm<ProfileFormValues>({
     defaultValues: { ...EMPTY_PROFILE, nickname: user.nickname ?? '', timeZone: user.timeZone ?? '' },
     resolver: zodResolver(schema),
@@ -214,7 +215,7 @@ export function ProfileCard({
       setOpening(true);
       try {
         latest = await fetchLatestAccount();
-        current = toSessionUser(latest, user);
+        current = toSessionUser(latest);
         setUser(current);
         onUserChange(current);
       } catch (err) {
@@ -259,7 +260,9 @@ export function ProfileCard({
     // 403 은 둘이다: 온보딩 미완료, 프로필 미완성(보충 입력)
     if (err.status === 403) {
       const next = `/${locale}/my`;
-      router.replace(errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next));
+      router.replace(
+        errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next),
+      );
       return;
     }
     if (err.status === 409) {
@@ -305,7 +308,7 @@ export function ProfileCard({
       if (values.timeZone !== user.timeZone) changedFields.push('timeZone');
       track({ name: 'My Profile Updated', props: { changed_fields: changedFields, new_region: values.timeZone } });
       getQueryClient().setQueryData(profileKeys.account(user.id), result);
-      applySaved(toSessionUser(result, user));
+      applySaved(toSessionUser(result));
     } catch (err) {
       handleSaveError(err);
     }
@@ -320,7 +323,9 @@ export function ProfileCard({
       }
       if (err.status === 403) {
         const next = `/${locale}/my`;
-        router.replace(errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next));
+        router.replace(
+          errorCodeOf(err) === 'PROFILE_REQUIRED' ? profileCompletionPath(locale, next) : onboardingPath(locale, next),
+        );
         return null;
       }
       return err.message;
@@ -329,7 +334,7 @@ export function ProfileCard({
   }
 
   function applyPhoto(account: Account) {
-    const next = toSessionUser(account, user);
+    const next = toSessionUser(account);
     getQueryClient().setQueryData(profileKeys.account(user.id), account);
     setUser(next);
     onUserChange(next);
@@ -391,7 +396,11 @@ export function ProfileCard({
                 )}
               </div>
             )}
-            <input /* ui-native: 숨긴 파일 선택 칸 — 바꾸기 버튼이 연다 */ {...photo.inputProps} className='hidden' aria-label='프로필 사진 파일' />
+            <input
+              /* ui-native: 숨긴 파일 선택 칸 — 바꾸기 버튼이 연다 */ {...photo.inputProps}
+              className='hidden'
+              aria-label='프로필 사진 파일'
+            />
           </div>
 
           <div className='min-w-0 flex-1 pt-2'>
@@ -480,7 +489,11 @@ export function ProfileCard({
                   selection={draftJobSelection}
                   custom={draftJobCustom}
                   onSelectionChange={(value) => setValue('jobSelection', value, { shouldValidate: true })}
-                  onCustomChange={(value) => setValue('jobCustom', value, { shouldValidate: true })}
+                  onCustomChange={(value) => {
+                    setValue('jobCustom', value, { shouldValidate: true });
+                    // 직군 오류는 `jobSelection` 칸에 붙는다(form-schema 의 superRefine). 직접 입력만 다시 검사하면 고쳐 써도 옛 오류가 저장 전까지 남는다
+                    void trigger('jobSelection');
+                  }}
                   locale={locale}
                   disabled={saving}
                   error={errors.jobSelection?.message}
@@ -533,7 +546,55 @@ export function ProfileCard({
               <span className='font-semibold text-fg'>{zoneLabel}</span>
             )}
           </Field>
+        </dl>
+        {editing && (
+          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-6 py-3'>
+            {/* 서버에 이미 설정된 디스코드 별명은 여기서 바뀌지 않는다 — 실제로 반영되는 곳(스터디 화면)만 적는다 */}
+            {saved?.discordLinked ? (
+              <p className='min-w-0 flex-1 break-keep type-label-sm text-fg-secondary'>
+                이름·직군·도시를 바꾸면 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.
+              </p>
+            ) : (
+              <span />
+            )}
+            <div className='flex gap-2'>
+              <Button size='sm' variant='tertiary' onClick={closeEditor} disabled={saving}>
+                취소
+              </Button>
+              <Button size='sm' onClick={save} disabled={blocked} loading={saving}>
+                저장
+              </Button>
+            </div>
+          </div>
+        )}
 
+        {problem === 'expired' && (
+          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
+            로그인 시간이 만료됐어요.{' '}
+            <Link
+              href={`/${locale}/login?next=${encodeURIComponent(`/${locale}/my`)}`}
+              onClick={() => void logout()}
+              className='font-semibold underline underline-offset-4'
+            >
+              다시 로그인
+            </Link>
+          </p>
+        )}
+        {problem === 'load' && (
+          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
+            내 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요
+          </p>
+        )}
+        {problem === 'server' && (
+          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
+            저장하지 못했습니다. 잠시 후 다시 시도해 주세요
+          </p>
+        )}
+      </section>
+
+      {/* 연결과 수신 설정은 누르면 바로 반영된다 — 위 카드의 취소 · 저장과 따로 둬서 취소하면 되돌아갈 것처럼 보이지 않게 한다 */}
+      <section className='card mt-4' data-clarity-mask='true' aria-label='디스코드와 마케팅 수신'>
+        <dl className='divide-y divide-border type-body-sm'>
           <Field label='디스코드'>
             <DiscordRow accountId={user.id} locale={locale} preview={preview} onExpired={() => setProblem('expired')} />
           </Field>
@@ -564,40 +625,6 @@ export function ProfileCard({
             </div>
           </Field>
         </dl>
-
-        {problem === 'expired' && (
-          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
-            로그인 시간이 만료됐어요.{' '}
-            <Link
-              href={`/${locale}/login?next=${encodeURIComponent(`/${locale}/my`)}`}
-              onClick={() => void logout()}
-              className='font-semibold underline underline-offset-4'
-            >
-              다시 로그인
-            </Link>
-          </p>
-        )}
-        {problem === 'load' && (
-          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
-            내 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요
-          </p>
-        )}
-        {problem === 'server' && (
-          <p role='alert' className='border-t border-border px-6 py-3 type-label-sm text-error-700'>
-            저장하지 못했습니다. 잠시 후 다시 시도해 주세요
-          </p>
-        )}
-
-        {editing && (
-          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
-            <Button size='sm' variant='tertiary' onClick={closeEditor} disabled={saving}>
-              취소
-            </Button>
-            <Button size='sm' onClick={save} disabled={blocked} loading={saving}>
-              저장
-            </Button>
-          </div>
-        )}
       </section>
 
       {/* 찾을 수 있되 눈에 띄지 않게 — 카드 안 한 줄을 통째로 내주면 링크 하나에 무게가 실린다 */}
