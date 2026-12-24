@@ -55,6 +55,7 @@ git diff "$(git merge-base origin/beta HEAD)" --name-only && git ls-files --othe
 변경으로 보이는 것이 달라지는지 먼저 판단한다. 기준과 방법은 [`screen-evidence.md`](../../../docs/frontend-development-guide/screen-evidence.md).
 
 - 달라지면: PR 본문(PR 전이면 `.workspace/screens/`)에 대상 화면마다 수정 전·후가 같은 조건으로 있는가. 신규 화면은 수정 전이 「없음 (신규 화면)」인가
+- 더 고친 PR 이면: 수정 후가 지금 화면인가. 이미 있는 수정 전은 처음 것 그대로 둔다 (다시 찍으라고 지적하지 않는다)
 - 이미지를 열어 실사용자 개인정보 · 토큰 · stage/prod 화면이 없는지 본다
 - 달라지지 않으면: 「화면 변경 없음: 이유」가 있는가
 

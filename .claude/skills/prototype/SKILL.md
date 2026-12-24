@@ -58,7 +58,7 @@ description: "유저스토리 하나의 playground 프로토타입을 생성·�
 `proto/` 에 ui 와 같은 이름의 부품을 새로 만들지 않고, 색은 Tailwind 기본 팔레트(`text-red-600` …)나 색 코드(`text-[#FCD34D]`) 대신 토큰(`text-danger-fg` …)을,
 글자 크기는 `text-[13px]` 대신 타입 스케일(`text-xs` · `text-sm` …)을 쓴다. 맞는 토큰이 없으면 `tokens.css` 에 먼저 추가한다.
 
-**화면 파일을 고치기 전에 수정 전 화면을 캡처한다** — [`screen-evidence.md`](../../../docs/frontend-development-guide/screen-evidence.md). 신규 화면은 건너뛴다.
+**화면 파일을 고치기 전에 수정 전 화면을 캡처한다** — [`screen-evidence.md`](../../../docs/frontend-development-guide/screen-evidence.md). 신규 화면은 건너뛴다. 같은 PR 에서 이미 수정 전을 찍은 화면은 다시 찍지 않는다.
 
 1. 기존 화면이 이 Story 를 담을 수 있으면 그 화면을 고친다. 새 지면은 기존 지면에 자리가 없을 때만 만든다
 2. 데이터는 `@studyclub/mock` 을 쓴다. 실 API 교체 지점에 `// TODO(api): {METHOD} {path}` 를 단다
@@ -125,7 +125,7 @@ description: "유저스토리 하나의 playground 프로토타입을 생성·�
    - 한 장이라도 실패하면 멈춘다. 목록을 고쳐 다시 찍는다 — 빠진 채로 올리지 않는다
 3. 찍힌 PNG 를 **열어서 본다.** 빈 화면 · 로딩 중 · 개발 도구 오류 표시 · 실제 개인정보(이름 · 메일)가 찍혔으면 다시 찍는다 (PUBLIC 레포)
 4. `screens/` 폴더(PNG + `shots.json`)를 같은 커밋에 넣는다
-5. 바뀐 화면의 PNG 를 `.workspace/screens/after/` 로 복사해 1 절 전에 찍은 `before/` 와 짝을 맞춘다
+5. 바뀐 화면의 PNG 를 `.workspace/screens/after/` 로 복사해 1 절 전에 찍은 `before/` 와 짝을 맞춘다. 더 고칠 때는 `after/` 만 바꾼다
 
 ## 4. PR
 

@@ -6,12 +6,20 @@
 
 ## 순서
 
-1. **파일을 고치기 전에** 대상 화면과 상태를 정하고 `.workspace/screens/before/` 에 캡처한다
+1. **그 PR 에서 화면을 처음 고치기 전에** 대상 화면과 상태를 정하고 `.workspace/screens/before/` 에 캡처한다
 2. 작업한다
 3. PR 올리기 전에 같은 화면을 같은 조건으로 `.workspace/screens/after/` 에 **같은 파일 이름**으로 캡처한다
 4. 열어서 본 뒤 `gh --attach` 로 PR 본문에 첨부한다
 
-`.workspace/` 는 git 이 무시한다. 작업을 시작할 때 `.workspace/screens/` 에 지난 작업의 파일이 있으면 지운다.
+`.workspace/` 는 git 이 무시한다. 새 PR 의 작업을 시작할 때 `.workspace/screens/` 에 지난 PR 의 파일이 있으면 지운다.
+
+## 같은 PR 을 더 고칠 때
+
+**수정 전은 화면마다 한 번만 찍고 보존한다.** 리뷰 반영 · 추가 수정에서는 수정 후만 새로 찍어 바꾼다.
+
+- 이미 수정 전이 있는 화면: `before/` 파일과 PR 본문의 수정 전 첨부를 다시 찍지도 덮어쓰지도 않는다
+- 이 PR 에서 새로 고치게 된 화면: 그 화면을 고치기 전에 수정 전을 그때 한 번 찍어 더한다
+- `before/` 파일이 없어도(다른 워크트리 · 세션) PR 본문에 수정 전이 첨부돼 있으면 그대로 둔다
 
 ## 촬영 조건
 
@@ -44,7 +52,7 @@ cp ../01-planning/stories/{story}/screens/{name}.png ../.workspace/screens/befor
 git restore ../01-planning/stories/{story}/screens/*.png
 ```
 
-고친 뒤에도 같은 명령으로 찍어 `after/` 로 복사한다. `screens/` 의 PNG 를 커밋하는 것은 [`/prototype`](../../.claude/skills/prototype/SKILL.md) 의 프로토 PR 뿐이다.
+고친 뒤에도 같은 명령으로 찍어 `after/` 로 복사한다. 더 고칠 때는 새로 고치게 된 화면만 `before/` 에 복사한다. `screens/` 의 PNG 를 커밋하는 것은 [`/prototype`](../../.claude/skills/prototype/SKILL.md) 의 프로토 PR 뿐이다.
 
 ### core-front · back-office-front
 
@@ -90,6 +98,15 @@ gh pr create --base beta --title "{제목}" --body-file body.md \
 
 # 이미 올린 PR
 gh pr edit {번호} --body-file body.md --attach before/study-list.png --attach after/study-list.png
+```
+
+더 고친 뒤에는 수정 후만 바꾼다. 읽어 온 본문에서 수정 후의 첨부 주소만 `after/{name}.png` 로 고치고, 그 파일만 `--attach` 한다. 수정 전의 첨부 주소는 그대로 둔다.
+
+```bash
+# .workspace/screens 에서
+gh pr view {번호} --json body -q .body > body.md
+# body.md 의 수정 후 주소를 after/study-list.png 로 고친 뒤
+gh pr edit {번호} --body-file body.md --attach after/study-list.png
 ```
 
 - 본문에 적은 경로가 첨부 주소(`https://github.com/user-attachments/assets/…`)로 바뀐다. 파일마다 `--attach` 를 하나씩 준다
