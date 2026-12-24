@@ -548,13 +548,23 @@ export function ProfileCard({
           </Field>
         </dl>
         {editing && (
-          <div className='flex justify-end gap-2 border-t border-border px-6 py-3'>
-            <Button size='sm' variant='tertiary' onClick={closeEditor} disabled={saving}>
-              취소
-            </Button>
-            <Button size='sm' onClick={save} disabled={blocked} loading={saving}>
-              저장
-            </Button>
+          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-6 py-3'>
+            {/* 서버에 이미 설정된 디스코드 별명은 여기서 바뀌지 않는다 — 실제로 반영되는 곳(스터디 화면)만 적는다 */}
+            {saved?.discordLinked ? (
+              <p className='min-w-0 flex-1 break-keep type-label-sm text-fg-secondary'>
+                이름·직군·도시를 바꾸면 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.
+              </p>
+            ) : (
+              <span />
+            )}
+            <div className='flex gap-2'>
+              <Button size='sm' variant='tertiary' onClick={closeEditor} disabled={saving}>
+                취소
+              </Button>
+              <Button size='sm' onClick={save} disabled={blocked} loading={saving}>
+                저장
+              </Button>
+            </div>
           </div>
         )}
 

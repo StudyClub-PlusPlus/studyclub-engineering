@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionUser } from '@/features/auth/auth';
 
-const account = {
+let account = {
   id: 7,
   email: 'crew@example.com',
   nickname: '크루',
@@ -20,7 +20,7 @@ const account = {
   countryCode: 'KR',
   city: 'Seoul',
   discordLinked: false,
-};
+} as Record<string, unknown>;
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
@@ -117,5 +117,29 @@ describe('ProfileCard — 취소·저장과 즉시 반영 설정의 영역 (리�
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
     expect(screen.getByText('디스코드 연결 행')).toBeInTheDocument();
     expect(screen.getByText('마케팅 수신')).toBeInTheDocument();
+  });
+});
+
+describe('ProfileCard — 연결된 회원에게 알리는 반영 범위 (리뷰 14)', () => {
+  const NOTICE = '이름·직군·도시를 바꾸면 참여 중이거나 완주한 스터디 화면에도 자동으로 반영돼요.';
+  const initial = account;
+  afterEach(() => {
+    cleanup();
+    account = initial;
+  });
+
+  it('디스코드를 연결한 회원이 수정할 때 스터디 화면에 반영된다고만 알린다 — 서버 별명은 말하지 않는다', async () => {
+    account = { ...initial, discordLinked: true };
+    await openEditor();
+
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
+    expect(screen.queryByText(/디스코드 서버 별명/)).not.toBeInTheDocument();
+  });
+
+  it('연결하지 않은 회원에게는 알리지 않는다', async () => {
+    account = { ...initial, discordLinked: false };
+    await openEditor();
+
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 });
