@@ -182,7 +182,7 @@ flowchart LR
 | FE | core-front 상세·목록·신청 폼 시간대 | 라벨 「모집 시간대」. 값은 서버 문구를 보인다 | 라벨 `진행 시간대` |
 | BE | `GET /api/studies/{studyId}` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/views` | 구현완료 | 없음 |
-| 운영 | 개인정보 처리방침 (core-front `features/legal/content.ts`) | 조회 쿠키·열람 기록 미반영 | 배포 전에 개인정보 처리방침에 조회 쿠키(1년)·조회 원본 기록(14개월 뒤 삭제)을 반영하고 j00hyun 님께 알린다 ([share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md)) |
+| 운영 | 개인정보 처리방침 (core-front `features/legal/content.ts`) | 문안 반영(개정 2.0) · 시행일 미정 · 법률 검토 전 | 배포 전에 시행일·공지 방법·법률 검토 항목·운영 DB 위치를 확정한다 ([검토 기록](../../../docs/legal/legal-placeholders.md), [share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md)). j00hyun 님께 알린다 |
 | 기획 | 마감일 없는 옛 데이터 | 이 PRD 는 「신청하기」를 보여 준다 · 신청 API 는 막는다 | 어느 쪽인지 정한다 ([share 09-30](../../../docs/share/2026-09-30-null-recruit-deadline.md)) |
 
 ### 데이터
