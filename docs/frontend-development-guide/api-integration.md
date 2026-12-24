@@ -250,7 +250,7 @@ const open = deadline.slice(0, 10) >= todayISO() && applicants < capacity;
 const open = api.recruitStatus === 'RECRUITING';
 ```
 
-- **필드가 없으면 만들지 않는다.** 스펙에 필드를 추가해 백엔드에 요청하고 `// TODO(api): recruitStatus 필요` 를 남긴다
+- **필드가 없으면 만들지 않는다.** 기획에 스펙 필드 추가를 요청하고 `// TODO(api): recruitStatus 필요` 를 남긴다
 - **mock 데이터에도 판정 필드를 넣는다.** 화면 코드가 mock 과 실제 API 를 같은 경로로 읽어야 교체할 때 판정 로직이 따라오지 않는다
 - `@studyclub/utils`의 `recruitState()` 같은 공유 함수에 판정 축(시작일·정원·인원)을 더하지 않는다 — 크루 사이트·백오피스·playground 가 같이 흔들린다
 - 해도 되는 것: 날짜·숫자 표시 형식, 받은 값으로 정렬·필터, 입력 중 검증(최종은 서버), 낙관적 업데이트

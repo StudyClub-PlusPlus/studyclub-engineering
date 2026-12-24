@@ -114,6 +114,42 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 - 워크트리는 짧은 경로에 만든다 — 폴더 이름은 영문 slug 로 짧게(예: `crew-table`), 저장소 경로 포함 80자 안
 - 근본 해결은 Windows 긴 경로 켜기 (관리자 PowerShell, 한 번만): `New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force` 와 `git config --global core.longpaths true`
 
+## 작업 순서와 파일 담당
+
+### 작업 순서
+
+| 순서 | 단계 | 다음으로 넘어가는 조건 |
+|------|------|------------------------|
+| 1 | 우선순위 | 소유자 확인 |
+| 2 | 기획 | 미확정 0건, 소유자 확정 |
+| 3 | 개발 | 테스트와 CI 통과 |
+| 4 | 검증 | 검증 통과 후 소유자 머지 (`main` 은 CODEOWNERS 승인 필요) |
+
+- **개발로 넘기기 전에 개발까지 진행할지 먼저 확인한다** — 개발까지 진행하면 기획과 같은 브랜치에서 작업해 PR 하나를 쓴다. 기획만 하면 기획 PR 을 올린다
+- **예외** — 화면이나 정책이 바뀌지 않는 버그 수정은 바로 개발한다
+
+### 파일 담당
+
+| 담당 | 고치는 것 |
+|------|-----------|
+| 기획 | `01-planning/` · PRD · 정책 · 스펙 · playground 프로토타입 |
+| 개발 | 실제 앱 · 백엔드 · 테스트 |
+| 작업마다 하나 지정 | `frontend/packages/` |
+
+- **개발은 스펙에서 구현 상태 표시와 분석(analytics) 스펙만 고친다**
+- **스펙의 요구사항과 필드는 기획이 고친다**
+- **개발 중 스펙이 틀린 것을 발견하면 직접 고치지 않고 기획에 요청한다**
+- **같은 파일을 쓰는 작업은 동시에 하지 않는다**
+
+### 화면 캡처: 수정 전·후
+
+화면이 바뀌는 작업은 담당(기획 · 개발)에 상관없이 따른다. 조건 · 명령은 [`screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md).
+
+- **파일을 고치기 전에** 작업 대상 화면을 캡처한다
+- PR 올리기 전에 같은 화면을 같은 뷰포트 · 데이터 · 역할로 다시 캡처한다
+- PR 본문 「화면 변경 근거」에 수정 전·후를 `gh --attach` 로 첨부한다. 화면이 없으면 「화면 변경 없음: 이유」, 신규 화면은 수정 전 칸에 「없음 (신규 화면)」
+- **PUBLIC 레포** — mock · 시드 데이터와 예시 계정만 찍는다. 실사용자 정보 · 토큰이 보이는 이미지는 올리지 않는다
+
 ## 작업 룰
 
 - **푸시 전에 빌드한다** — 백엔드는 `cd backend && ./gradlew check` (테스트 + 포맷 검사),
@@ -151,7 +187,7 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
   정책으로 나오는 결론은 **엔티티 메서드 하나**가 계산하고 응답 필드로 준다. 프론트는 그 값을 그린다 —
   날짜·인원 같은 재료로 다시 계산하지 않는다. 같은 판정을 쓰는 엔드포인트(사이트용·`/api/admin`·목록·상세)는
   같은 메서드에 **같은 쿼리로 센 재료**를 넘긴다. 화면에 필요한 판정이 응답에 없으면 프론트에서 만들지 말고
-  스펙에 필드를 추가한다. [`docs/backend-development-guide/api/endpoint-convention.md` §판정은 서버가 내려준다](docs/backend-development-guide/api/endpoint-convention.md#판정은-서버가-내려준다)
+  기획에 스펙 필드 추가를 요청한다. [`docs/backend-development-guide/api/endpoint-convention.md` §판정은 서버가 내려준다](docs/backend-development-guide/api/endpoint-convention.md#판정은-서버가-내려준다)
 - **개발이 끝나면 스테이지까지 올린다** — PR 이 머지됐다고 끝이 아니다. `develop` 에 합쳐져야
   스테이지(`backend-develop` · `core-front-develop` · `back-office-front-develop`)가 배포되고,
   그때 처음 **기획·디자인이 눈으로 본다.** 내 브랜치에만 있으면 아무도 못 본 기능이다.
@@ -160,7 +196,7 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 - **PUBLIC 레포** — 위 민감정보 금지 규칙 최우선.
 - 외부 라이브러리 임의 추가 금지 — 합의 필수.
 - 개발 모드·playground 의 목 데이터는 `frontend/packages/mock` 에 있다. 데이터 수정: 스터디는 `src/data/studies/` (`recruiting.ts`, `ongoing.ts`, `closed-*.ts`), 크루는 `src/data/crew.ts`, 커뮤니티·행사·공지는 `src/data/community.ts`. 실 API 교체 지점은 `// TODO(api)` 주석.
-- PR 은 CODEOWNERS(@titaniper) 승인 후에만 main 머지 (외부 기여자 포함).
+- 머지 승인: `main` 은 CODEOWNERS(@titaniper) 승인 후에만 머지한다 (외부 기여자 포함). `beta` · `develop` 은 소유자 머지를 허용한다.
 - CI: 프론트=`.github/workflows/{core,back-office}-front-*` (context `frontend/`), 백엔드=`backend-*`.
   **playground 만 `beta` 브랜치에서 배포된다** (`playground-beta.yaml`) — 프로토타입이라 main 을 기다리지 않는다.
   `backend-PR-CI` 는 PR 마다 `./gradlew check` 를 돌린다 — 컴파일 실패·포맷 위반이 머지되는 걸 막는 게이트.
@@ -240,6 +276,7 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 | 관심사 분리 | [`docs/frontend-development-guide/separation-of-concerns.md`](docs/frontend-development-guide/separation-of-concerns.md) |
 | API 연동·에러/로딩 처리 | [`docs/frontend-development-guide/api-integration.md`](docs/frontend-development-guide/api-integration.md) |
 | **화면 문구·표기 (줄표 금지 등)** | [`docs/frontend-development-guide/ui-copy.md`](docs/frontend-development-guide/ui-copy.md) |
+| **화면 변경 근거 — 수정 전·후 캡처와 PR 첨부** | [`docs/frontend-development-guide/screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md) |
 | **화면 콘텐츠 폭 (PAGE·READ·FORM·DETAIL)** | [`docs/frontend-development-guide/layout.md`](docs/frontend-development-guide/layout.md) |
 | **테스트 — 재현 먼저 · 화면 규칙은 화면으로 · 명령** | [`docs/frontend-development-guide/testing-guide.md`](docs/frontend-development-guide/testing-guide.md) |
 
@@ -249,7 +286,7 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 2. **API 레이어** — `features/<기능>/repository.ts`에 HTTP 요청을, `queries.ts`에 React Query 훅을 둔다. 전송은 앱의 `lib/http.ts`를 사용하고 응답 Zod 스키마를 필수로 전달한다. 입력 폼은 기능별 스키마와 RHF `zodResolver`를 연결한다
 3. **Server Component 기본** — `'use client'` 는 인터랙션 필요한 말단에만
 4. **Mock 교체** — `// TODO(api)` 검색 → mock import 를 API 함수 호출로 교체
-5. **판정을 다시 하지 않는다** — `recruitStatus` 같은 응답 필드를 그린다. 날짜·숫자로 재계산 금지, 없으면 스펙에 요청 ([api-integration §판정](docs/frontend-development-guide/api-integration.md#판정을-다시-하지-않는다))
+5. **판정을 다시 하지 않는다** — `recruitStatus` 같은 응답 필드를 그린다. 날짜·숫자로 재계산 금지, 없으면 기획에 스펙 필드 추가를 요청 ([api-integration §판정](docs/frontend-development-guide/api-integration.md#판정을-다시-하지-않는다))
 6. **화면 문구에 줄표(em dash·en dash)를 쓰지 않는다**: 쌍점·쉼표·문장 나누기로. 대문자 자간 라벨(`LIFESTYLE`) 대신 칩과 같은 한글 이름. PR 전에 자기검사 0건 ([ui-copy](docs/frontend-development-guide/ui-copy.md))
 7. **폭은 네 가지 중에서만**: 바깥은 언제나 `PAGE`(max-w-6xl), 글은 `READ`, 폼은 `FORM`, 상세는 2단 `DETAIL_GRID`. 상수는 `src/lib/layout.ts` ([layout](docs/frontend-development-guide/layout.md))
 8. **부품은 `@studyclub/ui` 먼저**: 입력칸·선택·체크박스·버튼·토글·탭·버튼 모양 링크(`ButtonLink`)·도움말 말풍선(`HelpPopover`)은 `packages/ui/src/index.ts` 에 있는 부품을 쓴다. 모양이 안 맞으면 ui 부품에 props 를 더하고, 없는 부품은 `pnpm --filter @studyclub/ui new-component {Name}` 으로 스토리 · `/components` 카탈로그 칸과 함께 만들어 쓴다. 부품을 만들거나 고치기 전에 [`design-system.md`](frontend/packages/design/docs/design-system.md) §9 와 토큰(§2~§7)을 읽고 맞추며, §9 에 없는 부품은 같은 PR 에서 §9 에 스펙을 추가한다. 앱·`proto/` 에 새로 짜지 않는다. 카드 전체가 누르는 곳 같은 예외는 여는 태그 안에 `// ui-native: 이유` 를 단다 ([component-guide §공용 UI](docs/frontend-development-guide/component-guide.md#공용-ui--studyclubui-먼저))
