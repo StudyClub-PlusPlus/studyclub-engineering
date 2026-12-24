@@ -19,6 +19,9 @@ import java.time.Instant;
  * <p>썸네일은 주소가 아니라 {@code POST /api/uploads/images} 가 준 번호({@code thumbnailFileId})로 받는다
  * (docs/flows/image-upload.md). 비우면 썸네일 없음.
  *
+ * <p>{@code programTitle} — 클럽에서는 필수다. 클럽 이름이며 다음 기수의 제목이 된다. 스터디는 프로그램 제목이 {@code title} 이라 보지
+ * 않는다.
+ *
  * <p>{@code recruitDeadline} 은 필수다 — 상시 모집은 없다 (POL-0002).
  *
  * <p>{@code recruitmentTimeZones} 를 비우면 모집 시간대 미정({@code unset})이다. {@code recruitDeadline} ·
@@ -50,7 +53,8 @@ public record StudyCreateRequest(
         Instant kickoffAt,
         Long sourceStudyId,
         Boolean keepSourceThumbnail,
-        String expectedSourceThumbnailUrl) {
+        String expectedSourceThumbnailUrl,
+        @Size(max = 30) String programTitle) {
     /** 복제가 아닌 등록 — 복제 칸 셋을 비운다. */
     public StudyCreateRequest(
             Long studyProgramId,
@@ -86,6 +90,7 @@ public record StudyCreateRequest(
                 discordChannelUrl,
                 driveUrl,
                 kickoffAt,
+                null,
                 null,
                 null,
                 null);

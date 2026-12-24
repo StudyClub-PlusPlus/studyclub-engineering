@@ -9,6 +9,7 @@ import com.studyclub.domain.study.StudyCloseBlockedReason;
 import com.studyclub.domain.study.StudyPhase;
 import com.studyclub.domain.study.StudyProgram;
 import java.time.Instant;
+import java.util.Objects;
 
 public record StudyDetailResponse(
         Long id,
@@ -35,6 +36,8 @@ public record StudyDetailResponse(
         FormattedInstant recruitDeadlineFormatted,
         Instant startAt,
         FormattedInstant startAtFormatted,
+        /** 클럽 기수의 달 {@code YYYY-MM}. 일반 스터디 · 달이 빈 옛 기수는 null. */
+        String cohortMonth,
         Instant endAt,
         String endDate,
         boolean canChangeEndAt,
@@ -112,12 +115,13 @@ public record StudyDetailResponse(
                 recruitmentCapacity,
                 study.getSchedule(),
                 RecruitmentTimeZonesView.from(recruitmentTimeZones),
-                recruitmentTimeZones.label(),
+                recruitmentTimeZones.siteLabel(),
                 displayTimeZone,
                 recruitDeadlineAt,
                 TimeZoneFormatService.formatDeadline(recruitDeadlineAt, displayTimeZone, now),
                 study.getStartAt(),
                 TimeZoneFormatService.format(study.getStartAt(), displayTimeZone),
+                Objects.toString(study.storedCohortMonth(), null),
                 study.getEndAt(),
                 // 종료일 칸과 같은 마지막 진행일 — 헤더가 종료 순간(다음 날 0시)을 보이면 하루 늦게 저장된 줄 안다
                 study.getEndAt() == null
@@ -167,6 +171,7 @@ public record StudyDetailResponse(
                 recruitDeadlineFormatted,
                 startAt,
                 startAtFormatted,
+                cohortMonth,
                 endAt,
                 endDate,
                 canChangeEndAt,

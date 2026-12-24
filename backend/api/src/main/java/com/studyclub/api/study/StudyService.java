@@ -17,6 +17,7 @@ import com.studyclub.domain.participant.StudyParticipantRepository;
 import com.studyclub.domain.storage.StorageObject;
 import com.studyclub.domain.storage.StoragePurpose;
 import com.studyclub.domain.study.GroupType;
+import com.studyclub.domain.study.MeetingSchedule;
 import com.studyclub.domain.study.RecruitmentTimeZones;
 import com.studyclub.domain.study.Study;
 import com.studyclub.domain.study.StudyGroup;
@@ -36,7 +37,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -126,9 +129,12 @@ public class StudyService {
                 request.recruitDeadline() == null
                         ? null
                         : request.recruitDeadline().toDeadline(displayTimeZone);
-        Instant startAt =
-                request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
-        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
+        String periodZone =
+                request.studyKind() == StudyKind.CLUB
+                        ? MeetingSchedule.DEFAULT_ZONE.getId()
+                        : displayTimeZone;
+        Instant startAt = request.startAt() == null ? null : request.startAt().toStart(periodZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(periodZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 request.recruitmentTimeZones() == null
                         ? RecruitmentTimeZones.UNSET
@@ -163,6 +169,13 @@ public class StudyService {
         // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다
         if (request.studyKind() == StudyKind.CLUB && startAt == null) {
             violations.add("startAt: 진행 시작일을 입력하세요.");
+        }
+        if (request.studyKind() == StudyKind.CLUB && endAt == null) {
+            violations.add("endAt: 진행 종료일을 입력하세요.");
+        }
+        if (request.studyKind() == StudyKind.CLUB
+                && (request.programTitle() == null || request.programTitle().isBlank())) {
+            violations.add("programTitle: 프로그램 제목을 입력하세요.");
         }
         if (!violations.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, String.join(", ", violations));
@@ -237,10 +250,14 @@ public class StudyService {
             RecruitmentTimeZones recruitmentTimeZones,
             Instant now) {
         String trimmedTitle = request.title().trim();
+        String programTitle =
+                request.studyKind() == StudyKind.CLUB
+                        ? request.programTitle().trim()
+                        : trimmedTitle;
         StudyProgram program =
                 studyProgramRepository.save(
                         StudyProgram.builder()
-                                .title(trimmedTitle)
+                                .title(programTitle)
                                 .studyKind(
                                         request.studyKind() != null
                                                 ? request.studyKind()
@@ -292,7 +309,8 @@ public class StudyService {
         if (program.getStudyKind() == StudyKind.CLUB) {
             syncClubCohortMonth(study);
             studyMeetingRepository.saveAll(
-                    StudyMeeting.clubDaily(defaultGroup.getId(), study.getStartAt()));
+                    StudyMeeting.clubDaily(
+                            defaultGroup.getId(), study.getStartAt(), study.getEndAt()));
         }
 
         // STUDY 종류는 킥오프 반을 늘 만들고, 회차는 일시를 받았을 때만 만든다 — 킥오프는 선택이고, 비워 둔 스터디도
@@ -476,8 +494,12 @@ public class StudyService {
             return false;
         }
         Instant oldStartAt = study.getStartAt();
-        if (Objects.equals(
-                StudyMeeting.clubMonthOf(oldStartAt), StudyMeeting.clubMonthOf(newStartAt))) {
+        YearMonth newMonth = StudyMeeting.clubMonthOf(newStartAt);
+        if (Objects.equals(StudyMeeting.clubMonthOf(oldStartAt), newMonth)) {
+            return false;
+        }
+        // 기수 달이 시작일의 달보다 뒤인 기수는 시작일을 기수 달로 옮겨도 달이 그대로다
+        if (newMonth != null && newMonth.equals(study.storedCohortMonth())) {
             return false;
         }
         if (oldStartAt != null && !now.isBefore(oldStartAt)) {
@@ -485,6 +507,43 @@ public class StudyService {
                     ErrorCode.INVALID_INPUT, "startAt: 시작한 클럽 기수는 다른 달로 옮길 수 없습니다.");
         }
         return true;
+    }
+
+    /** 기간 안의 빠진 날은 더하고, 기간 밖의 날은 출석 기록이 없을 때만 지운다. */
+    private void syncClubDailyMeetings(Study study) {
+        studyGroupRepository.findByStudyId(study.getId()).stream()
+                .filter(g -> !g.isKickoff())
+                .min(Comparator.comparing(StudyGroup::getId))
+                .ifPresent(
+                        group -> {
+                            List<StudyMeeting> old =
+                                    studyMeetingRepository.findByStudyGroupIdForUpdate(
+                                            group.getId());
+                            List<StudyMeeting> wanted =
+                                    StudyMeeting.clubDaily(
+                                            group.getId(), study.getStartAt(), study.getEndAt());
+                            Set<Instant> wantedDays =
+                                    wanted.stream()
+                                            .map(StudyMeeting::getScheduledAt)
+                                            .collect(Collectors.toSet());
+                            Set<Instant> oldDays =
+                                    old.stream()
+                                            .map(StudyMeeting::getScheduledAt)
+                                            .collect(Collectors.toSet());
+                            studyMeetingRepository.deleteAll(
+                                    old.stream()
+                                            .filter(m -> !wantedDays.contains(m.getScheduledAt()))
+                                            .filter(
+                                                    m ->
+                                                            !studyAttendanceRepository
+                                                                    .existsByStudyMeetingId(
+                                                                            m.getId()))
+                                            .toList());
+                            studyMeetingRepository.saveAll(
+                                    wanted.stream()
+                                            .filter(m -> !oldDays.contains(m.getScheduledAt()))
+                                            .toList());
+                        });
     }
 
     // 값을 바꾸기 전에 조회한다 — 바꾼 뒤 조회하면 자동 flush 가 UNIQUE 에 먼저 걸린다
@@ -518,20 +577,26 @@ public class StudyService {
                                         old.stream().map(StudyMeeting::getId).toList());
                             }
                             studyMeetingRepository.saveAll(
-                                    StudyMeeting.clubDaily(group.getId(), study.getStartAt()));
+                                    StudyMeeting.clubDaily(
+                                            group.getId(), study.getStartAt(), study.getEndAt()));
                         });
     }
 
     // 수정 본문 — 권한을 검사하지 않는다. 진입 메서드가 검사한 뒤에만 부른다
     // 마감을 보내지 않은 수정은 저장된 마감 UTC 를 그대로 둔다 — 표시 시간대가 바뀌어도 (PRD §6)
     private void applyUpdate(Study study, StudyUpdateRequest request, String displayTimeZone) {
+        Instant oldStartAt = study.getStartAt();
+        Instant oldEndAt = study.getEndAt();
         Instant recruitDeadline =
                 request.recruitDeadline() == null
                         ? null
                         : request.recruitDeadline().toDeadline(displayTimeZone);
-        Instant startAt =
-                request.startAt() == null ? null : request.startAt().toStart(displayTimeZone);
-        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(displayTimeZone);
+        String periodZone =
+                studyRepository.isClub(study.getId())
+                        ? MeetingSchedule.DEFAULT_ZONE.getId()
+                        : displayTimeZone;
+        Instant startAt = request.startAt() == null ? null : request.startAt().toStart(periodZone);
+        Instant endAt = request.endAt() == null ? null : request.endAt().toEnd(periodZone);
         RecruitmentTimeZones recruitmentTimeZones =
                 !request.recruitmentTimeZonesPresent()
                         ? null
@@ -567,6 +632,14 @@ public class StudyService {
                 && studyRepository.isClub(study.getId())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "startAt: 클럽은 진행 시작일을 비울 수 없습니다.");
         }
+        if (request.endAtPresent()
+                && endAt == null
+                && study.getEndAt() != null
+                // 끝난 기수는 아래 changePeriod 가 409 STUDY_ENDED 로 답한다
+                && study.canChangeEndAt(Instant.now())
+                && studyRepository.isClub(study.getId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "endAt: 클럽은 진행 종료일을 비울 수 없습니다.");
+        }
 
         study.update(
                 request.title(),
@@ -595,6 +668,10 @@ public class StudyService {
         if (clubMonthChanged) {
             syncClubCohortMonth(study);
             rebuildClubDailyMeetings(study);
+        } else if (studyRepository.isClub(study.getId())
+                && !(Objects.equals(oldStartAt, study.getStartAt())
+                        && Objects.equals(oldEndAt, study.getEndAt()))) {
+            syncClubDailyMeetings(study);
         }
         if (request.discordChannelUrlPresent()) {
             study.changeDiscordChannelUrl(request.discordChannelUrl());

@@ -282,7 +282,7 @@ it('결과가 20건을 넘거나 없으면 그 사실을 알린다', async () =>
   total = 0;
   await userEvent.clear(search);
   await userEvent.type(search, '없음');
-  await waitFor(() => expect(screen.getAllByText('검색 결과가 없습니다.').length).toBeGreaterThan(0));
+  await waitFor(() => expect(screen.getAllByText('종료된 스터디 중에는 검색 결과가 없습니다.').length).toBeGreaterThan(0));
 });
 
 it('결과를 누르면 그 원본의 상세를 받아 폼을 채우고, 칸 아래에 가져온 원본을 보여 준다', async () => {

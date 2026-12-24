@@ -35,6 +35,7 @@ export type ApiStudyDetail = {
   startAtFormatted: z.infer<typeof formattedInstantSchema> | null;
   recruitDeadlineAt: string | null;
   startAt: string | null;
+  cohortMonth?: string | null;
   /** 종료 순간. 날짜로 넣으면 그다음 날 0시다. null 이면 끝나지 않는다. */
   endAt: string | null;
   /** 마지막 진행일(`yyyy-mm-dd`, 헤더 시간대) — 종료일 칸과 같은 날. 화면이 다시 계산하지 않는다 (specs/timezone/spec.md). */
@@ -72,6 +73,8 @@ export type StudyCreatePayload = {
   keepSourceThumbnail?: boolean;
   expectedSourceThumbnailUrl?: string;
   studyKind?: 'STUDY' | 'CLUB';
+  /** 클럽에서만 보낸다 — 클럽 이름. 스터디는 프로그램 제목이 `title` 이다. */
+  programTitle?: string;
   title: string;
   oneLineSummary: string;
   description?: string;

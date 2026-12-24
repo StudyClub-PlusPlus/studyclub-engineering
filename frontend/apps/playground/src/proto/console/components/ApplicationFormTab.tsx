@@ -17,12 +17,12 @@ import {
   TYPE_LABEL,
 } from '@core/components/ApplicationFormUi';
 import { DISCORD_NICKNAME_LABEL } from '@core/components/DiscordNicknameField';
-import { getUser } from '@core/lib/auth';
-import { DISCORD_NICKNAME_EXAMPLE, getDisplayName } from '@core/lib/me';
-import { PREVIEW_USER } from '@core/lib/preview';
+import { DISCORD_NICKNAME_EXAMPLE } from '@core/lib/me';
 import type { ApplicationQuestion, ApplicationQuestionType, Study } from '@studyclub/types';
-import { Button, Checkbox, Input, Select, Textarea, IconButton } from '@studyclub/ui';
+import { Button, Checkbox, HelpPopover, Input, Select, Switch, Textarea, IconButton } from '@studyclub/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+
+import { kindRules } from '@/proto/lib/study-kind';
 
 /**
  * 신청 폼 탭 — 캡틴이 이 스터디의 신청서 질문을 직접 설계한다.
@@ -42,14 +42,15 @@ const DISCORD_QUESTION: ApplicationQuestion = {
   type: 'text',
   required: true,
   placeholder: DISCORD_NICKNAME_EXAMPLE,
+  description: `예) ${DISCORD_NICKNAME_EXAMPLE}`,
 };
 
-/** 고칠 수 없는 기본 문항 — 스터디 · 클럽 모두 신청 창에서 묻는다 */
+/** 내용은 못 고치고 빼기만 하는 기본 문항 — 스터디 · 클럽 모두 */
 const AVAILABLE_DAYS_QUESTION: ApplicationQuestion = {
   id: 'availableDays',
   label: '참여 가능한 요일',
   type: 'checkbox',
-  required: true,
+  required: false,
   options: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'],
 };
 
@@ -67,14 +68,15 @@ function newQuestion(): ApplicationQuestion {
 
 const CHOICE_TYPES: ApplicationQuestionType[] = ['radio', 'checkbox', 'select'];
 
-/** 글 답과 선택 답이 결과 탭의 한 집계에 섞이지 않게, 답 모양이 바뀐 저장된 질문은 새 질문으로 저장한다. */
+const answerShape = (q: ApplicationQuestion) =>
+  q.type === 'time' ? 'time' : CHOICE_TYPES.includes(q.type) ? 'choice' : 'text';
+
+/** 글 · 선택 · 시간 답이 결과 탭의 한 집계에 섞이지 않게, 답 모양이 바뀐 저장된 질문은 새 질문으로 저장한다. */
 function reassignIdsOnAnswerShapeChange(saved: ApplicationQuestion[], next: ApplicationQuestion[]) {
-  const savedChoice = new Map(saved.map((q) => [q.id, CHOICE_TYPES.includes(q.type)]));
+  const savedShape = new Map(saved.map((q) => [q.id, answerShape(q)]));
   return next.map((q, i) => {
-    const wasChoice = savedChoice.get(q.id);
-    return wasChoice === undefined || wasChoice === CHOICE_TYPES.includes(q.type)
-      ? q
-      : { ...q, id: `q${Date.now()}-${i}` };
+    const was = savedShape.get(q.id);
+    return was === undefined || was === answerShape(q) ? q : { ...q, id: `q${Date.now()}-${i}` };
   });
 }
 
@@ -87,35 +89,32 @@ function extrasOf(study: Study, rosterLabel?: string): ApplicationQuestion[] {
     .filter((q) => q.id !== DISCORD_QUESTION.id)
     .map((q) =>
       rosterLabel && q.showInRoster === undefined ? { ...q, showInRoster: q.label.startsWith(rosterLabel) } : q,
-    );
-}
-
-function readApplicantAccount() {
-  const user = getUser() ?? PREVIEW_USER;
-  return {
-    name: getDisplayName() ?? user.nickname ?? user.email,
-    email: user.email,
-  };
+    )
+    .map((q) => (q.type === 'textarea' && q.showInRoster ? { ...q, showInRoster: false } : q));
 }
 
 export function ApplicationFormTab({
   study,
   club,
   onSave,
-  onRegistered,
+  onSaved,
 }: {
   study: Study;
   /** 클럽 기수면 질문마다 「출석부 표시」 체크박스. 값은 클럽 설정의 명단 질문 제목 */
   club?: { rosterLabel?: string };
   onSave?: (patch: Partial<Study>) => void;
-  /** 질문이 없던 폼에 처음으로 질문이 저장됐다. */
-  onRegistered?: () => void;
+  /** 질문이 하나 이상인 폼이 저장됐다 — 공개 조건을 채운 상태다. */
+  onSaved?: () => void;
 }) {
   const [questions, setQuestions] = useState<ApplicationQuestion[]>(() => extrasOf(study, club?.rosterLabel));
-  const [formTitle, setFormTitle] = useState(() => study.applicationFormTitle ?? tx(study.title));
-  const [formDescription, setFormDescription] = useState(
-    () => study.applicationFormDescription ?? tx(study.summary) ?? '',
-  );
+  const defaultTitle = tx(study.title);
+  const defaultDescription = tx(study.summary) ?? '';
+  const [formTitle, setFormTitle] = useState(() => study.applicationFormTitle || defaultTitle);
+  const [formDescription, setFormDescription] = useState(() => study.applicationFormDescription || defaultDescription);
+  const [askDays, setAskDays] = useState(() => study.applicationFormAskDays !== false);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const fixedSchedule = kindRules(study).meetings && study.schedule ? tx(study.schedule) : null;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -123,25 +122,30 @@ export function ApplicationFormTab({
   const [focusOption, setFocusOption] = useState<{ id: string; index: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [account, setAccount] = useState(() => ({
-    name: PREVIEW_USER.nickname ?? '홍길동',
-    email: PREVIEW_USER.email,
-  }));
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const savedQuestions = useRef(extrasOf(study, club?.rosterLabel));
 
+  // 비운 채 편집을 끝낸 제목·설명은 기본값으로 되돌린다 — 다시 열었을 때 빈 칸이 아니게
   useEffect(() => {
-    const live = readApplicantAccount();
-    setAccount({
-      name: PREVIEW_USER.nickname ?? live.name,
-      email: PREVIEW_USER.email,
-    });
-  }, []);
+    if (selectedId === HEADER_ID) return;
+    if (!formTitle.trim()) setFormTitle(defaultTitle);
+    if (!formDescription.trim()) setFormDescription(defaultDescription);
+  }, [selectedId, formTitle, formDescription, defaultTitle, defaultDescription]);
+
+  // 새 문항은 목록 끝에 붙는다 — 문항 전체와 저장 버튼까지 보이게 내리고 제목 칸에 포커스를 둔다
+  useEffect(() => {
+    if (!addedId) return;
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    cardRefs.current[addedId]?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    setAddedId(null);
+  }, [addedId]);
 
   // 편집 중인 카드 밖 배경을 누르면 편집 상태를 빠져나온다.
   useEffect(() => {
     if (!selectedId) return;
     function onPointerDown(ev: MouseEvent) {
+      // 누르는 순간 카드를 접으면 아래 버튼이 위로 밀려 클릭이 사라진다
+      if (ev.target instanceof Element && ev.target.closest('[data-keep-editing]')) return;
       const el = selectedId ? cardRefs.current[selectedId] : null;
       if (el && !el.contains(ev.target as Node)) setSelectedId(null);
     }
@@ -183,7 +187,17 @@ export function ApplicationFormTab({
     const q = newQuestion();
     setQuestions((qs) => [...qs, q]);
     setSelectedId(q.id);
+    setAddedId(q.id);
     setSaved(false);
+  }
+
+  function moveOption(id: string, from: number, to: number) {
+    const current = [...(questions.find((item) => item.id === id)?.options ?? [])];
+    if (from === to || to < 0 || to >= current.length) return;
+    const [moved] = current.splice(from, 1);
+    current.splice(to, 0, moved);
+    setOptions(id, current);
+    setFocusOption(null);
   }
 
   function handleDragOver(ev: DragEvent, id: string) {
@@ -264,17 +278,18 @@ export function ApplicationFormTab({
     // TODO(api): PUT /api/admin/studies/{studyId}/application-form
     await new Promise((r) => setTimeout(r, 400));
     const next = reassignIdsOnAnswerShapeChange(savedQuestions.current, questions);
-    const firstSave = savedQuestions.current.length === 0;
     savedQuestions.current = next;
     setQuestions(next);
     onSave?.({
       applicationForm: [DISCORD_QUESTION, ...next],
-      applicationFormTitle: formTitle,
-      applicationFormDescription: formDescription,
+      // 기본값 그대로면 저장하지 않는다 — 스터디 제목·소개를 고치면 따라간다
+      applicationFormTitle: formTitle === defaultTitle ? undefined : formTitle,
+      applicationFormDescription: formDescription === defaultDescription ? undefined : formDescription,
+      applicationFormAskDays: askDays,
     });
     setSaving(false);
     setSaved(true);
-    if (firstSave && next.length > 0) onRegistered?.();
+    if (next.length > 0) onSaved?.();
   }
 
   return (
@@ -297,16 +312,41 @@ export function ApplicationFormTab({
             setFormDescription(v);
             setSaved(false);
           }}
-          account={account}
         />
       </div>
 
       <section data-anno='form:2' className={formCardClass()}>
         <QuestionFillView q={DISCORD_QUESTION} disabled />
       </section>
-      <section data-anno='form:2-1' className={formCardClass()}>
-        <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
-      </section>
+      {kindRules(study).asksDays && (
+        <section data-anno='form:2-1' className={`${formCardClass()} flex items-start gap-2`}>
+          <div className={`min-w-0 flex-1 ${askDays ? '' : 'opacity-50'}`}>
+            <QuestionFillView q={AVAILABLE_DAYS_QUESTION} disabled />
+          </div>
+          <HelpPopover label='참여 가능한 요일 설명'>
+            신청자 탭의 참여 가능 시간 · 반 편성안이 이 답을 써요. 끄면 신청 창에서 묻지 않아요.
+          </HelpPopover>
+          <Switch
+            data-anno='form:2-3'
+            label='요일 묻기'
+                        checked={askDays}
+            onCheckedChange={(next) => {
+              setAskDays(next);
+              setSaved(false);
+            }}
+          />
+        </section>
+      )}
+      {fixedSchedule && (
+        <section data-anno='form:2-2' className={`${formCardClass()} flex items-start gap-2`}>
+          <div className='min-w-0 flex-1'>
+            <Checkbox label={`${fixedSchedule} 참여 가능합니다`} disabled />
+          </div>
+          <HelpPopover label='진행 일정 문항 설명'>
+            정보 탭의 진행 일정으로 자동 추가돼요. 일정을 비우면 빠져요.
+          </HelpPopover>
+        </section>
+      )}
 
       <p data-anno='form:3' className='type-body-sm text-fg-muted'>
         변경한 질문은 이후 신청부터 적용됩니다.
@@ -343,6 +383,7 @@ export function ApplicationFormTab({
                     error={issues[q.id] === '질문 제목을 입력해 주세요.' ? issues[q.id] : undefined}
                   />
                   <Select
+                    aria-label='질문 타입'
                     value={q.type}
                     onChange={(ev) => {
                       const type = ev.target.value as ApplicationQuestionType;
@@ -350,6 +391,7 @@ export function ApplicationFormTab({
                         type,
                         options: needsOptions(type) ? seedOptions(q.options) : undefined,
                         allowOther: allowsOther(type) ? q.allowOther : undefined,
+                        showInRoster: type === 'textarea' && q.showInRoster ? false : q.showInRoster,
                       });
                     }}
                   >
@@ -364,8 +406,9 @@ export function ApplicationFormTab({
                 <Textarea
                   value={q.description ?? ''}
                   onChange={(ev) => update(q.id, { description: ev.target.value })}
+                  label='설명'
+                  help={MARKDOWN_HINT}
                   placeholder='설명 (선택)'
-                  helper={MARKDOWN_HINT}
                   rows={3}
                 />
 
@@ -379,6 +422,7 @@ export function ApplicationFormTab({
                     onAdd={() => addOption(q.id)}
                     onAddAfter={(index) => addOption(q.id, index)}
                     onRemove={(index) => removeOption(q.id, index)}
+                    onMove={(from, to) => moveOption(q.id, from, to)}
                     onToggleOther={(on) => update(q.id, { allowOther: on })}
                   />
                 ) : (
@@ -397,7 +441,7 @@ export function ApplicationFormTab({
                       checked={q.required}
                       onChange={(ev) => update(q.id, { required: ev.target.checked })}
                     />
-                    {club && (
+                    {club && q.type !== 'textarea' && (
                       <Checkbox
                         data-anno='form:3-3'
                         label='출석부 표시'
@@ -479,13 +523,13 @@ export function ApplicationFormTab({
         );
       })}
 
-      <div>
+      <div data-keep-editing className='flex flex-wrap items-center gap-2'>
         <Button data-anno='form:3-1' size='sm' variant='secondary' leadingIcon={<Plus size={15} />} onClick={add}>
           질문 추가
         </Button>
       </div>
 
-      <div className='flex items-center gap-3 pt-1'>
+      <div ref={bottomRef} data-keep-editing className='flex items-center gap-3 pt-1'>
         {saved && <span className='type-label-lg text-success-700'>저장되었습니다.</span>}
         <Button data-anno='form:4' className='ml-auto' onClick={save} loading={saving}>
           저장

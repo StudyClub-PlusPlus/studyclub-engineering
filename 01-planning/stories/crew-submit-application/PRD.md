@@ -91,21 +91,23 @@ flowchart LR
 - **정책**
   - 모든 신청 폼에 둔다. 캡틴이 빼거나 타입을 바꾸지 못한다
   - 계정에 값이 있으면 그 값으로 채운다. 지원자가 고칠 수 있다
-  - 제출 때 고친 값을 계정에 다시 저장한다
+  - 낸 값은 신청서에 저장한다. 계정 별명이 없으면 계정에도 저장하고, 이미 있으면 덮어쓰지 않는다
   - Empty 불가. MIN 1자. MAX 100자. ENUM 없음. 기본값 = 계정 별명, 없으면 빈 칸
   - 공백만이면 빈 값으로 본다. 줄바꿈·탭은 공백으로 바꾼 뒤 trim
   - 특수문자·이모지 허용. 허용 문자 목록을 두지 않는다
   - 입력칸에서 100자를 넘기지 못한다. 현재 글자 수와 상한을 함께 보여 준다
   - 실패 시 이 항목으로 화면을 옮긴다
-- **데이터**: `ACCOUNT.DISCORD_NICKNAME`
+- **데이터**: `FORM_ANSWER.discordNickname` (기본값 `ACCOUNT.DISCORD_NICKNAME`)
 
 ### 3. 참여 가능한 요일
 
 - **내용**: 라벨 `참여 가능한 요일`. 월요일부터 일요일
 - **동작**: 여러 요일을 고르거나 해제한다
 - **정책**
-  - 스터디 · 클럽 신청 폼 모두에 둔다. 진행 일정 유무와 무관하다
-  - 클럽 기수는 일정 참여 확인(§2)만 묻지 않는다 — 모임 시각이 없다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
+  - 스터디 신청 폼에 둔다. 진행 일정 유무와 무관하다
+  - 클럽 신청 폼에는 두지 않고 요일을 받지 않는다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
+  - 캡틴이 폼에서 끄면 이 항목을 보이지 않고 요일을 보내지 않는다
+  - 클럽 기수는 일정 참여 확인(§2)도 묻지 않는다 — 모임 시각이 없다 ([POL-0012](../../_registry/policies/POL-0012-club-cohort.md))
   - Empty 불가. MIN 1개. MAX 7개
   - ENUM `mon` `tue` `wed` `thu` `fri` `sat` `sun`. 화면 라벨이 아니라 이 키로 저장한다
   - 기본값 없음(미선택)
@@ -338,7 +340,7 @@ erDiagram
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
 | BE | `GET /api/studies/{studyId}/applications/me` | 구현완료 | 없음 |
-| BE | `PATCH /api/me` (별명 갱신) | 구현완료 · 2026-12 개편으로 별명은 서버가 `이름/직군/지역`으로 만든다 ([profile-fields 스펙](../../../specs/profile-fields/spec.md)) | 신청 제출이 계정 별명을 덮어쓰지 않도록 변경 · 제출 403 을 `errorCode` 로 분기. 신청서 별명 항목 제거는 이번 개발 뒤 스터디 스쿼드에 따로 요청 |
+| BE | `PATCH /api/me` (별명 갱신) | 구현완료 · 2026-12 개편으로 별명은 서버가 `이름/직군/지역`으로 만든다 ([profile-fields 스펙](../../../specs/profile-fields/spec.md)) | 제출 403 을 `errorCode` 로 분기 (이미 있는 계정 별명은 덮어쓰지 않고, 없을 때만 저장한다 — PR #684). 신청서 별명 항목 제거는 이번 개발 뒤 스터디 스쿼드에 따로 요청 |
 | BE | `POST /api/me/discord/link` | 구현완료 — 프론트 OAuth 팝업 연결됨 (DSC-04, #369) | 없음 |
 | Playground | 가입 후 선택·신청 복귀·연결 실패 | 구현 · 브라우저 시뮬레이션 | 없음 |
 
@@ -361,7 +363,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 
 | 대상 | 필드 | 제약 |
 | --- | --- | --- |
-| 계정 | `DISCORD_NICKNAME` | VARCHAR(100). 위 표. 신청 제출 때 계정에도 쓴다 |
+| 계정 | `DISCORD_NICKNAME` | VARCHAR(100). 신청 칸의 기본값. 값이 없으면 신청 제출 때 낸 별명을 저장하고, 있으면 바꾸지 않는다. 낸 값은 항상 신청의 `FORM_ANSWER` 에 남는다 |
 | 계정 | `DISCORD_ID` · `DISCORD_HANDLE` | 연동 완료 뒤에만 폼을 연다. 신청 POST도 이 값이 있어야 한다 |
 | 신청 | `FORM_ANSWER` | JSON. 별명·요일·일정 확인·추가 질문 답. 행이 있으면 제출 완료 |
 | 신청 | `QUESTIONS_SNAPSHOT` | JSON. 답을 검사한 그 질문의 사본. 캡틴이 폼을 고쳐도 이 신청은 이 사본으로 읽는다 |
@@ -386,7 +388,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 | --- | --- | --- |
 | `id` | Y | 문자열. `FORM_ANSWER.answers` 키 |
 | `label` | Y | 질문 제목 |
-| `type` | Y | ENUM `TEXT` `TEXTAREA` `RADIO` `CHECKBOX` `SELECT` |
+| `type` | Y | ENUM `TEXT` `TEXTAREA` `RADIO` `CHECKBOX` `SELECT` `TIME` |
 | `required` | Y | `true`면 해당 타입 행의 Empty 불가 |
 | `options` | `RADIO`·`CHECKBOX`·`SELECT`이면 Y | 문자열 배열. 유효값 표 ENUM |
 | `allowOther` | N | `RADIO`·`CHECKBOX`만. `true`면 라벨 `기타`와 자유 입력 |
@@ -395,7 +397,7 @@ trim 후 판정. 클라이언트와 서버가 같은 표. 추가 질문 MIN/MAX�
 
 min/max 필드 없음. 길이·개수 상한은 유효값 표.
 
-타입 → 유효값 표: `TEXT` 단답 · `TEXTAREA` 장문 · `RADIO`/`SELECT` 하나만 고름 · `CHECKBOX` 여러 개 고름
+타입 → 유효값 표: `TEXT` 단답 · `TEXTAREA` 장문 · `RADIO`/`SELECT` 하나만 고름 · `CHECKBOX` 여러 개 고름 · `TIME` 시각(`HH:mm` 24시간, 시간대 변환 없음. 형식이 다르면 `시각을 HH:mm 으로 입력해 주세요.`)
 
 `FORM_ANSWER` 구성:
 
@@ -414,7 +416,7 @@ min/max 필드 없음. 길이·개수 상한은 유효값 표.
   - `FORBIDDEN`(디스코드 미연동) → 연동 팝업. 카피는 연동 없음과 같다
   - 어느 경우든 작성하던 신청서 내용은 지우지 않고, 절차를 마치면 같은 스터디의 신청 흐름으로 돌아와 이어서 제출한다
 - 폼을 열 때 `GET /api/studies/{id}/application-form`. 실패·시간 초과면 신청하지 않는다. `다시 시도`
-- 저장: 신청 1건. `STUDY_APPLICATION.RECRUITMENT_ID` = 그 기수에서 열려 있는 모집 회차. 계정 별명(`ACCOUNT.DISCORD_NICKNAME`)은 갱신하지 않는다 — 2026-12 개편으로 서버가 프로필에서 만든다. 신청서 답에는 제출한 별명을 남긴다. 같은 트랜잭션에서 명부 편입 — 스터디의 기본반으로 (반을 나누면 캡틴이 옮긴다)
+- 저장: 신청 1건. `STUDY_APPLICATION.RECRUITMENT_ID` = 그 기수에서 열려 있는 모집 회차. 계정 별명(`ACCOUNT.DISCORD_NICKNAME`)이 없으면 제출한 별명을 저장하고, 이미 있으면 덮어쓰지 않는다(2026-12-24 소유자 결정). 신청서 답에는 제출한 별명을 남긴다. 같은 트랜잭션에서 명부 편입 — 스터디의 기본반으로 (반을 나누면 캡틴이 옮긴다)
 - 신청 취소·승인·거절 없음. 대기·취소 상태값을 두지 않는다. 신청을 없앨 때는 `STUDY_APPLICATION` 행을 삭제하고, 제출 때 만든 명부 행도 같이 삭제한다
 - 중복: 같은 기수에 신청 행이 있으면 저장하지 않음
 - 신청 폼 변경: 보낸 `questionVersion` 이 지금 폼과 다르면 저장하지 않고 `409` 신청 폼 변경. 이미 신청·참여 중·마감·정원 검사 뒤에 본다

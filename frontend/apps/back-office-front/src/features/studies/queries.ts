@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   closeRecruitment,
-  clubCohorts,
   closeStudy,
+  clubCohorts,
+  clubPeriod,
   createNextCohort,
   createStudy,
   deleteStudy,
   linkStudyDiscord,
+  nextCohortPreview,
   publishStudy,
   reopenRecruitment,
   studyDetail,
@@ -46,7 +48,9 @@ export function useClubCohorts(programId: number, programTitle: string, enabled 
     queryFn: () => clubCohorts(programId, programTitle),
     select: (items) =>
       items
-        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .flatMap((s) =>
+          s.startAt ? [{ studyId: s.studyId, month: s.cohortMonth ?? seoulDay(s.startAt).slice(0, 7) }] : [],
+        )
         .sort((a, b) => a.month.localeCompare(b.month)),
     enabled,
   });
@@ -63,6 +67,18 @@ export function useStudyDetail(studyId: number, options: { enabled?: boolean; st
     queryFn: () => studyDetail(studyId),
     retry: false,
     ...options,
+  });
+}
+
+export function useClubPeriod(enabled: boolean) {
+  return useQuery({ queryKey: [...studyKeys.all, 'club-period'], queryFn: clubPeriod, enabled, retry: false });
+}
+
+export function useNextCohortPreview(studyId: number) {
+  return useQuery({
+    queryKey: [...studyKeys.detail(studyId), 'next-cohort'],
+    queryFn: () => nextCohortPreview(studyId),
+    retry: false,
   });
 }
 

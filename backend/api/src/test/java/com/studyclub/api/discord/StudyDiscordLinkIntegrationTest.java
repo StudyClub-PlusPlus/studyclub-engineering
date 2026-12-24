@@ -332,8 +332,12 @@ class StudyDiscordLinkIntegrationTest {
                                 "ALGORITHM",
                                 "studyKind",
                                 "CLUB",
+                                "programTitle",
+                                title,
                                 "startAt",
-                                "2099-01-01"));
+                                "2099-01-01",
+                                "endAt",
+                                "2099-01-31"));
         body.putAll(extra);
         var response =
                 rest.postForEntity("/api/admin/studies", authenticated(ADMIN_ID, body), Void.class);

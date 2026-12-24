@@ -17,6 +17,7 @@
       "click": ["응답자별"],
       "scrollTo": "[data-anno~=\"results:4\"]",
       "scrollLeft": { "selector": "[data-anno~=\"results:4\"] .card", "px": 3000 }
-    }
+    },
+    {"story": "captain-application-results", "name": "results-club", "title": "신청 결과(클럽 기수) — 참여 가능한 요일 칸이 없다", "path": "/proto/console/studies/4?tab=results"}
   ]
 }

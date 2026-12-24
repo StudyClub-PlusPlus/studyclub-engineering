@@ -27,6 +27,16 @@
       "click": [
         "스터디 복제"
       ]
+    },
+    {
+      "story": "captain-reuse-ended-study",
+      "name": "reuse-search",
+      "title": "원본 검색 목록: 카테고리 · 시작 연월 · ID",
+      "path": "/proto/console/studies?new=1",
+      "viewport": "desktop",
+      "fill": {
+        "복제할 스터디": "스터디"
+      }
     }
   ]
 }
