@@ -130,6 +130,7 @@ public class StudyApplicationService {
 
         StudyApplication saved = studyApplicationRepository.save(application);
         StudyParticipant participant = joinRoster(accountId, studyId);
+        saveDiscordNicknameIfAbsent(account, answer.discordNickname());
         eventPublisher.publishEvent(
                 StudyApplicationSubmitted.of(
                         saved.getId(),
@@ -253,7 +254,15 @@ public class StudyApplicationService {
                 .getId();
     }
 
-    /** 별명은 요청 값을 신청서에만 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. 계정 별명은 바꾸지 않는다 (2026-12-23). */
+    /** 계정에 별명이 없을 때만 신청 값을 계정에도 저장한다. 이미 있으면 덮어쓰지 않는다 (2026-12-24). */
+    private static void saveDiscordNicknameIfAbsent(Account account, String submitted) {
+        String stored = account.getDiscordNickname();
+        if (stored == null || stored.isBlank()) {
+            account.changeDiscordNickname(submitted);
+        }
+    }
+
+    /** 별명은 요청 값을 신청서에 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. */
     private StudyApplicationAnswer normalizeAnswer(
             Study study,
             SubmitStudyApplicationRequest request,

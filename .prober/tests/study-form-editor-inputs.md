@@ -29,6 +29,7 @@
 | FM-INPUT-21 | 클럽 기수의 신청 폼 탭과 크루 신청 창을 연다 | 두 화면 모두 `참여 가능한 요일`이 없고 `요일 묻기` 스위치도 없다 |
 | FM-INPUT-22 | 클럽 기수에 `availableDays` 를 담아 API 로 신청하고 신청 결과 · 신청자 탭을 연다 | 201. 요일 칸 · 요일 열이 없다 |
 | FM-INPUT-23 | 크루 신청 창에서 채워진 디스코드 서버 별명을 고쳐 신청하고, 캡틴으로 신청 결과의 응답자별 표를 연다 | 칸을 고칠 수 있고 `새로고침` 단추가 없으며, 칸 아래에 `예) 홍길동/SWE/산호세/시스템디자인`이 보인다. 표에는 고친 별명이 보인다 |
-| FM-INPUT-24 | 별명을 고쳐 신청한 뒤 같은 계정으로 다른 스터디의 신청 창을 연다 | 별명 칸은 고치기 전 계정 값으로 채워져 있다 |
+| FM-INPUT-24 | 계정에 별명이 있는 크루가 별명을 고쳐 신청한 뒤 같은 계정으로 다른 스터디의 신청 창을 연다 | 별명 칸은 고치기 전 계정 값으로 채워져 있다 |
+| FM-INPUT-25 | 계정에 별명이 없는 크루가 별명을 입력해 신청한 뒤 다른 스터디의 신청 창을 연다 | 별명 칸이 처음 신청에 입력한 값으로 채워져 있다 |
 
 로컬 회귀 테스트: 백오피스 `src/features/application-form/*.test.tsx`, core-front `src/features/applications/schema.test.ts`, 백엔드 `StudyApplicationAnswerTest` · `StudyApplicationFormIntegrationTest`.

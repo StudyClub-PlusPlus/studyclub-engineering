@@ -18,7 +18,7 @@ import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/f
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
-import { getUser, setUser } from '@/features/auth/auth';
+import { getUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
@@ -381,7 +381,8 @@ export function ApplyDialog({
       await submitMutation.mutateAsync(reqBody);
 
       const user = getUser();
-      if (user) setUser({ ...user, discordNickname: normalizedNick });
+      // 계정 저장 여부는 서버가 정한다(비어 있을 때만) — 입력값을 세션에 넣지 않고 다시 읽는다
+      if (user) void syncDiscordNickname(user.id);
 
       addApplication({
         studyId: study.id,
