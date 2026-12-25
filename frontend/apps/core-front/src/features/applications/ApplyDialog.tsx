@@ -18,11 +18,13 @@ import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/f
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
+import { StudyIntro } from '@/features/applications/StudyIntro';
 import { getUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { syncDiscordNickname } from '@/features/profile/discord';
 import { getDiscordNickname, getRegion } from '@/features/profile/local-state';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
+import { studyTimezoneLabel } from '@/features/studies/recruit';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
@@ -55,10 +57,14 @@ function StudyFormHeader({
       <FormHeaderCard
         title={form?.title ?? t(study.title, locale)}
         summary={form?.description ?? t(study.summary, locale)}
+        aside={cats.join(' · ')}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
-        <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+        <dl className='flex flex-col gap-2 type-body-sm'>
+          <div className='flex items-start gap-2'>
+            <dt className='shrink-0 font-semibold text-fg'>{t({ ko: '모집 시간대', en: 'Recruiting time zone' }, locale)}</dt>
+            <dd className='text-fg-secondary'>{studyTimezoneLabel(study, locale)}</dd>
+          </div>
           <div className='flex items-start gap-2'>
             <dt className='shrink-0 font-semibold text-fg'>{m('common.schedule', locale)}</dt>
             <dd className='flex items-center gap-1.5 text-fg-secondary'>
@@ -71,12 +77,7 @@ function StudyFormHeader({
             <dd className='text-fg-secondary'>{deadlineLabel}</dd>
           </div>
         </dl>
-        {form?.detail && (
-          <div className='mt-4 border-t border-border pt-4'>
-            <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
-            <p className='mt-2 whitespace-pre-line type-body-sm text-fg-secondary'>{form.detail}</p>
-          </div>
-        )}
+        {form?.detail && <StudyIntro detail={form.detail} locale={locale} />}
       </section>
     </div>
   );
@@ -240,9 +241,9 @@ export function ApplyDialog({
     el.style.animation = '';
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const id = window.setTimeout(() => {
-      const control = el.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
-      );
+      const control =
+        el.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ??
+        el.querySelector<HTMLElement>('button:not([disabled])');
       (control ?? el).focus({ preventScroll: true });
     }, 280);
     return () => window.clearTimeout(id);

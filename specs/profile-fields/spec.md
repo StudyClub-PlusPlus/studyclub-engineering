@@ -37,7 +37,7 @@
 - **`DISCORD_NICKNAME`(VARCHAR 100)** 을 두 경로가 덮어쓴다.
   - 디스코드 연동(`AccountDiscordLinkService`): 디스코드 서버에서 보이는 이름으로 덮어쓴다.
   - 스터디 신청 제출(`StudyApplicationService`): 신청서 별명 칸에 적은 값으로 덮어쓴다.
-- **동의 종류**: `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 버전은 모두 `1.0` 이다.
+- **동의 종류**: `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 코드의 버전은 모두 `1.0` 이다. `PRIVACY_POLICY` 는 `2.0` 으로 올린다 (2026-12-25 결정, 코드 반영 전).
 - **온보딩 가드**: `@RequireOnboarding` 가드(`OnboardingGuardInterceptor`)는 `ONBOARDING_COMPLETED_AT` 만 본다.
   - 스터디 신청 제출 · 일정(회차) 쓰기 · 반 공지 · 반 규칙 API 에는 가드가 없다. 인증만 본다.
 - **행사 신청 판정**: `ApplyBlockedReason` 이 `ONBOARDING_REQUIRED` 를 상세 화면 판정과 신청 거절에 같이 쓴다.
@@ -480,7 +480,7 @@ PRD 는 「`PATCH /api/me` 또는 전용 보충 저장 API」로 열어 뒀다. 
   - 화면만 막으면 API 로는 동의 없이 연결된다. 그래서 서버도 받는다.
 - **저장 위치**: 연결에 성공한 트랜잭션에서 `THIRD_PARTY_TRANSFER` 행을 쓴다(「동의」 규칙).
   - 디스코드 쪽 오류 · `409 CONFLICT` · `409 DISCORD_UNLINK_BLOCKED` 로 실패하면 동의 행도 남기지 않는다. 연결 상태는 성공한 뒤에만 바꾼다는 PRD 원칙과 같다.
-- **서버 별명을 덮어쓰지 않는다** (위 「지금 이 컬럼을 덮어쓰는 두 경로」).
+- **서버 별명을 덮어쓰지 않는다** (위 「지금 이 컬럼을 덮어쓰는 두 경로」). 당분간은 신청 창 별명 「새로고침」이 다시 연동해 계정 별명을 덮어쓰고, PR #657 머지 때 덮어쓰지 않는 것으로 바꾼다 (2026-12-25 결정).
 
 | 상태 | errorCode | 조건 |
 |------|-----------|------|

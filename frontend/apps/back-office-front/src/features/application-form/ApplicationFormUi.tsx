@@ -480,7 +480,7 @@ export function QuestionFillView({
                 disabled={locked}
                 className='h-4 w-4 shrink-0 border-border accent-(--color-brand)'
               />
-              <span className='type-body-sm text-neutral-800'>기타:</span>
+              <span className='type-body-sm text-neutral-800'>기타</span>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
                 disabled={locked}

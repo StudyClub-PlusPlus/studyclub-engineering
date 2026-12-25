@@ -3,6 +3,7 @@ package com.studyclub.api.cleanup;
 import com.studyclub.api.analytics.AnalyticsDeletionCleanup;
 import com.studyclub.api.audit.AuditRetentionService;
 import com.studyclub.api.feedback.FeedbackRetentionService;
+import com.studyclub.api.study.StudyViewRetentionService;
 import com.studyclub.api.upload.UploadService;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,6 +24,8 @@ public class CleanupScheduler {
     private final boolean feedbackEnabled;
     private final boolean storageEnabled;
     private final boolean auditEnabled;
+    private final StudyViewRetentionService studyViews;
+    private final boolean studyViewsEnabled;
 
     public CleanupScheduler(
             CleanupRunner runner,
@@ -33,7 +36,9 @@ public class CleanupScheduler {
             AuditRetentionService audit,
             @Value("${feedback.retention.enabled:true}") boolean feedbackEnabled,
             @Value("${upload.cleanup.enabled:true}") boolean storageEnabled,
-            @Value("${audit.retention.enabled:true}") boolean auditEnabled) {
+            @Value("${audit.retention.enabled:true}") boolean auditEnabled,
+            StudyViewRetentionService studyViews,
+            @Value("${study-view.retention.enabled:true}") boolean studyViewsEnabled) {
         this.analytics = analytics;
         this.analyticsEnabled = analyticsEnabled;
         this.runner = runner;
@@ -43,10 +48,13 @@ public class CleanupScheduler {
         this.feedbackEnabled = feedbackEnabled;
         this.storageEnabled = storageEnabled;
         this.auditEnabled = auditEnabled;
+        this.studyViews = studyViews;
+        this.studyViewsEnabled = studyViewsEnabled;
         runner.register("feedback", feedbackEnabled);
         runner.register("storage", storageEnabled);
         runner.register("audit", auditEnabled);
         runner.register("analytics", analyticsEnabled);
+        runner.register("study-view", studyViewsEnabled);
     }
 
     @Scheduled(
@@ -80,5 +88,13 @@ public class CleanupScheduler {
             initialDelayString = "${cleanup.initial-delay-ms:60000}")
     public void analytics() {
         if (analyticsEnabled) runner.run("analytics", () -> analytics.cleanUp(Instant.now()));
+    }
+
+    @Scheduled(
+            scheduler = "dataCleanupScheduler",
+            fixedDelayString = "${cleanup.fixed-delay-ms:86400000}",
+            initialDelayString = "${cleanup.initial-delay-ms:60000}")
+    public void studyViews() {
+        if (studyViewsEnabled) runner.run("study-view", () -> studyViews.cleanUp(Instant.now()));
     }
 }

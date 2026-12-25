@@ -175,6 +175,7 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
 export function FormHeaderCard({
   title,
   summary,
+  aside,
   editable,
   selected,
   onSelect,
@@ -184,6 +185,8 @@ export function FormHeaderCard({
 }: {
   title: string;
   summary?: string;
+  /** 제목 옆에 붙는 짧은 표시 (카테고리) */
+  aside?: string;
   /** true 면 캡틴이 제목·설명을 직접 고칠 수 있다 (콘솔 전용). 지원자 화면에서는 생략한다 */
   editable?: boolean;
   selected?: boolean;
@@ -235,7 +238,10 @@ export function FormHeaderCard({
         </div>
       ) : (
         <>
-          <h2 className='type-title-lg text-fg'>{title}</h2>
+          <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
+            <h2 className='type-title-lg text-fg'>{title}</h2>
+            {aside && <span className='type-label-sm uppercase text-fg-muted'>{aside}</span>}
+          </div>
           {summary && <MarkdownLite text={summary} className='mt-2 type-body-sm text-fg-secondary' />}
         </>
       )}

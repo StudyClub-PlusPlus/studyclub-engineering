@@ -63,7 +63,7 @@ public record RecruitmentTimeZones(RecruitmentTimeZoneMode mode, List<String> zo
     /** 콘솔 목록의 모집 시간대 한 줄. */
     public String label() {
         return switch (mode) {
-            case ALL -> "동시";
+            case ALL -> "한국 미국 동시";
             case UNSET -> "미정";
             case SELECTED ->
                     String.join(

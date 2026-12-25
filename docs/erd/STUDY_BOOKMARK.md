@@ -19,6 +19,3 @@
 ## 제약
 - `UNIQUE(ACCOUNT_ID, STUDY_COHORT_ID)`
 - 인덱스 `(STUDY_COHORT_ID)` — 북마크 수 집계
-
-## 미확정
-- 조회수(`STUDY_VIEW`) 테이블 — 요구사항에 "조회수 필요". drawio 에는 없음. 별도 테이블 또는 STUDY.VIEW_COUNT 카운터.

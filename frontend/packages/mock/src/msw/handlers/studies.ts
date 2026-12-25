@@ -196,6 +196,11 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
     ],
   },
   {
+    method: 'POST',
+    path: '/:id/views',
+    presets: [{ label: '기록', status: 200, response: { viewCount: 13 } }],
+  },
+  {
     method: 'PATCH',
     path: '/:id',
     presets: [

@@ -203,6 +203,14 @@ export async function fetchDiscordHandle(accountId: number): Promise<string | nu
   }
 }
 
+async function readDiscordNickname(accountId: number): Promise<string | null> {
+  const me = await getQueryClient().fetchQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount });
+  const nick = me.discordNickname?.trim() || null;
+  const user = getUser();
+  if (user && user.discordNickname !== nick) setUser({ ...user, discordNickname: nick });
+  return nick;
+}
+
 /**
  * 서버에 저장된 디스코드 서버 별명을 다시 읽어 세션 회원 정보에도 넣는다. 연동이 별명을 새로 저장하므로 연동 직후 · 신청 폼을 열 때 부른다.
  * 읽지 못하면 세션에 있던 값을 준다 — 신청 폼은 그 값으로도 제출할 수 있다.
@@ -210,12 +218,17 @@ export async function fetchDiscordHandle(accountId: number): Promise<string | nu
 export async function syncDiscordNickname(accountId: number): Promise<string | null> {
   const fallback = getUser()?.discordNickname ?? null;
   try {
-    const me = await getQueryClient().fetchQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount });
-    const nick = me.discordNickname?.trim() || null;
-    const user = getUser();
-    if (user && user.discordNickname !== nick) setUser({ ...user, discordNickname: nick });
-    return nick;
+    return await readDiscordNickname(accountId);
   } catch {
     return fallback;
   }
+}
+
+/**
+ * 신청 폼 「새로고침」 — 다시 연동해 서버가 디스코드 서버 별명을 새로 저장하게 한 뒤 읽는다.
+ * 읽지 못하면 던진다 — 옛 값을 새 값처럼 주면 지원자가 고쳐 둔 칸을 덮는다.
+ */
+export async function refreshDiscordNickname(accountId: number, code: Promise<string>): Promise<string | null> {
+  await linkDiscord(accountId, code, 'apply_nickname_refresh');
+  return readDiscordNickname(accountId);
 }

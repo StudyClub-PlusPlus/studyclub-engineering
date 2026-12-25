@@ -242,7 +242,7 @@ export function StudyBrowser({
               hideLabel
               locale={locale}
               value={timezone}
-              options={[{ value: 'all', label: locale === 'ko' ? '시간대 전체' : 'All time zones' }, ...timezoneOptions]}
+              options={[{ value: 'all', label: locale === 'ko' ? '모집 시간대 전체' : 'All time zones' }, ...timezoneOptions]}
               onChange={setTimezone}
             />
           </div>

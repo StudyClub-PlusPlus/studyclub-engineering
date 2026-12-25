@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 const httpMock: Mock<(path: string, init?: RequestInit) => Promise<null>> = vi.fn(async () => null);
 const setQueryData = vi.fn();
 const invalidateQueries = vi.fn(async () => undefined);
+const fetchQuery = vi.fn(async (): Promise<{ discordNickname: string | null }> => ({ discordNickname: null }));
+const setUser = vi.fn();
+vi.mock('@/features/auth/auth', () => ({
+  getUser: () => ({ id: 12, discordNickname: '옛 별명' }),
+  setUser: (user: unknown) => setUser(user),
+}));
 
 vi.mock('@/lib/http', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/http')>(),
@@ -22,7 +28,7 @@ const trackMock = vi.fn();
 vi.mock('@/lib/analytics', () => ({ track: (e: unknown) => trackMock(e) }));
 
 vi.mock('@/lib/query-client', () => ({
-  getQueryClient: () => ({ setQueryData, invalidateQueries }),
+  getQueryClient: () => ({ setQueryData, invalidateQueries, fetchQuery }),
 }));
 
 vi.mock('@/features/profile/queries', () => ({
@@ -90,5 +96,33 @@ describe('linkDiscord', () => {
       name: 'Discord Connect Failed',
       props: { source: 'apply_gate', reason: 'already_linked', http_status: 409 },
     });
+  });
+});
+
+describe('refreshDiscordNickname', () => {
+  beforeEach(() => {
+    httpMock.mockClear();
+    trackMock.mockClear();
+    setUser.mockClear();
+  });
+
+  it('다시 연동한 뒤 서버에 저장된 별명을 읽어 준다', async () => {
+    fetchQuery.mockResolvedValueOnce({ discordNickname: ' 새 별명 ' });
+    const { refreshDiscordNickname } = await import('./discord');
+
+    await expect(refreshDiscordNickname(12, Promise.resolve('code-abc'))).resolves.toBe('새 별명');
+    expect(httpMock).toHaveBeenCalledWith('/api/me/discord/link', expect.objectContaining({ method: 'POST' }));
+    expect(trackMock).toHaveBeenCalledWith({
+      name: 'My Discord Connected',
+      props: { source: 'apply_nickname_refresh' },
+    });
+    expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ discordNickname: '새 별명' }));
+  });
+
+  it('연동 뒤 별명을 읽지 못하면 옛 값을 주지 않고 던진다', async () => {
+    fetchQuery.mockRejectedValueOnce(new Error('offline'));
+    const { refreshDiscordNickname } = await import('./discord');
+
+    await expect(refreshDiscordNickname(12, Promise.resolve('code-abc'))).rejects.toThrow('offline');
   });
 });

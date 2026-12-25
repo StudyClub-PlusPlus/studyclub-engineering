@@ -190,7 +190,7 @@ export function StudyBrowser({
               label='모집 시간대 필터'
               hideLabel
               value={timezone}
-              options={[{ value: 'all', label: '시간대 전체' }, ...zoneOptions]}
+              options={[{ value: 'all', label: '모집 시간대 전체' }, ...zoneOptions]}
               onChange={(tz) => setFilters({ tz: tz as TimezoneFilter })}
             />
             {candidates.isError && (

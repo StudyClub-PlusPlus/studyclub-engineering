@@ -21,7 +21,13 @@ vi.mock('@/features/applications/storage', () => ({
   getApplication: () => undefined,
   addApplication: vi.fn(),
 }));
-vi.mock('@/features/profile/discord', () => ({ syncDiscordNickname: session.sync }));
+vi.mock('@/features/profile/discord', () => ({
+  syncDiscordNickname: session.sync,
+  DISCORD_LINK_READY: true,
+  DiscordPopupError: class extends Error {},
+  requestDiscordCode: vi.fn(),
+  refreshDiscordNickname: vi.fn(),
+}));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 
 const study = {
@@ -30,6 +36,7 @@ const study = {
   title: { ko: '알고리즘 스터디', en: 'Algorithms' },
   summary: { ko: '함께 풉니다', en: 'Solve together' },
   status: 'recruiting',
+  category: 'SOFTWARE',
 } as unknown as Study;
 
 const reason = { id: 'reason', label: '지원 사유', type: 'TEXT', required: true, options: null, allowOther: null };
@@ -144,6 +151,58 @@ describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () 
   });
 });
 
+describe('스터디 신청 — 스터디 소개는 접어 둔다', () => {
+  const detail = '## 소개\n\n첫 문단입니다.\n\n둘째 문단은 https://example.com 을 봐요.';
+
+  it('접힌 채 시작하고 「스터디 소개」 단추로 전문을 펼치고 접는다', async () => {
+    mount([{ ...form(['처음'], 'v1'), detail }], []);
+    const toggle = await screen.findByRole('button', { name: '스터디 소개' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('첫 문단입니다.')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/둘째 문단/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://example.com' })).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.queryByText(/둘째 문단/)).not.toBeInTheDocument();
+  });
+
+  it('소개가 없으면 단추도 없다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    await screen.findByRole('textbox', { name: /지원 사유/ });
+    expect(screen.queryByRole('button', { name: '스터디 소개' })).not.toBeInTheDocument();
+  });
+});
+
+describe('스터디 신청 — 스터디 정보', () => {
+  it('모집 시간대를 보여 준다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    expect((await screen.findByText('모집 시간대')).nextElementSibling?.textContent).toBe('미정');
+  });
+
+  it('카테고리는 설문 제목 옆에 둔다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    const title = await screen.findByRole('heading', { name: '알고리즘 스터디 신청' });
+    expect(title.nextElementSibling?.textContent).toBe('SOFTWARE');
+  });
+});
+
+describe('스터디 신청 — 기타 선택지', () => {
+  it.each(['RADIO', 'CHECKBOX'])('%s 문항의 라벨은 콜론 없는 「기타」다', async (type) => {
+    const other = { id: 'other', label: '참여 경로', type, required: false, options: ['지인'], allowOther: true };
+    mount([{ ...form(['처음'], 'v1'), questions: [other] }], []);
+
+    expect(await screen.findByText('기타')).toBeInTheDocument();
+    expect(screen.queryByText('기타:')).not.toBeInTheDocument();
+  });
+});
+
 describe('스터디 신청 — 요일 문항을 끈 폼', () => {
   it('참여 가능한 요일을 보이지 않고 요일을 비워 보낸다', async () => {
     const fetch = mount([{ ...form(['처음'], 'v1'), askAvailableDays: false }], [new Response(null, { status: 201 })]);
@@ -159,14 +218,25 @@ describe('스터디 신청 — 요일 문항을 끈 폼', () => {
 });
 
 describe('스터디 신청 — 디스코드 서버 별명', () => {
+  it('별명을 비우고 신청하면 「?」 가 아니라 입력 칸으로 포커스가 간다', async () => {
+    // jsdom 에는 scrollIntoView 가 없다
+    Element.prototype.scrollIntoView = vi.fn();
+    mount([form(['처음'], 'v1')], []);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    const nickname = screen.getByRole('textbox', { name: /디스코드 서버 별명/ });
+    await userEvent.clear(nickname);
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(nickname).toHaveFocus());
+  });
+
   it('계정 값으로 채워 두고, 고친 값을 그대로 보낸다', async () => {
     const fetch = mount([form(['처음'], 'v1')], [new Response(null, { status: 201 })]);
 
     await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
     const nickname = screen.getByRole('textbox', { name: /디스코드 서버 별명/ });
     expect(nickname).toHaveValue('홍길동/SWE/서울/백엔드');
-    expect(screen.queryByRole('button', { name: '새로고침' })).not.toBeInTheDocument();
-    expect(nickname).toHaveAccessibleDescription('예) 홍길동/SWE/산호세/시스템디자인');
     await userEvent.clear(nickname);
     await userEvent.type(nickname, '예시/BE/서울');
     await userEvent.click(screen.getByRole('button', { name: '신청' }));

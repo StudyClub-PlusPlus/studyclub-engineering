@@ -1,0 +1,6 @@
+{
+  "shots": [
+    {"story": "crew-view-study-detail", "name": "detail", "title": "상세 — 담당 캡틴 · 조회 수 · 링크 · 진행 시간대", "path": "/proto/core/ko/studies/1", "viewport": "desktop"},
+    {"story": "crew-view-study-detail", "name": "detail-mobile", "title": "모바일 — 신청 카드", "path": "/proto/core/ko/studies/1", "viewport": "mobile", "fullPage": true}
+  ]
+}
