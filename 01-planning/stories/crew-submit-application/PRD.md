@@ -91,7 +91,7 @@ flowchart LR
   - 라벨 옆 「?」: `예) 홍길동/SWE/산호세/시스템디자인. 직접 입력하거나, 디스코드에서 바꾼 별명은 「새로고침」으로 불러옵니다.`
 - **동작**
   - 직접 입력·수정
-  - `새로고침`을 누르면 디스코드에서 바꾼 별명을 칸에 불러온다. 저장된 계정 별명은 디스코드 이름으로 덮어쓰지 않는다 (2026-12-25 결정, [profile-fields 스펙](../../../specs/profile-fields/spec.md) · #637). 실패하면 이유를 보인다. 디스코드 연동을 준비하지 않은 환경에는 단추가 없다
+  - `새로고침`을 누르면 디스코드를 다시 연동해(OAuth 팝업) 계정 별명을 디스코드 서버에 보이는 이름으로 덮어쓰고 그 값을 칸에 넣는다. [PR #657](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/657) 머지 때 덮어쓰지 않는 것으로 바꾼다 (2026-12-25 결정, [profile-fields 스펙](../../../specs/profile-fields/spec.md)). 실패하면 이유를 보인다. 디스코드 연동을 준비하지 않은 환경에는 단추가 없다
 - **정책**
   - 모든 신청 폼에 둔다. 캡틴이 빼거나 타입을 바꾸지 못한다
   - 계정에 값이 있으면 그 값으로 채운다. 지원자가 고칠 수 있다
@@ -342,7 +342,7 @@ erDiagram
 | FE | core-front 신청 창 (`ApplyButton` · `ApplyDialog`) | 있음 — 폼 조회 · 내 신청 · 제출 API 연결, 신청 폼 변경 409 처리 (ZAPP #165) | 없음 |
 | FE | 디스코드 연동 (`ApplyDiscordGate`) | 있음 — 연동 여부는 `GET /api/me` 의 `discordLinked`(DSC-02, #327), 연동은 디스코드 OAuth 팝업으로 받은 코드로 `POST /api/me/discord/link` 를 부른다 (#292, DSC-04). 빌드에 `NEXT_PUBLIC_DISCORD_CLIENT_ID` 가 없는 환경은 「준비 중」만 보인다 | 운영·stage 에 client id · 서버 OAuth 시크릿 · Discord Redirects 를 넣는다 |
 | FE | core-front 신청 창의 스터디 소개·시간대 | 접힌 채 시작, 마크다운·링크, 라벨 `진행 시간대` | 라벨 `모집 시간대`, 카테고리를 제목 오른쪽으로, `스터디 소개` 제목을 다른 줄과 같은 모양 + 오른쪽 화살표 |
-| FE·BE | 신청 창 별명 `새로고침` | 디스코드 연동을 다시 해 서버가 계정 별명을 디스코드 이름으로 덮어쓴 뒤 읽는다 | 저장된 계정 별명을 덮어쓰지 않게 바꾼다. 저장하지 않고 디스코드 별명을 읽는 길은 스펙에 없다 |
+| FE·BE | 신청 창 별명 `새로고침` | 디스코드 연동을 다시 해 서버가 계정 별명을 디스코드 이름으로 덮어쓴 뒤 읽는다 | 당분간 그대로. #657 머지 때 덮어쓰지 않게 바꾼다. 저장하지 않고 디스코드 별명을 읽는 길은 스펙에 없다 |
 | BE | `GET /api/studies/{studyId}/application-form` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/applications` | 구현완료 — 같은 트랜잭션에서 기본 반 명부 편입, 모집 회차 행 잠금 (→ [share 10-18](../../../docs/share/2026-10-18-roster-on-apply.md)) | 없음 |
 | BE | `GET /api/studies/{studyId}/applications/me` | 구현완료 | 없음 |
