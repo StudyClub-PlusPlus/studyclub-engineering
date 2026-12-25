@@ -78,7 +78,9 @@ class AccountTest {
         Account account = new Account("a@b.com", "account_temp12345678", null, SystemRole.MEMBER);
         Instant now = Instant.now();
 
-        boolean result = account.completeOnboarding("honggildong", "Asia/Seoul", now);
+        boolean result =
+                account.completeOnboarding(
+                        "홍길동", "honggildong", "BE", "KR", "Seoul", "Asia/Seoul", now);
 
         assertThat(result).isTrue();
         assertThat(account.getNickname()).isEqualTo("honggildong");
@@ -91,10 +93,18 @@ class AccountTest {
     void secondCompleteOnboardingCallIsNoop() {
         Account account = new Account("a@b.com", "account_temp12345678", null, SystemRole.MEMBER);
         Instant firstCompletedAt = Instant.now();
-        account.completeOnboarding("honggildong", "Asia/Seoul", firstCompletedAt);
+        account.completeOnboarding(
+                "홍길동", "honggildong", "BE", "KR", "Seoul", "Asia/Seoul", firstCompletedAt);
 
         boolean result =
-                account.completeOnboarding("kimcheolsu", "America/New_York", Instant.now());
+                account.completeOnboarding(
+                        "홍길동",
+                        "kimcheolsu",
+                        "BE",
+                        "KR",
+                        "Seoul",
+                        "America/New_York",
+                        Instant.now());
 
         assertThat(result).isFalse();
         assertThat(account.getNickname()).isEqualTo("honggildong");
@@ -103,16 +113,19 @@ class AccountTest {
     }
 
     @Test
-    @DisplayName("프로필 수정 - 닉네임·타임존을 한 번에 바꾸고 온보딩 완료시각은 건드리지 않는다")
+    @DisplayName("프로필 수정 - 닉네임·이름·직군·지역·타임존을 한 번에 바꾸고 온보딩 완료시각은 건드리지 않는다")
     void updatesProfile() {
         Account account = new Account("a@b.com", "account_temp12345678", null, SystemRole.MEMBER);
         Instant completedAt = Instant.now();
-        account.completeOnboarding("honggildong", "Asia/Seoul", completedAt);
+        account.completeOnboarding(
+                "홍길동", "honggildong", "BE", "KR", "Seoul", "Asia/Seoul", completedAt);
 
-        account.updateProfile("kimcheolsu", "America/Vancouver");
+        account.updateProfile("kimcheolsu", "김철수", "PM", "CA", "Vancouver", "America/Vancouver");
 
         assertThat(account.getNickname()).isEqualTo("kimcheolsu");
         assertThat(account.getTimeZone()).isEqualTo("America/Vancouver");
+        assertThat(account.getRealName()).isEqualTo("김철수");
+        assertThat(account.getDiscordNickname()).isEqualTo("김철수/PM/밴쿠버");
         assertThat(account.getOnboardingCompletedAt()).isEqualTo(completedAt);
     }
 

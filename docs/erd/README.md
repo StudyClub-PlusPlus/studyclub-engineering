@@ -181,7 +181,8 @@ erDiagram
     varchar  EMAIL             UK "대표 이메일"
     varchar  NICKNAME          UK "화면 표시명"
     varchar  PROFILE_IMG_URL
-    varchar  JOB_TITLE            "SWE, PM …"
+    varchar  REAL_NAME            "이름(실명), NULL=개편 전 가입자"
+    varchar  JOB_TITLE            "SWE, PM … 또는 직접 입력"
     char     COUNTRY_CODE         "ISO 3166-1 alpha-2"
     varchar  CITY
     varchar  REGION_GROUP         "KR / NA / ETC"
@@ -209,7 +210,7 @@ erDiagram
   ACCOUNT_CONSENT {
     bigint   ID                PK
     bigint   ACCOUNT_ID           FK
-    varchar  CONSENT_TYPE         "MARKETING / TERMS_OF_SERVICE / PRIVACY_POLICY"
+    varchar  CONSENT_TYPE         "MARKETING / TERMS_OF_SERVICE / PRIVACY_POLICY / PRIVACY_ADDITIONAL / THIRD_PARTY_TRANSFER"
     boolean  AGREED
     datetime AGREED_AT
     varchar  CONSENT_VERSION      "동의한 약관 버전"

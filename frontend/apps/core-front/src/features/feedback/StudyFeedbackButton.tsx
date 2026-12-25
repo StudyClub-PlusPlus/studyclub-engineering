@@ -9,6 +9,7 @@ import { MessageSquare } from 'lucide-react';
 
 import { FeedbackDialog } from './FeedbackDialog';
 import { getUser } from '@/features/auth/auth';
+import { canUseMemberFeatures, memberEntryPath } from '@/features/profile-fields/access';
 
 export function StudyFeedbackButton({ locale }: { locale: Locale }) {
   const router = useRouter();
@@ -19,7 +20,7 @@ export function StudyFeedbackButton({ locale }: { locale: Locale }) {
     const url = new URL(window.location.href);
     if (url.searchParams.get('feedback') !== 'idea') return;
     const user = getUser();
-    if (!user?.onboardingCompletedAt) return;
+    if (!canUseMemberFeatures(user)) return;
 
     // 로그인에서 돌아온 뒤 한 번만 연다. 검색 조건과 선택한 회차는 그대로 둔다.
     url.searchParams.delete('feedback');
@@ -29,15 +30,14 @@ export function StudyFeedbackButton({ locale }: { locale: Locale }) {
 
   function openFeedback() {
     const user = getUser();
-    if (user?.onboardingCompletedAt) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('feedback', 'idea');
+    const entry = memberEntryPath(user, locale, url.pathname + url.search + url.hash);
+    if (user && !entry) {
       setAccountId(user.id);
       return;
     }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set('feedback', 'idea');
-    const next = url.pathname + url.search + url.hash;
-    router.push(`/${locale}/${user ? 'onboarding' : 'login'}?next=${encodeURIComponent(next)}`);
+    router.push(entry ?? `/${locale}/login`);
   }
 
   return (

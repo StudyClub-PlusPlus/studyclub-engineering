@@ -15,6 +15,7 @@ import { addApplication, getApplication } from '@/features/applications/storage'
 import { clearSession, getUser } from '@/features/auth/auth';
 import { withApplyIntent, withoutApplyIntent } from '@/features/onboarding/model';
 import { fetchDiscordLinkState, forgetDiscordLinkState } from '@/features/profile/discord';
+import { needsProfile, onboardingPath, profileCompletionPath } from '@/features/profile-fields/access';
 import { recruitLabel, recruitState } from '@/features/studies/recruit';
 import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
 import { track } from '@/lib/analytics';
@@ -83,7 +84,7 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
     router.replace(clean, { scroll: false });
 
     const user = getUser();
-    if (!user?.onboardingCompletedAt) return;
+    if (!user?.onboardingCompletedAt || needsProfile(user)) return;
     if (state === 'closed' || Boolean(getApplication(study.id)) || myApp?.applied || myApp?.withdrawn) return;
 
     let cancelled = false;
@@ -95,6 +96,10 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
         if (linkState === 'unauthorized') {
           clearSession();
           router.push(`/${locale}/login?next=${encodeURIComponent(withApplyIntent(pathname))}`);
+          return;
+        }
+        if (needsProfile(getUser())) {
+          router.push(profileCompletionPath(locale, withApplyIntent(pathname)));
           return;
         }
         if (linkState === 'unlinked') {
@@ -134,7 +139,13 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
       return;
     }
     if (!user.onboardingCompletedAt) {
-      router.push(`/${locale}/onboarding?next=${encodeURIComponent(nextWithApply)}`);
+      router.push(onboardingPath(locale, nextWithApply));
+      return;
+    }
+    // 이름 · 직군 · 거주 지역이 비어 있으면 보충 입력을 마치고 이 스터디의 신청 흐름(?apply=1)으로 돌아온다
+    if (needsProfile(user)) {
+      track({ name: 'Profile Backfill Redirected', props: { source: 'action' } });
+      router.push(profileCompletionPath(locale, nextWithApply));
       return;
     }
     // 연동 여부는 서버(ACCOUNT.DISCORD_ID)가 정본이다. 모르면(조회 실패 · 필드 없음) 폼을 열고,
@@ -146,6 +157,10 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
     if (linkState === 'unauthorized') {
       clearSession();
       router.push(loginPath);
+      return;
+    }
+    if (needsProfile(getUser())) {
+      router.push(profileCompletionPath(locale, nextWithApply));
       return;
     }
     if (linkState === 'unlinked') {
@@ -234,6 +249,10 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
         onSubmitted={handleSubmitted}
         onDeadline={(label) => setDeadlineLabel(label)}
         onWithdrawn={() => setWithdrawn(true)}
+        onRequireStep={(step) => {
+          const nextWithApply = withApplyIntent(pathname);
+          router.push(step === 'onboarding' ? onboardingPath(locale, nextWithApply) : profileCompletionPath(locale, nextWithApply));
+        }}
         onRequireDiscord={() => {
           const user = getUser();
           if (user) forgetDiscordLinkState(user.id);

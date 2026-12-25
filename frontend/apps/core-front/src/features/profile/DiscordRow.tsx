@@ -12,6 +12,7 @@ import { ExternalLink } from 'lucide-react';
 import { DISCORD_LINK_READY, DiscordPopupError, linkDiscord, requestDiscordCode, unlinkDiscord } from '@/features/profile/discord';
 import { profileKeys } from '@/features/profile/queries';
 import { fetchAccount } from '@/features/profile/repository';
+import { DiscordTransferConsentRow } from '@/features/profile-fields/ProfileConsent';
 import { ApiError } from '@/lib/http';
 import { getQueryClient } from '@/lib/query-client';
 
@@ -66,17 +67,21 @@ export function DiscordRow({
   const account = useQuery({ queryKey: profileKeys.account(accountId), queryFn: fetchAccount, enabled: !preview });
   const [busy, setBusy] = useState<'link' | 'unlink' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [transferAgreed, setTransferAgreed] = useState(false);
 
   const linked = account.data?.discordLinked === true;
   const handle = account.data?.discordHandle;
 
   async function connect() {
+    if (!transferAgreed) return;
     // 팝업은 클릭과 같은 틱에 연다 — await 뒤에 열면 브라우저가 차단한다
     const code = requestDiscordCode();
     setBusy('link');
     setNotice(null);
     try {
-      await linkDiscord(accountId, code, 'my_page');
+      await linkDiscord(accountId, code, 'my_page', true);
+      // 동의 시각은 연동마다 새로 남는다 — 해제 뒤 다시 연결할 때는 다시 체크해야 한다
+      setTransferAgreed(false);
       // 연결 응답은 204 라 계정 이름이 없다 — 다시 받아 @이름을 보여 준다
       await getQueryClient().invalidateQueries({ queryKey: profileKeys.account(accountId) });
       toast.success('디스코드를 연결했어요');
@@ -93,6 +98,7 @@ export function DiscordRow({
     setNotice(null);
     try {
       await unlinkDiscord(accountId);
+      setTransferAgreed(false);
       toast.success('디스코드 연결을 해제했어요');
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onExpired();
@@ -117,7 +123,13 @@ export function DiscordRow({
     );
   } else if (!preview && DISCORD_LINK_READY) {
     action = (
-      <Button size='sm' variant='secondary' onClick={connect} loading={busy === 'link'} disabled={busy !== null}>
+      <Button
+        size='sm'
+        variant='secondary'
+        onClick={connect}
+        loading={busy === 'link'}
+        disabled={busy !== null || !transferAgreed}
+      >
         연결하기
       </Button>
     );
@@ -132,6 +144,17 @@ export function DiscordRow({
         {status}
         {action}
       </div>
+      {!preview && !linked && !account.isPending && !account.isError && DISCORD_LINK_READY && (
+        <div className='mt-2'>
+          <DiscordTransferConsentRow
+            id='my-discord-transfer'
+            locale={locale}
+            agreed={transferAgreed}
+            onChange={setTransferAgreed}
+            disabled={busy !== null}
+          />
+        </div>
+      )}
       {notice?.kind === 'error' && (
         <p role='alert' className='mt-1 type-label-sm text-error-700'>
           {notice.text}

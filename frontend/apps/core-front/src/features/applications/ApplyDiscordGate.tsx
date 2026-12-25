@@ -16,6 +16,7 @@ import {
   linkDiscord,
   requestDiscordCode,
 } from '@/features/profile/discord';
+import { DiscordTransferConsentRow } from '@/features/profile-fields/ProfileConsent';
 import { ApiError } from '@/lib/http';
 import { t } from '@/lib/i18n';
 
@@ -74,6 +75,7 @@ export function ApplyDiscordGate({
   const [error, setError] = useState<string | null>(null);
   /** 403 DISCORD_NOT_IN_GUILD — 스터디클럽 디스코드 서버에 먼저 가입해야 한다 */
   const [notInGuild, setNotInGuild] = useState(false);
+  const [transferAgreed, setTransferAgreed] = useState(false);
   /** 가입 링크를 열고 창 포커스가 돌아온 뒤 — 연동 버튼을 눌러 달라는 안내로 바꾼다 */
   const [returnedFromDiscord, setReturnedFromDiscord] = useState(false);
   /** 연동하면서 서버에 새로 들어왔다 — 신청 폼으로 넘기기 전에 규칙 동의 안내를 한 번 보인다. 값은 연동한 디스코드 사용자명(못 읽으면 빈 문자열) */
@@ -93,6 +95,7 @@ export function ApplyDiscordGate({
     clearSession();
     setError(null);
     setNotInGuild(false);
+    setTransferAgreed(false);
     onClose();
     router.push(`/${locale}/login?next=${encodeURIComponent(pathname)}`);
   }
@@ -100,6 +103,7 @@ export function ApplyDiscordGate({
   async function connect() {
     const user = getUser();
     if (!user) return goLogin();
+    if (!transferAgreed) return;
     // 팝업은 클릭과 같은 틱에 연다 — await 뒤에 열면 브라우저가 차단한다
     const code = requestDiscordCode();
     setLinking(true);
@@ -108,7 +112,9 @@ export function ApplyDiscordGate({
     setReturnedFromDiscord(false);
     setJoinedAs(null);
     try {
-      const { joinedGuild } = await linkDiscord(user.id, code, 'apply_gate');
+      const { joinedGuild } = await linkDiscord(user.id, code, 'apply_gate', true);
+      // 동의 시각은 연동마다 새로 남는다 — 다음 연동은 다시 체크해야 한다
+      setTransferAgreed(false);
       if (joinedGuild) {
         setJoinedAs((await fetchDiscordHandle(user.id)) ?? '');
         setLinking(false);
@@ -128,6 +134,7 @@ export function ApplyDiscordGate({
 
   function handleClose() {
     setError(null);
+    setTransferAgreed(false);
     setNotInGuild(false);
     setReturnedFromDiscord(false);
     setJoinedAs(null);
@@ -152,7 +159,7 @@ export function ApplyDiscordGate({
             <Button variant='secondary' onClick={handleClose} disabled={linking}>
               {t({ ko: '취소', en: 'Cancel' }, locale)}
             </Button>
-            <Button onClick={connect} loading={linking} leadingIcon={<MessageCircle size={16} />}>
+            <Button onClick={connect} loading={linking} disabled={!transferAgreed} leadingIcon={<MessageCircle size={16} />}>
               {notInGuild
                 ? t({ ko: '서버에 가입했어요 — 다시 연동', en: 'Joined — connect again' }, locale)
                 : t({ ko: '디스코드 연동하기', en: 'Connect Discord' }, locale)}
@@ -187,6 +194,15 @@ export function ApplyDiscordGate({
               {t({ ko: '다른 디스코드 계정으로 연동', en: 'Use a different Discord account' }, locale)}
             </Button>
           </div>
+        )}
+        {DISCORD_LINK_READY && joinedAs === null && (
+          <DiscordTransferConsentRow
+            id='apply-gate-discord-transfer'
+            locale={locale}
+            agreed={transferAgreed}
+            onChange={setTransferAgreed}
+            disabled={linking}
+          />
         )}
         {!DISCORD_LINK_READY && (
           <p role='status' className='type-body-sm text-fg-secondary'>

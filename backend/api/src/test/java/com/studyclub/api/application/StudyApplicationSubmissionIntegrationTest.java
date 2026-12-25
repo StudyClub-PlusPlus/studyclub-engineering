@@ -63,7 +63,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청 제출은 신청서를 저장하고 기본 반 명부에 넣으며, 별명이 없던 계정에는 입력한 별명을 저장한다")
+    @DisplayName("성공 - 신청 제출은 신청서에 별명을 남기고 계정 별명은 덮어쓰지 않고 기본 반 명부에 넣는다")
     void submitsApplicationAndJoinsDefaultGroup() {
         var response =
                 rest.postForEntity(
@@ -86,7 +86,14 @@ class StudyApplicationSubmissionIntegrationTest {
                                 "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
                                 String.class,
                                 LINKED_ACCOUNT_ID))
-                .isEqualTo("새 별명");
+                .isNull();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT FORM_ANSWER FROM STUDY_APPLICATION WHERE RECRUITMENT_ID = ? AND ACCOUNT_ID = ?",
+                                String.class,
+                                RECRUITMENT_ID,
+                                LINKED_ACCOUNT_ID))
+                .contains("새 별명");
         assertThat(
                         jdbcTemplate.queryForList(
                                 "SELECT STUDY_GROUP_ID, STATUS, PARTICIPANT_ROLE FROM STUDY_PARTICIPANT"
@@ -218,22 +225,6 @@ class StudyApplicationSubmissionIntegrationTest {
         assertThat(response.getBody())
                 .containsEntry("errorCode", "CONFLICT")
                 .containsEntry("errorMessage", "이미 신청한 스터디입니다.");
-    }
-
-    @Test
-    @DisplayName("성공 - 계정 별명이 공백뿐이면 없는 것으로 보고 입력한 별명을 저장한다")
-    void savesNicknameToAccountWhoseNicknameIsBlank() {
-        jdbcTemplate.update(
-                "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?", " ", LINKED_ACCOUNT_ID);
-
-        var response =
-                rest.postForEntity(
-                        "/api/studies/" + STUDY_ID + "/applications",
-                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
-                        Void.class);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(accountNickname()).isEqualTo("새 별명");
     }
 
     @Test
@@ -1153,11 +1144,11 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청을 제출해도 본인 계정의 서버 별명은 바뀌지 않는다")
-    void submissionKeepsOwnAccountNickname() {
+    @DisplayName("성공 - 본인 계정 조회의 서버 별명은 계산값이고 신청서에 적은 별명으로 바뀌지 않는다")
+    void ownAccountKeepsComputedNickname() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
-                "서버별명/SWE",
+                "홍길동/BE/서울",
                 LINKED_ACCOUNT_ID);
         var submitted =
                 rest.postForEntity(
@@ -1174,7 +1165,7 @@ class StudyApplicationSubmissionIntegrationTest {
                         Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).containsEntry("discordNickname", "서버별명/SWE");
+        assertThat(response.getBody()).containsEntry("discordNickname", "홍길동/BE/서울");
 
         var other =
                 rest.exchange(
@@ -1372,9 +1363,9 @@ class StudyApplicationSubmissionIntegrationTest {
 
     private void insertAccount(Long id, String email, String discordId, Timestamp now) {
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE, DISCORD_ID,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE, DISCORD_ID,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "submit_" + id,

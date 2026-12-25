@@ -105,3 +105,40 @@ describe('withdrawal study guidance', () => {
     expect(mocks.deleteAccount).not.toHaveBeenCalled();
   });
 });
+
+describe('탈퇴 화면 — 취소가 돌아가는 곳 (리뷰 12)', () => {
+  beforeEach(() => {
+    mocks.studies.mockResolvedValue({ status: 'ok', crewStudies: [], navigatorStudies: [] });
+  });
+
+  it('보충 입력에서 next 를 달고 들어왔으면 취소가 작성 중이던 보충 입력으로 돌아간다', async () => {
+    window.history.replaceState({}, '', '/ko/my/leave?next=%2Fko%2Fstudies%2F3%3Fapply%3D1');
+    render(<LeavePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '취소' }));
+
+    expect(mocks.push).toHaveBeenCalledWith(`/ko/onboarding?step=profile&next=${encodeURIComponent('/ko/studies/3?apply=1')}`);
+  });
+
+  it('마이페이지에서 들어왔으면 지금처럼 마이페이지로 돌아간다', async () => {
+    window.history.replaceState({}, '', '/ko/my/leave');
+    render(<LeavePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '취소' }));
+
+    expect(mocks.push).toHaveBeenCalledWith('/ko/my');
+  });
+});
+
+describe('탈퇴 화면 — 디스코드 별명 안내 (리뷰 12)', () => {
+  it('연동 정보는 삭제되지만 이미 설정된 디스코드 서버 별명은 자동 삭제되지 않는다고 알린다', async () => {
+    mocks.studies.mockResolvedValue({ status: 'ok', crewStudies: [], navigatorStudies: [] });
+    render(<LeavePage />);
+
+    expect(
+      await screen.findByText(
+        '· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보는 삭제되지만, 이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않습니다.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

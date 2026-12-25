@@ -46,6 +46,8 @@ export function useSubmitApplication(studyId: number) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // 403 PROFILE_REQUIRED 는 신청 창이 쓰던 내용을 보관한 뒤 직접 보충 입력으로 보낸다 — 전역 이동과 겹치지 않게 한다
+    meta: { handlesProfileRequired: true },
     mutationFn: (payload: SubmitApplicationPayload) =>
       submitApplication(studyId, payload),
     onSuccess: () => {

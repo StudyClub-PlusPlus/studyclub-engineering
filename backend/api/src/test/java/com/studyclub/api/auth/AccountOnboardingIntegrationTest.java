@@ -141,12 +141,26 @@ class AccountOnboardingIntegrationTest {
 
     private Map<String, Object> validRequest(String nickname) {
         return Map.of(
-                "age14Confirmed", true,
-                "termsOfServiceAgreed", true,
-                "privacyPolicyAgreed", true,
-                "marketingAgreed", false,
-                "nickname", nickname,
-                "timeZone", "Asia/Seoul");
+                "age14Confirmed",
+                true,
+                "termsOfServiceAgreed",
+                true,
+                "privacyPolicyAgreed",
+                true,
+                "marketingAgreed",
+                false,
+                "realName",
+                "홍길동",
+                "nickname",
+                nickname,
+                "jobTitle",
+                "BE",
+                "countryCode",
+                "KR",
+                "city",
+                "Seoul",
+                "timeZone",
+                "Asia/Seoul");
     }
 
     @Test
@@ -180,6 +194,11 @@ class AccountOnboardingIntegrationTest {
                         c ->
                                 assertThat(c.getConsentVersion())
                                         .isEqualTo(c.getConsentType().currentVersion()));
+        // 게시한 약관 버전을 코드가 아니라 값으로 못 박는다 — 문안을 개정하고 버전을 안 올리거나 반대로 올리는 실수를 잡는다
+        assertThat(savedConsents)
+                .filteredOn(c -> c.getConsentType() == ConsentType.TERMS_OF_SERVICE)
+                .singleElement()
+                .satisfies(c -> assertThat(c.getConsentVersion()).isEqualTo("1.1"));
         assertThat(savedConsents)
                 .filteredOn(c -> c.getConsentType() == ConsentType.PRIVACY_POLICY)
                 .singleElement()
@@ -387,12 +406,170 @@ class AccountOnboardingIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 네 값과 서버 별명을 저장하고 PRIVACY_POLICY 새 버전 행을 남긴다 (PRIVACY_ADDITIONAL 은 없다)")
+    void savesProfileFieldsAndConsentVersions() {
+        Account account = seedUnonboardedAccount();
+
+        var response =
+                rest.exchange(
+                        "/accounts/onboarding",
+                        HttpMethod.POST,
+                        authenticatedBody(account, validRequest(uniqueNickname())),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody())
+                .containsEntry("realName", "홍길동")
+                .containsEntry("jobTitle", "BE")
+                .containsEntry("countryCode", "KR")
+                .containsEntry("city", "Seoul")
+                .containsEntry("profileCompleted", true)
+                .containsEntry("discordNickname", "홍길동/BE/서울");
+        var consents = accountConsentRepository.findByAccountId(account.getId());
+        assertThat(consents)
+                .filteredOn(c -> c.getConsentType() == ConsentType.PRIVACY_POLICY)
+                .singleElement()
+                .satisfies(c -> assertThat(c.getConsentVersion()).isEqualTo("2.0"));
+        assertThat(consents).noneMatch(c -> c.getConsentType() == ConsentType.PRIVACY_ADDITIONAL);
+    }
+
+    @Test
+    @DisplayName("실패 - 새 필드 네 개 중 하나라도 없으면 400, 아무것도 저장하지 않고 가입 이벤트도 없다")
+    void rejectsMissingProfileFields() {
+        for (String missing : List.of("realName", "jobTitle", "countryCode", "city")) {
+            Account account = seedUnonboardedAccount();
+            Map<String, Object> body = new java.util.HashMap<>(validRequest(uniqueNickname()));
+            body.remove(missing);
+
+            var response =
+                    rest.exchange(
+                            "/accounts/onboarding",
+                            HttpMethod.POST,
+                            authenticatedBody(account, body),
+                            Map.class);
+
+            assertThat(response.getStatusCode()).as(missing).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat((String) response.getBody().get("errorMessage")).contains(missing);
+            Account saved = accountRepository.findById(account.getId()).orElseThrow();
+            assertThat(saved.getOnboardingCompletedAt()).isNull();
+            assertThat(accountConsentRepository.findByAccountId(account.getId())).isEmpty();
+            assertThat(
+                            eventRecorder.received().stream()
+                                    .filter(e -> e.accountId().equals(account.getId())))
+                    .isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "실패 - 형식 위반은 필드마다 사유를 모아 400: 이름 13자 · '/' · 줄바꿈 · 이모지, 직군 11자 · '/', 소문자 · 없는 국가, 다른 나라 · 한국어 · 별칭 도시")
+    void rejectsInvalidProfileFields() {
+        List<Map<String, Object>> cases =
+                List.of(
+                        Map.of("realName", "가".repeat(13)),
+                        Map.of("realName", "홍/길동"),
+                        Map.of("realName", "홍\n길동"),
+                        Map.of("realName", "홍길동\n"),
+                        Map.of("jobTitle", "\t백엔드"),
+                        Map.of("jobTitle", "BE\n"),
+                        Map.of("realName", "홍길동😀"),
+                        Map.of("realName", "   "),
+                        Map.of("jobTitle", "가".repeat(11)),
+                        Map.of("jobTitle", "백/엔드"),
+                        Map.of("countryCode", "kr"),
+                        Map.of("countryCode", "ZZ"),
+                        Map.of("countryCode", "KR", "city", "Seattle"),
+                        Map.of("countryCode", "US", "city", "시애틀"),
+                        Map.of("countryCode", "US", "city", "LA"));
+        for (Map<String, Object> override : cases) {
+            Account account = seedUnonboardedAccount();
+            Map<String, Object> body = new java.util.HashMap<>(validRequest(uniqueNickname()));
+            body.putAll(override);
+
+            var response =
+                    rest.exchange(
+                            "/accounts/onboarding",
+                            HttpMethod.POST,
+                            authenticatedBody(account, body),
+                            Map.class);
+
+            assertThat(response.getStatusCode())
+                    .as(override.toString())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+            assertThat(accountRepository.findById(account.getId()).orElseThrow().getRealName())
+                    .isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("성공 - 직군 프리셋 · 직접 입력 · 직접 입력 10자 · Washington, D.C. · 앞뒤 공백은 trim 해서 저장")
+    void acceptsValidProfileVariants() {
+        List<Map<String, Object>> cases =
+                List.of(
+                        Map.of("jobTitle", "백엔드"),
+                        Map.of("jobTitle", "가".repeat(10)),
+                        Map.of("countryCode", "US", "city", "Washington, D.C."),
+                        Map.of("realName", "  홍길동  ", "jobTitle", " PM "));
+        for (Map<String, Object> override : cases) {
+            Account account = seedUnonboardedAccount();
+            Map<String, Object> body = new java.util.HashMap<>(validRequest(uniqueNickname()));
+            body.putAll(override);
+
+            var response =
+                    rest.exchange(
+                            "/accounts/onboarding",
+                            HttpMethod.POST,
+                            authenticatedBody(account, body),
+                            Map.class);
+
+            assertThat(response.getStatusCode()).as(override.toString()).isEqualTo(HttpStatus.OK);
+            Account saved = accountRepository.findById(account.getId()).orElseThrow();
+            assertThat(saved.getRealName()).isEqualTo(saved.getRealName().strip());
+            assertThat(saved.getJobTitle()).isEqualTo(saved.getJobTitle().strip());
+        }
+    }
+
+    @Test
+    @DisplayName("멱등 - 이미 완료된 계정이 다른 네 값을 담아 다시 불러도 200 현재 상태이고 값은 저장되지 않는다")
+    void completedAccountKeepsProfileOnRecall() {
+        Account account = seedUnonboardedAccount();
+        String nickname = uniqueNickname();
+        rest.exchange(
+                "/accounts/onboarding",
+                HttpMethod.POST,
+                authenticatedBody(account, validRequest(nickname)),
+                Map.class);
+        Map<String, Object> other = new java.util.HashMap<>(validRequest(uniqueNickname()));
+        other.put("realName", "다른사람");
+        other.put("city", "Busan");
+
+        var response =
+                rest.exchange(
+                        "/accounts/onboarding",
+                        HttpMethod.POST,
+                        authenticatedBody(account, other),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody())
+                .containsEntry("realName", "홍길동")
+                .containsEntry("city", "Seoul");
+    }
+
+    @Test
     @DisplayName("실패 - 이미 다른 계정이 쓰는 닉네임(대소문자 무시)이면 409 + errorCode CONFLICT")
     void rejectsDuplicateNicknameIgnoringCase() {
         String baseNickname = uniqueNickname();
         Account taken = seedUnonboardedAccount();
         taken.completeOnboarding(
-                baseNickname.toUpperCase(java.util.Locale.ROOT), "Asia/Seoul", Instant.now());
+                "홍길동",
+                baseNickname.toUpperCase(java.util.Locale.ROOT),
+                "BE",
+                "KR",
+                "Seoul",
+                "Asia/Seoul",
+                Instant.now());
         accountRepository.save(taken);
 
         Account account = seedUnonboardedAccount();
@@ -468,7 +645,7 @@ class AccountOnboardingIntegrationTest {
         // 이미 완료됐으니 다른 사람이 쓰는 닉네임이라도 검증·중복 체크 없이 그대로 통과해야 한다.
         String takenByOther = uniqueNickname();
         Account other = seedUnonboardedAccount();
-        other.completeOnboarding(takenByOther, "UTC", Instant.now());
+        other.completeOnboarding("홍길동", takenByOther, "BE", "KR", "Seoul", "UTC", Instant.now());
         accountRepository.save(other);
 
         var response =

@@ -42,6 +42,11 @@ function sessionAccount() {
     role: 'MEMBER',
     timeZone: 'Asia/Seoul',
     onboardingCompletedAt: '2026-01-01T00:00:00Z',
+    realName: '홍길동',
+    jobTitle: 'SWE',
+    countryCode: 'KR',
+    city: 'Seoul',
+    profileCompleted: true,
     ...readSessionUser(),
   };
 }
@@ -125,6 +130,11 @@ export const discordLinkHandlers = mockClient.createHandlerGroup('/api/me/discor
           writeLinked(true);
           return HttpResponse.json({ joinedGuild: true });
         },
+      },
+      {
+        label: '제3자 제공 동의 없음 (400)',
+        status: 400,
+        response: { errorCode: 'BAD_REQUEST', errorMessage: '개인정보 제3자 제공 및 국외 이전에 동의해 주세요.' },
       },
       {
         label: '다른 계정에 이미 연동 (409)',

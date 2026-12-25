@@ -3,22 +3,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getClubCohorts, getClubRoster, getStudyAttendance, saveClubRoster } from '@/features/attendance/repository';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
+import { useProfileCompleted } from '@/features/profile-fields/use-profile-completed';
 import { studyKeys } from '@/features/studies/keys';
 
 export function useStudyAttendance(studyId: number, groupId: number) {
+  // 프로필이 비어 있으면 출석부 API 가 403 PROFILE_REQUIRED 다 — 일정 화면이 들어오자마자 부르지 않는다
+  const profileCompleted = useProfileCompleted();
   return useQuery({
     queryKey: studyKeys.attendance(studyId, groupId),
     queryFn: () => getStudyAttendance(studyId, groupId),
-    enabled: Number.isFinite(studyId) && Number.isFinite(groupId),
+    enabled: profileCompleted && Number.isFinite(studyId) && Number.isFinite(groupId),
   });
 }
 
 /** 클럽 기수의 날짜 판. 캡틴은 백오피스 경로라 키를 나눈다 — 받는 줄이 다르다. */
 export function useClubRoster(studyId: number, groupId: number | undefined, captain: boolean) {
+  const profileCompleted = useProfileCompleted();
   return useQuery({
     queryKey: [...studyKeys.attendance(studyId, groupId ?? 0), captain ? 'admin' : 'me'] as const,
     queryFn: () => getClubRoster(studyId, groupId!, captain),
-    enabled: groupId !== undefined,
+    // 캡틴 경로(/api/admin)는 프로필을 묻지 않는다
+    enabled: (captain || profileCompleted) && groupId !== undefined,
   });
 }
 
