@@ -363,6 +363,7 @@ private StudyDetailResponse toDetail(Study study) {
   "recruitStatus": "RECRUITING",
   "curriculum": "[{\"week\":1,\"topic\":\"배열\"}]",
   "capacity": 20,
+  "currentApplicants": 18,
   "schedule": "매주 목 20:00 · 8주 과정",
   "recruitmentTimeZones": { "mode": "selected", "zones": ["Asia/Seoul", "America/Los_Angeles"] },
   "recruitmentTimeZoneLabel": "한국 미국 동시 진행",
@@ -411,6 +412,7 @@ private StudyDetailResponse toDetail(Study study) {
 | recruitStatus | String | Y | 모집 상태 (enum). `status != OPEN` 이면 null | 계산: 스터디 종료(`END_AT` 경과), STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT 경과 또는 RECRUITMENT_CAPACITY 도달 (id 최대인 회차 기준) → [상세](../study-recruit-status/spec.md#판정-규칙) |
 | curriculum | String | Y | 커리큘럼 JSON | STUDY.CURRICULUM |
 | capacity | Integer | Y | 모집 정원. null = 제한 없음 | STUDY_RECRUITMENT.RECRUITMENT_CAPACITY — id 최대인 회차 1건 |
+| currentApplicants | Long | N | 정원을 차지하는 현재 인원. 명부 `ACTIVE` 중 `MEMBER` · `LEADER` 수이고 `CO_LEADER` 는 세지 않는다. 정원이 없어도, 비로그인에게도 준다. 완료(`COMPLETED`)는 세지 않아 끝난 스터디에서는 목록의 `currentApplicants` 와 다를 수 있다([study-recruit-status](../study-recruit-status/spec.md)) | STUDY_PARTICIPANT — `countCapacityHoldersByStudyIds` |
 | recruitDeadline | String | N | 모집 마감 (ISO 8601 UTC). 상시 모집은 없다 | STUDY_RECRUITMENT.RECRUIT_DEADLINE_AT — id 최대인 회차 1건 |
 | schedule | String | Y | 진행 일정 (자유 텍스트) | STUDY.SCHEDULE |
 | recruitmentTimeZones | Object | N | `{ mode, zones }` — 최신 모집 회차 값 그대로, 없으면 `unset`. 추정하지 않는다 | STUDY_RECRUITMENT.RECRUITMENT_TZ_MODE · STUDY_RECRUITMENT_ZONE |
