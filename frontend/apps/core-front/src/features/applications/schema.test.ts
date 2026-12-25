@@ -194,3 +194,17 @@ describe('makeApplySchema (Zod validation)', () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe('시각 질문', () => {
+  const question = { id: 'wake', label: '목표 시각', type: 'time' as const, required: true };
+
+  it('HH:mm 답을 받는다', () => {
+    expect(extraAnswerIssue(question, '05:30')).toBeNull();
+  });
+
+  it('비었거나 형식이 다르면 막는다', () => {
+    expect(extraAnswerIssue(question, '')).toBe('empty');
+    expect(extraAnswerIssue(question, '24:00')).toBe('format');
+    expect(extraAnswerIssue(question, '5시')).toBe('format');
+  });
+});

@@ -4,8 +4,9 @@ import Link from 'next/link';
 
 import { userStudyPath, type Locale, type Operator, type Study } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
+import { progressZoneLabel } from '@core/lib/progress-zone';
 import { recruitBadge, studyDateLine } from '@core/lib/recruit';
-import { recruitmentTimeZones, recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
+import { recruitmentTimeZones } from '@core/lib/recruitment-timezones';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { StudyCard } from '@studyclub/ui';
 import { CalendarClock, Globe, Rocket } from 'lucide-react';
@@ -31,7 +32,7 @@ export function StudyListCard({
     // 좁은 카드에서는 「·」 자리에서만 줄을 바꾼다 — 날짜가 잘리거나 라벨과 떨어지지 않게
     ...(dates ? [{ icon: Rocket, label: dates.replace(/ (?=\d)/g, '\u00a0').replace(' · ', '\u00a0· '), wrap: true }] : []),
     ...(study.schedule ? [{ icon: CalendarClock, label: t(study.schedule, locale) }] : []),
-    ...(recruitmentTimeZones(study).mode === 'unset' ? [] : [{ icon: Globe, label: recruitmentZoneLabel(study, locale) }]),
+    ...(recruitmentTimeZones(study).mode === 'unset' ? [] : [{ icon: Globe, label: progressZoneLabel(study, locale) }]),
   ];
 
   return (

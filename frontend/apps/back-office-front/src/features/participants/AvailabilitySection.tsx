@@ -17,6 +17,7 @@ import {
 } from '@studyclub/utils';
 import { ArrowDown, ChevronDown } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
 /** 고른 시각 — 칸 하나면 `hour` 만, 「가장 많이 되는 시간」 구간이면 `endHour` 까지 */
@@ -114,7 +115,9 @@ export function AvailabilitySection({
         <h2 className='flex items-center gap-1.5 font-semibold'>
           참여 가능 시간
           <span className='tnum type-label-lg text-fg-muted'>{overlap.counted}명</span>
-          <span className='type-label-sm font-normal text-fg-muted'>{zoneSymbol(baseZone)} 기준</span>
+          <span className='type-label-sm font-normal text-fg-muted'>
+            <ZoneValue>{zoneSymbol(baseZone)} 기준</ZoneValue>
+          </span>
           <HelpPopover label='참여 가능 시간 설명'>
             {AVAILABILITY_ASSUMPTION} 이 시간을 기준 시간대의 요일 · 시각으로 옮겨 셉니다. 기준은 백오피스 표시
             시간대입니다. 프로필 시간대가 없는 크루는 한국 시간으로 봅니다. 북미 서머타임은 이번 주 날짜로 계산합니다.
@@ -129,28 +132,30 @@ export function AvailabilitySection({
       </div>
       <div className='flex flex-wrap items-center gap-2'>
         {best.length > 0 && (
-          <div role='group' aria-label='가장 많이 되는 시간' className='flex flex-wrap items-center gap-2'>
-            <span className='type-label-lg text-fg-secondary'>가장 많이 되는 시간</span>
-            {best.map((b) => {
-              const label = pickLabel({ day: b.day, hour: b.startHour, endHour: b.endHour, baseZone });
-              const on =
-                pick?.baseZone === baseZone &&
-                pick.day === b.day &&
-                pick.hour === b.startHour &&
-                pick.endHour === b.endHour;
-              return (
-                <FilterChip
-                  key={b.day}
-                  selected={on}
-                  onClick={() =>
-                    onPick(on ? null : { day: b.day, hour: b.startHour, endHour: b.endHour, baseZone, ids: b.ids })
-                  }
-                >
-                  {label} · <span className='tnum'>{b.ids.length}명</span>
-                </FilterChip>
-              );
-            })}
-          </div>
+          <ZoneValue as='div'>
+            <div role='group' aria-label='가장 많이 되는 시간' className='flex flex-wrap items-center gap-2'>
+              <span className='type-label-lg text-fg-secondary'>가장 많이 되는 시간</span>
+              {best.map((b) => {
+                const label = pickLabel({ day: b.day, hour: b.startHour, endHour: b.endHour, baseZone });
+                const on =
+                  pick?.baseZone === baseZone &&
+                  pick.day === b.day &&
+                  pick.hour === b.startHour &&
+                  pick.endHour === b.endHour;
+                return (
+                  <FilterChip
+                    key={b.day}
+                    selected={on}
+                    onClick={() =>
+                      onPick(on ? null : { day: b.day, hour: b.startHour, endHour: b.endHour, baseZone, ids: b.ids })
+                    }
+                  >
+                    {label} · <span className='tnum'>{b.ids.length}명</span>
+                  </FilterChip>
+                );
+              })}
+            </div>
+          </ZoneValue>
         )}
         <span className='ml-auto'>
           <Button
@@ -171,20 +176,22 @@ export function AvailabilitySection({
         </span>
       </div>
       <div id={gridId} hidden={!gridOpen}>
-        <HeatGrid
-          aria-label={`참여 가능 인원 · 시각 × 요일 (${zoneSymbol(baseZone)})`}
-          rows={hours.map((h) => ({ key: String(h), label: String(h) }))}
-          columns={COLS}
-          value={(r, d) => cellAt(hours[r]!, d).ids.length}
-          max={max}
-          unit='명'
-          showValues
-          describe={(r, d) => describe(hours[r]!, d)}
-          tooltip={(r, d) => who(hours[r]!, d)}
-          selected={selected}
-          onSelect={select}
-          hint='칸을 누르면 그 시각에 되는 크루만 명단에 남습니다.'
-        />
+        <ZoneValue as='div'>
+          <HeatGrid
+            aria-label={`참여 가능 인원 · 시각 × 요일 (${zoneSymbol(baseZone)})`}
+            rows={hours.map((h) => ({ key: String(h), label: String(h) }))}
+            columns={COLS}
+            value={(r, d) => cellAt(hours[r]!, d).ids.length}
+            max={max}
+            unit='명'
+            showValues
+            describe={(r, d) => describe(hours[r]!, d)}
+            tooltip={(r, d) => who(hours[r]!, d)}
+            selected={selected}
+            onSelect={select}
+            hint='칸을 누르면 그 시각에 되는 크루만 명단에 남습니다.'
+          />
+        </ZoneValue>
       </div>
       {pick && pick.baseZone === baseZone && (
         <div className='flex flex-wrap items-center gap-2 border-t border-border pt-3'>

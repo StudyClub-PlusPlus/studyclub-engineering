@@ -10,4 +10,13 @@ describe('MarkdownLite (신청 폼 미리보기)', () => {
     expect(tags).toEqual(['H1', 'BR', 'P', 'P']);
     expect(container.querySelector('strong')?.textContent).toBe('중요');
   });
+
+  it('HTML 태그와 javascript 주소는 실행되는 요소가 되지 않는다', () => {
+    const { container } = render(
+      <MarkdownLite text={'<img src=x onerror=alert(1)><script>alert(1)</script>\n[링크](javascript:alert(1))\n![그림](javascript:alert(1))'} />,
+    );
+    expect(container.querySelector('script, img')).toBeNull();
+    expect(container.querySelector('a')?.getAttribute('href')).toBeNull();
+    expect(container.textContent).toContain('<script>');
+  });
 });

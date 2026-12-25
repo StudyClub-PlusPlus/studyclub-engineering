@@ -228,8 +228,38 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 연동 때 받아 둔 서버 별명이 있으면 요청의 별명 대신 그 값을 쓴다")
-    void usesStoredDiscordNicknameOverRequest() {
+    @DisplayName("실패 - 별명이 비어 있으면 400이고 계정 별명은 비어 있는 채다")
+    void keepsAccountNicknameEmptyWhenSubmissionFails() {
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(
+                                LINKED_ACCOUNT_ID,
+                                Map.of(
+                                        "discordNickname",
+                                        "  ",
+                                        "availableDays",
+                                        List.of("mon"),
+                                        "scheduleAgreed",
+                                        true,
+                                        "answers",
+                                        Map.of("reason", "함께 읽고 싶습니다."))),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(accountNickname()).isNull();
+    }
+
+    private String accountNickname() {
+        return jdbcTemplate.queryForObject(
+                "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
+                String.class,
+                LINKED_ACCOUNT_ID);
+    }
+
+    @Test
+    @DisplayName("성공 - 지원자가 고친 별명은 신청서에만 저장하고 계정 별명은 그대로 둔다")
+    void savesRequestNicknameWithoutChangingAccount() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
                 "서버별명/SWE",
@@ -248,8 +278,8 @@ class StudyApplicationSubmissionIntegrationTest {
                                 String.class,
                                 RECRUITMENT_ID,
                                 LINKED_ACCOUNT_ID))
-                .contains("\"discordNickname\":\"서버별명/SWE\"")
-                .doesNotContain("새 별명");
+                .contains("\"discordNickname\":\"새 별명\"")
+                .doesNotContain("서버별명/SWE");
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
@@ -1043,6 +1073,53 @@ class StudyApplicationSubmissionIntegrationTest {
                     .containsEntry("errorMessage", errors.get(i));
         }
         assertThat(applicationCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽은 진행 일정이 있어도 일정 확인을 요구하지 않는다 (POL-0012)")
+    void clubNeedsNoScheduleAgreement() {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", STUDY_ID);
+        var form =
+                rest.exchange(
+                        "/api/studies/" + STUDY_ID + "/application-form",
+                        org.springframework.http.HttpMethod.GET,
+                        authenticatedRequest(LINKED_ACCOUNT_ID, null),
+                        Map.class);
+        assertThat(form.getBody())
+                .containsEntry("schedule", "매주 수 20:00")
+                .containsEntry("scheduleConfirmRequired", false);
+
+        Map<String, Object> body = new HashMap<>(validRequest());
+        body.remove("scheduleAgreed");
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, body),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    @DisplayName("성공 - 예전 화면이 클럽에 동의값을 보내도 받고 저장하지 않는다")
+    void clubIgnoresScheduleAgreement() {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", STUDY_ID);
+
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT FORM_ANSWER FROM STUDY_APPLICATION WHERE RECRUITMENT_ID = ?"
+                                        + " AND ACCOUNT_ID = ?",
+                                String.class,
+                                RECRUITMENT_ID,
+                                LINKED_ACCOUNT_ID))
+                .doesNotContain("scheduleAgreed");
     }
 
     @Test

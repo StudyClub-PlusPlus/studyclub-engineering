@@ -1,8 +1,18 @@
 import { mockLocalTime, studyTimes } from './timezone';
 import type { Study } from '@studyclub/types';
-import { CATEGORY_DISPLAY, recruitmentTimeZones, recruitmentZoneLabel, toISODate } from '@studyclub/utils';
+import { CATEGORY_DISPLAY, recruitmentTimeZones, recruitmentZoneLabel, toISODate, zoneLabel } from '@studyclub/utils';
 
 import { latestCohort, studies as mockStudies } from '..';
+
+/** 서버 `RecruitmentTimeZones#siteLabel` 과 같은 문구 */
+function siteTimeZoneLabel(study: Study): string {
+  const { mode, zones } = recruitmentTimeZones(study);
+  if (mode === 'all') return '한국 미국 동시 진행';
+  const label = recruitmentZoneLabel(study, 'ko');
+  const countries = new Set(zones.map((zone) => zoneLabel(zone, 'ko').split(' · ')[0]));
+  if (![...countries].every((c) => c === '한국' || c === '미국') || !countries.size) return label;
+  return countries.size === 2 ? '한국 미국 동시 진행' : `${[...countries][0]} 단독 진행`;
+}
 
 // ── 스터디 목록/상세 API 타입 ───────────────────────────────────────────
 export type ApiStudy = {
@@ -37,6 +47,8 @@ export type ApiStudyDetail = {
   category: string;
   studyKind: 'STUDY' | 'CLUB';
   thumbnailUrl: string | null;
+  captainNickname: string | null;
+  viewCount: number;
   status: 'DRAFT' | 'OPEN' | 'ONGOING' | 'ENDED' | 'CLOSED';
   recruitStatus: 'RECRUITING' | 'RECRUIT_CLOSED' | null;
   phase: 'RECRUITING' | 'UPCOMING' | 'ONGOING' | 'CLOSED' | null;
@@ -62,6 +74,11 @@ export type ApiStudyDetail = {
   programTitle: string;
   /** 스터디에 디스코드 채널이 연결됐는지 — 실제 API `StudyDetailResponse.discordLinked` */
   discordLinked: boolean;
+  /** 실제 API `StudyDetailResponse` 의 `canLinkDiscord` · `closesOnPublish` · `creatorNickname` · `createdAtFormatted` */
+  canLinkDiscord: boolean;
+  closesOnPublish: boolean;
+  creatorNickname: string | null;
+  createdAtFormatted: null;
   /** STUDY 종류의 킥오프 일시. CLUB 이면 null. UTC ISO 8601. */
   kickoffAt: string | null;
 };
@@ -164,7 +181,7 @@ export function studyToApiStudy(s: Study): ApiStudy {
     thumbnailUrl: s.image ?? null,
     schedule: s.schedule?.ko ?? null,
     recruitmentTimeZones: recruitmentTimeZones(s),
-    recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
+    recruitmentTimeZoneLabel: siteTimeZoneLabel(s),
     status: toStudyStatus(s),
     phase: toPhase(s.status),
     recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
@@ -194,6 +211,8 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       category: categoryEnum(s.category ?? ''),
       studyKind: s.kind === 'club' ? 'CLUB' : 'STUDY',
       thumbnailUrl: s.image ?? null,
+      captainNickname: '모카',
+      viewCount: 12,
       status,
       recruitStatus: recruitClosed ? 'RECRUIT_CLOSED' : 'RECRUITING',
       phase: toPhase(s.status),
@@ -202,7 +221,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       recruitDeadlineAt: isoDeadline(s.recruitment?.deadline),
       schedule: s.schedule?.ko ?? null,
       recruitmentTimeZones: recruitmentTimeZones(s),
-      recruitmentTimeZoneLabel: recruitmentZoneLabel(s, 'ko'),
+      recruitmentTimeZoneLabel: siteTimeZoneLabel(s),
       startAt: isoDate(s.startAt),
       endAt,
       // 실제 API 처럼 끝난 스터디(종료 · 운영 종료 · 종료일 지난 공개 스터디)만 잠근다 — 모집 마감은 잠그지 않는다
@@ -216,6 +235,10 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
       driveUrl: s.driveUrl ?? null,
       programTitle: s.program?.title.ko ?? s.title.ko,
       discordLinked: Boolean(s.discord_url),
+      canLinkDiscord: !s.discord_url,
+      closesOnPublish: false,
+      creatorNickname: null,
+      createdAtFormatted: null,
       kickoffAt: s.kickoffAt ?? null,
     } satisfies ApiStudyDetail,
     zone,
@@ -230,7 +253,7 @@ export function studyToApiStudyDetail(s: Study, zone = 'Asia/Seoul') {
 export type ApiApplicationFormQuestion = {
   id: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT';
+  type: 'TEXT' | 'TEXTAREA' | 'RADIO' | 'CHECKBOX' | 'SELECT' | 'TIME';
   required: boolean;
   placeholder?: string;
   description?: string;
@@ -245,6 +268,8 @@ export type ApiStudyApplicationForm = {
   title: string;
   description: string | null;
   schedule: string | null;
+  /** 신청할 때 일정 참여 확인을 받는가. 클럽은 false. */
+  scheduleConfirmRequired?: boolean;
   recruitDeadline: string | null;
   category: string;
   summary: string;
@@ -252,6 +277,8 @@ export type ApiStudyApplicationForm = {
   questions: ApiApplicationFormQuestion[];
   /** 지금 질문의 지문. 신청 제출에 그대로 보낸다 (옛 서버 응답에는 없다). */
   questionVersion?: string;
+  /** 「참여 가능한 요일」 문항을 묻는지. 없으면 묻는다. */
+  askAvailableDays?: boolean;
 };
 
 const ROSTER_LABEL = '목표 시간';
@@ -278,6 +305,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     title: s.applicationFormTitle ?? s.title.ko,
     description: s.applicationFormDescription ?? s.summary.ko ?? null,
     schedule: s.schedule?.ko ?? null,
+    scheduleConfirmRequired: s.kind !== 'club' && Boolean(s.schedule?.ko),
     recruitDeadline: isoDeadline(s.recruitment?.deadline),
     category: categoryEnum(s.category ?? ''),
     summary: s.summary.ko,
@@ -291,6 +319,7 @@ export function findApiApplicationForm(studyId: number): ApiStudyApplicationForm
     ),
     // 목 서버는 질문 버전을 비교하지 않는다. 409 는 MSW DevTool 의 「신청 폼 변경됨」 프리셋으로 본다
     questionVersion: `mock-${s.study_id}`,
+    askAvailableDays: s.kind !== 'club',
   };
 }
 

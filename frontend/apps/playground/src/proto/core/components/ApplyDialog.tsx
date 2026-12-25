@@ -9,12 +9,12 @@ import { AVAILABLE_DAYS, daysIssue, extraAnswerIssue, nicknameIssue } from '@cor
 import type { Locale, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { addApplication, getApplication, getDiscordNickname, getRegion, setDiscordNickname } from '@core/lib/me';
-import { recruitmentZoneLabel } from '@core/lib/recruitment-timezones';
+import { progressZoneLabel } from '@core/lib/progress-zone';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { type MemberRegion } from '@studyclub/types';
-import { Button, Checkbox, cx, Modal } from '@studyclub/ui';
+import { Button, Checkbox, IconButton, MarkdownLite, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 
 import { recruitmentDeadlineLabel, recruitState } from '@/proto/lib/recruitment-deadline';
 import { kindRules } from '@/proto/lib/study-kind';
@@ -24,7 +24,7 @@ import { kindRules } from '@/proto/lib/study-kind';
  *
  * 이름·이메일은 폼에 두지 않는다 — 계정에서 읽기만 한다.
  * 디스코드 **계정 연동**은 이 화면 앞에서 확인한다. 서버 별명이 있으면 기본값으로 채우고
- * 지원자가 고칠 수 있다. 고친 값은 계정에 다시 저장한다.
+ * 지원자가 고칠 수 있다. 낸 값은 신청서에 남고, 계정 별명이 없을 때만 계정에도 저장한다.
  *
  * 참여 가능한 요일은 스터디 신청 폼에서 받는다. 확정된 진행 일정이 있으면 그 시간에
  * 참여 가능한지 확인도 받는다. 클럽은 모임 시각이 없어 둘 다 묻지 않는다 (POL-0012).
@@ -40,14 +40,9 @@ import { kindRules } from '@/proto/lib/study-kind';
  */
 function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
   const zone = useDisplayTimeZone();
-  // 설명은 목록·상세에서 이미 읽고 들어온 내용이다. 접었을 때는 **첫 문단**만 둔다 —
-  // 빈 줄에서 끊으면 문장이 끝난 자리에서 멈춰, 「모두 보기」가 그 줄 오른쪽에 앉는다.
-  // 첫 문단이 길면 세 줄에서 자른다. 문구는 공지 이력(NoticeHistory)과 같게 맞춘다.
+  // 설명은 상세에서 이미 읽고 들어온 내용이라 접어 둔다 — 입력 칸이 먼저 보이게
   const [openDescription, setOpenDescription] = useState(false);
   const description = study.description ? t(study.description, locale) : '';
-  const firstBlock = description.split(/\n\s*\n/)[0]?.trimEnd() ?? '';
-  const long = firstBlock !== description.trimEnd() || firstBlock.length > 120;
-  const shownDescription = openDescription || !long ? description : firstBlock;
   const cats = categoriesOf(study);
   const deadline = recruitmentDeadlineLabel(study, zone);
   const schedule = study.schedule ? t(study.schedule, locale) : t({ ko: '일정 미정', en: 'Schedule TBD' }, locale);
@@ -58,15 +53,13 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
       <FormHeaderCard
         title={study.applicationFormTitle ?? t(study.title, locale)}
         summary={study.applicationFormDescription ?? t(study.summary, locale)}
+        aside={cats.join(' · ')}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
-        <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+        <dl className='flex flex-col gap-2 type-body-sm'>
           <div className='flex items-start gap-2'>
-            <dt className='shrink-0 font-semibold text-fg'>
-              {locale === 'ko' ? '모집 시간대' : 'Recruitment time zones'}
-            </dt>
-            <dd className='text-fg-secondary'>{recruitmentZoneLabel(study, locale)}</dd>
+            <dt className='shrink-0 font-semibold text-fg'>{locale === 'ko' ? '모집 시간대' : 'Recruiting time zone'}</dt>
+            <dd className='text-fg-secondary'>{progressZoneLabel(study, locale)}</dd>
           </div>
           <div className='flex items-start gap-2'>
             <dt className='shrink-0 font-semibold text-fg'>{m('common.schedule', locale)}</dt>
@@ -81,37 +74,21 @@ function StudyFormHeader({ study, locale }: { study: Study; locale: Locale }) {
           </div>
         </dl>
         {description && (
-          <div className='mt-4 border-t border-border pt-4'>
-            <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
-            {/* 접었을 때 「모두 보기」가 잘린 줄의 오른쪽 끝에 앉는다 — 줄을 따로 차지하지 않는다.
-                clamp 안에 넣으면 글과 함께 잘려서, 겹쳐 두고 왼쪽은 배경색으로 가린다 */}
-            <div className='relative mt-2'>
-              <p
-                className={cx(
-                  'whitespace-pre-line type-body-sm text-fg-secondary',
-                  long && !openDescription && 'line-clamp-3',
-                )}
-              >
-                {shownDescription}
-              </p>
-              {long && (
-                <button
-                  type='button' // ui-native: 글 흐름에 앉는 말. 버튼 상자가 생기면 문장이 끊긴다
-                  aria-expanded={openDescription}
-                  onClick={() => setOpenDescription((o) => !o)}
-                  className={cx(
-                    'type-label-sm text-brand-600 underline-offset-2 hover:underline',
-                    openDescription
-                      ? 'mt-1'
-                      : 'absolute bottom-0 right-0 bg-surface pl-6 [box-shadow:-1.5rem_0_0_0_var(--color-surface)]',
-                  )}
-                >
-                  {openDescription
-                    ? t({ ko: '접기', en: 'Show less' }, locale)
-                    : t({ ko: '모두 보기', en: 'Show all' }, locale)}
-                </button>
-              )}
+          <div className='mt-2 type-body-sm'>
+            <div className='flex items-center justify-between gap-2'>
+              <span className='font-semibold text-fg'>{m('common.about_study', locale)}</span>
+              <IconButton
+                variant='tertiary'
+                size='xs'
+                aria-label={m('common.about_study', locale)}
+                aria-expanded={openDescription}
+                onClick={() => setOpenDescription((o) => !o)}
+                icon={openDescription ? <ChevronUp /> : <ChevronDown />}
+              />
             </div>
+            {openDescription && (
+              <MarkdownLite text={description} className='mt-2 type-body-sm text-fg' />
+            )}
           </div>
         )}
       </section>
@@ -134,11 +111,12 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
 }) {
-  const { meetings } = kindRules(study);
+  const { meetings, asksDays: kindAsksDays } = kindRules(study);
   // 클럽은 일정 참여 확인을 묻지 않는다 — 진행 방식 글(「매일 아침 인증」)은 모임 시각이 아니다
   const fixedSchedule = meetings && study.schedule ? t(study.schedule, locale) : null;
   // 클럽 기수 — 「출석부 표시」를 고른 질문. 프로토 mock 폼에는 그 값이 없어 클럽 설정의 명단 질문 제목으로 찾는다
   const rosterLabel = clubOfStudy(study)?.rosterQuestion?.label;
+  const asksDays = kindAsksDays && study.applicationFormAskDays !== false;
   const [myRegion, setMyRegion] = useState<MemberRegion>('KR');
   // 지역은 브라우저에 저장돼 있어 서버 렌더 시점에는 알 수 없다. 마운트 후 읽는다.
   useEffect(() => setMyRegion(getRegion()), [open]);
@@ -203,9 +181,9 @@ export function ApplyDialog({
     el.style.animation = '';
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const id = window.setTimeout(() => {
-      const control = el.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
-      );
+      const control =
+        el.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ??
+        el.querySelector<HTMLElement>('button:not([disabled])');
       (control ?? el).focus({ preventScroll: true });
     }, 280);
     return () => window.clearTimeout(id);
@@ -315,11 +293,10 @@ export function ApplyDialog({
     setInvalidKey(null);
     setSubmitError(null);
     setSaving(true);
-    setDiscordNickname(draftNick);
     try {
       const reqBody: Record<string, unknown> = {
         discordNickname: draftNick.trim(),
-        availableDays: days,
+        ...(asksDays && { availableDays: days }),
         answers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -331,6 +308,7 @@ export function ApplyDialog({
       });
 
       if (res.status === 201) {
+        if (!getDiscordNickname()) setDiscordNickname(draftNick);
         addApplication({
           studyId: study.id,
           appliedAt: new Date().toISOString().slice(0, 10),
@@ -418,22 +396,24 @@ export function ApplyDialog({
             <FieldHint field='discord' />
           </section>
 
-          <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-            <p className='type-label-lg text-neutral-800'>
-              {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-            </p>
-            <div className='mt-2 flex flex-col gap-2'>
-              {AVAILABLE_DAYS.map((d) => (
-                <Checkbox
-                  key={d.key}
-                  label={locale === 'ko' ? d.ko : d.en}
-                  checked={days.includes(d.key)}
-                  onChange={() => toggleDay(d.key)}
-                />
-              ))}
-            </div>
-            <FieldHint field='days' />
-          </section>
+          {asksDays && (
+            <section data-anno='apply:4' ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+              <p className='type-label-lg text-neutral-800'>
+                {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+              </p>
+              <div className='mt-2 flex flex-col gap-2'>
+                {AVAILABLE_DAYS.map((d) => (
+                  <Checkbox
+                    key={d.key}
+                    label={locale === 'ko' ? d.ko : d.en}
+                    checked={days.includes(d.key)}
+                    onChange={() => toggleDay(d.key)}
+                  />
+                ))}
+              </div>
+              <FieldHint field='days' />
+            </section>
+          )}
 
           {fixedSchedule && (
             <section
@@ -483,7 +463,7 @@ export function ApplyDialog({
                   });
                 }}
               />
-              {(q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
+              {q.type !== 'textarea' && (q.showInRoster ?? (!!rosterLabel && q.label.startsWith(rosterLabel))) && (
                 <p data-anno='apply:5-1' className='mt-2 type-label-sm text-fg-muted'>
                   {t(
                     {

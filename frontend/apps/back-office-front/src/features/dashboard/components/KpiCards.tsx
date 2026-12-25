@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { StatCard } from '@studyclub/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { LOAD_FAILED, SkeletonBar } from '@/features/dashboard/components/DashboardSection';
 import { formatCount, formatDelta, formatPerCrew, formatRate } from '@/features/dashboard/format';
 import type { AggregateKey, ApiAttendanceComparison, ApiDashboardSummary } from '@/features/dashboard/types';
@@ -58,12 +59,14 @@ function AttendanceDelta({ comparison }: { comparison: ApiAttendanceComparison |
   const color = tone === 'up' ? 'text-success-fg' : tone === 'down' ? 'text-danger-fg' : 'text-fg-muted';
   const word = tone === 'up' ? '상승' : tone === 'down' ? '하락' : '변화 없음';
   return (
-    <span className={`tnum type-label-lg ${color}`} title='전주 대비'>
-      <span aria-hidden='true'>{text}</span>
-      <span className='sr-only'>
-        전주 대비 {text.replace(/[▲▼–]/g, '')} {word}
+    <ZoneValue className='type-label-lg'>
+      <span className={`tnum type-label-lg ${color}`} title='전주 대비'>
+        <span aria-hidden='true'>{text}</span>
+        <span className='sr-only'>
+          전주 대비 {text.replace(/[▲▼–]/g, '')} {word}
+        </span>
       </span>
-    </span>
+    </ZoneValue>
   );
 }
 

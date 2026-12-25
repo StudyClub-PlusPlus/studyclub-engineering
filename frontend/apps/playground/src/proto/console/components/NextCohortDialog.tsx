@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { daysIn, fullDate, isoDay, monthOf, nextMonth } from '@console/lib/clubs';
+import { nextCohortPeriod } from '@console/lib/club-period';
+import { daysIn, fullDate, isoDay, monthOf } from '@console/lib/clubs';
 import { Button, HelpPopover, Input, Modal, toast } from '@studyclub/ui';
 
 import type { ClubSheet } from '@/proto/club/sheet';
@@ -11,7 +12,7 @@ import type { ClubSheet } from '@/proto/club/sheet';
  * 다음 달 기수 만들기 — 지금 「다음 달 시트를 복사해 새로 만드는 일」을 버튼 하나로.
  *
  * - 제목 · 소개 · 신청 폼 · 디스코드 · 자료실은 이번 기수에서 그대로 복사한다
- * - 기간은 다음 달 1일~말일, 모집 마감은 이번 달 말일로 정해진다 — 캡틴이 고르지 않는다
+ * - 기간은 이번 기수 종료일 다음 날부터, 모집 마감은 새 시작일 전날로 정해진다 — 캡틴이 고르지 않는다
  * - 이번 기수에서 참여 중인 멤버를 모두 이어서 넣는다. 빼야 할 사람은 먼저 출석 탭에서 참여 중단한다 — 이 창에서 고르지 않는다
  * - 미공개로 만든다. 공개(모집 시작)는 지금처럼 스터디 목록 · 상세의 「사이트 공개」로 한다
  *
@@ -21,19 +22,24 @@ export function NextCohortDialog({
   open,
   onClose,
   sheet,
+  endAt,
   onCreated,
   onGoAttendance,
 }: {
   open: boolean;
   onClose: () => void;
   sheet: ClubSheet;
+  /** 이번 기수의 진행 종료일(`yyyy-mm-dd`) */
+  endAt?: string;
   onCreated: () => void;
   /** 「출석 탭으로」 — 뺄 사람을 참여 중단하러 간다 */
   onGoAttendance: () => void;
 }) {
   const { club, today, members } = sheet;
-  const next = nextMonth(monthOf(today));
+  // 목 기수에 종료일이 없으면 이번 달 말일로 본다
   const cur = monthOf(today);
+  const period = nextCohortPeriod(cur, endAt || isoDay(cur, daysIn(cur)));
+  const next = period.month;
   const active = members.filter((m) => !m.leftOn);
   const [capacity, setCapacity] = useState('');
   const [saving, setSaving] = useState(false);
@@ -75,12 +81,16 @@ export function NextCohortDialog({
         <dl data-anno='cohort:1' className='grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2 type-body-sm'>
           <dt className='text-fg-muted'>제목</dt>
           <dd className='text-fg'>{club.title}</dd>
+          <dt className='text-fg-muted'>기수</dt>
+          <dd className='tnum text-fg'>
+            {next.year}년 {next.month}월
+          </dd>
           <dt className='text-fg-muted'>진행</dt>
           <dd className='tnum text-fg'>
-            {fullDate(isoDay(next, 1))} ~ {fullDate(isoDay(next, daysIn(next)))}
+            {fullDate(period.startAt)} ~ {fullDate(period.endAt)}
           </dd>
           <dt className='text-fg-muted'>모집 마감</dt>
-          <dd className='tnum text-fg'>{fullDate(isoDay(cur, daysIn(cur)))}</dd>
+          <dd className='tnum text-fg'>{fullDate(period.deadline)}</dd>
           <dt className='text-fg-muted'>기타</dt>
           <dd className='text-fg-secondary'>소개 · 신청 폼 · 디스코드 · 자료실을 이번 기수에서 그대로 가져옵니다</dd>
         </dl>

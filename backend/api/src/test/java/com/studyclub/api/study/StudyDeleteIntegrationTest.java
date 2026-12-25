@@ -117,10 +117,14 @@ class StudyDeleteIntegrationTest {
                                 "소개",
                                 "category",
                                 "SOFTWARE",
+                                "programTitle",
+                                "디스코드 클럽 2월",
                                 "studyKind",
                                 "CLUB",
                                 "startAt",
-                                "2099-02-01"));
+                                "2099-02-01",
+                                "endAt",
+                                "2099-02-28"));
         jdbcTemplate.update("UPDATE STUDY SET PROGRAM_ID = ? WHERE ID = ?", programId, nextCohort);
         studyDiscordLinkRepository.save(
                 new StudyDiscordLink(programId, "1327394882193888030", "1327394882193888031"));
@@ -155,10 +159,14 @@ class StudyDeleteIntegrationTest {
                         oneLineSummary,
                         "category",
                         category,
+                        "programTitle",
+                        title,
                         "studyKind",
                         "CLUB",
                         "startAt",
-                        "2099-01-01"));
+                        "2099-01-01",
+                        "endAt",
+                        "2099-01-31"));
     }
 
     private Long createStudy(Map<String, Object> body) {

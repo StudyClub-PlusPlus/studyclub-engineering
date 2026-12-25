@@ -55,13 +55,15 @@ export function useClubMonths(program: { id: number; title: string }, captain: b
     enabled: captain,
     select: (items) =>
       items
-        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .flatMap((s) =>
+          s.startAt ? [{ studyId: s.studyId, month: s.cohortMonth ?? seoulDay(s.startAt).slice(0, 7) }] : [],
+        )
         .sort(byMonth),
   });
   const mine = useJoinedStudyMemberships();
   if (captain) return all.data;
   return mine.data?.items
     .filter((s) => s.studyKind === 'CLUB' && s.title === program.title && s.startAt)
-    .map((s) => ({ studyId: s.studyId, month: seoulDay(s.startAt!).slice(0, 7) }))
+    .map((s) => ({ studyId: s.studyId, month: s.cohortMonth ?? seoulDay(s.startAt!).slice(0, 7) }))
     .sort(byMonth);
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { PageHeader } from '@/components/ui';
+import { ZoneValue } from '@/components/ZoneValue';
 import { AttendanceTrendCard } from '@/features/dashboard/components/AttendanceTrendCard';
 import { CategoryCountsCard } from '@/features/dashboard/components/CategoryCountsCard';
 import { CrewRegionCard } from '@/features/dashboard/components/CrewRegionCard';
@@ -41,7 +42,14 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title='대시보드' action={<p className='tnum type-label-sm text-fg-muted'>전기간 기준{readAt}</p>} />
+      <PageHeader
+        title='대시보드'
+        action={
+          <p className='tnum type-label-sm text-fg-muted'>
+            <ZoneValue when={Boolean(readAt)}>전기간 기준{readAt}</ZoneValue>
+          </p>
+        }
+      />
 
       <KpiCards summary={summary} />
 

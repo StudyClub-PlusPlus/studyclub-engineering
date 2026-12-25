@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   closeRecruitment,
-  clubCohorts,
   closeStudy,
+  clubCohorts,
+  clubPeriod,
   createNextCohort,
   createStudy,
   deleteStudy,
   linkStudyDiscord,
+  nextCohortPreview,
   publishStudy,
   reopenRecruitment,
   studyDetail,
@@ -46,7 +48,9 @@ export function useClubCohorts(programId: number, programTitle: string, enabled 
     queryFn: () => clubCohorts(programId, programTitle),
     select: (items) =>
       items
-        .flatMap((s) => (s.startAt ? [{ studyId: s.studyId, month: seoulDay(s.startAt).slice(0, 7) }] : []))
+        .flatMap((s) =>
+          s.startAt ? [{ studyId: s.studyId, month: s.cohortMonth ?? seoulDay(s.startAt).slice(0, 7) }] : [],
+        )
         .sort((a, b) => a.month.localeCompare(b.month)),
     enabled,
   });
@@ -56,11 +60,24 @@ export function useClubCohorts(programId: number, programTitle: string, enabled 
  * 상세·수정·삭제는 백오피스 경로(`/api/admin/studies/{id}`)를 쓴다 — 캡틴만 통과하고, 상세는 DRAFT 도 보인다.
  * 사용자 사이트(`/api/studies/{id}`)는 네비게이터용 상세·수정을 따로 받는다. 서버 로직은 같다.
  */
-export function useStudyDetail(studyId: number) {
+export function useStudyDetail(studyId: number, options: { enabled?: boolean; staleTime?: number } = {}) {
   const zone = useDisplayTimeZone();
   return useQuery({
     queryKey: [...studyKeys.detail(studyId), zone],
     queryFn: () => studyDetail(studyId),
+    retry: false,
+    ...options,
+  });
+}
+
+export function useClubPeriod(enabled: boolean) {
+  return useQuery({ queryKey: [...studyKeys.all, 'club-period'], queryFn: clubPeriod, enabled, retry: false });
+}
+
+export function useNextCohortPreview(studyId: number) {
+  return useQuery({
+    queryKey: [...studyKeys.detail(studyId), 'next-cohort'],
+    queryFn: () => nextCohortPreview(studyId),
     retry: false,
   });
 }
@@ -132,7 +149,7 @@ export function useLinkStudyDiscord(studyId: number) {
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueriesData<ApiStudyDetail>(
         { queryKey, exact: false, predicate: (q) => q.queryKey.length === 4 && q.queryKey[3] !== 'attendance-summary' },
-        (detail) => (detail ? { ...detail, discordLinked: true } : detail),
+        (detail) => (detail ? { ...detail, discordLinked: true, canLinkDiscord: false } : detail),
       );
       return queryClient.invalidateQueries({ queryKey });
     },

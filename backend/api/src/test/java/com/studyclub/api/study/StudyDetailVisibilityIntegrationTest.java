@@ -3,6 +3,7 @@ package com.studyclub.api.study;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.studyclub.api.auth.JwtService;
+import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
 import com.studyclub.domain.participant.ParticipantRole;
@@ -187,6 +188,44 @@ class StudyDetailVisibilityIntegrationTest {
                 .containsEntry("driveUrl", null);
     }
 
+    @Test
+    @DisplayName("성공 - 비로그인에게도 담당 캡틴의 닉네임만 보여 주고 다른 계정 정보는 싣지 않는다")
+    void anonymousSeesCaptainNicknameOnly() {
+        Long studyId = createOpenStudyWithLinks("담당 캡틴이 보이는 공고");
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        // 계정 ID 를 다른 테스트와 나눠 쓴다 — 먼저 돈 쪽의 닉네임이 남는다
+        Account captain = accountRepository.findById(ADMIN_ID).orElseThrow();
+        assertThat(response.getBody()).containsEntry("captainNickname", captain.getNickname());
+        assertThat(response.getBody().toString()).doesNotContain(captain.getEmail());
+    }
+
+    @Test
+    @DisplayName("성공 - 담당 캡틴이 없으면 captainNickname 은 null 이다")
+    void noOwnerCaptain() {
+        Long studyId = createOpenStudyWithLinks("담당 캡틴이 없는 공고");
+        jdbcTemplate.update("UPDATE STUDY SET OWNER_CAPTAIN_ID = NULL WHERE ID = ?", studyId);
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("captainNickname", null);
+    }
+
+    @Test
+    @DisplayName("성공 - 사이트 상세는 정원에 세는 현재 인원을 준다")
+    void anonymousSeesCurrentApplicants() {
+        Long studyId = createOpenStudyWithLinks("현재 인원이 보이는 공고");
+        insertParticipantIfAbsent(studyId, MEMBER_ID, ParticipantRole.MEMBER);
+        insertParticipantIfAbsent(
+                studyId, NAVIGATOR_ID, ParticipantRole.MEMBER, ParticipantStatus.WITHDRAWN);
+
+        var response = rest.getForEntity("/api/studies/" + studyId, Map.class);
+
+        assertThat(response.getBody()).containsEntry("currentApplicants", 1);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     @SuppressWarnings("rawtypes")
@@ -212,10 +251,14 @@ class StudyDetailVisibilityIntegrationTest {
                         "소개",
                         "category",
                         "DATA",
+                        "programTitle",
+                        title,
                         "studyKind",
                         "CLUB",
                         "startAt",
-                        "2099-01-01");
+                        "2099-01-01",
+                        "endAt",
+                        "2099-01-31");
         var response =
                 rest.postForEntity(
                         "/api/admin/studies", new HttpEntity<>(body, headers), Void.class);

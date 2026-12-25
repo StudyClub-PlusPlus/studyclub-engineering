@@ -196,6 +196,11 @@ export const studiesHandlers = mockClient.createHandlerGroup('/api/studies', [
     ],
   },
   {
+    method: 'POST',
+    path: '/:id/views',
+    presets: [{ label: '기록', status: 200, response: { viewCount: 13 } }],
+  },
+  {
     method: 'PATCH',
     path: '/:id',
     presets: [
@@ -266,6 +271,12 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
       },
       { label: '서버 오류', status: 500, response: { errorMessage: '신청 폼을 저장하지 못했습니다.' } },
     ],
+  },
+  // '/:id' 보다 앞에 둔다 — 뒤면 'club-period' 가 id 로 잡힌다
+  {
+    method: 'GET',
+    path: '/club-period',
+    presets: [{ label: '성공', status: 200, response: { startDate: '2027-01-04', endDate: '2027-01-31' } }],
   },
   {
     method: 'GET',
@@ -375,6 +386,17 @@ export const adminStudiesHandlers = mockClient.createHandlerGroup('/api/admin/st
         response: { errorCode: 'CONFLICT', errorMessage: '공개 중인 스터디만 공개 취소할 수 있습니다.' },
       },
       { label: '서버 오류', status: 500, response: { errorMessage: '공개를 취소하지 못했습니다.' } },
+    ],
+  },
+  {
+    method: 'GET',
+    path: '/:id/next-cohort',
+    presets: [
+      {
+        label: '성공',
+        status: 200,
+        response: { startDate: '2027-01-04', endDate: '2027-01-31', recruitDeadlineDate: '2027-01-03' },
+      },
     ],
   },
   // 다음 달 기수 만들기 (specs/club-cohort) — 실제 서버는 201 + 새 기수 ID · 이어서 참여 인원. mock 은 기수를 만들지 않는다

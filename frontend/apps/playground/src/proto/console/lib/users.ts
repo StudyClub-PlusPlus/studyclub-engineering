@@ -178,10 +178,10 @@ export const consoleUsers: ConsoleUser[] = buildRoster();
 export const studyTitleById: Record<string, string> = Object.fromEntries(studies.map((s) => [s.id, s.title.ko]));
 
 /**
- * 스터디 작성자 — 그 스터디를 등록한 캡틴. 등록 요청을 보낸 계정이 곧 작성자다.
- * mock 스터디에는 작성자가 없어 스터디 id 로 캡틴 중 한 명을 결정적으로 고른다.
+ * 스터디 생성자 — 그 스터디를 등록한 캡틴. 등록 요청을 보낸 계정이 곧 생성자다.
+ * mock 스터디에는 생성자가 없어 스터디 id 로 캡틴 중 한 명을 결정적으로 고른다.
  *
- * TODO(api): 목록 응답의 작성자(STUDY.CREATED_BY)로 교체. 컬럼이 생기기 전 스터디는 작성자가 없다.
+ * TODO(api): 목록 응답의 생성자(STUDY.CREATED_BY)로 교체. 컬럼이 생기기 전 스터디는 생성자가 없다.
  */
 export function studyAuthor(study: Study): { id: string; name: string; email: string } {
   const { id, name, email } = CAPTAINS[hash(study.id) % CAPTAINS.length];
@@ -189,18 +189,35 @@ export function studyAuthor(study: Study): { id: string; name: string; email: st
 }
 
 /**
+ * 담당 캡틴 — 처음 값은 만든 캡틴이다 (STUDY.OWNER_CAPTAIN_ID). 넘겨받은 스터디도 보이게 한 건은 다른 캡틴으로 둔다.
+ *
+ * TODO(api): GET /api/admin/studies 의 `ownerCaptain`
+ */
+export function studyOwnerCaptain(study: Study): { id: string; name: string } {
+  const offset = study.study_id === HANDED_OVER_STUDY_ID ? 1 : 0;
+  const { id, name } = CAPTAINS[(hash(study.id) + offset) % CAPTAINS.length];
+  return { id, name };
+}
+
+const HANDED_OVER_STUDY_ID = 4;
+
+/**
  * 담당 캡틴으로 고를 수 있는 사람 — 캡틴 계정 전체. 명부에 있는지와 상관없다.
  *
  * TODO(api): GET /api/admin/users?role=CAPTAIN&limit=100
  */
 export function captainOptions(): { id: string; name: string }[] {
-  return CAPTAINS.map(({ id, name }) => ({ id, name }));
+  // 온보딩 전 캡틴(임시 닉네임)의 상태를 보이는 예시 한 명
+  return [
+    ...CAPTAINS.map(({ id, name }) => ({ id, name })),
+    { id: 'not-onboarded', name: 'account_3f9a1c · 온보딩 전' },
+  ];
 }
 
 /**
  * 이 캡틴이 담당 캡틴인 **진행 중** 스터디 — 끝난 스터디는 빼고 센다. 하나라도 있으면 캡틴 권한을 내릴 수 없다.
- * 프로토는 담당 캡틴을 바꾸지 않은 처음 값(만든 캡틴)으로 센다.
+ * 프로토는 신청자 탭에서 바꾸기 전의 값으로 센다.
  */
 export function ownedOngoingStudies(captainId: string): Study[] {
-  return studies.filter((s) => s.status !== 'closed' && studyAuthor(s).id === captainId);
+  return studies.filter((s) => s.status !== 'closed' && studyOwnerCaptain(s).id === captainId);
 }

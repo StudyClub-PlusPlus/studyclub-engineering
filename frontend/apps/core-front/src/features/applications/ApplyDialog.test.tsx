@@ -32,6 +32,7 @@ const study = {
   title: { ko: '알고리즘 스터디', en: 'Algorithms' },
   summary: { ko: '함께 풉니다', en: 'Solve together' },
   status: 'recruiting',
+  category: 'SOFTWARE',
 } as unknown as Study;
 
 const reason = { id: 'reason', label: '지원 사유', type: 'TEXT', required: true, options: null, allowOther: null };
@@ -73,6 +74,21 @@ function mount(forms: unknown[], submitReplies: Response[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('스터디 신청 — 일정 확인 문항', () => {
+  it('서버가 요구하지 않으면(클럽) 진행 일정이 있어도 묻지 않는다', async () => {
+    mount([{ ...form(['a'], 'v1'), schedule: '매일 인증', scheduleConfirmRequired: false }], []);
+
+    await screen.findByText('지원 사유');
+    expect(screen.queryByText('매일 인증 참여 가능합니다')).not.toBeInTheDocument();
+  });
+
+  it('서버가 요구하면 묻는다', async () => {
+    mount([{ ...form(['a'], 'v1'), schedule: '매주 수', scheduleConfirmRequired: true }], []);
+
+    expect(await screen.findByText('매주 수 참여 가능합니다')).toBeInTheDocument();
+  });
 });
 
 describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () => {
@@ -125,5 +141,71 @@ describe('스터디 신청 — 신청서를 쓰는 동안 폼이 바뀌면', () 
     await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
     const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
     expect(body).not.toHaveProperty('questionVersion');
+  });
+});
+
+describe('스터디 신청 — 스터디 소개는 접어 둔다', () => {
+  const detail = '## 소개\n\n첫 문단입니다.\n\n둘째 문단은 https://example.com 을 봐요.';
+
+  it('접힌 채 시작하고 「스터디 소개」 단추로 전문을 펼치고 접는다', async () => {
+    mount([{ ...form(['처음'], 'v1'), detail }], []);
+    const toggle = await screen.findByRole('button', { name: '스터디 소개' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('첫 문단입니다.')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/둘째 문단/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://example.com' })).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.queryByText(/둘째 문단/)).not.toBeInTheDocument();
+  });
+
+  it('소개가 없으면 단추도 없다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    await screen.findByRole('textbox', { name: /지원 사유/ });
+    expect(screen.queryByRole('button', { name: '스터디 소개' })).not.toBeInTheDocument();
+  });
+});
+
+describe('스터디 신청 — 스터디 정보', () => {
+  it('모집 시간대를 보여 준다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    expect((await screen.findByText('모집 시간대')).nextElementSibling?.textContent).toBe('미정');
+  });
+
+  it('카테고리는 설문 제목 옆에 둔다', async () => {
+    mount([form(['처음'], 'v1')], []);
+
+    const title = await screen.findByRole('heading', { name: '알고리즘 스터디 신청' });
+    expect(title.nextElementSibling?.textContent).toBe('SOFTWARE');
+  });
+});
+
+describe('스터디 신청 — 기타 선택지', () => {
+  it.each(['RADIO', 'CHECKBOX'])('%s 문항의 라벨은 콜론 없는 「기타」다', async (type) => {
+    const other = { id: 'other', label: '참여 경로', type, required: false, options: ['지인'], allowOther: true };
+    mount([{ ...form(['처음'], 'v1'), questions: [other] }], []);
+
+    expect(await screen.findByText('기타')).toBeInTheDocument();
+    expect(screen.queryByText('기타:')).not.toBeInTheDocument();
+  });
+});
+
+describe('스터디 신청 — 요일 문항을 끈 폼', () => {
+  it('참여 가능한 요일을 보이지 않고 요일을 비워 보낸다', async () => {
+    const fetch = mount([{ ...form(['처음'], 'v1'), askAvailableDays: false }], [new Response(null, { status: 201 })]);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
+    expect(screen.queryByRole('checkbox', { name: '월요일' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
+    expect(body.availableDays).toEqual([]);
   });
 });

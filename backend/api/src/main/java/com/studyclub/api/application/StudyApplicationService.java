@@ -119,8 +119,7 @@ public class StudyApplicationService {
         List<ApplicationQuestionSnapshot> questionsSnapshot =
                 ApplicationQuestionSnapshot.snapshotOf(questions);
         checkQuestionVersion(request.questionVersion(), questionsSnapshot);
-        StudyApplicationAnswer answer =
-                normalizeAnswer(study, request, account.getDiscordNickname(), questions);
+        StudyApplicationAnswer answer = normalizeAnswer(study, request, questions);
         StudyApplication application =
                 StudyApplication.builder()
                         .accountId(accountId)
@@ -254,26 +253,22 @@ public class StudyApplicationService {
                 .getId();
     }
 
-    /**
-     * @param accountNickname 연동할 때 디스코드에서 받아 둔 서버 별명. 있으면 요청 값 대신 이것을 쓴다 — 신청 폼 별명 칸은 읽기 전용이라 요청 값이
-     *     다르면 화면을 거치지 않은 값이다. 그 전에 연동해 아직 없는 계정만 요청 값을 받는다
-     */
+    /** 별명은 요청 값을 신청서에 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. */
     private StudyApplicationAnswer normalizeAnswer(
             Study study,
             SubmitStudyApplicationRequest request,
-            String accountNickname,
             List<ApplicationFormQuestion> questions) {
-        boolean hasSchedule = study.getSchedule() != null && !study.getSchedule().isBlank();
-        String nickname =
-                accountNickname != null && !accountNickname.isBlank()
-                        ? accountNickname
-                        : request.discordNickname();
+        boolean club = studyRepository.isClub(study.getId());
         return StudyApplicationAnswer.create(
-                nickname,
-                request.availableDays(),
-                request.scheduleAgreed(),
+                request.discordNickname(),
+                // 클럽(POL-0012)이거나 캡틴이 문항을 끈 폼이면 실려 온 값(예전 화면)은 검사 없이 버린다
+                !club && formQuestionReader.asksAvailableDays(study)
+                        ? request.availableDays()
+                        : null,
+                // 클럽은 받지 않는다 — 문항을 보여 주던 예전 화면이 보낸 값은 버린다
+                club ? null : request.scheduleAgreed(),
                 request.answers(),
-                hasSchedule,
+                study.requiresScheduleAgreement(club),
                 questions);
     }
 

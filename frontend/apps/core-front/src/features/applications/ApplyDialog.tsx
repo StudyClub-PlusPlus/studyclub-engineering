@@ -19,11 +19,13 @@ import { keepUnchangedQuestions, sameQuestions } from '@/features/applications/f
 import { useStudyApplicationForm, useSubmitApplication } from '@/features/applications/queries';
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
+import { StudyIntro } from '@/features/applications/StudyIntro';
 import { getUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { syncDiscordNickname } from '@/features/profile/discord';
 import { getRegion } from '@/features/profile/local-state';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
+import { studyTimezoneLabel } from '@/features/studies/recruit';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { m, t } from '@/lib/i18n';
@@ -56,10 +58,16 @@ function StudyFormHeader({
       <FormHeaderCard
         title={form?.title ?? t(study.title, locale)}
         summary={form?.description ?? t(study.summary, locale)}
+        aside={cats.join(' · ')}
       />
       <section className={`${formCardClass()} mt-3`}>
-        {cats.length > 0 && <p className='type-label-sm uppercase text-fg-muted'>{cats.join(' · ')}</p>}
-        <dl className={`${cats.length > 0 ? 'mt-3' : ''} flex flex-col gap-2 type-body-sm`}>
+        <dl className='flex flex-col gap-2 type-body-sm'>
+          <div className='flex items-start gap-2'>
+            <dt className='shrink-0 font-semibold text-fg'>
+              {t({ ko: '모집 시간대', en: 'Recruiting time zone' }, locale)}
+            </dt>
+            <dd className='text-fg-secondary'>{studyTimezoneLabel(study, locale)}</dd>
+          </div>
           <div className='flex items-start gap-2'>
             <dt className='shrink-0 font-semibold text-fg'>{m('common.schedule', locale)}</dt>
             <dd className='flex items-center gap-1.5 text-fg-secondary'>
@@ -72,12 +80,7 @@ function StudyFormHeader({
             <dd className='text-fg-secondary'>{deadlineLabel}</dd>
           </div>
         </dl>
-        {form?.detail && (
-          <div className='mt-4 border-t border-border pt-4'>
-            <p className='type-label-lg text-fg'>{m('common.about_study', locale)}</p>
-            <p className='mt-2 whitespace-pre-line type-body-sm text-fg-secondary'>{form.detail}</p>
-          </div>
-        )}
+        {form?.detail && <StudyIntro detail={form.detail} locale={locale} />}
       </section>
     </div>
   );
@@ -119,7 +122,8 @@ export function ApplyDialog({
   const saving = submitMutation.isPending;
   const submitting = useRef(false);
 
-  const fixedSchedule = form?.schedule ?? null;
+  // 묻는지는 서버가 정한다 (클럽은 묻지 않는다)
+  const fixedSchedule = form && (form.scheduleConfirmRequired ?? Boolean(form.schedule)) ? form.schedule : null;
   const extraQuestions = useMemo(
     () =>
       (form?.questions ?? []).map((q) => ({
@@ -128,6 +132,7 @@ export function ApplyDialog({
       })),
     [form?.questions],
   );
+  const askDays = form?.askAvailableDays !== false;
 
   const applySchema = useMemo(
     () =>
@@ -174,7 +179,11 @@ export function ApplyDialog({
       dialogOpenTracked.current = true;
       track({
         name: 'Study Apply Dialog Opened',
-        props: { study_id: String(study.study_id), has_fixed_schedule: !!form.schedule, my_region: myRegion },
+        props: {
+          study_id: String(study.study_id),
+          has_fixed_schedule: form.scheduleConfirmRequired ?? !!form.schedule,
+          my_region: myRegion,
+        },
       });
     }
     if (!open) dialogOpenTracked.current = false;
@@ -244,9 +253,9 @@ export function ApplyDialog({
     el.style.animation = '';
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const id = window.setTimeout(() => {
-      const control = el.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
-      );
+      const control =
+        el.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ??
+        el.querySelector<HTMLElement>('button:not([disabled])');
       (control ?? el).focus({ preventScroll: true });
     }, 280);
     return () => window.clearTimeout(id);
@@ -409,7 +418,7 @@ export function ApplyDialog({
         questionVersion?: string;
       } = {
         discordNickname: normalizedNick,
-        availableDays: days,
+        availableDays: askDays ? days : [],
         answers: finalAnswers,
       };
       if (fixedSchedule) reqBody.scheduleAgreed = agreed;
@@ -602,23 +611,25 @@ export function ApplyDialog({
                   <FieldHint field='discord' />
                 </section>
 
-                <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
-                  <p className='type-label-lg text-neutral-800'>
-                    {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
-                  </p>
-                  <div className='mt-2 flex flex-col gap-2'>
-                    {AVAILABLE_DAYS.map((d) => (
-                      <Checkbox
-                        key={d.key}
-                        aria-invalid={invalidKey === 'days' ? 'true' : undefined}
-                        label={locale === 'ko' ? d.ko : d.en}
-                        checked={days.includes(d.key)}
-                        onChange={() => toggleDay(d.key)}
-                      />
-                    ))}
-                  </div>
-                  <FieldHint field='days' />
-                </section>
+                {askDays && (
+                  <section ref={daysRef} tabIndex={-1} className={`${cardClass('days')} outline-none`}>
+                    <p className='type-label-lg text-neutral-800'>
+                      {t({ ko: '참여 가능한 요일', en: 'Days you can join' }, locale)}
+                    </p>
+                    <div className='mt-2 flex flex-col gap-2'>
+                      {AVAILABLE_DAYS.map((d) => (
+                        <Checkbox
+                          key={d.key}
+                          aria-invalid={invalidKey === 'days' ? 'true' : undefined}
+                          label={locale === 'ko' ? d.ko : d.en}
+                          checked={days.includes(d.key)}
+                          onChange={() => toggleDay(d.key)}
+                        />
+                      ))}
+                    </div>
+                    <FieldHint field='days' />
+                  </section>
+                )}
 
                 {fixedSchedule && (
                   <section ref={scheduleRef} tabIndex={-1} className={`${cardClass('schedule')} outline-none`}>
@@ -650,6 +661,7 @@ export function ApplyDialog({
                     <QuestionFillView
                       q={q}
                       invalid={invalidKey === q.id}
+                      locale={locale}
                       value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
                       values={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
                       otherChecked={Boolean(otherSelected[q.id])}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import {
   CardMessage,
   DashboardSection,
@@ -52,7 +53,9 @@ export function AttendanceTrendCard({
         (state.data.points.every((p) => p.rate === null) ? (
           <CardMessage minHeight='min-h-44'>아직 출석 기록이 없습니다.</CardMessage>
         ) : (
-          <TrendChart trend={state.data} />
+          <ZoneValue as='div'>
+            <TrendChart trend={state.data} />
+          </ZoneValue>
         ))}
     </DashboardSection>
   );

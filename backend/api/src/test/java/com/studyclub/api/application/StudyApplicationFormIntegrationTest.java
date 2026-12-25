@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.studyclub.api.auth.JwtService;
 import com.studyclub.domain.account.AccountRepository;
 import com.studyclub.domain.account.SystemRole;
+import com.studyclub.domain.study.StudyRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -48,6 +50,10 @@ class StudyApplicationFormIntegrationTest {
     @Autowired AccountRepository accountRepository;
 
     @Autowired JdbcTemplate jdbcTemplate;
+
+    @Autowired StudyRepository studyRepository;
+
+    @Autowired StudyApplicationFormService formService;
 
     @BeforeEach
     void seed() {
@@ -383,6 +389,41 @@ class StudyApplicationFormIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 시각 질문을 저장하고 자리 표시 문구는 버린다")
+    void savesTimeQuestion() {
+        Map<String, Object> request =
+                Map.of(
+                        "questions",
+                        List.of(
+                                Map.of(
+                                        "id",
+                                        "wakeUp",
+                                        "label",
+                                        "목표 시각",
+                                        "type",
+                                        "TIME",
+                                        "required",
+                                        true,
+                                        "placeholder",
+                                        "버려진다")));
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/" + EDITABLE_STUDY_ID + "/application-form",
+                        HttpMethod.PUT,
+                        authenticatedJsonRequest(CAPTAIN_ID, request),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().get("questions"))
+                .asList()
+                .singleElement()
+                .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsEntry("type", "TIME")
+                .containsEntry("placeholder", null);
+    }
+
+    @Test
     @DisplayName("성공 - 출석부에 표시는 질문 2개까지 켤 수 있다")
     void acceptsTwoRosterQuestions() {
         var response =
@@ -407,6 +448,151 @@ class StudyApplicationFormIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+    }
+
+    @Test
+    @DisplayName("성공 - 요일 문항을 끄면 저장되고, 필드 없이 다시 저장해도 꺼진 채다")
+    void keepsAvailableDaysSwitchedOff() {
+        assertThat(saveForm(EDITABLE_STUDY_ID, Map.of("questions", List.of())).getBody())
+                .containsEntry("askAvailableDays", true);
+        assertThat(
+                        saveForm(
+                                        EDITABLE_STUDY_ID,
+                                        Map.of("questions", List.of(), "askAvailableDays", false))
+                                .getBody())
+                .containsEntry("askAvailableDays", false);
+        assertThat(saveForm(EDITABLE_STUDY_ID, Map.of("questions", List.of())).getBody())
+                .containsEntry("askAvailableDays", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 요일 문항을 끈 폼은 신청에 실려 온 요일을 검사하지 않고 버린다")
+    void ignoresAvailableDaysWhenSwitchedOff() {
+        saveForm(PUBLIC_STUDY_ID, Map.of("questions", List.of(), "askAvailableDays", false));
+        jdbcTemplate.update("UPDATE ACCOUNT SET DISCORD_ID = ? WHERE ID = ?", "960201", MEMBER_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/studies/" + PUBLIC_STUDY_ID + "/applications",
+                        HttpMethod.POST,
+                        authenticatedJsonRequest(
+                                MEMBER_ID,
+                                Map.of(
+                                        "discordNickname",
+                                        "크루",
+                                        "availableDays",
+                                        List.of("mon", "없는요일"),
+                                        "scheduleAgreed",
+                                        true,
+                                        "answers",
+                                        Map.of())),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String stored =
+                jdbcTemplate.queryForObject(
+                        "SELECT FORM_ANSWER FROM STUDY_APPLICATION"
+                                + " WHERE RECRUITMENT_ID = ? AND ACCOUNT_ID = ?",
+                        String.class,
+                        PUBLIC_RECRUITMENT_ID,
+                        MEMBER_ID);
+        assertThat(stored).doesNotContain("mon").contains("availableDays");
+    }
+
+    @Test
+    @DisplayName("성공 - 기수를 복제하면 요일 문항 끔 설정도 따라간다")
+    void copiesAvailableDaysSwitch() {
+        saveForm(EDITABLE_STUDY_ID, Map.of("questions", List.of(), "askAvailableDays", false));
+        var source = studyRepository.findById(EDITABLE_STUDY_ID).orElseThrow();
+        var destination = studyRepository.findById(DRAFT_STUDY_ID).orElseThrow();
+
+        formService.copyQuestions(source, destination);
+
+        assertThat(destination.getApplicationForm()).contains("\"askAvailableDays\":false");
+    }
+
+    @Test
+    @DisplayName("실패 - 장문형 질문에 출석부에 표시를 켜면 INVALID_INPUT이다")
+    void rejectsRosterOnTextarea() {
+        var response =
+                saveForm(
+                        EDITABLE_STUDY_ID,
+                        Map.of(
+                                "questions",
+                                List.of(
+                                        Map.of(
+                                                "id",
+                                                "essay",
+                                                "label",
+                                                "소감",
+                                                "type",
+                                                "TEXTAREA",
+                                                "required",
+                                                true,
+                                                "showInRoster",
+                                                true))));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsEntry("errorCode", "INVALID_INPUT");
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 신청 폼은 저장 요청이 true 여도 요일을 묻지 않는다 (POL-0012)")
+    void clubFormNeverAsksAvailableDays() {
+        makeClub(EDITABLE_STUDY_ID);
+
+        var saved =
+                saveForm(
+                        EDITABLE_STUDY_ID,
+                        Map.of("questions", List.of(), "askAvailableDays", true));
+
+        assertThat(saved.getBody()).containsEntry("askAvailableDays", false);
+    }
+
+    @Test
+    @DisplayName("성공 - 클럽 신청에 실려 온 요일은 저장하지 않는다 (POL-0012)")
+    void ignoresAvailableDaysForClub() {
+        makeClub(PUBLIC_STUDY_ID);
+        jdbcTemplate.update("UPDATE ACCOUNT SET DISCORD_ID = ? WHERE ID = ?", "960202", MEMBER_ID);
+
+        var response =
+                rest.exchange(
+                        "/api/studies/" + PUBLIC_STUDY_ID + "/applications",
+                        HttpMethod.POST,
+                        authenticatedJsonRequest(
+                                MEMBER_ID,
+                                Map.of(
+                                        "discordNickname",
+                                        "크루",
+                                        "availableDays",
+                                        List.of("mon"),
+                                        "scheduleAgreed",
+                                        true,
+                                        "answers",
+                                        Map.of("reason", "참여"))),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String stored =
+                jdbcTemplate.queryForObject(
+                        "SELECT FORM_ANSWER FROM STUDY_APPLICATION"
+                                + " WHERE RECRUITMENT_ID = ? AND ACCOUNT_ID = ?",
+                        String.class,
+                        PUBLIC_RECRUITMENT_ID,
+                        MEMBER_ID);
+        assertThat(stored).doesNotContain("mon").contains("availableDays");
+    }
+
+    private void makeClub(Long studyId) {
+        jdbcTemplate.update("UPDATE STUDY_PROGRAM SET STUDY_KIND = 'CLUB' WHERE ID = ?", studyId);
+    }
+
+    private ResponseEntity<Map> saveForm(Long studyId, Map<String, Object> body) {
+        return rest.exchange(
+                "/api/admin/studies/" + studyId + "/application-form",
+                HttpMethod.PUT,
+                authenticatedJsonRequest(CAPTAIN_ID, body),
+                Map.class);
     }
 
     private Map<String, Object> rosterRequest(int rosterCount) {

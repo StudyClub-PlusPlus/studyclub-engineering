@@ -40,6 +40,10 @@ const detail: ApiStudyDetail = {
   canClose: false,
   closeBlockedReason: 'NOT_ENDED',
   discordLinked: false,
+  canLinkDiscord: true,
+  closesOnPublish: false,
+  creatorNickname: null,
+  createdAtFormatted: null,
   discordChannelUrl: null,
   driveUrl: null,
   kickoffAt: null,
@@ -78,13 +82,13 @@ it('연결 성공 후 GET이 실패해도 연결됨을 유지하고 조회만 �
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: '다시 연결' }));
-  await user.click(screen.getByRole('button', { name: '연결하기' }));
+  await user.click(await screen.findByRole('button', { name: '디스코드 채널 만들기' }));
+  await user.click(screen.getByRole('button', { name: '만들기' }));
   await screen.findByText('연결됨');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.getByRole('alert')).toHaveTextContent('최신 정보를 불러오지 못했습니다.');
   expect(client.getQueryData([...studyKeys.detail(7), 'Asia/Seoul'])).toMatchObject({ discordLinked: true });
-  expect(screen.queryByRole('button', { name: '다시 연결' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '디스코드 채널 만들기' })).not.toBeInTheDocument();
   unavailable = false;
   await user.click(screen.getByRole('button', { name: '다시 조회' }));
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
@@ -127,10 +131,10 @@ it('연결 전에 시작한 GET 응답이 늦게 와도 성공한 연결 상태�
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: '다시 연결' }));
+  await user.click(await screen.findByRole('button', { name: '디스코드 채널 만들기' }));
   const oldFetch = client.refetchQueries({ queryKey: studyKeys.detail(7) });
   await waitFor(() => expect(gets).toBe(2));
-  await user.click(screen.getByRole('button', { name: '연결하기' }));
+  await user.click(screen.getByRole('button', { name: '만들기' }));
   await screen.findByText('연결됨');
   await screen.findByRole('alert');
   finishOld(Response.json(detail));

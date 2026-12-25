@@ -16,6 +16,10 @@ import type { ApiStudyDetail } from '@/features/studies/types';
 
 const detail: ApiStudyDetail = {
   discordLinked: false,
+  canLinkDiscord: true,
+  closesOnPublish: false,
+  creatorNickname: null,
+  createdAtFormatted: null,
   id: 7,
   programId: 3,
   programTitle: 'AI 논문 스터디',
@@ -140,7 +144,14 @@ describe('validateStudyForm', () => {
     category: 'DATA',
     deadline: '2026-11-01',
     startAt: '2026-10-01',
+    endAt: '2026-12-31',
+    programTitle: '얼리버드',
   };
+
+  it('새 클럽은 프로그램 제목이 필수다 — 스터디는 보지 않는다', () => {
+    expect(validateStudyForm({ ...valid, programTitle: ' ' })).toEqual({ programTitle: '프로그램 제목을 입력하세요.' });
+    expect(validateStudyForm({ ...valid, kind: 'STUDY', programTitle: '' })).toEqual({});
+  });
 
   it('필수 칸이 차 있으면 통과한다', () => {
     expect(validateStudyForm(valid)).toEqual({});
@@ -155,6 +166,15 @@ describe('validateStudyForm', () => {
     expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', startAt: '' })).toEqual(
       {},
     );
+  });
+
+  it('클럽은 진행 종료일도 필수다. 스터디는 비워도 된다', () => {
+    expect(validateStudyForm({ ...valid, endAt: '' })).toEqual({ endAt: '진행 종료일을 입력하세요.' });
+    expect(validateStudyForm({ ...valid, kind: 'STUDY', programMode: 'existing', endAt: '' })).toEqual({});
+  });
+
+  it('제목의 연월은 막지 않는다', () => {
+    expect(validateStudyForm({ ...valid, title: '얼리버드 2027년 1월', programTitle: '얼리버드 2027년 1월' })).toEqual({});
   });
 
   it('진행 시작일은 모집 마감일 앞이어도 된다 — 진행 중에도 모집할 수 있다 (ST-049)', () => {
@@ -223,6 +243,12 @@ describe('formToCreatePayload', () => {
     const payload = formToCreatePayload({ ...base, kind: 'CLUB' }, 'Asia/Seoul');
     expect(payload.studyKind).toBe('CLUB');
     expect(payload).not.toHaveProperty('studyProgramId');
+  });
+
+  it('프로그램 제목은 클럽만 따로 싣는다 — 기수 제목의 연월이 클럽 이름에 남지 않게', () => {
+    const club = { ...base, kind: 'CLUB' as const, title: '얼리버드 2027년 1월', programTitle: ' 얼리버드 ' };
+    expect(formToCreatePayload(club, 'Asia/Seoul')).toMatchObject({ programTitle: '얼리버드', title: '얼리버드 2027년 1월' });
+    expect(formToCreatePayload({ ...club, kind: 'STUDY' }, 'Asia/Seoul')).not.toHaveProperty('programTitle');
   });
 
   it('마감일은 달력 날짜로 보낸다', () => {

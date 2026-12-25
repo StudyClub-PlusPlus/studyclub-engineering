@@ -24,7 +24,7 @@ export function ClubAttendanceTab({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const today = seoulDay(new Date());
-  const ownMonth = (detail.startAt ? seoulDay(detail.startAt) : today).slice(0, 7);
+  const ownMonth = detail.cohortMonth ?? (detail.startAt ? seoulDay(detail.startAt) : today).slice(0, 7);
   const [month, setMonth] = useState(ownMonth);
   const cohorts = useClubCohorts(detail.programId, detail.programTitle).data;
   const months = cohorts?.some((c) => c.month === ownMonth)
@@ -83,6 +83,7 @@ function ClubMonth({
   return (
     <DayAttendanceBoard
       month={month}
+      days={board.days.size > 0 ? [...board.days.keys()].sort() : undefined}
       today={today}
       members={board.members}
       book={board.book}

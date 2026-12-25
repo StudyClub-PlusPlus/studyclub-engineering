@@ -9,6 +9,7 @@ import { Badge, HelpPopover, Input, Pagination, Select, cx, type BadgeTone } fro
 import { applyFormUrl, publishState, toISODate, zoneLabel } from '@studyclub/utils';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { formatInstant } from '@/features/events/format';
 import {
   CATEGORY_OPTIONS,
@@ -51,7 +52,6 @@ import './studies-table.css';
  *
  * 모든 조건은 서버에 전달한다. 받은 한 페이지의 순서와 전체 건수를 그대로 표시한다.
  */
-
 
 const STUDY_STATUS_GUIDE = [
   {
@@ -334,20 +334,19 @@ function StatusTooltip({
   );
 }
 
+/** 클럽 기수의 진행 날짜는 누가 보든 서울 날짜라, 표시 시간대를 따르지 않고 빛나지도 않는다. */
+function isClub(study: Study) {
+  return study.kind === 'club' || study.program?.kind === 'club';
+}
+
 function displayDate(value: string | undefined, tz: string) {
   return zonedDate(value, tz) ?? toISODate(value) ?? '—';
 }
 
-function cohortTagOf(study: Study, tz: string): string | null {
-  if (study.kind !== 'club' && study.program?.kind !== 'club') return null;
-  const iso = zonedDate(study.startAt, tz) ?? toISODate(study.startAt);
-  if (!iso) return null;
-  const m = /^(\d{4})-(\d{2})/.exec(iso);
-  if (!m) return null;
-  const monthNum = Number(m[2]);
-  const title = tx(study.title);
-  if (title.includes(`${monthNum}월`)) return null;
-  return `${m[1]}년 ${monthNum}월`;
+/** 클럽 기수의 달. 달력 값이라 표시 시간대로 바꾸지 않는다 */
+function cohortMonthLabel(study: Study): string | null {
+  const [year, month] = study.cohortMonth?.split('-').map(Number) ?? [];
+  return year && month ? `${year}년 ${month}월` : null;
 }
 
 export function StudiesTable({ list }: { list: StudyListData }) {
@@ -472,6 +471,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
           <span className='mt-2 block border-t border-border pt-2'>
             {`모집·시작 날짜는 헤더 시간대 기준입니다 (${zoneLabel(displayTz, 'ko')})`}
           </span>
+          <span className='mt-1 block'>담당 캡틴은 스터디 상세의 신청자 탭에서 바꿉니다.</span>
         </HelpPopover>
         <span className='ml-auto shrink-0 whitespace-nowrap type-label-sm text-fg-muted'>{total}개</span>
       </div>
@@ -483,19 +483,20 @@ export function StudiesTable({ list }: { list: StudyListData }) {
           onScroll={syncTableScroll}
           aria-label='테이블 가로 스크롤'
         >
-          <div className='h-3 min-w-[1500px]' />
+          <div className='h-3 min-w-[1600px]' />
         </div>
         <div
           ref={tableScrollRef}
           className='overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
           onScroll={syncTopScroll}
         >
-          <table className='bo-table min-w-[1500px]'>
+          <table className='bo-table min-w-[1600px]'>
             <thead>
               <tr>
                 {th('program', 'P-ID')}
                 {th('title', '스터디', '')}
                 {th('status', '스터디 상태')}
+                {th('ownerCaptain', '담당 캡틴')}
                 {th('category', '주제')}
                 {th('timezone', '시간대')}
                 {th('recruitStart', '모집 시작일')}
@@ -505,7 +506,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                 {th('startAt', '스터디 시작일')}
                 {th('form', '신청 폼')}
                 {th('publish', '공개 상태')}
-                {th('author', '작성자')}
+                {th('author', '생성자')}
               </tr>
             </thead>
             <tbody>
@@ -525,10 +526,10 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                         className='flex items-center gap-1.5 font-semibold underline-offset-4 hover:text-brand hover:underline'
                       >
                         <span className='truncate'>{tx(s.title)}</span>
-                        {cohortTagOf(s, displayTz) && (
-                          <span className='shrink-0 type-label-sm font-normal text-fg-muted'>
-                            {cohortTagOf(s, displayTz)}
-                          </span>
+                        {cohortMonthLabel(s) && (
+                          <Badge tone='neutral' className='shrink-0'>
+                            {cohortMonthLabel(s)}
+                          </Badge>
                         )}
                       </Link>
                     </td>
@@ -548,6 +549,13 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                         }
                       />
                     </td>
+                    <td className='whitespace-nowrap type-label-sm text-fg-secondary'>
+                      {s.ownerCaptain ? (
+                        (s.ownerCaptain.nickname ?? <span className='text-fg-muted'>—</span>)
+                      ) : (
+                        <span className='text-fg-muted'>없음</span>
+                      )}
+                    </td>
                     <td className='whitespace-nowrap'>
                       <Badge tone='neutral'>{s.category ?? '—'}</Badge>
                     </td>
@@ -559,7 +567,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       )}
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {displayDate(s.recruitment?.start, displayTz)}
+                      <ZoneValue when={Boolean(s.recruitment?.start)}>
+                        {displayDate(s.recruitment?.start, displayTz)}
+                      </ZoneValue>
                     </td>
                     <td
                       className='tnum whitespace-nowrap type-label-sm text-fg-secondary'
@@ -569,7 +579,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                           : undefined
                       }
                     >
-                      {displayDate(s.recruitment?.deadline, displayTz)}
+                      <ZoneValue when={Boolean(s.recruitment?.deadline)}>
+                        {displayDate(s.recruitment?.deadline, displayTz)}
+                      </ZoneValue>
                     </td>
                     <td>
                       <Badge tone={open ? 'recruiting' : 'closed'} dot className='px-2.5 py-1 font-semibold'>
@@ -582,7 +594,9 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       <span className='text-fg-muted'>{capacity === undefined ? ' · 제한 없음' : `/${capacity}`}</span>
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {zonedDate(s.startAt, displayTz) ?? toISODate(s.date) ?? '미정'}
+                      <ZoneValue when={!isClub(s) && Boolean(s.startAt)}>
+                        {zonedDate(s.startAt, isClub(s) ? 'Asia/Seoul' : displayTz) ?? toISODate(s.date) ?? '미정'}
+                      </ZoneValue>
                     </td>
                     <td
                       className='whitespace-nowrap text-center type-body-sm'
@@ -606,7 +620,7 @@ export function StudiesTable({ list }: { list: StudyListData }) {
               })}
               {pageRows.length === 0 && (
                 <tr>
-                  <td colSpan={13} className='text-center text-fg-muted'>
+                  <td colSpan={14} className='text-center text-fg-muted'>
                     조건에 맞는 스터디가 없습니다.
                   </td>
                 </tr>

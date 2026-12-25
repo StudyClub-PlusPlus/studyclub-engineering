@@ -2,7 +2,7 @@
 import type { Study } from '@studyclub/types';
 import { useQuery } from '@tanstack/react-query';
 
-import { fetchBrowserStudies, fetchBrowserStudy, fetchRecruitmentZones } from './browser-repository';
+import { fetchBrowserStudies, fetchBrowserStudy, fetchRecruitmentZones, recordStudyView } from './browser-repository';
 import { studyKeys } from './keys';
 import { getDisplayTimeZone, useViewerKey } from '@/features/profile/use-display-timezone';
 import type { StudySearch } from '@/features/studies/types';
@@ -31,6 +31,22 @@ export function useStudyDetail(studyId: number, initial?: Study | null) {
     staleTime: 0,
     refetchOnMount: 'always',
     queryFn: () => fetchBrowserStudy(studyId, getDisplayTimeZone()),
+    retry: false,
+  });
+}
+
+/**
+ * 공고를 열면 기록하고 조회 수를 받는다. POST /api/studies/{studyId}/views
+ * 누구를 몇 번 셀지는 서버가 정한다 (하루(UTC) 한 번 · 캡틴 제외).
+ */
+export function useStudyViewCount(studyId: number, enabled: boolean) {
+  const viewer = useViewerKey();
+  return useQuery({
+    queryKey: [...studyKeys.all, 'view', studyId, viewer],
+    queryFn: () => recordStudyView(studyId),
+    enabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
   });
 }

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
 import type { ApplicationQuestion, ApplicationQuestionType } from '@studyclub/types';
-import { Checkbox, Input, Select, Textarea, Button, IconButton } from '@studyclub/ui';
-import { Pencil, X } from 'lucide-react';
+import { Checkbox, Input, Select, Textarea, TimePicker, Button, IconButton } from '@studyclub/ui';
+import { ArrowDown, ArrowUp, Pencil, X } from 'lucide-react';
 
 import { allowsOther } from '@/features/application-form/question';
 
@@ -28,8 +28,7 @@ const HEADER_CLASS: Record<number, string> = {
   6: 'type-label-sm',
 };
 
-export const MARKDOWN_HINT =
-  '마크다운을 쓸 수 있습니다: # 제목, **굵게**, *기울임*, ~~취소선~~, `코드`, [링크](url), 1. 순서 목록, - 목록';
+export const MARKDOWN_PLACEHOLDER = '마크다운: # 제목, **굵게**, - 목록, [링크](url)';
 
 function formatInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -172,7 +171,6 @@ export function MarkdownLite({ text, className }: { text: string; className?: st
 export function FormHeaderCard({
   title,
   summary,
-  account,
   editable,
   selected,
   onSelect,
@@ -182,7 +180,6 @@ export function FormHeaderCard({
 }: {
   title: string;
   summary?: string;
-  account?: { name: string; email: string };
   editable?: boolean;
   selected?: boolean;
   onSelect?: () => void;
@@ -229,8 +226,7 @@ export function FormHeaderCard({
             value={summary ?? ''}
             onChange={(ev) => onSummaryChange?.(ev.target.value)}
             onClick={(ev) => ev.stopPropagation()}
-            placeholder='설문지 설명 (선택)'
-            helper={MARKDOWN_HINT}
+            placeholder={`설문지 설명 (선택) · ${MARKDOWN_PLACEHOLDER}`}
             rows={3}
           />
         </div>
@@ -239,13 +235,6 @@ export function FormHeaderCard({
           <h2 className='whitespace-pre-wrap break-words pr-6 type-title-lg text-fg'>{title}</h2>
           {summary && <MarkdownLite text={summary} className='mt-2 type-body-sm text-fg-secondary' />}
         </>
-      )}
-
-      {account && (
-        <p className='mt-4 type-body-sm text-fg'>
-          <span className='font-semibold'>{account.name}</span>
-          <span className='text-fg-muted'> · {account.email}</span>
-        </p>
       )}
     </section>
   );
@@ -272,6 +261,7 @@ export function OptionEditor({
   onAdd,
   onAddAfter,
   onRemove,
+  onMove,
   onToggleOther,
 }: {
   type: ApplicationQuestionType;
@@ -282,6 +272,7 @@ export function OptionEditor({
   onAdd: () => void;
   onAddAfter: (index: number) => void;
   onRemove: (index: number) => void;
+  onMove: (from: number, to: number) => void;
   onToggleOther: (on: boolean) => void;
 }) {
   const showOther = allowsOther(type);
@@ -314,6 +305,22 @@ export function OptionEditor({
             }}
             placeholder={`옵션 ${i + 1}`}
             className='h-9 min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-1 type-body-sm text-neutral-900 placeholder:text-fg-placeholder transition-[border-color] hover:border-border focus:border-brand focus:outline-none'
+          />
+          <IconButton
+            variant='tertiary'
+            size='xs'
+            aria-label={`선택지 ${i + 1} 위로`}
+            onClick={() => onMove(i, i - 1)}
+            disabled={i === 0}
+            icon={<ArrowUp />}
+          />
+          <IconButton
+            variant='tertiary'
+            size='xs'
+            aria-label={`선택지 ${i + 1} 아래로`}
+            onClick={() => onMove(i, i + 1)}
+            disabled={i === options.length - 1}
+            icon={<ArrowDown />}
           />
           <IconButton
             variant='tertiary'
@@ -407,6 +414,20 @@ export function QuestionFillView({
     );
   }
 
+  if (q.type === 'time') {
+    return (
+      <div className='flex flex-col gap-1.5'>
+        {!ghost && <QuestionLabel label={label} required={q.required} description={q.description} />}
+        <TimePicker
+          aria-label={ghost ? '시각 답 미리보기' : label}
+          disabled={locked}
+          value={ghost ? '' : (value ?? '')}
+          onChange={(next) => onChange?.(next)}
+        />
+      </div>
+    );
+  }
+
   if (q.type === 'select') {
     return (
       <div className='flex flex-col gap-1.5'>
@@ -459,7 +480,7 @@ export function QuestionFillView({
                 disabled={locked}
                 className='h-4 w-4 shrink-0 border-border accent-(--color-brand)'
               />
-              <span className='type-body-sm text-neutral-800'>기타:</span>
+              <span className='type-body-sm text-neutral-800'>기타</span>
               <input
                 // ui-native: 신청 폼 「기타」 답 — 선택지 줄 안의 밑줄 칸
                 disabled={locked}

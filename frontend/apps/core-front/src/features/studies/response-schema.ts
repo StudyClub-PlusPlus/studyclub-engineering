@@ -47,11 +47,14 @@ export const apiStudyDetailSchema = z.object({
     .nullish(),
   curriculum: z.union([z.string(), z.null()]),
   capacity: z.union([z.number(), z.null()]),
+  /** 정원에 세는 현재 인원. 옛 서버를 위해 비어 있어도 받는다 */
+  currentApplicants: z.number().optional(),
   recruitDeadlineAt: z.union([z.string(), z.null()]),
   schedule: z.union([z.string(), z.null()]),
   ...studyTimeFields,
   canApply: z.boolean(),
   startAt: z.union([z.string(), z.null()]),
+  cohortMonth: z.string().nullish(),
   endAt: z.union([z.string(), z.null()]),
   discordChannelUrl: z.union([z.string(), z.null()]),
   driveUrl: z.union([z.string(), z.null()]),
@@ -60,7 +63,13 @@ export const apiStudyDetailSchema = z.object({
   /** 킥오프 일시 — STUDY 이고 킥오프 회차가 있을 때만. CLUB 이면 null */
   kickoffAt: z.union([z.string(), z.null()]),
   kickoffAtFormatted: formattedInstantSchema.nullable(),
+  /** 담당 캡틴의 닉네임만. 담당이 없으면 null. 옛 서버를 위해 비어 있어도 받는다 */
+  captainNickname: z.string().nullish(),
+  /** 공고를 본 사람 수. 옛 서버를 위해 비어 있어도 받는다 */
+  viewCount: z.number().optional(),
 });
+
+export const apiStudyViewSchema = z.object({ viewCount: z.number() });
 
 export const apiStudyPageSchema = z.object({
   items: z.array(apiStudySchema),

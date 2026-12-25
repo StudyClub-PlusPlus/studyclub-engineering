@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Checkbox, Modal, Select, SelectionCount, TableActionBar, HelpPopover } from '@studyclub/ui';
 import { Mic, Undo2 } from 'lucide-react';
 
+import { ZoneValue } from '@/components/ZoneValue';
 import { attendanceRateOf, changedCount, cloneBook, nextStatus, STATUS_LABEL } from '@/features/attendance/book';
 import type { AttendanceStatus, AttendanceBook as Book } from '@/features/schedule/store';
 import { ApiError } from '@/lib/http';
@@ -567,7 +568,7 @@ export function AttendanceBook({
                     >
                       {c.head}
                       {/* 일자만 — 시각은 일정 탭에 있다. 공통 헤더에서 고른 시간대의 날짜다 */}
-                      <span className='block type-label-sm text-fg-muted'>{c.day}</span>
+                      <ZoneValue className='block type-label-sm text-fg-muted'>{c.day}</ZoneValue>
                     </th>
                   ))}
                   <th aria-hidden />

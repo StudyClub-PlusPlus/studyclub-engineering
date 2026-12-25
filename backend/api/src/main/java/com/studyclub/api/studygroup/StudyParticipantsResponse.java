@@ -12,8 +12,15 @@ public record StudyParticipantsResponse(
         Integer recruitmentCapacity,
         /** 담당 캡틴 — 명부와 상관없다. 없으면 null. */
         OwnerCaptainResponse.OwnerCaptain ownerCaptain,
+        /** 「담당 캡틴」 칸의 후보 — 캡틴 계정 전체, 닉네임순. */
+        List<CaptainCandidate> captainCandidates,
         List<Group> groups,
         List<Participant> participants) {
+
+    /**
+     * @param onboarded false 면 {@code nickname} 은 가입 때 붙은 임시값이다
+     */
+    public record CaptainCandidate(Long accountId, String nickname, boolean onboarded) {}
 
     public record Group(
             Long groupId,

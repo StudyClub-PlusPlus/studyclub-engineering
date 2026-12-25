@@ -13,6 +13,30 @@ import org.junit.jupiter.api.Test;
 class RecruitmentTimeZonesTest {
 
     @Test
+    @DisplayName("사이트 라벨: 동시 · 한국+미국은 「한국 미국 동시 진행」, 한 나라는 「단독 진행」")
+    void siteLabelByCountry() {
+        assertThat(RecruitmentTimeZones.of("all", null).siteLabel()).isEqualTo("한국 미국 동시 진행");
+        assertThat(selected("America/Los_Angeles", "Asia/Seoul").siteLabel())
+                .isEqualTo("한국 미국 동시 진행");
+        assertThat(selected("Asia/Seoul").siteLabel()).isEqualTo("한국 단독 진행");
+        assertThat(selected("America/Los_Angeles").siteLabel()).isEqualTo("미국 단독 진행");
+        assertThat(selected("America/New_York", "America/Los_Angeles").siteLabel())
+                .isEqualTo("미국 단독 진행");
+    }
+
+    @Test
+    @DisplayName("사이트 라벨: 미정과 한국 · 미국 밖 지역이 섞이면 기존 표기를 그대로 쓴다")
+    void siteLabelFallsBack() {
+        assertThat(RecruitmentTimeZones.UNSET.siteLabel()).isEqualTo("미정");
+        RecruitmentTimeZones withToronto = selected("Asia/Seoul", "America/Toronto");
+        assertThat(withToronto.siteLabel()).isEqualTo(withToronto.label());
+    }
+
+    private static RecruitmentTimeZones selected(String... zones) {
+        return RecruitmentTimeZones.of("selected", List.of(zones));
+    }
+
+    @Test
     @DisplayName("selected: 정본 IANA 로 바꿔 저장한다")
     void selectedNormalizes() {
         RecruitmentTimeZones zones =
@@ -60,12 +84,36 @@ class RecruitmentTimeZonesTest {
     @DisplayName("라벨: 미정 · 모든 시간대 · 짧은 이름을 표시 순서로 / 로 잇는다")
     void label() {
         assertThat(RecruitmentTimeZones.UNSET.label()).isEqualTo("미정");
-        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("동시");
+        assertThat(RecruitmentTimeZones.of("all", null).label()).isEqualTo("한국 미국 동시");
         assertThat(
                         RecruitmentTimeZones.of(
                                         "selected", List.of("America/Los_Angeles", "Asia/Seoul"))
                                 .label())
                 .isEqualTo("한국 / 미국 · LA");
+    }
+
+    @Test
+    @DisplayName("사이트 라벨: 동시 · 한국+미국은 「한국 미국 동시 진행」, 한 나라는 「단독 진행」")
+    void siteLabel() {
+        assertThat(RecruitmentTimeZones.of("all", null).siteLabel()).isEqualTo("한국 미국 동시 진행");
+        assertThat(selectedZones("America/Los_Angeles", "Asia/Seoul").siteLabel())
+                .isEqualTo("한국 미국 동시 진행");
+        assertThat(selectedZones("Asia/Seoul").siteLabel()).isEqualTo("한국 단독 진행");
+        assertThat(selectedZones("America/Los_Angeles").siteLabel()).isEqualTo("미국 단독 진행");
+        assertThat(selectedZones("America/New_York", "America/Los_Angeles").siteLabel())
+                .isEqualTo("미국 단독 진행");
+    }
+
+    @Test
+    @DisplayName("사이트 라벨: 미정과 한국 · 미국 밖 지역이 섞이면 기존 표기를 그대로 쓴다")
+    void siteLabelFallback() {
+        assertThat(RecruitmentTimeZones.UNSET.siteLabel()).isEqualTo("미정");
+        RecruitmentTimeZones withToronto = selectedZones("Asia/Seoul", "America/Toronto");
+        assertThat(withToronto.siteLabel()).isEqualTo(withToronto.label());
+    }
+
+    private static RecruitmentTimeZones selectedZones(String... zones) {
+        return RecruitmentTimeZones.of("selected", List.of(zones));
     }
 
     private static void assertInvalid(Runnable action) {

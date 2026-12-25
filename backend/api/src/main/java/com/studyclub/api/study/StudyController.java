@@ -12,11 +12,13 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.Instant;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,14 +37,17 @@ public class StudyController {
 
     private final StudyListService studyListService;
     private final StudyService studyService;
+    private final StudyViewService studyViewService;
     private final DisplayTimeZoneResolver displayTimeZoneResolver;
 
     public StudyController(
             StudyListService studyListService,
             StudyService studyService,
+            StudyViewService studyViewService,
             DisplayTimeZoneResolver displayTimeZoneResolver) {
         this.studyListService = studyListService;
         this.studyService = studyService;
+        this.studyViewService = studyViewService;
         this.displayTimeZoneResolver = displayTimeZoneResolver;
     }
 
@@ -102,6 +107,24 @@ public class StudyController {
                 studyId,
                 accountId,
                 displayTimeZoneResolver.forCrewSite(timeZone, "timeZone", accountId));
+    }
+
+    @Operation(
+            summary = "공고 조회 기록",
+            description = "같은 사람은 UTC 하루 한 번만 남기고 캡틴은 남기지 않는다. 지금까지 본 사람 수를 돌려준다. DRAFT 는 404.")
+    @PostMapping("/{studyId}/views")
+    public StudyViewResponse recordView(
+            @PathVariable Long studyId,
+            @Valid @RequestBody StudyViewRequest request,
+            Authentication authentication) {
+        try {
+            return new StudyViewResponse(
+                    studyViewService.record(
+                            studyId, optionalAccountId(authentication), request.visitorId()));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 브라우저의 동시 요청 — 다른 쪽이 이미 남겼다
+            return new StudyViewResponse(studyViewService.count(studyId));
+        }
     }
 
     @Operation(
