@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventDetailView } from './EventDetailView';
 import type { ApiEventDetail } from './repository';
 import { viewerSchedule, eventSchedule } from './schedule.fixture';
+import { track } from '@/lib/analytics';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
@@ -45,6 +46,7 @@ const event: ApiEventDetail = {
     createdAt: '2026-11-28T12:00:00Z',
     canCancel: true,
     cancelBlockedReason: null,
+    canAddToCalendar: false,
     onlineLinkVisible: true,
     onlineUrl: 'https://example.com/event',
   },
@@ -116,4 +118,37 @@ it('약칭이 없는 시각에는 서버가 보낸 UTC 오프셋을 표시한다
   const initial = { ...event, viewerSchedule: { ...viewerSchedule, startsAt } };
   render(<EventDetailView eventId={1} locale='en' initial={initial} />);
   expect(screen.getByText(/04:00 UTC\+05:45/)).toBeInTheDocument();
+});
+
+describe('구글 캘린더에 추가', () => {
+  const addable = { ...event, myRegistration: { ...event.myRegistration!, canAddToCalendar: true } };
+
+  it('서버가 canAddToCalendar 를 false 로 주면 버튼을 두지 않는다', () => {
+    render(<EventDetailView eventId={1} locale='ko' initial={event} />);
+    expect(screen.queryByRole('link', { name: '구글 캘린더에 추가' })).not.toBeInTheDocument();
+  });
+
+  it('true 면 내 신청 내역 옆에 새 탭 일정 만들기 링크를 둔다', () => {
+    render(<EventDetailView eventId={1} locale='ko' initial={addable} />);
+    const link = screen.getByRole('link', { name: '구글 캘린더에 추가' });
+    expect(link).toHaveAttribute('target', '_blank');
+    const url = new URL(link.getAttribute('href')!);
+    expect(url.searchParams.get('text')).toBe('온라인 밋업');
+    expect(url.searchParams.get('dates')).toBe('20270115T190000Z/20270115T200000Z');
+    expect(url.searchParams.get('location')).toBe('https://example.com/event');
+    expect(url.searchParams.get('details')).toBe(
+      `${window.location.origin}${window.location.pathname}\n\n종료 시각은 아직 정해지지 않았어요.`,
+    );
+  });
+
+  it('영문 화면은 영문 이름으로 보인다', () => {
+    render(<EventDetailView eventId={1} locale='en' initial={addable} />);
+    expect(screen.getByRole('link', { name: 'Add to Google Calendar' })).toBeInTheDocument();
+  });
+
+  it('누르면 행사 번호와 함께 계측한다', () => {
+    render(<EventDetailView eventId={1} locale='ko' initial={addable} />);
+    fireEvent.click(screen.getByRole('link', { name: '구글 캘린더에 추가' }));
+    expect(track).toHaveBeenCalledWith({ name: 'Calendar Event Add Clicked', props: { surface: 'event', event_id: '1' } });
+  });
 });

@@ -3,6 +3,7 @@ import { HttpResponse } from 'msw';
 
 import {
   mockCancelRegistration,
+  mockConfirmedEventDetail,
   mockEventDetail,
   mockEventList,
   mockMyEvents,
@@ -37,6 +38,15 @@ export const eventsHandlers = mockClient.createHandlerGroup('/api/events', [
           return detail;
         },
       },
+      ...(['ONLINE', 'OFFLINE'] as const).map((channel) => ({
+        label: `내 신청 참가 확정 (${channel === 'ONLINE' ? '온라인' : '오프라인'})`,
+        status: 200,
+        response: ({ params, request }: MockResolveContext) => {
+          const detail = mockConfirmedEventDetail(Number(params.eventId), channel, mockViewerZone(request));
+          if (!detail) return HttpResponse.json({ errorCode: 'NOT_FOUND', errorMessage: 'Not found' }, { status: 404 });
+          return detail;
+        },
+      })),
     ],
   },
   {
