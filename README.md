@@ -70,7 +70,8 @@ cd backend
 ./gradlew :api:bootJar                   # → api/build/libs/app.jar
 ```
 
-- JDK 25 필요. Gradle 은 wrapper(9.7.1 고정)가 받아오므로 따로 설치하지 않습니다.
+- `./gradlew` 를 바로 실행합니다. Gradle 은 wrapper(9.7.1 고정)가, JDK 25 는 Gradle 이 받아오므로 따로 설치하지 않습니다. 터미널 `java -version` 이 11 이어도 `JAVA_HOME` 이 17 이상이면 됩니다.
+- IDE 에서 직접 실행할 때는 JDK 25 가 필요합니다.
 
 주요 엔드포인트:
 
