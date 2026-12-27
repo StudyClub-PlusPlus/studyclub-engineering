@@ -14,6 +14,7 @@
 >
 > Story PRD:
 > - [네비게이터로서, 스터디 회차를 등록할 수 있다](../../01-planning/stories/navigator-register-sessions/PRD.md)
+> - [네비게이터는 회차 상세 페이지에서 주간 진행을 이끌 수 있다. (ST-052)](../../01-planning/stories/navigator-lead-meeting/PRD.md)
 >
 > 관련 스펙: [명부·출석](../attendance/spec.md) — 출석 조회·upsert 만 다루고 범위를 닫아 둔 스펙이라 여기서 고치지 않는다. 이 스펙이 만들고 지운 회차·출석 행은 그 스펙의 `GET /api/studies/{studyId}/attendances` 와 [내 스터디](../my-studies/spec.md) 에 그대로 보인다.
 
@@ -37,6 +38,14 @@
 상태: `스펙작성중` → `스펙확정` → `구현중` → `구현완료`
 
 ---
+
+## 회차 상세 (ST-052)
+
+상태: 스펙작성중. **새 엔드포인트 · 필드 · 마이그레이션은 없다.**
+
+- 회차와 권한: `GET /api/studies/{studyId}/meetings` 의 `meetings[]` 에서 회차 ID 로 고른다. 편집 여부는 `me.canEdit`
+- 이번 회차 목표: `title`(50자). 저장은 `PUT …/meetings/{meetingId}` 에 지금의 `scheduledAt` 과 함께 보낸다. 시작한 회차 · 끝난 스터디는 이 API 가 거절하므로 화면은 보기만 한다
+- 출석: [명부·출석 스펙](../attendance/spec.md) 의 `GET` · `POST /api/me/studies/{studyId}/attendances`
 
 ## 결정 사항
 

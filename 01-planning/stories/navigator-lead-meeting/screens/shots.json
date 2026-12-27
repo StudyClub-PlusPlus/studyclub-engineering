@@ -1,0 +1,107 @@
+{
+  "shots": [
+    {
+      "story": "navigator-lead-meeting",
+      "name": "list",
+      "title": "list",
+      "path": "/proto/core/ko/my/joined",
+      "viewport": "desktop",
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "ddia-2nd",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ai-paper-study",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "claude-code-source-study",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          }
+        ]
+      }
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "list-mobile",
+      "title": "list-mobile",
+      "path": "/proto/core/ko/my/joined",
+      "viewport": "mobile",
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "ddia-2nd",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "ai-paper-study",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          },
+          {
+            "studyId": "claude-code-source-study",
+            "appliedAt": "2026-07-28",
+            "status": "accepted",
+            "region": "KR"
+          }
+        ]
+      }
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "schedule-navigator",
+      "title": "schedule-navigator",
+      "path": "/proto/core/ko/my/joined/20/schedule",
+      "viewport": "desktop"
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "schedule-crew",
+      "title": "schedule-crew",
+      "path": "/proto/core/ko/my/joined/18/schedule",
+      "viewport": "desktop"
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "detail-navigator",
+      "title": "detail-navigator",
+      "path": "/proto/core/ko/my/joined/20/meeting/ddia-2nd-s4",
+      "viewport": "desktop",
+      "fullPage": true
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "detail-navigator-mobile",
+      "title": "detail-navigator-mobile",
+      "path": "/proto/core/ko/my/joined/20/meeting/ddia-2nd-s4",
+      "viewport": "mobile",
+      "fullPage": true
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "detail-navigator-past",
+      "title": "detail-navigator-past",
+      "path": "/proto/core/ko/my/joined/20/meeting/ddia-2nd-s2",
+      "viewport": "desktop"
+    },
+    {
+      "story": "navigator-lead-meeting",
+      "name": "detail-crew",
+      "title": "detail-crew",
+      "path": "/proto/core/ko/my/joined/18/meeting/claude-code-source-study-s5",
+      "viewport": "desktop",
+      "fullPage": true
+    }
+  ]
+}

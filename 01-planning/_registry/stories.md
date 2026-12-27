@@ -9,7 +9,7 @@
 | ST | 59 |
 | EP | 1 |
 | FN | 1 |
-| IA | 47 |
+| IA | 48 |
 | SRC | 1 |
 | POL | 14 |
 
@@ -83,7 +83,7 @@
 | ST-049 | 캡틴은 스터디의 모집과 진행을 따로 켜고 끌 수 있다. | 캡틴 |  | [콘솔 › 스터디 상세 머리 › 모집 즉시 마감 · 추가 모집 열기](https://playground.studyclub.life/proto/console/studies/1) | [study-recruit-status](../../specs/study-recruit-status/spec.md) | 스펙작성중 | R1 · ZAPP #147 · 결정 #D20. 2026-12-11 구현 — 진행은 날짜, 모집은 마감일 · 정원 + 즉시 마감 · 추가 모집(새 회차). 사이트 「시작 예정」 탭. ST-050 · ST-051 의 전제 |
 | ST-050 | 크루는 이미 시작한 스터디에 중간에 신청해 참여할 수 있다. | 크루 |  |  | [study-application](../../specs/study-application/spec.md) · [attendance](../../specs/attendance/spec.md) | | R1 · ZAPP #104. 번호만 먼저 받았다. ST-049 다음 |
 | ST-051 | 캡틴은 진행 중인 스터디에 회원을 초대할 수 있다. | 캡틴 |  |  | | | R1 추후 고려 · ZAPP #148. 번호만 먼저 받았다. ST-050 다음 |
-| ST-052 | 네비게이터는 회차 상세 페이지에서 주간 진행을 이끌 수 있다. | 네비게이터 |  |  | [study-meeting](../../specs/study-meeting/spec.md) · [meeting-retro](../../specs/meeting-retro/spec.md) | | R1 · ZAPP #149. 번호만 먼저 받았다 |
+| ST-052 | 네비게이터는 회차 상세 페이지에서 주간 진행을 이끌 수 있다. | 네비게이터 | [PRD](../stories/navigator-lead-meeting/PRD.md) | [내 스터디 › 회차 상세](https://playground.studyclub.life/proto/core/ko/my/joined) | [study-meeting](../../specs/study-meeting/spec.md) · [meeting-retro](../../specs/meeting-retro/spec.md) | | R1 · ZAPP #149. 1차는 목표(회차 제목) · 출석 |
 | ST-053 | 크루는 끝난 스터디에 전체 후기를 남기고 다른 크루의 후기를 볼 수 있다. | 크루 |  |  | | | R1 · ZAPP #106. 번호만 먼저 받았다 |
 | ST-054 | 크루는 관심 있는 스터디를 찜하고 모아 볼 수 있다. | 크루 |  |  | [study-bookmark](../../specs/study-bookmark/spec.md) | | R1 · ZAPP #105. 번호만 먼저 받았다. 화면은 IA-012 찜한 스터디 |
 | ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |
