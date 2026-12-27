@@ -10,7 +10,10 @@ import { getUser, logout, type SessionUser } from '@core/lib/auth';
 import type { Locale } from '@core/lib/content';
 import { IS_DEV, enterPreview as startPreview, syncPreview } from '@core/lib/preview';
 import { Button, ButtonLink } from '@studyclub/ui';
-import { ChevronDown, DoorOpen, Heart, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, DoorOpen, ExternalLink, Heart, LayoutDashboard, LogOut, UserRound } from 'lucide-react';
+
+import { SPEC } from '@/app/(proto)/proto/core/[locale]/backoffice-menu/spec';
+import { ScreenSpecRegistrar } from '@/proto/annotate';
 
 export function NavAuth({ locale }: { locale: Locale }) {
   const router = useRouter();
@@ -75,8 +78,11 @@ export function NavAuth({ locale }: { locale: Locale }) {
     );
   }
 
+  const isCaptain = user.role === 'ADMIN';
+
   return (
     <div className='relative' ref={ref}>
+      {isCaptain && <ScreenSpecRegistrar spec={SPEC} />}
       <button
         // ui-native: 아바타 메뉴 열기 — 프로필 사진 · 이름을 담은 고유 팝오버 위젯
         type='button'
@@ -119,6 +125,21 @@ export function NavAuth({ locale }: { locale: Locale }) {
             <Heart size={16} className='text-[var(--color-fg-muted)]' />
             {locale === 'en' ? 'Saved' : '찜한 스터디'}
           </Link>
+          {isCaptain && (
+            // TODO(api): 없음. 로그인 때 저장한 role 을 그대로 쓴다. 실서비스 주소는 NEXT_PUBLIC_BACKOFFICE_URL
+            <a
+              href='/proto/console'
+              target='_blank'
+              rel='noopener noreferrer'
+              onClick={() => setOpen(false)}
+              data-anno='backoffice:1'
+              className='flex items-center gap-2.5 rounded-lg px-3 py-2 type-label-lg text-[var(--color-fg)] hover:bg-[var(--color-surface-subtle)]'
+            >
+              <LayoutDashboard size={16} className='text-[var(--color-fg-muted)]' />
+              {locale === 'en' ? 'Back office' : '백오피스'}
+              <ExternalLink size={14} aria-hidden='true' className='ml-auto text-[var(--color-fg-muted)]' />
+            </a>
+          )}
           {/* 「문의·오류 신고」는 푸터에 있다 — 눌러야 나오는 자리에 두면 할 말이 생긴 사람이 찾지 못한다 */}
           <div className='my-1 h-px bg-[var(--color-border)]' />
           <button

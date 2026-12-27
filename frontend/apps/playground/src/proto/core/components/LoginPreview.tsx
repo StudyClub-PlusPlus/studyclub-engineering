@@ -75,18 +75,19 @@ function LoginForm({
     // Simulate a Google response. Playground never opens real OAuth.
     timer.current = setTimeout(() => {
       if (scenario !== 'returning' && scenario !== 'backfill') clearDrafts();
-      const existing = scenario === 'existing';
+      const captain = scenario === 'captain';
+      const existing = scenario === 'existing' || captain;
       const backfill = scenario === 'backfill';
       const user = {
         id: -1001,
-        email: 'crew@example.com',
-        nickname: existing || backfill ? 'Journey' : null,
+        email: captain ? 'captain@example.com' : 'crew@example.com',
+        nickname: captain ? '캡틴' : existing || backfill ? 'Journey' : null,
         realName: existing ? '서준호' : null,
         jobTitle: existing ? 'SWE' : null,
         countryCode: existing ? 'KR' : null,
         city: existing ? 'Seoul' : null,
         picture: null,
-        role: 'MEMBER',
+        role: captain ? 'ADMIN' : 'MEMBER',
         timeZone: existing || backfill ? 'Asia/Seoul' : null,
         onboardingCompletedAt: existing || backfill ? '2026-09-01T00:00:00Z' : null,
       };

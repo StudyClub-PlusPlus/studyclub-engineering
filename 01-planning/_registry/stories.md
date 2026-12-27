@@ -6,7 +6,7 @@
 <!-- NUMBER LEDGER — 모든 ID의 단일 발급처. 수동 편집 금지(에이전트가 갱신). -->
 | prefix | next |
 |---|---|
-| ST | 58 |
+| ST | 59 |
 | EP | 1 |
 | FN | 1 |
 | IA | 47 |
@@ -89,3 +89,4 @@
 | ST-055 | 크루는 하고 싶은 스터디를 제안하고 다른 제안에 관심을 더할 수 있다. | 크루 |  |  | | | R1 · ZAPP #150. 번호만 먼저 받았다. 수요 확인 목록 포함 — 범위는 작업 시작 때 문의 |
 | ST-056 | 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | 크루 | [PRD](../stories/crew-read-notifications/PRD.md) | 헤더 알림 · 내 알림함 | | | [POL-0013](policies/POL-0013-web-notification.md) · [인수 기준](../stories/crew-read-notifications/acceptance.md). Playground 프로토(39개 예시). 공통 킥오프·클럽 기수·오프라인 모두 읽음·필터 복귀 기준 반영 |
 | ST-057 | 캡틴은 개별 회원의 상세 정보와 활동 이력을 조회할 수 있다. | 캡틴 | [PRD](../stories/captain-view-user-detail/PRD.md) | [콘솔 › 유저 상세](https://playground.studyclub.life/proto/console/users/alex) | [admin-users](../../specs/admin-users/spec.md) | | 유저 목록 이름 클릭 → 상세(프로필 · 직군/지역 · 스터디/클럽 · 행사 · 문의 · 권한 변경). 회고는 익명 정책으로 제외, 알림 이력 · 타 화면 진입 연결은 2차 |
+| ST-058 | 캡틴은 사이트 헤더 프로필 메뉴에서 백오피스를 새 탭으로 열 수 있다. | 캡틴 | [PRD](../stories/captain-open-backoffice/PRD.md) | [사용자 사이트 › 헤더 프로필 메뉴](https://playground.studyclub.life/proto/core/ko/login?scenario=captain) | | | 접근 판정은 백오피스(POL-0001). 새 API 없음 |

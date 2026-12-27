@@ -1,0 +1,61 @@
+{
+  "shots": [
+    {
+      "story": "captain-open-backoffice",
+      "path": "/proto/core/ko/guide",
+      "click": [
+        "캡 캡틴"
+      ],
+      "storage": {
+        "sc_user": {
+          "id": -1001,
+          "email": "captain@example.com",
+          "nickname": "캡틴",
+          "picture": null,
+          "role": "ADMIN",
+          "realName": "서준호",
+          "jobTitle": "SWE",
+          "countryCode": "KR",
+          "city": "Seoul",
+          "onboardingCompletedAt": "2026-01-01T00:00:00Z"
+        }
+      },
+      "name": "profile-menu-captain",
+      "title": "프로필 메뉴: 캡틴"
+    },
+    {
+      "story": "captain-open-backoffice",
+      "path": "/proto/core/ko/guide",
+      "click": [
+        "캡"
+      ],
+      "storage": {
+        "sc_user": {
+          "id": -1001,
+          "email": "captain@example.com",
+          "nickname": "캡틴",
+          "picture": null,
+          "role": "ADMIN",
+          "realName": "서준호",
+          "jobTitle": "SWE",
+          "countryCode": "KR",
+          "city": "Seoul",
+          "onboardingCompletedAt": "2026-01-01T00:00:00Z"
+        }
+      },
+      "name": "profile-menu-captain-mobile",
+      "title": "프로필 메뉴: 캡틴 (휴대폰)",
+      "viewport": "mobile"
+    },
+    {
+      "story": "captain-open-backoffice",
+      "path": "/proto/core/ko/guide",
+      "click": [
+        "홍 홍길동"
+      ],
+      "storage": {},
+      "name": "profile-menu-crew",
+      "title": "프로필 메뉴: 크루"
+    }
+  ]
+}
