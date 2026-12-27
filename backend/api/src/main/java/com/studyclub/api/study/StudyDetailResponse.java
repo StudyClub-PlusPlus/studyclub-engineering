@@ -32,7 +32,7 @@ public record StudyDetailResponse(
         boolean canApply,
         String curriculum,
         Integer capacity,
-        /** 정원에 세는 현재 인원. 목록의 {@code currentApplicants} 와 같은 값이다 */
+        /** 보이는 인원. 목록의 {@code currentApplicants} 와 같은 값이다 */
         long currentApplicants,
         String schedule,
         RecruitmentTimeZonesView recruitmentTimeZones,
@@ -76,6 +76,8 @@ public record StudyDetailResponse(
      * <p>{@code studyKind} · {@code programTitle} 은 기수가 아니라 프로그램의 값이다 — docs/erd/STUDY_PROGRAM.md.
      * 콘솔 정보 탭이 「프로그램 제목 · 종류 · 변경할 수 없음」을 읽기 전용으로 보여 주는 데 쓴다.
      *
+     * @param capacityHolderCount 정원을 차지하는 인원 — 모집 판정의 재료 (결정 D4-A)
+     * @param crewCount 보이는 인원 {@code currentApplicants} — 끝난 스터디는 완료자를 센다
      * @param latestStudyIdInProgram 그 프로그램의 최신 기수 ID — 운영 종료 판정에 쓴다. {@code null} 이면 판정하지 않고 {@code
      *     canClose=false} · {@code closeBlockedReason=null} 로 둔다(사이트 상세 — 공개하지 않은 다음 기수가 있다는 것을
      *     {@code NOT_LATEST_COHORT} 로 알리지 않는다)
@@ -83,7 +85,8 @@ public record StudyDetailResponse(
     public static StudyDetailResponse from(
             Study study,
             StudyProgram program,
-            long applicantCount,
+            long capacityHolderCount,
+            long crewCount,
             Instant recruitDeadlineAt,
             Integer recruitmentCapacity,
             RecruitmentTimeZones recruitmentTimeZones,
@@ -118,12 +121,13 @@ public record StudyDetailResponse(
                 captainNickname,
                 viewCount,
                 study.getStatus().name(),
-                study.recruitStatus(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
-                study.phase(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
-                study.canApply(applicantCount, recruitDeadlineAt, recruitmentCapacity, now),
+                study.recruitStatus(
+                        capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
+                study.phase(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
+                study.canApply(capacityHolderCount, recruitDeadlineAt, recruitmentCapacity, now),
                 study.getCurriculum(),
                 recruitmentCapacity,
-                applicantCount,
+                crewCount,
                 study.getSchedule(),
                 RecruitmentTimeZonesView.from(recruitmentTimeZones),
                 recruitmentTimeZones.siteLabel(),
@@ -146,7 +150,7 @@ public record StudyDetailResponse(
                 study.getDiscordChannelUrl(),
                 study.getDriveUrl(),
                 discordLinked,
-                forBackOffice && study.closesOnPublish(applicantCount, recruitmentCapacity),
+                forBackOffice && study.closesOnPublish(capacityHolderCount, recruitmentCapacity),
                 forBackOffice && study.canLinkDiscord(discordLinked),
                 creatorNickname,
                 forBackOffice
