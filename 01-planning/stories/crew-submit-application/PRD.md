@@ -249,7 +249,7 @@ flowchart LR
 - **내용**: `스터디 목록`
 - **동작**: 같은 창에서 스터디 목록으로 간다
 - **정책**
-  - 목록은 처음 상태로 연다 — 신청 전에 걸어 둔 필터를 되살리지 않는다
+  - 마지막으로 본 목록 조건(검색어·모집 상태·카테고리·시간대·페이지)으로 연다. 본 목록이 없으면 처음 상태다 ([crew-browse-studies 비고](../crew-browse-studies/PRD.md#비고))
   - 보조 행동이다 ([POL-0008 버튼](../../_registry/policies/POL-0008-screen-rules.md))
 
 ### 3. 내 스터디
@@ -340,6 +340,7 @@ erDiagram
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | core-front 신청 창 (`ApplyButton` · `ApplyDialog`) | 있음 — 폼 조회 · 내 신청 · 제출 API 연결, 신청 폼 변경 409 처리 (ZAPP #165) | 없음 |
+| FE | core-front 신청 완료 창의 `스터디 목록` (`ApplyDialog`) | 조건 없는 목록으로 간다 (2026-12-27 확인) | 마지막 목록 조건으로 간다 ([crew-browse-studies 개발 범위](../crew-browse-studies/PRD.md#개발-범위)) |
 | FE | 디스코드 연동 (`ApplyDiscordGate`) | 있음 — 연동 여부는 `GET /api/me` 의 `discordLinked`(DSC-02, #327), 연동은 디스코드 OAuth 팝업으로 받은 코드로 `POST /api/me/discord/link` 를 부른다 (#292, DSC-04). 빌드에 `NEXT_PUBLIC_DISCORD_CLIENT_ID` 가 없는 환경은 「준비 중」만 보인다 | 운영·stage 에 client id · 서버 OAuth 시크릿 · Discord Redirects 를 넣는다 |
 | FE | core-front 신청 창의 스터디 소개·시간대 | 접힌 채 시작, 마크다운·링크, 라벨 `진행 시간대` | 라벨 `모집 시간대`, 카테고리를 제목 오른쪽으로, `스터디 소개` 제목을 다른 줄과 같은 모양 + 오른쪽 화살표 |
 | FE·BE | 신청 창 별명 `새로고침` | 디스코드 연동을 다시 해 서버가 계정 별명을 디스코드 이름으로 덮어쓴 뒤 읽는다 | 당분간 그대로. #657 머지 때 덮어쓰지 않게 바꾼다. 저장하지 않고 디스코드 별명을 읽는 길은 스펙에 없다 |

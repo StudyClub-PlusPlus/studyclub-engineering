@@ -8,6 +8,7 @@ import type { Locale, Operator, Study } from '@core/lib/content';
 import { m, t } from '@core/lib/i18n';
 import { recruitState } from '@core/lib/recruit';
 import { matchesRecruitmentZone, recruitmentLocationLabel, recruitmentZoneOptions } from '@core/lib/recruitment-timezones';
+import { saveStudyListPage } from '@core/lib/study-list-return';
 import { Button, FilterChip, Pagination, Segmented, TimeZonePicker } from '@studyclub/ui';
 import { Search, X } from 'lucide-react';
 
@@ -197,6 +198,7 @@ export function StudyBrowser({
   const askedPage = Math.max(1, Number(searchParams.get('page')) || 1);
   const page = Math.min(askedPage, totalPages);
   const shown = filtered.slice((page - 1) * STUDIES_PER_PAGE, page * STUDIES_PER_PAGE);
+  useEffect(() => saveStudyListPage(page), [page]);
 
   // 페이지 번호는 주소에 둔다 — 상세를 보고 뒤로 왔을 때 보던 페이지가 그대로여야 한다 (POL-0008).
   const goPage = useCallback(

@@ -44,7 +44,8 @@ flowchart LR
 ### 1. 스터디 목록
 
 - **내용**: `스터디 목록`
-- **동작**: 누르면 스터디 목록으로 간다
+- **동작**: 누르면 마지막으로 본 목록 조건(검색어·모집 상태·카테고리·시간대·페이지)의 스터디 목록으로 간다. 본 목록이 없으면 처음 상태의 목록
+- **정책**: 조건의 저장과 한계는 [crew-browse-studies 비고](../crew-browse-studies/PRD.md#비고)를 따른다. 상세를 못 불러온 화면의 `스터디 목록` 단추도 같다
 - **데이터**: 없음
 
 ### 2. 모집 상태
@@ -183,6 +184,7 @@ flowchart LR
 | FE | core-front `/studies/[id]` (`StudyDetailView`) | 있음 — `GET /api/studies/{id}` 연결, 담당 캡틴 닉네임 · 조회 수 · 주소 링크 | 없음 |
 | FE | core-front 상세·목록·신청 폼 시간대 | 상세·신청 창 라벨 `진행 시간대`, 목록 필터 「시간대 전체」. 값은 서버 문구를 보인다 | 신청 창 라벨 `모집 시간대` |
 | FE | core-front 상세의 `신청하기` 위 | 정원·모집 마감이 정보 칸에 있다 | 정원(제한이 있을 때만)·모집 마감을 버튼 위에 둔다 (§8-1) |
+| FE | core-front 상세의 `스터디 목록` 링크 | 조건 없는 목록으로 간다 (2026-12-27 확인) | 마지막 목록 조건으로 간다 ([crew-browse-studies 개발 범위](../crew-browse-studies/PRD.md#개발-범위)) |
 | BE | `GET /api/studies/{studyId}` | 구현완료 | 없음 |
 | BE | `POST /api/studies/{studyId}/views` | 구현완료 | 없음 |
 | 운영 | 개인정보 처리방침 (core-front `features/legal/content.ts`) | 문안 반영(개정 2.0) · 시행일 미정 · 법률 검토 전 | 배포 전에 시행일·공지 방법·법률 검토 항목·운영 DB 위치를 확정한다 ([검토 기록](../../../docs/legal/legal-placeholders.md), [share 12-23](../../../docs/share/2026-12-23-study-view-and-club-days.md)). j00hyun 님께 알린다 |
