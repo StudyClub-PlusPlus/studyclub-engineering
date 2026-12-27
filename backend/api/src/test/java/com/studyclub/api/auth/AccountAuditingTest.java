@@ -1,6 +1,8 @@
 package com.studyclub.api.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import com.studyclub.api.config.JpaConfig;
 import com.studyclub.domain.account.Account;
@@ -10,6 +12,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -32,17 +35,23 @@ class AccountAuditingTest {
     @Test
     @DisplayName("저장하면 createdAt·updatedAt 이 자동으로 채워진다 — 엔티티가 손으로 넣지 않는다")
     void fillsAuditColumnsOnInsert() {
-        // given
-        Instant before = Instant.now();
+        // 시계를 고정한다: 실제 시계(Windows 100ns)로는 저장 전 시각이 마이크로초로 잘린 감사 값보다 뒤일 수 있다
+        Instant now = Instant.parse("2026-01-01T00:00:00.123456789Z");
+        Instant expected = Instant.parse("2026-01-01T00:00:00.123456Z");
 
-        // when
-        Account saved =
-                accounts.save(new Account("audit@studyclub.life", "감사", null, SystemRole.MEMBER));
-        em.flush();
+        try (MockedStatic<Instant> clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            clock.when(Instant::now).thenReturn(now);
 
-        // then
-        assertThat(saved.getCreatedAt()).isNotNull().isAfterOrEqualTo(before);
-        assertThat(saved.getUpdatedAt()).isNotNull();
+            // when
+            Account saved =
+                    accounts.save(
+                            new Account("audit@studyclub.life", "감사", null, SystemRole.MEMBER));
+            em.flush();
+
+            // then
+            assertThat(saved.getCreatedAt()).isEqualTo(expected);
+            assertThat(saved.getUpdatedAt()).isEqualTo(expected);
+        }
     }
 
     @Test
