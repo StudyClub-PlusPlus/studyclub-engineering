@@ -205,7 +205,7 @@ export function validateStudyForm(f: StudyFormValues, initial: StudyFormValues =
     if (!f.programTitle.trim()) e.programTitle = '프로그램 제목을 입력하세요.';
     else if (f.programTitle.trim().length > TITLE_MAX_LENGTH) e.programTitle = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
   }
-  if (!f.title.trim()) e.title = '제목을 입력하세요.';
+  if (!f.title.trim()) e.title = '스터디 제목을 입력하세요.';
   else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
@@ -406,7 +406,7 @@ export function StudyForm({
 
       <div data-anno='2'>
         <Input
-          label={mode === 'create' && value.kind === 'club' ? '스터디 제목' : '제목'}
+          label='스터디 제목'
           required
           value={value.title}
           onChange={(ev) => set('title', ev.target.value)}
@@ -424,6 +424,16 @@ export function StudyForm({
           placeholder='AI 논문을 함께 읽고 토론합니다.'
           error={errors.summary}
           labelHint={<CharCount anno='3-1' len={value.summary.trim().length} max={SUMMARY_RECOMMENDED} />}
+        />
+      </div>
+
+      <div data-anno='6'>
+        <Input
+          label='진행 일정'
+          value={value.schedule}
+          onChange={(ev) => set('schedule', ev.target.value)}
+          placeholder='매주 목 20:00 KST · 8주 과정'
+          help={value.kind === 'study' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
         />
       </div>
 
@@ -492,16 +502,6 @@ export function StudyForm({
             help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
           />
         </div>
-      </div>
-
-      <div data-anno='6'>
-        <Input
-          label='진행 일정'
-          value={value.schedule}
-          onChange={(ev) => set('schedule', ev.target.value)}
-          placeholder='매주 목 20:00 KST · 8주 과정'
-          help={value.kind === 'study' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
-        />
       </div>
 
       <div className='grid gap-3 sm:grid-cols-2'>
@@ -746,6 +746,7 @@ function ProgramField({
           aria-label='스터디 종류'
           selectionRole='radio'
           size='sm'
+          fullWidth
           options={(['study', 'club'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
           value={value.kind}
           onChange={(k) => {
