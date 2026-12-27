@@ -383,6 +383,10 @@ export function StudyForm({
         </div>
       )}
 
+      <div data-anno='4'>
+        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
+      </div>
+
       {mode === 'create' && value.kind === 'club' && (
         <div data-anno='20'>
           <Input
@@ -420,24 +424,6 @@ export function StudyForm({
         />
       </div>
 
-      <div data-anno='4'>
-        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
-      </div>
-
-      <div data-anno='5'>
-        <MarkdownEditor
-          label='상세 설명'
-          value={value.description}
-          onChange={(next) => set('description', next)}
-          help={MARKDOWN_HINT}
-          renderPreview={(text) => <MarkdownLite text={text} className='type-body-md text-fg-secondary' />}
-        />
-      </div>
-
-      <div data-anno='17'>
-        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
-      </div>
-
       <div data-anno='16'>
         <RecruitmentTimeZoneField
           value={value.recruitmentTimeZones}
@@ -450,18 +436,25 @@ export function StudyForm({
         기준 시간대: {zoneLabel(zone, 'ko')}
       </p>
 
-      <div className='grid gap-3 sm:grid-cols-2'>
-        <div data-anno='7'>
+      {value.kind === 'study' && (
+        <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
           <DatePicker
-            label='모집 마감일'
-            required
-            value={value.deadline}
-            onChange={(value) => set('deadline', value)}
-            error={errors.deadline}
-            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
+            label='킥오프 일자'
+            max={value.startAt || undefined}
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+          />
+          <TimePicker
+            label='킥오프 시각'
+            value={value.kickoffTime}
+            onChange={(v) => set('kickoffTime', v)}
+            error={errors.kickoffTime}
           />
         </div>
+      )}
 
+      <div className='grid gap-3 sm:grid-cols-2'>
         <div data-anno='10'>
           <Input
             label='모집 정원'
@@ -483,6 +476,17 @@ export function StudyForm({
                 />
               </span>
             }
+          />
+        </div>
+
+        <div data-anno='7'>
+          <DatePicker
+            label='모집 마감일'
+            required
+            value={value.deadline}
+            onChange={(value) => set('deadline', value)}
+            error={errors.deadline}
+            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
           />
         </div>
       </div>
@@ -525,23 +529,19 @@ export function StudyForm({
         </div>
       </div>
 
-      {value.kind === 'study' && (
-        <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker
-            label='킥오프 일자'
-            max={value.startAt || undefined}
-            value={value.kickoffAt}
-            onChange={(v) => set('kickoffAt', v)}
-            error={errors.kickoffAt}
-          />
-          <TimePicker
-            label='킥오프 시각'
-            value={value.kickoffTime}
-            onChange={(v) => set('kickoffTime', v)}
-            error={errors.kickoffTime}
-          />
-        </div>
-      )}
+      <div data-anno='5'>
+        <MarkdownEditor
+          label='상세 설명'
+          value={value.description}
+          onChange={(next) => set('description', next)}
+          help={MARKDOWN_HINT}
+          renderPreview={(text) => <MarkdownLite text={text} className='type-body-md text-fg-secondary' />}
+        />
+      </div>
+
+      <div data-anno='17'>
+        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
+      </div>
 
       <div data-anno='14'>
         <Input

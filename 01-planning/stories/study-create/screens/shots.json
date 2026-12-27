@@ -39,7 +39,7 @@
     {
       "story": "study-create",
       "name": "register-middle",
-      "title": "폼 순서: 모집 시간대, 기준 시간대, 마감일·정원, 진행 일정·날짜",
+      "title": "폼 순서: 모집 시간대, 기준 시간대, 킥오프, 정원·마감일, 진행 일정·날짜",
       "path": "/proto/console/studies?new=1",
       "viewport": "desktop",
       "scrollTo": "[data-anno=\"16\"]"
@@ -72,7 +72,7 @@
       "clickAfter": [
         "등록"
       ],
-      "scrollTo": "[data-anno=\"13\"]"
+      "scrollTo": "[data-anno=\"16\"]"
     },
     {
       "story": "study-create",
