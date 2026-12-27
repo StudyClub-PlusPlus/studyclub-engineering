@@ -462,7 +462,7 @@ test('종료된 일반 스터디 복제는 미저장 반 편성을 보호한다'
   await copy.click();
   await confirmation.getByRole('button', { name: '저장하지 않고 나가기' }).click();
   const copyDialog = page.getByRole('dialog', { name: '스터디 복제' });
-  await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+  await expect(copyDialog.getByRole('textbox', { name: '스터디 제목' })).toHaveValue(study.title);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tab', { name: '정보', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: '신청자' }).click();
@@ -490,7 +490,7 @@ for (const tab of ['info', 'form'] as const) {
 
     await copy.click();
     await confirmation.getByRole('button', { name: '저장하지 않고 나가기' }).click();
-    await expect(copyDialog.getByRole('textbox', { name: '제목' })).toHaveValue(study.title);
+    await expect(copyDialog.getByRole('textbox', { name: '스터디 제목' })).toHaveValue(study.title);
     await page.keyboard.press('Escape');
     if (tab === 'info') await expect(input).toHaveValue('');
     else await expect(page.getByRole('region', { name: '질문 1', exact: true })).toHaveCount(0);
@@ -506,7 +506,7 @@ test('운영 종료(CLOSED) 원본 재조회 후에도 복제 창의 입력을 �
   await page.goto('/studies/20?tab=info');
   const copy = page.getByRole('button', { name: '스터디 복제' });
   const dialog = page.getByRole('dialog', { name: '스터디 복제' });
-  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  const title = dialog.getByRole('textbox', { name: '스터디 제목', exact: true });
   await copy.click();
   await title.fill('작성 중인 새 제목');
   detail.title = '다시 조회한 원본 제목';
@@ -534,7 +534,7 @@ test('정보 탭 복제 확인 중 재조회되어도 머물기를 선택하면 
   await expect(page.locator('h1')).toHaveText(detail.title);
   await confirmation.getByRole('button', { name: '이 화면에 머물기' }).click();
   await expect(description).toHaveValue('저장 전 설명');
-  await expect(page.getByRole('textbox', { name: '제목', exact: true })).toHaveValue(detail.title);
+  await expect(page.getByRole('textbox', { name: '스터디 제목', exact: true })).toHaveValue(detail.title);
   await expect(page.getByRole('button', { name: '저장', exact: true })).toBeEnabled();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -666,7 +666,7 @@ test('복제 중 원본 썸네일이 바뀌면 작성한 제목을 유지하고 
   await page.goto('/studies/20?tab=info');
   await page.getByRole('button', { name: '스터디 복제' }).click();
   const dialog = page.getByRole('dialog', { name: '스터디 복제' });
-  const title = dialog.getByRole('textbox', { name: '제목', exact: true });
+  const title = dialog.getByRole('textbox', { name: '스터디 제목', exact: true });
   await title.fill('새 모집 제목');
   await expect(dialog.getByRole('combobox', { name: '복제할 스터디' }).locator('option:checked')).toHaveText(
     '백엔드 스터디 · #20',

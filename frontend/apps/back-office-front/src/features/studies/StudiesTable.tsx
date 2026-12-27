@@ -589,9 +589,14 @@ export function StudiesTable({ list }: { list: StudyListData }) {
                       </Badge>
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
-                      {/* 「현재/정원」 · 정원이 없으면 「현재 · 제한 없음」 (PRD 1) */}
                       {applied}
-                      <span className='text-fg-muted'>{capacity === undefined ? ' · 제한 없음' : `/${capacity}`}</span>
+                      {capacity === undefined ? (
+                        <Badge tone='neutral' className='ml-1.5'>
+                          제한 없음
+                        </Badge>
+                      ) : (
+                        <span className='text-fg-muted'>/{capacity}</span>
+                      )}
                     </td>
                     <td className='tnum whitespace-nowrap type-label-sm text-fg-secondary'>
                       <ZoneValue when={!isClub(s) && Boolean(s.startAt)}>

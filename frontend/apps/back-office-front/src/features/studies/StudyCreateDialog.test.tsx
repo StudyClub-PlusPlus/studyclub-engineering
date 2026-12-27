@@ -131,13 +131,13 @@ it('덮어쓰기 확인에서 Esc를 누르면 등록 입력을 유지한다', a
   expect(screen.getByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).toBeInTheDocument();
 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
-  expect(screen.queryByRole('textbox', { name: '제목' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: '스터디 제목' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: '선택 해제' })).toHaveFocus();
 
   expect(screen.queryByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).not.toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
+  expect(screen.getByRole('textbox', { name: '스터디 제목' })).toHaveValue(copiedForm.title);
   expect(onClose).not.toHaveBeenCalled();
 });
 
@@ -158,7 +158,7 @@ it.each([
   const onClose = renderCopyDialog();
   await userEvent.click(screen.getByRole('button', { name: '등록' }));
   expect(await screen.findByText(notice)).toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(copiedForm.title);
+  expect(screen.getByRole('textbox', { name: '스터디 제목' })).toHaveValue(copiedForm.title);
   expect(onClose).not.toHaveBeenCalled();
 });
 
@@ -291,7 +291,7 @@ it('결과를 누르면 그 원본의 상세를 받아 폼을 채우고, 칸 아
   await userEvent.type(search, '스터디');
   await userEvent.click(await screen.findByRole('option', { name: '스터디 · #7' }));
 
-  await waitFor(() => expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('스터디'));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: '스터디 제목' })).toHaveValue('스터디'));
   expect(fetch.mock.calls.some(([input]) => String(input).includes('/api/admin/studies/7'))).toBe(true);
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   expect(screen.getByText('가져온 원본: 스터디 · #7')).toBeInTheDocument();
@@ -370,13 +370,13 @@ it('검색어를 바꾸면 늦게 온 앞 검색 결과는 버린다', async () 
 it('입력한 내용이 있을 때 원본을 고르고 확인 창에서 취소하면 입력이 그대로다', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(sourcesReply([{ studyId: 7, title: '스터디' }]));
   const search = renderEmptyDialog();
-  await userEvent.type(screen.getByRole('textbox', { name: '제목' }), '내가 쓴 제목');
+  await userEvent.type(screen.getByRole('textbox', { name: '스터디 제목' }), '내가 쓴 제목');
   await userEvent.type(search, '스터디');
   await userEvent.click(await screen.findByRole('option', { name: '스터디 · #7' }));
 
   expect(screen.getByRole('dialog', { name: '입력한 내용을 바꿀까요?' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: '취소' }));
-  expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('내가 쓴 제목');
+  expect(screen.getByRole('textbox', { name: '스터디 제목' })).toHaveValue('내가 쓴 제목');
   expect(fetch.mock.calls.some(([input]) => String(input).includes('/api/admin/studies/7'))).toBe(false);
   expect(screen.queryByText(/가져온 원본/)).not.toBeInTheDocument();
 });
@@ -384,12 +384,12 @@ it('입력한 내용이 있을 때 원본을 고르고 확인 창에서 취소�
 it('원본을 바꾸기로 확정하면 다 받은 뒤 검색 칸으로 포커스가 돌아온다', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(sourcesReply([{ studyId: 7, title: '스터디' }]));
   const search = renderEmptyDialog();
-  await userEvent.type(screen.getByRole('textbox', { name: '제목' }), '내가 쓴 제목');
+  await userEvent.type(screen.getByRole('textbox', { name: '스터디 제목' }), '내가 쓴 제목');
   await userEvent.type(search, '스터디');
   await userEvent.click(await screen.findByRole('option', { name: '스터디 · #7' }));
   await userEvent.click(screen.getByRole('button', { name: '바꾸기' }));
 
-  await waitFor(() => expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('스터디'));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: '스터디 제목' })).toHaveValue('스터디'));
   await waitFor(() => expect(search).toHaveFocus());
 });
 

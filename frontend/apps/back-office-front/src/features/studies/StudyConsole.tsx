@@ -342,7 +342,7 @@ export function StudyConsole({
         <Stat
           label='참여 크루'
           value={participantCount == null ? '-' : String(participantCount)}
-          sub={detail.capacity == null ? '정원 제한 없음' : `정원 ${detail.capacity}명`}
+          sub={detail.capacity == null ? <Badge tone='neutral'>정원 제한 없음</Badge> : `정원 ${detail.capacity}명`}
         />
         <Stat
           label='출석률'

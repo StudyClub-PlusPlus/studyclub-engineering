@@ -372,13 +372,17 @@ describe('킥오프 일시', () => {
   });
 
   it('진행 시작일 당일까지만 잡고, 오류는 바꾼 칸에 붙인다', () => {
-    expect(validateStudyForm({ ...base, startAt: '2026-11-05' }).kickoffAt).toBeUndefined();
-    expect(validateStudyForm({ ...base, startAt: '2026-11-04' }).kickoffAt).toBe(
-      '킥오프는 진행 시작일보다 늦을 수 없어요.',
-    );
+    expect(validateStudyForm({ ...base, startAt: '2026-11-05' })).toEqual({});
+    // 등록처럼 둘 다 새로 넣었으면 시작일에 붙인다
+    expect(validateStudyForm({ ...base, startAt: '2026-11-04' })).toEqual({
+      startAt: '진행 시작일은 킥오프보다 빠를 수 없어요.',
+    });
     const saved = { ...base, startAt: '2026-11-10' };
     expect(validateStudyForm({ ...saved, startAt: '2026-11-04' }, saved).startAt).toBe(
       '진행 시작일은 킥오프보다 빠를 수 없어요.',
+    );
+    expect(validateStudyForm({ ...saved, kickoffAt: '2026-11-11' }, saved).kickoffAt).toBe(
+      '킥오프는 진행 시작일보다 늦을 수 없어요.',
     );
   });
 });
