@@ -106,8 +106,13 @@ cd frontend && pnpm install && pnpm run dev    # turbo (모든 앱)
 #   루트 실행: pnpm --prefix frontend storybook (Storybook) / pnpm --prefix frontend run dev
 
 # backend
-cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapper 가 받아온다
+cd backend && ./gradlew :api:bootRun           # JDK 25 는 Gradle 이 알아서 받아 쓴다 (아래)
 ```
+
+**워크트리 환경**: JDK 를 설치하거나 `JAVA_HOME` 을 바꾸지 말고 `./gradlew` 를 바로 실행한다.
+- `java -version` 이 11 이어도 `JAVA_HOME` 이 17 이상이면 된다. 컴파일·실행에 쓰는 JDK 25 는 Gradle 이 받아 `~/.gradle/jdks` 에 둔다 (`./gradlew javaToolchains` 로 확인)
+- 프론트 의존성은 Orca 워크트리 setup([`orca.yaml`](orca.yaml))이 설치한다. Orca 밖에서 만든 워크트리는 `cd frontend && pnpm install`
+- IDE 에서 직접 실행할 때는 JDK 25 가 필요하다
 
 **Windows 경로 260자 제한** — 워크트리 경로(한글 폴더명 등)가 길면 `node_modules` 안 파일이 260자를 넘어 설치가 조용히 빠지고, vitest 가 `ERR_PACKAGE_IMPORT_NOT_DEFINED` 등으로 안 돈다.
 - `frontend/.npmrc` 의 `virtual-store-dir-max-length=60` 이 패키지 폴더 이름을 줄인다(고정 pnpm 9 는 `pnpm-workspace.yaml` 설정을 안 읽는다). 지우지 않는다. 예전에 깐 워크트리는 `pnpm install` 이 「modules directory … removed and reinstalled」를 물으면 Y — 개발 서버를 끈 뒤에

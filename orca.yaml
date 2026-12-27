@@ -1,0 +1,3 @@
+scripts:
+  setup: |
+    cd frontend && pnpm install --frozen-lockfile

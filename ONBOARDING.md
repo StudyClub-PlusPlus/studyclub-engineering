@@ -94,7 +94,8 @@ set -a && source ../.env && set +a             # .env 를 환경변수로 올린
 SERVER_PORT=28080 ./gradlew :api:bootRun       # 28080 으로 띄우면 .env 의 프론트 설정을 안 고쳐도 된다
 ```
 
-- JDK 25 필요. Gradle 은 wrapper 가 받아오므로 따로 설치하지 않는다
+- 터미널에서는 `./gradlew` 를 바로 실행한다. Gradle 과 JDK 25 는 알아서 받아오므로 설치하거나 `JAVA_HOME` 을 바꾸지 않는다 (`java -version` 이 11 이어도 `JAVA_HOME` 이 17 이상이면 된다)
+- IDE 에서 직접 실행할 때는 JDK 25 가 필요하다
 - IntelliJ 에서 돌릴 때는 Run Configuration 의 Environment variables 에 `.env` 를 넣고 `SERVER_PORT=28080` 을 추가한다 (EnvFile 플러그인이 편하다)
 - 프론트는 B 의 심링크·`pnpm run dev` 그대로
 
