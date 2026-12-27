@@ -130,6 +130,7 @@ description: "유저스토리 하나의 playground 프로토타입을 생성·�
 ## 4. PR
 
 - 대상 브랜치는 `beta`
+- Draft 여부와 본문 「Draft」 절은 [AGENT.md 「PR 본문」](../../../AGENT.md#pr-본문)을 따른다
 - 한 PR = 한 Story. 프로토타입과 문서를 같은 PR 에 담는다
 - 본문에 Story 정규문장 · 프로토 지면 · PRD 링크 · 스펙 변경 여부 · 남은 미확정을 적는다
 - 본문에 **`## 화면 변경 근거` 절** — 수정 전·후 표를 [`screen-evidence.md` §PR 에 첨부](../../../docs/frontend-development-guide/screen-evidence.md#pr-에-첨부)의 `gh --attach` 로 올린다. 3 의 `--md` 가 만드는 브랜치 기준 주소는 머지 뒤 브랜치를 지우면 깨지므로 PR 본문에 쓰지 않는다
