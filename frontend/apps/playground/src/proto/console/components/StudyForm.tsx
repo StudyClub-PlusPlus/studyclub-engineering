@@ -521,7 +521,11 @@ export function StudyForm({
           <DatePicker
             label='진행 종료일'
             required={value.kind === 'club'}
-            help={value.kind === 'club' ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.' : undefined}
+            help={
+              value.kind === 'club'
+                ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.'
+                : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+            }
             min={value.startAt || undefined}
             value={value.endAt}
             onChange={(v) => set('endAt', v)}
