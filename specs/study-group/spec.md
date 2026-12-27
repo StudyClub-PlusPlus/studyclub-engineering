@@ -143,6 +143,8 @@
 
 ## 반 · 역할 한 번에 바꾸기
 
+> **변경 예정 (2026-12-28, 스펙작성중, 미구현)**: 바꾸기 전에 활성 네비게이터가 있던 반이 바꾼 뒤 0명이 되면 409 `NAVIGATOR_REQUIRED`(제안)로 전체를 거절한다. 같은 요청에서 후임을 지정하면 통과한다. [ST-052 PRD](../../01-planning/stories/navigator-lead-meeting/PRD.md) · [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
+
 ### 기본 정보
 
 - **Method**: PATCH

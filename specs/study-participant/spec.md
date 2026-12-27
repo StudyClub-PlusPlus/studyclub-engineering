@@ -3,6 +3,8 @@
 > ERD: [STUDY_PARTICIPANT](../../docs/erd/STUDY_PARTICIPANT.md) · [STUDY_ATTENDANCE](../../docs/erd/STUDY_ATTENDANCE.md)
 > 정책: [POL-0001 역할과 권한](../../01-planning/_registry/policies/POL-0001-roles.md)
 > 갱신: 2026-12-06 — 참여 상태 쉬는 중(`PAUSED`)을 없앴다. 남은 행은 [`V76`](#남은-쉬는-중-행--v76) 이 바꾼다 (ZAPP #200)
+
+> **변경 예정 (2026-12-28, 스펙작성중, 미구현)**: 반의 마지막 네비게이터는 후임을 지정하기 전에는 참여 중단할 수 없다(409 `NAVIGATOR_REQUIRED` 제안). 아래 「서버는 막지 않는다」를 바꾼다. 회원 탈퇴는 막지 않는다. [ST-052 PRD](../../01-planning/stories/navigator-lead-meeting/PRD.md) · [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
 > 갱신: 2026-12-06 — 운영 종료(`CLOSED`)는 늘 명부가 완료된 뒤다: 백오피스 「운영 종료」는 종료(`ENDED`)된 최신 기수만 닫고, 닫기 전에 완료 전환을 한 번 돌린다. 「`ENDED` 를 거치지 않고 `CLOSED` 가 된 스터디의 명부」 항목을 해소했다 (ZAPP #196, [study 스펙 「운영 종료」](../study/spec.md#스터디-운영-종료))
 > 갱신: 2026-12-06 — [완료와 완주](#완료와-완주): 완료(`COMPLETED`)가 곧 완주다. 12-05 의 「일반 스터디는 결석 0회면 완주」를 거둔다 (ZAPP #194, 기획 결정은 [PR #597 코멘트](https://github.com/StudyClub-PlusPlus/studyclub-engineering/pull/597#issuecomment-7456074621))
 > 갱신: 2026-12-05 — [완료](#완료-completed): 종료일이 지난 스터디를 `ENDED` 로 저장하며 명부의 `ACTIVE` · `PAUSED` 행을 `COMPLETED` 로 바꾸는 전환 서비스 · 스케줄러 · `study_participant.completed` 이벤트 · 완료자 읽기 경로. 완주는 저장하지 않고 계산한다 (ZAPP #193, 기획 결정은 PR #591 코멘트)

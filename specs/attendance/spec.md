@@ -429,6 +429,8 @@ last-write-wins, 낙관적 잠금 없음. 같은 칸을 동시에 고치면 나�
 
 ## 출석 생성/수정 (upsert) — 사용자 사이트 (네비게이터)
 
+> **변경 예정 (2026-12-28, 스펙작성중)**: 사용자 사이트 출석 저장은 그 반 네비게이터와 **담당 캡틴**이 한다. 지금 구현의 가드는 ADMIN 이면 누구나 통과시키므로 담당 캡틴으로 좁힌다. [ST-052 PRD](../../01-planning/stories/navigator-lead-meeting/PRD.md) · [POL-0001](../../01-planning/_registry/policies/POL-0001-roles.md)
+
 ### 기본 정보
 
 - **Method**: POST

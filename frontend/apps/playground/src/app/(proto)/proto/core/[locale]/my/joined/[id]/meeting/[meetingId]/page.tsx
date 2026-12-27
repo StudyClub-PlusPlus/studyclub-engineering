@@ -33,7 +33,7 @@ import { useMswStudies } from '@/proto/lib/use-msw-studies';
 
 const STATUSES: AttendanceStatus[] = ['present', 'late', 'absent', 'excused'];
 
-/** 회차 상세 (ST-052) — 그 회차에서 할 일을 한 화면에 모은다. 클럽은 대상이 아니다. */
+/** 회차 상세 (ST-052) — 그 회차에서 할 일을 한 화면에 모은다. 클럽과 킥오프는 대상이 아니다. */
 export default function MeetingDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -55,7 +55,8 @@ export default function MeetingDetailPage() {
   const study = useMswStudies().find((s) => String(s.study_id) === id);
   if (!ready) return <div className='px-6 py-16 text-center type-body-sm text-fg-secondary'>불러오는 중…</div>;
 
-  const meeting = study && kindRules(study).meetings ? meetingsOf(study).find((m) => m.id === meetingId) : undefined;
+  const meeting =
+    study && kindRules(study).meetings ? meetingsOf(study).find((m) => m.id === meetingId && !isKickoff(m)) : undefined;
   if (!study || !meeting) {
     return (
       <div className={`${PAGE} py-16`}>
@@ -80,8 +81,8 @@ function MeetingDetail({ study, meeting, locale }: { study: Study; meeting: Prot
   const studyPath = `/proto/core/${locale}/my/joined/${study.study_id}/schedule`;
   const [dirty, setDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
-  // 시작한 회차 · 끝난 스터디 · 킥오프의 제목은 지금 회차 수정 API 가 받지 않는다.
-  const goalEditable = canEdit && !started && study.status !== 'closed' && !isKickoff(meeting);
+  // 회차 제목 수정 규칙 그대로 — 시작한 회차 · 끝난 스터디는 고치지 않는다.
+  const titleEditable = canEdit && !started && study.status !== 'closed';
 
   // 저장하지 않은 출석이 있으면 화면 안 링크를 누를 때 한 번 묻는다.
   useEffect(() => {
@@ -121,7 +122,7 @@ function MeetingDetail({ study, meeting, locale }: { study: Study; meeting: Prot
       </header>
 
       <div className='mt-6 flex flex-col gap-4'>
-        <GoalCard study={study} meeting={meeting} timeZone={group.timeZone} editable={goalEditable} />
+        <TitleCard study={study} meeting={meeting} timeZone={group.timeZone} editable={titleEditable} />
         {canEdit ? (
           <TeamAttendance study={study} meeting={meeting} start={start} onDirtyChange={setDirty} />
         ) : (
@@ -164,7 +165,7 @@ function MeetingDetail({ study, meeting, locale }: { study: Study; meeting: Prot
   );
 }
 
-function GoalCard({
+function TitleCard({
   study,
   meeting,
   timeZone,
@@ -180,7 +181,7 @@ function GoalCard({
   const tooLong = value.trim().length > TITLE_MAX;
   return (
     <Card data-anno='lead:2' padding='lg'>
-      <h2 className='type-title-md'>이번 회차 목표</h2>
+      <h2 className='type-title-md'>제목</h2>
       {editable ? (
         <form
           className='mt-3 flex items-start gap-2'
@@ -195,11 +196,11 @@ function GoalCard({
         >
           <div className='min-w-0 flex-1'>
             <Input
-              aria-label='이번 회차 목표'
+              aria-label='제목'
               placeholder='예: 3장 읽고 발표'
               value={value}
               maxLength={TITLE_MAX + 10}
-              error={tooLong ? `목표는 ${TITLE_MAX}자까지 쓸 수 있습니다.` : undefined}
+              error={tooLong ? `제목은 ${TITLE_MAX}자까지 쓸 수 있습니다.` : undefined}
               onChange={(e) => setValue(e.target.value)}
             />
           </div>
@@ -209,7 +210,7 @@ function GoalCard({
         </form>
       ) : (
         <p className={saved ? 'mt-2 whitespace-pre-wrap break-words type-body-md' : 'mt-2 type-body-md text-fg-muted'}>
-          {saved || '목표 없음'}
+          {saved || '제목 없음'}
         </p>
       )}
     </Card>

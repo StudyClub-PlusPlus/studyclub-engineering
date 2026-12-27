@@ -599,14 +599,14 @@ export function ScheduleManager({
                         data-anno={kickoff ? 'schedule:10' : undefined}
                         className='tnum border-t border-border px-4 py-2.5 text-center align-middle font-semibold'
                       >
-                        {meetingHref ? (
+                        {meetingHref && !kickoff ? (
                           <Link
                             data-anno='lead:7'
                             href={meetingHref(m.id)}
                             aria-label={`${meetingLabel(m)} 상세`}
                             className='text-brand underline underline-offset-4'
                           >
-                            {kickoff ? '킥오프' : m.no}
+                            {m.no}
                           </Link>
                         ) : kickoff ? (
                           '킥오프'

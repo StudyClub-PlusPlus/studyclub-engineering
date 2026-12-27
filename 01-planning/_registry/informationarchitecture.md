@@ -29,7 +29,7 @@
 | IA-045 | 내 알림함 | `/my/notifications` | IA-007 | ST-056 | 헤더 알림에서 진입 |
 | IA-044 | 스터디 일정(클럽) — 출석 판 | `/my/joined/{id}/schedule` | IA-009 | ST-044 | 스터디 일정과 같은 껍데기, 클럽 기수일 때 탭이 「출석 · 공지」. 첫 탭이 멤버 전원의 출석 판(보기만) |
 | IA-038 | 스터디 일정 — 공지 탭 | `/my/joined/{id}/schedule/notice` | IA-010 | ST-016 | 받는 사람 고르기 · 메일·디스코드 보내기 · 보낸 공지 기록(캡틴·네비게이터만 보인다) |
-| IA-047 | 회차 상세 | `/my/joined/{id}/meeting/{meetingId}` | IA-009 | ST-052 | 다음 회차 · 일정 탭의 회차 번호에서 진입. 목표 · 출석 · 2차 항목 |
+| IA-047 | 회차 상세 | `/my/joined/{id}/meeting/{meetingId}` | IA-009 | ST-052 | 다음 회차 · 주간 일정 · 일정 탭의 회차 번호에서 진입. 제목 · 출석 · 2차 항목. 킥오프 제외 |
 | IA-012 | 찜한 스터디 | `/my/saved` | IA-007 | — | **고아** — 찜 Story 가 없다 (스펙: `specs/study-bookmark`). 내 스터디에서 버튼은 뺐다 |
 | IA-036 | 내 문의 | `/my/feedbacks` · `/my/feedbacks/{id}` | IA-007 | ST-035 | 목록 · 문의하기 팝업 · 상세(답변). 프로필 드롭다운에서 들어온다 |
 | IA-014 | 이용약관 | `/terms` | IA-001 | ST-014 | 푸터 링크 |

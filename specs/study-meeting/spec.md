@@ -44,7 +44,8 @@
 상태: 스펙작성중. **새 엔드포인트 · 필드 · 마이그레이션은 없다.**
 
 - 회차와 권한: `GET /api/studies/{studyId}/meetings` 의 `meetings[]` 에서 회차 ID 로 고른다. 편집 여부는 `me.canEdit`
-- 이번 회차 목표: `title`(50자). 저장은 `PUT …/meetings/{meetingId}` 에 지금의 `scheduledAt` 과 함께 보낸다. 시작한 회차 · 끝난 스터디는 이 API 가 거절하므로 화면은 보기만 한다
+- 제목: `title`(50자). 저장은 `PUT …/meetings/{meetingId}` 에 지금의 `scheduledAt` 과 함께 보낸다. 이 API 의 수정 규칙을 그대로 따른다(시작한 회차 · 끝난 스터디는 보기만)
+- 킥오프 회차는 회차 상세를 열지 않는다
 - 출석: [명부·출석 스펙](../attendance/spec.md) 의 `GET` · `POST /api/me/studies/{studyId}/attendances`
 
 ## 결정 사항
