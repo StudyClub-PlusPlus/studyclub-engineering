@@ -19,6 +19,8 @@ import { StudyForm, useStudyForm } from '@/features/studies/StudyForm';
 import { ApiError } from '@/lib/http';
 import { useDisplayTimeZone } from '@/lib/use-display-timezone';
 
+const CREATE_FAILED = '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
 /**
  * 스터디 등록 팝업.
  *
@@ -47,6 +49,7 @@ export function StudyCreateDialog({
     reset,
     handleSubmit: submitForm,
     setServerErrors,
+    formState: { submitCount },
   } = useStudyForm(initial, EMPTY_FORM);
   const [failure, setFailure] = useState<string | { thumbnailChanged: string } | null>(null);
   const router = useRouter();
@@ -135,6 +138,8 @@ export function StudyCreateDialog({
       setForm(autoFilled ? { ...next, startAt: '', endAt: '' } : next);
     }
   }
+  const revealedSubmit = useRef(0);
+  const body = useRef<HTMLDivElement>(null);
   const [uploading, setUploading] = useState(false);
   const create = useCreateStudy();
   const saving = create.isPending;
@@ -147,6 +152,22 @@ export function StudyCreateDialog({
     confirmationTrigger.current = null;
     (target.isConnected ? target : document.getElementById(COPYABLE_STUDY_SEARCH_ID))?.focus();
   }, [pending, busy]);
+
+  // 「등록」은 폼 맨 아래라 위의 오류가 화면 밖에 남는다. 처리 중에는 칸이 잠겨 있으니 풀린 뒤에 옮긴다
+  useEffect(() => {
+    if (busy || submitCount === revealedSubmit.current) return;
+    revealedSubmit.current = submitCount;
+    if (!submitCount) return;
+    const target = body.current?.querySelector<HTMLElement>(
+      '[data-failure], [aria-invalid="true"], [data-invalid="true"]',
+    );
+    if (!target) return;
+    target.scrollIntoView({ block: 'center' });
+    const control = target.matches('input, textarea, button')
+      ? target
+      : target.querySelector<HTMLElement>('input, textarea, button');
+    if (!target.matches('[data-failure]')) control?.focus({ preventScroll: true });
+  }, [submitCount, busy]);
 
   useEffect(() => {
     if (!open) return;
@@ -190,7 +211,8 @@ export function StudyCreateDialog({
         setFailure(err.message);
         return;
       }
-      const message = err instanceof Error ? err.message : '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      // 4xx 의 서버 문구는 무엇을 고칠지 알려 주므로 그대로 보인다
+      const message = err instanceof ApiError && err.status < 500 ? err.message : CREATE_FAILED;
       const fieldError = serverErrorToField(message);
       if (fieldError) setServerErrors(fieldError);
       else setFailure(message);
@@ -227,9 +249,13 @@ export function StudyCreateDialog({
         }
       >
         {pending && <p>선택을 바꾸면 작성한 내용이 바뀝니다.</p>}
-        <div hidden={pending !== null} inert={pending !== null}>
+        <div ref={body} hidden={pending !== null} inert={pending !== null}>
           {failure && (
-            <div role='alert' className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'>
+            <div
+              role='alert'
+              data-failure
+              className='mb-3 rounded-control bg-error-50 px-3 py-2 type-body-sm text-error-700'
+            >
               {typeof failure === 'string' ? (
                 failure
               ) : (

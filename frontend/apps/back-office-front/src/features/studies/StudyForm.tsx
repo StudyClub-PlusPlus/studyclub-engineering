@@ -202,12 +202,11 @@ function ThumbnailField({
       <span className='flex items-center gap-1'>
         <span className='type-label-lg text-fg'>썸네일</span>
         <HelpPopover label='썸네일 설명' className='-my-0.5'>
-          <span className='block'>비우면 카테고리에 맞는 기본 이미지가 쓰입니다.</span>
-          <span className='mt-1 block'>JPG · PNG · WEBP, 5MB 이하.</span>
-          <span className='mt-1 block'>카드에서는 가운데를 잘라 보여 주므로 정사각형을 권장합니다.</span>
+          <span className='block'>정사각형(1:1) 권장 · 256px 이상</span>
+          <span className='mt-1 block'>jpg · png · webp, 5MB 이하</span>
         </HelpPopover>
       </span>
-      <div className='flex items-center gap-3'>
+      <div className='flex items-center gap-3' data-invalid={Boolean(shown)}>
         {value.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- 업로드 직후 URL 미리보기
           <img
@@ -282,7 +281,7 @@ function CategoryField({
         카테고리
         <span className='ml-0.5 text-error-600'>*</span>
       </span>
-      <div role='radiogroup' aria-label='카테고리' className='flex flex-wrap gap-1.5'>
+      <div role='radiogroup' aria-label='카테고리' aria-invalid={Boolean(error)} className='flex flex-wrap gap-1.5'>
         {CATEGORY_OPTIONS.map((c) => {
           const on = value === c.value;
           return (
@@ -343,7 +342,7 @@ export function StudyForm({
           value={value.programTitle}
           onChange={(ev) => set('programTitle', ev.target.value)}
           error={errors.programTitle}
-          help='클럽 이름입니다. 다음 달 기수의 제목이 되므로 연월을 빼고 적어 주세요.'
+          help='다음 달 기수에도 그대로 쓰는 클럽 이름입니다. 연월은 빼 주세요.'
           labelHint={<CharCount len={value.programTitle.trim().length} max={TITLE_MAX_LENGTH} />}
         />
       )}

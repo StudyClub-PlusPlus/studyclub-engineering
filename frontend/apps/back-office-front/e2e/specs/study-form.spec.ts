@@ -35,3 +35,19 @@ test('진행 종료일이 모집 마감일 뒤가 아니면 등록을 막는다 
   await expect(startAt).not.toHaveAttribute('aria-invalid', 'true');
   expect(createRequests).toBe(0);
 });
+
+test('제목을 비우고 등록하면 제목 칸으로 화면과 포커스를 옮긴다', async ({ page }) => {
+  await page.goto('/studies?new=1');
+  const dialog = page.getByRole('dialog', { name: '스터디 등록' });
+  await expect(dialog).toBeVisible();
+  const title = page.getByRole('textbox', { name: '스터디 제목', exact: true });
+  await page.getByRole('textbox', { name: '한 줄 소개', exact: true }).fill('제목만 비웁니다.');
+  await page.getByRole('radiogroup', { name: '카테고리', exact: true }).getByRole('radio', { name: '데이터' }).click();
+  await page.locator('#deadline').fill('2099-12-01');
+  await page.getByRole('textbox', { name: '자료 드라이브 주소', exact: true }).scrollIntoViewIfNeeded();
+
+  await dialog.getByRole('button', { name: '등록', exact: true }).click();
+
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+});

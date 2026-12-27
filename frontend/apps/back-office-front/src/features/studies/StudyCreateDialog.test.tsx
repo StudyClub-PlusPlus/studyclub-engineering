@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { StudyConsole } from './StudyConsole';
 import type { ApiStudyDetail } from './types';
@@ -59,6 +59,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/studies/7',
   useSearchParams: () => new URLSearchParams('tab=schedule'),
 }));
+// jsdom 에는 scrollIntoView 가 없다
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => vi.restoreAllMocks());
 
 it('복제 등록에 성공하면 서버가 Location으로 반환한 새 상세를 연다', async () => {
@@ -163,9 +167,7 @@ it.each([
 });
 
 it('등록 창에는 「기존 클럽의 새 기수」가 없다 — 종류만 고르고 클럽 목록을 부르지 않는다 (POL-0012)', async () => {
-  const fetch = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => Response.json({ items: [], total: 0 }));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ items: [], total: 0 }));
   render(
     <QueryClientProvider client={new QueryClient()}>
       <StudyCreateDialog open onClose={vi.fn()} />
@@ -226,10 +228,14 @@ function renderEmptyDialog() {
   return screen.getByRole('combobox', { name: '복제할 스터디' });
 }
 
-const sourcesReply = (items: { studyId: number; title: string }[], total = items.length) => (input: RequestInfo | URL) =>
-  Promise.resolve(
-    String(input).includes('/api/admin/studies/search') ? Response.json({ items, total }) : Response.json(legacyDetail),
-  );
+const sourcesReply =
+  (items: { studyId: number; title: string }[], total = items.length) =>
+  (input: RequestInfo | URL) =>
+    Promise.resolve(
+      String(input).includes('/api/admin/studies/search')
+        ? Response.json({ items, total })
+        : Response.json(legacyDetail),
+    );
 
 it('검색어가 비어 있으면 원본을 찾지 않고, 더 보기 단추도 없다', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(sourcesReply([]));
@@ -252,10 +258,11 @@ it('치다 멈추면 가벼운 검색 API 로 한 번 찾고, 서버가 준 순�
   await userEvent.type(search, ' 리액트 ');
 
   const list = await screen.findByRole('listbox', { name: '복제할 스터디' });
-  expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual([
-    '리액트 · #38',
-    '리액트 기초 · #52',
-  ]);
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['리액트 · #38', '리액트 기초 · #52']);
   const calls = copySearchCalls(fetch);
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0], 'http://x').searchParams.get('keyword')).toBe('리액트');
@@ -282,7 +289,9 @@ it('결과가 20건을 넘거나 없으면 그 사실을 알린다', async () =>
   total = 0;
   await userEvent.clear(search);
   await userEvent.type(search, '없음');
-  await waitFor(() => expect(screen.getAllByText('종료된 스터디 중에는 검색 결과가 없습니다.').length).toBeGreaterThan(0));
+  await waitFor(() =>
+    expect(screen.getAllByText('종료된 스터디 중에는 검색 결과가 없습니다.').length).toBeGreaterThan(0),
+  );
 });
 
 it('결과를 누르면 그 원본의 상세를 받아 폼을 채우고, 칸 아래에 가져온 원본을 보여 준다', async () => {
@@ -431,4 +440,103 @@ it('한글 조합을 끝내는 Enter(keyCode 229) 로는 원본을 고르지 않
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(fetch.mock.calls.some(([input]) => String(input).includes('/api/admin/studies/7'))).toBe(false);
   expect(screen.getByRole('listbox')).toBeInTheDocument();
+});
+
+const filled = {
+  ...EMPTY_FORM,
+  title: '제목',
+  summary: '소개',
+  category: 'AI_ML',
+  deadline: '2099-12-01',
+};
+
+function openCreateDialog(initial: typeof EMPTY_FORM) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StudyCreateDialog open onClose={vi.fn()} initial={initial} />
+    </QueryClientProvider>,
+  );
+}
+
+it.each([
+  ['스터디 제목', { ...filled, title: '' }, () => screen.getByRole('textbox', { name: /스터디 제목/ })],
+  [
+    '카테고리',
+    { ...filled, category: '' },
+    () => within(screen.getByRole('radiogroup', { name: '카테고리' })).getAllByRole('radio')[0],
+  ],
+  [
+    '모집 시간대',
+    { ...filled, recruitmentTimeZones: { mode: 'selected' as const, zones: [] } },
+    () => screen.getByRole('button', { name: '모집 시간대 선택' }),
+  ],
+])('검증에 실패하면 첫 오류 칸(%s)으로 화면과 포커스를 옮긴다', async (_, initial, field) => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  openCreateDialog(initial);
+  const submit = screen.getByRole('button', { name: '등록' });
+
+  await userEvent.click(submit);
+  await waitFor(() => expect(field()).toHaveFocus());
+  expect(scroll).toHaveBeenCalled();
+
+  // 같은 오류로 다시 눌러도 옮긴다
+  await userEvent.click(submit);
+  await waitFor(() => expect(field()).toHaveFocus());
+});
+
+const FAILED = '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+const reply = (body: object, status: number) => () => Promise.resolve(Response.json(body, { status }));
+
+it.each([
+  ['요청 차단', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['500', reply({ errorCode: 'INTERNAL_ERROR', errorMessage: '서버 오류가 발생했습니다.' }, 500)],
+  ['본문 없는 502', () => Promise.resolve(new Response('<html></html>', { status: 502 }))],
+])('%s이면 입력을 둔 채 처리 실패 문구를 보이는 곳에 띄운다', async (_, respond) => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(respond);
+  openCreateDialog(filled);
+
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
+
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(FAILED);
+  expect(alert.textContent).toBe(FAILED);
+  expect(scroll.mock.contexts).toContain(alert);
+  expect(screen.getByRole('textbox', { name: /스터디 제목/ })).toHaveValue('제목');
+});
+
+it('서버가 칸을 짚은 입력 검증 안내는 그 칸에 보이고 포커스한다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    reply({ errorCode: 'INVALID_INPUT', errorMessage: 'title: 쓸 수 없는 제목입니다.' }, 400),
+  );
+  openCreateDialog(filled);
+
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
+
+  expect(await screen.findByText('쓸 수 없는 제목입니다.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /스터디 제목/ })).toHaveFocus());
+});
+
+it('썸네일을 짚은 안내는 도움말이 아니라 업로드 단추에 포커스를 준다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    reply({ errorCode: 'INVALID_INPUT', errorMessage: 'thumbnailFileId: 이미지를 다시 올려 주세요.' }, 400),
+  );
+  openCreateDialog(filled);
+
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
+
+  await waitFor(() => expect(screen.getByRole('button', { name: '이미지 업로드' })).toHaveFocus());
+});
+
+it('서버가 칸을 짚지 않은 입력 검증 안내는 그대로 보인다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    reply({ errorCode: 'INVALID_INPUT', errorMessage: '모집 마감일은 지금 이후여야 합니다.' }, 400),
+  );
+  openCreateDialog(filled);
+
+  await userEvent.click(screen.getByRole('button', { name: '등록' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('모집 마감일은 지금 이후여야 합니다.');
 });

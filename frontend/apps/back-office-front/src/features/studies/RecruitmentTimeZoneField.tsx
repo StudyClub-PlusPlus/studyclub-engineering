@@ -66,6 +66,7 @@ export function RecruitmentTimeZoneField({
       {value.mode === 'selected' && (
         <div
           ref={root}
+          data-invalid={Boolean(error)}
           className='relative mt-1'
           onBlur={(event) => {
             if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
