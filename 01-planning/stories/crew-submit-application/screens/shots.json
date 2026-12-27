@@ -1,6 +1,122 @@
 {
   "shots": [
-    {"story": "crew-submit-application", "name": "apply-intro-closed", "title": "신청 창 — 스터디 소개는 접힌 채 시작", "path": "/proto/core/ko/studies/1?apply=1", "viewport": "desktop", "storage": {"sc_discord": "crew_example"}},
-    {"story": "crew-submit-application", "name": "apply-intro-open", "title": "신청 창 — 소개를 펼침 (링크)", "path": "/proto/core/ko/studies/1?apply=1", "viewport": "desktop", "storage": {"sc_discord": "crew_example"}, "click": ["스터디 소개"]}
+    {
+      "story": "crew-submit-application",
+      "name": "apply-intro-closed",
+      "title": "신청 창 — 스터디 소개는 접힌 채 시작",
+      "path": "/proto/core/ko/studies/1?apply=1",
+      "viewport": "desktop",
+      "storage": {
+        "sc_discord": "crew_example"
+      }
+    },
+    {
+      "story": "crew-submit-application",
+      "name": "apply-intro-open",
+      "title": "신청 창 — 소개를 펼침 (링크)",
+      "path": "/proto/core/ko/studies/1?apply=1",
+      "viewport": "desktop",
+      "storage": {
+        "sc_discord": "crew_example"
+      },
+      "click": [
+        "스터디 소개"
+      ]
+    },
+    {
+      "story": "crew-submit-application",
+      "path": "/proto/core/ko/studies/1?apply=1",
+      "storage": {
+        "sc_discord": "crew_example",
+        "sc_discord_nickname": "홍길동/SWE/서울"
+      },
+      "click": [
+        "매주 목 20:00 · 8주 과정 참여 가능합니다",
+        "평일 오전",
+        "입문"
+      ],
+      "fill": {
+        "input[placeholder=\"내 답변\"]": "함께 읽고 싶어서 지원합니다"
+      },
+      "select": {
+        "select[required]": "예"
+      },
+      "clickAfter": [
+        "신청"
+      ],
+      "name": "complete",
+      "title": "신청 완료 창",
+      "viewport": "desktop"
+    },
+    {
+      "story": "crew-submit-application",
+      "path": "/proto/core/ko/studies/1?apply=1",
+      "storage": {
+        "sc_discord": "crew_example",
+        "sc_discord_nickname": "홍길동/SWE/서울"
+      },
+      "click": [
+        "매주 목 20:00 · 8주 과정 참여 가능합니다",
+        "평일 오전",
+        "입문"
+      ],
+      "fill": {
+        "input[placeholder=\"내 답변\"]": "함께 읽고 싶어서 지원합니다"
+      },
+      "select": {
+        "select[required]": "예"
+      },
+      "clickAfter": [
+        "신청"
+      ],
+      "name": "complete-mobile",
+      "title": "신청 완료 창 (모바일)",
+      "viewport": "mobile"
+    },
+    {
+      "story": "crew-submit-application",
+      "path": "/proto/core/ko/studies/1?apply=1",
+      "storage": {
+        "sc_discord": "crew_example",
+        "sc_discord_nickname": "홍길동/SWE/서울"
+      },
+      "click": [
+        "매주 목 20:00 · 8주 과정 참여 가능합니다",
+        "평일 오전",
+        "입문"
+      ],
+      "fill": {
+        "input[placeholder=\"내 답변\"]": "함께 읽고 싶어서 지원합니다"
+      },
+      "select": {
+        "select[required]": "예"
+      },
+      "clickAfter": [
+        "신청"
+      ],
+      "name": "complete-notes",
+      "title": "신청 완료 창: 설명 패널",
+      "viewport": "desktop",
+      "annotate": true,
+      "clickPanel": "button:text-is(\"신청 완료\"):not([disabled])"
+    },
+    {
+      "story": "crew-submit-application",
+      "name": "complete-my-studies",
+      "title": "완료 창의 「내 스터디」가 여는 화면",
+      "path": "/proto/core/ko/my/joined?status=upcoming",
+      "viewport": "desktop",
+      "storage": {
+        "sc_applications": [
+          {
+            "studyId": "python-pandas-ml-coding",
+            "appliedAt": "2026-12-27",
+            "status": "accepted",
+            "region": "KR",
+            "cells": []
+          }
+        ]
+      }
+    }
   ]
 }

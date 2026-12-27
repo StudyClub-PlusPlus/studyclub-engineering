@@ -446,7 +446,7 @@ Location: /api/studies/{studyId}/applications/{applicationId}
 | 상태 | errorCode | 조건 |
 |------|-----------|------|
 | 400 | INVALID_INPUT | 유효값 표 위반. `errorMessage`에 필드명과 사유 코드. 답 원문 없음 |
-| 401 | UNAUTHORIZED | 미로그인 |
+| 401 | UNAUTHORIZED | 미로그인 · 로그인 만료. 저장하지 않는다. 화면은 아래 「제출 중 세션 끊김 후 신청 복귀」 |
 | 403 | FORBIDDEN | `DISCORD_ID` 없음. 화면은 연동 팝업을 연다 |
 | 404 | NOT_FOUND | studyId 없음 또는 공개 상태가 아님(`STATUS != OPEN` 또는 숨김) |
 | 409 | STUDY_WITHDRAWN | 이 기수 명부에서 참여 중단됨. 화면은 버튼을 `참여 중단됨` 으로 바꾼다 |
@@ -805,3 +805,10 @@ Playground는 OAuth 없이 연결 성공·실패·인증 취소를 시뮬레이�
 - Playground는 숫자 study_id 상세 URL의 `apply=1`을 소비하여 폼 열기. 새로고침 시 자동 반복 방지를 위해 소비 후 제거.
 - 연결 실패·인증 취소는 오류 안내 후 재시도 가능. 신청 폼은 연결 성공 후 열기.
 - 실제 OAuth에서는 검증된 state 및 내부 복귀 주소만 사용. 클라이언트의 연동 플래그와 무관하게 신청 API의 서버 연동 검증 유지.
+
+## 제출 중 세션 끊김 후 신청 복귀 (화면 계약)
+
+- 신청 제출이 로그인 갱신 뒤에도 `401` 이면 신청 창에 로그인 안내를 보인다. 서버 `errorMessage` 를 그대로 보이지 않는다.
+- `로그인` 은 답(별명 제외)을 그 탭에 보관하고 로그인 화면을 거쳐 해당 스터디 상세의 `?apply=1` 로 돌아온다.
+- 돌아오면 신청 창을 다시 열고 답을 복원한다. 회원이 `신청` 을 눌러야 제출한다. 문구와 분기는 [신청 PRD](../../01-planning/stories/crew-submit-application/PRD.md) §2 「제출 중 세션 끊김」.
+- API 변경 없음.

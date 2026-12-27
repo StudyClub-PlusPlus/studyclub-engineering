@@ -133,7 +133,7 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
         onSubmitted={handleSubmitted}
         onDeadline={(label) => setDeadlineLabel(label)}
       />
-      <ApplyCompleteDialog locale={locale} open={completeOpen} onClose={() => setCompleteOpen(false)} />
+      <ApplyCompleteDialog study={study} locale={locale} open={completeOpen} onClose={() => setCompleteOpen(false)} />
     </>
   );
 
