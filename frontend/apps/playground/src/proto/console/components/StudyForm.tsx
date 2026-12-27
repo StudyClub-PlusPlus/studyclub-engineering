@@ -509,11 +509,7 @@ export function StudyForm({
           <DatePicker
             label='진행 시작일'
             required={value.kind === 'club'}
-            help={
-              mode === 'create' && value.kind === 'club'
-                ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 클럽 날짜는 한국 시간입니다.'
-                : undefined
-            }
+            help={value.kind === 'club' ? '기본값은 다음 달 첫 월요일입니다. 클럽 날짜는 한국 시간입니다.' : undefined}
             min={value.kind === 'study' ? value.kickoffAt || undefined : undefined}
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
@@ -525,6 +521,7 @@ export function StudyForm({
           <DatePicker
             label='진행 종료일'
             required={value.kind === 'club'}
+            help={value.kind === 'club' ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.' : undefined}
             min={value.startAt || undefined}
             value={value.endAt}
             onChange={(v) => set('endAt', v)}
