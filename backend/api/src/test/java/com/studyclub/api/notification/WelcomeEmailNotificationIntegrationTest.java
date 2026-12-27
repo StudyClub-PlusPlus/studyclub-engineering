@@ -103,12 +103,26 @@ class WelcomeEmailNotificationIntegrationTest {
 
         Map<String, Object> request =
                 Map.of(
-                        "age14Confirmed", true,
-                        "termsOfServiceAgreed", true,
-                        "privacyPolicyAgreed", true,
-                        "marketingAgreed", false,
-                        "nickname", nickname,
-                        "timeZone", "Asia/Seoul");
+                        "age14Confirmed",
+                        true,
+                        "termsOfServiceAgreed",
+                        true,
+                        "privacyPolicyAgreed",
+                        true,
+                        "marketingAgreed",
+                        false,
+                        "realName",
+                        "홍길동",
+                        "nickname",
+                        nickname,
+                        "jobTitle",
+                        "BE",
+                        "countryCode",
+                        "KR",
+                        "city",
+                        "Seoul",
+                        "timeZone",
+                        "Asia/Seoul");
 
         ResponseEntity<Map> response =
                 testRestTemplate.exchange(
@@ -153,12 +167,26 @@ class WelcomeEmailNotificationIntegrationTest {
                             authenticatedBody(
                                     account,
                                     Map.of(
-                                            "age14Confirmed", true,
-                                            "termsOfServiceAgreed", true,
-                                            "privacyPolicyAgreed", true,
-                                            "marketingAgreed", false,
-                                            "nickname", nickname,
-                                            "timeZone", "Asia/Seoul")),
+                                            "age14Confirmed",
+                                            true,
+                                            "termsOfServiceAgreed",
+                                            true,
+                                            "privacyPolicyAgreed",
+                                            true,
+                                            "marketingAgreed",
+                                            false,
+                                            "realName",
+                                            "홍길동",
+                                            "nickname",
+                                            nickname,
+                                            "jobTitle",
+                                            "BE",
+                                            "countryCode",
+                                            "KR",
+                                            "city",
+                                            "Seoul",
+                                            "timeZone",
+                                            "Asia/Seoul")),
                             Map.class);
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
 

@@ -15,13 +15,22 @@ const account = {
   role: 'MEMBER',
   timeZone: 'Asia/Seoul',
   onboardingCompletedAt: null,
+  realName: null,
+  jobTitle: null,
+  countryCode: null,
+  city: null,
+  profileCompleted: false,
 };
 const payload = {
   age14Confirmed: true,
   termsOfServiceAgreed: true,
   privacyPolicyAgreed: true,
   marketingAgreed: false,
+  realName: '홍길동',
   nickname: 'tester',
+  jobTitle: 'BE',
+  countryCode: 'KR',
+  city: 'Seoul',
   timeZone: 'Asia/Seoul',
 };
 

@@ -69,7 +69,8 @@ class StudyThumbnailIntegrationTest {
                                 "account_" + suffix,
                                 null,
                                 SystemRole.ADMIN));
-        account.completeOnboarding("a" + suffix, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "a" + suffix, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         return accountRepository.save(account).getId();
     }
 

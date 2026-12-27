@@ -1,5 +1,6 @@
 package com.studyclub.api.meeting;
 
+import com.studyclub.api.auth.security.RequireOnboarding;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ public class StudyGroupRulesController {
 
     @Operation(summary = "스터디 규칙 저장", description = "그 분반 네비게이터 또는 만든 캡틴. 500자까지, null·공백이면 지운다.")
     @SecurityRequirement(name = "bearerAuth")
+    @RequireOnboarding
     @PutMapping
     public ResponseEntity<Void> save(
             @PathVariable Long studyId,

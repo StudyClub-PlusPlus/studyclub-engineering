@@ -9,6 +9,7 @@ import {
   setRetroLike,
 } from '@/features/meeting-retro/repository';
 import type { ApiRetroList, ApiRetroViewer, RetroAnswers, RetroSectionKey } from '@/features/meeting-retro/types';
+import { useProfileCompleted } from '@/features/profile-fields/use-profile-completed';
 
 export const retroKeys = {
   all: ['meeting-retros'] as const,
@@ -22,10 +23,12 @@ const valid = (a: number, b: number | undefined): b is number =>
   Number.isFinite(a) && a > 0 && b != null && Number.isFinite(b) && b > 0;
 
 export function useRetroStatus(studyId: number, groupId: number | undefined) {
+  // 프로필이 비어 있으면 회고 상태 API 가 403 PROFILE_REQUIRED 다 — 스터디룸 껍데기가 들어오자마자 부르지 않는다
+  const profileCompleted = useProfileCompleted();
   return useQuery({
     queryKey: retroKeys.status(studyId, groupId ?? 0),
     queryFn: () => getRetroStatus(studyId, groupId!),
-    enabled: valid(studyId, groupId),
+    enabled: profileCompleted && valid(studyId, groupId),
     retry: false,
   });
 }

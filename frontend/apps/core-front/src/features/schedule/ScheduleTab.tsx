@@ -26,6 +26,7 @@ import { useForm } from 'react-hook-form';
 
 import { type ApiAttendance } from '@/features/attendance/types';
 import { useDisplayTimeZone } from '@/features/profile/use-display-timezone';
+import { redirectIfProfileMissing, redirectIfProfileRequired } from '@/features/profile-fields/errors';
 import { meetingFormSchema, type MeetingFormValues } from '@/features/schedule/form-schema';
 import { googleCalendarUrl } from '@/features/schedule/google-calendar';
 import {
@@ -142,11 +143,7 @@ function PresenterCell({
     }
   }
 
-  return name ? (
-    <span>{name}</span>
-  ) : (
-    <span className='block text-center text-fg-muted'>-</span>
-  );
+  return name ? <span>{name}</span> : <span className='block text-center text-fg-muted'>-</span>;
 }
 
 type PendingMeeting = { id: string; date: string; time: string; title: string; scheduledAt: string };
@@ -641,14 +638,22 @@ export function ScheduleTab({
     body.addEventListener('scroll', sync);
     return () => body.removeEventListener('scroll', sync);
   }, []);
-  const update = (m: ProtoMeeting, patch: Partial<(typeof drafts)[string]>) =>
+  const update = (m: ProtoMeeting, patch: Partial<(typeof drafts)[string]>) => {
+    // 보충 전 회원은 고치기를 시작하는 순간 보충 입력으로 보낸다 — 다 고친 뒤 저장이 막히면 입력을 잃는다
+    if (redirectIfProfileMissing()) return;
     setDrafts((cur) => ({ ...cur, [m.id]: { ...value(m), ...patch } }));
+  };
+  const startAdding = () => {
+    if (redirectIfProfileMissing()) return;
+    setAdding(true);
+  };
 
   function shownWall(m: ProtoMeeting): { date: string; time: string } {
     return incompleteWalls[m.id] ?? wallParts(instantOf(m), zone);
   }
 
   function changeWall(m: ProtoMeeting, patch: { date?: string; time?: string }, selectedAt?: string) {
+    if (redirectIfProfileMissing()) return;
     setInputZone(zone);
     const nextShown = { ...shownWall(m), ...patch };
     const resolved = resolveWallInput(nextShown.date, nextShown.time, zone, [
@@ -675,6 +680,7 @@ export function ScheduleTab({
     const which = `발표자${slot}`;
     const key = `${m.id}:${slot}`;
     if (signing.has(key)) return;
+    if (redirectIfProfileMissing()) return;
     setSigning((cur) => new Set(cur).add(key));
     try {
       if (on) {
@@ -691,6 +697,7 @@ export function ScheduleTab({
         on ? `${meetingLabel(m)} ${which}로 신청했습니다.` : `${meetingLabel(m)} ${which} 신청을 취소했습니다.`,
       );
     } catch (e) {
+      if (redirectIfProfileRequired(e)) return;
       const code = errorCodeOf(e);
       setNotice(
         serverOnlyRejection(e) ??
@@ -701,9 +708,9 @@ export function ScheduleTab({
               : code === 'PRESENTER_ALREADY_ASSIGNED'
                 ? (e as ApiError).message
                 : on
-                ? '신청하지 못했습니다. 다시 시도해 주세요.'
-                : // 취소 실패는 남이 신청해서가 아니다 — 네비게이터가 그사이 칸을 바꿨을 수 있다
-                  `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
+                  ? '신청하지 못했습니다. 다시 시도해 주세요.'
+                  : // 취소 실패는 남이 신청해서가 아니다 — 네비게이터가 그사이 칸을 바꿨을 수 있다
+                    `${meetingLabel(m)} ${which} 신청을 취소하지 못했습니다. 일정을 다시 불러왔으니 확인해 주세요.`),
       );
     }
     // 목록을 다시 받을 때까지 잠가 둔다 — 요청이 끝나자마자 풀면 다시 받는 동안 옛 칩이 눌린다
@@ -735,6 +742,7 @@ export function ScheduleTab({
 
   async function remove() {
     if (saving) return;
+    if (redirectIfProfileMissing()) return;
     setBulkConfirm(false);
     const ids = picked.map((m) => m.id);
     setIncompleteWalls((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !ids.includes(id))));
@@ -756,11 +764,10 @@ export function ScheduleTab({
       try {
         await deleteStudyMeetings(Number(study.id), groupId, apiIds.map(Number));
       } catch (e) {
+        if (redirectIfProfileRequired(e)) return;
         // 409 는 막힌 회차 번호를 적어 준다 — 아무것도 지워지지 않았으니 목록을 다시 받아 시작한 줄을 잠근다
         setNotice(
-          e instanceof ApiError && e.status === 409
-            ? e.message
-            : '회차를 지우지 못했습니다. 다시 시도해 주세요.',
+          e instanceof ApiError && e.status === 409 ? e.message : '회차를 지우지 못했습니다. 다시 시도해 주세요.',
         );
         await refetchMeetings();
         setSaving(false);
@@ -778,6 +785,7 @@ export function ScheduleTab({
 
   const save = async () => {
     if (saving || errorCount > 0) return;
+    if (redirectIfProfileMissing()) return;
     setSaving(true);
     setNotice(null);
     const pendingByTitle = new Map<string, PendingMeeting[]>();
@@ -826,6 +834,7 @@ export function ScheduleTab({
           ),
       );
     } catch (e) {
+      if (redirectIfProfileRequired(e)) return;
       // 고친 값은 그대로 두어 다시 저장할 수 있게 한다. 이미 반영된 것이 있을 수 있어 목록은 다시 읽는다
       setNotice(serverOnlyRejection(e) ?? '일정을 저장하지 못했습니다. 다시 저장해 주세요.');
       await refetchMeetings();
@@ -889,7 +898,7 @@ export function ScheduleTab({
           {canEdit && meetings.length > 0 && (
             // 시간대를 고른 뒤 그 시간대로 회차를 더한다 — 셀렉트 오른쪽 (playground ScheduleManager 와 같은 순서).
             // 회차가 없으면 빈 카드 안의 「회차 추가」 하나만 둔다
-            <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+            <Button variant='secondary' size='sm' leadingIcon={<Plus size={15} />} onClick={startAdding}>
               회차 추가
             </Button>
           )}
@@ -940,7 +949,7 @@ export function ScheduleTab({
         <div className='card px-6 py-10 text-center type-body-sm text-fg-muted'>
           <p>아직 회차가 없습니다.</p>
           {canEdit && (
-            <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={() => setAdding(true)}>
+            <Button size='sm' className='mt-3' leadingIcon={<Plus size={15} />} onClick={startAdding}>
               회차 추가
             </Button>
           )}

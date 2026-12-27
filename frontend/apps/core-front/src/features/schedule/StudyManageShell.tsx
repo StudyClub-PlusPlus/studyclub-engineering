@@ -15,10 +15,14 @@ import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { pendingRetroCount } from '@/features/meeting-retro/model';
 import { useRetroStatus } from '@/features/meeting-retro/queries';
 import { useJoinedStudyMemberships } from '@/features/my-studies/queries';
+import { currentPath, memberEntryPath, profileCompletionPath } from '@/features/profile-fields/access';
+import { ProfileBackfillBanner } from '@/features/profile-fields/ProfileConsent';
+import { useProfileCompleted } from '@/features/profile-fields/use-profile-completed';
 import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meetings';
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
 import { useStudyDetail } from '@/features/studies/queries';
+import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 import { t } from '@/lib/i18n';
 
@@ -66,8 +70,16 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getUser()) {
+    const user = getUser();
+    if (!user) {
       router.replace(`/${locale}/login?next=${encodeURIComponent(pathname)}`);
+      return;
+    }
+    // 프로필이 비어 있으면 기존 일정 읽기만 열려 있다. 출석 · 회고 · 공지 탭은 막힌 화면이다
+    const entry = memberEntryPath(user, locale, currentPath());
+    if (entry) {
+      track({ name: 'Profile Backfill Redirected', props: { source: 'gate' } });
+      router.replace(entry);
       return;
     }
     setReady(true);
@@ -98,10 +110,19 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('click', onClick, true);
   }, [anyDirty]);
 
+  const profileCompleted = useProfileCompleted();
   const studyQuery = useStudyDetail(Number(id));
   const groupQuery = useStudyGroupInfo(Number(id));
   const { data: study, isPending } = studyQuery;
   const { data: groupInfo, isPending: groupPending } = groupQuery;
+  const club = study?.kind === 'club';
+  // 클럽 기수의 첫 탭은 출석 판이다 — 보충 전에 열린 일정 읽기에 들지 않는다
+  useEffect(() => {
+    if (!profileCompleted && club) {
+      track({ name: 'Profile Backfill Redirected', props: { source: 'gate' } });
+      router.replace(profileCompletionPath(locale, currentPath()));
+    }
+  }, [profileCompleted, club, locale, router]);
   // 캡틴 여부는 내 스터디 명부(GET /api/me/studies 의 `captain`)가 정한다 — 회차 응답의 me 에는 캡틴 표시가 없다
   const { data: myStudies } = useJoinedStudyMemberships();
   const { data: retroStatus } = useRetroStatus(Number(id), groupInfo?.studyGroup.id);
@@ -120,7 +141,6 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
   // 명부에 없는 캡틴(신청하지 않음)은 participantId 가 null 이다. 신청한 캡틴은 명부의 captain 표시로 안다
   const captainInRoster = Boolean(myStudies?.items.find((item) => item.studyId === Number(id))?.captain);
   const captain = groupInfo?.me.participantId === null || captainInRoster;
-  const club = study?.kind === 'club';
   // 클럽은 네비게이터가 없어 정보 카드에 캡틴 이름을 보인다 — 출석 판과 같은 명부의 담당 캡틴 줄에서 읽는다
   const clubRoster = useClubRoster(Number(id), club ? groupInfo?.studyGroup.id : undefined, captain);
 
@@ -214,6 +234,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
           <h1 className='min-w-0 break-words type-headline-lg'>{t(study.title, locale)}</h1>
           <StudyFeedbackButton key={pathname} locale={locale} />
         </header>
+        {!profileCompleted && <ProfileBackfillBanner locale={locale} next={`${pathname}${groupQs}`} />}
         {groupScoped && !club && groupInfo.groups.length > 1 && (
           // 백오피스 반 칩(GroupPicker)과 같은 모양 — 내 반이 기본값
           <nav aria-label='반' className='mt-5 flex flex-wrap justify-end gap-1.5 sm:justify-start'>

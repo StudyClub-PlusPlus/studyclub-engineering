@@ -1,6 +1,7 @@
 package com.studyclub.api.auth;
 
 import com.studyclub.api.auth.dto.AccountDtos.DiscordLinkRequest;
+import com.studyclub.api.auth.security.RequireOnboarding;
 import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 디스코드 계정 연동. specs/study-application/spec.md 「디스코드 계정 연동」.
  *
- * <p>일부러 {@code @RequireOnboarding} 을 걸지 않는다 — 온보딩에 연동 단계를 넣을지(DSC-03)가 정해지지 않았고, 넣으면 미완료 계정이 부른다.
+ * <p>연결({@code POST})은 프로필 완성 뒤에만 한다 (specs/profile-fields). 해제({@code DELETE})는 가드를 걸지 않는다 — 보충 입력
+ * 전에도 참여 중 스터디가 없으면 해제할 수 있다.
  */
 @Tag(name = "디스코드 계정 연동", description = "디스코드 OAuth 인가 코드로 내 계정에 디스코드를 연결")
 @SecurityRequirement(name = "bearerAuth")
@@ -31,6 +33,7 @@ public class AccountDiscordLinkController {
     private final AccountDiscordLinkService accountDiscordLinkService;
 
     @Operation(summary = "디스코드 계정 연동 — 길드 멤버만, 같은 계정·같은 ID 재연동은 성공")
+    @RequireOnboarding
     @PostMapping("/link")
     public ResponseEntity<DiscordLinkResponse> link(
             Authentication authentication, @Valid @RequestBody DiscordLinkRequest request) {

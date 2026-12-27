@@ -208,7 +208,8 @@ class AccountDeletionEventRegistrationIntegrationTest {
         String nickname = "e" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         Account account =
                 accountRepository.save(new Account(email, nickname, null, SystemRole.MEMBER));
-        account.completeOnboarding(nickname, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         return accountRepository.save(account);
     }
 

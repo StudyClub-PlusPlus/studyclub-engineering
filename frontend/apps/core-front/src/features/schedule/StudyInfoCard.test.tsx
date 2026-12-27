@@ -1,8 +1,9 @@
 import { studies } from '@studyclub/mock';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StudyInfoCard } from './StudyInfoCard';
+import { setUser } from '@/features/auth/auth';
 
 vi.mock('@/features/schedule/queries', () => ({ useStudyMeetings: () => ({ data: undefined }) }));
 
@@ -84,5 +85,35 @@ describe('StudyInfoCard 휴대폰', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
     setup('', '');
     expect(screen.getByRole('button', { name: '스터디 규칙' })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('StudyInfoCard 규칙 — 보충 전 회원 (리뷰 10)', () => {
+  const assign = vi.fn();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+  function open(profileCompleted: boolean) {
+    assign.mockClear();
+    vi.stubGlobal('location', { ...window.location, pathname: '/ko/my/joined/20/schedule', search: '', hash: '', assign });
+    setUser({ id: 1, nickname: '테스트', email: 'a@b.c', picture: null, role: 'MEMBER', onboardingCompletedAt: '2026-01-01T00:00:00Z', profileCompleted });
+    render(
+      <StudyInfoCard study={{ ...studies[0], id: '20' }} group={group} groupId={10} canEdit onDirty={vi.fn()} initialRules='' />,
+    );
+  }
+
+  it('규칙 칸에 쓰기 시작하면 보충 입력으로 안내한다', () => {
+    open(false);
+    fireEvent.focus(screen.getByLabelText('스터디 규칙', { selector: 'textarea' }));
+
+    expect(assign).toHaveBeenCalledWith(`/ko/onboarding?step=profile&next=${encodeURIComponent('/ko/my/joined/20/schedule')}`);
+  });
+
+  it('프로필이 완성된 회원에게는 안내하지 않는다', () => {
+    open(true);
+    fireEvent.focus(screen.getByLabelText('스터디 규칙', { selector: 'textarea' }));
+
+    expect(assign).not.toHaveBeenCalled();
   });
 });

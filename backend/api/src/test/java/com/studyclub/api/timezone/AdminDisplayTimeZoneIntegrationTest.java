@@ -183,7 +183,8 @@ class AdminDisplayTimeZoneIntegrationTest {
                         "dz" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
                         null,
                         role);
-        account.completeOnboarding(account.getNickname(), timeZone, Instant.now());
+        account.completeOnboarding(
+                "홍길동", account.getNickname(), "BE", "KR", "Seoul", timeZone, Instant.now());
         return accountRepository.save(account);
     }
 }

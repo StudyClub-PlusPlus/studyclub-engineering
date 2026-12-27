@@ -16,7 +16,9 @@ public enum ApplyBlockedReason {
     ALREADY_REGISTERED(ErrorCode.EVENT_ALREADY_REGISTERED),
     DECLINED_BEFORE(ErrorCode.EVENT_REGISTRATION_DECLINED),
     /** 모든 참여 방식이 찼다. 신청 제출은 고른 방식만 보고 {@code EVENT_CHANNEL_FULL} 로 거절한다. */
-    FULL(ErrorCode.EVENT_CHANNEL_FULL);
+    FULL(ErrorCode.EVENT_CHANNEL_FULL),
+    /** 맨 뒤 — 프로필만 채우면 지금 신청할 수 있는 행사에서만 보충 입력을 요구한다. */
+    PROFILE_REQUIRED(ErrorCode.PROFILE_REQUIRED);
 
     private final ErrorCode errorCode;
 

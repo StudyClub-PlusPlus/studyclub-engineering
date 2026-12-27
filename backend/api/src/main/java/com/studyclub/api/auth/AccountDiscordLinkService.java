@@ -5,8 +5,10 @@ import com.studyclub.common.error.BusinessException;
 import com.studyclub.common.error.ErrorCode;
 import com.studyclub.domain.account.Account;
 import com.studyclub.domain.account.AccountRepository;
+import com.studyclub.domain.account.ConsentType;
 import com.studyclub.domain.participant.ParticipantStatus;
 import com.studyclub.domain.participant.StudyParticipantRepository;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,6 +33,7 @@ public class AccountDiscordLinkService {
     private final AccountRepository accountRepository;
     private final StudyParticipantRepository studyParticipantRepository;
     private final TransactionTemplate transactionTemplate;
+    private final ConsentRecorder consentRecorder;
 
     /**
      * @return 이번 연동에서 봇이 스터디클럽 서버에 새로 넣었는가
@@ -99,8 +102,7 @@ public class AccountDiscordLinkService {
                             throw new BusinessException(ErrorCode.CONFLICT, CONFLICT_MESSAGE);
                         });
         account.linkDiscord(user.id(), user.handle());
-        // 신청 폼 별명 칸은 이 값을 읽기만 한다 — 연동(새로고침 포함)할 때마다 서버에서 보이는 이름으로 덮어쓴다
-        account.changeDiscordNickname(user.nickname());
+        consentRecorder.recordAgreed(accountId, ConsentType.THIRD_PARTY_TRANSFER, Instant.now());
         accountRepository.saveAndFlush(account);
     }
 }

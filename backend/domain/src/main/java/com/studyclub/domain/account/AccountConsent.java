@@ -72,6 +72,12 @@ public class AccountConsent extends BaseEntity {
         this.agreedAt = now;
     }
 
+    /** 새로 받은 동의로 같은 버전 행을 다시 쓴다. 값이 같아도 시각을 갱신한다 — 마케팅 동의({@link #changeAgreement})와 다르다. */
+    public void reaffirm(Instant now) {
+        this.agreed = true;
+        this.agreedAt = now;
+    }
+
     public Long getId() {
         return id;
     }

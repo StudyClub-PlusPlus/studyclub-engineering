@@ -64,6 +64,7 @@ export const applyBlockedReasonSchema = z.enum([
   'ALREADY_REGISTERED',
   'DECLINED_BEFORE',
   'FULL',
+  'PROFILE_REQUIRED',
 ]);
 
 export const myRegistrationDetailSchema = z.object({

@@ -24,7 +24,7 @@ public class MyClubEventController {
     }
 
     @Operation(summary = "내 행사", description = "온보딩을 마친 회원만. 행사별 내 최신 신청 한 건, 최근 신청 순, 페이지 없음.")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfile = true)
     @GetMapping
     public List<MyClubEventResponse> myEvents(Authentication authentication) {
         return siteService.myEvents((Long) authentication.getPrincipal());

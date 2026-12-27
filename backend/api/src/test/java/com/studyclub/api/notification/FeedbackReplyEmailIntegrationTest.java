@@ -91,7 +91,8 @@ class FeedbackReplyEmailIntegrationTest {
     private Account account(SystemRole role) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         Account account = new Account(suffix + "@example.com", "n" + suffix, null, role);
-        account.completeOnboarding("n" + suffix, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "n" + suffix, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         return accounts.save(account);
     }
 

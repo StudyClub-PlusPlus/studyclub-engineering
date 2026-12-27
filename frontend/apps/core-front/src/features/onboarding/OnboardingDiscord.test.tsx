@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 const replace = vi.fn();
 const invalidateQueries = vi.fn(async () => undefined);
-const linkDiscordMock: Mock<(accountId: number, code: string, source: string) => Promise<undefined>> = vi.fn(
+const linkDiscordMock: Mock<(accountId: number, code: string, source: string, agreed: true) => Promise<undefined>> = vi.fn(
   async () => undefined,
 );
 const requestDiscordCodeMock = vi.fn(async () => 'oauth-code');
@@ -37,8 +37,8 @@ vi.mock('@/features/profile/discord', () => ({
     }
   },
   fetchDiscordLinkState: (accountId: number) => fetchDiscordLinkStateMock(accountId),
-  linkDiscord: async (accountId: number, code: string | Promise<string>, source: string) =>
-    linkDiscordMock(accountId, await code, source),
+  linkDiscord: async (accountId: number, code: string | Promise<string>, source: string, agreed: true) =>
+    linkDiscordMock(accountId, await code, source, agreed),
   requestDiscordCode: () => requestDiscordCodeMock(),
 }));
 
@@ -74,10 +74,11 @@ describe('OnboardingDiscord', () => {
     render(<OnboardingDiscord locale='ko' next='/ko/my' />);
 
     await screen.findByRole('button', { name: '지금 연결' });
+    await user.click(screen.getByRole('checkbox', { name: /제3자 제공/ }));
     await user.click(screen.getByRole('button', { name: '지금 연결' }));
 
     await waitFor(() => {
-      expect(linkDiscordMock).toHaveBeenCalledWith(7, 'oauth-code', 'onboarding');
+      expect(linkDiscordMock).toHaveBeenCalledWith(7, 'oauth-code', 'onboarding', true);
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['profile', 'account', 7] });
       expect(replace).toHaveBeenCalledWith('/ko/my');
     });
@@ -97,6 +98,7 @@ describe('OnboardingDiscord', () => {
     const { unmount } = render(<OnboardingDiscord locale='ko' next='/ko/my' />);
 
     await screen.findByRole('button', { name: '지금 연결' });
+    await user.click(screen.getByRole('checkbox', { name: /제3자 제공/ }));
     await user.click(screen.getByRole('button', { name: '지금 연결' }));
     await waitFor(() => expect(linkDiscordMock).toHaveBeenCalled());
 
@@ -105,5 +107,14 @@ describe('OnboardingDiscord', () => {
 
     await waitFor(() => expect(invalidateQueries).toHaveBeenCalled());
     expect(replace).not.toHaveBeenCalledWith('/ko/my');
+  });
+
+  it('제3자 제공 · 국외 이전에 동의하기 전에는 연결할 수 없다', async () => {
+    const { OnboardingDiscord } = await import('./OnboardingDiscord');
+    render(<OnboardingDiscord locale='ko' next='/ko/my' />);
+
+    const connect = await screen.findByRole('button', { name: '지금 연결' });
+    expect(connect).toBeDisabled();
+    expect(linkDiscordMock).not.toHaveBeenCalled();
   });
 });

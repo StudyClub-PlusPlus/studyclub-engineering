@@ -61,6 +61,8 @@ export function useMyEvents(enabled: boolean) {
 export function useSubmitEventRegistration(eventId: number) {
   const qc = useQueryClient();
   return useMutation({
+    // 403 PROFILE_REQUIRED 는 행사 화면이 `?apply=1` 을 달아 직접 보충 입력으로 보낸다 — 전역 이동과 겹치지 않게 한다
+    meta: { handlesProfileRequired: true },
     mutationFn: ({ payload, idempotencyKey }: { payload: SubmitEventRegistrationPayload; idempotencyKey: string }) =>
       submitEventRegistration(eventId, payload, idempotencyKey),
     onSuccess: () => {
