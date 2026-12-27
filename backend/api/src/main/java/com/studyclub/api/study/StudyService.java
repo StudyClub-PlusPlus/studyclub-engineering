@@ -801,6 +801,7 @@ public class StudyService {
         return StudyDetailResponse.from(
                 study,
                 program,
+                capacityHolderCount(study),
                 crewCount(study),
                 recruitDeadlineAt,
                 recruitmentCapacity,
@@ -909,14 +910,19 @@ public class StudyService {
         return value == null || value.isBlank() || HTTP_URL.matcher(value.trim()).matches();
     }
 
-    /** 명부 ACTIVE 중 정원 역할 인원 — 목록과 동일한 기준 (결정 D4-A, study-recruit-status/spec.md). */
+    private long capacityHolderCount(Study study) {
+        return countOf(
+                studyParticipantRepository.countCapacityHoldersByStudyIds(
+                        List.of(study.getId()), ParticipantRole.CAPACITY_ROLES));
+    }
+
     private long crewCount(Study study) {
-        return studyParticipantRepository
-                .countCapacityHoldersByStudyIds(
-                        List.of(study.getId()), ParticipantRole.CAPACITY_ROLES)
-                .stream()
-                .findFirst()
-                .map(row -> (Long) row[1])
-                .orElse(0L);
+        return countOf(
+                studyParticipantRepository.countCrewByStudyIds(
+                        List.of(study.getId()), ParticipantRole.CAPACITY_ROLES));
+    }
+
+    private static long countOf(List<Object[]> rows) {
+        return rows.stream().findFirst().map(row -> (Long) row[1]).orElse(0L);
     }
 }

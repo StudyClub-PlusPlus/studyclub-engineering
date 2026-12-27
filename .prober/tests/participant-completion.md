@@ -20,6 +20,7 @@
 | CP-MY-01 | 크루로 사용자 사이트 › 내 스터디 | 그 스터디 카드가 「참여 종료」 탭에 있고 「완주」 배지와 `완주를 축하합니다!` 출석 점수판이 보인다. 결석으로 남긴 회차가 있어 점수판이 n/m(n < m)이어도 완주다(완료가 곧 완주) |
 | CP-DENY-01 | 참여를 중단한 크루로 그 스터디의 일정 탭 | 지금처럼 볼 수 없다(403) |
 | CP-LIST-01 | `GET /api/studies?keyword={스터디 제목}` | 그 스터디의 `currentApplicants` 가 0 이 아니라 완료한 사람 수다. `canApply` 는 `false`, `recruitStatus` 는 `null`(`ENDED` 로 저장된 뒤다. `CP-BEFORE-02` 에서는 `true` · `RECRUITING`) |
+| CP-DETAIL-01 | `GET /api/studies/{id}` 와 백오피스 상세 `GET /api/admin/studies/{id}` | `currentApplicants` 가 `CP-LIST-01` 의 목록 값과 같다(완료한 사람 수, 0 아님). `canApply` 는 `false`, `recruitStatus` 는 `null` |
 | CP-LIST-02 | 백오피스 스터디 목록을 `지원 현황` 열로 내림차순 정렬 | 그 스터디의 지원 현황이 완료한 사람 수로 보이고, 그 수로 정렬된다(0명으로 맨 뒤에 가지 않는다) |
 | CP-APPLY-01 | 디스코드를 연동한 새 크루 계정으로 그 스터디에 `POST /api/studies/{id}/applications` | 404. 신청 행이 생기지 않는다(`ENDED` 로 저장된 뒤라 `STATUS = OPEN` 검사에서 막힌다) |
 | CP-API-01 | 크루로 `GET /api/me/studies/{id}/attendances?studyGroupId={반}` | 200. 네비게이터 · 크루 줄의 `participantStatus` 가 `COMPLETED` |

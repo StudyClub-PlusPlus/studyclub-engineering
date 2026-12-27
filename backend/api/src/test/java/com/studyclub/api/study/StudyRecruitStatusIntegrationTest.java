@@ -139,6 +139,21 @@ class StudyRecruitStatusIntegrationTest {
         assertThat(detailBody(study.getId())).containsEntry("recruitStatus", null);
     }
 
+    @Test
+    @DisplayName("성공 — 상세 currentApplicants 는 목록처럼 완료자도 세고, 모집 판정에는 완료자를 넣지 않는다")
+    void detailCountsCompletedLikeList() {
+        var study = openStudy(1, Instant.now().plus(7, ChronoUnit.DAYS));
+        enroll(study, ParticipantStatus.COMPLETED);
+
+        var list = firstListItem();
+        var detail = detailBody(study.getId());
+
+        assertThat(list).containsEntry("currentApplicants", 1);
+        assertThat(detail).containsEntry("currentApplicants", 1);
+        assertThat(detail).containsEntry("recruitStatus", "RECRUITING");
+        assertThat(detail).containsEntry("canApply", true);
+    }
+
     // ── fixtures ──────────────────────────────────────────────────────────
 
     private Study openStudy(Integer capacity, Instant recruitDeadline) {
@@ -176,15 +191,19 @@ class StudyRecruitStatusIntegrationTest {
         return study;
     }
 
-    /** 명부에 ACTIVE MEMBER 참여자를 추가한다 — 정원 판정은 명부 기준 (결정 D4-A). */
+    /** 명부에 MEMBER 참여자를 추가한다 — 정원 판정은 명부 기준 (결정 D4-A). */
     private void enroll(Study study) {
+        enroll(study, ParticipantStatus.ACTIVE);
+    }
+
+    private void enroll(Study study, ParticipantStatus status) {
         var group = studyGroupRepo.findByStudyId(study.getId()).get(0);
         participantRepo.save(
                 StudyParticipant.builder()
                         .accountId(accountIdSeq.getAndIncrement())
                         .studyId(study.getId())
                         .studyGroupId(group.getId())
-                        .status(ParticipantStatus.ACTIVE)
+                        .status(status)
                         .participantRole(ParticipantRole.MEMBER)
                         .joinedAt(Instant.now())
                         .build());
