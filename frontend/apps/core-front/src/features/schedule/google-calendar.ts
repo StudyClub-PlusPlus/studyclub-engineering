@@ -11,16 +11,22 @@ const utcStamp = (d: Date) =>
 export function googleCalendarUrl({
   title,
   start,
+  end,
   minutes = DEFAULT_MINUTES,
+  location,
   details,
 }: {
   title: string;
   start: Date;
+  /** 주면 minutes 대신 이 시각으로 끝낸다 */
+  end?: Date;
   minutes?: number;
+  location?: string | null;
   details?: string | null;
 }): string {
-  const end = new Date(start.getTime() + minutes * 60_000);
-  const params = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${utcStamp(start)}/${utcStamp(end)}` });
+  const until = end ?? new Date(start.getTime() + minutes * 60_000);
+  const params = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${utcStamp(start)}/${utcStamp(until)}` });
+  if (location) params.set('location', location);
   if (details) params.set('details', details);
   return `https://calendar.google.com/calendar/render?${params}`;
 }

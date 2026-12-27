@@ -158,11 +158,44 @@ function findEventDetail(eventId: number): Detail | null {
   return null;
 }
 
+/** 서버의 `ClubEventRegistration.canAddToCalendar` 와 같은 판정. 목은 종료를 표시 상태로 본다 */
+function canAddToCalendar(event: Detail) {
+  const reg = event.myRegistration;
+  return reg?.status === 'CONFIRMED' && event.displayStatus !== 'CANCELLED' && event.displayStatus !== 'ENDED';
+}
+
+function present(event: Detail, zone: string) {
+  return {
+    ...event,
+    myRegistration: event.myRegistration && { ...event.myRegistration, canAddToCalendar: canAddToCalendar(event) },
+    viewerSchedule: mockSchedule(event, zone),
+    eventSchedule: mockSchedule(event, event.timeZone),
+  };
+}
+
 export function mockEventDetail(eventId: number, zone = 'Asia/Seoul') {
   const event = findEventDetail(eventId);
-  return event && {
-    ...event, viewerSchedule: mockSchedule(event, zone), eventSchedule: mockSchedule(event, event.timeZone),
-  };
+  return event && present(event, zone);
+}
+
+/** 데브툴 프리셋용: 내 신청이 참가 확정인 상세. 신청 흐름은 검토 후 확정이라 목만으로는 확정 상태에 닿지 않는다 */
+export function mockConfirmedEventDetail(eventId: number, channel: Channel, zone = 'Asia/Seoul') {
+  const event = findEventDetail(eventId);
+  return event && present({
+    ...event,
+    canApply: false,
+    applyBlockedReason: 'ALREADY_REGISTERED',
+    myRegistration: {
+      registrationId: 9001,
+      status: 'CONFIRMED',
+      channel,
+      createdAt: '2026-11-28T12:00:00Z',
+      canCancel: true,
+      cancelBlockedReason: null,
+      onlineLinkVisible: channel === 'ONLINE',
+      onlineUrl: channel === 'ONLINE' ? 'https://meet.example.com/mock' : null,
+    },
+  }, zone);
 }
 
 export function mockSubmitRegistration(eventId: number, channel: Channel, answers: Record<string, string[]>) {

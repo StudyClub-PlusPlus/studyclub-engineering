@@ -5,6 +5,7 @@ import { accountsHandlers } from './accounts';
 import { adminEventsHandlers } from './admin-events';
 import { adminStatsHandlers } from './admin-stats';
 import { attendanceHandlers, adminAttendanceSummaryHandlers } from './attendance';
+import { calendarHandlers } from './calendar';
 import { meDiscordHandlers, discordLinkHandlers } from './discord';
 import { meStudiesHandlers } from './me';
 import { studyMeetingsHandlers } from './meetings';
@@ -27,6 +28,7 @@ export { rolePermissionsHandlers, mockRolePermissions } from './role-permissions
 export { meStudiesHandlers } from './me';
 export { studyMeetingsHandlers } from './meetings';
 export { attendanceHandlers, adminAttendanceSummaryHandlers } from './attendance';
+export { calendarHandlers } from './calendar';
 export { adminParticipantsHandlers } from './participants';
 export { notificationTemplatesHandlers, mockNotificationTemplates } from './notification-templates';
 export { notificationsHandlers, resetMockNotifications } from './notifications';
@@ -46,6 +48,7 @@ export const mockHandlerGroups: MockHandlerGroup[] = [
   discordLinkHandlers,
   rolePermissionsHandlers,
   meStudiesHandlers,
+  calendarHandlers,
   studyMeetingsHandlers,
   studyNoticesHandlers,
   meetingRetroMeHandlers,

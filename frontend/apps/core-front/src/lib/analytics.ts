@@ -151,6 +151,15 @@ export type AnalyticsEvent =
       props: { study_id: string; meeting_id: string; section: 'good' | 'improve' | 'feeling' };
     }
 
+  // ── Calendar ─────────────────────────────────────────────────────────────────
+  // 이메일 · Google 계정 · 캘린더 ID 는 싣지 않는다. 연동 완료 · 해제는 서버가 보낸다
+  | { name: 'Calendar Connect Clicked'; props: { surface: 'my_joined' } }
+  | { name: 'Calendar Connect Failed'; props: { reason: 'cancelled' | 'denied' | 'error'; http_status?: number } }
+  | {
+      name: 'Calendar Event Add Clicked';
+      props: { surface: 'event'; event_id: string } | { surface: 'study_next_meeting'; study_id: string };
+    }
+
   // ── My page ──────────────────────────────────────────────────────────────────
   | { name: 'My Discord Connected'; props: { source: DiscordLinkSource } }
   | {

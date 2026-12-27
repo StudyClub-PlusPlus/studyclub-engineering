@@ -35,7 +35,7 @@ describe('행사 첫 진입의 로그인 정보', () => {
     const authenticated: ApiEventDetail = {
       ...anonymous, applyBlockedReason: 'ALREADY_REGISTERED',
       myRegistration: { registrationId: 3, status: 'CONFIRMED', channel: 'ONLINE', createdAt: '2026-11-28T12:00:00Z',
-        canCancel: true, cancelBlockedReason: null, onlineLinkVisible: true, onlineUrl: 'https://example.com/event' },
+        canCancel: true, cancelBlockedReason: null, canAddToCalendar: false, onlineLinkVisible: true, onlineUrl: 'https://example.com/event' },
     };
     vi.mocked(fetchEventDetail).mockResolvedValue(authenticated);
     const { result } = renderHook(() => useEventDetail(1, anonymous), { wrapper: queryWrapper() });
