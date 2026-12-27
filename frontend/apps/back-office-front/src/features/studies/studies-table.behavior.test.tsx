@@ -453,3 +453,16 @@ describe('공개 설정 (captain-publish-study 1 · 1-1 · 4)', () => {
     expect(routerRefresh).not.toHaveBeenCalled();
   });
 });
+
+describe('지원 현황', () => {
+  it('정원 제한 없음은 배지로, 숫자 정원은 「현재/정원」 글자로 보인다', () => {
+    render(
+      <StudiesTable
+        list={page([study(1, '제한 없음 스터디'), study(2, '정원 스터디', { seats: { total: 20, taken: 0 } })])}
+      />,
+    );
+
+    expect(screen.getByText('제한 없음')).toHaveClass('rounded-pill');
+    expect(screen.getByText('/20')).not.toHaveClass('rounded-pill');
+  });
+});

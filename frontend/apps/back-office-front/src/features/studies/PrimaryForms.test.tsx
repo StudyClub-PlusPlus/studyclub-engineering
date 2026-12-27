@@ -15,7 +15,7 @@ describe('스터디 RHF 상태', () => {
       await result.current.handleSubmit(submit)();
     });
     expect(submit).not.toHaveBeenCalled();
-    expect(result.current.errors.title).toBe('제목을 입력하세요.');
+    expect(result.current.errors.title).toBe('스터디 제목을 입력하세요.');
     const uploaded = { ...valid, thumbnailFileId: 17, thumbnailUrl: 'https://cdn.test/image.jpg' };
     act(() => result.current.change(uploaded));
     expect(result.current.formState.isDirty).toBe(true);

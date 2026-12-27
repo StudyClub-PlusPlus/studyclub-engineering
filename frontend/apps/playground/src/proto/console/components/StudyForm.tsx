@@ -6,6 +6,7 @@ import { tx } from '@console/lib/l10n';
 import { MARKDOWN_HINT, MarkdownLite } from '@core/components/ApplicationFormUi';
 import { recruitmentTimeZones } from '@core/lib/recruitment-timezones';
 import { isValidZone } from '@core/lib/schedule-timezone';
+import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { programs, studies } from '@studyclub/mock';
 import { type Study, type StudyKind, type RecruitmentTimeZones } from '@studyclub/types';
 import {
@@ -24,7 +25,7 @@ import {
   categoryArtUrl,
   imageFileProblem,
 } from '@studyclub/ui';
-import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
+import { STUDY_CATEGORIES, categoriesOf, toISODate, zoneLabel } from '@studyclub/utils';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { firstCohortPeriod } from '../lib/club-period';
@@ -198,21 +199,24 @@ export function copyStudyForm(source: Study): StudyFormValues {
 
 export type StudyFormErrors = Partial<Record<keyof StudyFormValues, string>>;
 
-export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
+export function validateStudyForm(f: StudyFormValues, initial: StudyFormValues = EMPTY_FORM): StudyFormErrors {
   const e: StudyFormErrors = {};
   if (f.kind === 'club' && f.programMode === 'new') {
     if (!f.programTitle.trim()) e.programTitle = '프로그램 제목을 입력하세요.';
     else if (f.programTitle.trim().length > TITLE_MAX_LENGTH) e.programTitle = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
   }
-  if (!f.title.trim()) e.title = '제목을 입력하세요.';
+  if (!f.title.trim()) e.title = '스터디 제목을 입력하세요.';
   else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
   if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
   if (!f.category) e.category = '카테고리를 선택하세요.';
   // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
   if (!f.kickoffAt && f.kickoffTime) e.kickoffAt = '킥오프 일자를 입력하세요.';
   else if (!f.kickoffTime && f.kickoffAt) e.kickoffTime = '킥오프 시각을 입력하세요.';
-  else if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt)
-    e.kickoffAt = '킥오프는 진행 시작일보다 늦을 수 없어요.';
+  // 서버(Study.kickoffViolations)처럼 바꾼 칸이 있을 때만 막는다
+  if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt) {
+    if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
+    else if (f.kickoffAt !== initial.kickoffAt) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';
+  }
   if (f.startAt && f.endAt && f.endAt < f.startAt) e.endAt = '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
   else if (f.deadline && f.endAt && f.endAt <= f.deadline)
     e.endAt = '진행 종료일은 모집 마감일 다음 날부터 고를 수 있어요.';
@@ -299,7 +303,7 @@ function CopyableStudySearch({ sourceId, onSelect }: { sourceId?: string; onSele
           <div className='min-w-0 flex-1'>
             <p className='truncate type-label-lg text-fg'>{tx(selected.title)}</p>
             <p className='truncate type-label-sm text-fg-muted'>{sourceMeta(selected)}</p>
-            <p className='type-label-sm text-fg-muted'>소개 · 설명 · 카테고리 · 썸네일 · 신청 질문을 가져왔습니다</p>
+            <p className='type-label-sm text-fg-muted'>가져옴: 소개 · 설명 · 카테고리 · 썸네일 · 신청 질문</p>
           </div>
           <Button variant='tertiary' size='sm' onClick={() => onSelect('')}>
             선택 해제
@@ -322,6 +326,7 @@ export function StudyForm({
   mode?: FormMode;
 }) {
   const [pending, setPending] = useState<StudyFormValues | null>(null);
+  const zone = useDisplayTimeZone();
   function replace(next: StudyFormValues) {
     const hasInput =
       value.sourceId ||
@@ -401,20 +406,12 @@ export function StudyForm({
 
       <div data-anno='2'>
         <Input
-          label={mode === 'create' && value.kind === 'club' ? '스터디 제목' : '제목'}
+          label='스터디 제목'
           required
           value={value.title}
           onChange={(ev) => set('title', ev.target.value)}
           error={errors.title}
           labelHint={<CharCount anno='2-1' len={value.title.trim().length} max={TITLE_MAX_LENGTH} />}
-        />
-      </div>
-
-      <div data-anno='16'>
-        <RecruitmentTimeZoneField
-          value={value.recruitmentTimeZones}
-          onChange={(next) => set('recruitmentTimeZones', next)}
-          error={errors.recruitmentTimeZones}
         />
       </div>
 
@@ -436,9 +433,21 @@ export function StudyForm({
           value={value.schedule}
           onChange={(ev) => set('schedule', ev.target.value)}
           placeholder='매주 목 20:00 KST · 8주 과정'
-          helper={value.kind === 'study' && value.schedule.trim() ? '신청 폼에 참여 확인 문항이 추가됩니다' : undefined}
+          help={value.kind === 'study' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
         />
       </div>
+
+      <div data-anno='16'>
+        <RecruitmentTimeZoneField
+          value={value.recruitmentTimeZones}
+          onChange={(next) => set('recruitmentTimeZones', next)}
+          error={errors.recruitmentTimeZones}
+        />
+      </div>
+
+      <p data-anno='21' className='type-label-sm text-fg-muted'>
+        기준 시간대: {zoneLabel(zone, 'ko')}
+      </p>
 
       {value.kind === 'study' && (
         <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
@@ -500,11 +509,8 @@ export function StudyForm({
           <DatePicker
             label='진행 시작일'
             required={value.kind === 'club'}
-            help={
-              mode === 'create' && value.kind === 'club'
-                ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 고칠 수 있습니다.'
-                : undefined
-            }
+            help={value.kind === 'club' ? '기본값은 다음 달 첫 월요일입니다. 클럽 날짜는 한국 시간입니다.' : undefined}
+            min={value.kind === 'study' ? value.kickoffAt || undefined : undefined}
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
             error={errors.startAt}
@@ -515,6 +521,11 @@ export function StudyForm({
           <DatePicker
             label='진행 종료일'
             required={value.kind === 'club'}
+            help={
+              value.kind === 'club'
+                ? '기본값은 그다음 달 첫 월요일 전날입니다. 이날까지 출석 칸이 생깁니다.'
+                : '이날까지 진행하고, 다음 날 0시에 참여자가 완료로 바뀝니다. 비우면 끝나지 않습니다'
+            }
             min={value.startAt || undefined}
             value={value.endAt}
             onChange={(v) => set('endAt', v)}
@@ -595,7 +606,6 @@ export function ThumbnailField({ value, onChange }: { value: string; onChange: (
         <HelpPopover label='썸네일 설명' className='-my-0.5'>
           <span className='block'>정사각형(1:1) 권장 · 256px 이상</span>
           <span className='mt-1 block'>jpg · png · webp, 5MB 이하</span>
-          <span className='mt-1 block'>비우면 카테고리 기본 이미지가 쓰입니다.</span>
         </HelpPopover>
       </span>
       <div className='flex items-center gap-3'>
@@ -736,6 +746,7 @@ function ProgramField({
           aria-label='스터디 종류'
           selectionRole='radio'
           size='sm'
+          fullWidth
           options={(['study', 'club'] as StudyKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
           value={value.kind}
           onChange={(k) => {

@@ -184,3 +184,12 @@ it('클럽 기수의 신청자 탭은 스터디 종류(studyKind)를 보고 반 
   expect(screen.getByRole('heading', { name: '참여 크루 0' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '반 추가' })).not.toBeInTheDocument();
 });
+
+it('정원 제한 없음은 배지로, 숫자 정원은 글자로 보인다', () => {
+  renderConsole(detail);
+  expect(screen.getByText('정원 제한 없음')).toHaveClass('rounded-pill');
+  cleanup();
+
+  renderConsole({ ...detail, capacity: 20 });
+  expect(screen.getByText('정원 20명')).not.toHaveClass('rounded-pill');
+});

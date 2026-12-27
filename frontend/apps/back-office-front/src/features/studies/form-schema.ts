@@ -263,7 +263,7 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
       if (!f.programTitle.trim()) e.programTitle = '프로그램 제목을 입력하세요.';
       else if (f.programTitle.trim().length > TITLE_MAX_LENGTH) e.programTitle = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
     }
-    if (!f.title.trim()) e.title = '제목을 입력하세요.';
+    if (!f.title.trim()) e.title = '스터디 제목을 입력하세요.';
     else if (f.title.trim().length > TITLE_MAX_LENGTH) e.title = `${TITLE_MAX_LENGTH}자 이내로 입력하세요.`;
     if (!f.summary.trim()) e.summary = '한 줄 소개를 입력하세요.';
     else if (f.summary.trim().length > SUMMARY_MAX_LENGTH) e.summary = `${SUMMARY_MAX_LENGTH}자 이내로 입력하세요.`;
@@ -273,10 +273,9 @@ export const studyFormSchemaFor = (initial: StudyFormValues) =>
     // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
     if (!f.kickoffAt && f.kickoffTime) e.kickoffAt = '킥오프 일자를 입력하세요.';
     else if (!f.kickoffTime && f.kickoffAt) e.kickoffTime = '킥오프 시각을 입력하세요.';
-    const kickoffChanged = f.kickoffAt !== initial.kickoffAt;
     if (f.kind === 'STUDY' && f.startAt && f.kickoffAt > f.startAt) {
-      if (kickoffChanged) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';
-      else if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
+      if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
+      else if (f.kickoffAt !== initial.kickoffAt) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';
     }
     if (!f.deadline) e.deadline = '모집 마감일을 입력하세요.';
     // 클럽은 시작일의 달로 날마다 회차를 만든다 — 없으면 출석 판이 빈다
