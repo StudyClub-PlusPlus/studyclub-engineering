@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ApiStudyApplicationForm } from '@studyclub/mock/msw';
 import { type ApplicationQuestionType, type MemberRegion } from '@studyclub/types';
 import type { Locale, Study } from '@studyclub/types';
-import { Button, ButtonLink, Checkbox, Modal } from '@studyclub/ui';
+import { Button, ButtonLink, Checkbox, HelpPopover, Modal } from '@studyclub/ui';
 import { categoriesOf } from '@studyclub/utils';
 import { CalendarClock, ExternalLink } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -22,7 +22,7 @@ import { useStudyApplicationForm, useSubmitApplication } from '@/features/applic
 import { AVAILABLE_DAYS, makeApplySchema, normalizeSingleLine } from '@/features/applications/schema';
 import { addApplication, getApplication } from '@/features/applications/storage';
 import { StudyIntro } from '@/features/applications/StudyIntro';
-import { getUser } from '@/features/auth/auth';
+import { clearSession, getUser } from '@/features/auth/auth';
 import { formatEventInstant } from '@/features/events/format';
 import { useMyStudies } from '@/features/my-studies/queries';
 import { syncDiscordNickname } from '@/features/profile/discord';
@@ -107,8 +107,8 @@ export function ApplyDialog({
   onSubmitted: () => void;
   onDeadline?: (label: string) => void;
   onRequireDiscord?: () => void;
-  /** 403 `ONBOARDING_REQUIRED` · `PROFILE_REQUIRED` — 가입 온보딩 / 기존 회원 보충 입력으로 보낸다 */
-  onRequireStep?: (step: 'onboarding' | 'profile') => void;
+  /** 401 로그인 · 403 `ONBOARDING_REQUIRED` 가입 온보딩 · 403 `PROFILE_REQUIRED` 보충 입력으로 보낸다 */
+  onRequireStep?: (step: 'login' | 'onboarding' | 'profile') => void;
   onWithdrawn?: () => void;
 }) {
   const {
@@ -169,6 +169,10 @@ export function ApplyDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const sessionNotice = useRef<HTMLDivElement>(null);
+  // 401 뒤에는 로그인 정보가 비어 있을 수 있어, 답을 쓴 회원 번호를 창을 열 때 잡아 둔다
+  const ownerId = useRef<number | null>(null);
   const router = useRouter();
   const { data: myStudies } = useMyStudies(done ? getUser()?.id : undefined);
   const relation = myStudies?.find((s) => s.study_id === study.study_id)?.relation;
@@ -275,6 +279,7 @@ export function ApplyDialog({
     if (!open) return;
     // 온보딩 · 보충 입력 · 연동을 거쳐 돌아왔으면 쓰던 내용을 한 번 복원한다
     const draftOwner = getUser();
+    ownerId.current = draftOwner?.id ?? null;
     const restored = draftOwner ? takeApplyDraft(draftOwner.id, study.study_id) : null;
     reset(
       restored ?? {
@@ -301,6 +306,7 @@ export function ApplyDialog({
     setInvalidKey(null);
     setAttention(0);
     setSubmitError(null);
+    setSessionExpired(false);
     setDone(false);
     shownQuestions.current = null;
     return () => {
@@ -337,9 +343,26 @@ export function ApplyDialog({
     setInvalidKey(null);
     setAttention(0);
     setSubmitError(null);
+    setSessionExpired(false);
     if (done) onSubmitted();
     setDone(false);
     onClose();
+  }
+
+  useEffect(() => {
+    if (sessionExpired) sessionNotice.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [sessionExpired]);
+
+  function keepDraft() {
+    if (ownerId.current !== null)
+      saveApplyDraft(ownerId.current, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
+  }
+
+  function login() {
+    keepDraft();
+    close(true);
+    clearSession();
+    onRequireStep?.('login');
   }
 
   // window.open 에 'noopener' 를 주면 늘 null 이 돌아와 차단됐는지 알 수 없다
@@ -402,6 +425,7 @@ export function ApplyDialog({
     setError(null);
     setInvalidKey(null);
     setSubmitError(null);
+    setSessionExpired(false);
     const normalizedNick = normalizeSingleLine(draftNick);
 
     track({
@@ -475,9 +499,7 @@ export function ApplyDialog({
         if (err.status === 403) {
           // 403 은 셋이다: 온보딩 미완료 · 프로필 미완성 · 디스코드 미연동. 상태 코드가 아니라 errorCode 로 가른다
           const code = (err.body as { errorCode?: string } | undefined)?.errorCode;
-          const draftOwner = getUser();
-          if (draftOwner)
-            saveApplyDraft(draftOwner.id, study.study_id, getValues() as Parameters<typeof saveApplyDraft>[2]);
+          keepDraft();
           close(true);
           if (code === 'ONBOARDING_REQUIRED' || code === 'PROFILE_REQUIRED') {
             onRequireStep?.(code === 'ONBOARDING_REQUIRED' ? 'onboarding' : 'profile');
@@ -541,6 +563,10 @@ export function ApplyDialog({
           validation_field: null,
         },
       });
+      if (err instanceof ApiError && err.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
       setSubmitError(
         err instanceof ApiError && err.message
           ? err.message
@@ -754,6 +780,30 @@ export function ApplyDialog({
                     <FieldHint field={q.id} />
                   </section>
                 ))}
+
+                {sessionExpired && (
+                  <div
+                    ref={sessionNotice}
+                    role='alert'
+                    className='flex items-center gap-3 rounded-xl bg-error-50 px-4 py-3'
+                  >
+                    <p className='flex flex-1 items-center gap-1 type-body-sm text-error-700'>
+                      {t({ ko: '다시 로그인해 주세요.', en: 'Please sign in again.' }, locale)}
+                      <HelpPopover label={t({ ko: '로그인 안내', en: 'About signing in' }, locale)}>
+                        {t(
+                          {
+                            ko: '로그인하면 신청 창이 다시 열리고 쓰던 답이 남아 있어요.',
+                            en: 'After you sign in, the application reopens with your answers.',
+                          },
+                          locale,
+                        )}
+                      </HelpPopover>
+                    </p>
+                    <Button variant='secondary' onClick={login}>
+                      {t({ ko: '로그인', en: 'Sign in' }, locale)}
+                    </Button>
+                  </div>
+                )}
 
                 {submitError && (
                   <div role='alert' className='flex items-center gap-3 rounded-xl bg-error-50 px-4 py-3'>
