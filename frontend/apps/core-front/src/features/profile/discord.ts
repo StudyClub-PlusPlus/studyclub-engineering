@@ -210,7 +210,7 @@ export async function fetchDiscordHandle(accountId: number): Promise<string | nu
 }
 
 /**
- * 서버에 저장된 디스코드 서버 별명을 읽는다. 연동이 별명을 새로 저장하므로 연동 직후 · 신청 폼을 열 때 부른다.
+ * 디스코드를 다시 연결하지 않고 계정에 저장된 별명을 읽는다.
  * 별명에는 이름·직군·도시가 들어 있어 브라우저 세션에는 저장하지 않는다 — 읽은 값을 돌려줄 뿐이다. 읽지 못하면 null.
  */
 export async function syncDiscordNickname(accountId: number): Promise<string | null> {

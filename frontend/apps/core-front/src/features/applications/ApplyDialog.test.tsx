@@ -1,10 +1,11 @@
 import type { Study } from '@studyclub/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplyDialog } from '@/features/applications/ApplyDialog';
+import { syncDiscordNickname } from '@/features/profile/discord';
 
 vi.mock('@/features/auth/auth', () => ({
   getUser: () => ({ id: 7 }),
@@ -73,6 +74,54 @@ function mount(forms: unknown[], submitReplies: Response[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('스터디 신청 — 디스코드 서버 별명', () => {
+  it('계정 별명을 기본값으로 보여 주고 신청자가 직접 수정한 값을 전송한다', async () => {
+    const fetch = mount([{ ...form([], 'v1'), askAvailableDays: false }], [new Response(null, { status: 201 })]);
+    const nickname = await screen.findByRole('textbox', { name: /디스코드 서버 별명/ });
+    expect(nickname).toHaveValue('홍길동/SWE/서울/백엔드');
+    expect(nickname).toHaveAccessibleDescription(/직접 입력.*새로고침.*홍길동\/SWE\/산호세/);
+    await userEvent.clear(nickname);
+    await userEvent.type(nickname, '파랑새');
+    await userEvent.type(screen.getByRole('textbox', { name: /지원 사유/ }), '함께해요');
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
+    expect(body.discordNickname).toBe('파랑새');
+  });
+
+  it.each(['초기 조회', '새로고침'])('%s 응답이 늦어도 직접 입력한 별명을 덮어쓰지 않는다', async (step) => {
+    let resolve!: (value: string) => void;
+    const pending = new Promise<string>((done) => {
+      resolve = done;
+    });
+    if (step === '초기 조회') vi.mocked(syncDiscordNickname).mockReturnValueOnce(pending);
+    mount([form([], 'v1')], []);
+    const nickname = await screen.findByRole('textbox', { name: /디스코드 서버 별명/ });
+    if (step === '새로고침') {
+      vi.mocked(syncDiscordNickname).mockReturnValueOnce(pending);
+      await userEvent.click(screen.getByRole('button', { name: '새로고침' }));
+    }
+    await userEvent.clear(nickname);
+    await userEvent.type(nickname, '직접입력');
+    await act(async () => resolve('계정별명'));
+
+    expect(nickname).toHaveValue('직접입력');
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeEnabled();
+  });
+
+  it('계정 별명이 없으면 직접 입력할 수 있고 새로고침으로 계정 값을 다시 읽을 수 있다', async () => {
+    vi.mocked(syncDiscordNickname).mockResolvedValueOnce(null).mockResolvedValueOnce('새별명');
+    mount([form([], 'v1')], []);
+    const nickname = await screen.findByRole('textbox', { name: /디스코드 서버 별명/ });
+    expect(nickname).toHaveValue('');
+    await userEvent.type(nickname, '직접입력');
+    expect(nickname).toHaveValue('직접입력');
+    await userEvent.click(screen.getByRole('button', { name: '새로고침' }));
+    expect(nickname).toHaveValue('새별명');
+  });
 });
 
 describe('스터디 신청 — 일정 확인 문항', () => {
@@ -164,8 +213,8 @@ describe('스터디 신청 — 디스코드 서버 별명', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '같이 풀고 싶어요');
     const nickname = screen.getByRole('textbox', { name: /디스코드 서버 별명/ });
     expect(nickname).toHaveValue('홍길동/SWE/서울/백엔드');
-    expect(screen.queryByRole('button', { name: '새로고침' })).not.toBeInTheDocument();
-    expect(nickname).toHaveAccessibleDescription('예) 홍길동/SWE/산호세');
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeEnabled();
+    expect(nickname).toHaveAccessibleDescription(/예\) 홍길동\/SWE\/산호세/);
     await userEvent.clear(nickname);
     await userEvent.type(nickname, '예시/BE/서울');
     await userEvent.click(screen.getByRole('button', { name: '신청' }));

@@ -130,6 +130,7 @@ public class StudyApplicationService {
 
         StudyApplication saved = studyApplicationRepository.save(application);
         StudyParticipant participant = joinRoster(accountId, studyId);
+        account.fillDiscordNicknameIfAbsent(answer.discordNickname());
         eventPublisher.publishEvent(
                 StudyApplicationSubmitted.of(
                         saved.getId(),
@@ -253,7 +254,7 @@ public class StudyApplicationService {
                 .getId();
     }
 
-    /** 별명은 요청 값을 신청서에만 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. 계정 별명은 바꾸지 않는다 (2026-12-23). */
+    /** 별명은 요청 값을 신청서에 남긴다. 신청 폼은 계정 별명으로 미리 채우고 지원자가 고칠 수 있다. */
     private StudyApplicationAnswer normalizeAnswer(
             Study study,
             SubmitStudyApplicationRequest request,

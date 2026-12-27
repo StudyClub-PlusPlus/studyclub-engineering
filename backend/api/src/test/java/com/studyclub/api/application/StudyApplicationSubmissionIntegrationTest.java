@@ -63,7 +63,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청 제출은 신청서를 저장하고 기본 반 명부에 넣으며 계정 별명은 바꾸지 않는다")
+    @DisplayName("성공 - 별명이 없는 계정에는 신청서에 적은 별명을 저장하고 기본 반 명부에 넣는다")
     void submitsApplicationAndJoinsDefaultGroup() {
         var response =
                 rest.postForEntity(
@@ -81,19 +81,7 @@ class StudyApplicationSubmissionIntegrationTest {
                                 RECRUITMENT_ID,
                                 LINKED_ACCOUNT_ID))
                 .isEqualTo(1L);
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
-                                String.class,
-                                LINKED_ACCOUNT_ID))
-                .isNull();
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                "SELECT FORM_ANSWER FROM STUDY_APPLICATION WHERE RECRUITMENT_ID = ? AND ACCOUNT_ID = ?",
-                                String.class,
-                                RECRUITMENT_ID,
-                                LINKED_ACCOUNT_ID))
-                .contains("새 별명");
+        assertThat(accountNickname()).isEqualTo("새 별명");
         assertThat(
                         jdbcTemplate.queryForList(
                                 "SELECT STUDY_GROUP_ID, STATUS, PARTICIPANT_ROLE FROM STUDY_PARTICIPANT"
@@ -225,6 +213,52 @@ class StudyApplicationSubmissionIntegrationTest {
         assertThat(response.getBody())
                 .containsEntry("errorCode", "CONFLICT")
                 .containsEntry("errorMessage", "이미 신청한 스터디입니다.");
+    }
+
+    @Test
+    @DisplayName("성공 - 계정 별명이 공백뿐이면 없는 것으로 보고 입력한 별명을 저장한다")
+    void savesNicknameToAccountWhoseNicknameIsBlank() {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?", " ", LINKED_ACCOUNT_ID);
+
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(LINKED_ACCOUNT_ID, validRequest()),
+                        Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(accountNickname()).isEqualTo("새 별명");
+    }
+
+    @Test
+    @DisplayName("실패 - 별명이 비어 있으면 400이고 계정 별명은 비어 있는 채다")
+    void keepsAccountNicknameEmptyWhenSubmissionFails() {
+        var response =
+                rest.postForEntity(
+                        "/api/studies/" + STUDY_ID + "/applications",
+                        authenticatedRequest(
+                                LINKED_ACCOUNT_ID,
+                                Map.of(
+                                        "discordNickname",
+                                        "  ",
+                                        "availableDays",
+                                        List.of("mon"),
+                                        "scheduleAgreed",
+                                        true,
+                                        "answers",
+                                        Map.of("reason", "함께 읽고 싶습니다."))),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(accountNickname()).isNull();
+    }
+
+    private String accountNickname() {
+        return jdbcTemplate.queryForObject(
+                "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
+                String.class,
+                LINKED_ACCOUNT_ID);
     }
 
     @Test

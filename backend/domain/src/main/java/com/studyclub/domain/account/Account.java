@@ -186,15 +186,21 @@ public class Account extends BaseEntity {
         this.discordHandle = discordHandle;
     }
 
-    /** 디스코드 연결 해제. 서버 별명({@code discordNickname})은 프로필에서 계산한 값이라 연동과 따로 남긴다. */
+    /** 디스코드 연결 해제. 서버 별명({@code discordNickname})은 연동과 따로 남긴다. */
     public void unlinkDiscord() {
         this.discordId = null;
         this.discordHandle = null;
     }
 
-    /** 서버 계산 별명({@code 이름/직군/지역}). 본인 응답과 백오피스는 연동과 상관없이 이 값을 쓴다. */
+    /** 본인 응답과 백오피스는 연동과 상관없이 이 값을 쓴다. */
     public String getDiscordNickname() {
         return discordNickname;
+    }
+
+    public void fillDiscordNicknameIfAbsent(String submittedNickname) {
+        if (!hasText(discordNickname)) {
+            this.discordNickname = submittedNickname;
+        }
     }
 
     /**
