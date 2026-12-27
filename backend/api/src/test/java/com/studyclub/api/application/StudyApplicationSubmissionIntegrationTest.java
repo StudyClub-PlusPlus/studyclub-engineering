@@ -63,7 +63,7 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청 제출은 신청서를 저장하고 기본 반 명부에 넣으며, 별명이 없던 계정에는 입력한 별명을 저장한다")
+    @DisplayName("성공 - 별명이 없는 계정에는 신청서에 적은 별명을 저장하고 기본 반 명부에 넣는다")
     void submitsApplicationAndJoinsDefaultGroup() {
         var response =
                 rest.postForEntity(
@@ -81,12 +81,7 @@ class StudyApplicationSubmissionIntegrationTest {
                                 RECRUITMENT_ID,
                                 LINKED_ACCOUNT_ID))
                 .isEqualTo(1L);
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                "SELECT DISCORD_NICKNAME FROM ACCOUNT WHERE ID = ?",
-                                String.class,
-                                LINKED_ACCOUNT_ID))
-                .isEqualTo("새 별명");
+        assertThat(accountNickname()).isEqualTo("새 별명");
         assertThat(
                         jdbcTemplate.queryForList(
                                 "SELECT STUDY_GROUP_ID, STATUS, PARTICIPANT_ROLE FROM STUDY_PARTICIPANT"
@@ -1153,11 +1148,11 @@ class StudyApplicationSubmissionIntegrationTest {
     }
 
     @Test
-    @DisplayName("성공 - 신청을 제출해도 본인 계정의 서버 별명은 바뀌지 않는다")
-    void submissionKeepsOwnAccountNickname() {
+    @DisplayName("성공 - 본인 계정 조회의 서버 별명은 계산값이고 신청서에 적은 별명으로 바뀌지 않는다")
+    void ownAccountKeepsComputedNickname() {
         jdbcTemplate.update(
                 "UPDATE ACCOUNT SET DISCORD_NICKNAME = ? WHERE ID = ?",
-                "서버별명/SWE",
+                "홍길동/BE/서울",
                 LINKED_ACCOUNT_ID);
         var submitted =
                 rest.postForEntity(
@@ -1174,7 +1169,7 @@ class StudyApplicationSubmissionIntegrationTest {
                         Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).containsEntry("discordNickname", "서버별명/SWE");
+        assertThat(response.getBody()).containsEntry("discordNickname", "홍길동/BE/서울");
 
         var other =
                 rest.exchange(
@@ -1372,9 +1367,9 @@ class StudyApplicationSubmissionIntegrationTest {
 
     private void insertAccount(Long id, String email, String discordId, Timestamp now) {
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE, DISCORD_ID,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE, DISCORD_ID,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 "submit_" + id,

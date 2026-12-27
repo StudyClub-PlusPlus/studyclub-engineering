@@ -86,7 +86,8 @@ class ProfileImageIntegrationTest {
                                 "account_" + suffix,
                                 picture,
                                 SystemRole.MEMBER));
-        account.completeOnboarding("n" + suffix, "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "n" + suffix, "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         return accountRepository.save(account);
     }
 

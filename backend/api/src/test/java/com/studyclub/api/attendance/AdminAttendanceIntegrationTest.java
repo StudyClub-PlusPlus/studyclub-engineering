@@ -153,6 +153,31 @@ class AdminAttendanceIntegrationTest {
     // ── 조회 ────────────────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("조회 성공 - 운영진 명단은 참여를 중단한 연동 회원의 서버 별명도 기존 정책대로 내려준다")
+    void adminRosterKeepsServerNicknameOfWithdrawnMember() {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET DISCORD_NICKNAME = '크루/BE/서울', DISCORD_ID = '55500001' WHERE ID = ?",
+                CREW_1_ID);
+        withdraw(crew1);
+
+        var response =
+                rest.exchange(
+                        "/api/admin/studies/{studyId}/attendances"
+                                + "?studyGroupId={groupId}&includeWithdrawn=true",
+                        HttpMethod.GET,
+                        authenticatedRequest(null, OTHER_CAPTAIN_ID),
+                        Map.class,
+                        study.getId(),
+                        groupA.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<?, ?> row =
+                findParticipant((List<?>) response.getBody().get("participants"), crew1.getId());
+        assertThat(row.get("participantStatus")).isEqualTo("WITHDRAWN");
+        assertThat(row.get("discordNickname")).isEqualTo("크루/BE/서울");
+    }
+
+    @Test
     @DisplayName("조회 성공 - 캡틴은 참여하지 않은 분반의 명부도 본다")
     void captainGetsRoster() {
         var response = get(groupA.getId(), OTHER_CAPTAIN_ID);
@@ -737,9 +762,9 @@ class AdminAttendanceIntegrationTest {
         }
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 email,
                 nickname,

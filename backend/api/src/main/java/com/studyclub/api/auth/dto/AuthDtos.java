@@ -70,7 +70,17 @@ public final class AuthDtos {
             /** ACCOUNT.DISCORD_ID 가 있는가. ID 자체는 내리지 않는다. */
             boolean discordLinked,
             /** 연동한 디스코드 username. 마이페이지의 「연결된 계정」 표시용. 미연동이면 null. */
-            String discordHandle) {
+            String discordHandle,
+            /** 이름(실명). 개편 전 가입자는 보충 입력 전까지 null. 본인 응답에만 싣는다. */
+            String realName,
+            String jobTitle,
+            String countryCode,
+            String city,
+            /**
+             * {@code Account.isProfileCompleted()}. 온보딩 미완료 계정도 false 라 {@code
+             * onboardingCompletedAt} 과 함께 본다.
+             */
+            boolean profileCompleted) {
 
         public static AccountSelfView from(Account account) {
             AccountView view = AccountView.from(account);
@@ -85,7 +95,12 @@ public final class AuthDtos {
                     view.onboardingCompletedAt(),
                     account.getDiscordNickname(),
                     account.isDiscordLinked(),
-                    account.getDiscordHandle());
+                    account.getDiscordHandle(),
+                    account.getRealName(),
+                    account.getJobTitle(),
+                    account.getCountryCode(),
+                    account.getCity(),
+                    account.isProfileCompleted());
         }
     }
 

@@ -23,7 +23,8 @@ class AdminDisplayTimeZoneServiceTest {
     @DisplayName("헤더 저장은 계정 행을 잠가 읽는다 — 프로필 수정과 줄 세워 서로의 칸을 옛 값으로 덮지 않는다")
     void changeLocksAccountRow() {
         Account account = new Account("lock@example.com", "lock_admin", null, SystemRole.ADMIN);
-        account.completeOnboarding("lock_admin", "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "lock_admin", "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         when(accounts.findByIdForUpdate(1L)).thenReturn(Optional.of(account));
 
         var response = service.change(1L, new AdminDisplayTimeZoneRequest("America/Toronto"));

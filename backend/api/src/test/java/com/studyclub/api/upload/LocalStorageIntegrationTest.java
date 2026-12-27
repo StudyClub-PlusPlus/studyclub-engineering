@@ -50,7 +50,8 @@ class LocalStorageIntegrationTest {
         Account account =
                 accountRepository.save(
                         new Account("local@example.com", "account_local", null, SystemRole.MEMBER));
-        account.completeOnboarding("local", "Asia/Seoul", Instant.now());
+        account.completeOnboarding(
+                "홍길동", "local", "BE", "KR", "Seoul", "Asia/Seoul", Instant.now());
         accountRepository.save(account);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(jwt.issueAccess(String.valueOf(account.getId()), account.getEmail()));

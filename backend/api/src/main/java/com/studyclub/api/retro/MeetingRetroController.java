@@ -30,7 +30,7 @@ public class MeetingRetroController {
             summary = "반 회차별 회고 상태",
             description = "deadline·open·mine. studyGroupId 없으면 내 반. 킥오프는 null.")
     @SecurityRequirement(name = "bearerAuth")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfileForAdmin = true)
     @GetMapping("/api/me/studies/{studyId}/retros/status")
     public MeetingRetroResponses.RetroStatus retroStatus(
             @PathVariable Long studyId,
@@ -57,7 +57,7 @@ public class MeetingRetroController {
             description =
                     "작성자·공감 수·미작성자(네비게이터·캡틴만). 반 참여자·네비게이터·캡틴. 끝나지 않은 회차는 409 RETRO_NOT_OPEN.")
     @SecurityRequirement(name = "bearerAuth")
-    @RequireOnboarding
+    @RequireOnboarding(allowIncompleteProfileForAdmin = true)
     @GetMapping("/api/studies/{studyId}/meetings/{meetingId}/retros")
     public MeetingRetroResponses.RetroList list(
             @PathVariable Long studyId,

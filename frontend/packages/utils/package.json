@@ -9,7 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "profile-locations:sync": "node scripts/generate-profile-locations.mjs",
+    "profile-locations:check": "node scripts/generate-profile-locations.mjs --check"
   },
   "dependencies": {
     "@studyclub/types": "workspace:*",

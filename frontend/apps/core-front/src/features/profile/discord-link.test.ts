@@ -3,12 +3,6 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 const httpMock: Mock<(path: string, init?: RequestInit) => Promise<null>> = vi.fn(async () => null);
 const setQueryData = vi.fn();
 const invalidateQueries = vi.fn(async () => undefined);
-const fetchQuery = vi.fn(async (): Promise<{ discordNickname: string | null }> => ({ discordNickname: null }));
-const setUser = vi.fn();
-vi.mock('@/features/auth/auth', () => ({
-  getUser: () => ({ id: 12, discordNickname: '옛 별명' }),
-  setUser: (user: unknown) => setUser(user),
-}));
 
 vi.mock('@/lib/http', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/http')>(),
@@ -28,7 +22,7 @@ const trackMock = vi.fn();
 vi.mock('@/lib/analytics', () => ({ track: (e: unknown) => trackMock(e) }));
 
 vi.mock('@/lib/query-client', () => ({
-  getQueryClient: () => ({ setQueryData, invalidateQueries, fetchQuery }),
+  getQueryClient: () => ({ setQueryData, invalidateQueries }),
 }));
 
 vi.mock('@/features/profile/queries', () => ({
@@ -48,16 +42,19 @@ describe('linkDiscord', () => {
 
   it('성공 후 계정 캐시를 낙관 갱신하고 무효화한다', async () => {
     const { linkDiscord } = await import('./discord');
-    await linkDiscord(12, 'code-abc', 'my_page');
+    await linkDiscord(12, 'code-abc', 'my_page', true);
 
-    expect(httpMock).toHaveBeenCalledWith('/api/me/discord/link', expect.objectContaining({ method: 'POST' }));
+    expect(httpMock).toHaveBeenCalledWith(
+      '/api/me/discord/link',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'code-abc', thirdPartyTransferAgreed: true }) }),
+    );
     expect(setQueryData).toHaveBeenCalled();
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['profile', 'account', 12] });
   });
 
   it('204 를 받으면 연동한 화면을 source 로 붙여 My Discord Connected 를 보낸다', async () => {
     const { linkDiscord } = await import('./discord');
-    await linkDiscord(12, 'code-abc', 'apply_gate');
+    await linkDiscord(12, 'code-abc', 'apply_gate', true);
 
     expect(trackMock).toHaveBeenCalledWith({ name: 'My Discord Connected', props: { source: 'apply_gate' } });
   });
@@ -66,7 +63,7 @@ describe('linkDiscord', () => {
     const { ApiError } = await import('@/lib/http');
     httpMock.mockRejectedValueOnce(new ApiError(403, 'not in guild', { errorCode: 'DISCORD_NOT_IN_GUILD' }));
     const { linkDiscord } = await import('./discord');
-    await expect(linkDiscord(12, 'code-abc', 'onboarding')).rejects.toThrow();
+    await expect(linkDiscord(12, 'code-abc', 'onboarding', true)).rejects.toThrow();
 
     expect(trackMock).toHaveBeenCalledTimes(1);
     expect(trackMock).toHaveBeenCalledWith({
@@ -77,7 +74,7 @@ describe('linkDiscord', () => {
 
   it('팝업 단계 실패(창 닫기)도 센다 — API 는 부르지 않는다', async () => {
     const { linkDiscord, DiscordPopupError } = await import('./discord');
-    await expect(linkDiscord(12, Promise.reject(new DiscordPopupError('cancelled')), 'my_page')).rejects.toThrow();
+    await expect(linkDiscord(12, Promise.reject(new DiscordPopupError('cancelled')), 'my_page', true)).rejects.toThrow();
 
     expect(httpMock).not.toHaveBeenCalled();
     expect(trackMock).toHaveBeenCalledWith({
@@ -90,39 +87,11 @@ describe('linkDiscord', () => {
     const { ApiError } = await import('@/lib/http');
     httpMock.mockRejectedValueOnce(new ApiError(409, 'conflict'));
     const { linkDiscord } = await import('./discord');
-    await expect(linkDiscord(12, 'code-abc', 'apply_gate')).rejects.toThrow();
+    await expect(linkDiscord(12, 'code-abc', 'apply_gate', true)).rejects.toThrow();
 
     expect(trackMock).toHaveBeenCalledWith({
       name: 'Discord Connect Failed',
       props: { source: 'apply_gate', reason: 'already_linked', http_status: 409 },
     });
-  });
-});
-
-describe('refreshDiscordNickname', () => {
-  beforeEach(() => {
-    httpMock.mockClear();
-    trackMock.mockClear();
-    setUser.mockClear();
-  });
-
-  it('다시 연동한 뒤 서버에 저장된 별명을 읽어 준다', async () => {
-    fetchQuery.mockResolvedValueOnce({ discordNickname: ' 새 별명 ' });
-    const { refreshDiscordNickname } = await import('./discord');
-
-    await expect(refreshDiscordNickname(12, Promise.resolve('code-abc'))).resolves.toBe('새 별명');
-    expect(httpMock).toHaveBeenCalledWith('/api/me/discord/link', expect.objectContaining({ method: 'POST' }));
-    expect(trackMock).toHaveBeenCalledWith({
-      name: 'My Discord Connected',
-      props: { source: 'apply_nickname_refresh' },
-    });
-    expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ discordNickname: '새 별명' }));
-  });
-
-  it('연동 뒤 별명을 읽지 못하면 옛 값을 주지 않고 던진다', async () => {
-    fetchQuery.mockRejectedValueOnce(new Error('offline'));
-    const { refreshDiscordNickname } = await import('./discord');
-
-    await expect(refreshDiscordNickname(12, Promise.resolve('code-abc'))).rejects.toThrow('offline');
   });
 });

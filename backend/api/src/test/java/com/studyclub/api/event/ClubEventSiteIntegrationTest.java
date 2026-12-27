@@ -50,8 +50,10 @@ class ClubEventSiteIntegrationTest {
     private static final long CREW = 8502L;
     private static final long OTHER_CREW = 8503L;
     private static final long NOT_ONBOARDED = 8504L;
+    private static final long LEGACY = 8505L;
     private static final long WITHDRAWN = 8599L;
-    private static final List<Long> ACCOUNTS = List.of(ADMIN, CREW, OTHER_CREW, NOT_ONBOARDED);
+    private static final List<Long> ACCOUNTS =
+            List.of(ADMIN, CREW, OTHER_CREW, NOT_ONBOARDED, LEGACY);
 
     @Autowired TestRestTemplate rest;
     @Autowired JwtService jwtService;
@@ -101,6 +103,8 @@ class ClubEventSiteIntegrationTest {
         insertAccount(CREW, SystemRole.MEMBER, true);
         insertAccount(OTHER_CREW, SystemRole.MEMBER, true);
         insertAccount(NOT_ONBOARDED, SystemRole.MEMBER, false);
+        insertAccount(LEGACY, SystemRole.MEMBER, true);
+        clearProfile(LEGACY);
         recorder.events.clear();
     }
 
@@ -415,6 +419,58 @@ class ClubEventSiteIntegrationTest {
     }
 
     @Test
+    @DisplayName("프로필 미완성 — 신청할 수 있는 행사는 PROFILE_REQUIRED, 신청 제출은 가드가 아니라 판정이 403 으로 거절한다")
+    void profileRequiredOnlyWhenOtherwiseApplicable() {
+        long eventId = create(now.plus(Duration.ofDays(5)), "REVIEW");
+        Map<String, Object> detail = get("/api/events/" + eventId, CREW).getBody();
+
+        assertThat(get("/api/events/" + eventId, LEGACY).getBody())
+                .containsEntry("applyBlockedReason", "PROFILE_REQUIRED");
+        assertError(
+                submit(eventId, LEGACY, newKey(), "OFFLINE", detail, answersFor(detail)),
+                HttpStatus.FORBIDDEN,
+                "PROFILE_REQUIRED");
+        assertThat(registrationCount(eventId)).isZero();
+    }
+
+    @Test
+    @DisplayName("프로필 미완성 — 마감 · 이미 신청한 행사는 PROFILE_REQUIRED 가 아니라 각자의 판정이 먼저다")
+    void profileRequiredComesLast() {
+        long open = create(now.plus(Duration.ofDays(5)), "REVIEW");
+        Map<String, Object> detail = get("/api/events/" + open, CREW).getBody();
+        assertThat(
+                        submit(open, LEGACY, newKey(), "ONLINE", detail, answersFor(detail))
+                                .getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        // 프로필이 완성이던 때 이미 신청한 회원이 나중에 비어 있게 된 경우를 흉내 낸다
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET REAL_NAME = '홍길동', JOB_TITLE = 'BE', COUNTRY_CODE = 'KR',"
+                        + " CITY = 'Seoul' WHERE ID = ?",
+                LEGACY);
+        assertThat(
+                        submit(open, LEGACY, newKey(), "ONLINE", detail, answersFor(detail))
+                                .getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        clearProfile(LEGACY);
+
+        assertThat(get("/api/events/" + open, LEGACY).getBody())
+                .containsEntry("applyBlockedReason", "ALREADY_REGISTERED");
+        assertError(
+                submit(open, LEGACY, newKey(), "ONLINE", detail, answersFor(detail)),
+                HttpStatus.CONFLICT,
+                "EVENT_ALREADY_REGISTERED");
+
+        long closed = create(now.plus(Duration.ofDays(7)), "REVIEW");
+        jdbcTemplate.update("UPDATE CLUB_EVENT SET STATUS = 'CLOSED' WHERE ID = ?", closed);
+        Map<String, Object> closedDetail = get("/api/events/" + closed, LEGACY).getBody();
+        assertThat(closedDetail).containsEntry("applyBlockedReason", "RECRUITMENT_CLOSED");
+        assertError(
+                submit(closed, LEGACY, newKey(), "ONLINE", closedDetail, answersFor(closedDetail)),
+                HttpStatus.CONFLICT,
+                "EVENT_REGISTRATION_CLOSED");
+    }
+
+    @Test
     @DisplayName("참가 불가 이력 — 상세는 DECLINED_BEFORE, 다시 신청하면 409")
     void declinedCannotReapply() {
         long eventId = create(now.plus(Duration.ofDays(5)), "REVIEW");
@@ -689,9 +745,9 @@ class ClubEventSiteIntegrationTest {
     private void insertAccount(long id, SystemRole role, boolean onboarded) {
         Timestamp at = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                "INSERT INTO ACCOUNT (ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
+                "INSERT INTO ACCOUNT (REAL_NAME, JOB_TITLE, COUNTRY_CODE, CITY, ID, EMAIL, NICKNAME, SYSTEM_ROLE, TIME_ZONE,"
                         + " ONBOARDING_COMPLETED_AT, CREATED_AT, UPDATED_AT)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " VALUES ('홍길동', 'BE', 'KR', 'Seoul', ?, ?, ?, ?, ?, ?, ?, ?)",
                 id,
                 "event-" + id + "@example.com",
                 "site_" + id,
@@ -700,6 +756,14 @@ class ClubEventSiteIntegrationTest {
                 onboarded ? at : null,
                 at,
                 at);
+    }
+
+    /** 개편 전 가입자: 온보딩은 마쳤지만 이름 · 직군 · 지역이 비어 있다. */
+    private void clearProfile(long id) {
+        jdbcTemplate.update(
+                "UPDATE ACCOUNT SET REAL_NAME = NULL, JOB_TITLE = NULL, COUNTRY_CODE = NULL,"
+                        + " CITY = NULL WHERE ID = ?",
+                id);
     }
 
     private int registrationCount(long eventId) {

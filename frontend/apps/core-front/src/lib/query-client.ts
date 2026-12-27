@@ -1,8 +1,10 @@
 // QueryClient 생성 — 서버는 요청마다 새로, 브라우저는 모듈 싱글턴 하나.
 // 서버에서 하나를 공유하면 사용자 A 의 캐시가 B 에게 보인다 (TanStack Advanced SSR 가이드).
-import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { clearSession } from '@/features/auth/auth';
+import { goToProfileCompletion, isProfileRequired } from '@/features/profile-fields/errors';
+import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/http';
 
 function makeQueryClient(): QueryClient {
@@ -12,6 +14,16 @@ function makeQueryClient(): QueryClient {
       // 세션만 비운다(공개 화면이 대부분이라, 보던 목록에서 튕기는 게 더 나쁘다).
       onError: (error) => {
         if (error instanceof ApiError && error.status === 401) clearSession();
+      },
+    }),
+    // 뮤테이션은 회원이 직접 한 동작(저장 · 신청 · 누르기)이다. 프로필이 비어 막히면 보충 입력으로 보내고, 끝나면 이 화면으로 돌아온다.
+    // 조회(queryCache)는 화면이 알아서 부른 것이라 이동시키지 않는다 — 열어 둔 기존 일정 조회까지 막힌다.
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _result, mutation) => {
+        if (typeof window === 'undefined' || !isProfileRequired(error)) return;
+        if (mutation.meta?.handlesProfileRequired) return;
+        track({ name: 'Profile Backfill Redirected', props: { source: 'action' } });
+        goToProfileCompletion();
       },
     }),
     defaultOptions: {

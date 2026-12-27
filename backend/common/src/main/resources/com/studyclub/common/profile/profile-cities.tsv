@@ -1,0 +1,450 @@
+# countryCode	cityEn	cityKo	timeZone	nicknameCity(비면 cityKo) — 정본. 도시는 더하기만 한다. 키는 (countryCode, cityEn)
+AD	Andorra la Vella	안도라라베야	Europe/Andorra	
+AE	Abu Dhabi	아부다비	Asia/Dubai	
+AE	Dubai	두바이	Asia/Dubai	
+AF	Kabul	카불	Asia/Kabul	
+AG	St. John's	세인트존스	America/Antigua	
+AI	The Valley	더밸리	America/Anguilla	
+AL	Tirana	티라나	Europe/Tirane	
+AM	Yerevan	예레반	Asia/Yerevan	
+AO	Luanda	루안다	Africa/Luanda	
+AQ	McMurdo	맥머도	Antarctica/McMurdo	
+AR	Buenos Aires	부에노스아이레스	America/Argentina/Buenos_Aires	
+AR	Córdoba	코르도바	America/Argentina/Cordoba	
+AR	Mendoza	멘도사	America/Argentina/Mendoza	
+AR	Salta	살타	America/Argentina/Salta	
+AS	Pago Pago	파고파고	Pacific/Pago_Pago	
+AT	Vienna	빈	Europe/Vienna	
+AT	Salzburg	잘츠부르크	Europe/Vienna	
+AU	Sydney	시드니	Australia/Sydney	
+AU	Melbourne	멜버른	Australia/Melbourne	
+AU	Brisbane	브리즈번	Australia/Brisbane	
+AU	Perth	퍼스	Australia/Perth	
+AU	Adelaide	애들레이드	Australia/Adelaide	
+AU	Canberra	캔버라	Australia/Sydney	
+AU	Hobart	호바트	Australia/Hobart	
+AU	Darwin	다윈	Australia/Darwin	
+AW	Oranjestad	오라녜스타트	America/Aruba	
+AX	Mariehamn	마리에함	Europe/Mariehamn	
+AZ	Baku	바쿠	Asia/Baku	
+BA	Sarajevo	사라예보	Europe/Sarajevo	
+BB	Bridgetown	브리지타운	America/Barbados	
+BD	Dhaka	다카	Asia/Dhaka	
+BE	Brussels	브뤼셀	Europe/Brussels	
+BE	Antwerp	안트베르펜	Europe/Brussels	
+BF	Ouagadougou	와가두구	Africa/Ouagadougou	
+BG	Sofia	소피아	Europe/Sofia	
+BH	Manama	마나마	Asia/Bahrain	
+BI	Gitega	기테가	Africa/Bujumbura	
+BI	Bujumbura	부줌부라	Africa/Bujumbura	
+BJ	Porto-Novo	포르토노보	Africa/Porto-Novo	
+BJ	Cotonou	코토누	Africa/Porto-Novo	
+BL	Gustavia	귀스타비아	America/St_Barthelemy	
+BM	Hamilton	해밀턴	Atlantic/Bermuda	
+BN	Bandar Seri Begawan	반다르스리브가완	Asia/Brunei	
+BO	Sucre	수크레	America/La_Paz	
+BO	La Paz	라파스	America/La_Paz	
+BQ	Kralendijk	크라렌디즈크	America/Kralendijk	
+BR	São Paulo	상파울루	America/Sao_Paulo	
+BR	Recife	레시페	America/Recife	
+BR	Fortaleza	포르탈레자	America/Fortaleza	
+BR	Manaus	마나우스	America/Manaus	
+BR	Belém	벨렘	America/Belem	
+BR	Porto Velho	포르토벨료	America/Porto_Velho	
+BR	Brasilia	브라질리아	America/Sao_Paulo	
+BR	Rio de Janeiro	리우데자네이루	America/Sao_Paulo	
+BS	Nassau	나소	America/Nassau	
+BT	Thimphu	팀부	Asia/Thimphu	
+BW	Gaborone	가보로네	Africa/Gaborone	
+BY	Minsk	민스크	Europe/Minsk	
+BZ	Belmopan	벨모판	America/Belize	
+BZ	Belize City	벨리즈시티	America/Belize	
+CA	Vancouver	밴쿠버	America/Vancouver	
+CA	Toronto	토론토	America/Toronto	
+CA	Calgary	캘거리	America/Edmonton	
+CA	Montreal	몬트리올	America/Toronto	
+CA	Waterloo	워털루	America/Toronto	
+CA	Ottawa	오타와	America/Toronto	
+CA	Edmonton	에드먼턴	America/Edmonton	
+CA	Halifax	핼리팩스	America/Halifax	
+CA	Winnipeg	위니펙	America/Winnipeg	
+CA	Victoria	빅토리아	America/Vancouver	
+CA	Regina	리자이나	America/Regina	
+CA	Moncton	몽턴	America/Moncton	
+CA	Whitehorse	화이트호스	America/Whitehorse	
+CA	Quebec City	퀘벡시티	America/Toronto	
+CA	St. John's	세인트존스	America/St_Johns	
+CC	West Island	웨스트아일랜드	Indian/Cocos	
+CD	Kinshasa	킨샤사	Africa/Kinshasa	
+CD	Lubumbashi	루붐바시	Africa/Lubumbashi	
+CF	Bangui	방기	Africa/Bangui	
+CG	Brazzaville	브라자빌	Africa/Brazzaville	
+CH	Zurich	취리히	Europe/Zurich	
+CH	Bern	베른	Europe/Zurich	
+CH	Geneva	제네바	Europe/Zurich	
+CI	Yamoussoukro	야무수크로	Africa/Abidjan	
+CI	Abidjan	아비장	Africa/Abidjan	
+CK	Rarotonga	라로통가	Pacific/Rarotonga	
+CL	Santiago	산티아고	America/Santiago	
+CL	Punta Arenas	푼타아레나스	America/Punta_Arenas	
+CM	Yaounde	야운데	Africa/Douala	
+CM	Douala	두알라	Africa/Douala	
+CN	Shanghai	상하이	Asia/Shanghai	
+CN	Beijing	베이징	Asia/Shanghai	
+CN	Guangzhou	광저우	Asia/Shanghai	
+CN	Shenzhen	선전	Asia/Shanghai	
+CN	Chengdu	청두	Asia/Shanghai	
+CN	Hangzhou	항저우	Asia/Shanghai	
+CN	Urumqi	우루무치	Asia/Urumqi	
+CO	Bogota	보고타	America/Bogota	
+CO	Medellin	메데인	America/Bogota	
+CR	San Jose	산호세	America/Costa_Rica	
+CU	Havana	하바나	America/Havana	
+CV	Praia	프라이아	Atlantic/Cape_Verde	
+CW	Willemstad	빌렘스타트	America/Curacao	
+CX	Flying Fish Cove	플라잉피시코브	Indian/Christmas	
+CY	Nicosia	니코시아	Asia/Nicosia	
+CZ	Prague	프라하	Europe/Prague	
+DE	Berlin	베를린	Europe/Berlin	
+DE	Munich	뮌헨	Europe/Berlin	
+DE	Frankfurt	프랑크푸르트	Europe/Berlin	
+DE	Hamburg	함부르크	Europe/Berlin	
+DE	Cologne	쾰른	Europe/Berlin	
+DE	Dusseldorf	뒤셀도르프	Europe/Berlin	
+DE	Stuttgart	슈투트가르트	Europe/Berlin	
+DJ	Djibouti	지부티	Africa/Djibouti	
+DK	Copenhagen	코펜하겐	Europe/Copenhagen	
+DM	Roseau	로조	America/Dominica	
+DO	Santo Domingo	산토도밍고	America/Santo_Domingo	
+DZ	Algiers	알제	Africa/Algiers	
+EC	Guayaquil	과야킬	America/Guayaquil	
+EC	Quito	키토	America/Guayaquil	
+EE	Tallinn	탈린	Europe/Tallinn	
+EG	Cairo	카이로	Africa/Cairo	
+EG	Alexandria	알렉산드리아	Africa/Cairo	
+EH	El Aaiún	엘아이운	Africa/El_Aaiun	
+ER	Asmara	아스마라	Africa/Asmara	
+ES	Madrid	마드리드	Europe/Madrid	
+ES	Barcelona	바르셀로나	Europe/Madrid	
+ES	Valencia	발렌시아	Europe/Madrid	
+ES	Seville	세비야	Europe/Madrid	
+ES	Las Palmas	라스팔마스	Atlantic/Canary	
+ET	Addis Ababa	아디스아바바	Africa/Addis_Ababa	
+FI	Helsinki	헬싱키	Europe/Helsinki	
+FJ	Suva	수바	Pacific/Fiji	
+FK	Stanley	스탠리	Atlantic/Stanley	
+FM	Palikir	팔리키르	Pacific/Pohnpei	
+FO	Torshavn	토르스하운	Atlantic/Faroe	
+FR	Paris	파리	Europe/Paris	
+FR	Lyon	리옹	Europe/Paris	
+FR	Marseille	마르세유	Europe/Paris	
+FR	Toulouse	툴루즈	Europe/Paris	
+FR	Lille	릴	Europe/Paris	
+FR	Nice	니스	Europe/Paris	
+FR	Bordeaux	보르도	Europe/Paris	
+GA	Libreville	리브르빌	Africa/Libreville	
+GB	London	런던	Europe/London	
+GB	Manchester	맨체스터	Europe/London	
+GB	Edinburgh	에든버러	Europe/London	
+GB	Cambridge	케임브리지	Europe/London	
+GB	Oxford	옥스퍼드	Europe/London	
+GB	Birmingham	버밍엄	Europe/London	
+GB	Bristol	브리스틀	Europe/London	
+GB	Glasgow	글래스고	Europe/London	
+GB	Belfast	벨파스트	Europe/London	
+GB	Cardiff	카디프	Europe/London	
+GD	St. George's	세인트조지스	America/Grenada	
+GE	Tbilisi	트빌리시	Asia/Tbilisi	
+GF	Cayenne	카옌	America/Cayenne	
+GG	St. Peter Port	세인트피터포트	Europe/Guernsey	
+GH	Accra	아크라	Africa/Accra	
+GI	Gibraltar	지브롤터	Europe/Gibraltar	
+GL	Nuuk	고드호프	America/Nuuk	
+GM	Banjul	반줄	Africa/Banjul	
+GN	Conakry	코나크리	Africa/Conakry	
+GP	Basse-Terre	바스테르	America/Guadeloupe	
+GQ	Malabo	말라보	Africa/Malabo	
+GR	Athens	아테네	Europe/Athens	
+GS	King Edward Point	킹에드워드포인트	Atlantic/South_Georgia	
+GT	Guatemala City	과테말라시티	America/Guatemala	
+GU	Hagatna	하갓냐	Pacific/Guam	
+GW	Bissau	비사우	Africa/Bissau	
+GY	Georgetown	조지타운	America/Guyana	
+HK	Hong Kong	홍콩	Asia/Hong_Kong	
+HN	Tegucigalpa	테구시갈파	America/Tegucigalpa	
+HR	Zagreb	자그레브	Europe/Zagreb	
+HT	Port-au-Prince	포르토프랭스	America/Port-au-Prince	
+HU	Budapest	부다페스트	Europe/Budapest	
+ID	Jakarta	자카르타	Asia/Jakarta	
+ID	Makassar	마카사르	Asia/Makassar	
+ID	Surabaya	수라바야	Asia/Jakarta	
+ID	Denpasar	덴파사르	Asia/Makassar	
+IE	Dublin	더블린	Europe/Dublin	
+IE	Cork	코크	Europe/Dublin	
+IL	Jerusalem	예루살렘	Asia/Jerusalem	
+IL	Tel Aviv	텔아비브	Asia/Jerusalem	
+IM	Douglas	더글러스	Europe/Isle_of_Man	
+IN	New Delhi	뉴델리	Asia/Kolkata	
+IN	Mumbai	뭄바이	Asia/Kolkata	
+IN	Bengaluru	벵갈루루	Asia/Kolkata	
+IN	Hyderabad	하이데라바드	Asia/Kolkata	
+IN	Chennai	첸나이	Asia/Kolkata	
+IN	Kolkata	콜카타	Asia/Kolkata	
+IN	Pune	푸네	Asia/Kolkata	
+IO	Chagos Archipelago	차고스	Indian/Chagos	
+IQ	Baghdad	바그다드	Asia/Baghdad	
+IR	Tehran	테헤란	Asia/Tehran	
+IS	Reykjavik	레이캬비크	Atlantic/Reykjavik	
+IT	Rome	로마	Europe/Rome	
+IT	Milan	밀라노	Europe/Rome	
+IT	Florence	피렌체	Europe/Rome	
+IT	Venice	베네치아	Europe/Rome	
+IT	Naples	나폴리	Europe/Rome	
+JE	St. Helier	세인트헬리어	Europe/Jersey	
+JM	Kingston	킹스턴	America/Jamaica	
+JO	Amman	암만	Asia/Amman	
+JP	Tokyo	도쿄	Asia/Tokyo	
+JP	Osaka	오사카	Asia/Tokyo	
+JP	Yokohama	요코하마	Asia/Tokyo	
+JP	Fukuoka	후쿠오카	Asia/Tokyo	
+JP	Kyoto	교토	Asia/Tokyo	
+JP	Nagoya	나고야	Asia/Tokyo	
+JP	Sapporo	삿포로	Asia/Tokyo	
+JP	Kobe	고베	Asia/Tokyo	
+JP	Sendai	센다이	Asia/Tokyo	
+JP	Hiroshima	히로시마	Asia/Tokyo	
+KE	Nairobi	나이로비	Africa/Nairobi	
+KG	Bishkek	비슈케크	Asia/Bishkek	
+KH	Phnom Penh	프놈펜	Asia/Phnom_Penh	
+KI	South Tarawa	사우스타라와	Pacific/Tarawa	
+KM	Moroni	모로니	Indian/Comoro	
+KN	Basseterre	바스테르	America/St_Kitts	
+KP	Pyongyang	평양	Asia/Pyongyang	
+KR	Seoul	서울	Asia/Seoul	
+KR	Seongnam	성남	Asia/Seoul	
+KR	Suwon	수원	Asia/Seoul	
+KR	Incheon	인천	Asia/Seoul	
+KR	Busan	부산	Asia/Seoul	
+KR	Daejeon	대전	Asia/Seoul	
+KR	Daegu	대구	Asia/Seoul	
+KR	Yongin	용인	Asia/Seoul	
+KR	Goyang	고양	Asia/Seoul	
+KR	Ansan	안산	Asia/Seoul	
+KR	Anyang	안양	Asia/Seoul	
+KR	Gwacheon	과천	Asia/Seoul	
+KR	Hwaseong	화성	Asia/Seoul	
+KR	Pyeongtaek	평택	Asia/Seoul	
+KR	Bucheon	부천	Asia/Seoul	
+KR	Hanam	하남	Asia/Seoul	
+KR	Gwangju	광주	Asia/Seoul	
+KR	Ulsan	울산	Asia/Seoul	
+KR	Sejong	세종	Asia/Seoul	
+KR	Changwon	창원	Asia/Seoul	
+KR	Cheonan	천안	Asia/Seoul	
+KR	Cheongju	청주	Asia/Seoul	
+KR	Jeonju	전주	Asia/Seoul	
+KR	Pohang	포항	Asia/Seoul	
+KR	Chuncheon	춘천	Asia/Seoul	
+KR	Wonju	원주	Asia/Seoul	
+KR	Jeju	제주	Asia/Seoul	
+KW	Kuwait City	쿠웨이트시티	Asia/Kuwait	
+KY	George Town	조지타운	America/Cayman	
+KZ	Almaty	알마티	Asia/Almaty	
+KZ	Astana	아스타나	Asia/Almaty	
+LA	Vientiane	비엔티안	Asia/Vientiane	
+LB	Beirut	베이루트	Asia/Beirut	
+LC	Castries	캐스트리스	America/St_Lucia	
+LI	Vaduz	파두츠	Europe/Vaduz	
+LK	Sri Jayawardenepura Kotte	스리자야와르데네푸라코테	Asia/Colombo	코테
+LK	Colombo	콜롬보	Asia/Colombo	
+LR	Monrovia	몬로비아	Africa/Monrovia	
+LS	Maseru	마세루	Africa/Maseru	
+LT	Vilnius	빌니우스	Europe/Vilnius	
+LU	Luxembourg	룩셈부르크	Europe/Luxembourg	
+LV	Riga	리가	Europe/Riga	
+LY	Tripoli	트리폴리	Africa/Tripoli	
+MA	Rabat	라바트	Africa/Casablanca	
+MA	Casablanca	카사블랑카	Africa/Casablanca	
+MC	Monaco	모나코	Europe/Monaco	
+MD	Chișinău	키시나우	Europe/Chisinau	
+ME	Podgorica	포드고리차	Europe/Podgorica	
+MF	Marigot	마리곳	America/Marigot	
+MG	Antananarivo	안타나나리보	Indian/Antananarivo	
+MH	Majuro	마주로	Pacific/Majuro	
+MK	Skopje	스코페	Europe/Skopje	
+ML	Bamako	바마코	Africa/Bamako	
+MM	Naypyidaw	네피도	Asia/Yangon	
+MM	Yangon	양곤	Asia/Yangon	
+MN	Ulaanbaatar	울란바토르	Asia/Ulaanbaatar	
+MO	Macao	마카오	Asia/Macau	
+MP	Saipan	사이판	Pacific/Saipan	
+MQ	Fort-de-France	포르드프랑스	America/Martinique	
+MR	Nouakchott	누악쇼트	Africa/Nouakchott	
+MS	Plymouth	플리머스	America/Montserrat	
+MS	Brades	브레이즈	America/Montserrat	
+MT	Valletta	발레타	Europe/Malta	
+MU	Port Louis	포트루이스	Indian/Mauritius	
+MV	Male	말레	Indian/Maldives	
+MW	Lilongwe	릴롱궤	Africa/Blantyre	
+MW	Blantyre	블랜타이어	Africa/Blantyre	
+MX	Mexico City	멕시코 시티	America/Mexico_City	
+MX	Cancún	칸쿤	America/Cancun	
+MX	Monterrey	몬테레이	America/Monterrey	
+MX	Tijuana	티후아나	America/Tijuana	
+MY	Kuala Lumpur	쿠알라룸푸르	Asia/Kuala_Lumpur	
+MY	Kuching	쿠칭	Asia/Kuching	
+MZ	Maputo	마푸토	Africa/Maputo	
+NA	Windhoek	빈트후크	Africa/Windhoek	
+NC	Nouméa	누메아	Pacific/Noumea	
+NE	Niamey	니아메	Africa/Niamey	
+NF	Kingston	킹스턴	Pacific/Norfolk	
+NG	Abuja	아부자	Africa/Lagos	
+NG	Lagos	라고스	Africa/Lagos	
+NI	Managua	마나과	America/Managua	
+NL	Amsterdam	암스테르담	Europe/Amsterdam	
+NL	Rotterdam	로테르담	Europe/Amsterdam	
+NL	The Hague	헤이그	Europe/Amsterdam	
+NL	Eindhoven	아인트호벤	Europe/Amsterdam	
+NL	Utrecht	위트레흐트	Europe/Amsterdam	
+NO	Oslo	오슬로	Europe/Oslo	
+NP	Kathmandu	카트만두	Asia/Kathmandu	
+NR	Yaren	야렌	Pacific/Nauru	
+NU	Alofi	알로피	Pacific/Niue	
+NZ	Auckland	오클랜드	Pacific/Auckland	
+NZ	Wellington	웰링턴	Pacific/Auckland	
+NZ	Christchurch	크라이스트처치	Pacific/Auckland	
+OM	Muscat	무스카트	Asia/Muscat	
+PA	Panama City	파나마시티	America/Panama	
+PE	Lima	리마	America/Lima	
+PF	Papeete	파페에테	Pacific/Tahiti	
+PG	Port Moresby	포트모르즈비	Pacific/Port_Moresby	
+PH	Manila	마닐라	Asia/Manila	
+PH	Cebu City	세부	Asia/Manila	
+PK	Islamabad	이슬라마바드	Asia/Karachi	
+PK	Karachi	카라치	Asia/Karachi	
+PK	Lahore	라호르	Asia/Karachi	
+PL	Warsaw	바르샤바	Europe/Warsaw	
+PL	Krakow	크라쿠프	Europe/Warsaw	
+PM	Saint-Pierre	생피에르	America/Miquelon	
+PN	Adamstown	애덤스타운	Pacific/Pitcairn	
+PR	San Juan	산후안	America/Puerto_Rico	
+PS	Gaza	가자	Asia/Gaza	
+PS	Hebron	헤브론	Asia/Hebron	
+PT	Lisbon	리스본	Europe/Lisbon	
+PT	Porto	포르투	Europe/Lisbon	
+PW	Ngerulmud	응게룰무드	Pacific/Palau	
+PY	Asunción	아순시온	America/Asuncion	
+QA	Doha	도하	Asia/Qatar	
+RE	Saint-Denis	생드니	Indian/Reunion	
+RO	Bucharest	부쿠레슈티	Europe/Bucharest	
+RS	Belgrade	베오그라드	Europe/Belgrade	
+RU	Moscow	모스크바	Europe/Moscow	
+RU	Vladivostok	블라디보스토크	Asia/Vladivostok	
+RU	Novosibirsk	노보시비르스크	Asia/Novosibirsk	
+RU	Yekaterinburg	예카테린부르크	Asia/Yekaterinburg	
+RU	Irkutsk	이르쿠츠크	Asia/Irkutsk	
+RU	Saint Petersburg	상트페테르부르크	Europe/Moscow	
+RW	Kigali	키갈리	Africa/Kigali	
+SA	Riyadh	리야드	Asia/Riyadh	
+SA	Jeddah	제다	Asia/Riyadh	
+SB	Honiara	호니아라	Pacific/Guadalcanal	
+SC	Victoria	빅토리아	Indian/Mahe	
+SD	Khartoum	카르툼	Africa/Khartoum	
+SE	Stockholm	스톡홀름	Europe/Stockholm	
+SG	Singapore	싱가포르	Asia/Singapore	
+SH	Jamestown	제임스타운	Atlantic/St_Helena	
+SI	Ljubljana	류블랴나	Europe/Ljubljana	
+SJ	Longyearbyen	롱이어비엔	Arctic/Longyearbyen	
+SK	Bratislava	브라티슬라바	Europe/Bratislava	
+SL	Freetown	프리타운	Africa/Freetown	
+SM	San Marino	산마리노	Europe/San_Marino	
+SN	Dakar	다카르	Africa/Dakar	
+SO	Mogadishu	모가디슈	Africa/Mogadishu	
+SR	Paramaribo	파라마리보	America/Paramaribo	
+SS	Juba	주바	Africa/Juba	
+ST	São Tomé	상투메	Africa/Sao_Tome	
+SV	San Salvador	산살바도르	America/El_Salvador	
+SX	Philipsburg	필립스뷔르흐	America/Lower_Princes	
+SY	Damascus	다마스쿠스	Asia/Damascus	
+SZ	Mbabane	음바바네	Africa/Mbabane	
+SZ	Lobamba	로밤바	Africa/Mbabane	
+TC	Grand Turk	그랜드 터크	America/Grand_Turk	
+TD	N’Djamena	엔자메나	Africa/Ndjamena	
+TF	Port-aux-Francais	포르토프랑세	Indian/Kerguelen	
+TG	Lomé	로메	Africa/Lome	
+TH	Bangkok	방콕	Asia/Bangkok	
+TH	Chiang Mai	치앙마이	Asia/Bangkok	
+TJ	Dushanbe	두샨베	Asia/Dushanbe	
+TK	Fakaofo	파카오푸	Pacific/Fakaofo	
+TL	Dili	딜리	Asia/Dili	
+TM	Ashgabat	아슈하바트	Asia/Ashgabat	
+TN	Tunis	튀니스	Africa/Tunis	
+TO	Nuku'alofa	누쿠알로파	Pacific/Tongatapu	
+TR	Ankara	앙카라	Europe/Istanbul	
+TR	Istanbul	이스탄불	Europe/Istanbul	
+TT	Port of Spain	포트오브스페인	America/Port_of_Spain	
+TV	Funafuti	푸나푸티	Pacific/Funafuti	
+TW	Taipei	타이베이	Asia/Taipei	
+TW	Kaohsiung	가오슝	Asia/Taipei	
+TZ	Dodoma	도도마	Africa/Dar_es_Salaam	
+TZ	Dar es Salaam	다르에스살람	Africa/Dar_es_Salaam	
+UA	Kyiv	키예프	Europe/Kyiv	
+UG	Kampala	캄팔라	Africa/Kampala	
+UM	Midway Atoll	미드웨이	Pacific/Midway	
+US	San Jose	산호세	America/Los_Angeles	
+US	San Francisco	샌프란시스코	America/Los_Angeles	SF
+US	Los Angeles	로스앤젤레스	America/Los_Angeles	LA
+US	Seattle	시애틀	America/Los_Angeles	
+US	New York	뉴욕	America/New_York	
+US	Atlanta	애틀랜타	America/New_York	
+US	Austin	오스틴	America/Chicago	
+US	San Diego	샌디에이고	America/Los_Angeles	
+US	Irvine	어바인	America/Los_Angeles	
+US	Chicago	시카고	America/Chicago	
+US	Boston	보스턴	America/New_York	
+US	Dallas	댈러스	America/Chicago	
+US	Houston	휴스턴	America/Chicago	
+US	Washington, D.C.	워싱턴 D.C.	America/New_York	DC
+US	Portland	포틀랜드	America/Los_Angeles	
+US	Philadelphia	필라델피아	America/New_York	
+US	Pittsburgh	피츠버그	America/New_York	
+US	Raleigh	롤리	America/New_York	
+US	Miami	마이애미	America/New_York	
+US	Denver	덴버	America/Denver	
+US	Phoenix	피닉스	America/Phoenix	
+US	Honolulu	호놀룰루	Pacific/Honolulu	
+US	Detroit	디트로이트	America/Detroit	
+US	Louisville	루이빌	America/Kentucky/Louisville	
+US	Indianapolis	인디애나폴리스	America/Indiana/Indianapolis	
+US	Boise	보이시	America/Boise	
+US	Anchorage	앵커리지	America/Anchorage	
+US	Juneau	주노	America/Juneau	
+US	Minneapolis	미니애폴리스	America/Chicago	
+US	St. Louis	세인트루이스	America/Chicago	
+US	Las Vegas	라스베이거스	America/Los_Angeles	
+US	Orlando	올랜도	America/New_York	
+US	Nashville	내슈빌	America/Chicago	
+US	Charlotte	샬럿	America/New_York	
+UY	Montevideo	몬테비데오	America/Montevideo	
+UZ	Tashkent	타슈켄트	Asia/Tashkent	
+UZ	Samarkand	사마르칸트	Asia/Samarkand	
+VA	Vatican	바티칸	Europe/Vatican	
+VC	Kingstown	킹스타운	America/St_Vincent	
+VE	Caracas	카라카스	America/Caracas	
+VG	Road Town	로드타운	America/Tortola	
+VI	Charlotte Amalie	샬럿아말리에	America/St_Thomas	
+VN	Hanoi	하노이	Asia/Ho_Chi_Minh	
+VN	Ho Chi Minh City	호찌민	Asia/Ho_Chi_Minh	
+VN	Da Nang	다낭	Asia/Ho_Chi_Minh	
+VU	Port Vila	포트빌라	Pacific/Efate	
+WF	Mata Utu	마타우투	Pacific/Wallis	
+WS	Apia	아피아	Pacific/Apia	
+YE	Sanaa	사나	Asia/Aden	
+YE	Aden	아덴	Asia/Aden	
+YT	Mamoudzou	마무주	Indian/Mayotte	
+ZA	Pretoria	프리토리아	Africa/Johannesburg	
+ZA	Cape Town	케이프타운	Africa/Johannesburg	
+ZA	Johannesburg	요하네스버그	Africa/Johannesburg	
+ZA	Bloemfontein	블룸폰테인	Africa/Johannesburg	
+ZM	Lusaka	루사카	Africa/Lusaka	
+ZW	Harare	하라레	Africa/Harare	

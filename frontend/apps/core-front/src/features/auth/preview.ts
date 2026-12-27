@@ -21,6 +21,7 @@ export const PREVIEW_USER: SessionUser = {
   role: 'MEMBER',
   timeZone: 'Asia/Seoul',
   onboardingCompletedAt: '2026-01-01T00:00:00Z',
+  profileCompleted: true,
 };
 
 export function isPreview(user: SessionUser | null): boolean {

@@ -54,7 +54,7 @@ public class MyAttendanceController {
             @RequestParam(defaultValue = "false") boolean includeWithdrawn) {
         return ResponseEntity.ok(
                 attendanceService.getAttendances(
-                        studyId, studyGroupId, meetingId, includeWithdrawn));
+                        studyId, studyGroupId, meetingId, includeWithdrawn, false));
     }
 
     @Operation(

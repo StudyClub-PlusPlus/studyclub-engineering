@@ -69,7 +69,8 @@ class AccountMarketingConsentIntegrationTest {
     private Account seedOnboardedAccount() {
         Account account = seedUnonboardedAccount();
         String nickname = "n" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        account.completeOnboarding(nickname, "Asia/Seoul", ONBOARDED_AT);
+        account.completeOnboarding(
+                "홍길동", nickname, "BE", "KR", "Seoul", "Asia/Seoul", ONBOARDED_AT);
         return accountRepository.save(account);
     }
 

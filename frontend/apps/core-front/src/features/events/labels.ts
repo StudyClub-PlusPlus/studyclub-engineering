@@ -53,6 +53,7 @@ export function applyBlockedMessage(reason: ApplyBlockedReason | null, locale: L
     ALREADY_REGISTERED: '이미 신청한 행사예요.',
     DECLINED_BEFORE: '참가 불가 처리된 행사는 다시 신청할 수 없어요.',
     FULL: '정원이 마감되었어요.',
+    PROFILE_REQUIRED: '프로필을 완성하면 신청할 수 있어요.',
   };
   const en: Record<ApplyBlockedReason, string> = {
     LOGIN_REQUIRED: 'Sign in to apply.',
@@ -64,6 +65,7 @@ export function applyBlockedMessage(reason: ApplyBlockedReason | null, locale: L
     ALREADY_REGISTERED: 'You already applied to this event.',
     DECLINED_BEFORE: 'You cannot apply again after being declined.',
     FULL: 'This event is full.',
+    PROFILE_REQUIRED: 'Complete your profile to apply.',
   };
   return locale === 'ko' ? ko[reason] : en[reason];
 }

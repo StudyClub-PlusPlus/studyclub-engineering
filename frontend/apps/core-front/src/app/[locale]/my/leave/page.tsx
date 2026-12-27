@@ -17,6 +17,7 @@ import { clearMyLocalData } from '@/features/account/local-state';
 import { getLeaveStudies, type LeaveStudiesResult, type LeaveStudy } from '@/features/account/repository';
 import { leaveFormSchema, type LeaveFormValues } from '@/features/account/schema';
 import { deleteAccount, getUser, type LeaveReason } from '@/features/auth/auth';
+import { leaveExitPath } from '@/features/profile-fields/access';
 
 const UNKNOWN_WARNING_TITLE = '스터디 목록을 확인하지 못했습니다';
 const UNKNOWN_WARNING_BODY =
@@ -66,6 +67,8 @@ export default function LeavePage() {
   const params = useParams();
   const router = useRouter();
   const locale = ((params?.locale as string) ?? 'ko') as Locale;
+  // 보충 입력에서 `?next=` 로 들어왔으면 취소 · 뒤로가 작성 중이던 보충 입력으로 돌아간다 (useSearchParams 는 Suspense 경계가 필요해 누를 때 읽는다)
+  const exitLeave = () => router.push(leaveExitPath(locale, new URLSearchParams(window.location.search).get('next')));
 
   const [studyCheck, setStudyCheck] = useState<LeaveStudiesResult | null>(null);
   // 빈 목록과 조회 실패를 구분하고, 재확인 중에도 탈퇴를 막는다.
@@ -144,7 +147,7 @@ export default function LeavePage() {
         variant='tertiary'
         size='sm'
         leadingIcon={<ArrowLeft size={15} />}
-        onClick={() => router.push(`/${locale}/my`)}
+        onClick={exitLeave}
         className='mb-6'
       >
         마이페이지
@@ -155,7 +158,7 @@ export default function LeavePage() {
         <ul className='mt-3 flex flex-col gap-1.5 type-body-sm text-fg-secondary'>
           <li>· 탈퇴는 즉시 처리되며 되돌릴 수 없습니다.</li>
           <li>· 같은 구글 계정으로 다시 가입할 수 있지만, 지난 기록은 돌아오지 않습니다.</li>
-          <li>· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보도 삭제됩니다.</li>
+          <li>· 회원 탈퇴 시 홈페이지에 저장된 디스코드 연동 정보는 삭제되지만, 이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않습니다.</li>
         </ul>
       </header>
 
@@ -223,7 +226,7 @@ export default function LeavePage() {
               ? '스터디 목록 확인이 끝나야 탈퇴할 수 있습니다.'
               : '탈퇴는 즉시 처리되며 되돌릴 수 없습니다.'}
           </p>
-          <Button variant='secondary' onClick={() => router.push(`/${locale}/my`)}>
+          <Button variant='secondary' onClick={exitLeave}>
             취소
           </Button>
           <Button
