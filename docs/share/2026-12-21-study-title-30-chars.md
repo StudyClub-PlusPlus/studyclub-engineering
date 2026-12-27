@@ -5,6 +5,8 @@
   - 01-planning/stories/study-create/PRD.md — 됨 (#663)
   - 01-planning/stories/study-edit/PRD.md — 됨 (#663)
   - frontend/packages/design/docs/design-system.md — 됨 (#663)
+  - 01-planning/_registry/policies/POL-0003-study-fields.md — 됨 (#695, 2026-12-28)
+  - 01-planning/_registry/policies/POL-0011-ux-writing.md — 됨 (#695, 2026-12-28)
 ---
 
 # 스터디 제목은 30자까지, 카드는 제목을 2줄까지 보여 준다
