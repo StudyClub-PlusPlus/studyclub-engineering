@@ -41,6 +41,7 @@ import { categoryGradient, categoryMeta, Pagination } from '@studyclub/ui';
 import { Badge, IconButton, Card, EmptyState, Select, cx } from '@studyclub/ui';
 import { Award, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { SPEC as LEAD_SPEC } from './[id]/meeting/[meetingId]/spec';
 import { MEETING_SPEC, SPEC } from './spec';
 import { ScreenSpecRegistrar } from '@/proto/annotate';
 import { cohortMonthOf, cohortProgress, cohortScore, cohortSpan } from '@/proto/club/club-card';
@@ -147,6 +148,10 @@ function schedulePath(locale: Locale, study: Study): string {
   return `/proto/core/${locale}/my/joined/${study.study_id}/schedule`;
 }
 
+function meetingPath(locale: Locale, study: Study, meetingId: string): string {
+  return `/proto/core/${locale}/my/joined/${study.study_id}/meeting/${encodeURIComponent(meetingId)}`;
+}
+
 function weekChip(category: string | undefined): { accent: string; tint: number } {
   const [accent] = categoryMeta(category).color;
   return { accent, tint: 14 };
@@ -216,7 +221,16 @@ function WeekStrip({
                         // ui-native: 달력 칸의 일정 — 스터디 색 띠가 칠해진 칸 전체가 누르는 곳
                         type='button'
                         title={`${hit.time} ${hit.title} ${hit.no === 0 ? '킥오프' : `${hit.no}회차`}`}
-                        onClick={() => study && router.push(schedulePath(locale, study))}
+                        data-anno='lead:8'
+                        onClick={() =>
+                          study &&
+                          router.push(
+                            // 클럽과 킥오프는 회차 상세가 없다.
+                            hit.no === 0 || !kindRules(study).meetings
+                              ? schedulePath(locale, study)
+                              : meetingPath(locale, study, hit.meetingId),
+                          )
+                        }
                         className='block w-full rounded-sm border-l-[3px] px-1.5 py-1 text-left type-label-lg hover:brightness-[0.97]'
                         style={{
                           borderLeftColor: accent,
@@ -346,6 +360,7 @@ function MyJoinedContent() {
       <NotificationReadReceipt target={requestedFilter ? `/my/joined?status=${requestedFilter}` : '/my/joined'} />
       <ScreenSpecRegistrar spec={SPEC} />
       <ScreenSpecRegistrar spec={MEETING_SPEC} />
+      <ScreenSpecRegistrar spec={LEAD_SPEC} />
       <header className='flex items-center justify-between gap-3'>
         <h1 data-anno='1' className='type-headline-lg'>내 스터디</h1>
         <StudyFeedbackButton locale={locale} />
@@ -484,6 +499,9 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
   const meId = role === 'captain' ? undefined : sheet.members[0]?.id;
   // 카드는 스터디 일정으로 간다. 참여를 중단한 스터디는 더 이상 참가자가 아니라 링크가 없다.
   const linked = !ended;
+  const upcoming = !club && linked && !completed ? upcomingMeeting(study, wallTz) : undefined;
+  // 킥오프는 회차 상세가 없다.
+  const next = upcoming && !isKickoff(upcoming) ? upcoming : undefined;
 
   return (
     <li>
@@ -564,7 +582,21 @@ function StudyItem({ study, locale, wallTz }: { study: Study; locale: Locale; wa
                 data-anno='4-4'
                 className={cx('min-w-0', ended ? 'type-label-lg text-fg-muted' : 'type-title-md text-fg')}
               >
-                {club ? cohortProgress(sheet, role === 'captain', meId) : upcomingOf(study, locale, wallTz)}
+                {club ? (
+                  cohortProgress(sheet, role === 'captain', meId)
+                ) : next ? (
+                  // 카드 전체 링크 위에 올린다 — 여기만 회차 상세로 간다.
+                  <Link
+                    data-anno='lead:6'
+                    href={meetingPath(locale, study, next.id)}
+                    className='relative z-10 inline-flex items-center gap-1 underline-offset-4 hover:underline'
+                  >
+                    {upcomingOf(study, locale, wallTz)}
+                    <ChevronRight size={16} aria-hidden='true' />
+                  </Link>
+                ) : (
+                  upcomingOf(study, locale, wallTz)
+                )}
               </p>
             </div>
           )}

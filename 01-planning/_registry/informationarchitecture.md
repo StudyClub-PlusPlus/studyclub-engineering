@@ -29,6 +29,7 @@
 | IA-045 | 내 알림함 | `/my/notifications` | IA-007 | ST-056 | 헤더 알림에서 진입 |
 | IA-044 | 스터디 일정(클럽) — 출석 판 | `/my/joined/{id}/schedule` | IA-009 | ST-044 | 스터디 일정과 같은 껍데기, 클럽 기수일 때 탭이 「출석 · 공지」. 첫 탭이 멤버 전원의 출석 판(보기만) |
 | IA-038 | 스터디 일정 — 공지 탭 | `/my/joined/{id}/schedule/notice` | IA-010 | ST-016 | 받는 사람 고르기 · 메일·디스코드 보내기 · 보낸 공지 기록(캡틴·네비게이터만 보인다) |
+| IA-047 | 회차 상세 | `/my/joined/{id}/meeting/{meetingId}` | IA-009 | ST-052 | 다음 회차 · 주간 일정 · 일정 탭의 회차 번호에서 진입. 제목 · 출석 · 2차 항목. 킥오프 제외 |
 | IA-012 | 찜한 스터디 | `/my/saved` | IA-007 | — | **고아** — 찜 Story 가 없다 (스펙: `specs/study-bookmark`). 내 스터디에서 버튼은 뺐다 |
 | IA-036 | 내 문의 | `/my/feedbacks` · `/my/feedbacks/{id}` | IA-007 | ST-035 | 목록 · 문의하기 팝업 · 상세(답변). 프로필 드롭다운에서 들어온다 |
 | IA-014 | 이용약관 | `/terms` | IA-001 | ST-014 | 푸터 링크 |
@@ -129,6 +130,7 @@
 | IA-030 | 유저 | ST-028 캡틴은 전체 회원 리스트를 조회할 수 있다. | [captain-list-users](../stories/captain-list-users/PRD.md) |
 | | | ST-029 캡틴은 유저에게 서로 다른 역할과 권한을 줄 수 있다. | [captain-grant-roles](../stories/captain-grant-roles/PRD.md) |
 | IA-046 | 유저 상세 | ST-057 캡틴은 개별 회원의 상세 정보와 활동 이력을 조회할 수 있다. | [captain-view-user-detail](../stories/captain-view-user-detail/PRD.md) |
+| IA-047 | 회차 상세 | ST-052 네비게이터는 회차 상세 페이지에서 주간 진행을 이끌 수 있다. | [navigator-lead-meeting](../stories/navigator-lead-meeting/PRD.md) |
 | | | ST-029 캡틴은 유저에게 서로 다른 역할과 권한을 줄 수 있다. — 상단 헤더 권한 변경 | [captain-grant-roles](../stories/captain-grant-roles/PRD.md) |
 | IA-035 | 공지 관리 | ST-033 캡틴은 스터디클럽 웹사이트에 공지를 올릴 수 있다. | [captain-post-notice](../stories/captain-post-notice/PRD.md) |
 | IA-037 | 문의·오류 신고 | ST-036 캡틴은 유저가 제출한 문의/오류신고를 조회할 수 있다. | [captain-view-feedbacks](../stories/captain-view-feedbacks/PRD.md) |
@@ -149,6 +151,7 @@ IA-001 홈 /
 ├─ IA-007 마이페이지 /my
 │  ├─ IA-008 회원 탈퇴 /my/leave
 │  ├─ IA-009 내 스터디 /my/joined
+│  │  ├─ IA-047 회차 상세 /my/joined/{id}/meeting/{meetingId}   (ST-052)
 │  │  └─ IA-010 스터디 일정 — 일정 /my/joined/{id}/schedule
 │  │     └─ IA-011 스터디 일정 — 출석 …/schedule/attendance
 │  │     └─ IA-038 스터디 일정 — 공지 …/schedule/notice

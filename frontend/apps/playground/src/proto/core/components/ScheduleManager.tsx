@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { calendarEvent, googleEventUrl } from '@core/lib/calendar';
@@ -77,6 +78,7 @@ export function ScheduleManager({
   startAdding = false,
   compact = false,
   calendarLocale,
+  meetingHref,
   onStartedAdding,
 }: {
   study: Study;
@@ -92,6 +94,8 @@ export function ScheduleManager({
   compact?: boolean;
   /** 참가자의 내 스터디 일정 화면에서만 한 회차를 캘린더에 추가한다. */
   calendarLocale?: Locale;
+  /** 주면 회차 번호가 회차 상세 링크가 된다 — 사용자 사이트의 내 반에서만. */
+  meetingHref?: (meetingId: string) => string;
 }) {
   const src = source ?? studySource(study, group.timeZone);
   const [adding, setAdding] = useState(canEdit && startAdding);
@@ -595,7 +599,20 @@ export function ScheduleManager({
                         data-anno={kickoff ? 'schedule:10' : undefined}
                         className='tnum border-t border-border px-4 py-2.5 text-center align-middle font-semibold'
                       >
-                        {kickoff ? '킥오프' : m.no}
+                        {meetingHref && !kickoff ? (
+                          <Link
+                            data-anno='lead:7'
+                            href={meetingHref(m.id)}
+                            aria-label={`${meetingLabel(m)} 상세`}
+                            className='text-brand underline underline-offset-4'
+                          >
+                            {m.no}
+                          </Link>
+                        ) : kickoff ? (
+                          '킥오프'
+                        ) : (
+                          m.no
+                        )}
                         {past && <span className='sr-only'> (지난 회차 · 고칠 수 없음)</span>}
                       </td>
                       <td className={cn(cell, 'tnum')}>
