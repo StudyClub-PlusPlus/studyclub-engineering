@@ -30,7 +30,7 @@ export const ONBOARDING_SCENARIOS = [
   'loading',
 ] as const;
 export type OnboardingScenario = (typeof ONBOARDING_SCENARIOS)[number];
-export const LOGIN_SCENARIOS = ['new', 'returning', 'backfill', 'existing', 'cancelled', 'error'] as const;
+export const LOGIN_SCENARIOS = ['new', 'returning', 'backfill', 'existing', 'captain', 'cancelled', 'error'] as const;
 export type LoginScenario = (typeof LOGIN_SCENARIOS)[number];
 
 const DRAFT_PREFIX = 'playground_onboarding_draft_v2_';

@@ -88,6 +88,7 @@
 | IA-008 | 회원 탈퇴 | ST-013 크루는 회원에서 탈퇴할 수 있다. | [crew-leave](../stories/crew-leave/PRD.md) |
 | IA-009 | 내 스터디 | ST-009 크루는 참여 중인 스터디를 모아 볼 수 있다. | [crew-joined-studies](../stories/crew-joined-studies/PRD.md) |
 | IA-045 | 내 알림함 · 헤더 알림 | ST-056 크루는 내 알림을 확인하고 관련 내용을 열어 볼 수 있다. | [crew-read-notifications](../stories/crew-read-notifications/PRD.md) |
+| 공통 헤더 | 프로필 메뉴 | ST-058 캡틴은 사이트 헤더 프로필 메뉴에서 백오피스를 새 탭으로 열 수 있다. | [captain-open-backoffice](../stories/captain-open-backoffice/PRD.md) |
 | IA-044 | 스터디 일정(클럽) | ST-044 크루는 클럽 기수의 출석 판을 볼 수 있다. | [crew-my-club](../stories/crew-my-club/PRD.md) |
 | IA-010 | 스터디 일정 — 일정 탭 | ST-015 네비게이터는 스터디 회차를 등록할 수 있다. | [navigator-register-sessions](../stories/navigator-register-sessions/PRD.md) |
 | | | ST-011 크루는 발표자를 신청할 수 있다. | [crew-apply-presenter](../stories/crew-apply-presenter/PRD.md) |

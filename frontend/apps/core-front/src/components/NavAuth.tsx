@@ -8,10 +8,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Locale } from '@studyclub/types';
 import { Button, ButtonLink } from '@studyclub/ui';
-import { ChevronDown, DoorOpen, Heart, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, DoorOpen, ExternalLink, Heart, LayoutDashboard, LogOut, UserRound } from 'lucide-react';
 
 import { getUser, logout, USER_CHANGED_EVENT, type SessionUser } from '@/features/auth/auth';
 import { IS_DEV, enterPreview as startPreview, syncPreview } from '@/features/auth/preview';
+import { BACKOFFICE_URL } from '@/lib/backoffice';
 import { announceMenuOpen, closeOnOtherMenu } from '@/lib/header-menus';
 
 export function NavAuth({ locale }: { locale: Locale }) {
@@ -136,6 +137,19 @@ export function NavAuth({ locale }: { locale: Locale }) {
             <Heart size={16} className='text-[var(--color-fg-muted)]' />
             {locale === 'en' ? 'Saved' : '찜한 스터디'}
           </Link>
+          {user.role === 'ADMIN' && (
+            <a
+              href={BACKOFFICE_URL}
+              target='_blank'
+              rel='noopener noreferrer'
+              onClick={() => setOpen(false)}
+              className='flex items-center gap-2.5 rounded-lg px-3 py-2 type-label-lg text-[var(--color-fg)] hover:bg-[var(--color-surface-subtle)]'
+            >
+              <LayoutDashboard size={16} className='text-[var(--color-fg-muted)]' />
+              {locale === 'en' ? 'Back office' : '백오피스'}
+              <ExternalLink size={14} aria-hidden='true' className='ml-auto text-[var(--color-fg-muted)]' />
+            </a>
+          )}
           {/* 「문의·오류 신고」는 푸터에 있다 — 눌러야 나오는 자리에 두면 할 말이 생긴 사람이 찾지 못한다 */}
           <div className='my-1 h-px bg-[var(--color-border)]' />
           <button
