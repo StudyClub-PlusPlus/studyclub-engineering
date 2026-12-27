@@ -8,6 +8,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { AnalyticsPrivacy } from '@/components/AnalyticsPrivacy';
 import { PageViewTracker } from '@/components/PageViewTracker';
+import { RoleSync } from '@/components/RoleSync';
 import { ThirdPartyAnalytics } from '@/components/ThirdPartyAnalytics';
 import { dropLegacyDemoSeed } from '@/features/account/local-state';
 import { getQueryClient } from '@/lib/query-client';
@@ -40,6 +41,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThirdPartyAnalytics />
       <AnalyticsPrivacy />
       <PageViewTracker />
+      <RoleSync />
       {USE_MSW && <MswQueryInvalidator />}
       {children}
     </QueryClientProvider>
