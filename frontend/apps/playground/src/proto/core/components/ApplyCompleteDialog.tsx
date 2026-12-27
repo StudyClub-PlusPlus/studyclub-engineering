@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import type { Locale } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
+import { useStudyListHref } from '@core/lib/study-list-return';
 import { ButtonLink, Modal } from '@studyclub/ui';
 
 /**
@@ -27,6 +28,7 @@ export function ApplyCompleteDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const listHref = useStudyListHref(locale);
   return (
     <Modal
       open={open}
@@ -37,7 +39,7 @@ export function ApplyCompleteDialog({
           <ButtonLink
             data-anno='complete:2'
             variant='secondary'
-            href={`/proto/core/${locale}/studies`}
+            href={listHref}
             linkAs={Link}
             onClick={onClose}
           >

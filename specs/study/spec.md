@@ -33,6 +33,7 @@
 > 갱신: 2026-12-23 — 상세 응답에 `captainNickname`(담당 캡틴의 닉네임만) · `viewCount` 와 `POST /api/studies/{studyId}/views` 추가. 퍼널·계측: 이벤트 추가 없음
 > 갱신: 2026-10-30 — `STUDY_RECRUITMENT.START_AT` NULL 허용(V49). 등록은 비워 두고 공개할 때 채우며, 공개 취소하면 비운다 — 등록 직후 신청 폼이 「모집이 시작되어」로 잠기던 버그를 고친다. 기존 DRAFT 스터디의 값도 V49 가 비운다
 > 갱신: 2026-12-23 — 백오피스 스터디 상세 `closesOnPublish` · `canLinkDiscord` · `creatorNickname` · `createdAtFormatted` (구현 PR #682)
+> 갱신: 2026-12-27 — 목록 조회를 코드대로 적는다: 정렬은 단계 순·같은 단계에서는 최근 등록 순, `status` 4단계, `recruitDeadlineBefore` · `offset` · `limit`
 
 ## 엔드포인트 목록
 
@@ -239,19 +240,24 @@ private StudyDetailResponse toDetail(Study study) {
 | 이름     | 타입   | 필수 | 설명                                                                                                                              |
 | -------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------------------------- |
 | keyword  | String | N    | 제목·소개 부분일치 검색 (대소문자 무관)                                                                                           |
-| status   | String | N    | 모집 상태 필터. `recruiting` / `ongoing` / `closed`                                                                               |
+| status   | String | N    | 단계 필터. `RECRUITING` / `UPCOMING` / `ONGOING` / `CLOSED`                                                                       |
 | recruitmentZone | String | N | 모집 시간대 필터 — IANA 하나. `selected` 에 그 지역이 있거나 `all` · `unset`(모집 회차 없음 포함)이면 나온다. 무효 · 오프셋 값은 400 (timezone §3.2) |
 | timeZone | String | N | 시각 표시 대체값(기기 시간대). 로그인 회원은 프로필이 먼저 (timezone §3.4) |
 | category | String | N    | 분야 필터 (API enum 값, 예: `AI_ML`·`ALGORITHM`). 유효값은 [CATEGORY_DISPLAY](../../frontend/packages/utils/src/constants.ts) 참고 |
+| recruitDeadlineBefore | Instant | N | 지금 신청할 수 있고 모집 마감이 이 시각 전인 스터디만 |
+| offset | int | N | 건너뛸 건수. 기본 0, 음수는 0 |
+| limit | int | N | 받을 건수. 기본 20. 컨트롤러에 상한 검증 없음. 사용자 사이트는 100을 보낸다 |
 
 > **응답의 킥오프**: 항목마다 `kickoffAt`(UTC, 없으면 null)과 `kickoffAtFormatted`(`FormattedInstant`)를 싣는다. 킥오프 반의 첫 회차 예정 시각이며 클럽은 늘 null 이다. 카드는 신청을 받는 시작 전 스터디에만 보인다.
 
-> **정렬**: 지원하지 않는다 — 항상 최신순(등록 순번) 고정.
+> **정렬**: 고르는 정렬은 없다 — 모집 중 → 시작 예정 → 진행 중 → 종료, 같은 단계에서는 최근 등록 순(`studyId` 내림차순).
+>
+> **응답**: `{ items, total, offset, limit, displayTimeZone }`.
 
 > **공개 기준**: 목록에는 `STATUS != DRAFT` 인 스터디만 나온다. 별도 숨김 플래그는 없다(`IS_HIDDEN` 은 V27 에서 삭제)
 > (`STATUS` 가 5단계라 `= OPEN` 만으로는 `ONGOING`·`ENDED`·`CLOSED` 를 놓친다).
 > **모집 시작 일자(`START_AT`) 는 공개 판정에 쓰지 않는다** — `STATUS` 와 별개 필드라 동기화가 어긋날
-> 수 있어서다([ERD](../../docs/erd/STUDY.md#공개-여부) 참고). `status` 필터 값은 5단계로 늘어난다.
+> 수 있어서다([ERD](../../docs/erd/STUDY.md#공개-여부) 참고). `status` 필터 값은 `STATUS` 가 아니라 4단계(`StudyPhase`)다.
 >
 > **사이트 상태 표기**: `DRAFT` 안 보임 / `OPEN` = 모집 중 / `ONGOING` = 진행 중 / `ENDED`·`CLOSED` = 종료 ([ERD](../../docs/erd/STUDY.md#사용자-사이트-표기)).
 >

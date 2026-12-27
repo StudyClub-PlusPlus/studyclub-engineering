@@ -14,6 +14,7 @@ import { wallParts } from '@core/lib/meetings';
 import { progressZoneLabel } from '@core/lib/progress-zone';
 import { recruitBadge, studyStartValue } from '@core/lib/recruit';
 import { zoneAbbreviation } from '@core/lib/schedule-timezone';
+import { useStudyListHref } from '@core/lib/study-list-return';
 import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { mockViewCount } from '@core/lib/view-count';
 import { getStudyCrew, recruitCapacity, studies as mockStudies } from '@studyclub/mock';
@@ -43,6 +44,7 @@ export function StudyDetailView({
   locale: Locale;
 }) {
   const zone = useDisplayTimeZone();
+  const listHref = useStudyListHref(locale);
   const [sourceStudy, setStudy] = useState<Study | null>(initialStudy);
   const study = useRecruitmentStudies(sourceStudy ? [sourceStudy] : [])[0] ?? null;
   useRecruitmentClock(study ? [study] : []);
@@ -96,7 +98,7 @@ export function StudyDetailView({
       <div className={`${PAGE} py-20 text-center`}>
         <p className='type-title-md text-fg-secondary'>{t(message, locale)}</p>
         <div className='mt-4 flex items-center justify-center gap-3'>
-          <ButtonLink linkAs={Link} href={`/proto/core/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
+          <ButtonLink linkAs={Link} href={listHref} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
             {m('common.back_studies', locale)}
           </ButtonLink>
           <StudyFeedbackButton locale={locale} />
@@ -155,7 +157,7 @@ export function StudyDetailView({
       ))}
       <div className='flex items-center justify-between gap-3'>
         <Link
-          href={`/proto/core/${locale}/studies`}
+          href={listHref}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
         >
           <ArrowLeft size={15} /> {m('common.back_studies', locale)}

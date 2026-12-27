@@ -1,15 +1,17 @@
 import type { Study } from '@studyclub/types';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StudyDetailView } from './StudyDetailView';
 
 const study = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
+  error: null as Error | null,
   recorded: undefined as { viewCount: number } | undefined,
 }));
 vi.mock('@/features/studies/queries', () => ({
-  useStudyDetail: () => ({ data: study.current as unknown as Study, error: null, isPending: false }),
+  useStudyDetail: () => ({ data: study.current as unknown as Study, error: study.error, isPending: false }),
   useStudyViewCount: () => ({ data: study.recorded }),
 }));
 vi.mock('@/features/applications/ApplyButton', () => ({ ApplyButton: () => null }));
@@ -101,5 +103,57 @@ describe('스터디 상세 — 신청 버튼 위 정원 · 모집 마감', () =>
     render(<StudyDetailView id={1} locale='ko' />);
 
     expect(screen.queryByText(/참여하려면 신청|자동으로 이어집니다/)).not.toBeInTheDocument();
+  });
+});
+
+describe('스터디 상세 — 「스터디 목록」 링크', () => {
+  afterEach(() => {
+    sessionStorage.clear();
+    study.error = null;
+    vi.restoreAllMocks();
+  });
+
+  const href = () => screen.getByRole('link', { name: '스터디 목록' }).getAttribute('href');
+  const query = 'q=react&status=recruiting&category=AI_ML&tz=Asia%2FSeoul&page=2';
+
+  it('마지막으로 본 목록 조건으로 간다', () => {
+    study.current = base;
+    sessionStorage.setItem('sc_study_list', query);
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(href()).toBe(`/ko/studies?${query}`);
+  });
+
+  it('상세를 못 불러온 화면의 단추도 같다', () => {
+    study.current = base;
+    study.error = new Error('down');
+    sessionStorage.setItem('sc_study_list', query);
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(href()).toBe(`/ko/studies?${query}`);
+  });
+
+  it('서버 렌더는 저장한 조건을 붙이지 않는다', () => {
+    study.current = base;
+    sessionStorage.setItem('sc_study_list', query);
+
+    expect(renderToString(<StudyDetailView id={1} locale='ko' />)).toContain('href="/ko/studies"');
+  });
+
+  it('저장한 조건이 없으면 처음 상태의 목록으로 간다', () => {
+    study.current = base;
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(href()).toBe('/ko/studies');
+  });
+
+  it('저장소가 막혀 있으면 처음 상태의 목록으로 간다', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    study.current = base;
+    render(<StudyDetailView id={1} locale='ko' />);
+
+    expect(href()).toBe('/ko/studies');
   });
 });
