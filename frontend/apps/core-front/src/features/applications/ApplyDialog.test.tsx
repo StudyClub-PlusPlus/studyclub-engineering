@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplyDialog } from '@/features/applications/ApplyDialog';
 import { syncDiscordNickname } from '@/features/profile/discord';
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/features/auth/auth', () => ({
   getUser: () => ({ id: 7 }),
   setUser: vi.fn(),
@@ -55,11 +57,18 @@ function form(levelOptions: string[], questionVersion: string) {
   };
 }
 
-function mount(forms: unknown[], submitReplies: Response[]) {
+function mount(
+  forms: unknown[],
+  submitReplies: Response[],
+  { myStudies, onClose = vi.fn() }: { myStudies?: unknown[]; onClose?: () => void } = {},
+) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') return Promise.resolve(submitReplies.shift()!);
     if (url.includes('/application-form')) {
       return Promise.resolve(new Response(JSON.stringify(forms.length > 1 ? forms.shift() : forms[0])));
+    }
+    if (myStudies && url.endsWith('/api/me/studies')) {
+      return Promise.resolve(new Response(JSON.stringify({ items: myStudies })));
     }
     return Promise.resolve(new Response('{}', { status: 404 }));
   });
@@ -67,7 +76,7 @@ function mount(forms: unknown[], submitReplies: Response[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ApplyDialog study={study} locale='ko' open onClose={vi.fn()} onSubmitted={vi.fn()} />
+      <ApplyDialog study={study} locale='ko' open onClose={onClose} onSubmitted={vi.fn()} />
     </QueryClientProvider>,
   );
   return fetch;
@@ -75,6 +84,8 @@ function mount(forms: unknown[], submitReplies: Response[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  push.mockClear();
 });
 
 describe('스터디 신청 — 디스코드 서버 별명', () => {
@@ -256,5 +267,91 @@ describe('스터디 신청 — 요일 문항을 끈 폼', () => {
     await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
     const body = JSON.parse(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string);
     expect(body.availableDays).toEqual([]);
+  });
+});
+
+describe('스터디 신청 — 완료 창의 다음 길', () => {
+  const joined = (relation: string) => ({
+    studyId: 1,
+    title: '알고리즘 스터디',
+    category: 'SOFTWARE',
+    studyKind: 'STUDY',
+    startAt: null,
+    endAt: null,
+    relation,
+    participantRole: 'MEMBER',
+    captain: false,
+    discordChannelUrl: null,
+    driveUrl: null,
+    attendanceRate: null,
+    meetings: [],
+  });
+
+  async function submit(options?: Parameters<typeof mount>[2]) {
+    mount(
+      [{ ...form([], 'v1'), questions: [], askAvailableDays: false }],
+      [new Response(null, { status: 201 })],
+      options,
+    );
+    await screen.findByRole('textbox', { name: /디스코드 서버 별명/ });
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+    await screen.findByRole('heading', { name: '스터디 신청 완료' });
+  }
+
+  it('스터디 목록은 같은 창, 내 스터디는 새 창으로 가는 링크 둘만 두고 이동할지 묻지 않는다', async () => {
+    await submit();
+
+    expect(
+      screen.getByText('스터디 신청이 완료되었습니다. 내 스터디에서 일정과 공지를 볼 수 있습니다.'),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('link', { name: '스터디 목록' });
+    expect(list).toHaveAttribute('href', '/ko/studies');
+    expect(list).not.toHaveAttribute('target');
+    expect(screen.getByRole('link', { name: '내 스터디 (새 창)' })).toHaveAttribute('target', '_blank');
+    expect(screen.getAllByRole('button', { name: '닫기' })).toHaveLength(1);
+  });
+
+  it.each([
+    ['UPCOMING', 'upcoming'],
+    ['ONGOING', 'active'],
+  ])('서버의 relation 이 %s 면 내 스터디의 %s 탭을 연다', async (relation, tab) => {
+    await submit({ myStudies: [joined(relation)] });
+
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: '내 스터디 (새 창)' })).toHaveAttribute(
+        'href',
+        `/ko/my/joined?status=${tab}`,
+      ),
+    );
+  });
+
+  it('참여 상태를 모르면 전체 탭을 연다', async () => {
+    await submit();
+
+    expect(screen.getByRole('link', { name: '내 스터디 (새 창)' })).toHaveAttribute('href', '/ko/my/joined?status=all');
+  });
+
+  it('내 스터디를 새 창으로 열면 이 창과 완료 창은 그대로 남는다', async () => {
+    const opened = { opener: window } as unknown as Window;
+    const open = vi.spyOn(window, 'open').mockReturnValue(opened);
+    const onClose = vi.fn();
+    await submit({ onClose });
+
+    await userEvent.click(screen.getByRole('link', { name: '내 스터디 (새 창)' }));
+
+    expect(open).toHaveBeenCalledWith('/ko/my/joined?status=all', '_blank');
+    expect(opened.opener).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: '스터디 신청 완료' })).toBeInTheDocument();
+  });
+
+  it('새 창이 차단되면 같은 창에서 내 스터디로 간다', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await submit();
+
+    await userEvent.click(screen.getByRole('link', { name: '내 스터디 (새 창)' }));
+
+    expect(push).toHaveBeenCalledWith('/ko/my/joined?status=all');
   });
 });

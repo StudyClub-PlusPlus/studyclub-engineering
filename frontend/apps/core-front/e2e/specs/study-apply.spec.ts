@@ -228,7 +228,7 @@ test.describe('크루 스터디 신청 E2E 플로우 (PRD: crew-submit-applicati
   });
 
   // ── [시나리오 6] 정상 제출 및 완료 팝업, 딥링크 확인 ─────────────────────────
-  test('모든 필드를 유효하게 작성 후 제출하면 신청 완료 모달이 뜨고 내 스터디 이동 링크를 제공한다', async ({
+  test('모든 필드를 유효하게 작성 후 제출하면 신청 완료 모달이 뜨고 스터디 목록 · 내 스터디 링크를 제공한다', async ({
     page,
   }) => {
     await seedSession(page, { authenticated: true, discordLinked: true });
@@ -282,9 +282,8 @@ test.describe('크루 스터디 신청 E2E 플로우 (PRD: crew-submit-applicati
     await expect(completeDialog.getByText(/스터디 신청이 완료되었습니다/i)).toBeVisible();
     await expect(completeDialog.getByText(/수정할 수 없습니다/)).toHaveCount(0);
 
-    // "내 스터디 보러 가기" 버튼 확인
-    const myStudiesBtn = completeDialog.getByRole('button', { name: /내 스터디 보러 가기/i });
-    await expect(myStudiesBtn).toBeVisible();
+    await expect(completeDialog.getByRole('link', { name: '스터디 목록' })).toBeVisible();
+    await expect(completeDialog.getByRole('link', { name: '내 스터디 (새 창)' })).toHaveAttribute('target', '_blank');
 
     // 닫기 버튼 클릭 시 완료 다이얼로그 닫힘
     await completeDialog
