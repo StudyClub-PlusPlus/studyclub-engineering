@@ -19,6 +19,7 @@ import { type NavigatorGroup, type ScheduleRole } from '@/features/schedule/meet
 import { useStudyGroupInfo, useStudyMeetings } from '@/features/schedule/queries';
 import { StudyInfoCard } from '@/features/schedule/StudyInfoCard';
 import { useStudyDetail } from '@/features/studies/queries';
+import { BACKOFFICE_URL } from '@/lib/backoffice';
 import { ApiError } from '@/lib/http';
 import { t } from '@/lib/i18n';
 
@@ -34,8 +35,6 @@ type ManageCtx = {
   ownGroup: boolean;
   setDirty: (dirty: boolean) => void;
 };
-
-const BACKOFFICE_BASE = process.env.NEXT_PUBLIC_BACKOFFICE_URL ?? 'http://localhost:4701';
 
 const Ctx = createContext<ManageCtx | null>(null);
 
@@ -248,7 +247,7 @@ export function StudyManageShell({ children }: { children: ReactNode }) {
                   size='sm'
                   variant='secondary'
                   trailingIcon={<ExternalLink size={14} />}
-                  onClick={() => window.open(`${BACKOFFICE_BASE}/studies/${study.id}?tab=attendance`, '_blank')}
+                  onClick={() => window.open(`${BACKOFFICE_URL}/studies/${study.id}?tab=attendance`, '_blank')}
                 >
                   백오피스 출석부
                 </Button>
