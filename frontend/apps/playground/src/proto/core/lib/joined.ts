@@ -48,7 +48,8 @@ export function lifeStatus(study: Study): LifeStatus {
   if (endKindOf(study)) return 'ended';
   if (study.id === 'ai-paper-study') return 'active';
   if (study.status === 'closed') return 'ended';
-  if (study.status === 'recruiting') return 'upcoming';
+  // 서버의 relation 과 같다: 시작일이 없으면 참여중
+  if (study.status === 'recruiting') return study.startAt ? 'upcoming' : 'active';
   return 'active';
 }
 

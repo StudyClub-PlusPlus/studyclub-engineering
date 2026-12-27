@@ -21,12 +21,13 @@
  *         "fullPage": false,                         // 기본 false — 첫 화면만
  *         "click": ["문항별"],                        // 찍기 전에 누를 버튼·링크·체크박스·서랍 머리의 글자 (순서대로)
  *         "fill": { "#reopen-deadline": "2026-12-24" }, // click 다음에 채울 입력 칸 — 라벨(aria-label) 또는 #id · `textarea[aria-label="…"]` 같은 CSS → 값
- *         "select": { "반 개수": "4" },                // fill 다음에 고를 셀렉트 — 라벨(aria-label) → option value
+ *         "select": { "반 개수": "4" },                // fill 다음에 고를 셀렉트 — 라벨(aria-label) 또는 CSS → option value
  *         "clickAfter": ["저장"],                     // select 다음에 누를 버튼·링크의 글자 (순서대로)
  *         "scrollTo": "[data-anno=\"retros:3\"]",     // 찍기 전에 이 요소를 화면 가운데로
  *         "scrollLeft": { "selector": "...", "px": 600 }, // 가로 스크롤 상자를 민다
  *         "hover": "월 21시 KST · 9명",               // 찍기 직전에 마우스를 올릴 버튼의 글자 (말풍선 · 툴팁)
  *         "annotate": false,                         // true 면 번호 주석을 켜고 찍는다
+ *         "clickPanel": "aside button:has-text(\"신청 완료\")", // annotate 다음에 누를 설명 패널의 단추 (CSS)
  *         "storage": { "sc_retro_captain_on_roster": { "1": false } } // 이 샷만 브라우저 저장소에 더 넣을 값 (프로토 가정 바꾸기)
  *       }
  *     ]
@@ -176,7 +177,9 @@ async function capture(browser, shot) {
     await page.waitForTimeout(400);
   }
   for (const [label, value] of Object.entries(shot.select ?? {})) {
-    await page.getByLabel(label, { exact: true }).first().selectOption(value, { timeout: 15_000 });
+    // 라벨이 연결되지 않은 셀렉트는 `fill` 처럼 CSS 로 고른다
+    const field = label.startsWith('#') || label.includes('[') ? page.locator(label) : page.getByLabel(label, { exact: true });
+    await field.first().selectOption(value, { timeout: 15_000 });
     await page.waitForTimeout(800);
   }
   await clickAll(shot.clickAfter);
@@ -205,6 +208,11 @@ async function capture(browser, shot) {
   }
   if (shot.annotate) {
     await page.keyboard.press('a');
+    await page.waitForTimeout(600);
+  }
+  if (shot.clickPanel) {
+    // 설명 패널은 모달 배경에 가려 마우스로 누를 수 없다
+    await page.locator(shot.clickPanel).first().dispatchEvent('click');
     await page.waitForTimeout(600);
   }
   if (shot.hover) {

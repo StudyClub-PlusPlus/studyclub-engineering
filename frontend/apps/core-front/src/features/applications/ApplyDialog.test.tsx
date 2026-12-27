@@ -9,8 +9,12 @@ import { syncDiscordNickname } from '@/features/profile/discord';
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const session = vi.hoisted(() => ({ user: { id: 7 } as { id: number } | null }));
 vi.mock('@/features/auth/auth', () => ({
-  getUser: () => ({ id: 7 }),
+  getUser: () => session.user,
+  clearSession: vi.fn(() => {
+    session.user = null;
+  }),
   setUser: vi.fn(),
   USER_CHANGED_EVENT: 'user-changed',
 }));
@@ -60,7 +64,11 @@ function form(levelOptions: string[], questionVersion: string) {
 function mount(
   forms: unknown[],
   submitReplies: Response[],
-  { myStudies, onClose = vi.fn() }: { myStudies?: unknown[]; onClose?: () => void } = {},
+  {
+    myStudies,
+    onClose = vi.fn(),
+    onRequireStep,
+  }: { myStudies?: unknown[]; onClose?: () => void; onRequireStep?: (step: string) => void } = {},
 ) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') return Promise.resolve(submitReplies.shift()!);
@@ -76,7 +84,14 @@ function mount(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ApplyDialog study={study} locale='ko' open onClose={onClose} onSubmitted={vi.fn()} />
+      <ApplyDialog
+        study={study}
+        locale='ko'
+        open
+        onClose={onClose}
+        onSubmitted={vi.fn()}
+        onRequireStep={onRequireStep}
+      />
     </QueryClientProvider>,
   );
   return fetch;
@@ -86,6 +101,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   push.mockClear();
+  session.user = { id: 7 };
+  window.sessionStorage.clear();
 });
 
 describe('스터디 신청 — 디스코드 서버 별명', () => {
@@ -353,5 +370,64 @@ describe('스터디 신청 — 완료 창의 다음 길', () => {
     await userEvent.click(screen.getByRole('link', { name: '내 스터디 (새 창)' }));
 
     expect(push).toHaveBeenCalledWith('/ko/my/joined?status=all');
+  });
+});
+
+describe('스터디 신청 — 제출 중 세션 끊김', () => {
+  // http() 는 401 을 받으면 갱신을 한 번 시도한다. 갱신도 401 이면 원래 401 을 돌려준다
+  const expired = () => [
+    new Response(JSON.stringify({ errorCode: 'UNAUTHORIZED', errorMessage: '인증이 필요합니다' }), { status: 401 }),
+    new Response(null, { status: 401 }),
+  ];
+
+  async function submitExpired(onClose = vi.fn(), onRequireStep = vi.fn()) {
+    const fetch = mount([{ ...form([], 'v1'), askAvailableDays: false }], expired(), { onClose, onRequireStep });
+    await userEvent.type(await screen.findByRole('textbox', { name: /지원 사유/ }), '함께해요');
+    await userEvent.click(screen.getByRole('button', { name: '신청' }));
+    await screen.findByText('다시 로그인해 주세요.');
+    return { fetch, onClose, onRequireStep };
+  }
+
+  it('로그인 안내를 보이고 서버 문장과 다시 시도는 보이지 않으며 쓰던 답은 남는다', async () => {
+    await submitExpired();
+
+    expect(screen.queryByText('인증이 필요합니다')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /지원 사유/ })).toHaveValue('함께해요');
+    await userEvent.click(screen.getByRole('button', { name: '로그인 안내' }));
+    expect(screen.getByText('로그인하면 신청 창이 다시 열리고 쓰던 답이 남아 있어요.')).toBeInTheDocument();
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('로그인을 누르면 로그인 정보가 먼저 비워졌어도 별명을 뺀 답을 쓴 회원 것으로 보관하고 로그인으로 보낸다', async () => {
+    const { onRequireStep } = await submitExpired();
+    session.user = null;
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }));
+
+    const saved = JSON.parse(window.sessionStorage.getItem('sc_apply_draft_7_1')!);
+    expect(saved.answers).toEqual({ reason: '함께해요' });
+    expect(saved.discordNickname).toBe('');
+    expect(session.user).toBeNull();
+    expect(onRequireStep).toHaveBeenCalledWith('login');
+  });
+
+  it('로그인하고 돌아와 창이 열리면 답을 한 번 복원하고 자동으로 제출하지 않는다', async () => {
+    window.sessionStorage.setItem(
+      'sc_apply_draft_7_1',
+      JSON.stringify({ agreed: false, days: [], answers: { reason: '함께해요' }, otherSelected: {}, otherTexts: {} }),
+    );
+    const fetch = mount([form([], 'v1')], []);
+
+    expect(await screen.findByRole('textbox', { name: /지원 사유/ })).toHaveValue('함께해요');
+    expect(window.sessionStorage.length).toBe(0);
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+
+  it('안내에서 취소하면 답을 보관하지 않고 닫는다', async () => {
+    const { onClose } = await submitExpired();
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(0);
   });
 });

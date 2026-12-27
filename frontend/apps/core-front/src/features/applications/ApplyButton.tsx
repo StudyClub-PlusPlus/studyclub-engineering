@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 
 import { ApplyDialog } from '@/features/applications/ApplyDialog';
 import { ApplyDiscordGate } from '@/features/applications/ApplyDiscordGate';
+import { takeApplyDraft } from '@/features/applications/draft';
 import { shouldWaitForMyApplication } from '@/features/applications/intent-resume';
 import { useMyApplication } from '@/features/applications/queries';
 import { addApplication, getApplication } from '@/features/applications/storage';
@@ -85,7 +86,11 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
 
     const user = getUser();
     if (!user?.onboardingCompletedAt || needsProfile(user)) return;
-    if (state === 'closed' || Boolean(getApplication(study.id)) || myApp?.applied || myApp?.withdrawn) return;
+    if (state === 'closed' || Boolean(getApplication(study.id)) || myApp?.applied || myApp?.withdrawn) {
+      // 창을 열지 않으니 보관해 둔 답은 쓸 곳이 없다
+      takeApplyDraft(user.id, study.study_id);
+      return;
+    }
 
     let cancelled = false;
     void (async () => {
@@ -115,7 +120,19 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
     return () => {
       cancelled = true;
     };
-  }, [ready, state, study.id, myApp?.applied, myApp?.withdrawn, myAppFetched, isUser, pathname, locale, router]);
+  }, [
+    ready,
+    state,
+    study.id,
+    study.study_id,
+    myApp?.applied,
+    myApp?.withdrawn,
+    myAppFetched,
+    isUser,
+    pathname,
+    locale,
+    router,
+  ]);
 
   const isClosed = state === 'closed' || Boolean(deadlineLabel);
 
@@ -251,7 +268,13 @@ export function ApplyButton({ study, locale }: { study: Study; locale: Locale })
         onWithdrawn={() => setWithdrawn(true)}
         onRequireStep={(step) => {
           const nextWithApply = withApplyIntent(pathname);
-          router.push(step === 'onboarding' ? onboardingPath(locale, nextWithApply) : profileCompletionPath(locale, nextWithApply));
+          if (step === 'login') router.push(`/${locale}/login?next=${encodeURIComponent(nextWithApply)}`);
+          else
+            router.push(
+              step === 'onboarding'
+                ? onboardingPath(locale, nextWithApply)
+                : profileCompletionPath(locale, nextWithApply),
+            );
         }}
         onRequireDiscord={() => {
           const user = getUser();

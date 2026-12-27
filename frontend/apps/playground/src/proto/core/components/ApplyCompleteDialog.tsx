@@ -1,10 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
 
-import type { Locale } from '@core/lib/content';
+import type { Locale, Study } from '@core/lib/content';
 import { t } from '@core/lib/i18n';
+import { lifeStatus } from '@core/lib/joined';
+import { getApplication } from '@core/lib/me';
 import { ButtonLink, Modal } from '@studyclub/ui';
+import { ExternalLink } from 'lucide-react';
 
 /**
  * 스터디 신청 완료 팝업.
@@ -19,14 +24,30 @@ import { ButtonLink, Modal } from '@studyclub/ui';
  * X 는 아무 데도 가지 않고 지금 화면(목록·상세)에 머문다는 뜻이다.
  */
 export function ApplyCompleteDialog({
+  study,
   locale,
   open,
   onClose,
 }: {
+  study: Study;
   locale: Locale;
   open: boolean;
   onClose: () => void;
 }) {
+  const router = useRouter();
+  // 참여 상태를 모르면(명부에 아직 없거나 종료) 「전체」 탭
+  const life = open && getApplication(study.id) ? lifeStatus(study) : undefined;
+  const tab = life === 'upcoming' || life === 'active' ? life : 'all';
+  const myStudiesHref = `/proto/core/${locale}/my/joined?status=${tab}`;
+
+  // window.open 에 'noopener' 를 주면 늘 null 이 돌아와 차단됐는지 알 수 없다
+  function openMyStudies(e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    const opened = window.open(myStudiesHref, '_blank');
+    if (opened) opened.opener = null;
+    else router.push(myStudiesHref);
+  }
+
   return (
     <Modal
       open={open}
@@ -43,7 +64,14 @@ export function ApplyCompleteDialog({
           >
             {t({ ko: '스터디 목록', en: 'Study list' }, locale)}
           </ButtonLink>
-          <ButtonLink data-anno='complete:3' href={`/proto/core/${locale}/my/joined`} external>
+          <ButtonLink
+            data-anno='complete:3'
+            href={myStudiesHref}
+            external
+            trailingIcon={<ExternalLink />}
+            aria-label={t({ ko: '내 스터디 (새 창)', en: 'My study room (opens in a new window)' }, locale)}
+            onClick={openMyStudies}
+          >
             {t({ ko: '내 스터디', en: 'My study room' }, locale)}
           </ButtonLink>
         </>
