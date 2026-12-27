@@ -30,11 +30,13 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', scrollTo);
   filters = DEFAULTS;
   result = { data: [], isFetching: false, isError: false };
+  sessionStorage.clear();
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const cards = () => screen.queryAllByRole('article').map((card) => card.textContent);
@@ -90,7 +92,7 @@ it('한 페이지에 다 들어가면 페이지 번호가 없다', () => {
   expect(screen.queryByRole('navigation')).toBeNull();
 });
 
-it.each(['4', '0', 'abc', '1.5'])('없는 페이지(%s)는 1페이지를 그리고 주소에서 뺀다', (page) => {
+it.each(['4', '0', 'abc', '1.5', '2.0', '02', '0x2', '1e0', ' 2', '2 '])('없는 페이지(%s)는 1페이지를 그리고 주소에서 뺀다', (page) => {
   result.data = studiesOf(30);
   filters = { ...DEFAULTS, page };
   render(<StudyBrowser locale='ko' />);
@@ -131,4 +133,32 @@ it('검색어가 그대로면 Enter 를 눌러도 보던 페이지다', () => {
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
 
   expect(setFilters).toHaveBeenCalledWith({ q: '리트코드' });
+});
+
+const saved = () => sessionStorage.getItem('sc_study_list');
+
+it('보고 있는 목록 조건을 저장한다', () => {
+  result.data = studiesOf(30);
+  filters = { q: '리트 코드', status: 'recruiting', category: 'ALGORITHM', tz: 'Asia/Seoul', page: '2' };
+  render(<StudyBrowser locale='ko' />);
+
+  expect(Object.fromEntries(new URLSearchParams(saved()!))).toEqual(filters);
+});
+
+it('기본값과 없는 페이지는 저장하지 않는다', () => {
+  result.data = studiesOf(30);
+  filters = { ...DEFAULTS, page: '9' };
+  render(<StudyBrowser locale='ko' />);
+
+  expect(saved()).toBe('');
+});
+
+it('저장소가 막혀 있어도 목록을 그린다', () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  result.data = studiesOf(3);
+  render(<StudyBrowser locale='ko' />);
+
+  expect(cards()).toHaveLength(3);
 });

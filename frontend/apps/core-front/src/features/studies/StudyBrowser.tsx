@@ -7,6 +7,7 @@ import { Button, FilterChip, Pagination, Segmented, TimeZonePicker } from '@stud
 import { CATEGORY_DISPLAY, isNamedTimeZone, recruitmentLocationLabel } from '@studyclub/utils';
 import { Search, X } from 'lucide-react';
 
+import { saveStudyListConditions } from './list-return';
 import { StudyListCard } from './StudyListCard';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
 import { useRecruitmentZones, useStudies } from '@/features/studies/queries';
@@ -54,6 +55,9 @@ const URL_ALLOWED = {
 
 /** 3열·2열 모두로 나누어떨어져 어느 폭에서도 마지막 줄이 찬다 (POL-0008). */
 const PAGE_SIZE = 12;
+
+/** `Number()` 는 `2.0` · `02` · `0x2` · `1e0` · 앞뒤 공백도 숫자로 읽는다. */
+const PAGE_FORMAT = /^[1-9]\d*$/;
 
 /** 입력이 이만큼 멈추면 검색한다 — 글자마다 조회하지 않는다. */
 const SEARCH_DELAY_MS = 300;
@@ -115,8 +119,9 @@ export function StudyBrowser({
   const failed = isError;
 
   const totalPages = Math.max(1, Math.ceil(studies.length / PAGE_SIZE));
+  const wellFormed = PAGE_FORMAT.test(filters.page);
   const askedPage = Number(filters.page);
-  const validPage = Number.isInteger(askedPage) && askedPage >= 1 && askedPage <= totalPages;
+  const validPage = wellFormed && askedPage <= totalPages;
   const page = validPage ? askedPage : 1;
   const pageStart = (page - 1) * PAGE_SIZE;
   // 응답이 오기 전에는 전체 페이지 수를 몰라 주소의 page 를 지우지 않는다
@@ -124,6 +129,14 @@ export function StudyBrowser({
   useEffect(() => {
     if (settled && !validPage) setFilters({ page: '1' });
   }, [settled, validPage, setFilters]);
+  // 응답 전에는 전체 페이지 수를 몰라 형식이 맞는 page 를 그대로 남긴다
+  const savedPage = settled ? String(page) : wellFormed ? filters.page : '1';
+  useEffect(() => {
+    saveStudyListConditions(
+      { q: query, status: recruitment, category, tz: timezone, page: savedPage },
+      URL_DEFAULTS,
+    );
+  }, [query, recruitment, category, timezone, savedPage]);
   const goPage = (next: number) => {
     setFilters({ page: String(next) });
     window.scrollTo({ top: 0, behavior: 'smooth' });

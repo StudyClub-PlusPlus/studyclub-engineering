@@ -9,6 +9,7 @@ import { ArrowLeft, CalendarClock, Eye, Flag, Globe, Rocket, UserRound } from 'l
 import { MarkdownLite } from '@/features/applications/ApplicationFormUi';
 import { ApplyButton } from '@/features/applications/ApplyButton';
 import { StudyFeedbackButton } from '@/features/feedback/StudyFeedbackButton';
+import { useStudyListHref } from '@/features/studies/list-return';
 import { useStudyDetail, useStudyViewCount } from '@/features/studies/queries';
 import { recruitBadge, studyStartValue, studyTimezoneLabel, toISODate } from '@/features/studies/recruit';
 import { useDeadlineClock } from '@/features/studies/use-deadline-clock';
@@ -24,6 +25,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
 
   const now = useDeadlineClock(study?.recruitDeadlineAt);
   const recorded = useStudyViewCount(id, Boolean(study));
+  const listHref = useStudyListHref(locale);
   if (isPending) {
     return (
       <div className={`${PAGE} py-20 text-center type-body-sm text-fg-muted`}>
@@ -48,7 +50,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
               )}
         </p>
         <div className='mt-4 flex items-center justify-center gap-3'>
-          <ButtonLink linkAs={Link} href={`/${locale}/studies`} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
+          <ButtonLink linkAs={Link} href={listHref} variant='secondary' size='sm' leadingIcon={<ArrowLeft />}>
             {m('common.back_studies', locale)}
           </ButtonLink>
           <StudyFeedbackButton locale={locale} />
@@ -108,7 +110,7 @@ export function StudyDetailView({ id, locale, initial }: { id: number; locale: L
       />
       <div className='flex items-center justify-between gap-3'>
         <Link
-          href={`/${locale}/studies`}
+          href={listHref}
           className='inline-flex items-center gap-1.5 type-label-lg text-fg-secondary transition-colors hover:text-fg'
         >
           <ArrowLeft size={15} /> {m('common.back_studies', locale)}
