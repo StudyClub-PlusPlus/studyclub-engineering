@@ -14,6 +14,8 @@
 | NC-CREATE-03 | 새 기수의 신청 폼 탭 | A 의 질문이 그대로 있고 「출석부 표시」도 켜져 있다 |
 | NC-CREATE-04 | 캡틴으로 새 기수의 출석 API `GET /api/admin/studies/{새 ID}/attendances?studyGroupId={기본 반}` | 시작일부터 종료 전날까지 날마다 회차가 있고 출석 기록은 없다. `ACTIVE` 크루가 명단에 있고 역할은 `MEMBER`, `rosterAnswers` 에 A 에서 낸 답이 있다. 참여 중단한 크루는 없다 |
 | NC-MY-01 | `ACTIVE` 크루로 사용자 사이트 › 내 스터디 (`GET /api/me/studies`) | 새 기수가 없다(미공개). 캡틴이 새 기수를 공개(`publish`)한 뒤 다시 열면 보인다 |
+| NC-APPLY-01 | 새 기수를 공개(`publish`)한 뒤 모집 마감 전에, 신청서 없이 이어서 참여한 `ACTIVE` 크루로 사용자 사이트의 새 기수 상세를 연다(`GET /api/studies/{새 ID}/applications/me`) | `applied` 가 `true`, `applicationId` · `submittedAt` 은 `null`. 버튼은 비활성 「신청 완료」이고 「신청하기」가 없다 |
+| NC-APPLY-02 | 같은 새 기수에 명부에 없는 계정으로 `GET …/applications/me` | `applied` 가 `false`. 「신청하기」가 보인다 |
 | NC-AGAIN-01 | NC-CREATE-01 을 한 번 더 보낸다 | 409. 새 기수가 하나 더 생기지 않는다 |
 | NC-AGAIN-02 | 캡틴으로 `GET /api/admin/studies/{A}` | `canCreateNextCohort` 가 `false` |
 | NC-BAD-01 | B 로 같은 요청 | 400 (클럽 기수가 아님) |

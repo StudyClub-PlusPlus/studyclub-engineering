@@ -100,8 +100,7 @@ public class StudyApplicationService {
         if (studyApplicationRepository.existsByStudyIdAndAccountId(studyId, accountId)) {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 신청한 스터디입니다.");
         }
-        if (studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
-                studyId, accountId, List.of(ParticipantStatus.ACTIVE))) {
+        if (isParticipating(accountId, studyId)) {
             throw new BusinessException(ErrorCode.CONFLICT, "이미 참여 중인 스터디입니다.");
         }
         // 신청은 OPEN 에서만 받는다. isPubliclyVisible() 은 「DRAFT 가 아니다」(조회 공개)라 진행 중·종료도 참이다
@@ -147,7 +146,8 @@ public class StudyApplicationService {
     }
 
     // 신청서는 열려 있는 모집 회차(없으면 가장 최근 회차) 것을 먼저 보고, 없으면 이 스터디 다른 회차의 것을 본다.
-    // 제출이 스터디 전체로 중복을 막으므로 applied 도 스터디 전체 기준이다
+    // 제출이 스터디 전체로 중복을 막으므로 applied 도 스터디 전체 기준이다.
+    // 신청서가 없어도 참여 중이면(이어서 참여) applied 다 — 화면이 409 가 날 신청하기를 열지 않게
     @Transactional(readOnly = true)
     public MyStudyApplicationResponse findMine(Long accountId, Long studyId) {
         // 탈퇴해도 신청서는 남는다 — 계정이 지워진 토큰으로는 조회하지 못하게 submit 과 같이 401
@@ -176,7 +176,18 @@ public class StudyApplicationService {
                                         application.getId(),
                                         application.getCreatedAt(),
                                         withdrawn))
-                .orElseGet(() -> new MyStudyApplicationResponse(false, null, null, withdrawn));
+                .orElseGet(
+                        () ->
+                                new MyStudyApplicationResponse(
+                                        isParticipating(accountId, studyId),
+                                        null,
+                                        null,
+                                        withdrawn));
+    }
+
+    private boolean isParticipating(Long accountId, Long studyId) {
+        return studyParticipantRepository.existsByStudyIdAndAccountIdAndStatusIn(
+                studyId, accountId, List.of(ParticipantStatus.ACTIVE));
     }
 
     private boolean isWithdrawn(Long accountId, Long studyId) {
