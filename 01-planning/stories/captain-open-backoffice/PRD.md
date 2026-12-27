@@ -83,12 +83,13 @@ flowchart LR
 
 ### 개발 범위
 
-> 2026-12-27 · `beta` 기준.
+> 2026-12-27 · PR #699 브랜치 기준.
 
 | 구분 | 대상 | 지금 | 할 일 |
 |---|---|---|---|
 | FE | playground `components/NavAuth.tsx` · `spec.ts` · 로그인 미리보기 「캡틴」 | 있음 | 없음 |
-| FE | core-front `components/NavAuth.tsx` 프로필 메뉴 | 「백오피스」 링크 있음. 저장된 권한만 본다 | 화면을 열 때 권한 1회 확인 · 테스트 · prober 케이스 |
+| FE | core-front `components/NavAuth.tsx` 프로필 메뉴 | 「백오피스」 링크 · 테스트 있음 | 없음 |
+| FE | core-front `components/RoleSync.tsx` · `features/auth/role-sync.ts` · `app/providers.tsx` 권한 확인 | 화면을 열 때 1회 확인 · 테스트 `RoleSync.test.tsx` · prober `BO-LINK-08`~`13` 있음 | 없음 |
 | BE | 없음 | 해당 없음 | 없음 |
 
 ### 개발 참고
