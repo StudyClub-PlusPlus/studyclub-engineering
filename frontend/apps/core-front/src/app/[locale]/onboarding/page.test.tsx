@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/http';
 
 const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
+  user: { id: 1 } as { id: number } | null,
   availability: vi.fn(),
   replace: vi.fn(),
   setUser: vi.fn(),
@@ -22,7 +23,8 @@ vi.mock('@/features/onboarding/repository', () => ({ completeOnboarding: mocks.c
 vi.mock('@/features/profile/nickname-repository', () => ({ checkNicknameAvailability: mocks.availability }));
 vi.mock('@/lib/analytics', () => ({ track: vi.fn(), trackSignUp: vi.fn(), readGaClientId: () => undefined }));
 vi.mock('@/features/auth/auth', () => ({
-  getUser: () => ({ id: 1 }),
+  getUser: () => mocks.user,
+  USER_CHANGED_EVENT: 'sc:user-changed',
   getSuggestedNickname: () => null,
   setSuggestedNickname: vi.fn(),
   getLoginMethod: () => 'google',
@@ -59,6 +61,7 @@ const draftKey = 'sc_onboarding_draft_1';
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.search = new URLSearchParams();
+  mocks.user = { id: 1 };
   sessionStorage.clear();
   // 현재 동의 문안 버전으로 저장된 초안 — 버전이 다르거나 없으면 동의 체크는 복원되지 않는다
   sessionStorage.setItem(draftKey, JSON.stringify({ ...draft, consentVersion: ONBOARDING_CONSENT_VERSION }));
@@ -76,6 +79,50 @@ async function readyForm() {
 }
 
 describe('onboarding form', () => {
+  it('다른 탭에서 계정이 바뀌면 이전 회원의 가입 정보와 동의를 숨긴다', async () => {
+    await readyForm();
+    mocks.user = { id: 2 };
+    fireEvent(window, new Event('storage'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('로그인한 계정이 바뀌었어요');
+    expect(screen.getByRole('button', { name: '화면 새로 불러오기' })).toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('계정 전환 알림이 오기 전에 가입을 눌러도 이전 계정의 정보를 전송하지 않는다', async () => {
+    const form = await readyForm();
+    mocks.user = { id: 2 };
+    await act(async () => fireEvent.submit(form));
+
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('로그인한 계정이 바뀌었어요');
+    expect(sessionStorage.getItem('sc_onboarding_draft_2')).toBeNull();
+  });
+
+  it('가입 요청 중 다른 계정으로 바뀌면 늦게 도착한 응답으로 세션을 덮어쓰지 않는다', async () => {
+    const form = await readyForm();
+    mocks.complete.mockImplementationOnce(async () => {
+      mocks.user = { id: 2 };
+      return { id: 1, nickname: draft.nickname, timeZone: draft.timeZone };
+    });
+    await act(async () => fireEvent.submit(form));
+
+    expect(mocks.complete).toHaveBeenCalledTimes(1);
+    expect(mocks.setUser).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('로그인한 계정이 바뀌었어요');
+  });
+
+  it('다른 탭에서 로그아웃한 뒤에는 가입을 전송하지 않고 다시 로그인을 안내한다', async () => {
+    const form = await readyForm();
+    mocks.user = null;
+    await act(async () => fireEvent.submit(form));
+
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '다시 로그인' })).toBeInTheDocument();
+  });
+
   it('한글 조합 종료 이벤트 없이 입력칸을 벗어나도 최종 닉네임을 확인하고 가입할 수 있다', async () => {
     mocks.complete.mockResolvedValue({ id: 1, nickname: '새이름', timeZone: 'Asia/Seoul' });
     const form = await readyForm();

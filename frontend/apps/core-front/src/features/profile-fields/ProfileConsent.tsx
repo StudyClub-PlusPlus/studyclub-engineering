@@ -10,19 +10,12 @@ import { ArrowRight, ChevronRight } from 'lucide-react';
 import { profileCompletionPath } from './access';
 
 const DISCORD_NICKNAME_NOTICE = {
-  ko: '디스코드에 연결하면 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.',
-  en: 'When you connect Discord, your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.',
+  ko: '디스코드에 연결하면 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요. 현재 디스코드 서버 별명은 자동으로 바뀌지 않아요.',
+  en: 'When you connect Discord, your name, role, and city appear on the pages of studies you’re participating in or have completed. Your Discord server nickname does not change automatically at this time.',
 };
 
 type ConsentDetailKind = 'privacy' | 'discord';
 
-/**
- * 기존 회원 보충 입력용 구분 동의.
- *
- * - 미연결 회원: 추가 수집·이용 동의(제15조) 1개만 표시한다.
- * - 기연동 회원: 저장 즉시 Discord(미국)로 별명이 전송·공개되므로
- *   추가 수집·이용 동의와 제3자 제공·국외 이전 동의(제17조·제28조의8)를 구분해 받는다.
- */
 export function ProfileBackfillConsent({
   locale,
   discordLinked,
@@ -133,9 +126,7 @@ export function ProfileBackfillConsent({
                 </Button>
               </div>
               <p className='mt-1 break-keep type-label-sm text-fg-muted'>
-                {ko
-                  ? '디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면에 이름·직군·도시가 표시돼요.'
-                  : 'Your name, role, and city appear in your Discord server nickname and on the pages of studies you’re participating in or have completed.'}
+                {DISCORD_NICKNAME_NOTICE[locale]}
               </p>
             </div>
           </div>
@@ -316,7 +307,7 @@ function PrivacyAdditionBody() {
         </table>
       </div>
       <p className='text-xs text-fg-muted'>
-        ※ 웹사이트 공개 화면에서는 닉네임을 사용하며, 실명·직군·거주 지역은 본인 마이페이지와 캡틴 전용 운영 화면에서 확인할 수 있습니다. 디스코드를 연동하면 디스코드 서버 별명과 참여 중이거나 완주한 스터디 화면(출석부·일정·발표자·네비게이터 등)에 이름·직군·도시가 표시됩니다.
+        ※ 웹사이트 공개 화면에서는 닉네임을 사용하며, 실명·직군·거주 지역은 본인 마이페이지와 캡틴 전용 운영 화면에서 확인할 수 있습니다. 디스코드를 연동하면 참여 중이거나 완주한 스터디 화면(출석부·일정·발표자·네비게이터 등)에 이름·직군·도시가 표시됩니다. 현재 디스코드 서버 별명은 자동으로 변경되지 않습니다.
       </p>
     </>
   );
@@ -326,7 +317,7 @@ function DiscordTransferBody() {
   return (
     <>
       <p className='text-fg-secondary'>
-        스터디클럽 디스코드 서버 별명 자동 설정과 참여자 확인을 위해 아래 정보가 국외 제3자에게 제공·이전됩니다.
+        현재 디스코드 서버 별명은 자동으로 변경되지 않습니다. 향후 별명 자동 동기화 기능이 제공되면 동의한 회원의 아래 정보를 Discord Inc.에 제공합니다.
       </p>
       <div className='overflow-x-auto rounded-control border border-border'>
         <table className='w-full border-collapse text-left text-sm'>
@@ -342,7 +333,7 @@ function DiscordTransferBody() {
             </tr>
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>이전 국가 · 일시 및 방법</th>
-              <td className='p-3 text-fg'>미국 / 디스코드 연동 시 및 프로필 저장·수정 시 정보통신망을 통한 전송</td>
+              <td className='p-3 text-fg'>미국 / 별명 자동 동기화 기능이 제공되면 디스코드 연동 및 프로필 저장·수정 시 정보통신망을 통해 전송</td>
             </tr>
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>제공·이전 항목</th>
@@ -362,18 +353,18 @@ function DiscordTransferBody() {
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>공개 범위</th>
               <td className='p-3 text-fg'>
-                설정된 서버 별명(이름/직군/도시)은 <strong>스터디클럽 디스코드 서버 참여 회원</strong>과{' '}
-                <strong>참여 중이거나 완주한 스터디 화면(출석부·일정·발표자·네비게이터 등, 같은 스터디 참여자)</strong>에 표시됩니다.
+                디스코드를 연동하면 <strong>참여 중이거나 완주한 스터디의 참여자</strong>가 출석부·일정 등에서 이름·직군·도시를 볼 수 있습니다.
+                자동 동기화가 시작되면 <strong>스터디클럽 디스코드 서버 참여 회원</strong>도 서버 별명에서 같은 정보를 볼 수 있습니다.
               </td>
             </tr>
             <tr>
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>보유 및 이용 기간</th>
               <td className='space-y-1.5 p-3'>
                 <span className='block text-lg font-bold leading-snug text-fg'>
-                  디스코드 연동 해제 또는 회원 탈퇴 시까지 (클럽의 자동 동기화 중단)
+                  디스코드 연동 해제 또는 회원 탈퇴 시까지
                 </span>
                 <p className='text-xs text-fg-muted'>
-                  연동 해제나 회원 탈퇴 시 클럽의 별명 자동 동기화는 중단되지만,{' '}
+                  연동을 해제하거나 탈퇴하면 클럽은 더 이상 별명을 전송하지 않습니다.{' '}
                   <strong className='text-fg'>이미 디스코드 서버에 설정된 별명은 자동으로 삭제되지 않으며</strong>{' '}
                   회원이 디스코드에서 직접 변경하거나 서버를 탈퇴할 때까지 남습니다. Discord 서비스 내 정보 처리는 Discord 개인정보처리방침에 따릅니다.
                 </p>
@@ -383,7 +374,7 @@ function DiscordTransferBody() {
               <th className='bg-surface-1 p-3 align-top font-semibold text-fg'>거부 방법·절차 및 효과</th>
               <td className='p-3 text-fg-secondary'>
                 동의를 거부할 수 있으며, 거부 시 디스코드 연동 및 디스코드에서 진행되는 스터디 참여가 제한됩니다. 기연동 회원은 보충 입력 하단의{' '}
-                <strong className='text-fg'>디스코드 연결 해제</strong>(참여 중 스터디 없을 때)로 해제한 뒤 웹사이트를 계속 이용할 수 있고, 연동 후 철회는{' '}
+                <strong className='text-fg'>디스코드 연결 해제</strong>(참여 중이거나 일시정지 상태인 스터디가 없을 때)로 해제한 뒤 웹사이트를 계속 이용할 수 있고, 연동 후 철회는{' '}
                 <strong className='text-fg'>마이페이지 → 디스코드 연결 해제</strong> 또는 contact@studyclub.life로 요청할 수 있습니다.
               </td>
             </tr>

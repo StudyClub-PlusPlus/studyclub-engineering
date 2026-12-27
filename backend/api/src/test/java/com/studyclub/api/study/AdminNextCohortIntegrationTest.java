@@ -228,6 +228,28 @@ class AdminNextCohortIntegrationTest {
     }
 
     @Test
+    @DisplayName("성공 - 신청서 없이 이어서 참여한 크루의 내 신청 여부는 applied=true — 신청하기를 누르면 409 뿐이다")
+    void carriedCrewIsAppliedWithoutApplication() {
+        Long studyId = ongoingClubCohort("다음 달 내 신청 여부");
+        participant(studyId, MEMBER_ID, ParticipantStatus.ACTIVE);
+        Long nextId = ((Number) post(studyId, Map.of()).getBody().get("studyId")).longValue();
+
+        var response =
+                rest.exchange(
+                        "/api/studies/" + nextId + "/applications/me",
+                        HttpMethod.GET,
+                        authenticated(MEMBER_ID, null),
+                        Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody())
+                .containsEntry("applied", true)
+                .containsEntry("applicationId", null)
+                .containsEntry("submittedAt", null)
+                .containsEntry("withdrawn", false);
+    }
+
+    @Test
     @DisplayName("백오피스 상세 - 진행 중인 클럽 기수는 canCreateNextCohort=true, 만든 뒤 false. 사이트 상세는 늘 false")
     void detail_canCreateNextCohort() {
         Long studyId = ongoingClubCohort("다음 달 상세");

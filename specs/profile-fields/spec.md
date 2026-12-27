@@ -34,10 +34,10 @@
 
 - **직군 · 국가 · 도시 컬럼**: `ACCOUNT.JOB_TITLE`(VARCHAR 100) · `COUNTRY_CODE`(CHAR 2) · `CITY`(VARCHAR 100)는 V3 부터 있다. 그런데 **어느 코드도 채우지 않는다.** 그래서 지금 모든 계정이 null 이고, 개편 전 가입자는 전원 보충 입력 대상이다.
 - **실명**: 컬럼이 없다. [user-onboarding](../user-onboarding/spec.md) 은 「`NAME` — 안 만든다」로 정해 뒀는데, #621 의 POL-0007 개정으로 뒤집혔다.
-- **`DISCORD_NICKNAME`(VARCHAR 100)** 을 두 경로가 덮어쓴다.
+- **`DISCORD_NICKNAME`(VARCHAR 100)** 을 두 경로가 변경한다.
   - 디스코드 연동(`AccountDiscordLinkService`): 디스코드 서버에서 보이는 이름으로 덮어쓴다.
-  - 스터디 신청 제출(`StudyApplicationService`): 신청서 별명 칸에 적은 값으로 덮어쓴다.
-- **동의 종류**: 개편 전 `ConsentType` 은 `TERMS_OF_SERVICE` · `PRIVACY_POLICY` · `MARKETING` 셋이고, 버전은 모두 `1.0` 이었다. 이번 개편이 올리는 버전은 「동의」에 있다.
+  - 스터디 신청 제출(`StudyApplicationService`): 계정 별명이 없거나 공백일 때만 신청서 별명으로 채운다.
+- **동의 종류**: #681이 반영된 beta의 `ConsentType`은 `TERMS_OF_SERVICE` 1.0, `PRIVACY_POLICY` 2.0, `MARKETING` 1.0이다. 이번 개편에서도 `PRIVACY_POLICY` 2.0을 유지한다.
 - **온보딩 가드**: `@RequireOnboarding` 가드(`OnboardingGuardInterceptor`)는 `ONBOARDING_COMPLETED_AT` 만 본다.
   - 스터디 신청 제출 · 일정(회차) 쓰기 · 반 공지 · 반 규칙 API 에는 가드가 없다. 인증만 본다.
 - **행사 신청 판정**: `ApplyBlockedReason` 이 `ONBOARDING_REQUIRED` 를 상세 화면 판정과 신청 거절에 같이 쓴다.

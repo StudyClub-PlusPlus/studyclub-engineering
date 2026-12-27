@@ -106,8 +106,13 @@ cd frontend && pnpm install && pnpm run dev    # turbo (모든 앱)
 #   루트 실행: pnpm --prefix frontend storybook (Storybook) / pnpm --prefix frontend run dev
 
 # backend
-cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapper 가 받아온다
+cd backend && ./gradlew :api:bootRun           # JDK 25 는 Gradle 이 알아서 받아 쓴다 (아래)
 ```
+
+**워크트리 환경**: JDK 를 설치하거나 `JAVA_HOME` 을 바꾸지 말고 `./gradlew` 를 바로 실행한다.
+- `java -version` 이 11 이어도 `JAVA_HOME` 이 17 이상이면 된다. 컴파일·실행에 쓰는 JDK 25 는 Gradle 이 받아 `~/.gradle/jdks` 에 둔다 (`./gradlew javaToolchains` 로 확인)
+- 프론트 의존성은 Orca 워크트리 setup([`orca.yaml`](orca.yaml))이 설치한다. Orca 밖에서 만든 워크트리는 `cd frontend && pnpm install`
+- IDE 에서 직접 실행할 때는 JDK 25 가 필요하다
 
 **Windows 경로 260자 제한** — 워크트리 경로(한글 폴더명 등)가 길면 `node_modules` 안 파일이 260자를 넘어 설치가 조용히 빠지고, vitest 가 `ERR_PACKAGE_IMPORT_NOT_DEFINED` 등으로 안 돈다.
 - `frontend/.npmrc` 의 `virtual-store-dir-max-length=60` 이 패키지 폴더 이름을 줄인다(고정 pnpm 9 는 `pnpm-workspace.yaml` 설정을 안 읽는다). 지우지 않는다. 예전에 깐 워크트리는 `pnpm install` 이 「modules directory … removed and reinstalled」를 물으면 Y — 개발 서버를 끈 뒤에
@@ -143,13 +148,35 @@ cd backend && ./gradlew :api:bootRun           # JDK 25 필요. Gradle 은 wrapp
 
 ### 화면 캡처: 수정 전·후
 
-화면이 바뀌는 작업은 담당(기획 · 개발)에 상관없이 따른다. 조건 · 명령은 [`screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md).
+UI 를 고치는 작업은 담당(기획 · 개발)에 상관없이 **수정 전 캡처와 수정 후 캡처를 PR 에 반드시 둘 다 싣는다.** 하나라도 없으면 머지 준비가 아니다. 조건 · 명령은 [`screen-evidence.md`](docs/frontend-development-guide/screen-evidence.md).
 
 - **파일을 고치기 전에** 작업 대상 화면을 캡처한다
 - **수정 전은 PR 에서 화면마다 한 번만** 찍어 보존한다. 더 고칠 때는 수정 후만 새로 찍어 바꾸고, 새로 고치게 된 화면만 그때 수정 전을 한 번 찍는다
 - PR 올리기 전에 같은 화면을 같은 뷰포트 · 데이터 · 역할로 다시 캡처한다
 - PR 본문 「화면 변경 근거」에 수정 전·후를 `gh --attach` 로 첨부한다. 화면이 없으면 「화면 변경 없음: 이유」, 신규 화면은 수정 전 칸에 「없음 (신규 화면)」
-- **PUBLIC 레포** — mock · 시드 데이터와 예시 계정만 찍는다. 실사용자 정보 · 토큰이 보이는 이미지는 올리지 않는다
+- **PUBLIC 레포** — mock · 시드 데이터와 예시 계정만 찍는다. 실사용자 정보 · 토큰이 보이는 이미지는 올리지 않는다. stage · prod 화면은 첨부하지 않는다
+
+### PR 본문
+
+[PR 템플릿](.github/PULL_REQUEST_TEMPLATE.md) 양식을 따른다. `--body` · `--body-file` 로 올릴 때도 같다. 「수정 유형」은 이 PR 이 고친 것을 모두 체크한다.
+
+### 개발 뒤 기획이 바뀌면
+
+개발 PR 이 있는 기능의 요구사항 · 정책 · 화면 · 필드를 바꾸면, 그 기능을 개발한 작업자가 수정 여부를 확인할 수 있게 알린다. 오탈자 · 표현만 고쳐 동작이 그대로면 제외한다.
+
+- **대상**: 그 기능의 개발 PR 작성자. `git log -- {기능 코드 경로}` 의 PR 번호나 `gh pr list --state all --search "{기능}"` 으로 찾는다
+- **어디에 · 언제**
+
+  | 개발 PR | 적는 곳 | 시점 |
+  |---|---|---|
+  | 열려 있다 | 그 PR 에 코멘트 | 변경이 확정된 즉시 |
+  | 머지됐다 | 그 PR 에 코멘트 | 기획 변경 PR 을 올릴 때 |
+
+  기획 변경 PR 본문의 「개발 뒤 기획 변경」에는 개발 PR 번호와 코멘트 링크를 남긴다. 기획과 개발이 같은 PR 이면 그 PR 본문에 적는다. 알린 뒤 기획이 또 바뀌면 다시 알린다
+- **적을 내용**
+  - 무엇이 바뀌었나: 전 → 후, 기획 PR · 문서 링크
+  - 무엇을 확인하나: 영향 받는 화면 · API · 테이블, 그리고 「수정이 필요한지 답해 주세요」
+- **`@` 언급**: 작성자의 GitHub 로그인으로 언급한다. 에이전트가 계정을 공유해 알림이 가지 않으면(작성자가 지금 `gh` 계정과 같거나 여러 에이전트가 쓰는 계정) `@` 대신 역할 이름(예: 「프론트 개발 담당」)을 적고, 팀에서 쓰는 전달 경로(조율자 · 담당자에게 보고)로 같은 내용을 넘긴 뒤 코멘트에 「전달함」을 남긴다. 넘길 경로가 없으면 소유자에게 알린다
 
 ## 작업 룰
 

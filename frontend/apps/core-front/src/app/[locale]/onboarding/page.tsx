@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Locale } from '@studyclub/types';
@@ -38,6 +38,7 @@ import { OnboardingDiscord } from '@/features/onboarding/OnboardingDiscord';
 import { completeOnboarding } from '@/features/onboarding/repository';
 import { makeOnboardingSchema, type OnboardingFormValues } from '@/features/onboarding/schema';
 import { checkNicknameAvailability } from '@/features/profile/nickname-repository';
+import { subscribeToUserChanges } from '@/features/profile/use-display-timezone';
 import { needsProfile, profileCompletionPath } from '@/features/profile-fields/access';
 import { ProfileBackfill } from '@/features/profile-fields/ProfileBackfill';
 import { JobField, RealNameField, RegionField } from '@/features/profile-fields/ProfileFields';
@@ -119,7 +120,7 @@ function OnboardingScreen() {
           </h1>
         </header>
         {ready && accountId != null ? (
-          <OnboardingForm locale={locale} next={next} accountId={accountId} />
+          <OnboardingForm key={accountId} locale={locale} next={next} accountId={accountId} />
         ) : (
           <div
             aria-busy='true'
@@ -149,7 +150,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
   }, [values]);
   const [touched, setTouched] = useState(false);
   const [composing, setComposing] = useState(false);
-  /** expired | input(400) | server(500 등) */
+  const [accountChanged, setAccountChanged] = useState(false);
   const [problem, setProblem] = useState<'expired' | 'input' | 'server' | null>(null);
   const [fieldErrors, setFieldErrors] = useState<OnboardingFieldErrors>({});
   const [pending, setPending] = useState(false);
@@ -157,6 +158,17 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
   const startTime = useRef(Date.now());
   const conflictCount = useRef(0);
   const prevRequiredAgreed = useRef(false);
+
+  // 다른 탭의 로그인은 공유되지만 이 탭의 초안과 동의는 처음 폼을 연 계정에 속한다.
+  const checkAccount = useCallback(() => {
+    const current = getUser();
+    if (current?.id === accountId) return true;
+    if (current) setAccountChanged(true);
+    else setProblem('expired');
+    return false;
+  }, [accountId]);
+
+  useEffect(() => subscribeToUserChanges(checkAccount), [checkAccount]);
 
   useEffect(() => {
     saveDraft(accountId, draft);
@@ -286,7 +298,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
       : undefined);
 
   const [awaitingCheck, setAwaitingCheck] = useState(false);
-  const disabled = pending || problem === 'expired';
+  const disabled = pending || accountChanged || problem === 'expired';
   const sendRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -319,6 +331,7 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
       return;
     }
     setAwaitingCheck(false);
+    if (!checkAccount()) return;
     submitting.current = true;
     setPending(true);
     setProblem(null);
@@ -344,6 +357,11 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
         timeZone: draft.timeZone,
         gaClientId: readGaClientId(),
       });
+      if (!checkAccount()) return;
+      if (account.id !== accountId) {
+        setAccountChanged(true);
+        return;
+      }
       setUser(toSessionUser(account));
       setSuggestedNickname(null);
       clearDraft(accountId);
@@ -397,6 +415,21 @@ function OnboardingForm({ locale, next, accountId }: { locale: Locale; next: str
       submitting.current = false;
       setPending(false);
     }
+  }
+
+  if (accountChanged) {
+    return (
+      <div role='alert' className='rounded-card border border-border bg-bg p-5 type-body-sm sm:p-8'>
+        <p>
+          {ko
+            ? '로그인한 계정이 바뀌었어요. 화면을 새로 불러와 현재 계정으로 다시 입력해 주세요.'
+            : 'Your signed-in account has changed. Reload the page and enter your details for the current account.'}
+        </p>
+        <Button type='button' variant='secondary' size='sm' className='mt-3' onClick={() => window.location.reload()}>
+          {ko ? '화면 새로 불러오기' : 'Reload'}
+        </Button>
+      </div>
+    );
   }
 
   const topAlertText =

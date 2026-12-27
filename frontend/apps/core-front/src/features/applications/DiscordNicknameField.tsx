@@ -1,24 +1,24 @@
 'use client';
 
+import { useId } from 'react';
+
 import type { Locale } from '@studyclub/types';
 import { Button, Input } from '@studyclub/ui';
 import { RefreshCw } from 'lucide-react';
 
+import { DISCORD_NICKNAME_MAX } from '@/features/applications/schema';
 import { DISCORD_NICKNAME_EXAMPLE } from '@/features/profile/local-state';
 import { t } from '@/lib/i18n';
 
 export const DISCORD_NICKNAME_LABEL = '[스터디클럽] 디스코드 서버 별명';
 
-/**
- * 신청 폼의 디스코드 서버 별명 칸. 직접 입력하지 않는다 — 서버가 프로필(이름·직군·지역)로 만들어 둔 값을 보여 주고,
- * 프로필(이름·직군·지역)을 고쳤으면 「새로고침」 으로 다시 불러온다.
- */
 export function DiscordNicknameField({
   locale,
   value,
   invalid,
   refreshing,
   error,
+  onChange,
   onRefresh,
 }: {
   locale: Locale;
@@ -27,20 +27,25 @@ export function DiscordNicknameField({
   refreshing?: boolean;
   /** 새로고침 실패 문구. 있으면 안내 대신 보인다 */
   error?: string | null;
+  onChange: (value: string) => void;
   onRefresh: () => void;
 }) {
   const current = value ?? '';
+  const hintId = useId();
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex items-end gap-2'>
         <div className='min-w-0 flex-1'>
           <Input
             label={DISCORD_NICKNAME_LABEL}
+            aria-describedby={hintId}
             required
-            readOnly
+            maxLength={DISCORD_NICKNAME_MAX}
+            labelHint={`${current.length}/${DISCORD_NICKNAME_MAX}`}
+            onChange={(event) => onChange(event.target.value)}
             aria-invalid={invalid ? 'true' : undefined}
             value={current}
-            placeholder={t({ ko: '새로고침을 눌러 불러와 주세요', en: 'Press Refresh to load it' }, locale)}
+            placeholder={DISCORD_NICKNAME_EXAMPLE}
           />
         </div>
         <Button variant='secondary' onClick={onRefresh} loading={refreshing} leadingIcon={<RefreshCw size={16} />}>
@@ -48,15 +53,15 @@ export function DiscordNicknameField({
         </Button>
       </div>
       {error ? (
-        <p role='alert' className='type-label-sm text-error-700'>
+        <p id={hintId} role='alert' className='type-label-sm text-error-700'>
           {error}
         </p>
       ) : (
-        <p className='type-label-sm text-fg-secondary'>
+        <p id={hintId} className='type-label-sm text-fg-secondary'>
           {t(
             {
-              ko: `이름/직군/지역으로 만든 별명입니다. 바꾸려면 마이페이지에서 프로필을 고친 뒤 새로고침해 주세요. 예) ${DISCORD_NICKNAME_EXAMPLE}`,
-              en: `Built from your name/role/city. To change it, edit your profile in My page and press Refresh. e.g. ${DISCORD_NICKNAME_EXAMPLE}`,
+              ko: `직접 입력하거나 새로고침으로 프로필 별명을 다시 불러올 수 있어요. 예) ${DISCORD_NICKNAME_EXAMPLE}`,
+              en: `Enter a nickname or press Refresh to reload it from your profile. e.g. ${DISCORD_NICKNAME_EXAMPLE}`,
             },
             locale,
           )}

@@ -179,8 +179,8 @@ recruitmentCapacity != null && 현재 크루 수 >= recruitmentCapacity → RECR
 | cohort.recruitStatus | String | Y | 목록과 같은 규칙·같은 신청자 수 쿼리 | 계산: 위 [판정 규칙](#판정-규칙) |
 | phase | String | Y | 목록과 같은 단계. 작성 중이면 null. 백오피스 상세(`GET /api/admin/studies/{studyId}`)도 같은 값을 준다 (2026-12-11) | 계산: `Study.phase` |
 
-상세는 `currentApplicants` 를 **원래부터 안 내려준다.** 이번에 추가하지 않았다 —
-`recruitStatus` 계산에만 쓰고 버린다. 상세에서 `18/20` 을 그려야 하면 그때 추가한다.
+상세도 `currentApplicants` 를 내려준다([study](../study/spec.md#스터디-상세-조회), #681). 수료한 사람도 세며
+목록과 같은 값이다(#690).
 
 ### Error Responses
 

@@ -169,6 +169,8 @@ export function ApplyDialog({
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
   const [refreshingNick, setRefreshingNick] = useState(false);
+  // 초기 조회나 새로고침을 기다리는 동안 지원자가 별명을 고쳤으면 그 응답은 버린다.
+  const nicknameRevision = useRef(0);
   const [nickError, setNickError] = useState<string | null>(null);
   const shownQuestions = useRef<ApiStudyApplicationForm['questions'] | null>(null);
 
@@ -277,11 +279,14 @@ export function ApplyDialog({
       },
     );
     setNickError(null);
-    // 별명에는 이름·직군·도시가 들어 있어 브라우저에 두지 않는다(세션 · 신청서 초안) — 열 때마다 서버에 저장된 값을 받아 채운다
-    const user = getUser();
-    if (user) {
-      void syncDiscordNickname(user.id).then((nick) => {
-        if (nick) setValue('discordNickname', nick);
+    setRefreshingNick(false);
+    // 이름·직군·도시가 포함된 별명은 세션이나 초안에 저장하지 않는다.
+    if (draftOwner) {
+      const revision = ++nicknameRevision.current;
+      void syncDiscordNickname(draftOwner.id).then((nick) => {
+        if (nick && revision === nicknameRevision.current && getUser()?.id === draftOwner.id) {
+          setValue('discordNickname', nick);
+        }
       });
     }
     setError(null);
@@ -290,6 +295,9 @@ export function ApplyDialog({
     setSubmitError(null);
     setDone(false);
     shownQuestions.current = null;
+    return () => {
+      nicknameRevision.current += 1;
+    };
   }, [open, reset, setValue, study.study_id]);
 
   // 폼을 다시 읽었더니(409 뒤) 질문이 바뀌었으면 바뀌지 않은 질문의 답만 남긴다
@@ -330,10 +338,12 @@ export function ApplyDialog({
   async function refreshNickname() {
     const user = getUser();
     if (!user || refreshingNick) return;
+    const revision = ++nicknameRevision.current;
     setRefreshingNick(true);
     setNickError(null);
     try {
       const nick = await syncDiscordNickname(user.id);
+      if (revision !== nicknameRevision.current || getUser()?.id !== user.id) return;
       if (nick) {
         clearInvalid('discord');
         setValue('discordNickname', nick, { shouldDirty: true });
@@ -341,15 +351,15 @@ export function ApplyDialog({
         setNickError(
           t(
             {
-              ko: '별명을 불러오지 못했습니다. 잠시 후 다시 새로고침해 주세요.',
-              en: 'Could not load your nickname. Please try refreshing again in a moment.',
+              ko: '별명을 불러오지 못했습니다. 다시 시도하거나 직접 입력해 주세요.',
+              en: 'Could not load your nickname. Try again or type it in.',
             },
             locale,
           ),
         );
       }
     } finally {
-      setRefreshingNick(false);
+      if (revision === nicknameRevision.current) setRefreshingNick(false);
     }
   }
 
@@ -606,6 +616,13 @@ export function ApplyDialog({
                     invalid={invalidKey === 'discord'}
                     refreshing={refreshingNick}
                     error={nickError}
+                    onChange={(value) => {
+                      nicknameRevision.current += 1;
+                      setRefreshingNick(false);
+                      setNickError(null);
+                      clearInvalid('discord');
+                      setValue('discordNickname', value, { shouldDirty: true });
+                    }}
                     onRefresh={() => void refreshNickname()}
                   />
                   <FieldHint field='discord' />
