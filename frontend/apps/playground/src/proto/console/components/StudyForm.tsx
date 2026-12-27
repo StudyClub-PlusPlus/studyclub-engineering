@@ -6,6 +6,7 @@ import { tx } from '@console/lib/l10n';
 import { MARKDOWN_HINT, MarkdownLite } from '@core/components/ApplicationFormUi';
 import { recruitmentTimeZones } from '@core/lib/recruitment-timezones';
 import { isValidZone } from '@core/lib/schedule-timezone';
+import { useDisplayTimeZone } from '@core/lib/use-display-timezone';
 import { programs, studies } from '@studyclub/mock';
 import { type Study, type StudyKind, type RecruitmentTimeZones } from '@studyclub/types';
 import {
@@ -24,7 +25,7 @@ import {
   categoryArtUrl,
   imageFileProblem,
 } from '@studyclub/ui';
-import { STUDY_CATEGORIES, categoriesOf, toISODate } from '@studyclub/utils';
+import { STUDY_CATEGORIES, categoriesOf, toISODate, zoneLabel } from '@studyclub/utils';
 
 import { RecruitmentTimeZoneField } from './RecruitmentTimeZoneField';
 import { firstCohortPeriod } from '../lib/club-period';
@@ -299,7 +300,7 @@ function CopyableStudySearch({ sourceId, onSelect }: { sourceId?: string; onSele
           <div className='min-w-0 flex-1'>
             <p className='truncate type-label-lg text-fg'>{tx(selected.title)}</p>
             <p className='truncate type-label-sm text-fg-muted'>{sourceMeta(selected)}</p>
-            <p className='type-label-sm text-fg-muted'>소개 · 설명 · 카테고리 · 썸네일 · 신청 질문을 가져왔습니다</p>
+            <p className='type-label-sm text-fg-muted'>가져옴: 소개 · 설명 · 카테고리 · 썸네일 · 신청 질문</p>
           </div>
           <Button variant='tertiary' size='sm' onClick={() => onSelect('')}>
             선택 해제
@@ -322,6 +323,7 @@ export function StudyForm({
   mode?: FormMode;
 }) {
   const [pending, setPending] = useState<StudyFormValues | null>(null);
+  const zone = useDisplayTimeZone();
   function replace(next: StudyFormValues) {
     const hasInput =
       value.sourceId ||
@@ -381,10 +383,6 @@ export function StudyForm({
         </div>
       )}
 
-      <div data-anno='4'>
-        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
-      </div>
-
       {mode === 'create' && value.kind === 'club' && (
         <div data-anno='20'>
           <Input
@@ -410,14 +408,6 @@ export function StudyForm({
         />
       </div>
 
-      <div data-anno='16'>
-        <RecruitmentTimeZoneField
-          value={value.recruitmentTimeZones}
-          onChange={(next) => set('recruitmentTimeZones', next)}
-          error={errors.recruitmentTimeZones}
-        />
-      </div>
-
       <div data-anno='3'>
         <Input
           label='한 줄 소개'
@@ -430,35 +420,48 @@ export function StudyForm({
         />
       </div>
 
-      <div data-anno='6'>
-        <Input
-          label='진행 일정'
-          value={value.schedule}
-          onChange={(ev) => set('schedule', ev.target.value)}
-          placeholder='매주 목 20:00 KST · 8주 과정'
-          helper={value.kind === 'study' && value.schedule.trim() ? '신청 폼에 참여 확인 문항이 추가됩니다' : undefined}
+      <div data-anno='4'>
+        <CategoryField value={value.category} error={errors.category} onChange={(next) => set('category', next)} />
+      </div>
+
+      <div data-anno='5'>
+        <MarkdownEditor
+          label='상세 설명'
+          value={value.description}
+          onChange={(next) => set('description', next)}
+          help={MARKDOWN_HINT}
+          renderPreview={(text) => <MarkdownLite text={text} className='type-body-md text-fg-secondary' />}
         />
       </div>
 
-      {value.kind === 'study' && (
-        <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
-          <DatePicker
-            label='킥오프 일자'
-            max={value.startAt || undefined}
-            value={value.kickoffAt}
-            onChange={(v) => set('kickoffAt', v)}
-            error={errors.kickoffAt}
-          />
-          <TimePicker
-            label='킥오프 시각'
-            value={value.kickoffTime}
-            onChange={(v) => set('kickoffTime', v)}
-            error={errors.kickoffTime}
-          />
-        </div>
-      )}
+      <div data-anno='17'>
+        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
+      </div>
+
+      <div data-anno='16'>
+        <RecruitmentTimeZoneField
+          value={value.recruitmentTimeZones}
+          onChange={(next) => set('recruitmentTimeZones', next)}
+          error={errors.recruitmentTimeZones}
+        />
+      </div>
+
+      <p data-anno='21' className='type-label-sm text-fg-muted'>
+        기준 시간대: {zoneLabel(zone, 'ko')}
+      </p>
 
       <div className='grid gap-3 sm:grid-cols-2'>
+        <div data-anno='7'>
+          <DatePicker
+            label='모집 마감일'
+            required
+            value={value.deadline}
+            onChange={(value) => set('deadline', value)}
+            error={errors.deadline}
+            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
+          />
+        </div>
+
         <div data-anno='10'>
           <Input
             label='모집 정원'
@@ -482,17 +485,16 @@ export function StudyForm({
             }
           />
         </div>
+      </div>
 
-        <div data-anno='7'>
-          <DatePicker
-            label='모집 마감일'
-            required
-            value={value.deadline}
-            onChange={(value) => set('deadline', value)}
-            error={errors.deadline}
-            help='신청폼 등록 후 스터디를 공개하면 모집이 시작됩니다.'
-          />
-        </div>
+      <div data-anno='6'>
+        <Input
+          label='진행 일정'
+          value={value.schedule}
+          onChange={(ev) => set('schedule', ev.target.value)}
+          placeholder='매주 목 20:00 KST · 8주 과정'
+          help={value.kind === 'study' ? '입력하면 신청 폼에 일정 참여 확인 문항이 자동으로 추가됩니다.' : undefined}
+        />
       </div>
 
       <div className='grid gap-3 sm:grid-cols-2'>
@@ -502,7 +504,7 @@ export function StudyForm({
             required={value.kind === 'club'}
             help={
               mode === 'create' && value.kind === 'club'
-                ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 고칠 수 있습니다.'
+                ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 클럽 날짜는 한국 시간입니다.'
                 : undefined
             }
             value={value.startAt}
@@ -523,19 +525,23 @@ export function StudyForm({
         </div>
       </div>
 
-      <div data-anno='5'>
-        <MarkdownEditor
-          label='상세 설명'
-          value={value.description}
-          onChange={(next) => set('description', next)}
-          help={MARKDOWN_HINT}
-          renderPreview={(text) => <MarkdownLite text={text} className='type-body-md text-fg-secondary' />}
-        />
-      </div>
-
-      <div data-anno='17'>
-        <ThumbnailField value={value.thumbnail} onChange={(next) => set('thumbnail', next)} />
-      </div>
+      {value.kind === 'study' && (
+        <div data-anno='18' className='grid gap-3 sm:grid-cols-2'>
+          <DatePicker
+            label='킥오프 일자'
+            max={value.startAt || undefined}
+            value={value.kickoffAt}
+            onChange={(v) => set('kickoffAt', v)}
+            error={errors.kickoffAt}
+          />
+          <TimePicker
+            label='킥오프 시각'
+            value={value.kickoffTime}
+            onChange={(v) => set('kickoffTime', v)}
+            error={errors.kickoffTime}
+          />
+        </div>
+      )}
 
       <div data-anno='14'>
         <Input

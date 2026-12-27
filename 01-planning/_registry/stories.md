@@ -32,7 +32,7 @@
 
 | ID | 정규문장 | Actor | PRD | 프로토 | Spec | 상태 | 비고 |
 |---|---|---|---|---|---|---|---|
-| ST-001 | 캡틴은 스터디를 등록할 수 있다. | 캡틴 | [PRD](../stories/study-create/PRD.md) | [콘솔 › 스터디](https://playground.studyclub.life/proto/console/studies) | [study](../../specs/study/spec.md) · [discord-study-link](../../specs/discord-study-link/spec.md) | | |
+| ST-001 | 캡틴은 스터디를 등록할 수 있다. | 캡틴 | [PRD](../stories/study-create/PRD.md) | [콘솔 › 스터디](https://playground.studyclub.life/proto/console/studies) | [study](../../specs/study/spec.md) · [discord-study-link](../../specs/discord-study-link/spec.md) | | ZAPP #224: 입력 순서 · 안내 문구 · 「제한 없음」 표시 |
 | ST-002 | 캡틴은 운영 현황을 한 화면에서 볼 수 있다. | 캡틴 | [PRD](../stories/console-dashboard/PRD.md) | [콘솔 › 대시보드](https://playground.studyclub.life/proto/console) | [dashboard](../../specs/dashboard/spec.md) · [attendance](../../specs/attendance/spec.md) | | 집계·API 는 주현님 명세(PR #90)와 맞춘다 |
 | ST-003 | 캡틴은 개별 스터디의 운영 현황을 볼 수 있다. | 캡틴 | [PRD](../stories/study-detail/PRD.md) | [콘솔 › 스터디 상세](https://playground.studyclub.life/proto/console/studies/1) | [study](../../specs/study/spec.md) | | |
 | ST-004 | 캡틴은 등록된 스터디를 수정·삭제할 수 있다. | 캡틴 | [PRD](../stories/study-edit/PRD.md) | [콘솔 › 정보 탭](https://playground.studyclub.life/proto/console/studies/1) | [study](../../specs/study/spec.md) | | 수정은 네비게이터도 가능 |

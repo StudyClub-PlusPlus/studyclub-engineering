@@ -255,7 +255,13 @@ const COLUMNS: Column[] = [
     render: ({ s, crewStat }) => (
       <>
         {crewStat.active}
-        <span className='text-fg-muted'>{recruitCapacity(s) ? `/${recruitCapacity(s)}` : ' · 제한 없음'}</span>
+        {recruitCapacity(s) ? (
+          <span className='text-fg-muted'>/{recruitCapacity(s)}</span>
+        ) : (
+          <Badge tone='neutral' className='ml-1.5'>
+            제한 없음
+          </Badge>
+        )}
       </>
     ),
   },

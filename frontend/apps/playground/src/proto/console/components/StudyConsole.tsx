@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 
 import { ApplicationFormTab } from '@console/components/ApplicationFormTab';
 import { AttendanceTab } from '@console/components/AttendanceTab';
@@ -743,7 +743,7 @@ export function StudyConsole({
         <SummaryStat
           label='참여 크루'
           value={String(attendees)}
-          sub={capacity ? `정원 ${capacity}명` : '정원 제한 없음'}
+          sub={capacity ? `정원 ${capacity}명` : <Badge tone='neutral'>정원 제한 없음</Badge>}
         />
         <SummaryStat label='출석률' value={studyRate === undefined ? '-' : `${studyRate}%`} sub={rules.rateScope} />
       </div>
@@ -1021,7 +1021,7 @@ function SummaryStat({
   label: string;
   value: string;
   small?: boolean;
-  sub?: string;
+  sub?: ReactNode;
 }) {
   return (
     <div className='card px-4 py-3'>
