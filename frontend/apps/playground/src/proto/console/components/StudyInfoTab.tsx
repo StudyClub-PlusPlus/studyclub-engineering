@@ -77,7 +77,7 @@ export function StudyInfoTab({ study, onSave }: { study: Study; onSave?: (patch:
   }
 
   async function save() {
-    const e = validateStudyForm(form);
+    const e = validateStudyForm(form, studyToForm(study, zone));
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     setSaving(true);

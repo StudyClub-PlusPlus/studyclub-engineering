@@ -199,7 +199,7 @@ export function copyStudyForm(source: Study): StudyFormValues {
 
 export type StudyFormErrors = Partial<Record<keyof StudyFormValues, string>>;
 
-export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
+export function validateStudyForm(f: StudyFormValues, initial: StudyFormValues = EMPTY_FORM): StudyFormErrors {
   const e: StudyFormErrors = {};
   if (f.kind === 'club' && f.programMode === 'new') {
     if (!f.programTitle.trim()) e.programTitle = '프로그램 제목을 입력하세요.';
@@ -212,8 +212,11 @@ export function validateStudyForm(f: StudyFormValues): StudyFormErrors {
   // 킥오프는 선택 — 일자 · 시각 중 하나만 채우면 나머지를 채우게 한다
   if (!f.kickoffAt && f.kickoffTime) e.kickoffAt = '킥오프 일자를 입력하세요.';
   else if (!f.kickoffTime && f.kickoffAt) e.kickoffTime = '킥오프 시각을 입력하세요.';
-  else if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt)
-    e.kickoffAt = '킥오프는 진행 시작일보다 늦을 수 없어요.';
+  // 서버(Study.kickoffViolations)처럼 바꾼 칸이 있을 때만 막는다
+  if (f.kind === 'study' && f.startAt && f.kickoffAt > f.startAt) {
+    if (f.startAt !== initial.startAt) e.startAt = '진행 시작일은 킥오프보다 빠를 수 없어요.';
+    else if (f.kickoffAt !== initial.kickoffAt) e.kickoffAt ??= '킥오프는 진행 시작일보다 늦을 수 없어요.';
+  }
   if (f.startAt && f.endAt && f.endAt < f.startAt) e.endAt = '진행 종료일은 진행 시작일보다 빠를 수 없어요.';
   else if (f.deadline && f.endAt && f.endAt <= f.deadline)
     e.endAt = '진행 종료일은 모집 마감일 다음 날부터 고를 수 있어요.';
@@ -511,6 +514,7 @@ export function StudyForm({
                 ? '다음 달 첫 월요일 ~ 그다음 달 첫 월요일 전날로 채웁니다. 클럽 날짜는 한국 시간입니다.'
                 : undefined
             }
+            min={value.kind === 'study' ? value.kickoffAt || undefined : undefined}
             value={value.startAt}
             onChange={(value) => set('startAt', value)}
             error={errors.startAt}
