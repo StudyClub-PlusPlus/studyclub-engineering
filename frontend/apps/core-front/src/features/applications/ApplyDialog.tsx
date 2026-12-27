@@ -172,7 +172,9 @@ export function ApplyDialog({
   const router = useRouter();
   const { data: myStudies } = useMyStudies(done ? getUser()?.id : undefined);
   const relation = myStudies?.find((s) => s.study_id === study.study_id)?.relation;
-  const myStudiesTab = relation === 'UPCOMING' ? 'upcoming' : relation === 'ONGOING' ? 'active' : 'all';
+  // 명부를 아직 못 읽었으면 스터디 단계로 고른다. 시작일이 없으면 서버 relation 도 ONGOING 이다
+  const notStarted = Boolean(study.startAt) && (study.status === 'recruiting' || study.status === 'upcoming');
+  const myStudiesTab = relation === 'UPCOMING' || (relation !== 'ONGOING' && notStarted) ? 'upcoming' : 'active';
   const myStudiesHref = `/${locale}/my/joined?status=${myStudiesTab}`;
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
@@ -500,7 +502,8 @@ export function ApplyDialog({
             return;
           }
 
-          if (err.message.includes('이미 신청')) {
+          // 저장된 신청을 다시 보낸 경우다. 409 CONFLICT 는 사유를 errorMessage 로만 가른다
+          if (err.message === '이미 신청한 스터디입니다.') {
             addApplication({
               studyId: study.id,
               appliedAt: new Date().toISOString().slice(0, 10),
@@ -508,7 +511,7 @@ export function ApplyDialog({
               region: myRegion,
               cells: days,
             });
-            onSubmitted();
+            setDone(true);
             return;
           }
 
