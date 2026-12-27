@@ -56,7 +56,7 @@ export function toStudy(api: ApiStudy): Study {
 
 /** 화면 조건 → 백엔드 쿼리. enum 은 대문자로 올린다. */
 export function studyQuery(search: StudySearch): URLSearchParams {
-  // ponytail: 목록 화면이 페이지를 나누지 않아 한 번에 100건까지 받는다. 넘으면 무한 스크롤로 offset 을 쓴다
+  // ponytail: 한 번에 100건까지 받아 브라우저에서 페이지를 나눈다. 넘으면 offset 으로 페이지마다 받는다
   const q = new URLSearchParams({ limit: '100' });
   const keyword = search.keyword?.trim();
   if (keyword) q.set('keyword', keyword);
